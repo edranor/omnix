@@ -1,0 +1,18 @@
+#!/bin/bash
+echo "================================================================"
+echo "🚀 Running Pre-Commit Checks (Linters & Tests)"
+echo "================================================================"
+
+./gradlew check --daemon
+
+# Store the exit code of the gradle command
+status=$?
+
+if [ "$status" = 0 ] ; then
+    echo "✅ Static analysis passed! Committing..."
+    exit 0
+else
+    echo "❌ Static analysis failed! Please fix the errors above."
+    echo "💡 Tip: You can often auto-fix formatting by running './gradlew ktlintFormat'"
+    exit 1
+fi

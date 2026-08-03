@@ -1,0 +1,56 @@
+package org.edranor.timbrix.shared.db
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.edranor.timbrix.shared.domain.CatalogItemModel
+import org.edranor.timbrix.shared.domain.CollectiblesRepository
+import org.junit.Test
+import kotlin.test.assertEquals
+
+class DatabaseTest {
+
+    @Test
+    fun testRepositoryInsertAndRetrieve() = runTest {
+        // 1. Create an in-memory SQLite database for testing
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        TimbrixDatabase.Schema.create(driver)
+        val database = TimbrixDatabase(driver)
+        
+        // 2. Initialize our Repository
+        val repository = CollectiblesRepository(database)
+
+        // 3. Create a Domain Model with structured JSON
+        val itemToInsert = CatalogItemModel(
+            id = "test-uuid-1234",
+            categoryId = null,
+            title = "1909-S VDB Lincoln Cent",
+            issueYear = 1909L,
+            faceValue = "1c",
+            colnectId = "colnect-test-1",
+            details = buildJsonObject {
+                put("mint_mark", "S")
+                put("composition", "Bronze")
+            }
+        )
+
+        // 4. Insert via Repository (which handles serializing the JSON into TEXT)
+        repository.insertCatalogItem(itemToInsert)
+
+        // 5. Retrieve via Repository (which handles parsing TEXT back into a JsonObject)
+        // We use `.first()` because the repository returns a reactive Flow
+        val items = repository.getAllCatalogItems().first()
+        
+        assertEquals(1, items.size, "Database should contain exactly 1 item")
+        
+        val coin = items.first()
+        assertEquals("1909-S VDB Lincoln Cent", coin.title)
+        assertEquals(1909L, coin.issueYear)
+        
+        // Ensure the JSON payload persisted and parsed correctly
+        assertEquals("S", coin.details["mint_mark"]?.toString()?.replace("\"", ""))
+        assertEquals("Bronze", coin.details["composition"]?.toString()?.replace("\"", ""))
+    }
+}

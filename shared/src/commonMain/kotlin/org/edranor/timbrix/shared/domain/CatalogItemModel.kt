@@ -1,0 +1,91 @@
+package org.edranor.timbrix.shared.domain
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import org.edranor.timbrix.shared.db.Catalog_item
+
+/**
+ * Domain model representing a Catalog Item.
+ * We use `JsonObject` for the sparse details so we don't have to define a rigid schema.
+ */
+@Serializable
+data class CatalogItemModel(
+    val id: String,
+    val categoryId: String?,
+    val countryId: String?,
+    val countryName: String?,
+    val countryShortName: String?,
+    val title: String,
+    val issueYear: Long?,
+    val faceValue: String?,
+    val colnectId: String?,
+    val catalogCode: String?,
+    val defaultCatalogName: String?,
+    val details: JsonObject,
+) {
+    // Dynamic accessors to abstract the sparse JSON from the UI layer
+    val displayCountry: String?
+        get() = countryShortName?.takeIf { it.isNotBlank() } ?: countryName
+
+    val composition: String?
+        get() = details["composition"]?.toString()?.replace("\"", "")
+
+    val color: String?
+        get() = details["Colors"]?.toString()?.replace("\"", "")
+}
+
+/**
+ * Extension function to map the raw SQLDelight object into our pure Kotlin Domain Model.
+ * This is where we parse the SQLite TEXT field into a real JSON object.
+ */
+fun org.edranor.timbrix.shared.db.Catalog_item.toDomainModel(): CatalogItemModel {
+    return CatalogItemModel(
+        id = id,
+        categoryId = category_id,
+        countryId = country_id,
+        countryName = null, // Raw table doesn't have the joined name
+        countryShortName = null,
+        title = title,
+        issueYear = issue_year,
+        faceValue = face_value,
+        colnectId = colnect_id,
+        catalogCode = null, // Not available in basic fetch
+        defaultCatalogName = null,
+        details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
+    )
+}
+
+fun org.edranor.timbrix.shared.db.GetCatalogItemsPaged.toDomainModel(): CatalogItemModel {
+    return CatalogItemModel(
+        id = id,
+        categoryId = category_id,
+        countryId = country_id,
+        countryName = country_name,
+        countryShortName = country_short_name,
+        title = title,
+        issueYear = issue_year,
+        faceValue = face_value,
+        colnectId = colnect_id,
+        catalogCode = catalog_code,
+        defaultCatalogName = default_catalog_name,
+        details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
+    )
+}
+
+fun org.edranor.timbrix.shared.db.SearchCatalogItemsPaged.toDomainModel(): CatalogItemModel {
+    return CatalogItemModel(
+        id = id,
+        categoryId = category_id,
+        countryId = country_id,
+        countryName = country_name,
+        countryShortName = country_short_name,
+        title = title,
+        issueYear = issue_year,
+        faceValue = face_value,
+        colnectId = colnect_id,
+        catalogCode = catalog_code,
+        defaultCatalogName = default_catalog_name,
+        details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
+    )
+}

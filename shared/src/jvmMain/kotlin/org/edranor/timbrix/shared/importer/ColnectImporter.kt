@@ -1,0 +1,149 @@
+package org.edranor.timbrix.shared.importer
+
+import com.github.doyaaaaaken.kotlincsv.dsl.csvReader
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.edranor.timbrix.shared.domain.CatalogItemModel
+import org.edranor.timbrix.shared.domain.CollectiblesRepository
+import java.io.File
+import java.util.UUID
+
+class ColnectImporter(private val repository: CollectiblesRepository) {
+    fun importCsv(file: File): Int {
+        val rawContent = file.readText()
+
+        val headerStartIndex = rawContent.indexOf("Name,Country,Series")
+        if (headerStartIndex == -1) {
+            println("Error: Could not find Colnect CSV header in ${file.name}")
+            return 0
+        }
+
+        val footerStartIndex = rawContent.indexOf("\"END of Colnect list")
+
+        val validCsvContent =
+            if (footerStartIndex != -1) {
+                rawContent.substring(headerStartIndex, footerStartIndex).trim()
+            } else {
+                rawContent.substring(headerStartIndex).trim()
+            }
+
+        val rows = csvReader().readAllWithHeader(validCsvContent)
+        var importedCount = 0
+
+        val knownCatalogs =
+            mapOf(
+                "Sg" to "Stanley Gibbons",
+                "Sn" to "Scott",
+                "Mi" to "Michel",
+                "Yt" to "Yvert et Tellier",
+                "Un" to "Unificato",
+                "Scc" to "Sassone",
+                "Afa" to "AFA",
+                "Zum" to "Zumstein",
+            )
+
+        // Wrapping everything in a transaction is CRITICAL for bulk performance
+        repository.transaction {
+            repository.ensureCategoryExists("stamps", "Stamps")
+
+            val catalogIdMap = mutableMapOf<String, String>()
+            knownCatalogs.forEach { (code, name) ->
+                catalogIdMap[code] = repository.getOrCreateCatalog(code, name)
+            }
+
+            for (rowMap in rows) {
+                val name = rowMap["Name"] ?: "Unknown Item"
+                val countryName = rowMap["Country"]?.takeIf { it.isNotBlank() } ?: "Unknown Country"
+                val countryId = repository.getOrCreateCountry(countryName)
+
+                val issuedOn = rowMap["Issued on"] ?: ""
+                var formattedFaceValue = rowMap["FaceValue"]?.replace("*", " x ")
+                formattedFaceValue = formattedFaceValue?.replace("+", " + ")
+
+                val rawCurrency = rowMap["Currency"]
+                val link = rowMap["Link"] ?: ""
+
+                val faceValue =
+                    if (!formattedFaceValue.isNullOrBlank()) {
+                        if (!rawCurrency.isNullOrBlank()) {
+                            val symbol = rawCurrency.substringBefore(" - ")
+                            if (formattedFaceValue.contains(" + ")) {
+                                formattedFaceValue.split(" + ").joinToString(" + ") { "$it$symbol" }
+                            } else {
+                                "$formattedFaceValue$symbol"
+                            }
+                        } else {
+                            formattedFaceValue
+                        }
+                    } else {
+                        null
+                    }
+
+                val issueYear = Regex("\\d{4}").find(issuedOn)?.value?.toLongOrNull()
+                val colnectId = link.substringAfterLast("/").takeIf { it.isNotBlank() }
+
+                val rawCatalogCodes = rowMap["Catalog Codes"] ?: ""
+
+                val detailsJson =
+                    buildJsonObject {
+                        rowMap.forEach { (key, value) ->
+                            val excludedKeys =
+                                listOf(
+                                    "Name", "Country", "Issued on", "FaceValue", "Currency", "Link", "List",
+                                    "Quantity", "Condition", "Public Note", "Private Note", "Catalog Codes",
+                                )
+                            if (value.isNotBlank() && key !in excludedKeys) {
+                                put(key, value)
+                            }
+                        }
+                    }
+
+                val model =
+                    CatalogItemModel(
+                        id = UUID.randomUUID().toString(),
+                        categoryId = "stamps",
+                        countryId = countryId,
+                        countryName = countryName,
+                        countryShortName = null,
+                        title = name,
+                        issueYear = issueYear,
+                        faceValue = faceValue,
+                        colnectId = colnectId,
+                        catalogCode = null,
+                        defaultCatalogName = null,
+                        details = detailsJson,
+                    )
+
+                try {
+                    repository.insertCatalogItem(model)
+
+                    if (rawCatalogCodes.isNotBlank()) {
+                        rawCatalogCodes.split(",").forEach { codePair ->
+                            val parts = codePair.split(":")
+                            if (parts.size == 2) {
+                                val catCodeId = parts[0].trim()
+                                val catCodeVal = parts[1].trim()
+
+                                // Ensure the catalog exists in case it's a new unknown one
+                                val catId =
+                                    catalogIdMap.getOrPut(catCodeId) {
+                                        val fallbackName = knownCatalogs[catCodeId] ?: catCodeId
+                                        repository.getOrCreateCatalog(catCodeId, fallbackName)
+                                    }
+
+                                repository.insertCatalogCode(model.id, catId, catCodeVal)
+                            }
+                        }
+                    }
+
+                    importedCount++
+                } catch (e: Exception) {
+                    println("Skipping item '$name' (Colnect ID: $colnectId) - ${e.message}")
+                }
+            }
+        }
+
+        println("Successfully imported $importedCount items from ${file.name}")
+        return importedCount
+    }
+}
