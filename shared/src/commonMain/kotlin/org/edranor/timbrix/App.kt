@@ -271,9 +271,9 @@ fun CatalogScreen(
                             CatalogTableRow(
                                 country = "Country",
                                 catalog = catalogHeader,
-                                year = "Year",
+                                year = "Issued",
                                 title = "Title",
-                                value = "Face Value",
+                                value = "FV",
                                 colnectNo = "Colnect",
                                 isHeader = true,
                             )
@@ -299,11 +299,12 @@ fun CatalogScreen(
                                     CatalogTableRow(
                                         country = item.displayCountry ?: "-",
                                         catalog = displayCat,
-                                        year = item.issueYear?.toString() ?: "Unknown",
+                                        year = item.issueDate ?: item.issueYear?.toString() ?: "Unknown",
                                         title = item.title,
                                         value = item.faceValue ?: "N/A",
                                         colnectNo = item.colnectId ?: "-",
                                         isHeader = false,
+                                        item = item,
                                     )
                                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                                 }
@@ -860,12 +861,14 @@ fun CatalogTableRow(
     value: String,
     colnectNo: String,
     isHeader: Boolean = false,
+    item: org.edranor.timbrix.shared.domain.CatalogItemModel? = null,
 ) {
     val weightCountry = 1.5f
     val weightCatalog = 1.5f
-    val weightYear = 1f
-    val weightTitle = 2f
-    val weightValue = 1f
+    val weightYear = 1.2f
+    val weightTitle = 1.5f
+    val weightVariant = 1.0f
+    val weightValue = 0.8f
     val weightColnect = 1f
 
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
@@ -879,6 +882,13 @@ fun CatalogTableRow(
         Text(catalog, modifier = Modifier.weight(weightCatalog), style = textStyle, color = color, maxLines = 1)
         Text(year, modifier = Modifier.weight(weightYear), style = textStyle, color = color, maxLines = 1)
         Text(title, modifier = Modifier.weight(weightTitle), style = textStyle, color = color, maxLines = 1)
+        Box(modifier = Modifier.weight(weightVariant)) {
+            if (isHeader) {
+                Text("Variant", style = textStyle, color = color, maxLines = 1)
+            } else if (item != null) {
+                org.edranor.timbrix.shared.ui.VariantBadges(item)
+            }
+        }
         Text(value, modifier = Modifier.weight(weightValue), style = textStyle, color = color, maxLines = 1)
         Text(colnectNo, modifier = Modifier.weight(weightColnect), style = textStyle, color = color, maxLines = 1)
     }
@@ -895,7 +905,15 @@ fun CatalogItemCard(item: org.edranor.timbrix.shared.domain.CatalogItemModel) {
         elevation = CardDefaults.cardElevation(2.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(item.title, style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(item.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                org.edranor.timbrix.shared.ui.VariantBadges(item)
+            }
+            Spacer(modifier = Modifier.height(4.dp))
 
             if (item.displayCountry != null) {
                 Text(
@@ -919,13 +937,13 @@ fun CatalogItemCard(item: org.edranor.timbrix.shared.domain.CatalogItemModel) {
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Year: ${item.issueYear ?: "Unknown"}",
+                text = "Issued: ${item.issueDate ?: item.issueYear?.toString() ?: "Unknown"}",
                 style = MaterialTheme.typography.bodyMedium,
             )
 
             if (item.faceValue != null) {
                 Text(
-                    text = "Face Value: ${item.faceValue}",
+                    text = "FV: ${item.faceValue}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

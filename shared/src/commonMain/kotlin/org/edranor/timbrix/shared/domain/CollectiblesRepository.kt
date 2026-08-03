@@ -25,6 +25,13 @@ class CollectiblesRepository(private val database: TimbrixDatabase) {
             .map { list -> list.map { it.toDomainModel() } }
     }
 
+    fun getAllCatalogItems(): Flow<List<CatalogItemModel>> {
+        return queries.getAllCatalogItems()
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
     fun searchCatalogItemsPaged(
         query: String,
         limit: Long,
@@ -206,9 +213,14 @@ class CollectiblesRepository(private val database: TimbrixDatabase) {
             country_id = item.countryId,
             title = item.title,
             issue_year = item.issueYear,
+            issue_date = item.issueDate,
             face_value = item.faceValue,
             colnect_id = item.colnectId,
-            details = item.details.toString(), // Kotlinx Serialization implicitly converts JsonObject to string
+            major_variant_root_colnect_id = item.majorVariantRootColnectId,
+            minor_variant_root_colnect_id = item.minorVariantRootColnectId,
+            overprint_root_colnect_id = item.overprintRootColnectId,
+            // Kotlinx Serialization implicitly converts JsonObject to string
+            details = item.details.toString(),
         )
     }
 

@@ -6,10 +6,6 @@ fun main() {
     val dbFile = File("timbrix_test.db")
     if (dbFile.exists()) dbFile.delete()
     val driver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
-    try {
-        TimbrixDatabase.Schema.create(driver)
-        println("SUCCESS")
-    } catch (e: Exception) {
-        e.printStackTrace()
-    }
+    TimbrixDatabase.Schema.create(driver)
+    println("SUCCESS")
 }

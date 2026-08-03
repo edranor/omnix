@@ -84,6 +84,10 @@ class ColnectImporter(private val repository: CollectiblesRepository) {
 
                 val rawCatalogCodes = rowMap["Catalog Codes"] ?: ""
 
+                val majorRoot = rowMap["Parent Item"]?.takeIf { it != "0" && it.isNotBlank() }
+                val minorRoot = rowMap["Variant"]?.takeIf { it != "0" && it.isNotBlank() }
+                val overprintRoot = rowMap["Overprint Variant"]?.takeIf { it != "0" && it.isNotBlank() }
+
                 val detailsJson =
                     buildJsonObject {
                         rowMap.forEach { (key, value) ->
@@ -91,6 +95,7 @@ class ColnectImporter(private val repository: CollectiblesRepository) {
                                 listOf(
                                     "Name", "Country", "Issued on", "FaceValue", "Currency", "Link", "List",
                                     "Quantity", "Condition", "Public Note", "Private Note", "Catalog Codes",
+                                    "Parent Item", "Variant", "Overprint Variant",
                                 )
                             if (value.isNotBlank() && key !in excludedKeys) {
                                 put(key, value)
@@ -107,8 +112,12 @@ class ColnectImporter(private val repository: CollectiblesRepository) {
                         countryShortName = null,
                         title = name,
                         issueYear = issueYear,
+                        issueDate = issuedOn,
                         faceValue = faceValue,
                         colnectId = colnectId,
+                        majorVariantRootColnectId = majorRoot,
+                        minorVariantRootColnectId = minorRoot,
+                        overprintRootColnectId = overprintRoot,
                         catalogCode = null,
                         defaultCatalogName = null,
                         details = detailsJson,

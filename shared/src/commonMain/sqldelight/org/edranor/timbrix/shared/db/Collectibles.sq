@@ -31,8 +31,15 @@ CREATE TABLE catalog_item (
     country_id TEXT REFERENCES country(id),
     title TEXT NOT NULL,
     issue_year INTEGER,
+    issue_date TEXT,
     face_value TEXT,
     colnect_id TEXT UNIQUE,
+    
+    -- Loose References (Store Colnect IDs here, NO foreign key constraints)
+    major_variant_root_colnect_id TEXT,
+    minor_variant_root_colnect_id TEXT,
+    overprint_root_colnect_id TEXT,
+    
     details TEXT DEFAULT '{}',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -181,8 +188,8 @@ INSERT INTO country (id, name, code, short_name, default_catalog_id)
 VALUES (?, ?, ?, ?, ?);
 
 insertCatalogItem:
-INSERT OR REPLACE INTO catalog_item (id, category_id, country_id, title, issue_year, face_value, colnect_id, details)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO catalog_item (id, category_id, country_id, title, issue_year, issue_date, face_value, colnect_id, major_variant_root_colnect_id, minor_variant_root_colnect_id, overprint_root_colnect_id, details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 countCatalogItems:
 SELECT COUNT(*) FROM item_catalog_code WHERE catalog_id = ?;
