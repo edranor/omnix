@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import org.edranor.timbrix.shared.domain.CollectiblesRepository
+import org.edranor.timbrix.shared.db.TimbrixDatabase
+import org.edranor.timbrix.shared.domain.CatalogItemsRepository
 
 /**
  * ViewModel managing the state for the Catalog screen.
@@ -19,7 +20,8 @@ import org.edranor.timbrix.shared.domain.CollectiblesRepository
  *
  * @property repository The repository for accessing collectibles data.
  */
-class CatalogViewModel(private val repository: CollectiblesRepository?) : ViewModel() {
+class CatalogViewModel(database: TimbrixDatabase?) : ViewModel() {
+    private val repository = database?.let { CatalogItemsRepository(it) }
     private val _isTableView = MutableStateFlow(true)
     val isTableView: StateFlow<Boolean> = _isTableView.asStateFlow()
 

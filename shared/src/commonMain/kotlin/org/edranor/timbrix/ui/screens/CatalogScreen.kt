@@ -27,7 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.edranor.timbrix.presentation.CatalogViewModel
-import org.edranor.timbrix.shared.domain.CollectiblesRepository
+import org.edranor.timbrix.shared.db.TimbrixDatabase
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CatalogItemCard
 import org.edranor.timbrix.ui.components.CatalogTableRow
@@ -47,9 +47,9 @@ import org.edranor.timbrix.ui.components.PaginationControls
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogScreen(
-    repository: CollectiblesRepository?,
+    database: TimbrixDatabase?,
     onOpenDrawer: () -> Unit,
-    viewModel: CatalogViewModel = viewModel { CatalogViewModel(repository) },
+    viewModel: CatalogViewModel = viewModel { CatalogViewModel(database) },
 ) {
     val isTableView by viewModel.isTableView.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()

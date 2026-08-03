@@ -20,7 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
-import org.edranor.timbrix.shared.domain.CollectiblesRepository
+import org.edranor.timbrix.shared.db.TimbrixDatabase
 import org.edranor.timbrix.theme.DarkColors
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.theme.LightColors
@@ -47,7 +47,7 @@ enum class AppDestination {
 @Suppress("FunctionName")
 @Composable
 fun App(
-    repository: CollectiblesRepository? = null,
+    database: TimbrixDatabase? = null,
     onImportRequested: () -> Unit = {},
 ) {
     val isDark = isSystemInDarkTheme()
@@ -105,8 +105,8 @@ fun App(
             },
         ) {
             when (currentDestination) {
-                AppDestination.CATALOG -> CatalogScreen(repository, onOpenDrawer = { scope.launch { drawerState.open() } })
-                AppDestination.REFERENCE_DATA -> ReferenceDataScreen(repository, onBack = { currentDestination = AppDestination.CATALOG })
+                AppDestination.CATALOG -> CatalogScreen(database, onOpenDrawer = { scope.launch { drawerState.open() } })
+                AppDestination.REFERENCE_DATA -> ReferenceDataScreen(database, onBack = { currentDestination = AppDestination.CATALOG })
             }
         }
     }

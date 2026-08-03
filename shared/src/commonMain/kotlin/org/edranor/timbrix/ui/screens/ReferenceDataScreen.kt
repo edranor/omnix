@@ -46,8 +46,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.viewmodel.compose.viewModel
-import org.edranor.timbrix.presentation.ReferenceDataViewModel
-import org.edranor.timbrix.shared.domain.CollectiblesRepository
+import org.edranor.timbrix.presentation.CatalogsViewModel
+import org.edranor.timbrix.presentation.CategoriesViewModel
+import org.edranor.timbrix.presentation.ConditionsViewModel
+import org.edranor.timbrix.presentation.CountriesViewModel
+import org.edranor.timbrix.shared.db.TimbrixDatabase
+import org.edranor.timbrix.shared.domain.CatalogsRepository
+import org.edranor.timbrix.shared.domain.CategoriesRepository
+import org.edranor.timbrix.shared.domain.ConditionsRepository
+import org.edranor.timbrix.shared.domain.CountriesRepository
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.TooltipIconButton
 
@@ -66,11 +73,10 @@ import org.edranor.timbrix.ui.components.TooltipIconButton
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun ReferenceDataScreen(
-    repository: CollectiblesRepository?,
+    database: TimbrixDatabase?,
     onBack: () -> Unit,
-    viewModel: ReferenceDataViewModel = viewModel { ReferenceDataViewModel(repository) },
 ) {
-    val selectedTable by viewModel.selectedTable.collectAsState()
+    var selectedTable by remember { mutableStateOf("Catalogs") }
     val tables = listOf("Catalogs", "Countries", "Categories", "Conditions")
 
     Scaffold(
@@ -96,7 +102,7 @@ fun ReferenceDataScreen(
                 Text("Tables", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = Dimens.paddingMedium))
                 tables.forEach { table ->
                     TextButton(
-                        onClick = { viewModel.selectTable(table) },
+                        onClick = { selectedTable = table },
                         modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingExtraSmall),
                     ) {
                         Text(
@@ -118,10 +124,30 @@ fun ReferenceDataScreen(
             // Detail Pane (Right)
             Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(Dimens.paddingMedium)) {
                 when (selectedTable) {
-                    "Catalogs" -> CatalogEditor(viewModel)
-                    "Countries" -> CountryEditor(viewModel)
-                    "Categories" -> CategoryEditor(viewModel)
-                    "Conditions" -> ConditionEditor(viewModel)
+                    "Catalogs" -> {
+                        val catalogsViewModel: CatalogsViewModel = viewModel { CatalogsViewModel(database?.let { CatalogsRepository(it) }) }
+                        CatalogEditor(catalogsViewModel)
+                    }
+                    "Countries" -> {
+                        val countriesViewModel: CountriesViewModel =
+                            viewModel {
+                                CountriesViewModel(
+                                    database?.let { CountriesRepository(it) },
+                                    database?.let { CatalogsRepository(it) },
+                                )
+                            }
+                        CountryEditor(countriesViewModel)
+                    }
+                    "Categories" -> {
+                        val categoriesViewModel: CategoriesViewModel =
+                            viewModel { CategoriesViewModel(database?.let { CategoriesRepository(it) }) }
+                        CategoryEditor(categoriesViewModel)
+                    }
+                    "Conditions" -> {
+                        val conditionsViewModel: ConditionsViewModel =
+                            viewModel { ConditionsViewModel(database?.let { ConditionsRepository(it) }) }
+                        ConditionEditor(conditionsViewModel)
+                    }
                     else -> Text("Editor for $selectedTable coming soon...", style = MaterialTheme.typography.bodyLarge)
                 }
             }
@@ -136,7 +162,7 @@ fun ReferenceDataScreen(
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
-fun CatalogEditor(viewModel: ReferenceDataViewModel) {
+fun CatalogEditor(viewModel: CatalogsViewModel) {
     val catalogs by viewModel.catalogs.collectAsState(initial = emptyList())
     val editingCatalog by viewModel.editingCatalog.collectAsState()
     val deletingCatalog by viewModel.deletingCatalog.collectAsState()
@@ -291,7 +317,7 @@ fun CatalogEditor(viewModel: ReferenceDataViewModel) {
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
-fun CountryEditor(viewModel: ReferenceDataViewModel) {
+fun CountryEditor(viewModel: CountriesViewModel) {
     val countries by viewModel.countries.collectAsState(initial = emptyList())
     val catalogs by viewModel.catalogs.collectAsState(initial = emptyList())
 
@@ -463,7 +489,7 @@ fun CountryEditor(viewModel: ReferenceDataViewModel) {
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
-fun CategoryEditor(viewModel: ReferenceDataViewModel) {
+fun CategoryEditor(viewModel: CategoriesViewModel) {
     val categories by viewModel.categories.collectAsState(initial = emptyList())
 
     val editingCategory by viewModel.editingCategory.collectAsState()
@@ -596,7 +622,7 @@ fun CategoryEditor(viewModel: ReferenceDataViewModel) {
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
-fun ConditionEditor(viewModel: ReferenceDataViewModel) {
+fun ConditionEditor(viewModel: ConditionsViewModel) {
     val conditions by viewModel.conditions.collectAsState(initial = emptyList())
 
     val editingCondition by viewModel.editingCondition.collectAsState()

@@ -2,7 +2,6 @@ package org.edranor.timbrix
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import org.edranor.timbrix.shared.db.TimbrixDatabase
-import org.edranor.timbrix.shared.domain.CollectiblesRepository
 import org.edranor.timbrix.shared.importer.ColnectImporter
 import java.io.File
 
@@ -24,8 +23,7 @@ fun main() {
     }
 
     val database = TimbrixDatabase(driver)
-    val repository = CollectiblesRepository(database)
-    val importer = ColnectImporter(repository)
+    val importer = ColnectImporter(database)
 
     // Locate the import-data directory (assuming script runs from project root)
     val importDir = File("import-data")

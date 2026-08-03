@@ -3,12 +3,21 @@ package org.edranor.timbrix.shared.importer
 import com.github.doyaaaaaken.kotlincsv.dsl.csvReader
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import org.edranor.timbrix.shared.db.TimbrixDatabase
 import org.edranor.timbrix.shared.domain.CatalogItemModel
-import org.edranor.timbrix.shared.domain.CollectiblesRepository
+import org.edranor.timbrix.shared.domain.CatalogItemsRepository
+import org.edranor.timbrix.shared.domain.CatalogsRepository
+import org.edranor.timbrix.shared.domain.CategoriesRepository
+import org.edranor.timbrix.shared.domain.CountriesRepository
 import java.io.File
 import java.util.UUID
 
-class ColnectImporter(private val repository: CollectiblesRepository) {
+class ColnectImporter(private val database: TimbrixDatabase) {
+    private val categoriesRepository = CategoriesRepository(database)
+    private val catalogsRepository = CatalogsRepository(database)
+    private val countriesRepository = CountriesRepository(database)
+    private val catalogItemsRepository = CatalogItemsRepository(database)
+
     fun importCsv(file: File): Int {
         val rawContent = file.readText()
 
@@ -43,18 +52,18 @@ class ColnectImporter(private val repository: CollectiblesRepository) {
             )
 
         // Wrapping everything in a transaction is CRITICAL for bulk performance
-        repository.transaction {
-            repository.ensureCategoryExists("stamps", "Stamps")
+        catalogItemsRepository.transaction {
+            categoriesRepository.ensureCategoryExists("stamps", "Stamps")
 
             val catalogIdMap = mutableMapOf<String, String>()
             knownCatalogs.forEach { (code, name) ->
-                catalogIdMap[code] = repository.getOrCreateCatalog(code, name)
+                catalogIdMap[code] = catalogsRepository.getOrCreateCatalog(code, name)
             }
 
             for (rowMap in rows) {
                 val name = rowMap["Name"] ?: "Unknown Item"
                 val countryName = rowMap["Country"]?.takeIf { it.isNotBlank() } ?: "Unknown Country"
-                val countryId = repository.getOrCreateCountry(countryName)
+                val countryId = countriesRepository.getOrCreateCountry(countryName)
 
                 val issuedOn = rowMap["Issued on"] ?: ""
                 var formattedFaceValue = rowMap["FaceValue"]?.replace("*", " x ")
@@ -124,7 +133,7 @@ class ColnectImporter(private val repository: CollectiblesRepository) {
                     )
 
                 try {
-                    repository.insertCatalogItem(model)
+                    catalogItemsRepository.insertCatalogItem(model)
 
                     if (rawCatalogCodes.isNotBlank()) {
                         rawCatalogCodes.split(",").forEach { codePair ->
@@ -137,10 +146,10 @@ class ColnectImporter(private val repository: CollectiblesRepository) {
                                 val catId =
                                     catalogIdMap.getOrPut(catCodeId) {
                                         val fallbackName = knownCatalogs[catCodeId] ?: catCodeId
-                                        repository.getOrCreateCatalog(catCodeId, fallbackName)
+                                        catalogsRepository.getOrCreateCatalog(catCodeId, fallbackName)
                                     }
 
-                                repository.insertCatalogCode(model.id, catId, catCodeVal)
+                                catalogItemsRepository.insertCatalogCode(model.id, catId, catCodeVal)
                             }
                         }
                     }

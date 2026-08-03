@@ -14,7 +14,6 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.shared.db.TimbrixDatabase
-import org.edranor.timbrix.shared.domain.CollectiblesRepository
 import org.edranor.timbrix.shared.importer.ColnectImporter
 import java.awt.FileDialog
 import java.awt.Frame
@@ -32,7 +31,6 @@ fun main() =
         }
 
         val database = TimbrixDatabase(driver)
-        val repository = CollectiblesRepository(database)
 
         Window(
             onCloseRequest = ::exitApplication,
@@ -42,7 +40,7 @@ fun main() =
             var importedCount by remember { mutableStateOf<Int?>(null) }
 
             App(
-                repository = repository,
+                database = database,
                 onImportRequested = {
                     // Open native file picker dialog
                     val dialog = FileDialog(null as Frame?, "Select Colnect CSV Files", FileDialog.LOAD)
@@ -54,7 +52,7 @@ fun main() =
 
                     if (selectedFiles.isNotEmpty()) {
                         scope.launch(Dispatchers.IO) {
-                            val importer = ColnectImporter(repository)
+                            val importer = ColnectImporter(database)
                             var total = 0
                             selectedFiles.forEach { file ->
                                 println("Importing ${file.name} from UI...")
