@@ -40,3 +40,6 @@ tasks.register("flushDatabase", Delete::class) {
         println("✅ Database flushed!")
     }
 }
+tasks.register("clean", Delete::class) {
+    delete(rootProject.layout.buildDirectory)
+}

@@ -65,6 +65,27 @@ class CollectiblesRepository(private val database: TimbrixDatabase) {
             .map { list -> list.firstOrNull()?.toDomainModel() }
     }
 
+    fun getMinorVariants(rootColnectId: String): Flow<List<CatalogItemModel>> {
+        return queries.getMinorVariants(rootColnectId)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    fun getMajorVariants(rootColnectId: String): Flow<List<CatalogItemModel>> {
+        return queries.getMajorVariants(rootColnectId)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    fun getOverprintVariants(rootColnectId: String): Flow<List<CatalogItemModel>> {
+        return queries.getOverprintVariants(rootColnectId)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
     /**
      * Retrieves a single catalog item by its ID.
      */

@@ -89,6 +89,9 @@ val LightColors =
         onSecondary = Color.White,
         secondaryContainer = Color(0xFFCCE8E4),
         onSecondaryContainer = Color(0xFF003730),
+        background = Color.White,
+        surface = Color.White,
+        surfaceVariant = Color(0xFFFAFAFA),
     )
 
 val DarkColors =
@@ -110,7 +113,16 @@ fun App(
     onImportRequested: () -> Unit = {},
 ) {
     val isDark = isSystemInDarkTheme()
-    val colors = if (isDark) DarkColors else LightColors
+    val colors =
+        if (isDark) {
+            DarkColors
+        } else {
+            LightColors.copy(
+                background = Color.White,
+                surface = Color.White,
+                surfaceVariant = Color(0xFFFAFAFA),
+            )
+        }
 
     MaterialTheme(colorScheme = colors) {
         val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -257,6 +269,7 @@ fun CatalogScreen(
                     Card(
                         modifier = Modifier.fillMaxSize(),
                         elevation = CardDefaults.cardElevation(2.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             val defaultCatNames = items.mapNotNull { it.defaultCatalogName }.distinct()
@@ -276,6 +289,7 @@ fun CatalogScreen(
                                 value = "FV",
                                 colnectNo = "Colnect",
                                 isHeader = true,
+                                repository = repository,
                             )
                             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                             LazyColumn(modifier = Modifier.weight(1f)) {
@@ -305,6 +319,7 @@ fun CatalogScreen(
                                         colnectNo = item.colnectId ?: "-",
                                         isHeader = false,
                                         item = item,
+                                        repository = repository,
                                     )
                                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                                 }
@@ -335,7 +350,7 @@ fun CatalogScreen(
                                 }
                             }
                             items(items) { item ->
-                                CatalogItemCard(item)
+                                CatalogItemCard(item, repository)
                             }
                             if (currentPage < totalPages - 1) {
                                 item {
@@ -445,7 +460,10 @@ fun CatalogEditor(repository: CollectiblesRepository?) {
                 }
             }
 
-            Card(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Card(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
+            ) {
                 LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                     item {
                         Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -623,7 +641,10 @@ fun CountryEditor(repository: CollectiblesRepository?) {
                 }
             }
 
-            Card(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Card(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
+            ) {
                 LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                     item {
                         Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -862,6 +883,7 @@ fun CatalogTableRow(
     colnectNo: String,
     isHeader: Boolean = false,
     item: org.edranor.timbrix.shared.domain.CatalogItemModel? = null,
+    repository: org.edranor.timbrix.shared.domain.CollectiblesRepository? = null,
 ) {
     val weightCountry = 1.5f
     val weightCatalog = 1.5f
@@ -886,7 +908,7 @@ fun CatalogTableRow(
             if (isHeader) {
                 Text("Variant", style = textStyle, color = color, maxLines = 1)
             } else if (item != null) {
-                org.edranor.timbrix.shared.ui.VariantBadges(item)
+                org.edranor.timbrix.shared.ui.VariantBadges(item, repository = repository)
             }
         }
         Text(value, modifier = Modifier.weight(weightValue), style = textStyle, color = color, maxLines = 1)
@@ -896,13 +918,17 @@ fun CatalogTableRow(
 
 @Suppress("FunctionName")
 @Composable
-fun CatalogItemCard(item: org.edranor.timbrix.shared.domain.CatalogItemModel) {
+fun CatalogItemCard(
+    item: org.edranor.timbrix.shared.domain.CatalogItemModel,
+    repository: org.edranor.timbrix.shared.domain.CollectiblesRepository? = null,
+) {
     Card(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp),
         elevation = CardDefaults.cardElevation(2.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -911,7 +937,7 @@ fun CatalogItemCard(item: org.edranor.timbrix.shared.domain.CatalogItemModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(item.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                org.edranor.timbrix.shared.ui.VariantBadges(item)
+                org.edranor.timbrix.shared.ui.VariantBadges(item, repository = repository)
             }
             Spacer(modifier = Modifier.height(4.dp))
 
@@ -978,7 +1004,10 @@ fun CategoryEditor(repository: CollectiblesRepository?) {
                 }
             }
 
-            Card(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Card(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
+            ) {
                 LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                     item {
                         Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1143,7 +1172,10 @@ fun ConditionEditor(repository: CollectiblesRepository?) {
                 }
             }
 
-            Card(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Card(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
+            ) {
                 LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                     item {
                         Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {

@@ -262,3 +262,24 @@ getPhysicalItemsForCatalogItem:
 SELECT *
 FROM physical_item
 WHERE catalog_item_id = ?;
+
+getMinorVariants:
+SELECT *
+FROM catalog_item
+WHERE minor_variant_root_colnect_id = :rootColnectId
+   OR colnect_id = :rootColnectId
+ORDER BY issue_date ASC, title ASC;
+
+getMajorVariants:
+SELECT *
+FROM catalog_item
+WHERE major_variant_root_colnect_id = :rootColnectId
+   OR colnect_id = :rootColnectId
+ORDER BY issue_date ASC, title ASC;
+
+getOverprintVariants:
+SELECT *
+FROM catalog_item
+WHERE overprint_root_colnect_id = :rootColnectId
+   OR colnect_id = :rootColnectId
+ORDER BY issue_date ASC, title ASC;
