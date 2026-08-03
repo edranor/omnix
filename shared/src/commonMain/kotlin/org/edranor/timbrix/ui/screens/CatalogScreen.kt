@@ -25,10 +25,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.edranor.timbrix.presentation.CatalogViewModel
 import org.edranor.timbrix.shared.domain.CollectiblesRepository
+import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CatalogItemCard
 import org.edranor.timbrix.ui.components.CatalogTableRow
 import org.edranor.timbrix.ui.components.PaginationControls
@@ -80,13 +80,13 @@ fun CatalogScreen(
                 Modifier
                     .padding(padding)
                     .fillMaxSize()
-                    .padding(16.dp),
+                    .padding(Dimens.paddingMedium),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { viewModel.setSearchQuery(it) },
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
                 placeholder = { Text("Search by title or year...") },
                 singleLine = true,
             )
@@ -108,10 +108,10 @@ fun CatalogScreen(
                 if (isTableView) {
                     Card(
                         modifier = Modifier.fillMaxSize(),
-                        elevation = CardDefaults.cardElevation(2.dp),
+                        elevation = CardDefaults.cardElevation(Dimens.cardElevation),
                         colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
                             val defaultCatNames = items.mapNotNull { it.defaultCatalogName }.distinct()
                             val isMixed = defaultCatNames.size > 1
                             val catalogHeader =
@@ -131,7 +131,7 @@ fun CatalogScreen(
                                 isHeader = true,
                                 repository = repository,
                             )
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                             LazyColumn(modifier = Modifier.weight(1f)) {
                                 if (currentPage > 0) {
                                     item {

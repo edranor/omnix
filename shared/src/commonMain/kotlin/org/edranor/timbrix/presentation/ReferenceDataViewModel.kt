@@ -2,6 +2,7 @@ package org.edranor.timbrix.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -114,6 +115,8 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
                 }
                 _isAddingCatalog.value = false
                 _editingCatalog.value = null
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _appError.value = "Error saving catalog: ${e.message}"
             }
@@ -180,6 +183,8 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
                 }
                 _isAddingCountry.value = false
                 _editingCountry.value = null
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _appError.value = "Error saving country: ${e.message}"
             }
@@ -240,6 +245,8 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
                 }
                 _isAddingCategory.value = false
                 _editingCategory.value = null
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _appError.value = "Error saving category: ${e.message}"
             }
@@ -294,6 +301,8 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
                 }
                 _isAddingCondition.value = false
                 _editingCondition.value = null
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _appError.value = "Error saving condition: ${e.message}"
             }

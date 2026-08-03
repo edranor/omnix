@@ -15,10 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import org.edranor.timbrix.shared.domain.CatalogItemModel
 import org.edranor.timbrix.shared.domain.CollectiblesRepository
 import org.edranor.timbrix.shared.ui.VariantBadges
+import org.edranor.timbrix.theme.Dimens
 
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -30,11 +30,11 @@ fun CatalogItemCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
-        elevation = CardDefaults.cardElevation(2.dp),
+                .padding(vertical = Dimens.paddingSmall),
+        elevation = CardDefaults.cardElevation(Dimens.cardElevation),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -43,7 +43,7 @@ fun CatalogItemCard(
                 Text(item.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 VariantBadges(item, repository = repository)
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
             if (item.displayCountry != null) {
                 Text(
@@ -65,7 +65,7 @@ fun CatalogItemCard(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Dimens.spacingSmall))
             Text(
                 text = "Issued: ${item.issueDate ?: item.issueYear?.toString() ?: "Unknown"}",
                 style = MaterialTheme.typography.bodyMedium,

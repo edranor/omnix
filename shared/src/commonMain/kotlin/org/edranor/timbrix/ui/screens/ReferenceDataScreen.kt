@@ -45,10 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.edranor.timbrix.presentation.ReferenceDataViewModel
 import org.edranor.timbrix.shared.domain.CollectiblesRepository
+import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.TooltipIconButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,12 +81,12 @@ fun ReferenceDataScreen(
     ) { padding ->
         Row(modifier = Modifier.fillMaxSize().padding(padding)) {
             // Master Pane (Left)
-            Column(modifier = Modifier.width(200.dp).fillMaxHeight().padding(16.dp)) {
-                Text("Tables", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 16.dp))
+            Column(modifier = Modifier.width(Dimens.sidePanelWidth).fillMaxHeight().padding(Dimens.paddingMedium)) {
+                Text("Tables", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = Dimens.paddingMedium))
                 tables.forEach { table ->
                     TextButton(
                         onClick = { viewModel.selectTable(table) },
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingExtraSmall),
                     ) {
                         Text(
                             table,
@@ -98,11 +98,14 @@ fun ReferenceDataScreen(
 
             // Divider
             Box(
-                modifier = Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
+                modifier =
+                    Modifier.width(
+                        Dimens.dividerThickness,
+                    ).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
             )
 
             // Detail Pane (Right)
-            Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(16.dp)) {
+            Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(Dimens.paddingMedium)) {
                 when (selectedTable) {
                     "Catalogs" -> CatalogEditor(viewModel)
                     "Countries" -> CountryEditor(viewModel)
@@ -127,7 +130,7 @@ fun CatalogEditor(viewModel: ReferenceDataViewModel) {
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -141,9 +144,12 @@ fun CatalogEditor(viewModel: ReferenceDataViewModel) {
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
             ) {
-                LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium)) {
                     item {
-                        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
                             Text("Code", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Text("Name", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(2f))
                             Text(
@@ -162,7 +168,10 @@ fun CatalogEditor(viewModel: ReferenceDataViewModel) {
                         HorizontalDivider()
                     }
                     items(catalogs) { cat ->
-                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.spacingLarge),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(cat.code, modifier = Modifier.weight(1f))
                             Text(cat.name, modifier = Modifier.weight(2f))
                             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -211,7 +220,11 @@ fun CatalogEditor(viewModel: ReferenceDataViewModel) {
                 Column {
                     OutlinedTextField(value = code, onValueChange = {
                         code = it
-                    }, label = { Text("Code (e.g. Sg)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                    }, label = {
+                        Text(
+                            "Code (e.g. Sg)",
+                        )
+                    }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
                     OutlinedTextField(value = name, onValueChange = {
                         name = it
                     }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -269,7 +282,7 @@ fun CountryEditor(viewModel: ReferenceDataViewModel) {
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -283,9 +296,12 @@ fun CountryEditor(viewModel: ReferenceDataViewModel) {
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
             ) {
-                LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium)) {
                     item {
-                        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
                             Text("Name", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(2f))
                             Text("ISO Code", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Text("Short Name", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -300,7 +316,10 @@ fun CountryEditor(viewModel: ReferenceDataViewModel) {
                         HorizontalDivider()
                     }
                     items(countries) { country ->
-                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.spacingLarge),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(country.name, modifier = Modifier.weight(2f))
                             Text(country.code ?: "-", modifier = Modifier.weight(1f))
                             Text(country.shortName ?: "-", modifier = Modifier.weight(1f))
@@ -344,17 +363,21 @@ fun CountryEditor(viewModel: ReferenceDataViewModel) {
                         Text(
                             "Full Name (e.g. United Kingdom)",
                         )
-                    }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                    }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
                     OutlinedTextField(value = code, onValueChange = {
                         code = it
-                    }, label = { Text("ISO Code (e.g. GB)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                    }, label = {
+                        Text(
+                            "ISO Code (e.g. GB)",
+                        )
+                    }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
                     OutlinedTextField(value = shortName, onValueChange = {
                         shortName = it
                     }, label = {
                         Text(
                             "Short Name (e.g. UK)",
                         )
-                    }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                    }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
 
                     Box {
                         val selectedCode = catalogs.find { it.id == defaultCatalogId }?.code ?: "None"
@@ -425,7 +448,7 @@ fun CategoryEditor(viewModel: ReferenceDataViewModel) {
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -439,9 +462,12 @@ fun CategoryEditor(viewModel: ReferenceDataViewModel) {
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
             ) {
-                LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium)) {
                     item {
-                        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
                             Text("Name", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(2f))
                             Text("UI Schema", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Text(
@@ -454,7 +480,10 @@ fun CategoryEditor(viewModel: ReferenceDataViewModel) {
                         HorizontalDivider()
                     }
                     items(categories) { category ->
-                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.spacingLarge),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(category.name, modifier = Modifier.weight(2f))
                             Text(category.uiSchema ?: "{}", modifier = Modifier.weight(1f))
                             Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
@@ -490,10 +519,18 @@ fun CategoryEditor(viewModel: ReferenceDataViewModel) {
                 Column {
                     OutlinedTextField(value = name, onValueChange = {
                         name = it
-                    }, label = { Text("Name (e.g. stamps)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                    }, label = {
+                        Text(
+                            "Name (e.g. stamps)",
+                        )
+                    }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
                     OutlinedTextField(value = uiSchema, onValueChange = {
                         uiSchema = it
-                    }, label = { Text("UI Schema (JSON)") }, singleLine = false, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                    }, label = {
+                        Text(
+                            "UI Schema (JSON)",
+                        )
+                    }, singleLine = false, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
                     OutlinedTextField(value = validationSchema, onValueChange = {
                         validationSchema = it
                     }, label = { Text("Validation Schema (JSON)") }, singleLine = false, modifier = Modifier.fillMaxWidth())
@@ -539,7 +576,7 @@ fun ConditionEditor(viewModel: ReferenceDataViewModel) {
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -553,9 +590,12 @@ fun ConditionEditor(viewModel: ReferenceDataViewModel) {
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
             ) {
-                LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium)) {
                     item {
-                        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
                             Text("Code", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Text("Description", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(2f))
                             Text(
@@ -568,7 +608,10 @@ fun ConditionEditor(viewModel: ReferenceDataViewModel) {
                         HorizontalDivider()
                     }
                     items(conditions) { condition ->
-                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.spacingLarge),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(condition.code, modifier = Modifier.weight(1f))
                             Text(condition.description ?: "-", modifier = Modifier.weight(2f))
                             Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
@@ -603,7 +646,11 @@ fun ConditionEditor(viewModel: ReferenceDataViewModel) {
                 Column {
                     OutlinedTextField(value = code, onValueChange = {
                         code = it
-                    }, label = { Text("Code (e.g. MNH)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                    }, label = {
+                        Text(
+                            "Code (e.g. MNH)",
+                        )
+                    }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
                     OutlinedTextField(value = description, onValueChange = {
                         description = it
                     }, label = { Text("Description (e.g. Mint Never Hinged)") }, singleLine = true, modifier = Modifier.fillMaxWidth())

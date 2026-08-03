@@ -21,10 +21,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.Flow
 import org.edranor.timbrix.shared.domain.CatalogItemModel
 import org.edranor.timbrix.shared.domain.CollectiblesRepository
+import org.edranor.timbrix.theme.Dimens
 
 @Suppress("FunctionName")
 @Composable
@@ -33,7 +33,7 @@ fun VariantBadges(
     modifier: Modifier = Modifier,
     repository: CollectiblesRepository? = null,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = modifier) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall), modifier = modifier) {
         if (item.majorVariantRootColnectId != null && repository != null) {
             VariantBadgeWithTooltip(
                 text = "Maj",
@@ -102,18 +102,18 @@ private fun VariantBadgeWithTooltip(
             PlainTooltip {
                 if (variants == null) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(Dimens.badgeSize),
                             color = androidx.compose.material3.LocalContentColor.current,
-                            strokeWidth = 2.dp,
+                            strokeWidth = Dimens.borderThicknessThick,
                         )
                         Text("Loading $variantType variants...")
                     }
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
                         Text(
                             text = "$variantType Variants",
                             style = MaterialTheme.typography.titleSmall,
@@ -144,8 +144,8 @@ private fun BadgeLabel(
     Box(
         modifier =
             Modifier
-                .background(backgroundColor, RoundedCornerShape(4.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+                .background(backgroundColor, RoundedCornerShape(Dimens.paddingExtraSmall))
+                .padding(horizontal = Dimens.badgePaddingHorizontal, vertical = Dimens.badgePaddingVertical),
     ) {
         Text(
             text = text,

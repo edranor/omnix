@@ -19,10 +19,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.shared.domain.CollectiblesRepository
 import org.edranor.timbrix.theme.DarkColors
+import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.theme.LightColors
 import org.edranor.timbrix.ui.screens.CatalogScreen
 import org.edranor.timbrix.ui.screens.ReferenceDataScreen
@@ -58,8 +58,8 @@ fun App(
         ModalNavigationDrawer(
             drawerState = drawerState,
             drawerContent = {
-                ModalDrawerSheet(modifier = Modifier.width(300.dp)) {
-                    Text("Timbrix Menu", modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
+                ModalDrawerSheet(modifier = Modifier.width(Dimens.menuWidth)) {
+                    Text("Timbrix Menu", modifier = Modifier.padding(Dimens.paddingMedium), style = MaterialTheme.typography.titleLarge)
                     HorizontalDivider()
                     NavigationDrawerItem(
                         label = { Text("Stamp Catalog") },
@@ -68,7 +68,7 @@ fun App(
                             currentDestination = AppDestination.CATALOG
                             scope.launch { drawerState.close() }
                         },
-                        modifier = Modifier.padding(8.dp),
+                        modifier = Modifier.padding(Dimens.paddingSmall),
                     )
                     NavigationDrawerItem(
                         label = { Text("Reference Data") },
@@ -77,9 +77,9 @@ fun App(
                             currentDestination = AppDestination.REFERENCE_DATA
                             scope.launch { drawerState.close() }
                         },
-                        modifier = Modifier.padding(8.dp),
+                        modifier = Modifier.padding(Dimens.paddingSmall),
                     )
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                     NavigationDrawerItem(
                         label = { Text("Import Data...") },
                         selected = false,
@@ -87,7 +87,7 @@ fun App(
                             scope.launch { drawerState.close() }
                             onImportRequested()
                         },
-                        modifier = Modifier.padding(8.dp),
+                        modifier = Modifier.padding(Dimens.paddingSmall),
                     )
                 }
             },

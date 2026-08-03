@@ -9,10 +9,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import org.edranor.timbrix.shared.domain.CatalogItemModel
 import org.edranor.timbrix.shared.domain.CollectiblesRepository
 import org.edranor.timbrix.shared.ui.VariantBadges
+import org.edranor.timbrix.theme.Dimens
 
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -39,7 +39,7 @@ fun CatalogTableRow(
     val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(country, modifier = Modifier.weight(weightCountry), style = textStyle, color = color, maxLines = 1)
