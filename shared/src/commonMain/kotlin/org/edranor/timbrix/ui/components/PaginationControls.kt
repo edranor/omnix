@@ -14,6 +14,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import org.edranor.timbrix.theme.Dimens
 
+/**
+ * A composable that provides pagination controls (Previous, Next, and Page indicator).
+ *
+ * @param currentPage The current zero-based page index.
+ * @param totalPages The total number of available pages.
+ * @param onNext Callback invoked when the user clicks the "Next" button.
+ * @param onPrev Callback invoked when the user clicks the "Previous" button.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun PaginationControls(

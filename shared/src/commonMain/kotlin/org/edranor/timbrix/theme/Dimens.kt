@@ -2,6 +2,10 @@ package org.edranor.timbrix.theme
 
 import androidx.compose.ui.unit.dp
 
+/**
+ * Defines the standard dimensions used throughout the application's UI.
+ * This includes padding, spacing, elevations, and specific component sizes.
+ */
 object Dimens {
     val paddingExtraSmall = 4.dp
     val paddingSmall = 8.dp

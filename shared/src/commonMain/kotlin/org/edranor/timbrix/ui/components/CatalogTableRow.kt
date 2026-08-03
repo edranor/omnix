@@ -14,6 +14,22 @@ import org.edranor.timbrix.shared.domain.CollectiblesRepository
 import org.edranor.timbrix.shared.ui.VariantBadges
 import org.edranor.timbrix.theme.Dimens
 
+/**
+ * A composable that represents a single row in the catalog table view.
+ *
+ * It displays various attributes of a catalog item in a columnar layout.
+ * It can also be configured to act as the table header.
+ *
+ * @param country The country name.
+ * @param catalog The catalog code.
+ * @param year The issue year.
+ * @param title The item title.
+ * @param value The face value.
+ * @param colnectNo The Colnect identifier.
+ * @param isHeader Indicates whether this row should be styled as a header.
+ * @param item The optional [CatalogItemModel] representing the row data (used for badges).
+ * @param repository The optional repository for fetching variant information.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogTableRow(

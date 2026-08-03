@@ -33,6 +33,16 @@ import org.edranor.timbrix.ui.components.CatalogItemCard
 import org.edranor.timbrix.ui.components.CatalogTableRow
 import org.edranor.timbrix.ui.components.PaginationControls
 
+/**
+ * The main screen for displaying the catalog of collectibles.
+ *
+ * It supports switching between a table view and a card view, searching,
+ * and pagination. It connects to the [CatalogViewModel] to manage its state.
+ *
+ * @param repository The repository for accessing collectibles data.
+ * @param onOpenDrawer Callback invoked to open the navigation drawer.
+ * @param viewModel The ViewModel providing state for this screen.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable

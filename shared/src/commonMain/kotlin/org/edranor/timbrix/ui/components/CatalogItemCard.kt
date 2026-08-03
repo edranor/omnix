@@ -20,6 +20,14 @@ import org.edranor.timbrix.shared.domain.CollectiblesRepository
 import org.edranor.timbrix.shared.ui.VariantBadges
 import org.edranor.timbrix.theme.Dimens
 
+/**
+ * A composable that displays a single catalog item in a card layout.
+ *
+ * It shows the item's title, variant badges, country, catalog code, issue date, and face value.
+ *
+ * @param item The [CatalogItemModel] to display.
+ * @param repository The [CollectiblesRepository] used for fetching variant details.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogItemCard(

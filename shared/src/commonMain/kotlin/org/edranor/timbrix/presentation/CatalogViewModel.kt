@@ -10,6 +10,15 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import org.edranor.timbrix.shared.domain.CollectiblesRepository
 
+/**
+ * ViewModel managing the state for the Catalog screen.
+ *
+ * This class handles pagination, searching, and toggling between different
+ * view modes (table vs. grid) for the catalog items. It communicates with
+ * the [CollectiblesRepository] to fetch data.
+ *
+ * @property repository The repository for accessing collectibles data.
+ */
 class CatalogViewModel(private val repository: CollectiblesRepository?) : ViewModel() {
     private val _isTableView = MutableStateFlow(true)
     val isTableView: StateFlow<Boolean> = _isTableView.asStateFlow()
@@ -45,15 +54,30 @@ class CatalogViewModel(private val repository: CollectiblesRepository?) : ViewMo
             }
         }
 
+    /**
+     * Updates the view mode state.
+     *
+     * @param isTableView True for table view, false for grid view.
+     */
     fun setTableView(isTableView: Boolean) {
         _isTableView.value = isTableView
     }
 
+    /**
+     * Updates the search query and resets the pagination to the first page.
+     *
+     * @param query The search query string.
+     */
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
         _currentPage.value = 0
     }
 
+    /**
+     * Updates the current page index for pagination.
+     *
+     * @param page The new page index (0-based).
+     */
     fun setPage(page: Int) {
         _currentPage.value = page
     }

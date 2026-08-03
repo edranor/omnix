@@ -27,11 +27,23 @@ import org.edranor.timbrix.theme.LightColors
 import org.edranor.timbrix.ui.screens.CatalogScreen
 import org.edranor.timbrix.ui.screens.ReferenceDataScreen
 
+/**
+ * Represents the main navigation destinations within the application.
+ */
 enum class AppDestination {
     CATALOG,
     REFERENCE_DATA,
 }
 
+/**
+ * The main composable for the Timbrix application.
+ *
+ * It sets up the material theme, navigation drawer, and routing between
+ * the primary screens (Catalog and Reference Data).
+ *
+ * @param repository The repository for accessing collectibles data. Defaults to null.
+ * @param onImportRequested Callback invoked when the user selects the import action.
+ */
 @Suppress("FunctionName")
 @Composable
 fun App(

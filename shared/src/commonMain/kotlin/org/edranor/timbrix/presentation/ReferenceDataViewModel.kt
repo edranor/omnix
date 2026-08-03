@@ -15,6 +15,15 @@ import org.edranor.timbrix.shared.domain.CollectiblesRepository
 import org.edranor.timbrix.shared.domain.ConditionModel
 import org.edranor.timbrix.shared.domain.CountryModel
 
+/**
+ * ViewModel managing the state for the Reference Data screen.
+ *
+ * This class handles CRUD operations and state for various reference data tables,
+ * including Catalogs, Countries, Categories, and Conditions. It communicates with
+ * the [CollectiblesRepository] to persist changes.
+ *
+ * @property repository The repository for accessing and modifying collectibles data.
+ */
 class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : ViewModel() {
     private val _selectedTable = MutableStateFlow("Catalogs")
     val selectedTable: StateFlow<String> = _selectedTable.asStateFlow()
@@ -59,23 +68,48 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
     private val _isAddingCondition = MutableStateFlow(false)
     val isAddingCondition: StateFlow<Boolean> = _isAddingCondition.asStateFlow()
 
+    /**
+     * Selects the active reference data table to display.
+     *
+     * @param table The name of the table to select.
+     */
     fun selectTable(table: String) {
         _selectedTable.value = table
     }
 
+    /**
+     * Clears the current application error state.
+     */
     fun clearError() {
         _appError.value = null
     }
 
     // --- Catalog Actions ---
+
+    /**
+     * Updates the state indicating whether a new catalog is being added.
+     *
+     * @param isAdding True if adding a new catalog, false otherwise.
+     */
     fun setAddingCatalog(isAdding: Boolean) {
         _isAddingCatalog.value = isAdding
     }
 
+    /**
+     * Sets the catalog currently being edited.
+     *
+     * @param catalog The catalog to edit, or null to clear the selection.
+     */
     fun setEditingCatalog(catalog: CatalogModel?) {
         _editingCatalog.value = catalog
     }
 
+    /**
+     * Attempts to delete a catalog, checking for references before confirming.
+     * Sets an error if the catalog is in use.
+     *
+     * @param catalog The catalog to delete.
+     */
     fun attemptDeleteCatalog(catalog: CatalogModel) {
         viewModelScope.launch(Dispatchers.Default) {
             val count = repository?.countCatalogItems(catalog.id) ?: 0
@@ -87,6 +121,9 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
         }
     }
 
+    /**
+     * Confirms the deletion of the currently selected catalog.
+     */
     fun confirmDeleteCatalog() {
         _deletingCatalog.value?.let { cat ->
             viewModelScope.launch(Dispatchers.Default) {
@@ -96,10 +133,19 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
         }
     }
 
+    /**
+     * Cancels the deletion of a catalog.
+     */
     fun cancelDeleteCatalog() {
         _deletingCatalog.value = null
     }
 
+    /**
+     * Saves a new or edited catalog.
+     *
+     * @param code The catalog code.
+     * @param name The catalog name.
+     */
     fun saveCatalog(
         code: String,
         name: String,
@@ -123,19 +169,41 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
         }
     }
 
+    /**
+     * Sets the specified catalog as the system default.
+     *
+     * @param id The ID of the catalog to set as default.
+     */
     fun setCatalogAsSystemDefault(id: String) {
         viewModelScope.launch(Dispatchers.Default) { repository?.setCatalogAsSystemDefault(id) }
     }
 
     // --- Country Actions ---
+
+    /**
+     * Updates the state indicating whether a new country is being added.
+     *
+     * @param isAdding True if adding a new country, false otherwise.
+     */
     fun setAddingCountry(isAdding: Boolean) {
         _isAddingCountry.value = isAdding
     }
 
+    /**
+     * Sets the country currently being edited.
+     *
+     * @param country The country to edit, or null to clear the selection.
+     */
     fun setEditingCountry(country: CountryModel?) {
         _editingCountry.value = country
     }
 
+    /**
+     * Attempts to delete a country, checking for references before confirming.
+     * Sets an error if the country is in use.
+     *
+     * @param country The country to delete.
+     */
     fun attemptDeleteCountry(country: CountryModel) {
         viewModelScope.launch(Dispatchers.Default) {
             val count = repository?.countCountryItems(country.id) ?: 0
@@ -147,6 +215,9 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
         }
     }
 
+    /**
+     * Confirms the deletion of the currently selected country.
+     */
     fun confirmDeleteCountry() {
         _deletingCountry.value?.let { country ->
             viewModelScope.launch(Dispatchers.Default) {
@@ -156,10 +227,21 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
         }
     }
 
+    /**
+     * Cancels the deletion of a country.
+     */
     fun cancelDeleteCountry() {
         _deletingCountry.value = null
     }
 
+    /**
+     * Saves a new or edited country.
+     *
+     * @param name The country name.
+     * @param code The country code.
+     * @param shortName The country's short name.
+     * @param defaultCatalogId The default catalog ID for this country.
+     */
     fun saveCountry(
         name: String,
         code: String,
@@ -192,14 +274,31 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
     }
 
     // --- Category Actions ---
+
+    /**
+     * Updates the state indicating whether a new category is being added.
+     *
+     * @param isAdding True if adding a new category, false otherwise.
+     */
     fun setAddingCategory(isAdding: Boolean) {
         _isAddingCategory.value = isAdding
     }
 
+    /**
+     * Sets the category currently being edited.
+     *
+     * @param category The category to edit, or null to clear the selection.
+     */
     fun setEditingCategory(category: CategoryModel?) {
         _editingCategory.value = category
     }
 
+    /**
+     * Attempts to delete a category, checking for references before confirming.
+     * Sets an error if the category is in use.
+     *
+     * @param category The category to delete.
+     */
     fun attemptDeleteCategory(category: CategoryModel) {
         viewModelScope.launch(Dispatchers.Default) {
             val count = repository?.countCategoryItems(category.id) ?: 0
@@ -211,6 +310,9 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
         }
     }
 
+    /**
+     * Confirms the deletion of the currently selected category.
+     */
     fun confirmDeleteCategory() {
         _deletingCategory.value?.let { category ->
             viewModelScope.launch(Dispatchers.Default) {
@@ -220,10 +322,20 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
         }
     }
 
+    /**
+     * Cancels the deletion of a category.
+     */
     fun cancelDeleteCategory() {
         _deletingCategory.value = null
     }
 
+    /**
+     * Saves a new or edited category.
+     *
+     * @param name The category name.
+     * @param uiSchema The UI schema JSON string.
+     * @param validationSchema The validation schema JSON string.
+     */
     fun saveCategory(
         name: String,
         uiSchema: String,
@@ -254,14 +366,31 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
     }
 
     // --- Condition Actions ---
+
+    /**
+     * Updates the state indicating whether a new condition is being added.
+     *
+     * @param isAdding True if adding a new condition, false otherwise.
+     */
     fun setAddingCondition(isAdding: Boolean) {
         _isAddingCondition.value = isAdding
     }
 
+    /**
+     * Sets the condition currently being edited.
+     *
+     * @param condition The condition to edit, or null to clear the selection.
+     */
     fun setEditingCondition(condition: ConditionModel?) {
         _editingCondition.value = condition
     }
 
+    /**
+     * Attempts to delete a condition, checking for references before confirming.
+     * Sets an error if the condition is in use.
+     *
+     * @param condition The condition to delete.
+     */
     fun attemptDeleteCondition(condition: ConditionModel) {
         viewModelScope.launch(Dispatchers.Default) {
             val count = repository?.countConditionItems(condition.id) ?: 0
@@ -273,6 +402,9 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
         }
     }
 
+    /**
+     * Confirms the deletion of the currently selected condition.
+     */
     fun confirmDeleteCondition() {
         _deletingCondition.value?.let { condition ->
             viewModelScope.launch(Dispatchers.Default) {
@@ -282,10 +414,19 @@ class ReferenceDataViewModel(private val repository: CollectiblesRepository?) : 
         }
     }
 
+    /**
+     * Cancels the deletion of a condition.
+     */
     fun cancelDeleteCondition() {
         _deletingCondition.value = null
     }
 
+    /**
+     * Saves a new or edited condition.
+     *
+     * @param code The condition code.
+     * @param description The condition description.
+     */
     fun saveCondition(
         code: String,
         description: String,

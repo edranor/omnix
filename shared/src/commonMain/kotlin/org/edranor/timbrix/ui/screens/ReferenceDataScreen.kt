@@ -51,6 +51,17 @@ import org.edranor.timbrix.shared.domain.CollectiblesRepository
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.TooltipIconButton
 
+/**
+ * The screen for managing application reference data.
+ *
+ * It provides a split-pane layout with a list of tables on the left and
+ * an editor for the selected table on the right. Supported editors include
+ * Catalogs, Countries, Categories, and Conditions.
+ *
+ * @param repository The repository for accessing collectibles data.
+ * @param onBack Callback invoked when the user navigates back.
+ * @param viewModel The ViewModel providing state for this screen.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -118,6 +129,11 @@ fun ReferenceDataScreen(
     }
 }
 
+/**
+ * Editor for managing Catalog reference data.
+ *
+ * @param viewModel The ViewModel handling catalog operations.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogEditor(viewModel: ReferenceDataViewModel) {
@@ -268,6 +284,11 @@ fun CatalogEditor(viewModel: ReferenceDataViewModel) {
     }
 }
 
+/**
+ * Editor for managing Country reference data.
+ *
+ * @param viewModel The ViewModel handling country operations.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CountryEditor(viewModel: ReferenceDataViewModel) {
@@ -435,6 +456,11 @@ fun CountryEditor(viewModel: ReferenceDataViewModel) {
     }
 }
 
+/**
+ * Editor for managing Category reference data.
+ *
+ * @param viewModel The ViewModel handling category operations.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CategoryEditor(viewModel: ReferenceDataViewModel) {
@@ -563,6 +589,11 @@ fun CategoryEditor(viewModel: ReferenceDataViewModel) {
     }
 }
 
+/**
+ * Editor for managing Condition reference data.
+ *
+ * @param viewModel The ViewModel handling condition operations.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun ConditionEditor(viewModel: ReferenceDataViewModel) {

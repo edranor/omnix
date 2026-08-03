@@ -8,6 +8,9 @@ val PrimaryBlue = Color(0xFF1976D2)
 val PrimaryDarkBlue = Color(0xFF004BA0)
 val SecondaryTeal = Color(0xFF009688)
 
+/**
+ * The light color scheme for the application.
+ */
 val LightColors =
     lightColorScheme(
         primary = PrimaryBlue,
@@ -23,6 +26,9 @@ val LightColors =
         surfaceVariant = Color(0xFFFAFAFA),
     )
 
+/**
+ * The dark color scheme for the application.
+ */
 val DarkColors =
     darkColorScheme(
         primary = Color(0xFFA8C7FA),

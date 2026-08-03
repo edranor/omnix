@@ -9,6 +9,13 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 
+/**
+ * An icon button wrapped with a tooltip that appears on hover or long-press.
+ *
+ * @param text The text to display inside the tooltip.
+ * @param onClick Callback invoked when the button is clicked.
+ * @param icon The composable content for the icon.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
