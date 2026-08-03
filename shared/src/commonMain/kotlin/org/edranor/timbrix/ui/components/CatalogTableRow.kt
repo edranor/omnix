@@ -10,8 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.edranor.timbrix.shared.domain.CatalogItemModel
-import org.edranor.timbrix.shared.domain.CollectiblesRepository
-import org.edranor.timbrix.shared.ui.VariantBadges
 import org.edranor.timbrix.theme.Dimens
 
 /**
@@ -41,7 +39,9 @@ fun CatalogTableRow(
     colnectNo: String,
     isHeader: Boolean = false,
     item: CatalogItemModel? = null,
-    repository: CollectiblesRepository? = null,
+    onFetchMajorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
+    onFetchMinorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
+    onFetchOverprintVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
 ) {
     val weightCountry = 1.5f
     val weightCatalog = 1.5f
@@ -66,7 +66,12 @@ fun CatalogTableRow(
             if (isHeader) {
                 Text("Variant", style = textStyle, color = color, maxLines = 1)
             } else if (item != null) {
-                VariantBadges(item, repository = repository)
+                VariantBadges(
+                    item = item,
+                    onFetchMajorVariants = onFetchMajorVariants,
+                    onFetchMinorVariants = onFetchMinorVariants,
+                    onFetchOverprintVariants = onFetchOverprintVariants,
+                )
             }
         }
         Text(value, modifier = Modifier.weight(weightValue), style = textStyle, color = color, maxLines = 1)

@@ -81,4 +81,25 @@ class CatalogViewModel(private val repository: CollectiblesRepository?) : ViewMo
     fun setPage(page: Int) {
         _currentPage.value = page
     }
+
+    /**
+     * Retrieves major variants for a given catalog item.
+     *
+     * @param colnectId The colnect ID of the root item.
+     */
+    fun getMajorVariants(colnectId: String) = repository?.getMajorVariants(colnectId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+
+    /**
+     * Retrieves minor variants for a given catalog item.
+     *
+     * @param colnectId The colnect ID of the root item.
+     */
+    fun getMinorVariants(colnectId: String) = repository?.getMinorVariants(colnectId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+
+    /**
+     * Retrieves overprint variants for a given catalog item.
+     *
+     * @param colnectId The colnect ID of the root item.
+     */
+    fun getOverprintVariants(colnectId: String) = repository?.getOverprintVariants(colnectId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
 }

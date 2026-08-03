@@ -16,8 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import org.edranor.timbrix.shared.domain.CatalogItemModel
-import org.edranor.timbrix.shared.domain.CollectiblesRepository
-import org.edranor.timbrix.shared.ui.VariantBadges
 import org.edranor.timbrix.theme.Dimens
 
 /**
@@ -26,17 +24,19 @@ import org.edranor.timbrix.theme.Dimens
  * It shows the item's title, variant badges, country, catalog code, issue date, and face value.
  *
  * @param item The [CatalogItemModel] to display.
- * @param repository The [CollectiblesRepository] used for fetching variant details.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogItemCard(
     item: CatalogItemModel,
-    repository: CollectiblesRepository? = null,
+    modifier: Modifier = Modifier,
+    onFetchMajorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
+    onFetchMinorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
+    onFetchOverprintVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
 ) {
     Card(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .padding(vertical = Dimens.paddingSmall),
         elevation = CardDefaults.cardElevation(Dimens.cardElevation),
@@ -49,7 +49,12 @@ fun CatalogItemCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(item.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                VariantBadges(item, repository = repository)
+                VariantBadges(
+                    item = item,
+                    onFetchMajorVariants = onFetchMajorVariants,
+                    onFetchMinorVariants = onFetchMinorVariants,
+                    onFetchOverprintVariants = onFetchOverprintVariants,
+                )
             }
             Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 

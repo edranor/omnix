@@ -139,7 +139,6 @@ fun CatalogScreen(
                                 value = "FV",
                                 colnectNo = "Colnect",
                                 isHeader = true,
-                                repository = repository,
                             )
                             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                             LazyColumn(modifier = Modifier.weight(1f)) {
@@ -169,7 +168,9 @@ fun CatalogScreen(
                                         colnectNo = item.colnectId ?: "-",
                                         isHeader = false,
                                         item = item,
-                                        repository = repository,
+                                        onFetchMajorVariants = viewModel::getMajorVariants,
+                                        onFetchMinorVariants = viewModel::getMinorVariants,
+                                        onFetchOverprintVariants = viewModel::getOverprintVariants,
                                     )
                                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                                 }
@@ -200,7 +201,12 @@ fun CatalogScreen(
                                 }
                             }
                             items(items) { item ->
-                                CatalogItemCard(item, repository)
+                                CatalogItemCard(
+                                    item = item,
+                                    onFetchMajorVariants = viewModel::getMajorVariants,
+                                    onFetchMinorVariants = viewModel::getMinorVariants,
+                                    onFetchOverprintVariants = viewModel::getOverprintVariants,
+                                )
                             }
                             if (currentPage < totalPages - 1) {
                                 item {

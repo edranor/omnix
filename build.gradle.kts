@@ -14,7 +14,6 @@ plugins {
 subprojects {
     apply(plugin = "io.gitlab.arturbosch.detekt")
     apply(plugin = "org.jlleitschuh.gradle.ktlint")
-
 }
 
 tasks.register("installGitHooks", Exec::class) {
