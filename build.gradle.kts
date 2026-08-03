@@ -14,13 +14,7 @@ plugins {
 subprojects {
     apply(plugin = "io.gitlab.arturbosch.detekt")
     apply(plugin = "org.jlleitschuh.gradle.ktlint")
-    
-    configure<org.jlleitschuh.gradle.ktlint.KtlintExtension> {
-        filter {
-            exclude("**/build/**")
-            exclude("**/generated/**")
-        }
-    }
+
 }
 
 tasks.register("installGitHooks", Exec::class) {

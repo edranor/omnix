@@ -1271,6 +1271,7 @@ fun ConditionEditor(repository: CollectiblesRepository?) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@Suppress("ktlint:standard:function-naming")
 fun TooltipIconButton(
     text: String,
     onClick: () -> Unit,

@@ -48,7 +48,8 @@ fun org.edranor.timbrix.shared.db.Catalog_item.toDomainModel(): CatalogItemModel
         id = id,
         categoryId = category_id,
         countryId = country_id,
-        countryName = null, // Raw table doesn't have the joined name
+        // Raw table doesn't have the joined name
+        countryName = null,
         countryShortName = null,
         title = title,
         issueYear = issue_year,

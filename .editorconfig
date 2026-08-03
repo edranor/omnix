@@ -1,2 +1,5 @@
 [*.{kt,kts}]
-ktlint_ignore = build/**, **/build/**, **/generated/**
+ktlint_ignore = build/**, **/build/**, **/generated/**, **/sqldelight/**
+
+[**/build/generated/**]
+ktlint_standard = disabled
