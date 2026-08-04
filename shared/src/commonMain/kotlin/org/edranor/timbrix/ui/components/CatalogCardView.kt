@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.Flow
+import org.edranor.timbrix.presentation.CatalogColumn
 import org.edranor.timbrix.shared.domain.CatalogItemModel
 
 @Suppress("FunctionName", "ktlint:standard:function-naming")
@@ -15,6 +16,7 @@ fun CatalogCardView(
     items: List<CatalogItemModel>,
     currentPage: Int,
     totalPages: Int,
+    visibleColumns: List<CatalogColumn>,
     onNextPage: () -> Unit,
     onPrevPage: () -> Unit,
     onFetchMajorVariants: (String) -> Flow<List<CatalogItemModel>>,
@@ -36,6 +38,7 @@ fun CatalogCardView(
             items(items) { item ->
                 CatalogItemCard(
                     item = item,
+                    visibleColumns = visibleColumns,
                     onFetchMajorVariants = onFetchMajorVariants,
                     onFetchMinorVariants = onFetchMinorVariants,
                     onFetchOverprintVariants = onFetchOverprintVariants,

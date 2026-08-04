@@ -157,6 +157,7 @@ fun CatalogScreen(
                         items = items,
                         currentPage = currentPage,
                         totalPages = totalPages,
+                        visibleColumns = visibleColumns,
                         onNextPage = onNextPage,
                         onPrevPage = onPrevPage,
                         onFetchMajorVariants = viewModel::getMajorVariants,

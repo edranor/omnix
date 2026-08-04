@@ -15,6 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import org.edranor.timbrix.presentation.CatalogColumn
 import org.edranor.timbrix.shared.domain.CatalogItemModel
 import org.edranor.timbrix.theme.Dimens
 
@@ -29,6 +32,7 @@ import org.edranor.timbrix.theme.Dimens
 @Composable
 fun CatalogItemCard(
     item: CatalogItemModel,
+    visibleColumns: List<CatalogColumn>,
     modifier: Modifier = Modifier,
     onFetchMajorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
     onFetchMinorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
@@ -90,6 +94,17 @@ fun CatalogItemCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            visibleColumns.filterIsInstance<CatalogColumn.DynamicDetail>().forEach { column ->
+                val rawValue = item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
+                if (!rawValue.isNullOrBlank()) {
+                    Text(
+                        text = "${column.title}: $rawValue",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

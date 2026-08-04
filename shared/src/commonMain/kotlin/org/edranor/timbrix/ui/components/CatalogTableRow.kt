@@ -9,6 +9,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.presentation.CatalogColumn
 import org.edranor.timbrix.shared.domain.CatalogItemModel
 import org.edranor.timbrix.theme.Dimens
@@ -85,7 +87,8 @@ fun CatalogTableRow(
                             )
                         }
                         is CatalogColumn.DynamicDetail -> {
-                            Text("-", style = textStyle, color = color, maxLines = 1)
+                            val rawValue = item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull ?: "-"
+                            Text(rawValue, style = textStyle, color = color, maxLines = 1)
                         }
                     }
                 }
