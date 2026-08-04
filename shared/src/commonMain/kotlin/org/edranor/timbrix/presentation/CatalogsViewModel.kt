@@ -90,5 +90,4 @@ class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel
             }
         }
     }
-
 }

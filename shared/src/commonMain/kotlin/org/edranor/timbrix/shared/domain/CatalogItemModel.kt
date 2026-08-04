@@ -20,7 +20,9 @@ data class CatalogItemModel(
     val issueYear: Long?,
     val issueDate: String?,
     val faceValue: String?,
-    val denomination: String?,
+    val denominationId: String?,
+    val denominationName: String?,
+    val denominationSymbol: String?,
     val colnectId: String?,
     val majorVariantRootColnectId: String?,
     val minorVariantRootColnectId: String?,
@@ -38,6 +40,21 @@ data class CatalogItemModel(
 
     val color: String?
         get() = details["Colors"]?.toString()?.replace("\"", "")
+
+    val displayFaceValue: String
+        get() {
+            val fv = faceValue ?: ""
+            val sym = denominationSymbol ?: denominationName ?: ""
+            return if (fv.isNotBlank() && sym.isNotBlank()) {
+                "$fv $sym".trim()
+            } else if (fv.isNotBlank()) {
+                fv
+            } else if (sym.isNotBlank()) {
+                sym
+            } else {
+                "Unknown"
+            }
+        }
 }
 
 /**
@@ -56,7 +73,9 @@ fun org.edranor.timbrix.shared.db.Catalog_item.toDomainModel(): CatalogItemModel
         issueYear = issue_year,
         issueDate = issue_date,
         faceValue = face_value,
-        denomination = denomination,
+        denominationId = denomination_id,
+        denominationName = null,
+        denominationSymbol = null,
         colnectId = colnect_id,
         majorVariantRootColnectId = major_variant_root_colnect_id,
         minorVariantRootColnectId = minor_variant_root_colnect_id,
@@ -79,7 +98,9 @@ fun org.edranor.timbrix.shared.db.GetCatalogItemsPaged.toDomainModel(): CatalogI
         issueYear = issue_year,
         issueDate = issue_date,
         faceValue = face_value,
-        denomination = denomination,
+        denominationId = denomination_id,
+        denominationName = denomination_name,
+        denominationSymbol = denomination_symbol,
         colnectId = colnect_id,
         majorVariantRootColnectId = major_variant_root_colnect_id,
         minorVariantRootColnectId = minor_variant_root_colnect_id,
@@ -101,7 +122,9 @@ fun org.edranor.timbrix.shared.db.SearchCatalogItemsPaged.toDomainModel(): Catal
         issueYear = issue_year,
         issueDate = issue_date,
         faceValue = face_value,
-        denomination = denomination,
+        denominationId = denomination_id,
+        denominationName = denomination_name,
+        denominationSymbol = denomination_symbol,
         colnectId = colnect_id,
         majorVariantRootColnectId = major_variant_root_colnect_id,
         minorVariantRootColnectId = minor_variant_root_colnect_id,

@@ -83,7 +83,7 @@ class CategoriesViewModel(
                             name,
                             uiSchema.takeIf { it.isNotBlank() },
                             validationSchema.takeIf { it.isNotBlank() },
-                            defaultCatalogId
+                            defaultCatalogId,
                         )
                     } else {
                         _editingCategory.value?.let { category ->
@@ -92,7 +92,7 @@ class CategoriesViewModel(
                                 name,
                                 uiSchema.takeIf { it.isNotBlank() },
                                 validationSchema.takeIf { it.isNotBlank() },
-                                defaultCatalogId
+                                defaultCatalogId,
                             )
                         }
                     }

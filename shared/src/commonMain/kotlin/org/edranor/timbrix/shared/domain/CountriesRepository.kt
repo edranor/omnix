@@ -64,11 +64,36 @@ class CountriesRepository(
             .associate { (it.category_id ?: "") to (it.catalog_id ?: "") }
     }
 
-    fun setCountryDefaultCatalog(countryId: String, categoryId: String, catalogId: String?) {
+    fun setCountryDefaultCatalog(
+        countryId: String,
+        categoryId: String,
+        catalogId: String?,
+    ) {
         if (catalogId == null) {
             queries.deleteCountryDefaultCatalog(countryId, categoryId)
         } else {
             queries.insertCountryDefaultCatalog(countryId, categoryId, catalogId)
         }
+    }
+
+    fun getOrCreateDenomination(
+        countryId: String,
+        name: String,
+        symbol: String?,
+    ): String {
+        val existing = queries.getDenominationByNameAndCountry(name, countryId).executeAsOneOrNull()
+        if (existing != null) return existing.id
+
+        val newId = "den_${countryId}_${name.hashCode().toUInt()}"
+        queries.insertCountryDenomination(newId, countryId, name, symbol)
+        return newId
+    }
+
+    fun getDenominationImportRule(
+        categoryId: String,
+        countryId: String,
+        importMatchString: String,
+    ): org.edranor.timbrix.shared.db.Denomination_import_rule? {
+        return queries.getDenominationImportRule(categoryId, countryId, importMatchString).executeAsOneOrNull()
     }
 }

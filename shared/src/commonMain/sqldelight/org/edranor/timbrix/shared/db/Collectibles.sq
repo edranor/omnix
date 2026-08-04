@@ -32,6 +32,22 @@ CREATE TABLE country_default_catalog (
     PRIMARY KEY (country_id, category_id)
 );
 
+CREATE TABLE country_denomination (
+    id TEXT PRIMARY KEY,
+    country_id TEXT NOT NULL REFERENCES country(id),
+    name TEXT NOT NULL,
+    symbol TEXT
+);
+
+CREATE TABLE denomination_import_rule (
+    id TEXT PRIMARY KEY,
+    category_id TEXT NOT NULL REFERENCES category_schema(id),
+    country_id TEXT NOT NULL REFERENCES country(id),
+    import_match_string TEXT NOT NULL,
+    target_denomination_id TEXT NOT NULL REFERENCES country_denomination(id),
+    value_multiplier REAL NOT NULL
+);
+
 CREATE TABLE catalog_item (
     id TEXT PRIMARY KEY,
     category_id TEXT REFERENCES category_schema(id),
@@ -40,7 +56,7 @@ CREATE TABLE catalog_item (
     issue_year INTEGER,
     issue_date TEXT,
     face_value TEXT,
-    denomination TEXT,
+    denomination_id TEXT REFERENCES country_denomination(id),
     colnect_id TEXT UNIQUE,
     
     -- Loose References (Store Colnect IDs here, NO foreign key constraints)
@@ -204,8 +220,26 @@ SELECT * FROM country_default_catalog WHERE country_id = ?;
 deleteCountryDefaultCatalog:
 DELETE FROM country_default_catalog WHERE country_id = ? AND category_id = ?;
 
+insertCountryDenomination:
+INSERT OR REPLACE INTO country_denomination (id, country_id, name, symbol)
+VALUES (?, ?, ?, ?);
+
+getCountryDenominations:
+SELECT * FROM country_denomination WHERE country_id = ?;
+
+getDenominationByNameAndCountry:
+SELECT * FROM country_denomination WHERE name = ? AND country_id = ? LIMIT 1;
+
+insertDenominationImportRule:
+INSERT OR REPLACE INTO denomination_import_rule (id, category_id, country_id, import_match_string, target_denomination_id, value_multiplier)
+VALUES (?, ?, ?, ?, ?, ?);
+
+getDenominationImportRule:
+SELECT * FROM denomination_import_rule 
+WHERE category_id = ? AND country_id = ? AND import_match_string = ? LIMIT 1;
+
 insertCatalogItem:
-INSERT OR REPLACE INTO catalog_item (id, category_id, country_id, title, issue_year, issue_date, face_value, denomination, colnect_id, major_variant_root_colnect_id, minor_variant_root_colnect_id, overprint_root_colnect_id, details)
+INSERT OR REPLACE INTO catalog_item (id, category_id, country_id, title, issue_year, issue_date, face_value, denomination_id, colnect_id, major_variant_root_colnect_id, minor_variant_root_colnect_id, overprint_root_colnect_id, details)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 countCatalogItems:
@@ -237,13 +271,14 @@ SELECT *
 FROM catalog_item;
 
 getCatalogItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol
 FROM catalog_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
 LEFT JOIN country_default_catalog cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
 LEFT JOIN item_catalog_code icc ON icc.catalog_item_id = c.id AND icc.catalog_id = COALESCE(cdc.catalog_id, cs.default_catalog_id)
 LEFT JOIN catalog cat ON cat.id = COALESCE(cdc.catalog_id, cs.default_catalog_id)
+LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
 WHERE (:categoryId IS NULL OR c.category_id = :categoryId)
 ORDER BY c.issue_year ASC, c.title ASC
 LIMIT :limit OFFSET :offset;
@@ -253,13 +288,14 @@ SELECT COUNT(*) FROM catalog_item
 WHERE (:categoryId IS NULL OR category_id = :categoryId);
 
 searchCatalogItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol
 FROM catalog_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
 LEFT JOIN country_default_catalog cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
 LEFT JOIN item_catalog_code icc ON icc.catalog_item_id = c.id AND icc.catalog_id = COALESCE(cdc.catalog_id, cs.default_catalog_id)
 LEFT JOIN catalog cat ON cat.id = COALESCE(cdc.catalog_id, cs.default_catalog_id)
+LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
 WHERE ((:categoryId IS NULL OR c.category_id = :categoryId) AND (c.title LIKE '%' || :query || '%'
    OR c.issue_year LIKE '%' || :query || '%'))
 ORDER BY c.issue_year ASC, c.title ASC

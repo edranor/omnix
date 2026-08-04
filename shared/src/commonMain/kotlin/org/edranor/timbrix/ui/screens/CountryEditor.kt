@@ -121,10 +121,10 @@ fun CountryEditor(viewModel: CountriesViewModel) {
         var name by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.name ?: "") }
         var code by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.code ?: "") }
         var shortName by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.shortName ?: "") }
-        
+
         var defaultCatalogs by remember(isAdding, editingCountry) {
             mutableStateOf(
-                editingCountry?.let { viewModel.getCountryDefaultCatalogs(it.id) } ?: emptyMap()
+                editingCountry?.let { viewModel.getCountryDefaultCatalogs(it.id) } ?: emptyMap(),
             )
         }
 
@@ -161,10 +161,10 @@ fun CountryEditor(viewModel: CountriesViewModel) {
                     categories.forEach { category ->
                         var dropdownExpanded by remember { mutableStateOf(false) }
                         val currentCatalogId = defaultCatalogs[category.id]
-                        
+
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall)
+                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                         ) {
                             Text("${category.name} Default:", modifier = Modifier.weight(1f))
                             Box {

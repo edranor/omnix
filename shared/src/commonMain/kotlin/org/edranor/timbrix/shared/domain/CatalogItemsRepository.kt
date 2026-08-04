@@ -120,7 +120,7 @@ class CatalogItemsRepository(
             issue_year = item.issueYear,
             issue_date = item.issueDate,
             face_value = item.faceValue,
-            denomination = item.denomination,
+            denomination_id = item.denominationId,
             colnect_id = item.colnectId,
             major_variant_root_colnect_id = item.majorVariantRootColnectId,
             minor_variant_root_colnect_id = item.minorVariantRootColnectId,

@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.edranor.timbrix.shared.domain.CategoriesRepository
 import org.edranor.timbrix.shared.domain.CatalogsRepository
+import org.edranor.timbrix.shared.domain.CategoriesRepository
 import org.edranor.timbrix.shared.domain.CountriesRepository
 import org.edranor.timbrix.shared.domain.CountryModel
 
@@ -85,23 +85,24 @@ class CountriesViewModel(
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.Default) {
-                    val countryId = if (_isAddingCountry.value) {
-                        repository?.addCountry(
-                            name,
-                            code.takeIf { it.isNotBlank() },
-                            shortName.takeIf { it.isNotBlank() }
-                        )
-                    } else {
-                        _editingCountry.value?.let { country ->
-                            repository?.updateCountry(
-                                country.id,
+                    val countryId =
+                        if (_isAddingCountry.value) {
+                            repository?.addCountry(
                                 name,
                                 code.takeIf { it.isNotBlank() },
-                                shortName.takeIf { it.isNotBlank() }
+                                shortName.takeIf { it.isNotBlank() },
                             )
-                            country.id
+                        } else {
+                            _editingCountry.value?.let { country ->
+                                repository?.updateCountry(
+                                    country.id,
+                                    name,
+                                    code.takeIf { it.isNotBlank() },
+                                    shortName.takeIf { it.isNotBlank() },
+                                )
+                                country.id
+                            }
                         }
-                    }
 
                     if (countryId != null && repository != null) {
                         defaultCatalogs.forEach { (categoryId, catalogId) ->

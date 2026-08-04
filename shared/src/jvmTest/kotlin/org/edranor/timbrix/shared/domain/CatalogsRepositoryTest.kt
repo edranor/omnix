@@ -8,7 +8,6 @@ import org.edranor.timbrix.shared.db.TimbrixDatabase
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CatalogsRepositoryTest {

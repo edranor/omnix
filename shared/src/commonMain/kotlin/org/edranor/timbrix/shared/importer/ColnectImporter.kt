@@ -135,6 +135,26 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                 val faceValue = formattedFaceValue?.takeIf { it.isNotBlank() }
                 val denomination = rawCurrency?.takeIf { it.isNotBlank() }
 
+                var finalFaceValue = faceValue
+                var finalDenominationId: String? = null
+
+                if (denomination != null) {
+                    val rule = countriesRepository.getDenominationImportRule(categoryId, countryId, denomination)
+                    if (rule != null) {
+                        finalDenominationId = rule.target_denomination_id
+
+                        if (finalFaceValue != null) {
+                            val parsedValue = parseToDouble(finalFaceValue)
+                            if (parsedValue != null) {
+                                val newVal = parsedValue * rule.value_multiplier
+                                finalFaceValue = formatFraction(newVal)
+                            }
+                        }
+                    } else {
+                        finalDenominationId = countriesRepository.getOrCreateDenomination(countryId, denomination, null)
+                    }
+                }
+
                 val issueYear = Regex("\\d{4}").find(issuedOn)?.value?.toLongOrNull()
                 val colnectId = link.substringAfterLast("/").takeIf { it.isNotBlank() }
 
@@ -170,8 +190,10 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                         title = name,
                         issueYear = issueYear,
                         issueDate = issuedOn,
-                        faceValue = faceValue,
-                        denomination = denomination,
+                        faceValue = finalFaceValue,
+                        denominationId = finalDenominationId,
+                        denominationName = null,
+                        denominationSymbol = null,
                         colnectId = colnectId,
                         majorVariantRootColnectId = majorRoot,
                         minorVariantRootColnectId = minorRoot,
@@ -211,5 +233,35 @@ class ColnectImporter(private val database: TimbrixDatabase) {
         }
 
         return ImportResult(importedCount, errors)
+    }
+
+    private fun parseToDouble(value: String): Double? {
+        val clean = value.replace(",", ".")
+        val doubleVal = clean.toDoubleOrNull()
+        if (doubleVal != null) return doubleVal
+
+        // Try unicode fractions
+        return when (clean) {
+            "¼" -> 0.25
+            "½" -> 0.5
+            "¾" -> 0.75
+            else -> null
+        }
+    }
+
+    private fun formatFraction(value: Double): String {
+        val rounded = kotlin.math.round(value * 100).toInt()
+        val intPart = value.toInt()
+        val fractionPart = rounded % 100
+
+        val fractionString =
+            when (fractionPart) {
+                25 -> "1/4"
+                50 -> "1/2"
+                75 -> "3/4"
+                else -> return value.toString().removeSuffix(".0")
+            }
+
+        return if (intPart > 0) "$intPart $fractionString" else fractionString
     }
 }

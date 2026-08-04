@@ -17,7 +17,7 @@ class CategoriesRepository(
     fun ensureCategoryExists(
         id: String,
         name: String,
-        defaultCatalogId: String? = null
+        defaultCatalogId: String? = null,
     ) {
         queries.insertCategory(id, name, "{}", "{}", defaultCatalogId)
     }
@@ -44,7 +44,7 @@ class CategoriesRepository(
         name: String,
         uiSchema: String?,
         validationSchema: String?,
-        defaultCatalogId: String?
+        defaultCatalogId: String?,
     ) {
         queries.updateCategory(name, uiSchema ?: "{}", validationSchema ?: "{}", defaultCatalogId, id)
     }

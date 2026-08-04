@@ -145,7 +145,9 @@ fun CategoryEditor(viewModel: CategoriesViewModel) {
                     }, singleLine = false, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
                     OutlinedTextField(value = validationSchema, onValueChange = {
                         validationSchema = it
-                    }, label = { Text("Validation Schema (JSON)") }, singleLine = false, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
+                    }, label = {
+                        Text("Validation Schema (JSON)")
+                    }, singleLine = false, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
 
                     Box {
                         val selectedCode = catalogs.find { it.id == defaultCatalogId }?.code ?: "None"

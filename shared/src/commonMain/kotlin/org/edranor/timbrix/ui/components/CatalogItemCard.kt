@@ -76,8 +76,8 @@ fun CatalogItemCard(
                                     is CatalogColumn.CatalogCode -> item.catalogCode
                                     is CatalogColumn.Issued -> item.issueDate
                                     is CatalogColumn.IssueYear -> item.issueYear?.toString()
-                                    is CatalogColumn.FaceValue -> item.faceValue
-                                    is CatalogColumn.Denomination -> item.denomination
+                                    is CatalogColumn.FaceValue -> item.displayFaceValue
+                                    is CatalogColumn.Denomination -> item.denominationName
                                     is CatalogColumn.DynamicDetail -> item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
                                     else -> null
                                 }?.takeIf { it.isNotBlank() }
@@ -158,16 +158,16 @@ fun CatalogItemCard(
                         is CatalogColumn.FaceValue -> {
                             if (item.faceValue != null) {
                                 Text(
-                                    text = "Face Value: ${item.faceValue}",
+                                    text = "Face Value: ${item.displayFaceValue}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                         is CatalogColumn.Denomination -> {
-                            if (item.denomination != null) {
+                            if (item.denominationName != null) {
                                 Text(
-                                    text = "Denomination: ${item.denomination}",
+                                    text = "Denomination: ${item.denominationName}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
