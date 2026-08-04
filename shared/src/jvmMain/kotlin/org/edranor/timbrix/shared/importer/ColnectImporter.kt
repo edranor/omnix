@@ -23,7 +23,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
     private val countriesRepository = CountriesRepository(database)
     private val catalogItemsRepository = CatalogItemsRepository(database)
 
-    private fun sanitizeValue(input: String): String {
+    internal fun sanitizeValue(input: String): String {
         var cleaned = input
         // Decode common HTML entities first (Colnect uses &amp;, &quot;, &lt;, &gt;)
         cleaned =

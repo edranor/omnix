@@ -38,4 +38,24 @@ class ColnectImporterTest {
             println("Successfully imported: ${firstItem.title} (Year: ${firstItem.issueYear})")
             println("Details JSON Payload: ${firstItem.details}")
         }
+
+    @Test
+    fun testSanitizeValue() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        TimbrixDatabase.Schema.create(driver)
+        val database = TimbrixDatabase(driver)
+        val importer = ColnectImporter(database)
+
+        // Test basic HTML stripping
+        kotlin.test.assertEquals("comb 15 x 14", importer.sanitizeValue("comb<i> 15 x 14</i>"))
+        // Test entity decoding then stripping
+        kotlin.test.assertEquals("comb 15 x 14", importer.sanitizeValue("comb&lt;i&gt; 15 x 14&lt;/i&gt;"))
+        // Test BBCode stripping
+        kotlin.test.assertEquals("Headtype IIIa", importer.sanitizeValue("[b]Headtype IIIa[/b]"))
+        // Test <br> replacement with space
+        kotlin.test.assertEquals("Line1 Line2", importer.sanitizeValue("Line1<br>Line2"))
+        kotlin.test.assertEquals("Line1 Line2", importer.sanitizeValue("Line1<br/>Line2"))
+        // Test excessive space cleanup
+        kotlin.test.assertEquals("A B", importer.sanitizeValue("A   B"))
+    }
 }
