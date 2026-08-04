@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="code_e_g_mnh">Code (e.g. MNH)</string>
+    <string name="description_e_g_mint_never_hin">Description (e.g. Mint Never Hinged)</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete_condition">Delete Condition</string>
+    <string name="delete">Delete</string>
+    <string name="error">Error</string>
+    <string name="ok">OK</string>
+    <string name="code_e_g_sg">Code (e.g. Sg)</string>
+    <string name="name">Name</string>
+    <string name="delete_catalog">Delete Catalog</string>
+    <string name="str"> ▼</string>
+    <string name="str_1">☰</string>
+    <string name="layout">Layout</string>
+    <string name="search_by_title_or_year">Search by title or year...</string>
+    <string name="name_e_g_stamps">Name (e.g. stamps)</string>
+    <string name="ui_schema_json">UI Schema (JSON)</string>
+    <string name="validation_schema_json">Validation Schema (JSON)</string>
+    <string name="none">None</string>
+    <string name="delete_category">Delete Category</string>
+    <string name="full_name_e_g_united_kingdom">Full Name (e.g. United Kingdom)</string>
+    <string name="iso_code_e_g_gb">ISO Code (e.g. GB)</string>
+    <string name="short_name_e_g_uk">Short Name (e.g. UK)</string>
+    <string name="delete_country">Delete Country</string>
+    <string name="display_name_e_g_farthing">Display Name (e.g. Farthing)</string>
+    <string name="symbol_is_a_prefix_e_g_1_vs_1d">Symbol is a prefix (e.g. £1 vs 1d)</string>
+    <string name="category">Category:</string>
+    <string name="target">Target:</string>
+    <string name="multiplier_e_g_0_25">Multiplier (e.g. 0.25)</string>
+    <string name="create_rule">Create Rule</string>
+    <string name="edit_details">Edit Details</string>
+    <string name="reference_data">Reference Data</string>
+    <string name="str_2">←</string>
+    <string name="tables">Tables</string>
+    <string name="previous">&lt; Previous</string>
+    <string name="next">Next &gt;</string>
+    <string name="layout_settings">Layout Settings</string>
+    <string name="visible_fields">Visible Fields</string>
+    <string name="repeat_field_in_body_layout">Repeat field in body layout</string>
+    <string name="actions">Actions</string>
+    <string name="add">Add</string>
+    <string name="edit">Edit</string>
+</resources>

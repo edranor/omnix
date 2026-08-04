@@ -1,5 +1,6 @@
 [*.{kt,kts}]
 ktlint_ignore = build/**, **/build/**, **/generated/**, **/sqldelight/**
+ktlint_standard_no-wildcard-imports = disabled
 
 [**/build/generated/**]
 ktlint_standard = disabled

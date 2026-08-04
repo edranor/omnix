@@ -25,6 +25,8 @@ import org.edranor.timbrix.shared.domain.CountryModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CrudColumn
 import org.edranor.timbrix.ui.components.CrudListEditor
+import org.jetbrains.compose.resources.stringResource
+import timbrix_kmp.shared.generated.resources.*
 
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -85,21 +87,21 @@ fun CountryEditor(
                             OutlinedTextField(
                                 value = name,
                                 onValueChange = { name = it },
-                                label = { Text("Full Name (e.g. United Kingdom)") },
+                                label = { Text(stringResource(Res.string.full_name_e_g_united_kingdom)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
                             OutlinedTextField(
                                 value = code,
                                 onValueChange = { code = it },
-                                label = { Text("ISO Code (e.g. GB)") },
+                                label = { Text(stringResource(Res.string.iso_code_e_g_gb)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
                             OutlinedTextField(
                                 value = shortName,
                                 onValueChange = { shortName = it },
-                                label = { Text("Short Name (e.g. UK)") },
+                                label = { Text(stringResource(Res.string.short_name_e_g_uk)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
@@ -123,7 +125,7 @@ fun CountryEditor(
                                             onDismissRequest = { dropdownExpanded = false },
                                         ) {
                                             DropdownMenuItem(
-                                                text = { Text("None") },
+                                                text = { Text(stringResource(Res.string.none)) },
                                                 onClick = {
                                                     val newMap = defaultCatalogs.toMutableMap()
                                                     newMap.remove(category.id)
@@ -149,13 +151,13 @@ fun CountryEditor(
                         }
                     },
                     confirmButton = {
-                        Button(onClick = { onSave(name, code, shortName, defaultCatalogs) }) { Text("Save") }
+                        Button(onClick = { onSave(name, code, shortName, defaultCatalogs) }) { Text(stringResource(Res.string.save)) }
                     },
                     dismissButton = {
                         TextButton(onClick = {
                             onSetAdding(false)
                             onSetEditing(null)
-                        }) { Text("Cancel") }
+                        }) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }
@@ -163,13 +165,13 @@ fun CountryEditor(
             if (deletingCountry != null) {
                 AlertDialog(
                     onDismissRequest = onCancelDelete,
-                    title = { Text("Delete Country") },
+                    title = { Text(stringResource(Res.string.delete_country)) },
                     text = { Text("Are you sure you want to delete '${deletingCountry.name}'?") },
                     confirmButton = {
-                        Button(onClick = onConfirmDelete) { Text("Delete") }
+                        Button(onClick = onConfirmDelete) { Text(stringResource(Res.string.delete)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = onCancelDelete) { Text("Cancel") }
+                        TextButton(onClick = onCancelDelete) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }
@@ -177,10 +179,10 @@ fun CountryEditor(
             if (appError != null) {
                 AlertDialog(
                     onDismissRequest = onClearError,
-                    title = { Text("Error") },
+                    title = { Text(stringResource(Res.string.error)) },
                     text = { Text(appError) },
                     confirmButton = {
-                        TextButton(onClick = onClearError) { Text("OK") }
+                        TextButton(onClick = onClearError) { Text(stringResource(Res.string.ok)) }
                     },
                 )
             }

@@ -31,9 +31,9 @@ Ranked by Priority:
 **Why it's bad:** Any bug fix or UI enhancement must be replicated 5+ times.
 **How to fix:** Create a generic `CrudListEditor<T>` Composable that takes a list of generic items, column definitions, and action callbacks. (Fixed: Created `CrudListEditor<T>` and refactored all reference data screens to use it).
 
-## Low Priority
+## Low Priority (Completed)
 
-### 6. Hardcoded Strings in the UI
-**The Smell:** All user-facing text strings are hardcoded literals (e.g., `Text("Save")`).
-**Why it's bad:** Prevents localization (translation) and makes bulk string updates tedious.
-**How to fix:** Introduce a centralized resource management system (like Compose Multiplatform Resources) and replace literals with resource lookups.
+### ~~6. Hardcoded Strings in the UI~~
+**The Smell:** UI strings like `"Delete Catalog"`, `"Save"`, and `"Search by title or year..."` are hardcoded directly into the Composable files.
+**Why it's bad:** Makes internationalization impossible, scatters text across the codebase making it hard for translators or designers to review, and violates separation of concerns.
+**How to fix:** Introduce a centralized resource management system (like Compose Multiplatform Resources) and replace literals with resource lookups. (Fixed: Extracted all UI strings into `composeResources/values/strings.xml` and replaced literals with `stringResource(Res.string.key)`).

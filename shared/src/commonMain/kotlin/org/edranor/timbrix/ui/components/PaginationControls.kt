@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import org.edranor.timbrix.theme.Dimens
+import org.jetbrains.compose.resources.stringResource
+import timbrix_kmp.shared.generated.resources.*
 
 /**
  * A composable that provides pagination controls (Previous, Next, and Page indicator).
@@ -43,7 +45,7 @@ fun PaginationControls(
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (currentPage > 0) {
                 TextButton(onClick = onPrev) {
-                    Text("< Previous")
+                    Text(stringResource(Res.string.previous))
                 }
             }
         }
@@ -58,7 +60,7 @@ fun PaginationControls(
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             if (currentPage < totalPages - 1) {
                 TextButton(onClick = onNext) {
-                    Text("Next >")
+                    Text(stringResource(Res.string.next))
                 }
             }
         }

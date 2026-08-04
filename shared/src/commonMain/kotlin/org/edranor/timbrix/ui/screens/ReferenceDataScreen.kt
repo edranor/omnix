@@ -29,7 +29,9 @@ import org.edranor.timbrix.presentation.CategoriesViewModel
 import org.edranor.timbrix.presentation.ConditionsViewModel
 import org.edranor.timbrix.presentation.CountriesViewModel
 import org.edranor.timbrix.theme.Dimens
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import timbrix_kmp.shared.generated.resources.*
 
 /**
  * The screen for managing application reference data.
@@ -52,10 +54,10 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Reference Data") },
+                title = { Text(stringResource(Res.string.reference_data)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Text("←", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(Res.string.str_2), style = MaterialTheme.typography.titleLarge)
                     }
                 },
                 colors =
@@ -69,7 +71,11 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
         Row(modifier = Modifier.fillMaxSize().padding(padding)) {
             // Master Pane (Left)
             Column(modifier = Modifier.width(Dimens.sidePanelWidth).fillMaxHeight().padding(Dimens.paddingMedium)) {
-                Text("Tables", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = Dimens.paddingMedium))
+                Text(
+                    stringResource(Res.string.tables),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(bottom = Dimens.paddingMedium),
+                )
                 tables.forEach { table ->
                     TextButton(
                         onClick = { selectedTable = table },

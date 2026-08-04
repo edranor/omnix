@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import org.edranor.timbrix.theme.Dimens
+import org.jetbrains.compose.resources.stringResource
+import timbrix_kmp.shared.generated.resources.*
 
 data class CrudColumn<T>(
     val header: String,
@@ -55,7 +57,7 @@ fun <T> CrudListEditor(
             ) {
                 Text(title, style = MaterialTheme.typography.headlineSmall)
                 if (onAddClick != null) {
-                    TooltipIconButton(text = "Add", onClick = onAddClick) {
+                    TooltipIconButton(text = stringResource(Res.string.add), onClick = onAddClick) {
                         Icon(Icons.Default.Add, contentDescription = "Add")
                     }
                 }
@@ -76,7 +78,7 @@ fun <T> CrudListEditor(
                             }
                             if (onEditClick != null || onDeleteClick != null || customActions != null) {
                                 Text(
-                                    "Actions",
+                                    stringResource(Res.string.actions),
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.weight(1f),
                                     textAlign = TextAlign.End,
@@ -100,13 +102,13 @@ fun <T> CrudListEditor(
                                     customActions?.invoke(this, item)
                                     if (onEditClick != null) {
                                         TooltipIconButton(
-                                            text = "Edit",
+                                            text = stringResource(Res.string.edit),
                                             onClick = { onEditClick(item) },
                                         ) { Icon(Icons.Outlined.Edit, contentDescription = "Edit") }
                                     }
                                     if (onDeleteClick != null) {
                                         TooltipIconButton(
-                                            text = "Delete",
+                                            text = stringResource(Res.string.delete),
                                             onClick = { onDeleteClick(item) },
                                         ) { Icon(Icons.Outlined.Delete, contentDescription = "Delete") }
                                     }

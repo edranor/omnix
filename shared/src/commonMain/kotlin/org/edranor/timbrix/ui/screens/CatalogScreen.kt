@@ -31,7 +31,9 @@ import org.edranor.timbrix.presentation.CatalogViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CatalogCardView
 import org.edranor.timbrix.ui.components.CatalogTableView
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import timbrix_kmp.shared.generated.resources.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,7 +89,7 @@ fun CatalogScreen(
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
-                            Text(" ▼", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(stringResource(Res.string.str), color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
 
                         DropdownMenu(
@@ -108,12 +110,12 @@ fun CatalogScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onOpenDrawer) {
-                        Text("☰", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(Res.string.str_1), style = MaterialTheme.typography.titleLarge)
                     }
                 },
                 actions = {
                     TextButton(onClick = { showSettingsPanel = true }) {
-                        Text("Layout", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(stringResource(Res.string.layout), color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     TextButton(onClick = {
                         layoutViewModel.setTableView(!isTableView)
@@ -142,7 +144,7 @@ fun CatalogScreen(
                     value = searchQuery,
                     onValueChange = { viewModel.setSearchQuery(it) },
                     modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
-                    placeholder = { Text("Search by title or year...") },
+                    placeholder = { Text(stringResource(Res.string.search_by_title_or_year)) },
                     singleLine = true,
                 )
 

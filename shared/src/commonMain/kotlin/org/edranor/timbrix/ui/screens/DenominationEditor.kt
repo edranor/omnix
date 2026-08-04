@@ -31,6 +31,8 @@ import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CrudColumn
 import org.edranor.timbrix.ui.components.CrudListEditor
 import org.edranor.timbrix.ui.components.TooltipIconButton
+import org.jetbrains.compose.resources.stringResource
+import timbrix_kmp.shared.generated.resources.*
 
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -78,11 +80,11 @@ fun DenominationEditor(
         onDeleteClick = null,
         customActions = { denomination ->
             TooltipIconButton(
-                text = "Edit Details",
+                text = stringResource(Res.string.edit_details),
                 onClick = { onSetEditingSymbol(denomination) },
             ) { Icon(Icons.Outlined.Edit, contentDescription = "Edit Details") }
             TooltipIconButton(
-                text = "Create Rule",
+                text = stringResource(Res.string.create_rule),
                 onClick = { onSetEditingDenomination(denomination) },
             ) { Icon(Icons.Default.Add, contentDescription = "Create Rule") }
         },
@@ -99,7 +101,7 @@ fun DenominationEditor(
                             OutlinedTextField(
                                 value = displayName,
                                 onValueChange = { displayName = it },
-                                label = { Text("Display Name (e.g. Farthing)") },
+                                label = { Text(stringResource(Res.string.display_name_e_g_farthing)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
@@ -115,7 +117,7 @@ fun DenominationEditor(
                                     checked = isSymbolPrefix,
                                     onCheckedChange = { isSymbolPrefix = it },
                                 )
-                                Text("Symbol is a prefix (e.g. £1 vs 1d)")
+                                Text(stringResource(Res.string.symbol_is_a_prefix_e_g_1_vs_1d))
                             }
                         }
                     },
@@ -127,10 +129,10 @@ fun DenominationEditor(
                                 displayName.takeIf { it.isNotBlank() },
                                 isSymbolPrefix,
                             )
-                        }) { Text("Save") }
+                        }) { Text(stringResource(Res.string.save)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { onSetEditingSymbol(null) }) { Text("Cancel") }
+                        TextButton(onClick = { onSetEditingSymbol(null) }) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }
@@ -166,7 +168,7 @@ fun DenominationEditor(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             ) {
-                                Text("Category:", modifier = Modifier.weight(1f))
+                                Text(stringResource(Res.string.category), modifier = Modifier.weight(1f))
                                 Box {
                                     val selectedName = categories.find { it.id == categoryId }?.name ?: "Select Category"
                                     Button(onClick = { categoryDropdownExpanded = true }) {
@@ -193,7 +195,7 @@ fun DenominationEditor(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             ) {
-                                Text("Target:", modifier = Modifier.weight(1f))
+                                Text(stringResource(Res.string.target), modifier = Modifier.weight(1f))
                                 Box {
                                     val selectedName = targetCandidates.find { it.id == targetDenominationId }?.name ?: "Select Target"
                                     Button(onClick = { targetDropdownExpanded = true }) {
@@ -219,7 +221,7 @@ fun DenominationEditor(
                             OutlinedTextField(
                                 value = multiplierString,
                                 onValueChange = { multiplierString = it },
-                                label = { Text("Multiplier (e.g. 0.25)") },
+                                label = { Text(stringResource(Res.string.multiplier_e_g_0_25)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
@@ -239,10 +241,10 @@ fun DenominationEditor(
                                 }
                             },
                             enabled = targetDenominationId != null && categoryId != null && parsedMultiplier != null,
-                        ) { Text("Create Rule") }
+                        ) { Text(stringResource(Res.string.create_rule)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { onSetEditingDenomination(null) }) { Text("Cancel") }
+                        TextButton(onClick = { onSetEditingDenomination(null) }) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }
@@ -250,10 +252,10 @@ fun DenominationEditor(
             if (appError != null) {
                 AlertDialog(
                     onDismissRequest = onClearError,
-                    title = { Text("Error") },
+                    title = { Text(stringResource(Res.string.error)) },
                     text = { Text(appError) },
                     confirmButton = {
-                        TextButton(onClick = onClearError) { Text("OK") }
+                        TextButton(onClick = onClearError) { Text(stringResource(Res.string.ok)) }
                     },
                 )
             }

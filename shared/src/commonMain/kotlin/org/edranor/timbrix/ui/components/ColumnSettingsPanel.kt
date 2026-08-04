@@ -46,8 +46,10 @@ import androidx.compose.ui.unit.dp
 import org.edranor.timbrix.presentation.CatalogColumn
 import org.edranor.timbrix.presentation.ColumnAlignment
 import org.edranor.timbrix.theme.Dimens
+import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import timbrix_kmp.shared.generated.resources.*
 
 /**
  * A dialog allowing users to select which columns to display in the Catalog Table.
@@ -132,7 +134,7 @@ fun ColumnSettingsPanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Layout Settings", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.layout_settings), style = MaterialTheme.typography.titleSmall)
                     Icon(
                         imageVector = if (slidersExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                         contentDescription = if (slidersExpanded) "Collapse" else "Expand",
@@ -190,7 +192,7 @@ fun ColumnSettingsPanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Visible Fields", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.visible_fields), style = MaterialTheme.typography.titleSmall)
                     Icon(
                         imageVector = if (fieldsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                         contentDescription = if (fieldsExpanded) "Collapse" else "Expand",
@@ -300,7 +302,7 @@ private fun ColumnSettingsRow(
 
         if (!showAdvancedSettings && isTitleField && isChecked) {
             TooltipIconButton(
-                text = "Repeat field in body layout",
+                text = stringResource(Res.string.repeat_field_in_body_layout),
                 onClick = { onToggleRepeatInBody(column) },
                 modifier = Modifier.padding(end = Dimens.paddingSmall),
             ) {

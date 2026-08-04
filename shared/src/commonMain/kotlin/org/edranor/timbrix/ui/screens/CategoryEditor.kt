@@ -20,6 +20,8 @@ import org.edranor.timbrix.shared.domain.CategoryModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CrudColumn
 import org.edranor.timbrix.ui.components.CrudListEditor
+import org.jetbrains.compose.resources.stringResource
+import timbrix_kmp.shared.generated.resources.*
 
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -78,21 +80,21 @@ fun CategoryEditor(
                             OutlinedTextField(
                                 value = name,
                                 onValueChange = { name = it },
-                                label = { Text("Name (e.g. stamps)") },
+                                label = { Text(stringResource(Res.string.name_e_g_stamps)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
                             OutlinedTextField(
                                 value = uiSchema,
                                 onValueChange = { uiSchema = it },
-                                label = { Text("UI Schema (JSON)") },
+                                label = { Text(stringResource(Res.string.ui_schema_json)) },
                                 singleLine = false,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
                             OutlinedTextField(
                                 value = validationSchema,
                                 onValueChange = { validationSchema = it },
-                                label = { Text("Validation Schema (JSON)") },
+                                label = { Text(stringResource(Res.string.validation_schema_json)) },
                                 singleLine = false,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
@@ -107,7 +109,7 @@ fun CategoryEditor(
                                     onDismissRequest = { dropdownExpanded = false },
                                 ) {
                                     androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text("None") },
+                                        text = { Text(stringResource(Res.string.none)) },
                                         onClick = {
                                             defaultCatalogId = null
                                             dropdownExpanded = false
@@ -127,13 +129,15 @@ fun CategoryEditor(
                         }
                     },
                     confirmButton = {
-                        Button(onClick = { onSave(name, uiSchema, validationSchema, defaultCatalogId) }) { Text("Save") }
+                        Button(
+                            onClick = { onSave(name, uiSchema, validationSchema, defaultCatalogId) },
+                        ) { Text(stringResource(Res.string.save)) }
                     },
                     dismissButton = {
                         TextButton(onClick = {
                             onSetAdding(false)
                             onSetEditing(null)
-                        }) { Text("Cancel") }
+                        }) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }
@@ -141,13 +145,13 @@ fun CategoryEditor(
             if (deletingCategory != null) {
                 AlertDialog(
                     onDismissRequest = onCancelDelete,
-                    title = { Text("Delete Category") },
+                    title = { Text(stringResource(Res.string.delete_category)) },
                     text = { Text("Are you sure you want to delete '${deletingCategory.name}'?") },
                     confirmButton = {
-                        Button(onClick = onConfirmDelete) { Text("Delete") }
+                        Button(onClick = onConfirmDelete) { Text(stringResource(Res.string.delete)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = onCancelDelete) { Text("Cancel") }
+                        TextButton(onClick = onCancelDelete) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }
@@ -155,10 +159,10 @@ fun CategoryEditor(
             if (appError != null) {
                 AlertDialog(
                     onDismissRequest = onClearError,
-                    title = { Text("Error") },
+                    title = { Text(stringResource(Res.string.error)) },
                     text = { Text(appError) },
                     confirmButton = {
-                        TextButton(onClick = onClearError) { Text("OK") }
+                        TextButton(onClick = onClearError) { Text(stringResource(Res.string.ok)) }
                     },
                 )
             }

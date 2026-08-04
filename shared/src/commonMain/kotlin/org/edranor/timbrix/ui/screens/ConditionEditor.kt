@@ -18,6 +18,8 @@ import org.edranor.timbrix.shared.domain.ConditionModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CrudColumn
 import org.edranor.timbrix.ui.components.CrudListEditor
+import org.jetbrains.compose.resources.stringResource
+import timbrix_kmp.shared.generated.resources.*
 
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -64,27 +66,27 @@ fun ConditionEditor(
                             OutlinedTextField(
                                 value = code,
                                 onValueChange = { code = it },
-                                label = { Text("Code (e.g. MNH)") },
+                                label = { Text(stringResource(Res.string.code_e_g_mnh)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
                             OutlinedTextField(
                                 value = description,
                                 onValueChange = { description = it },
-                                label = { Text("Description (e.g. Mint Never Hinged)") },
+                                label = { Text(stringResource(Res.string.description_e_g_mint_never_hin)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     },
                     confirmButton = {
-                        Button(onClick = { onSave(code, description) }) { Text("Save") }
+                        Button(onClick = { onSave(code, description) }) { Text(stringResource(Res.string.save)) }
                     },
                     dismissButton = {
                         TextButton(onClick = {
                             onSetAdding(false)
                             onSetEditing(null)
-                        }) { Text("Cancel") }
+                        }) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }
@@ -92,13 +94,13 @@ fun ConditionEditor(
             if (deletingCondition != null) {
                 AlertDialog(
                     onDismissRequest = onCancelDelete,
-                    title = { Text("Delete Condition") },
+                    title = { Text(stringResource(Res.string.delete_condition)) },
                     text = { Text("Are you sure you want to delete '${deletingCondition.code}'?") },
                     confirmButton = {
-                        Button(onClick = onConfirmDelete) { Text("Delete") }
+                        Button(onClick = onConfirmDelete) { Text(stringResource(Res.string.delete)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = onCancelDelete) { Text("Cancel") }
+                        TextButton(onClick = onCancelDelete) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }
@@ -106,10 +108,10 @@ fun ConditionEditor(
             if (appError != null) {
                 AlertDialog(
                     onDismissRequest = onClearError,
-                    title = { Text("Error") },
+                    title = { Text(stringResource(Res.string.error)) },
                     text = { Text(appError) },
                     confirmButton = {
-                        TextButton(onClick = onClearError) { Text("OK") }
+                        TextButton(onClick = onClearError) { Text(stringResource(Res.string.ok)) }
                     },
                 )
             }
