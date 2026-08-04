@@ -23,6 +23,25 @@ class ColnectImporter(private val database: TimbrixDatabase) {
     private val countriesRepository = CountriesRepository(database)
     private val catalogItemsRepository = CatalogItemsRepository(database)
 
+    private fun sanitizeValue(input: String): String {
+        var cleaned = input
+        // Decode common HTML entities first (Colnect uses &amp;, &quot;, &lt;, &gt;)
+        cleaned =
+            cleaned.replace("&amp;", "&")
+                .replace("&quot;", "\"")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+        // Replace <br> or <br/> with space
+        cleaned = cleaned.replace(Regex("(?i)<br\\s*/?>"), " ")
+        // Strip HTML tags
+        cleaned = cleaned.replace(Regex("<[^>]*>"), "")
+        // Strip BBCode tags
+        cleaned = cleaned.replace(Regex("\\[/?.*?\\]"), "")
+        // Clean up excessive spaces
+        cleaned = cleaned.replace(Regex("\\s{2,}"), " ").trim()
+        return cleaned
+    }
+
     fun importCsv(file: File): ImportResult {
         val errors = mutableListOf<String>()
         val rawContent = file.readText()
@@ -67,11 +86,11 @@ class ColnectImporter(private val database: TimbrixDatabase) {
             }
 
             for (rowMap in rows) {
-                val name = rowMap["Name"] ?: "Unknown Item"
-                val countryName = rowMap["Country"]?.takeIf { it.isNotBlank() } ?: "Unknown Country"
+                val name = sanitizeValue(rowMap["Name"] ?: "Unknown Item")
+                val countryName = sanitizeValue(rowMap["Country"]?.takeIf { it.isNotBlank() } ?: "Unknown Country")
                 val countryId = countriesRepository.getOrCreateCountry(countryName)
 
-                val issuedOn = rowMap["Issued on"] ?: ""
+                val issuedOn = sanitizeValue(rowMap["Issued on"] ?: "")
                 var formattedFaceValue = rowMap["FaceValue"]?.replace("*", " x ")
                 formattedFaceValue = formattedFaceValue?.replace("+", " + ")
 
@@ -113,7 +132,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                                     "Parent Item", "Variant", "Overprint Variant",
                                 )
                             if (value.isNotBlank() && key !in excludedKeys) {
-                                put(key, value)
+                                put(key, sanitizeValue(value))
                             }
                         }
                     }
