@@ -33,6 +33,11 @@ class CatalogViewModel(
     private val _currentPage = MutableStateFlow(0)
     val currentPage: StateFlow<Int> = _currentPage.asStateFlow()
 
+    companion object {
+        private const val SETTING_ALL_COLUMNS = "all_columns"
+        private const val SETTING_VISIBLE_COLUMNS = "visible_columns"
+    }
+
     private val _visibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
     val visibleColumns: StateFlow<List<CatalogColumn>> = _visibleColumns.asStateFlow()
 
@@ -41,7 +46,7 @@ class CatalogViewModel(
 
     init {
         try {
-            val allSaved = database?.collectiblesQueries?.getSetting("all_columns")?.executeAsOneOrNull()
+            val allSaved = database?.collectiblesQueries?.getSetting(SETTING_ALL_COLUMNS)?.executeAsOneOrNull()
             if (allSaved != null && allSaved.isNotBlank()) {
                 val ids = allSaved.split(",")
                 val loadedAll =
@@ -53,7 +58,7 @@ class CatalogViewModel(
                 _allColumns.value = loadedAll + missing
             }
 
-            val saved = database?.collectiblesQueries?.getSetting("visible_columns")?.executeAsOneOrNull()
+            val saved = database?.collectiblesQueries?.getSetting(SETTING_VISIBLE_COLUMNS)?.executeAsOneOrNull()
             if (saved != null && saved.isNotBlank()) {
                 val ids = saved.split(",")
                 val loadedColumns =
@@ -165,7 +170,7 @@ class CatalogViewModel(
         _visibleColumns.value = ordered
 
         try {
-            database?.collectiblesQueries?.upsertSetting("visible_columns", ordered.joinToString(",") { it.id })
+            database?.collectiblesQueries?.upsertSetting(SETTING_VISIBLE_COLUMNS, ordered.joinToString(",") { it.id })
         } catch (e: Exception) {
             // Ignore if table doesn't exist yet
         }
@@ -192,8 +197,8 @@ class CatalogViewModel(
         _visibleColumns.value = orderedVisible
 
         try {
-            database?.collectiblesQueries?.upsertSetting("all_columns", list.joinToString(",") { it.id })
-            database?.collectiblesQueries?.upsertSetting("visible_columns", orderedVisible.joinToString(",") { it.id })
+            database?.collectiblesQueries?.upsertSetting(SETTING_ALL_COLUMNS, list.joinToString(",") { it.id })
+            database?.collectiblesQueries?.upsertSetting(SETTING_VISIBLE_COLUMNS, orderedVisible.joinToString(",") { it.id })
         } catch (e: Exception) {
             // Ignore if table doesn't exist yet
         }

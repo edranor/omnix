@@ -137,14 +137,17 @@ fun CatalogScreen(
                     )
                 }
             } else {
+                val onNextPage = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) }
+                val onPrevPage = { if (currentPage > 0) viewModel.setPage(currentPage - 1) }
+
                 if (isTableView) {
                     CatalogTableView(
                         items = items,
                         currentPage = currentPage,
                         totalPages = totalPages,
                         visibleColumns = visibleColumns,
-                        onNextPage = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) },
-                        onPrevPage = { if (currentPage > 0) viewModel.setPage(currentPage - 1) },
+                        onNextPage = onNextPage,
+                        onPrevPage = onPrevPage,
                         onFetchMajorVariants = viewModel::getMajorVariants,
                         onFetchMinorVariants = viewModel::getMinorVariants,
                         onFetchOverprintVariants = viewModel::getOverprintVariants,
@@ -154,8 +157,8 @@ fun CatalogScreen(
                         items = items,
                         currentPage = currentPage,
                         totalPages = totalPages,
-                        onNextPage = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) },
-                        onPrevPage = { if (currentPage > 0) viewModel.setPage(currentPage - 1) },
+                        onNextPage = onNextPage,
+                        onPrevPage = onPrevPage,
                         onFetchMajorVariants = viewModel::getMajorVariants,
                         onFetchMinorVariants = viewModel::getMinorVariants,
                         onFetchOverprintVariants = viewModel::getOverprintVariants,
