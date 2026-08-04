@@ -56,7 +56,12 @@ fun main() =
                             var total = 0
                             selectedFiles.forEach { file ->
                                 println("Importing ${file.name} from UI...")
-                                total += importer.importCsv(file)
+                                val result = importer.importCsv(file)
+                                total += result.importedCount
+                                if (result.errors.isNotEmpty()) {
+                                    println("Errors for ${file.name}:")
+                                    result.errors.forEach { println(" - $it") }
+                                }
                             }
                             println("UI Import Complete! Total: $total")
                             importedCount = total

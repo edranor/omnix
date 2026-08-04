@@ -44,7 +44,11 @@ fun main() {
 
     csvFiles.forEach { file ->
         println("Importing ${file.name}...")
-        importer.importCsv(file)
+        val result = importer.importCsv(file)
+        if (result.errors.isNotEmpty()) {
+            result.errors.forEach { println(" - $it") }
+        }
+        println("Successfully imported ${result.importedCount} items from ${file.name}")
     }
 
     println("Done! You can now run the Desktop App to see your items.")

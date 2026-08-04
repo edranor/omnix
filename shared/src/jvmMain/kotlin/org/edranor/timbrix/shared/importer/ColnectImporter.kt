@@ -12,19 +12,25 @@ import org.edranor.timbrix.shared.domain.CountriesRepository
 import java.io.File
 import java.util.UUID
 
+data class ImportResult(
+    val importedCount: Int,
+    val errors: List<String>,
+)
+
 class ColnectImporter(private val database: TimbrixDatabase) {
     private val categoriesRepository = CategoriesRepository(database)
     private val catalogsRepository = CatalogsRepository(database)
     private val countriesRepository = CountriesRepository(database)
     private val catalogItemsRepository = CatalogItemsRepository(database)
 
-    fun importCsv(file: File): Int {
+    fun importCsv(file: File): ImportResult {
+        val errors = mutableListOf<String>()
         val rawContent = file.readText()
 
         val headerStartIndex = rawContent.indexOf("Name,Country,Series")
         if (headerStartIndex == -1) {
-            println("Error: Could not find Colnect CSV header in ${file.name}")
-            return 0
+            val msg = "Error: Could not find Colnect CSV header in ${file.name}"
+            return ImportResult(0, listOf(msg))
         }
 
         val footerStartIndex = rawContent.indexOf("\"END of Colnect list")
@@ -156,12 +162,11 @@ class ColnectImporter(private val database: TimbrixDatabase) {
 
                     importedCount++
                 } catch (e: Exception) {
-                    println("Skipping item '$name' (Colnect ID: $colnectId) - ${e.message}")
+                    errors.add("Skipping item '$name' (Colnect ID: $colnectId) - ${e.message}")
                 }
             }
         }
 
-        println("Successfully imported $importedCount items from ${file.name}")
-        return importedCount
+        return ImportResult(importedCount, errors)
     }
 }
