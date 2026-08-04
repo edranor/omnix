@@ -142,4 +142,45 @@ class CatalogItemsRepository(
             block()
         }
     }
+
+    fun applyDenominationRuleRetroactively(
+        sourceDenominationId: String,
+        targetDenominationId: String,
+        multiplier: Double,
+    ) {
+        transaction {
+            // Find all items
+            val items = queries.getItemsByDenominationId(sourceDenominationId).executeAsList()
+            for (item in items) {
+                var finalFaceValue = item.face_value
+                if (finalFaceValue != null) {
+                    val parsed = org.edranor.timbrix.shared.domain.utils.FractionalMath.parseToDouble(finalFaceValue)
+                    if (parsed != null) {
+                        val newVal = parsed * multiplier
+                        finalFaceValue = org.edranor.timbrix.shared.domain.utils.FractionalMath.formatFraction(newVal)
+                    }
+                }
+
+                // Update item
+                queries.insertCatalogItem(
+                    id = item.id,
+                    category_id = item.category_id,
+                    country_id = item.country_id,
+                    title = item.title,
+                    issue_year = item.issue_year,
+                    issue_date = item.issue_date,
+                    face_value = finalFaceValue,
+                    denomination_id = targetDenominationId,
+                    colnect_id = item.colnect_id,
+                    major_variant_root_colnect_id = item.major_variant_root_colnect_id,
+                    minor_variant_root_colnect_id = item.minor_variant_root_colnect_id,
+                    overprint_root_colnect_id = item.overprint_root_colnect_id,
+                    details = item.details,
+                )
+            }
+
+            // Delete old denomination
+            queries.deleteCountryDenomination(sourceDenominationId)
+        }
+    }
 }

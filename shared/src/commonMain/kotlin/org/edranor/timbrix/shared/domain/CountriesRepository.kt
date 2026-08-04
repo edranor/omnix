@@ -96,4 +96,29 @@ class CountriesRepository(
     ): org.edranor.timbrix.shared.db.Denomination_import_rule? {
         return queries.getDenominationImportRule(categoryId, countryId, importMatchString).executeAsOneOrNull()
     }
+
+    fun getAllDenominations(): Flow<List<DenominationModel>> {
+        return queries.getAllDenominations()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    fun createDenominationRule(
+        categoryId: String,
+        countryId: String,
+        importMatchString: String,
+        targetDenominationId: String,
+        valueMultiplier: Double,
+    ) {
+        val newId = "rule_${importMatchString.hashCode().toUInt()}_${targetDenominationId.hashCode().toUInt()}"
+        queries.insertDenominationImportRule(
+            newId,
+            categoryId,
+            countryId,
+            importMatchString,
+            targetDenominationId,
+            valueMultiplier,
+        )
+    }
 }

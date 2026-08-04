@@ -227,6 +227,9 @@ VALUES (?, ?, ?, ?);
 getCountryDenominations:
 SELECT * FROM country_denomination WHERE country_id = ?;
 
+getAllDenominations:
+SELECT * FROM country_denomination ORDER BY name ASC;
+
 getDenominationByNameAndCountry:
 SELECT * FROM country_denomination WHERE name = ? AND country_id = ? LIMIT 1;
 
@@ -237,6 +240,12 @@ VALUES (?, ?, ?, ?, ?, ?);
 getDenominationImportRule:
 SELECT * FROM denomination_import_rule 
 WHERE category_id = ? AND country_id = ? AND import_match_string = ? LIMIT 1;
+
+deleteCountryDenomination:
+DELETE FROM country_denomination WHERE id = ?;
+
+getItemsByDenominationId:
+SELECT * FROM catalog_item WHERE denomination_id = ?;
 
 insertCatalogItem:
 INSERT OR REPLACE INTO catalog_item (id, category_id, country_id, title, issue_year, issue_date, face_value, denomination_id, colnect_id, major_variant_root_colnect_id, minor_variant_root_colnect_id, overprint_root_colnect_id, details)

@@ -5,6 +5,7 @@ import org.edranor.timbrix.presentation.CatalogsViewModel
 import org.edranor.timbrix.presentation.CategoriesViewModel
 import org.edranor.timbrix.presentation.ConditionsViewModel
 import org.edranor.timbrix.presentation.CountriesViewModel
+import org.edranor.timbrix.presentation.DenominationsViewModel
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.module
 
@@ -15,4 +16,5 @@ val appModule =
         factoryOf(::CategoriesViewModel)
         factoryOf(::ConditionsViewModel)
         factoryOf(::CountriesViewModel)
+        factoryOf(::DenominationsViewModel)
     }

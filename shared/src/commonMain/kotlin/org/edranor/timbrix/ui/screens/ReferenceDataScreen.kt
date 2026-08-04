@@ -46,7 +46,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun ReferenceDataScreen(onBack: () -> Unit) {
     var selectedTable by remember { mutableStateOf("Catalogs") }
-    val tables = listOf("Catalogs", "Countries", "Categories", "Conditions")
+    val tables = listOf("Catalogs", "Countries", "Denominations", "Categories", "Conditions")
 
     Scaffold(
         topBar = {
@@ -104,6 +104,10 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                     "Categories" -> {
                         val categoriesViewModel: CategoriesViewModel = koinViewModel()
                         CategoryEditor(categoriesViewModel)
+                    }
+                    "Denominations" -> {
+                        val denominationsViewModel: org.edranor.timbrix.presentation.DenominationsViewModel = koinViewModel()
+                        DenominationEditor(denominationsViewModel)
                     }
                     "Conditions" -> {
                         val conditionsViewModel: ConditionsViewModel = koinViewModel()
