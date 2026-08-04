@@ -1,3 +1,5 @@
+@file:Suppress("FunctionName", "ktlint:standard:function-naming")
+
 package org.edranor.timbrix.ui.components
 
 import androidx.compose.foundation.layout.Column
@@ -13,7 +15,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import kotlinx.coroutines.flow.Flow
 import org.edranor.timbrix.shared.domain.CatalogItemModel
 import org.edranor.timbrix.theme.Dimens
 
@@ -29,9 +30,10 @@ fun CatalogTableView(
     listState: LazyListState = rememberLazyListState(),
     onNextPage: () -> Unit,
     onPrevPage: () -> Unit,
-    onFetchMajorVariants: (String) -> Flow<List<CatalogItemModel>>,
-    onFetchMinorVariants: (String) -> Flow<List<CatalogItemModel>>,
-    onFetchOverprintVariants: (String) -> Flow<List<CatalogItemModel>>,
+    variantCache: Map<String, List<CatalogItemModel>>,
+    onLoadMajorVariants: (String) -> Unit,
+    onLoadMinorVariants: (String) -> Unit,
+    onLoadOverprintVariants: (String) -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxSize(),
@@ -92,9 +94,10 @@ fun CatalogTableView(
                             isMixedCatalog = isMixed,
                             item = item,
                             resolvedColumns = resolvedColumns,
-                            onFetchMajorVariants = onFetchMajorVariants,
-                            onFetchMinorVariants = onFetchMinorVariants,
-                            onFetchOverprintVariants = onFetchOverprintVariants,
+                            variantCache = variantCache,
+                            onLoadMajorVariants = onLoadMajorVariants,
+                            onLoadMinorVariants = onLoadMinorVariants,
+                            onLoadOverprintVariants = onLoadOverprintVariants,
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                     }

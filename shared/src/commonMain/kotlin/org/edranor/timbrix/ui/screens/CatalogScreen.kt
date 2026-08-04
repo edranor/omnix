@@ -63,6 +63,7 @@ fun CatalogScreen(
     val cardMaxHeight by viewModel.cardMaxHeight.collectAsState()
     val cardTitleFieldCount by viewModel.cardTitleFieldCount.collectAsState()
     val cardRepeatedTitleColumnIds by viewModel.cardRepeatedTitleColumnIds.collectAsState()
+    val variantCache by viewModel.variantCache.collectAsState()
 
     val categories by viewModel.categories.collectAsState()
     val activeCategoryId by viewModel.activeCategoryId.collectAsState()
@@ -178,9 +179,10 @@ fun CatalogScreen(
                             listState = listState,
                             onNextPage = onNextPage,
                             onPrevPage = onPrevPage,
-                            onFetchMajorVariants = viewModel::getMajorVariants,
-                            onFetchMinorVariants = viewModel::getMinorVariants,
-                            onFetchOverprintVariants = viewModel::getOverprintVariants,
+                            variantCache = variantCache,
+                            onLoadMajorVariants = viewModel::loadMajorVariants,
+                            onLoadMinorVariants = viewModel::loadMinorVariants,
+                            onLoadOverprintVariants = viewModel::loadOverprintVariants,
                         )
                     } else {
                         CatalogCardView(
@@ -190,9 +192,10 @@ fun CatalogScreen(
                             visibleColumns = cardVisibleColumns,
                             onNextPage = onNextPage,
                             onPrevPage = onPrevPage,
-                            onFetchMajorVariants = viewModel::getMajorVariants,
-                            onFetchMinorVariants = viewModel::getMinorVariants,
-                            onFetchOverprintVariants = viewModel::getOverprintVariants,
+                            variantCache = variantCache,
+                            onLoadMajorVariants = viewModel::loadMajorVariants,
+                            onLoadMinorVariants = viewModel::loadMinorVariants,
+                            onLoadOverprintVariants = viewModel::loadOverprintVariants,
                             cardColumnSpacing = cardColumnSpacing,
                             cardMaxHeight = cardMaxHeight,
                             cardTitleFieldCount = cardTitleFieldCount,

@@ -37,9 +37,10 @@ fun CatalogItemCard(
     item: CatalogItemModel,
     visibleColumns: List<CatalogColumn>,
     modifier: Modifier = Modifier,
-    onFetchMajorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
-    onFetchMinorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
-    onFetchOverprintVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
+    variantCache: Map<String, List<CatalogItemModel>>,
+    onLoadMajorVariants: ((String) -> Unit)? = null,
+    onLoadMinorVariants: ((String) -> Unit)? = null,
+    onLoadOverprintVariants: ((String) -> Unit)? = null,
     columnSpacing: Float = 32f,
     maxHeight: Float = 120f,
     titleFieldCount: Int = 1,
@@ -94,9 +95,10 @@ fun CatalogItemCard(
                     if (showVariants) {
                         VariantBadges(
                             item = item,
-                            onFetchMajorVariants = onFetchMajorVariants,
-                            onFetchMinorVariants = onFetchMinorVariants,
-                            onFetchOverprintVariants = onFetchOverprintVariants,
+                            variantCache = variantCache,
+                            onLoadMajorVariants = onLoadMajorVariants,
+                            onLoadMinorVariants = onLoadMinorVariants,
+                            onLoadOverprintVariants = onLoadOverprintVariants,
                         )
                     }
                 }

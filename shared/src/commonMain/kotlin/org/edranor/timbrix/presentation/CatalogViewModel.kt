@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import org.edranor.timbrix.shared.domain.CatalogItemModel
 import org.edranor.timbrix.shared.domain.CatalogItemsRepository
 import org.edranor.timbrix.shared.domain.CategoriesRepository
 import org.edranor.timbrix.shared.domain.CategoryModel
@@ -262,11 +263,35 @@ class CatalogViewModel(
         _currentPage.value = page
     }
 
-    fun getMajorVariants(colnectId: String) = repository?.getMajorVariants(colnectId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    private val _variantCache = MutableStateFlow<Map<String, List<CatalogItemModel>>>(emptyMap())
+    val variantCache: StateFlow<Map<String, List<CatalogItemModel>>> = _variantCache.asStateFlow()
 
-    fun getMinorVariants(colnectId: String) = repository?.getMinorVariants(colnectId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    fun loadMajorVariants(colnectId: String) {
+        if (_variantCache.value.containsKey("major_$colnectId")) return
+        viewModelScope.launch {
+            repository?.getMajorVariants(colnectId)?.collect { list ->
+                _variantCache.value = _variantCache.value + ("major_$colnectId" to list)
+            }
+        }
+    }
 
-    fun getOverprintVariants(colnectId: String) = repository?.getOverprintVariants(colnectId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    fun loadMinorVariants(colnectId: String) {
+        if (_variantCache.value.containsKey("minor_$colnectId")) return
+        viewModelScope.launch {
+            repository?.getMinorVariants(colnectId)?.collect { list ->
+                _variantCache.value = _variantCache.value + ("minor_$colnectId" to list)
+            }
+        }
+    }
+
+    fun loadOverprintVariants(colnectId: String) {
+        if (_variantCache.value.containsKey("overprint_$colnectId")) return
+        viewModelScope.launch {
+            repository?.getOverprintVariants(colnectId)?.collect { list ->
+                _variantCache.value = _variantCache.value + ("overprint_$colnectId" to list)
+            }
+        }
+    }
 
     fun toggleColumn(column: CatalogColumn) {
         val isTable = _isTableView.value

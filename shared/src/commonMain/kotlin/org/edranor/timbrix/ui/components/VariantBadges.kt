@@ -17,11 +17,9 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import kotlinx.coroutines.flow.Flow
 import org.edranor.timbrix.shared.domain.CatalogItemModel
 import org.edranor.timbrix.theme.Dimens
 
@@ -30,30 +28,33 @@ import org.edranor.timbrix.theme.Dimens
 fun VariantBadges(
     item: CatalogItemModel,
     modifier: Modifier = Modifier,
-    onFetchMajorVariants: ((String) -> Flow<List<CatalogItemModel>>)? = null,
-    onFetchMinorVariants: ((String) -> Flow<List<CatalogItemModel>>)? = null,
-    onFetchOverprintVariants: ((String) -> Flow<List<CatalogItemModel>>)? = null,
+    variantCache: Map<String, List<CatalogItemModel>> = emptyMap(),
+    onLoadMajorVariants: ((String) -> Unit)? = null,
+    onLoadMinorVariants: ((String) -> Unit)? = null,
+    onLoadOverprintVariants: ((String) -> Unit)? = null,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall), modifier = modifier) {
-        if (item.majorVariantRootColnectId != null && onFetchMajorVariants != null) {
+        if (item.majorVariantRootColnectId != null && onLoadMajorVariants != null) {
             VariantBadgeWithTooltip(
                 text = "Maj",
                 backgroundColor = MaterialTheme.colorScheme.primaryContainer,
                 textColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 variantType = "Major",
-                fetchVariants = { onFetchMajorVariants(item.majorVariantRootColnectId) },
+                variants = variantCache["major_${item.majorVariantRootColnectId}"],
+                onLoadVariants = { onLoadMajorVariants(item.majorVariantRootColnectId) },
             )
         }
 
         // If it's a root of a minor variant group, or a minor variant itself
-        if (item.minorVariantRootColnectId != null && onFetchMinorVariants != null) {
+        if (item.minorVariantRootColnectId != null && onLoadMinorVariants != null) {
             if (item.colnectId == item.minorVariantRootColnectId) {
                 VariantBadgeWithTooltip(
                     text = "Base",
                     backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
                     textColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     variantType = "Minor (Base)",
-                    fetchVariants = { onFetchMinorVariants(item.minorVariantRootColnectId) },
+                    variants = variantCache["minor_${item.minorVariantRootColnectId}"],
+                    onLoadVariants = { onLoadMinorVariants(item.minorVariantRootColnectId) },
                 )
             } else {
                 VariantBadgeWithTooltip(
@@ -61,18 +62,20 @@ fun VariantBadges(
                     backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
                     textColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     variantType = "Minor",
-                    fetchVariants = { onFetchMinorVariants(item.minorVariantRootColnectId) },
+                    variants = variantCache["minor_${item.minorVariantRootColnectId}"],
+                    onLoadVariants = { onLoadMinorVariants(item.minorVariantRootColnectId) },
                 )
             }
         }
 
-        if (item.overprintRootColnectId != null && onFetchOverprintVariants != null) {
+        if (item.overprintRootColnectId != null && onLoadOverprintVariants != null) {
             VariantBadgeWithTooltip(
                 text = "Ovp",
                 backgroundColor = MaterialTheme.colorScheme.errorContainer,
                 textColor = MaterialTheme.colorScheme.onErrorContainer,
                 variantType = "Overprint",
-                fetchVariants = { onFetchOverprintVariants(item.overprintRootColnectId) },
+                variants = variantCache["overprint_${item.overprintRootColnectId}"],
+                onLoadVariants = { onLoadOverprintVariants(item.overprintRootColnectId) },
             )
         }
     }
@@ -86,14 +89,14 @@ private fun VariantBadgeWithTooltip(
     backgroundColor: Color,
     textColor: Color,
     variantType: String,
-    fetchVariants: () -> Flow<List<CatalogItemModel>>,
+    variants: List<CatalogItemModel>?,
+    onLoadVariants: () -> Unit,
 ) {
     val tooltipState = rememberTooltipState()
-    val variants by produceState<List<CatalogItemModel>?>(initialValue = null, tooltipState.isVisible) {
-        if (tooltipState.isVisible) {
-            fetchVariants().collect { value = it }
-        } else {
-            value = null
+
+    LaunchedEffect(tooltipState.isVisible) {
+        if (tooltipState.isVisible && variants == null) {
+            onLoadVariants()
         }
     }
 
@@ -122,7 +125,7 @@ private fun VariantBadgeWithTooltip(
                             text = "$variantType Variants",
                             style = MaterialTheme.typography.titleSmall,
                         )
-                        variants!!.forEach { variant ->
+                        variants.forEach { variant ->
                             Text(
                                 text = "- ${variant.title} (${variant.issueDate ?: variant.issueYear ?: "?"})",
                                 style = MaterialTheme.typography.bodySmall,

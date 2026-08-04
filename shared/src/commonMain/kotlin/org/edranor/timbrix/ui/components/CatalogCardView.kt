@@ -1,3 +1,5 @@
+@file:Suppress("FunctionName", "ktlint:standard:function-naming")
+
 package org.edranor.timbrix.ui.components
 
 import androidx.compose.foundation.layout.Column
@@ -8,7 +10,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import kotlinx.coroutines.flow.Flow
 import org.edranor.timbrix.presentation.CatalogColumn
 import org.edranor.timbrix.shared.domain.CatalogItemModel
 
@@ -21,9 +22,10 @@ fun CatalogCardView(
     visibleColumns: List<CatalogColumn>,
     onNextPage: () -> Unit,
     onPrevPage: () -> Unit,
-    onFetchMajorVariants: (String) -> Flow<List<CatalogItemModel>>,
-    onFetchMinorVariants: (String) -> Flow<List<CatalogItemModel>>,
-    onFetchOverprintVariants: (String) -> Flow<List<CatalogItemModel>>,
+    variantCache: Map<String, List<CatalogItemModel>>,
+    onLoadMajorVariants: (String) -> Unit,
+    onLoadMinorVariants: (String) -> Unit,
+    onLoadOverprintVariants: (String) -> Unit,
     cardColumnSpacing: Float,
     cardMaxHeight: Float,
     cardTitleFieldCount: Int,
@@ -54,9 +56,10 @@ fun CatalogCardView(
                 CatalogItemCard(
                     item = item,
                     visibleColumns = visibleColumns,
-                    onFetchMajorVariants = onFetchMajorVariants,
-                    onFetchMinorVariants = onFetchMinorVariants,
-                    onFetchOverprintVariants = onFetchOverprintVariants,
+                    variantCache = variantCache,
+                    onLoadMajorVariants = onLoadMajorVariants,
+                    onLoadMinorVariants = onLoadMinorVariants,
+                    onLoadOverprintVariants = onLoadOverprintVariants,
                     columnSpacing = cardColumnSpacing,
                     maxHeight = cardMaxHeight,
                     titleFieldCount = cardTitleFieldCount,

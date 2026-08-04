@@ -41,9 +41,10 @@ fun CatalogTableRow(
     resolvedColumns: List<ResolvedCatalogColumn>,
     isMixedCatalog: Boolean = false,
     catalogHeaderOverride: String? = null,
-    onFetchMajorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
-    onFetchMinorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
-    onFetchOverprintVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
+    variantCache: Map<String, List<CatalogItemModel>> = emptyMap(),
+    onLoadMajorVariants: ((String) -> Unit)? = null,
+    onLoadMinorVariants: ((String) -> Unit)? = null,
+    onLoadOverprintVariants: ((String) -> Unit)? = null,
 ) {
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -104,9 +105,10 @@ fun CatalogTableRow(
                         is CatalogColumn.Variant -> {
                             VariantBadges(
                                 item = item,
-                                onFetchMajorVariants = onFetchMajorVariants,
-                                onFetchMinorVariants = onFetchMinorVariants,
-                                onFetchOverprintVariants = onFetchOverprintVariants,
+                                variantCache = variantCache,
+                                onLoadMajorVariants = onLoadMajorVariants,
+                                onLoadMinorVariants = onLoadMinorVariants,
+                                onLoadOverprintVariants = onLoadOverprintVariants,
                             )
                         }
                         is CatalogColumn.DynamicDetail -> {
