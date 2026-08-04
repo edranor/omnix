@@ -3,11 +3,13 @@ package org.edranor.timbrix.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.edranor.timbrix.shared.domain.ConditionModel
 import org.edranor.timbrix.shared.domain.ConditionsRepository
 
@@ -38,7 +40,7 @@ class ConditionsViewModel(private val repository: ConditionsRepository?) : ViewM
 
     fun attemptDeleteCondition(condition: ConditionModel) {
         viewModelScope.launch {
-            val count = repository?.countConditionItems(condition.id) ?: 0
+            val count = withContext(Dispatchers.Default) { repository?.countConditionItems(condition.id) ?: 0 }
             if (count > 0) {
                 _appError.value = "Cannot delete: This condition is used by $count item(s)."
             } else {
@@ -50,7 +52,9 @@ class ConditionsViewModel(private val repository: ConditionsRepository?) : ViewM
     fun confirmDeleteCondition() {
         _deletingCondition.value?.let { condition ->
             viewModelScope.launch {
-                repository?.deleteCondition(condition.id)
+                withContext(Dispatchers.Default) {
+                    repository?.deleteCondition(condition.id)
+                }
                 _deletingCondition.value = null
             }
         }
@@ -66,11 +70,13 @@ class ConditionsViewModel(private val repository: ConditionsRepository?) : ViewM
     ) {
         viewModelScope.launch {
             try {
-                if (_isAddingCondition.value) {
-                    repository?.addCondition(code, description.takeIf { it.isNotBlank() })
-                } else {
-                    _editingCondition.value?.let { condition ->
-                        repository?.updateCondition(condition.id, code, description.takeIf { it.isNotBlank() })
+                withContext(Dispatchers.Default) {
+                    if (_isAddingCondition.value) {
+                        repository?.addCondition(code, description.takeIf { it.isNotBlank() })
+                    } else {
+                        _editingCondition.value?.let { condition ->
+                            repository?.updateCondition(condition.id, code, description.takeIf { it.isNotBlank() })
+                        }
                     }
                 }
                 _isAddingCondition.value = false

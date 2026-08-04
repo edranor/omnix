@@ -3,11 +3,13 @@ package org.edranor.timbrix.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.edranor.timbrix.shared.domain.CatalogsRepository
 import org.edranor.timbrix.shared.domain.CountriesRepository
 import org.edranor.timbrix.shared.domain.CountryModel
@@ -43,7 +45,7 @@ class CountriesViewModel(
 
     fun attemptDeleteCountry(country: CountryModel) {
         viewModelScope.launch {
-            val count = repository?.countCountryItems(country.id) ?: 0
+            val count = withContext(Dispatchers.Default) { repository?.countCountryItems(country.id) ?: 0 }
             if (count > 0) {
                 _appError.value = "Cannot delete: This country is assigned to $count item(s)."
             } else {
@@ -55,7 +57,9 @@ class CountriesViewModel(
     fun confirmDeleteCountry() {
         _deletingCountry.value?.let { country ->
             viewModelScope.launch {
-                repository?.deleteCountry(country.id)
+                withContext(Dispatchers.Default) {
+                    repository?.deleteCountry(country.id)
+                }
                 _deletingCountry.value = null
             }
         }
@@ -73,17 +77,24 @@ class CountriesViewModel(
     ) {
         viewModelScope.launch {
             try {
-                if (_isAddingCountry.value) {
-                    repository?.addCountry(name, code.takeIf { it.isNotBlank() }, shortName.takeIf { it.isNotBlank() }, defaultCatalogId)
-                } else {
-                    _editingCountry.value?.let { country ->
-                        repository?.updateCountry(
-                            country.id,
+                withContext(Dispatchers.Default) {
+                    if (_isAddingCountry.value) {
+                        repository?.addCountry(
                             name,
                             code.takeIf { it.isNotBlank() },
                             shortName.takeIf { it.isNotBlank() },
                             defaultCatalogId,
                         )
+                    } else {
+                        _editingCountry.value?.let { country ->
+                            repository?.updateCountry(
+                                country.id,
+                                name,
+                                code.takeIf { it.isNotBlank() },
+                                shortName.takeIf { it.isNotBlank() },
+                                defaultCatalogId,
+                            )
+                        }
                     }
                 }
                 _isAddingCountry.value = false

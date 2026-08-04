@@ -3,11 +3,13 @@ package org.edranor.timbrix.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.edranor.timbrix.shared.domain.CategoriesRepository
 import org.edranor.timbrix.shared.domain.CategoryModel
 
@@ -38,7 +40,7 @@ class CategoriesViewModel(private val repository: CategoriesRepository?) : ViewM
 
     fun attemptDeleteCategory(category: CategoryModel) {
         viewModelScope.launch {
-            val count = repository?.countCategoryItems(category.id) ?: 0
+            val count = withContext(Dispatchers.Default) { repository?.countCategoryItems(category.id) ?: 0 }
             if (count > 0) {
                 _appError.value = "Cannot delete: This category is assigned to $count item(s)."
             } else {
@@ -50,7 +52,9 @@ class CategoriesViewModel(private val repository: CategoriesRepository?) : ViewM
     fun confirmDeleteCategory() {
         _deletingCategory.value?.let { category ->
             viewModelScope.launch {
-                repository?.deleteCategory(category.id)
+                withContext(Dispatchers.Default) {
+                    repository?.deleteCategory(category.id)
+                }
                 _deletingCategory.value = null
             }
         }
@@ -67,16 +71,18 @@ class CategoriesViewModel(private val repository: CategoriesRepository?) : ViewM
     ) {
         viewModelScope.launch {
             try {
-                if (_isAddingCategory.value) {
-                    repository?.addCategory(name, uiSchema.takeIf { it.isNotBlank() }, validationSchema.takeIf { it.isNotBlank() })
-                } else {
-                    _editingCategory.value?.let { category ->
-                        repository?.updateCategory(
-                            category.id,
-                            name,
-                            uiSchema.takeIf { it.isNotBlank() },
-                            validationSchema.takeIf { it.isNotBlank() },
-                        )
+                withContext(Dispatchers.Default) {
+                    if (_isAddingCategory.value) {
+                        repository?.addCategory(name, uiSchema.takeIf { it.isNotBlank() }, validationSchema.takeIf { it.isNotBlank() })
+                    } else {
+                        _editingCategory.value?.let { category ->
+                            repository?.updateCategory(
+                                category.id,
+                                name,
+                                uiSchema.takeIf { it.isNotBlank() },
+                                validationSchema.takeIf { it.isNotBlank() },
+                            )
+                        }
                     }
                 }
                 _isAddingCategory.value = false

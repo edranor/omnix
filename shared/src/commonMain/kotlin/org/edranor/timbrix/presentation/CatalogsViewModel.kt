@@ -3,11 +3,13 @@ package org.edranor.timbrix.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.edranor.timbrix.shared.domain.CatalogModel
 import org.edranor.timbrix.shared.domain.CatalogsRepository
 
@@ -40,7 +42,7 @@ class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel
 
     fun attemptDeleteCatalog(catalog: CatalogModel) {
         viewModelScope.launch {
-            val count = repository?.countCatalogItems(catalog.id) ?: 0
+            val count = withContext(Dispatchers.Default) { repository?.countCatalogItems(catalog.id) ?: 0 }
             if (count > 0) {
                 _appError.value = "Cannot delete: This catalog is used by $count item(s)."
             } else {
@@ -52,7 +54,9 @@ class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel
     fun confirmDeleteCatalog() {
         _deletingCatalog.value?.let { cat ->
             viewModelScope.launch {
-                repository?.deleteCatalog(cat.id)
+                withContext(Dispatchers.Default) {
+                    repository?.deleteCatalog(cat.id)
+                }
                 _deletingCatalog.value = null
             }
         }
@@ -68,11 +72,13 @@ class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel
     ) {
         viewModelScope.launch {
             try {
-                if (_isAddingCatalog.value) {
-                    repository?.addCatalog(code, name)
-                } else {
-                    _editingCatalog.value?.let { cat ->
-                        repository?.updateCatalog(cat.id, code, name)
+                withContext(Dispatchers.Default) {
+                    if (_isAddingCatalog.value) {
+                        repository?.addCatalog(code, name)
+                    } else {
+                        _editingCatalog.value?.let { cat ->
+                            repository?.updateCatalog(cat.id, code, name)
+                        }
                     }
                 }
                 _isAddingCatalog.value = false
@@ -86,6 +92,10 @@ class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel
     }
 
     fun setCatalogAsSystemDefault(id: String) {
-        viewModelScope.launch { repository?.setCatalogAsSystemDefault(id) }
+        viewModelScope.launch {
+            withContext(Dispatchers.Default) {
+                repository?.setCatalogAsSystemDefault(id)
+            }
+        }
     }
 }
