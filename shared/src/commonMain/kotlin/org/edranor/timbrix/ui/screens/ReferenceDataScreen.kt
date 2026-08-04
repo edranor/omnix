@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,24 +95,132 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
             Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(Dimens.paddingMedium)) {
                 when (selectedTable) {
                     "Catalogs" -> {
-                        val catalogsViewModel: CatalogsViewModel = koinViewModel()
-                        CatalogEditor(catalogsViewModel)
+                        val vm: CatalogsViewModel = koinViewModel()
+                        val catalogs by vm.catalogs.collectAsState(initial = emptyList())
+                        val editingCatalog by vm.editingCatalog.collectAsState()
+                        val deletingCatalog by vm.deletingCatalog.collectAsState()
+                        val isAdding by vm.isAddingCatalog.collectAsState()
+                        val appError by vm.appError.collectAsState()
+
+                        CatalogEditor(
+                            catalogs = catalogs,
+                            editingCatalog = editingCatalog,
+                            deletingCatalog = deletingCatalog,
+                            isAdding = isAdding,
+                            appError = appError,
+                            onSetAdding = vm::setAddingCatalog,
+                            onSetEditing = vm::setEditingCatalog,
+                            onAttemptDelete = vm::attemptDeleteCatalog,
+                            onConfirmDelete = vm::confirmDeleteCatalog,
+                            onCancelDelete = vm::cancelDeleteCatalog,
+                            onSave = vm::saveCatalog,
+                            onClearError = vm::clearError,
+                        )
                     }
                     "Countries" -> {
-                        val countriesViewModel: CountriesViewModel = koinViewModel()
-                        CountryEditor(countriesViewModel)
+                        val vm: CountriesViewModel = koinViewModel()
+                        val countries by vm.countries.collectAsState(initial = emptyList())
+                        val catalogs by vm.catalogs.collectAsState(initial = emptyList())
+                        val categories by vm.categories.collectAsState(initial = emptyList())
+                        val editingCountry by vm.editingCountry.collectAsState()
+                        val deletingCountry by vm.deletingCountry.collectAsState()
+                        val isAdding by vm.isAddingCountry.collectAsState()
+                        val appError by vm.appError.collectAsState()
+                        val countryDefaultCatalogs = editingCountry?.let { vm.getCountryDefaultCatalogs(it.id) } ?: emptyMap()
+
+                        CountryEditor(
+                            countries = countries,
+                            catalogs = catalogs,
+                            categories = categories,
+                            editingCountry = editingCountry,
+                            deletingCountry = deletingCountry,
+                            isAdding = isAdding,
+                            appError = appError,
+                            countryDefaultCatalogs = countryDefaultCatalogs,
+                            onSetAdding = vm::setAddingCountry,
+                            onSetEditing = vm::setEditingCountry,
+                            onAttemptDelete = vm::attemptDeleteCountry,
+                            onConfirmDelete = vm::confirmDeleteCountry,
+                            onCancelDelete = vm::cancelDeleteCountry,
+                            onSave = vm::saveCountry,
+                            onClearError = vm::clearError,
+                        )
                     }
                     "Categories" -> {
-                        val categoriesViewModel: CategoriesViewModel = koinViewModel()
-                        CategoryEditor(categoriesViewModel)
+                        val vm: CategoriesViewModel = koinViewModel()
+                        val categories by vm.categories.collectAsState(initial = emptyList())
+                        val catalogs by vm.catalogs.collectAsState(initial = emptyList())
+                        val editingCategory by vm.editingCategory.collectAsState()
+                        val deletingCategory by vm.deletingCategory.collectAsState()
+                        val isAdding by vm.isAddingCategory.collectAsState()
+                        val appError by vm.appError.collectAsState()
+
+                        CategoryEditor(
+                            categories = categories,
+                            catalogs = catalogs,
+                            editingCategory = editingCategory,
+                            deletingCategory = deletingCategory,
+                            isAdding = isAdding,
+                            appError = appError,
+                            onSetAdding = vm::setAddingCategory,
+                            onSetEditing = vm::setEditingCategory,
+                            onAttemptDelete = vm::attemptDeleteCategory,
+                            onConfirmDelete = vm::confirmDeleteCategory,
+                            onCancelDelete = vm::cancelDeleteCategory,
+                            onSave = vm::saveCategory,
+                            onClearError = vm::clearError,
+                        )
                     }
                     "Denominations" -> {
-                        val denominationsViewModel: org.edranor.timbrix.presentation.DenominationsViewModel = koinViewModel()
-                        DenominationEditor(denominationsViewModel)
+                        val vm: org.edranor.timbrix.presentation.DenominationsViewModel = koinViewModel()
+                        val denominations by vm.denominations.collectAsState(initial = emptyList())
+                        val countries by vm.countries.collectAsState(initial = emptyList())
+                        val categories by vm.categories.collectAsState(initial = emptyList())
+                        val editingSymbol by vm.editingSymbolDenomination.collectAsState()
+                        val editingDenom by vm.editingDenomination.collectAsState()
+                        val appError by vm.appError.collectAsState()
+
+                        DenominationEditor(
+                            denominations = denominations,
+                            countries = countries,
+                            categories = categories,
+                            editingSymbolDenomination = editingSymbol,
+                            editingDenomination = editingDenom,
+                            appError = appError,
+                            onSetEditingSymbol = vm::setEditingSymbolDenomination,
+                            onSetEditingDenomination = vm::setEditingDenomination,
+                            onUpdateDetails = vm::updateDetails,
+                            onCreateMappingRule = { sourceId, targetId, categoryId, multiplier ->
+                                val source = denominations.find { it.id == sourceId }
+                                if (source != null) {
+                                    vm.applyRule(source, targetId, categoryId, multiplier)
+                                }
+                            },
+                            onClearError = vm::clearError,
+                        )
                     }
                     "Conditions" -> {
-                        val conditionsViewModel: ConditionsViewModel = koinViewModel()
-                        ConditionEditor(conditionsViewModel)
+                        val vm: ConditionsViewModel = koinViewModel()
+                        val conditions by vm.conditions.collectAsState(initial = emptyList())
+                        val editingCondition by vm.editingCondition.collectAsState()
+                        val deletingCondition by vm.deletingCondition.collectAsState()
+                        val isAdding by vm.isAddingCondition.collectAsState()
+                        val appError by vm.appError.collectAsState()
+
+                        ConditionEditor(
+                            conditions = conditions,
+                            editingCondition = editingCondition,
+                            deletingCondition = deletingCondition,
+                            isAdding = isAdding,
+                            appError = appError,
+                            onSetAdding = vm::setAddingCondition,
+                            onSetEditing = vm::setEditingCondition,
+                            onAttemptDelete = vm::attemptDeleteCondition,
+                            onConfirmDelete = vm::confirmDeleteCondition,
+                            onCancelDelete = vm::cancelDeleteCondition,
+                            onSave = vm::saveCondition,
+                            onClearError = vm::clearError,
+                        )
                     }
                     else -> Text("Editor for $selectedTable coming soon...", style = MaterialTheme.typography.bodyLarge)
                 }

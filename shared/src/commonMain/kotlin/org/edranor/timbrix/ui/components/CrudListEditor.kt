@@ -1,0 +1,124 @@
+package org.edranor.timbrix.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import org.edranor.timbrix.theme.Dimens
+
+data class CrudColumn<T>(
+    val header: String,
+    val weight: Float,
+    val cellContent: @Composable (T) -> Unit,
+)
+
+/**
+ * Generic CRUD List Editor component to remove duplication across reference data screens.
+ */
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+@Composable
+fun <T> CrudListEditor(
+    title: String,
+    items: List<T>,
+    columns: List<CrudColumn<T>>,
+    onAddClick: (() -> Unit)? = null,
+    onEditClick: ((T) -> Unit)? = null,
+    onDeleteClick: ((T) -> Unit)? = null,
+    customActions: @Composable (androidx.compose.foundation.layout.RowScope.(T) -> Unit)? = null,
+    dialogContent: @Composable () -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, style = MaterialTheme.typography.headlineSmall)
+                if (onAddClick != null) {
+                    TooltipIconButton(text = "Add", onClick = onAddClick) {
+                        Icon(Icons.Default.Add, contentDescription = "Add")
+                    }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                LazyColumn(modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium)) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            columns.forEach { col ->
+                                Text(col.header, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(col.weight))
+                            }
+                            if (onEditClick != null || onDeleteClick != null || customActions != null) {
+                                Text(
+                                    "Actions",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f),
+                                    textAlign = TextAlign.End,
+                                )
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                    items(items) { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.spacingLarge),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            columns.forEach { col ->
+                                Box(modifier = Modifier.weight(col.weight)) {
+                                    col.cellContent(item)
+                                }
+                            }
+                            if (onEditClick != null || onDeleteClick != null || customActions != null) {
+                                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                                    customActions?.invoke(this, item)
+                                    if (onEditClick != null) {
+                                        TooltipIconButton(
+                                            text = "Edit",
+                                            onClick = { onEditClick(item) },
+                                        ) { Icon(Icons.Outlined.Edit, contentDescription = "Edit") }
+                                    }
+                                    if (onDeleteClick != null) {
+                                        TooltipIconButton(
+                                            text = "Delete",
+                                            onClick = { onDeleteClick(item) },
+                                        ) { Icon(Icons.Outlined.Delete, contentDescription = "Delete") }
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                    }
+                }
+            }
+        }
+    }
+
+    dialogContent()
+}
