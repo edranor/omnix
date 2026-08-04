@@ -85,6 +85,9 @@ CREATE TABLE item_catalog_code (
 );
 
 CREATE INDEX idx_catalog_item_year ON catalog_item(json_extract(details, '$.issue_year'));
+CREATE INDEX idx_catalog_item_major_variant ON catalog_item(major_variant_root_colnect_id);
+CREATE INDEX idx_catalog_item_minor_variant ON catalog_item(minor_variant_root_colnect_id);
+CREATE INDEX idx_catalog_item_overprint ON catalog_item(overprint_root_colnect_id);
 
 -- ==============================================================================
 -- 2. INVENTORY LAYER (Physical Items & Storage)
