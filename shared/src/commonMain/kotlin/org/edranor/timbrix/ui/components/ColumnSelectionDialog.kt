@@ -1,6 +1,7 @@
 package org.edranor.timbrix.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -55,45 +56,55 @@ fun ColumnSelectionDialog(
                 rememberReorderableLazyListState(lazyListState) { from, to ->
                     onColumnReorder(from.index, to.index)
                 }
-            LazyColumn(
-                state = lazyListState,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
-            ) {
-                items(availableColumns, key = { it.id }) { column ->
-                    ReorderableItem(reorderableState, key = column.id) { isDragging ->
-                        val isChecked = visibleColumns.contains(column)
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                                    .toggleable(
-                                        value = isChecked,
-                                        role = Role.Checkbox,
-                                        onValueChange = { onColumnToggle(column) },
-                                    )
-                                    .padding(vertical = Dimens.paddingSmall),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DragIndicator,
-                                contentDescription = "Drag to reorder",
-                                modifier = Modifier.draggableHandle().padding(end = Dimens.paddingSmall),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Checkbox(
-                                checked = isChecked,
-                                onCheckedChange = null,
-                            )
-                            Text(
-                                text = column.title,
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(start = Dimens.paddingSmall),
-                            )
-                        }
-                    }
-                }
-            }
+
+            Column {
+                Text(
+                    text = "Drag to reorder. Scroll to view more.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = Dimens.paddingSmall),
+                )
+
+                LazyColumn(
+                    state = lazyListState,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
+                ) {
+                    items(availableColumns, key = { it.id }) { column ->
+                        ReorderableItem(reorderableState, key = column.id) { isDragging ->
+                            val isChecked = visibleColumns.contains(column)
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                                        .toggleable(
+                                            value = isChecked,
+                                            role = Role.Checkbox,
+                                            onValueChange = { onColumnToggle(column) },
+                                        )
+                                        .padding(vertical = Dimens.paddingSmall),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DragIndicator,
+                                    contentDescription = "Drag to reorder",
+                                    modifier = Modifier.draggableHandle().padding(end = Dimens.paddingSmall),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Checkbox(
+                                    checked = isChecked,
+                                    onCheckedChange = null,
+                                )
+                                Text(
+                                    text = column.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.padding(start = Dimens.paddingSmall),
+                                )
+                            } // closes Row
+                        } // closes ReorderableItem
+                    } // closes items
+                } // closes LazyColumn
+            } // closes Column
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
