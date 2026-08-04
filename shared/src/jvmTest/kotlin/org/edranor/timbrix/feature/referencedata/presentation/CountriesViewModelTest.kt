@@ -1,0 +1,96 @@
+package org.edranor.timbrix.feature.referencedata.presentation
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.edranor.timbrix.database.TimbrixDatabase
+import org.edranor.timbrix.feature.catalog.data.CatalogsRepository
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CountriesViewModelTest {
+    private lateinit var database: TimbrixDatabase
+    private lateinit var countriesRepository: CountriesRepository
+    private lateinit var catalogsRepository: CatalogsRepository
+    private lateinit var categoriesRepository: CategoriesRepository
+    private lateinit var viewModel: CountriesViewModel
+
+    @Before
+    fun setup() {
+        val testDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(testDispatcher)
+
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        TimbrixDatabase.Schema.create(driver)
+        database = TimbrixDatabase(driver)
+
+        countriesRepository = CountriesRepository(database, testDispatcher)
+        catalogsRepository = CatalogsRepository(database, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, testDispatcher)
+        viewModel = CountriesViewModel(countriesRepository, catalogsRepository, categoriesRepository)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun testSetAddingCountry() {
+        assertFalse(viewModel.isAddingCountry.value)
+        viewModel.setAddingCountry(true)
+        assertTrue(viewModel.isAddingCountry.value)
+    }
+
+    @Test
+    fun testSaveCountry() =
+        runTest {
+            viewModel.setAddingCountry(true)
+            viewModel.saveCountry("United Kingdom", "GB", "UK", emptyMap())
+
+            viewModel.isAddingCountry.first { !it }
+
+            val countries = viewModel.countries.first { it.isNotEmpty() }
+            assertEquals(1, countries.size)
+            assertEquals("United Kingdom", countries[0].name)
+        }
+
+    @Test
+    fun testAttemptDeleteCountryAndConfirm() =
+        runTest {
+            viewModel.setAddingCountry(true)
+            viewModel.saveCountry("United Kingdom", "GB", "UK", emptyMap())
+
+            viewModel.isAddingCountry.first { !it }
+
+            val countries = viewModel.countries.first { it.isNotEmpty() }
+            val country = countries[0]
+
+            viewModel.attemptDeleteCountry(country)
+            viewModel.deletingCountry.first { it != null }
+            assertEquals(country, viewModel.deletingCountry.value)
+
+            viewModel.confirmDeleteCountry()
+            viewModel.deletingCountry.first { it == null }
+
+            // Ensure that getAllCountries flow emits the updated list
+            var updatedCountries = viewModel.countries.first()
+            while (updatedCountries.size > 0) {
+                kotlinx.coroutines.delay(10)
+                updatedCountries = viewModel.countries.first()
+            }
+            assertEquals(0, updatedCountries.size)
+        }
+}

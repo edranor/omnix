@@ -20,18 +20,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
+import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.di.appModule
-import org.edranor.timbrix.shared.domain.CatalogItemsRepository
-import org.edranor.timbrix.shared.domain.CatalogsRepository
-import org.edranor.timbrix.shared.domain.CategoriesRepository
-import org.edranor.timbrix.shared.domain.ConditionsRepository
-import org.edranor.timbrix.shared.domain.CountriesRepository
-import org.edranor.timbrix.shared.domain.SettingsRepository
+import org.edranor.timbrix.feature.catalog.data.CatalogItemsRepository
+import org.edranor.timbrix.feature.catalog.data.CatalogsRepository
+import org.edranor.timbrix.feature.catalog.ui.CatalogScreen
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.edranor.timbrix.feature.referencedata.data.ConditionsRepository
+import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
+import org.edranor.timbrix.feature.referencedata.ui.ReferenceDataScreen
 import org.edranor.timbrix.theme.DarkColors
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.theme.LightColors
-import org.edranor.timbrix.ui.screens.CatalogScreen
-import org.edranor.timbrix.ui.screens.ReferenceDataScreen
 import org.koin.compose.KoinApplication
 import org.koin.dsl.module
 

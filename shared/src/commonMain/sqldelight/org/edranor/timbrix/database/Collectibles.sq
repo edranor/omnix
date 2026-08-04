@@ -1,0 +1,381 @@
+-- ==============================================================================
+-- 1. CATALOG LAYER (Abstract Definitions & Rules)
+-- ==============================================================================
+
+CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE category_schema (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    ui_schema TEXT DEFAULT '{}',
+    validation_schema TEXT DEFAULT '{}',
+    default_catalog_id TEXT REFERENCES catalog(id),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE country (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    code TEXT,
+    short_name TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE country_default_catalog (
+    country_id TEXT REFERENCES country(id) ON DELETE CASCADE,
+    category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
+    catalog_id TEXT REFERENCES catalog(id) ON DELETE CASCADE,
+    PRIMARY KEY (country_id, category_id)
+);
+
+CREATE TABLE country_denomination (
+    id TEXT PRIMARY KEY,
+    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    symbol TEXT,
+    display_name TEXT,
+    is_symbol_prefix INTEGER DEFAULT 0
+);
+
+CREATE TABLE denomination_import_rule (
+    id TEXT PRIMARY KEY,
+    category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
+    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
+    import_match_string TEXT NOT NULL,
+    target_denomination_id TEXT NOT NULL REFERENCES country_denomination(id) ON DELETE CASCADE,
+    value_multiplier REAL NOT NULL
+);
+
+CREATE TABLE catalog_item (
+    id TEXT PRIMARY KEY,
+    category_id TEXT REFERENCES category_schema(id) ON DELETE SET NULL,
+    country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    issue_year INTEGER,
+    issue_date TEXT,
+    face_value TEXT,
+    denomination_id TEXT REFERENCES country_denomination(id) ON DELETE SET NULL,
+    colnect_id TEXT UNIQUE,
+    
+    -- Loose References (Store Colnect IDs here, NO foreign key constraints)
+    major_variant_root_colnect_id TEXT,
+    minor_variant_root_colnect_id TEXT,
+    overprint_root_colnect_id TEXT,
+    
+    details TEXT DEFAULT '{}',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE catalog (
+    id TEXT PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL
+);
+
+CREATE TABLE item_catalog_code (
+    catalog_item_id TEXT REFERENCES catalog_item(id) ON DELETE CASCADE,
+    catalog_id TEXT REFERENCES catalog(id) ON DELETE CASCADE,
+    code_value TEXT NOT NULL,
+    PRIMARY KEY (catalog_item_id, catalog_id)
+);
+
+CREATE INDEX idx_catalog_item_year ON catalog_item(json_extract(details, '$.issue_year'));
+CREATE INDEX idx_catalog_item_major_variant ON catalog_item(major_variant_root_colnect_id);
+CREATE INDEX idx_catalog_item_minor_variant ON catalog_item(minor_variant_root_colnect_id);
+CREATE INDEX idx_catalog_item_overprint ON catalog_item(overprint_root_colnect_id);
+CREATE INDEX idx_catalog_item_category ON catalog_item(category_id);
+CREATE INDEX idx_catalog_item_country ON catalog_item(country_id);
+CREATE INDEX idx_catalog_item_denomination ON catalog_item(denomination_id);
+
+-- ==============================================================================
+-- 2. INVENTORY LAYER (Physical Items & Storage)
+-- ==============================================================================
+
+CREATE TABLE container (
+    id TEXT PRIMARY KEY,
+    owner_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+    parent_container_id TEXT REFERENCES container(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE condition_grade (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL,
+    description TEXT
+);
+
+CREATE TABLE physical_item (
+    id TEXT PRIMARY KEY,
+    catalog_item_id TEXT REFERENCES catalog_item(id),
+    owner_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+    container_id TEXT REFERENCES container(id),
+    condition_id INTEGER REFERENCES condition_grade(id),
+    purchase_price REAL,
+    acquisition_date TEXT,
+    custom_attributes TEXT DEFAULT '{}',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_physical_item_catalog_item ON physical_item(catalog_item_id);
+CREATE INDEX idx_physical_item_owner ON physical_item(owner_user_id);
+CREATE INDEX idx_physical_item_container ON physical_item(container_id);
+
+-- ==============================================================================
+-- 3. PRESENTATION LAYER (The Bolt-On Album Engine)
+-- ==============================================================================
+
+CREATE TABLE printable_album (
+    id TEXT PRIMARY KEY,
+    owner_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    page_width REAL,
+    page_height REAL,
+    top_margin REAL,
+    bottom_margin REAL,
+    left_margin REAL,
+    right_margin REAL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE printable_page (
+    id TEXT PRIMARY KEY,
+    album_id TEXT REFERENCES printable_album(id) ON DELETE CASCADE,
+    sequence INTEGER NOT NULL,
+    title TEXT,
+    header_text TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE page_placement (
+    id TEXT PRIMARY KEY,
+    page_id TEXT REFERENCES printable_page(id) ON DELETE CASCADE,
+    physical_item_id TEXT REFERENCES physical_item(id) ON DELETE SET NULL,
+    catalog_item_id TEXT REFERENCES catalog_item(id) ON DELETE SET NULL,
+    h_position REAL NOT NULL,
+    v_position REAL NOT NULL,
+    CONSTRAINT chk_placement_target CHECK (
+        physical_item_id IS NOT NULL OR catalog_item_id IS NOT NULL
+    )
+);
+
+-- ==============================================================================
+-- BASIC QUERIES
+-- ==============================================================================
+
+insertCategory:
+INSERT OR IGNORE INTO category_schema (id, name, ui_schema, validation_schema, default_catalog_id)
+VALUES (?, ?, ?, ?, ?);
+
+getAllCategories:
+SELECT * FROM category_schema ORDER BY name ASC
+LIMIT :limit OFFSET :offset;
+
+updateCategory:
+UPDATE category_schema SET name = ?, ui_schema = ?, validation_schema = ?, default_catalog_id = ? WHERE id = ?;
+
+deleteCategory:
+DELETE FROM category_schema WHERE id = ?;
+
+countCategoryItems:
+SELECT COUNT(*) FROM catalog_item WHERE category_id = ?;
+
+-- condition_grade
+
+getAllConditions:
+SELECT * FROM condition_grade ORDER BY id ASC
+LIMIT :limit OFFSET :offset;
+
+insertCondition:
+INSERT INTO condition_grade (code, description)
+VALUES (?, ?);
+
+updateCondition:
+UPDATE condition_grade SET code = ?, description = ? WHERE id = ?;
+
+deleteCondition:
+DELETE FROM condition_grade WHERE id = ?;
+
+countConditionItems:
+SELECT COUNT(*) FROM physical_item WHERE condition_id = ?;
+
+getCountryByName:
+SELECT * FROM country WHERE name = ?;
+
+getAllCountries:
+SELECT * FROM country ORDER BY name ASC
+LIMIT :limit OFFSET :offset;
+
+updateCountry:
+UPDATE country SET name = ?, code = ?, short_name = ? WHERE id = ?;
+
+deleteCountry:
+DELETE FROM country WHERE id = ?;
+
+countCountryItems:
+SELECT COUNT(*) FROM catalog_item WHERE country_id = ?;
+
+insertCountry:
+INSERT INTO country (id, name, code, short_name)
+VALUES (?, ?, ?, ?);
+
+insertCountryDefaultCatalog:
+INSERT OR REPLACE INTO country_default_catalog (country_id, category_id, catalog_id)
+VALUES (?, ?, ?);
+
+getCountryDefaultCatalogs:
+SELECT * FROM country_default_catalog WHERE country_id = ?;
+
+deleteCountryDefaultCatalog:
+DELETE FROM country_default_catalog WHERE country_id = ? AND category_id = ?;
+
+insertCountryDenomination:
+INSERT OR REPLACE INTO country_denomination (id, country_id, name, symbol, display_name, is_symbol_prefix)
+VALUES (?, ?, ?, ?, ?, ?);
+
+getCountryDenominations:
+SELECT * FROM country_denomination WHERE country_id = ?;
+
+getAllDenominations:
+SELECT * FROM country_denomination ORDER BY name ASC
+LIMIT :limit OFFSET :offset;
+
+updateCountryDenominationDetails:
+UPDATE country_denomination SET symbol = ?, display_name = ?, is_symbol_prefix = ? WHERE id = ?;
+
+getDenominationByNameAndCountry:
+SELECT * FROM country_denomination WHERE name = ? AND country_id = ? LIMIT 1;
+
+insertDenominationImportRule:
+INSERT OR REPLACE INTO denomination_import_rule (id, category_id, country_id, import_match_string, target_denomination_id, value_multiplier)
+VALUES (?, ?, ?, ?, ?, ?);
+
+getDenominationImportRule:
+SELECT * FROM denomination_import_rule 
+WHERE category_id = ? AND country_id = ? AND import_match_string = ? LIMIT 1;
+
+deleteCountryDenomination:
+DELETE FROM country_denomination WHERE id = ?;
+
+getItemsByDenominationId:
+SELECT * FROM catalog_item WHERE denomination_id = ?;
+
+insertCatalogItem:
+INSERT OR REPLACE INTO catalog_item (id, category_id, country_id, title, issue_year, issue_date, face_value, denomination_id, colnect_id, major_variant_root_colnect_id, minor_variant_root_colnect_id, overprint_root_colnect_id, details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+countCatalogItems:
+SELECT COUNT(*) FROM item_catalog_code WHERE catalog_id = ?;
+
+insertCatalog:
+INSERT INTO catalog (id, code, name)
+VALUES (?, ?, ?);
+
+getCatalogByCode:
+SELECT * FROM catalog WHERE code = ?;
+
+getAllCatalogs:
+SELECT * FROM catalog ORDER BY name ASC
+LIMIT :limit OFFSET :offset;
+
+updateCatalog:
+UPDATE catalog SET code = ?, name = ? WHERE id = ?;
+
+
+deleteCatalog:
+DELETE FROM catalog WHERE id = ?;
+
+insertCatalogCode:
+INSERT OR REPLACE INTO item_catalog_code (catalog_item_id, catalog_id, code_value)
+VALUES (?, ?, ?);
+
+getAllCatalogItems:
+SELECT *
+FROM catalog_item
+LIMIT :limit OFFSET :offset;
+
+getCatalogItemsPaged:
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix
+FROM catalog_item c
+LEFT JOIN country co ON c.country_id = co.id
+LEFT JOIN category_schema cs ON cs.id = c.category_id
+LEFT JOIN country_default_catalog cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+LEFT JOIN item_catalog_code icc ON icc.catalog_item_id = c.id AND icc.catalog_id = COALESCE(cdc.catalog_id, cs.default_catalog_id)
+LEFT JOIN catalog cat ON cat.id = COALESCE(cdc.catalog_id, cs.default_catalog_id)
+LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
+WHERE (:categoryId IS NULL OR c.category_id = :categoryId)
+ORDER BY c.issue_year ASC, c.title ASC
+LIMIT :limit OFFSET :offset;
+
+getCatalogItemsCount:
+SELECT COUNT(*) FROM catalog_item
+WHERE (:categoryId IS NULL OR category_id = :categoryId);
+
+searchCatalogItemsPaged:
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix
+FROM catalog_item c
+LEFT JOIN country co ON c.country_id = co.id
+LEFT JOIN category_schema cs ON cs.id = c.category_id
+LEFT JOIN country_default_catalog cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+LEFT JOIN item_catalog_code icc ON icc.catalog_item_id = c.id AND icc.catalog_id = COALESCE(cdc.catalog_id, cs.default_catalog_id)
+LEFT JOIN catalog cat ON cat.id = COALESCE(cdc.catalog_id, cs.default_catalog_id)
+LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
+WHERE ((:categoryId IS NULL OR c.category_id = :categoryId) AND (c.title LIKE '%' || :query || '%'
+   OR c.issue_year LIKE '%' || :query || '%'))
+ORDER BY c.issue_year ASC, c.title ASC
+LIMIT :limit OFFSET :offset;
+
+searchCatalogItemsCount:
+SELECT COUNT(*) FROM catalog_item
+WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (title LIKE '%' || :query || '%'
+   OR issue_year LIKE '%' || :query || '%'));
+
+getCatalogItemById:
+SELECT *
+FROM catalog_item
+WHERE id = ?;
+
+insertPhysicalItem:
+INSERT INTO physical_item (id, catalog_item_id, owner_user_id, container_id, condition_id, purchase_price, acquisition_date, custom_attributes)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+getPhysicalItemsForCatalogItem:
+SELECT *
+FROM physical_item
+WHERE catalog_item_id = ?;
+
+getMinorVariants:
+SELECT *
+FROM catalog_item
+WHERE minor_variant_root_colnect_id = :rootColnectId
+   OR colnect_id = :rootColnectId
+ORDER BY issue_date ASC, title ASC
+LIMIT :limit OFFSET :offset;
+
+getMajorVariants:
+SELECT *
+FROM catalog_item
+WHERE major_variant_root_colnect_id = :rootColnectId
+   OR colnect_id = :rootColnectId
+ORDER BY issue_date ASC, title ASC
+LIMIT :limit OFFSET :offset;
+
+getOverprintVariants:
+SELECT *
+FROM catalog_item
+WHERE overprint_root_colnect_id = :rootColnectId
+   OR colnect_id = :rootColnectId
+ORDER BY issue_date ASC, title ASC
+LIMIT :limit OFFSET :offset;
+
+
+getAllCatalogItemDetails:
+SELECT DISTINCT details 
+FROM catalog_item 
+WHERE details IS NOT NULL AND details != '{}' AND (:categoryId IS NULL OR category_id = :categoryId);

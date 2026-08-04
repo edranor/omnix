@@ -17,8 +17,8 @@ import androidx.compose.ui.window.rememberWindowState
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import org.edranor.timbrix.shared.db.TimbrixDatabase
-import org.edranor.timbrix.shared.importer.ColnectImporter
+import org.edranor.timbrix.database.TimbrixDatabase
+import org.edranor.timbrix.importer.ColnectImporter
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
@@ -70,7 +70,7 @@ private fun handleImport(
     }
 }
 
-private fun createPlatformModule(database: org.edranor.timbrix.shared.db.TimbrixDatabase) =
+private fun createPlatformModule(database: org.edranor.timbrix.database.TimbrixDatabase) =
     org.koin.dsl.module {
         single { database }
         single<com.russhwolf.settings.Settings> {

@@ -1,0 +1,163 @@
+package org.edranor.timbrix.feature.catalog.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.theme.Dimens
+
+@Suppress("FunctionName")
+@Composable
+fun VariantBadges(
+    item: CatalogItemModel,
+    modifier: Modifier = Modifier,
+    variantCache: Map<String, List<CatalogItemModel>> = emptyMap(),
+    onLoadMajorVariants: ((String) -> Unit)? = null,
+    onLoadMinorVariants: ((String) -> Unit)? = null,
+    onLoadOverprintVariants: ((String) -> Unit)? = null,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall), modifier = modifier) {
+        if (item.majorVariantRootColnectId != null && onLoadMajorVariants != null) {
+            VariantBadgeWithTooltip(
+                text = "Maj",
+                backgroundColor = MaterialTheme.colorScheme.primaryContainer,
+                textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                variantType = "Major",
+                variants = variantCache["major_${item.majorVariantRootColnectId}"],
+                onLoadVariants = { onLoadMajorVariants(item.majorVariantRootColnectId) },
+            )
+        }
+
+        // If it's a root of a minor variant group, or a minor variant itself
+        if (item.minorVariantRootColnectId != null && onLoadMinorVariants != null) {
+            if (item.colnectId == item.minorVariantRootColnectId) {
+                VariantBadgeWithTooltip(
+                    text = "Base",
+                    backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    textColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    variantType = "Minor (Base)",
+                    variants = variantCache["minor_${item.minorVariantRootColnectId}"],
+                    onLoadVariants = { onLoadMinorVariants(item.minorVariantRootColnectId) },
+                )
+            } else {
+                VariantBadgeWithTooltip(
+                    text = "Min",
+                    backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
+                    textColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    variantType = "Minor",
+                    variants = variantCache["minor_${item.minorVariantRootColnectId}"],
+                    onLoadVariants = { onLoadMinorVariants(item.minorVariantRootColnectId) },
+                )
+            }
+        }
+
+        if (item.overprintRootColnectId != null && onLoadOverprintVariants != null) {
+            VariantBadgeWithTooltip(
+                text = "Ovp",
+                backgroundColor = MaterialTheme.colorScheme.errorContainer,
+                textColor = MaterialTheme.colorScheme.onErrorContainer,
+                variantType = "Overprint",
+                variants = variantCache["overprint_${item.overprintRootColnectId}"],
+                onLoadVariants = { onLoadOverprintVariants(item.overprintRootColnectId) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Suppress("FunctionName")
+@Composable
+private fun VariantBadgeWithTooltip(
+    text: String,
+    backgroundColor: Color,
+    textColor: Color,
+    variantType: String,
+    variants: List<CatalogItemModel>?,
+    onLoadVariants: () -> Unit,
+) {
+    val tooltipState = rememberTooltipState()
+
+    LaunchedEffect(tooltipState.isVisible) {
+        if (tooltipState.isVisible && variants == null) {
+            onLoadVariants()
+        }
+    }
+
+    TooltipBox(
+        positionProvider =
+            TooltipDefaults.rememberTooltipPositionProvider(
+                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+            ),
+        tooltip = {
+            PlainTooltip {
+                if (variants == null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(Dimens.badgeSize),
+                            color = androidx.compose.material3.LocalContentColor.current,
+                            strokeWidth = Dimens.borderThicknessThick,
+                        )
+                        Text("Loading $variantType variants...")
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        Text(
+                            text = "$variantType Variants",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        variants.forEach { variant ->
+                            Text(
+                                text = "- ${variant.title} (${variant.issueDate ?: variant.issueYear ?: "?"})",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        state = tooltipState,
+    ) {
+        BadgeLabel(text, backgroundColor, textColor)
+    }
+}
+
+@Suppress("FunctionName")
+@Composable
+private fun BadgeLabel(
+    text: String,
+    backgroundColor: Color,
+    textColor: Color,
+) {
+    Box(
+        modifier =
+            Modifier
+                .background(backgroundColor, RoundedCornerShape(Dimens.paddingExtraSmall))
+                .padding(horizontal = Dimens.badgePaddingHorizontal, vertical = Dimens.badgePaddingVertical),
+    ) {
+        Text(
+            text = text,
+            color = textColor,
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
+}

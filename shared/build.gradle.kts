@@ -79,7 +79,7 @@ dependencies {
 sqldelight {
     databases {
         create("TimbrixDatabase") {
-            packageName.set("org.edranor.timbrix.shared.db")
+            packageName.set("org.edranor.timbrix.database")
             dialect("app.cash.sqldelight:sqlite-3-38-dialect:2.0.2")
         }
     }

@@ -7,7 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
-import org.edranor.timbrix.shared.db.TimbrixDatabase
+import org.edranor.timbrix.database.TimbrixDatabase
 import org.koin.dsl.module
 
 class MainActivity : ComponentActivity() {

@@ -1,0 +1,308 @@
+package org.edranor.timbrix.feature.catalog.data
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOne
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.edranor.timbrix.database.TimbrixDatabase
+import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.catalog.domain.toDomainModel
+
+/**
+ * Repository for managing catalog items in the database.
+ * Handles CRUD operations, pagination, search, and variants for collectible items.
+ */
+class CatalogItemsRepository(
+    private val database: TimbrixDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) {
+    private val queries = database.collectiblesQueries
+
+    /**
+     * Retrieves a paginated flow of catalog items, optionally filtered by category.
+     *
+     * @param limit The maximum number of records to retrieve.
+     * @param offset The number of records to skip.
+     * @param categoryId An optional category ID to filter by.
+     * @return A [Flow] emitting a list of [CatalogItemModel] objects.
+     */
+    fun getCatalogItemsPaged(
+        limit: Long,
+        offset: Long,
+        categoryId: String? = null,
+    ): Flow<List<CatalogItemModel>> {
+        return queries.getCatalogItemsPaged(categoryId = categoryId, limit = limit, offset = offset)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    /**
+     * Retrieves a paginated flow of all catalog items.
+     *
+     * @param limit The maximum number of records to retrieve (default is 1000).
+     * @param offset The number of records to skip (default is 0).
+     * @return A [Flow] emitting a list of [CatalogItemModel] objects.
+     */
+    fun getAllCatalogItems(
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<CatalogItemModel>> {
+        return queries.getAllCatalogItems(limit, offset)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    /**
+     * Searches for catalog items matching a query string, with pagination.
+     *
+     * @param query The search query string.
+     * @param limit The maximum number of records to retrieve.
+     * @param offset The number of records to skip.
+     * @param categoryId An optional category ID to filter by.
+     * @return A [Flow] emitting a list of [CatalogItemModel] objects.
+     */
+    fun searchCatalogItemsPaged(
+        query: String,
+        limit: Long,
+        offset: Long,
+        categoryId: String? = null,
+    ): Flow<List<CatalogItemModel>> {
+        return queries.searchCatalogItemsPaged(categoryId = categoryId, query = query, limit = limit, offset = offset)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    /**
+     * Retrieves the total count of catalog items, optionally filtered by category.
+     *
+     * @param categoryId An optional category ID to filter by.
+     * @return A [Flow] emitting the total count as a Long.
+     */
+    fun getCatalogItemsCount(categoryId: String? = null): Flow<Long> {
+        return queries.getCatalogItemsCount(categoryId)
+            .asFlow()
+            .mapToOne(dispatcher)
+    }
+
+    /**
+     * Retrieves the total count of catalog items matching a search query.
+     *
+     * @param query The search query string.
+     * @param categoryId An optional category ID to filter by.
+     * @return A [Flow] emitting the count of matching items.
+     */
+    fun searchCatalogItemsCount(
+        query: String,
+        categoryId: String? = null,
+    ): Flow<Long> {
+        return queries.searchCatalogItemsCount(categoryId, query)
+            .asFlow()
+            .mapToOne(dispatcher)
+    }
+
+    /**
+     * Retrieves a specific catalog item by its ID.
+     *
+     * @param id The unique ID of the catalog item.
+     * @return A [Flow] emitting the [CatalogItemModel] if found, or null.
+     */
+    fun getCatalogItemById(id: String): Flow<CatalogItemModel?> {
+        return queries.getCatalogItemById(id)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.firstOrNull()?.toDomainModel() }
+    }
+
+    /**
+     * Retrieves minor variants of a catalog item based on its root Colnect ID.
+     *
+     * @param rootColnectId The Colnect ID of the root item.
+     * @param limit The maximum number of records to retrieve (default is 1000).
+     * @param offset The number of records to skip (default is 0).
+     * @return A [Flow] emitting a list of minor variant [CatalogItemModel] objects.
+     */
+    fun getMinorVariants(
+        rootColnectId: String,
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<CatalogItemModel>> {
+        return queries.getMinorVariants(rootColnectId, limit, offset)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    /**
+     * Retrieves major variants of a catalog item based on its root Colnect ID.
+     *
+     * @param rootColnectId The Colnect ID of the root item.
+     * @param limit The maximum number of records to retrieve (default is 1000).
+     * @param offset The number of records to skip (default is 0).
+     * @return A [Flow] emitting a list of major variant [CatalogItemModel] objects.
+     */
+    fun getMajorVariants(
+        rootColnectId: String,
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<CatalogItemModel>> {
+        return queries.getMajorVariants(rootColnectId, limit, offset)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    /**
+     * Retrieves overprint variants of a catalog item based on its root Colnect ID.
+     *
+     * @param rootColnectId The Colnect ID of the root item.
+     * @param limit The maximum number of records to retrieve (default is 1000).
+     * @param offset The number of records to skip (default is 0).
+     * @return A [Flow] emitting a list of overprint variant [CatalogItemModel] objects.
+     */
+    fun getOverprintVariants(
+        rootColnectId: String,
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<CatalogItemModel>> {
+        return queries.getOverprintVariants(rootColnectId, limit, offset)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    /**
+     * Retrieves all physical items in the user's collection associated with a catalog item.
+     *
+     * @param catalogItemId The ID of the catalog item.
+     * @return A [Flow] emitting a list of [Physical_item] objects.
+     */
+    fun getPhysicalItemsForCatalogItem(catalogItemId: String): Flow<List<org.edranor.timbrix.database.Physical_item>> {
+        return queries.getPhysicalItemsForCatalogItem(catalogItemId)
+            .asFlow()
+            .mapToList(dispatcher)
+    }
+
+    /**
+     * Retrieves a sorted list of all distinct keys present in the 'details' JSON of catalog items.
+     *
+     * @param categoryId An optional category ID to filter by.
+     * @return A list of distinct JSON keys.
+     */
+    suspend fun getDistinctDetailKeys(categoryId: String? = null): List<String> =
+        kotlinx.coroutines.withContext(dispatcher) {
+            val detailsList = queries.getAllCatalogItemDetails(categoryId).executeAsList()
+            val keys = mutableSetOf<String>()
+            detailsList.forEach { detailsJson ->
+                try {
+                    val obj = Json.parseToJsonElement(detailsJson).jsonObject
+                    keys.addAll(obj.keys)
+                } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Ignore malformed JSON
+                }
+            }
+            keys.toList().sorted()
+        }
+
+    /**
+     * Inserts a new catalog item into the database.
+     *
+     * @param item The [CatalogItemModel] representing the item to insert.
+     */
+    fun insertCatalogItem(item: CatalogItemModel) {
+        queries.insertCatalogItem(
+            id = item.id,
+            category_id = item.categoryId,
+            country_id = item.countryId,
+            title = item.title,
+            issue_year = item.issueYear?.toLong(),
+            issue_date = item.issueDate,
+            face_value = item.faceValue,
+            denomination_id = item.denominationId,
+            colnect_id = item.colnectId,
+            major_variant_root_colnect_id = item.majorVariantRootColnectId,
+            minor_variant_root_colnect_id = item.minorVariantRootColnectId,
+            overprint_root_colnect_id = item.overprintRootColnectId,
+            details = item.details.toString(),
+        )
+    }
+
+    /**
+     * Inserts a catalog code mapping for a specific catalog item.
+     *
+     * @param itemId The ID of the catalog item.
+     * @param catalogId The ID of the catalog system.
+     * @param code The specific code in that catalog.
+     */
+    fun insertCatalogCode(
+        itemId: String,
+        catalogId: String,
+        code: String,
+    ) {
+        queries.insertCatalogCode(itemId, catalogId, code)
+    }
+
+    /**
+     * Executes a block of code within a database transaction.
+     * This is useful for grouping multiple operations to ensure atomicity and performance.
+     *
+     * @param block The block of code to execute within the transaction.
+     */
+    fun transaction(block: () -> Unit) {
+        database.transaction {
+            block()
+        }
+    }
+
+    /**
+     * Retroactively applies a denomination rule to existing catalog items.
+     * This updates the face value and denomination ID of all items matching a source denomination,
+     * multiplying their existing face values by the given multiplier. It executes within a transaction.
+     *
+     * @param sourceDenominationId The ID of the denomination to replace.
+     * @param targetDenominationId The ID of the new denomination to apply.
+     * @param multiplier The multiplier to apply to the item's face value.
+     */
+    fun applyDenominationRuleRetroactively(
+        sourceDenominationId: String,
+        targetDenominationId: String,
+        multiplier: Double,
+    ) {
+        transaction {
+            val items = queries.getItemsByDenominationId(sourceDenominationId).executeAsList()
+            for (item in items) {
+                val newFaceValue =
+                    item.face_value?.toDoubleOrNull()?.let {
+                        it * multiplier
+                    }?.toString()
+
+                queries.insertCatalogItem(
+                    id = item.id,
+                    category_id = item.category_id,
+                    country_id = item.country_id,
+                    title = item.title,
+                    issue_year = item.issue_year,
+                    issue_date = item.issue_date,
+                    face_value = newFaceValue ?: item.face_value,
+                    denomination_id = targetDenominationId,
+                    colnect_id = item.colnect_id,
+                    major_variant_root_colnect_id = item.major_variant_root_colnect_id,
+                    minor_variant_root_colnect_id = item.minor_variant_root_colnect_id,
+                    overprint_root_colnect_id = item.overprint_root_colnect_id,
+                    details = item.details,
+                )
+            }
+            queries.deleteCountryDenomination(sourceDenominationId)
+        }
+    }
+}

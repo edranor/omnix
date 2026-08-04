@@ -1,0 +1,108 @@
+package org.edranor.timbrix.feature.catalog.data
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.edranor.timbrix.database.TimbrixDatabase
+import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CatalogItemsRepositoryTest {
+    private lateinit var database: TimbrixDatabase
+    private lateinit var repository: CatalogItemsRepository
+    private lateinit var categoriesRepository: CategoriesRepository
+
+    @Before
+    fun setup() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        TimbrixDatabase.Schema.create(driver)
+        database = TimbrixDatabase(driver)
+
+        val testDispatcher = UnconfinedTestDispatcher()
+        repository = CatalogItemsRepository(database, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, testDispatcher)
+    }
+
+    @Test
+    fun testGetDistinctDetailKeys() =
+        runTest {
+            // First ensure a category and country exists to satisfy foreign keys
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "{}", "{}", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            // Item 1
+            repository.insertCatalogItem(
+                CatalogItemModel(
+                    id = "item1",
+                    categoryId = "cat1",
+                    countryId = "co1",
+                    countryName = "United Kingdom",
+                    countryShortName = "UK",
+                    title = "Stamp 1",
+                    issueYear = 2000,
+                    issueDate = "2000-01-01",
+                    faceValue = "1.00",
+                    denominationId = "d1",
+                    denominationName = "Pound",
+                    denominationSymbol = "£",
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    colnectId = "c1",
+                    majorVariantRootColnectId = null,
+                    minorVariantRootColnectId = null,
+                    overprintRootColnectId = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details =
+                        buildJsonObject {
+                            put("Watermark", "Crown")
+                            put("Color", "Red")
+                        },
+                ),
+            )
+
+            // Item 2
+            repository.insertCatalogItem(
+                CatalogItemModel(
+                    id = "item2",
+                    categoryId = "cat1",
+                    countryId = "co1",
+                    countryName = "United Kingdom",
+                    countryShortName = "UK",
+                    title = "Stamp 2",
+                    issueYear = 2001,
+                    issueDate = "2001-01-01",
+                    faceValue = "2.00",
+                    denominationId = "d1",
+                    denominationName = "Pound",
+                    denominationSymbol = "£",
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    colnectId = "c2",
+                    majorVariantRootColnectId = null,
+                    minorVariantRootColnectId = null,
+                    overprintRootColnectId = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details =
+                        buildJsonObject {
+                            put("Color", "Blue")
+                            put("Printer", "Harrison & Sons")
+                        },
+                ),
+            )
+
+            // Call getDistinctDetailKeys
+            val keys = repository.getDistinctDetailKeys()
+
+            // Assert keys are correctly deduplicated and sorted alphabetically
+            assertEquals(listOf("Color", "Printer", "Watermark"), keys)
+        }
+}

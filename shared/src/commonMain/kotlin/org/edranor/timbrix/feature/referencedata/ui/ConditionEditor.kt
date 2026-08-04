@@ -1,0 +1,120 @@
+package org.edranor.timbrix.feature.referencedata.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import org.edranor.timbrix.feature.referencedata.domain.ConditionModel
+import org.edranor.timbrix.theme.Dimens
+import org.edranor.timbrix.ui.components.CrudColumn
+import org.edranor.timbrix.ui.components.CrudListEditor
+import org.jetbrains.compose.resources.stringResource
+import timbrix_kmp.shared.generated.resources.*
+
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+@Composable
+fun ConditionEditor(
+    conditions: List<ConditionModel>,
+    editingCondition: ConditionModel?,
+    deletingCondition: ConditionModel?,
+    isAdding: Boolean,
+    appError: String?,
+    onSetAdding: (Boolean) -> Unit,
+    onSetEditing: (ConditionModel?) -> Unit,
+    onAttemptDelete: (ConditionModel) -> Unit,
+    onConfirmDelete: () -> Unit,
+    onCancelDelete: () -> Unit,
+    onSave: (code: String, description: String) -> Unit,
+    onClearError: () -> Unit,
+) {
+    val columns =
+        listOf(
+            CrudColumn<ConditionModel>("Code", 1f) { Text(it.code) },
+            CrudColumn<ConditionModel>("Description", 2f) { Text(it.description ?: "-") },
+        )
+
+    CrudListEditor(
+        title = "Manage Conditions",
+        items = conditions,
+        columns = columns,
+        onAddClick = { onSetAdding(true) },
+        onEditClick = { onSetEditing(it) },
+        onDeleteClick = { onAttemptDelete(it) },
+        dialogContent = {
+            if (isAdding || editingCondition != null) {
+                var code by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.code ?: "") }
+                var description by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.description ?: "") }
+
+                AlertDialog(
+                    onDismissRequest = {
+                        onSetAdding(false)
+                        onSetEditing(null)
+                    },
+                    title = { Text(if (isAdding) "Add Condition" else "Edit Condition") },
+                    text = {
+                        Column {
+                            OutlinedTextField(
+                                value = code,
+                                onValueChange = { code = it },
+                                label = { Text(stringResource(Res.string.code_e_g_mnh)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            )
+                            OutlinedTextField(
+                                value = description,
+                                onValueChange = { description = it },
+                                label = { Text(stringResource(Res.string.description_e_g_mint_never_hin)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = { onSave(code, description) }) { Text(stringResource(Res.string.save)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
+                            onSetAdding(false)
+                            onSetEditing(null)
+                        }) { Text(stringResource(Res.string.cancel)) }
+                    },
+                )
+            }
+
+            if (deletingCondition != null) {
+                AlertDialog(
+                    onDismissRequest = onCancelDelete,
+                    title = { Text(stringResource(Res.string.delete_condition)) },
+                    text = { Text("Are you sure you want to delete '${deletingCondition.code}'?") },
+                    confirmButton = {
+                        Button(onClick = onConfirmDelete) { Text(stringResource(Res.string.delete)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = onCancelDelete) { Text(stringResource(Res.string.cancel)) }
+                    },
+                )
+            }
+
+            if (appError != null) {
+                AlertDialog(
+                    onDismissRequest = onClearError,
+                    title = { Text(stringResource(Res.string.error)) },
+                    text = { Text(appError) },
+                    confirmButton = {
+                        TextButton(onClick = onClearError) { Text(stringResource(Res.string.ok)) }
+                    },
+                )
+            }
+        },
+    )
+}

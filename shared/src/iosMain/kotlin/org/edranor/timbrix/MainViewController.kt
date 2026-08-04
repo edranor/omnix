@@ -2,7 +2,7 @@ package org.edranor.timbrix
 
 import androidx.compose.ui.window.ComposeUIViewController
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
-import org.edranor.timbrix.shared.db.TimbrixDatabase
+import org.edranor.timbrix.database.TimbrixDatabase
 import org.koin.dsl.module
 
 @Suppress("FunctionName", "FunctionNaming")

@@ -1,5 +1,5 @@
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import org.edranor.timbrix.shared.db.TimbrixDatabase
+import org.edranor.timbrix.database.TimbrixDatabase
 import java.io.File
 
 fun main() {

@@ -1,8 +1,8 @@
 package org.edranor.timbrix
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import org.edranor.timbrix.shared.db.TimbrixDatabase
-import org.edranor.timbrix.shared.importer.ColnectImporter
+import org.edranor.timbrix.database.TimbrixDatabase
+import org.edranor.timbrix.importer.ColnectImporter
 import java.io.File
 
 /**
