@@ -1,0 +1,118 @@
+package org.edranor.timbrix.shared.domain
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOne
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import org.edranor.timbrix.shared.db.TimbrixDatabase
+
+class CatalogItemsRepository(private val database: TimbrixDatabase) {
+    private val queries = database.collectiblesQueries
+
+    fun getCatalogItemsPaged(
+        limit: Long,
+        offset: Long,
+    ): Flow<List<CatalogItemModel>> {
+        return queries.getCatalogItemsPaged(limit, offset)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    fun getAllCatalogItems(): Flow<List<CatalogItemModel>> {
+        return queries.getAllCatalogItems()
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    fun searchCatalogItemsPaged(
+        query: String,
+        limit: Long,
+        offset: Long,
+    ): Flow<List<CatalogItemModel>> {
+        return queries.searchCatalogItemsPaged(query, limit, offset)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    fun getCatalogItemsCount(): Flow<Long> {
+        return queries.getCatalogItemsCount()
+            .asFlow()
+            .mapToOne(Dispatchers.Default)
+    }
+
+    fun searchCatalogItemsCount(query: String): Flow<Long> {
+        return queries.searchCatalogItemsCount(query)
+            .asFlow()
+            .mapToOne(Dispatchers.Default)
+    }
+
+    fun getCatalogItemById(id: String): Flow<CatalogItemModel?> {
+        return queries.getCatalogItemById(id)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { list -> list.firstOrNull()?.toDomainModel() }
+    }
+
+    fun getMinorVariants(rootColnectId: String): Flow<List<CatalogItemModel>> {
+        return queries.getMinorVariants(rootColnectId)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    fun getMajorVariants(rootColnectId: String): Flow<List<CatalogItemModel>> {
+        return queries.getMajorVariants(rootColnectId)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    fun getOverprintVariants(rootColnectId: String): Flow<List<CatalogItemModel>> {
+        return queries.getOverprintVariants(rootColnectId)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    fun getPhysicalItemsForCatalogItem(catalogItemId: String): Flow<List<org.edranor.timbrix.shared.db.Physical_item>> {
+        return queries.getPhysicalItemsForCatalogItem(catalogItemId)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+    }
+
+    fun insertCatalogItem(item: CatalogItemModel) {
+        queries.insertCatalogItem(
+            id = item.id,
+            category_id = item.categoryId,
+            country_id = item.countryId,
+            title = item.title,
+            issue_year = item.issueYear,
+            issue_date = item.issueDate,
+            face_value = item.faceValue,
+            colnect_id = item.colnectId,
+            major_variant_root_colnect_id = item.majorVariantRootColnectId,
+            minor_variant_root_colnect_id = item.minorVariantRootColnectId,
+            overprint_root_colnect_id = item.overprintRootColnectId,
+            details = item.details.toString(),
+        )
+    }
+
+    fun insertCatalogCode(
+        itemId: String,
+        catalogId: String,
+        codeValue: String,
+    ) {
+        queries.insertCatalogCode(itemId, catalogId, codeValue)
+    }
+
+    fun transaction(block: () -> Unit) {
+        database.transaction {
+            block()
+        }
+    }
+}

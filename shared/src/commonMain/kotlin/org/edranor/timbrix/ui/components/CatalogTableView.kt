@@ -1,0 +1,101 @@
+package org.edranor.timbrix.ui.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.Flow
+import org.edranor.timbrix.shared.domain.CatalogItemModel
+import org.edranor.timbrix.theme.Dimens
+
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+@Composable
+fun CatalogTableView(
+    items: List<CatalogItemModel>,
+    currentPage: Int,
+    totalPages: Int,
+    onNextPage: () -> Unit,
+    onPrevPage: () -> Unit,
+    onFetchMajorVariants: (String) -> Flow<List<CatalogItemModel>>,
+    onFetchMinorVariants: (String) -> Flow<List<CatalogItemModel>>,
+    onFetchOverprintVariants: (String) -> Flow<List<CatalogItemModel>>,
+) {
+    Card(
+        modifier = Modifier.fillMaxSize(),
+        elevation = CardDefaults.cardElevation(Dimens.cardElevation),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
+            val defaultCatNames = items.mapNotNull { it.defaultCatalogName }.distinct()
+            val isMixed = defaultCatNames.size > 1
+            val catalogHeader =
+                when {
+                    defaultCatNames.isEmpty() -> "Catalog"
+                    !isMixed -> "Catalog(${defaultCatNames.first()})"
+                    else -> "Catalog(*)"
+                }
+
+            CatalogTableRow(
+                country = "Country",
+                catalog = catalogHeader,
+                year = "Issued",
+                title = "Title",
+                value = "FV",
+                colnectNo = "Colnect",
+                isHeader = true,
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+            LazyColumn(modifier = Modifier.weight(1f)) {
+                if (currentPage > 0) {
+                    item {
+                        PaginationControls(
+                            currentPage = currentPage,
+                            totalPages = totalPages,
+                            onNext = onNextPage,
+                            onPrev = onPrevPage,
+                        )
+                    }
+                }
+                items(items) { item ->
+                    val displayCat =
+                        if (isMixed && item.defaultCatalogName != null) {
+                            "${item.defaultCatalogName} ${item.catalogCode ?: "-"}"
+                        } else {
+                            item.catalogCode ?: "-"
+                        }
+                    CatalogTableRow(
+                        country = item.displayCountry ?: "-",
+                        catalog = displayCat,
+                        year = item.issueDate ?: item.issueYear?.toString() ?: "Unknown",
+                        title = item.title,
+                        value = item.faceValue ?: "N/A",
+                        colnectNo = item.colnectId ?: "-",
+                        isHeader = false,
+                        item = item,
+                        onFetchMajorVariants = onFetchMajorVariants,
+                        onFetchMinorVariants = onFetchMinorVariants,
+                        onFetchOverprintVariants = onFetchOverprintVariants,
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                }
+                if (currentPage < totalPages - 1) {
+                    item {
+                        PaginationControls(
+                            currentPage = currentPage,
+                            totalPages = totalPages,
+                            onNext = onNextPage,
+                            onPrev = onPrevPage,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

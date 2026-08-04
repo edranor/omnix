@@ -14,6 +14,6 @@ fun Catalog.toDomainModel(): CatalogModel {
         id = id,
         code = code,
         name = name,
-        isSystemDefault = is_system_default?.toLong() == 1L,
+        isSystemDefault = is_system_default == 1L,
     )
 }

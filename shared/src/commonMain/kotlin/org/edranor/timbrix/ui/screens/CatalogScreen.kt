@@ -5,12 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -24,14 +20,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.edranor.timbrix.presentation.CatalogViewModel
 import org.edranor.timbrix.shared.db.TimbrixDatabase
 import org.edranor.timbrix.theme.Dimens
-import org.edranor.timbrix.ui.components.CatalogItemCard
-import org.edranor.timbrix.ui.components.CatalogTableRow
-import org.edranor.timbrix.ui.components.PaginationControls
+import org.edranor.timbrix.ui.components.CatalogCardView
+import org.edranor.timbrix.ui.components.CatalogTableView
 
 /**
  * The main screen for displaying the catalog of collectibles.
@@ -49,7 +43,8 @@ import org.edranor.timbrix.ui.components.PaginationControls
 fun CatalogScreen(
     database: TimbrixDatabase?,
     onOpenDrawer: () -> Unit,
-    viewModel: CatalogViewModel = viewModel { CatalogViewModel(database) },
+    viewModel: CatalogViewModel =
+        viewModel { CatalogViewModel(database?.let { org.edranor.timbrix.shared.domain.CatalogItemsRepository(it) }) },
 ) {
     val isTableView by viewModel.isTableView.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -116,110 +111,27 @@ fun CatalogScreen(
                 }
             } else {
                 if (isTableView) {
-                    Card(
-                        modifier = Modifier.fillMaxSize(),
-                        elevation = CardDefaults.cardElevation(Dimens.cardElevation),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
-                    ) {
-                        Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
-                            val defaultCatNames = items.mapNotNull { it.defaultCatalogName }.distinct()
-                            val isMixed = defaultCatNames.size > 1
-                            val catalogHeader =
-                                when {
-                                    defaultCatNames.isEmpty() -> "Catalog"
-                                    !isMixed -> "Catalog(${defaultCatNames.first()})"
-                                    else -> "Catalog(*)"
-                                }
-
-                            CatalogTableRow(
-                                country = "Country",
-                                catalog = catalogHeader,
-                                year = "Issued",
-                                title = "Title",
-                                value = "FV",
-                                colnectNo = "Colnect",
-                                isHeader = true,
-                            )
-                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-                            LazyColumn(modifier = Modifier.weight(1f)) {
-                                if (currentPage > 0) {
-                                    item {
-                                        PaginationControls(
-                                            currentPage = currentPage,
-                                            totalPages = totalPages,
-                                            onNext = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) },
-                                            onPrev = { if (currentPage > 0) viewModel.setPage(currentPage - 1) },
-                                        )
-                                    }
-                                }
-                                items(items) { item ->
-                                    val displayCat =
-                                        if (isMixed && item.defaultCatalogName != null) {
-                                            "${item.defaultCatalogName} ${item.catalogCode ?: "-"}"
-                                        } else {
-                                            item.catalogCode ?: "-"
-                                        }
-                                    CatalogTableRow(
-                                        country = item.displayCountry ?: "-",
-                                        catalog = displayCat,
-                                        year = item.issueDate ?: item.issueYear?.toString() ?: "Unknown",
-                                        title = item.title,
-                                        value = item.faceValue ?: "N/A",
-                                        colnectNo = item.colnectId ?: "-",
-                                        isHeader = false,
-                                        item = item,
-                                        onFetchMajorVariants = viewModel::getMajorVariants,
-                                        onFetchMinorVariants = viewModel::getMinorVariants,
-                                        onFetchOverprintVariants = viewModel::getOverprintVariants,
-                                    )
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                                }
-                                if (currentPage < totalPages - 1) {
-                                    item {
-                                        PaginationControls(
-                                            currentPage = currentPage,
-                                            totalPages = totalPages,
-                                            onNext = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) },
-                                            onPrev = { if (currentPage > 0) viewModel.setPage(currentPage - 1) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    CatalogTableView(
+                        items = items,
+                        currentPage = currentPage,
+                        totalPages = totalPages,
+                        onNextPage = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) },
+                        onPrevPage = { if (currentPage > 0) viewModel.setPage(currentPage - 1) },
+                        onFetchMajorVariants = viewModel::getMajorVariants,
+                        onFetchMinorVariants = viewModel::getMinorVariants,
+                        onFetchOverprintVariants = viewModel::getOverprintVariants,
+                    )
                 } else {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        LazyColumn(modifier = Modifier.weight(1f)) {
-                            if (currentPage > 0) {
-                                item {
-                                    PaginationControls(
-                                        currentPage = currentPage,
-                                        totalPages = totalPages,
-                                        onNext = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) },
-                                        onPrev = { if (currentPage > 0) viewModel.setPage(currentPage - 1) },
-                                    )
-                                }
-                            }
-                            items(items) { item ->
-                                CatalogItemCard(
-                                    item = item,
-                                    onFetchMajorVariants = viewModel::getMajorVariants,
-                                    onFetchMinorVariants = viewModel::getMinorVariants,
-                                    onFetchOverprintVariants = viewModel::getOverprintVariants,
-                                )
-                            }
-                            if (currentPage < totalPages - 1) {
-                                item {
-                                    PaginationControls(
-                                        currentPage = currentPage,
-                                        totalPages = totalPages,
-                                        onNext = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) },
-                                        onPrev = { if (currentPage > 0) viewModel.setPage(currentPage - 1) },
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    CatalogCardView(
+                        items = items,
+                        currentPage = currentPage,
+                        totalPages = totalPages,
+                        onNextPage = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) },
+                        onPrevPage = { if (currentPage > 0) viewModel.setPage(currentPage - 1) },
+                        onFetchMajorVariants = viewModel::getMajorVariants,
+                        onFetchMinorVariants = viewModel::getMinorVariants,
+                        onFetchOverprintVariants = viewModel::getOverprintVariants,
+                    )
                 }
             }
         }
