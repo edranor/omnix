@@ -10,14 +10,19 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.edranor.timbrix.shared.domain.CatalogsRepository
 import org.edranor.timbrix.shared.domain.CategoriesRepository
 import org.edranor.timbrix.shared.domain.CategoryModel
 
-class CategoriesViewModel(private val repository: CategoriesRepository?) : ViewModel() {
+class CategoriesViewModel(
+    private val repository: CategoriesRepository?,
+    private val catalogsRepository: CatalogsRepository?,
+) : ViewModel() {
     private val _appError = MutableStateFlow<String?>(null)
     val appError: StateFlow<String?> = _appError.asStateFlow()
 
     val categories = repository?.getAllCategories() ?: flowOf(emptyList())
+    val catalogs = catalogsRepository?.getAllCatalogs() ?: flowOf(emptyList())
 
     private val _editingCategory = MutableStateFlow<CategoryModel?>(null)
     val editingCategory: StateFlow<CategoryModel?> = _editingCategory.asStateFlow()
@@ -68,12 +73,18 @@ class CategoriesViewModel(private val repository: CategoriesRepository?) : ViewM
         name: String,
         uiSchema: String,
         validationSchema: String,
+        defaultCatalogId: String?,
     ) {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.Default) {
                     if (_isAddingCategory.value) {
-                        repository?.addCategory(name, uiSchema.takeIf { it.isNotBlank() }, validationSchema.takeIf { it.isNotBlank() })
+                        repository?.addCategory(
+                            name,
+                            uiSchema.takeIf { it.isNotBlank() },
+                            validationSchema.takeIf { it.isNotBlank() },
+                            defaultCatalogId
+                        )
                     } else {
                         _editingCategory.value?.let { category ->
                             repository?.updateCategory(
@@ -81,6 +92,7 @@ class CategoriesViewModel(private val repository: CategoriesRepository?) : ViewM
                                 name,
                                 uiSchema.takeIf { it.isNotBlank() },
                                 validationSchema.takeIf { it.isNotBlank() },
+                                defaultCatalogId
                             )
                         }
                     }

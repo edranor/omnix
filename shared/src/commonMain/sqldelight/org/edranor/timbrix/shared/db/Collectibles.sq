@@ -13,6 +13,7 @@ CREATE TABLE category_schema (
     name TEXT NOT NULL,
     ui_schema TEXT DEFAULT '{}',
     validation_schema TEXT DEFAULT '{}',
+    default_catalog_id TEXT REFERENCES catalog(id),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -21,8 +22,14 @@ CREATE TABLE country (
     name TEXT NOT NULL UNIQUE,
     code TEXT,
     short_name TEXT,
-    default_catalog_id TEXT REFERENCES catalog(id),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE country_default_catalog (
+    country_id TEXT REFERENCES country(id) ON DELETE CASCADE,
+    category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
+    catalog_id TEXT REFERENCES catalog(id) ON DELETE CASCADE,
+    PRIMARY KEY (country_id, category_id)
 );
 
 CREATE TABLE catalog_item (
@@ -33,6 +40,7 @@ CREATE TABLE catalog_item (
     issue_year INTEGER,
     issue_date TEXT,
     face_value TEXT,
+    denomination TEXT,
     colnect_id TEXT UNIQUE,
     
     -- Loose References (Store Colnect IDs here, NO foreign key constraints)
@@ -48,8 +56,7 @@ CREATE TABLE catalog_item (
 CREATE TABLE catalog (
     id TEXT PRIMARY KEY,
     code TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    is_system_default INTEGER DEFAULT 0
+    name TEXT NOT NULL
 );
 
 CREATE TABLE item_catalog_code (
@@ -135,14 +142,14 @@ CREATE TABLE page_placement (
 -- ==============================================================================
 
 insertCategory:
-INSERT OR IGNORE INTO category_schema (id, name, ui_schema, validation_schema)
-VALUES (?, ?, ?, ?);
+INSERT OR IGNORE INTO category_schema (id, name, ui_schema, validation_schema, default_catalog_id)
+VALUES (?, ?, ?, ?, ?);
 
 getAllCategories:
 SELECT * FROM category_schema ORDER BY name ASC;
 
 updateCategory:
-UPDATE category_schema SET name = ?, ui_schema = ?, validation_schema = ? WHERE id = ?;
+UPDATE category_schema SET name = ?, ui_schema = ?, validation_schema = ?, default_catalog_id = ? WHERE id = ?;
 
 deleteCategory:
 DELETE FROM category_schema WHERE id = ?;
@@ -175,7 +182,7 @@ getAllCountries:
 SELECT * FROM country ORDER BY name ASC;
 
 updateCountry:
-UPDATE country SET name = ?, code = ?, short_name = ?, default_catalog_id = ? WHERE id = ?;
+UPDATE country SET name = ?, code = ?, short_name = ? WHERE id = ?;
 
 deleteCountry:
 DELETE FROM country WHERE id = ?;
@@ -184,19 +191,29 @@ countCountryItems:
 SELECT COUNT(*) FROM catalog_item WHERE country_id = ?;
 
 insertCountry:
-INSERT INTO country (id, name, code, short_name, default_catalog_id)
-VALUES (?, ?, ?, ?, ?);
+INSERT INTO country (id, name, code, short_name)
+VALUES (?, ?, ?, ?);
+
+insertCountryDefaultCatalog:
+INSERT OR REPLACE INTO country_default_catalog (country_id, category_id, catalog_id)
+VALUES (?, ?, ?);
+
+getCountryDefaultCatalogs:
+SELECT * FROM country_default_catalog WHERE country_id = ?;
+
+deleteCountryDefaultCatalog:
+DELETE FROM country_default_catalog WHERE country_id = ? AND category_id = ?;
 
 insertCatalogItem:
-INSERT OR REPLACE INTO catalog_item (id, category_id, country_id, title, issue_year, issue_date, face_value, colnect_id, major_variant_root_colnect_id, minor_variant_root_colnect_id, overprint_root_colnect_id, details)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO catalog_item (id, category_id, country_id, title, issue_year, issue_date, face_value, denomination, colnect_id, major_variant_root_colnect_id, minor_variant_root_colnect_id, overprint_root_colnect_id, details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 countCatalogItems:
 SELECT COUNT(*) FROM item_catalog_code WHERE catalog_id = ?;
 
 insertCatalog:
-INSERT INTO catalog (id, code, name, is_system_default)
-VALUES (?, ?, ?, ?);
+INSERT INTO catalog (id, code, name)
+VALUES (?, ?, ?);
 
 getCatalogByCode:
 SELECT * FROM catalog WHERE code = ?;
@@ -207,8 +224,6 @@ SELECT * FROM catalog ORDER BY name ASC;
 updateCatalog:
 UPDATE catalog SET code = ?, name = ? WHERE id = ?;
 
-setCatalogAsDefault:
-UPDATE catalog SET is_system_default = CASE WHEN id = ? THEN 1 ELSE 0 END;
 
 deleteCatalog:
 DELETE FROM catalog WHERE id = ?;
@@ -225,8 +240,10 @@ getCatalogItemsPaged:
 SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name
 FROM catalog_item c
 LEFT JOIN country co ON c.country_id = co.id
-LEFT JOIN item_catalog_code icc ON icc.catalog_item_id = c.id AND icc.catalog_id = COALESCE(co.default_catalog_id, (SELECT id FROM catalog WHERE is_system_default = 1 LIMIT 1))
-LEFT JOIN catalog cat ON cat.id = COALESCE(co.default_catalog_id, (SELECT id FROM catalog WHERE is_system_default = 1 LIMIT 1))
+LEFT JOIN category_schema cs ON cs.id = c.category_id
+LEFT JOIN country_default_catalog cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+LEFT JOIN item_catalog_code icc ON icc.catalog_item_id = c.id AND icc.catalog_id = COALESCE(cdc.catalog_id, cs.default_catalog_id)
+LEFT JOIN catalog cat ON cat.id = COALESCE(cdc.catalog_id, cs.default_catalog_id)
 WHERE (:categoryId IS NULL OR c.category_id = :categoryId)
 ORDER BY c.issue_year ASC, c.title ASC
 LIMIT :limit OFFSET :offset;
@@ -239,8 +256,10 @@ searchCatalogItemsPaged:
 SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name
 FROM catalog_item c
 LEFT JOIN country co ON c.country_id = co.id
-LEFT JOIN item_catalog_code icc ON icc.catalog_item_id = c.id AND icc.catalog_id = COALESCE(co.default_catalog_id, (SELECT id FROM catalog WHERE is_system_default = 1 LIMIT 1))
-LEFT JOIN catalog cat ON cat.id = COALESCE(co.default_catalog_id, (SELECT id FROM catalog WHERE is_system_default = 1 LIMIT 1))
+LEFT JOIN category_schema cs ON cs.id = c.category_id
+LEFT JOIN country_default_catalog cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+LEFT JOIN item_catalog_code icc ON icc.catalog_item_id = c.id AND icc.catalog_id = COALESCE(cdc.catalog_id, cs.default_catalog_id)
+LEFT JOIN catalog cat ON cat.id = COALESCE(cdc.catalog_id, cs.default_catalog_id)
 WHERE ((:categoryId IS NULL OR c.category_id = :categoryId) AND (c.title LIKE '%' || :query || '%'
    OR c.issue_year LIKE '%' || :query || '%'))
 ORDER BY c.issue_year ASC, c.title ASC

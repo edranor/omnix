@@ -132,21 +132,8 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                 val rawCurrency = rowMap["Currency"]
                 val link = rowMap["Link"] ?: ""
 
-                val faceValue =
-                    if (!formattedFaceValue.isNullOrBlank()) {
-                        if (!rawCurrency.isNullOrBlank()) {
-                            val symbol = rawCurrency.substringBefore(" - ")
-                            if (formattedFaceValue.contains(" + ")) {
-                                formattedFaceValue.split(" + ").joinToString(" + ") { "$it$symbol" }
-                            } else {
-                                "$formattedFaceValue$symbol"
-                            }
-                        } else {
-                            formattedFaceValue
-                        }
-                    } else {
-                        null
-                    }
+                val faceValue = formattedFaceValue?.takeIf { it.isNotBlank() }
+                val denomination = rawCurrency?.takeIf { it.isNotBlank() }
 
                 val issueYear = Regex("\\d{4}").find(issuedOn)?.value?.toLongOrNull()
                 val colnectId = link.substringAfterLast("/").takeIf { it.isNotBlank() }
@@ -184,6 +171,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                         issueYear = issueYear,
                         issueDate = issuedOn,
                         faceValue = faceValue,
+                        denomination = denomination,
                         colnectId = colnectId,
                         majorVariantRootColnectId = majorRoot,
                         minorVariantRootColnectId = minorRoot,

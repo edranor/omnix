@@ -77,6 +77,7 @@ fun CatalogItemCard(
                                     is CatalogColumn.Issued -> item.issueDate
                                     is CatalogColumn.IssueYear -> item.issueYear?.toString()
                                     is CatalogColumn.FaceValue -> item.faceValue
+                                    is CatalogColumn.Denomination -> item.denomination
                                     is CatalogColumn.DynamicDetail -> item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
                                     else -> null
                                 }?.takeIf { it.isNotBlank() }
@@ -158,6 +159,15 @@ fun CatalogItemCard(
                             if (item.faceValue != null) {
                                 Text(
                                     text = "Face Value: ${item.faceValue}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        is CatalogColumn.Denomination -> {
+                            if (item.denomination != null) {
+                                Text(
+                                    text = "Denomination: ${item.denomination}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

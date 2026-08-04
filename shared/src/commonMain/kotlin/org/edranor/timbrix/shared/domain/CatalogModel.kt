@@ -6,7 +6,6 @@ data class CatalogModel(
     val id: String,
     val code: String,
     val name: String,
-    val isSystemDefault: Boolean,
 )
 
 fun Catalog.toDomainModel(): CatalogModel {
@@ -14,6 +13,5 @@ fun Catalog.toDomainModel(): CatalogModel {
         id = id,
         code = code,
         name = name,
-        isSystemDefault = is_system_default == 1L,
     )
 }

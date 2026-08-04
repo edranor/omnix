@@ -32,21 +32,22 @@ class CatalogItemsRepositoryTest {
     fun testGetDistinctDetailKeys() =
         runTest {
             // First ensure a category and country exists to satisfy foreign keys
-            database.collectiblesQueries.insertCategory("cat1", "Test Category", null, null)
-            database.collectiblesQueries.insertCountry("cou1", "Test Country", "TC", null, null)
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "{}", "{}", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             // Item 1
             repository.insertCatalogItem(
                 CatalogItemModel(
                     id = "item1",
                     categoryId = "cat1",
-                    countryId = "cou1",
-                    countryName = "Test Country",
-                    countryShortName = "TC",
+                    countryId = "co1",
+                    countryName = "United Kingdom",
+                    countryShortName = "UK",
                     title = "Stamp 1",
                     issueYear = 2000,
                     issueDate = "2000-01-01",
                     faceValue = "1.00",
+                    denomination = "£",
                     colnectId = "c1",
                     majorVariantRootColnectId = null,
                     minorVariantRootColnectId = null,
@@ -66,13 +67,14 @@ class CatalogItemsRepositoryTest {
                 CatalogItemModel(
                     id = "item2",
                     categoryId = "cat1",
-                    countryId = "cou1",
-                    countryName = "Test Country",
-                    countryShortName = "TC",
+                    countryId = "co1",
+                    countryName = "United Kingdom",
+                    countryShortName = "UK",
                     title = "Stamp 2",
                     issueYear = 2001,
                     issueDate = "2001-01-01",
                     faceValue = "2.00",
+                    denomination = "£",
                     colnectId = "c2",
                     majorVariantRootColnectId = null,
                     minorVariantRootColnectId = null,

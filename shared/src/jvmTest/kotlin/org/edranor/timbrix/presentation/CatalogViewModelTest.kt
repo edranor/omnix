@@ -51,20 +51,21 @@ class CatalogViewModelTest {
     fun testDynamicKeysDiscoveredOnInit() =
         runTest {
             // Setup data with dynamic JSON details
-            database.collectiblesQueries.insertCategory("cat1", "Test Category", null, null)
-            database.collectiblesQueries.insertCountry("cou1", "Test Country", "TC", null, null)
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "{}", "{}", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             repository.insertCatalogItem(
                 CatalogItemModel(
                     id = "item1",
                     categoryId = "cat1",
-                    countryId = "cou1",
+                    countryId = "co1",
                     countryName = "Test Country",
                     countryShortName = "TC",
                     title = "Stamp 1",
                     issueYear = 2000,
                     issueDate = "2000-01-01",
                     faceValue = "1.00",
+                    denomination = "£",
                     colnectId = "c1",
                     majorVariantRootColnectId = null,
                     minorVariantRootColnectId = null,

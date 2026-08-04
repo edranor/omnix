@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.edranor.timbrix.shared.domain.CategoriesRepository
 import org.edranor.timbrix.shared.domain.CatalogsRepository
 import org.edranor.timbrix.shared.domain.CountriesRepository
 import org.edranor.timbrix.shared.domain.CountryModel
@@ -17,12 +18,14 @@ import org.edranor.timbrix.shared.domain.CountryModel
 class CountriesViewModel(
     private val repository: CountriesRepository?,
     private val catalogsRepository: CatalogsRepository?,
+    private val categoriesRepository: CategoriesRepository?,
 ) : ViewModel() {
     private val _appError = MutableStateFlow<String?>(null)
     val appError: StateFlow<String?> = _appError.asStateFlow()
 
     val countries = repository?.getAllCountries() ?: flowOf(emptyList())
     val catalogs = catalogsRepository?.getAllCatalogs() ?: flowOf(emptyList())
+    val categories = categoriesRepository?.getAllCategories() ?: flowOf(emptyList())
 
     private val _editingCountry = MutableStateFlow<CountryModel?>(null)
     val editingCountry: StateFlow<CountryModel?> = _editingCountry.asStateFlow()
@@ -69,21 +72,24 @@ class CountriesViewModel(
         _deletingCountry.value = null
     }
 
+    fun getCountryDefaultCatalogs(countryId: String): Map<String, String> {
+        return repository?.getCountryDefaultCatalogs(countryId) ?: emptyMap()
+    }
+
     fun saveCountry(
         name: String,
         code: String,
         shortName: String,
-        defaultCatalogId: String?,
+        defaultCatalogs: Map<String, String?>,
     ) {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.Default) {
-                    if (_isAddingCountry.value) {
+                    val countryId = if (_isAddingCountry.value) {
                         repository?.addCountry(
                             name,
                             code.takeIf { it.isNotBlank() },
-                            shortName.takeIf { it.isNotBlank() },
-                            defaultCatalogId,
+                            shortName.takeIf { it.isNotBlank() }
                         )
                     } else {
                         _editingCountry.value?.let { country ->
@@ -91,9 +97,15 @@ class CountriesViewModel(
                                 country.id,
                                 name,
                                 code.takeIf { it.isNotBlank() },
-                                shortName.takeIf { it.isNotBlank() },
-                                defaultCatalogId,
+                                shortName.takeIf { it.isNotBlank() }
                             )
+                            country.id
+                        }
+                    }
+
+                    if (countryId != null && repository != null) {
+                        defaultCatalogs.forEach { (categoryId, catalogId) ->
+                            repository.setCountryDefaultCatalog(countryId, categoryId, catalogId)
                         }
                     }
                 }

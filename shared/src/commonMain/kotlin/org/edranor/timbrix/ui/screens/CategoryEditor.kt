@@ -46,6 +46,7 @@ import org.edranor.timbrix.ui.components.TooltipIconButton
 @Composable
 fun CategoryEditor(viewModel: CategoriesViewModel) {
     val categories by viewModel.categories.collectAsState(initial = emptyList())
+    val catalogs by viewModel.catalogs.collectAsState(initial = emptyList())
 
     val editingCategory by viewModel.editingCategory.collectAsState()
     val deletingCategory by viewModel.deletingCategory.collectAsState()
@@ -77,6 +78,7 @@ fun CategoryEditor(viewModel: CategoriesViewModel) {
                         ) {
                             Text("Name", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(2f))
                             Text("UI Schema", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            Text("Def Catalog", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Text(
                                 "Actions",
                                 style = MaterialTheme.typography.titleMedium,
@@ -93,6 +95,7 @@ fun CategoryEditor(viewModel: CategoriesViewModel) {
                         ) {
                             Text(category.name, modifier = Modifier.weight(2f))
                             Text(category.uiSchema ?: "{}", modifier = Modifier.weight(1f))
+                            Text(catalogs.find { it.id == category.defaultCatalogId }?.code ?: "-", modifier = Modifier.weight(1f))
                             Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
                                 TooltipIconButton(
                                     text = "Edit",
@@ -115,6 +118,8 @@ fun CategoryEditor(viewModel: CategoriesViewModel) {
         var name by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.name ?: "") }
         var uiSchema by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.uiSchema ?: "") }
         var validationSchema by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.validationSchema ?: "") }
+        var defaultCatalogId by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.defaultCatalogId) }
+        var dropdownExpanded by remember { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = {
@@ -140,11 +145,39 @@ fun CategoryEditor(viewModel: CategoriesViewModel) {
                     }, singleLine = false, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
                     OutlinedTextField(value = validationSchema, onValueChange = {
                         validationSchema = it
-                    }, label = { Text("Validation Schema (JSON)") }, singleLine = false, modifier = Modifier.fillMaxWidth())
+                    }, label = { Text("Validation Schema (JSON)") }, singleLine = false, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
+
+                    Box {
+                        val selectedCode = catalogs.find { it.id == defaultCatalogId }?.code ?: "None"
+                        Button(onClick = { dropdownExpanded = true }) {
+                            Text("Global Default Catalog: $selectedCode")
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = dropdownExpanded,
+                            onDismissRequest = { dropdownExpanded = false },
+                        ) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("None") },
+                                onClick = {
+                                    defaultCatalogId = null
+                                    dropdownExpanded = false
+                                },
+                            )
+                            catalogs.forEach { cat ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text("${cat.code} - ${cat.name}") },
+                                    onClick = {
+                                        defaultCatalogId = cat.id
+                                        dropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
-                Button(onClick = { viewModel.saveCategory(name, uiSchema, validationSchema) }) { Text("Save") }
+                Button(onClick = { viewModel.saveCategory(name, uiSchema, validationSchema, defaultCatalogId) }) { Text("Save") }
             },
             dismissButton = {
                 TextButton(onClick = {

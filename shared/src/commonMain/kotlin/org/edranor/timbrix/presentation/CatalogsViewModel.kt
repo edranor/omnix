@@ -91,11 +91,4 @@ class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel
         }
     }
 
-    fun setCatalogAsSystemDefault(id: String) {
-        viewModelScope.launch {
-            withContext(Dispatchers.Default) {
-                repository?.setCatalogAsSystemDefault(id)
-            }
-        }
-    }
 }

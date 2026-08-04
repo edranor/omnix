@@ -7,7 +7,6 @@ data class CountryModel(
     val name: String,
     val code: String?,
     val shortName: String?,
-    val defaultCatalogId: String?,
 )
 
 fun Country.toDomainModel(): CountryModel {
@@ -16,6 +15,5 @@ fun Country.toDomainModel(): CountryModel {
         name = name,
         code = code,
         shortName = short_name,
-        defaultCatalogId = default_catalog_id,
     )
 }

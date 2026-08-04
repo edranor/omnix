@@ -21,7 +21,7 @@ class CountriesRepository(
         }
 
         val newId = "co_${name.hashCode().toUInt()}"
-        queries.insertCountry(newId, name, null, null, null)
+        queries.insertCountry(newId, name, null, null)
         return newId
     }
 
@@ -36,10 +36,10 @@ class CountriesRepository(
         name: String,
         code: String?,
         shortName: String?,
-        defaultCatalogId: String? = null,
-    ) {
+    ): String {
         val newId = "co_${name.hashCode().toUInt()}"
-        queries.insertCountry(newId, name, code, shortName, defaultCatalogId)
+        queries.insertCountry(newId, name, code, shortName)
+        return newId
     }
 
     fun updateCountry(
@@ -47,9 +47,8 @@ class CountriesRepository(
         name: String,
         code: String?,
         shortName: String?,
-        defaultCatalogId: String? = null,
     ) {
-        queries.updateCountry(name, code, shortName, defaultCatalogId, id)
+        queries.updateCountry(name, code, shortName, id)
     }
 
     fun deleteCountry(id: String) {
@@ -58,5 +57,18 @@ class CountriesRepository(
 
     fun countCountryItems(countryId: String): Long {
         return queries.countCountryItems(countryId).executeAsOne()
+    }
+
+    fun getCountryDefaultCatalogs(countryId: String): Map<String, String> {
+        return queries.getCountryDefaultCatalogs(countryId).executeAsList()
+            .associate { (it.category_id ?: "") to (it.catalog_id ?: "") }
+    }
+
+    fun setCountryDefaultCatalog(countryId: String, categoryId: String, catalogId: String?) {
+        if (catalogId == null) {
+            queries.deleteCountryDefaultCatalog(countryId, categoryId)
+        } else {
+            queries.insertCountryDefaultCatalog(countryId, categoryId, catalogId)
+        }
     }
 }

@@ -7,6 +7,7 @@ data class CategoryModel(
     val name: String,
     val uiSchema: String?,
     val validationSchema: String?,
+    val defaultCatalogId: String?,
 )
 
 fun Category_schema.toDomainModel(): CategoryModel {
@@ -15,5 +16,6 @@ fun Category_schema.toDomainModel(): CategoryModel {
         name = name,
         uiSchema = ui_schema,
         validationSchema = validation_schema,
+        defaultCatalogId = default_catalog_id,
     )
 }

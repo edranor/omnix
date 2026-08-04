@@ -23,7 +23,7 @@ class CatalogsRepository(
             return existing.id
         }
         val newId = "cat_${code.hashCode().toUInt()}"
-        queries.insertCatalog(newId, code, name, 0L)
+        queries.insertCatalog(newId, code, name)
         return newId
     }
 
@@ -39,7 +39,7 @@ class CatalogsRepository(
         name: String,
     ) {
         val newId = "cat_${code.hashCode().toUInt()}"
-        queries.insertCatalog(newId, code, name, 0L)
+        queries.insertCatalog(newId, code, name)
     }
 
     fun updateCatalog(
@@ -48,10 +48,6 @@ class CatalogsRepository(
         name: String,
     ) {
         queries.updateCatalog(code, name, id)
-    }
-
-    fun setCatalogAsSystemDefault(id: String) {
-        queries.setCatalogAsDefault(id)
     }
 
     fun deleteCatalog(id: String) {

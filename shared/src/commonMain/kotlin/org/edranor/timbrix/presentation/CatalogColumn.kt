@@ -35,6 +35,8 @@ sealed class CatalogColumn(
 
     data object FaceValue : CatalogColumn("core_face_value", "FV", 0.8f)
 
+    data object Denomination : CatalogColumn("core_denomination", "Denomination", 0.8f)
+
     data object ColnectNo : CatalogColumn("core_colnect_no", "Colnect", 1.0f)
 
     /**
@@ -53,6 +55,7 @@ sealed class CatalogColumn(
                 Title,
                 Variant,
                 FaceValue,
+                Denomination,
                 ColnectNo,
             )
 
@@ -66,6 +69,7 @@ sealed class CatalogColumn(
                 Title,
                 Variant,
                 FaceValue,
+                Denomination,
                 ColnectNo,
             )
     }

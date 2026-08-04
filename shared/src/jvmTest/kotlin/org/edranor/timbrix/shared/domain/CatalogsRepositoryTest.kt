@@ -53,30 +53,6 @@ class CatalogsRepositoryTest {
         }
 
     @Test
-    fun testSetSystemDefault() =
-        runTest {
-            repository.addCatalog("MICHEL", "Michel Katalog")
-            repository.addCatalog("SG", "Stanley Gibbons")
-
-            var catalogs = repository.getAllCatalogs().first()
-            val michelId = catalogs.find { it.code == "MICHEL" }!!.id
-            val sgId = catalogs.find { it.code == "SG" }!!.id
-
-            repository.setCatalogAsSystemDefault(michelId)
-
-            catalogs = repository.getAllCatalogs().first()
-            assertTrue(catalogs.find { it.id == michelId }!!.isSystemDefault)
-            assertFalse(catalogs.find { it.id == sgId }!!.isSystemDefault)
-
-            // Switch default
-            repository.setCatalogAsSystemDefault(sgId)
-
-            catalogs = repository.getAllCatalogs().first()
-            assertFalse(catalogs.find { it.id == michelId }!!.isSystemDefault)
-            assertTrue(catalogs.find { it.id == sgId }!!.isSystemDefault)
-        }
-
-    @Test
     fun testDeleteCatalog() =
         runTest {
             repository.addCatalog("SG", "Stanley Gibbons")

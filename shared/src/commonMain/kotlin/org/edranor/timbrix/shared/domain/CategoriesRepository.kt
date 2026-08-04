@@ -17,8 +17,9 @@ class CategoriesRepository(
     fun ensureCategoryExists(
         id: String,
         name: String,
+        defaultCatalogId: String? = null
     ) {
-        queries.insertCategory(id, name, "{}", "{}")
+        queries.insertCategory(id, name, "{}", "{}", defaultCatalogId)
     }
 
     fun getAllCategories(): Flow<List<CategoryModel>> {
@@ -32,9 +33,10 @@ class CategoriesRepository(
         name: String,
         uiSchema: String? = null,
         validationSchema: String? = null,
+        defaultCatalogId: String? = null,
     ) {
         val newId = "cat_${name.hashCode().toUInt()}"
-        queries.insertCategory(newId, name, uiSchema ?: "{}", validationSchema ?: "{}")
+        queries.insertCategory(newId, name, uiSchema ?: "{}", validationSchema ?: "{}", defaultCatalogId)
     }
 
     fun updateCategory(
@@ -42,8 +44,9 @@ class CategoriesRepository(
         name: String,
         uiSchema: String?,
         validationSchema: String?,
+        defaultCatalogId: String?
     ) {
-        queries.updateCategory(name, uiSchema ?: "{}", validationSchema ?: "{}", id)
+        queries.updateCategory(name, uiSchema ?: "{}", validationSchema ?: "{}", defaultCatalogId, id)
     }
 
     fun deleteCategory(id: String) {

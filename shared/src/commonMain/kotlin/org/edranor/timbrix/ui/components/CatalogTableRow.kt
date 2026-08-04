@@ -93,6 +93,7 @@ fun CatalogTableRow(
                             )
                         is CatalogColumn.Title -> Text(item.title, style = textStyle, color = color, maxLines = 1)
                         is CatalogColumn.FaceValue -> Text(item.faceValue ?: "N/A", style = textStyle, color = color, maxLines = 1)
+                        is CatalogColumn.Denomination -> Text(item.denomination ?: "N/A", style = textStyle, color = color, maxLines = 1)
                         is CatalogColumn.ColnectNo -> Text(item.colnectId ?: "-", style = textStyle, color = color, maxLines = 1)
                         is CatalogColumn.Variant -> {
                             VariantBadges(

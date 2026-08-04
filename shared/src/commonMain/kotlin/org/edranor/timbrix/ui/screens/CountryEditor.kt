@@ -49,6 +49,7 @@ import org.edranor.timbrix.ui.components.TooltipIconButton
 fun CountryEditor(viewModel: CountriesViewModel) {
     val countries by viewModel.countries.collectAsState(initial = emptyList())
     val catalogs by viewModel.catalogs.collectAsState(initial = emptyList())
+    val categories by viewModel.categories.collectAsState(initial = emptyList())
 
     val editingCountry by viewModel.editingCountry.collectAsState()
     val deletingCountry by viewModel.deletingCountry.collectAsState()
@@ -81,7 +82,6 @@ fun CountryEditor(viewModel: CountriesViewModel) {
                             Text("Name", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(2f))
                             Text("ISO Code", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Text("Short Name", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            Text("Def Catalog", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Text(
                                 "Actions",
                                 style = MaterialTheme.typography.titleMedium,
@@ -99,7 +99,6 @@ fun CountryEditor(viewModel: CountriesViewModel) {
                             Text(country.name, modifier = Modifier.weight(2f))
                             Text(country.code ?: "-", modifier = Modifier.weight(1f))
                             Text(country.shortName ?: "-", modifier = Modifier.weight(1f))
-                            Text(catalogs.find { it.id == country.defaultCatalogId }?.code ?: "-", modifier = Modifier.weight(1f))
                             Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
                                 TooltipIconButton(
                                     text = "Edit",
@@ -122,8 +121,12 @@ fun CountryEditor(viewModel: CountriesViewModel) {
         var name by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.name ?: "") }
         var code by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.code ?: "") }
         var shortName by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.shortName ?: "") }
-        var defaultCatalogId by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.defaultCatalogId) }
-        var dropdownExpanded by remember { mutableStateOf(false) }
+        
+        var defaultCatalogs by remember(isAdding, editingCountry) {
+            mutableStateOf(
+                editingCountry?.let { viewModel.getCountryDefaultCatalogs(it.id) } ?: emptyMap()
+            )
+        }
 
         AlertDialog(
             onDismissRequest = {
@@ -155,37 +158,52 @@ fun CountryEditor(viewModel: CountriesViewModel) {
                         )
                     }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall))
 
-                    Box {
-                        val selectedCode = catalogs.find { it.id == defaultCatalogId }?.code ?: "None"
-                        Button(onClick = { dropdownExpanded = true }) {
-                            Text("Default Catalog: $selectedCode")
-                        }
-                        DropdownMenu(
-                            expanded = dropdownExpanded,
-                            onDismissRequest = { dropdownExpanded = false },
+                    categories.forEach { category ->
+                        var dropdownExpanded by remember { mutableStateOf(false) }
+                        val currentCatalogId = defaultCatalogs[category.id]
+                        
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall)
                         ) {
-                            DropdownMenuItem(
-                                text = { Text("None") },
-                                onClick = {
-                                    defaultCatalogId = null
-                                    dropdownExpanded = false
-                                },
-                            )
-                            catalogs.forEach { cat ->
-                                DropdownMenuItem(
-                                    text = { Text("${cat.code} - ${cat.name}") },
-                                    onClick = {
-                                        defaultCatalogId = cat.id
-                                        dropdownExpanded = false
-                                    },
-                                )
+                            Text("${category.name} Default:", modifier = Modifier.weight(1f))
+                            Box {
+                                val selectedCode = catalogs.find { it.id == currentCatalogId }?.code ?: "None"
+                                Button(onClick = { dropdownExpanded = true }) {
+                                    Text(selectedCode)
+                                }
+                                DropdownMenu(
+                                    expanded = dropdownExpanded,
+                                    onDismissRequest = { dropdownExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("None") },
+                                        onClick = {
+                                            val newMap = defaultCatalogs.toMutableMap()
+                                            newMap.remove(category.id)
+                                            defaultCatalogs = newMap
+                                            dropdownExpanded = false
+                                        },
+                                    )
+                                    catalogs.forEach { cat ->
+                                        DropdownMenuItem(
+                                            text = { Text("${cat.code} - ${cat.name}") },
+                                            onClick = {
+                                                val newMap = defaultCatalogs.toMutableMap()
+                                                newMap[category.id] = cat.id
+                                                defaultCatalogs = newMap
+                                                dropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             },
             confirmButton = {
-                Button(onClick = { viewModel.saveCountry(name, code, shortName, defaultCatalogId) }) { Text("Save") }
+                Button(onClick = { viewModel.saveCountry(name, code, shortName, defaultCatalogs) }) { Text("Save") }
             },
             dismissButton = {
                 TextButton(onClick = {

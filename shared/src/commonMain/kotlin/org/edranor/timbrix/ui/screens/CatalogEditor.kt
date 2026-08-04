@@ -79,12 +79,6 @@ fun CatalogEditor(viewModel: CatalogsViewModel) {
                             Text("Code", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Text("Name", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(2f))
                             Text(
-                                "Default",
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.weight(1f),
-                                textAlign = TextAlign.Center,
-                            )
-                            Text(
                                 "Actions",
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.weight(1f),
@@ -100,20 +94,6 @@ fun CatalogEditor(viewModel: CatalogsViewModel) {
                         ) {
                             Text(cat.code, modifier = Modifier.weight(1f))
                             Text(cat.name, modifier = Modifier.weight(2f))
-                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                TooltipIconButton(
-                                    text = if (cat.isSystemDefault) "System Default" else "Set as Default",
-                                    onClick = {
-                                        viewModel.setCatalogAsSystemDefault(cat.id)
-                                    },
-                                ) {
-                                    if (cat.isSystemDefault) {
-                                        Icon(Icons.Filled.Star, contentDescription = "Default", tint = MaterialTheme.colorScheme.primary)
-                                    } else {
-                                        Icon(Icons.Outlined.StarBorder, contentDescription = "Not Default")
-                                    }
-                                }
-                            }
                             Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
                                 TooltipIconButton(
                                     text = "Edit",
