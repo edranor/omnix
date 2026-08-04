@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.presentation.CatalogColumn
+import org.edranor.timbrix.presentation.ColumnAlignment
 import org.edranor.timbrix.shared.domain.CatalogItemModel
 import org.edranor.timbrix.theme.Dimens
 
@@ -46,7 +47,8 @@ fun CatalogTableRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (column in visibleColumns) {
-            Box(modifier = Modifier.weight(column.weight), contentAlignment = Alignment.CenterStart) {
+            val align = if (column.alignment == ColumnAlignment.Center) Alignment.Center else Alignment.CenterStart
+            Box(modifier = Modifier.weight(column.weight), contentAlignment = align) {
                 if (isHeader) {
                     val headerText =
                         if (column == CatalogColumn.CatalogCode && catalogHeaderOverride != null) {

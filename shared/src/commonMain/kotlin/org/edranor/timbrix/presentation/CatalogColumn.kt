@@ -1,5 +1,9 @@
 package org.edranor.timbrix.presentation
 
+enum class ColumnAlignment {
+    Left, Center
+}
+
 /**
  * Represents a column that can be displayed in the CatalogTableView.
  * Designed as a sealed class to support both statically defined core columns
@@ -8,8 +12,14 @@ package org.edranor.timbrix.presentation
  * @property id Unique identifier for the column, used for state tracking.
  * @property title Human-readable title displayed in the table header.
  * @property weight Layout weight determining how wide the column should be relative to others.
+ * @property alignment Horizontal alignment of the column content (defaults to Left).
  */
-sealed class CatalogColumn(val id: String, val title: String, val weight: Float) {
+sealed class CatalogColumn(
+    val id: String,
+    val title: String,
+    val weight: Float,
+    val alignment: ColumnAlignment = ColumnAlignment.Left,
+) {
     data object Country : CatalogColumn("core_country", "Country", 1.5f)
 
     data object CatalogCode : CatalogColumn("core_catalog", "Catalog", 1.5f)
