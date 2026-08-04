@@ -3,14 +3,6 @@
 
 
 
-## 4. Database Leaking into the Presentation Layer
-**The Smell:** The raw SQLDelight `TimbrixDatabase` instance is passed directly down into the UI layer (like `App.kt` and `CatalogScreen.kt`) and into ViewModels.
-**How to fix:** Abstract local storage behind repository interfaces so the UI layer is oblivious to the persistence framework. Rely on Dependency Injection (e.g., Koin) to provide these dependencies.
-
-## 5. Direct SQLite for UI Preferences
-Currently, user settings like column widths and card heights are stored directly in your SQLite `app_settings` table. While functional, relational databases aren't the best tool for simple key-value UI preferences. It requires database transactions just to update a slider value (like `cardMaxHeight`), which can cause UI lag.
-**How to fix:**
-Use **Multiplatform Settings** (a popular KMP library) or **Jetpack DataStore**, which are specifically optimized for fast, in-memory, key-value reads/writes across all platforms.
 
 ## 6. God ViewModel (Blob Pattern) in CatalogViewModel
 **The Smell:** The `CatalogViewModel` does too much. It handles data fetching, search, pagination, AND managing a massive list of UI preferences (grid vs. table, column alignments, spacing, weights).

@@ -6,14 +6,29 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import org.edranor.timbrix.shared.db.TimbrixDatabase
+import org.koin.dsl.module
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        
+        val driver = AndroidSqliteDriver(TimbrixDatabase.Schema, applicationContext, "timbrix.db")
+        val database = TimbrixDatabase(driver)
+        
+        val platformModule = module {
+            single { database }
+            single<com.russhwolf.settings.Settings> { 
+                com.russhwolf.settings.SharedPreferencesSettings(
+                    applicationContext.getSharedPreferences("timbrix_settings", android.content.Context.MODE_PRIVATE)
+                ) 
+            }
+        }
 
         setContent {
-            App()
+            App(platformModule = platformModule)
         }
     }
 }

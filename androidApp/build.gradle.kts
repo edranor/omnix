@@ -17,6 +17,9 @@ dependencies {
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
+
+    implementation(libs.sqldelight.android)
+    implementation(libs.koin.core)
 }
 
 android {

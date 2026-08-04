@@ -14,6 +14,7 @@ dependencies {
 
     implementation(libs.compose.uiToolingPreview)
     implementation(libs.sqldelight.jvm)
+    implementation(libs.koin.core)
 }
 
 compose.desktop {

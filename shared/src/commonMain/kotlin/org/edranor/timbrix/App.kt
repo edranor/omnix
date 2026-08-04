@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.di.appModule
-import org.edranor.timbrix.shared.db.TimbrixDatabase
 import org.edranor.timbrix.shared.domain.CatalogItemsRepository
 import org.edranor.timbrix.shared.domain.CatalogsRepository
 import org.edranor.timbrix.shared.domain.CategoriesRepository
@@ -56,7 +55,7 @@ enum class AppDestination {
 @Suppress("FunctionName")
 @Composable
 fun App(
-    database: TimbrixDatabase? = null,
+    platformModule: org.koin.core.module.Module = module { },
     onImportRequested: () -> Unit = {},
 ) {
     val isDark = isSystemInDarkTheme()
@@ -71,21 +70,22 @@ fun App(
             )
         }
 
+    val repositoryModule =
+        module {
+            factory { CatalogItemsRepository(get()) }
+            factory { CategoriesRepository(get()) }
+            factory { CatalogsRepository(get()) }
+            factory { CountriesRepository(get()) }
+            factory { SettingsRepository(get()) }
+            factory { ConditionsRepository(get()) }
+        }
+
     MaterialTheme(colorScheme = colors) {
         KoinApplication(application = {
             modules(
-                module {
-                    if (database != null) {
-                        single<TimbrixDatabase> { database }
-                        factory { CatalogItemsRepository(get()) }
-                        factory { CategoriesRepository(get()) }
-                        factory { CatalogsRepository(get()) }
-                        factory { CountriesRepository(get()) }
-                        factory { SettingsRepository(get()) }
-                        factory { ConditionsRepository(get()) }
-                    }
-                },
                 appModule,
+                repositoryModule,
+                platformModule,
             )
         }) {
             val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)

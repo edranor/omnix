@@ -48,6 +48,8 @@ kotlin {
             implementation("sh.calvin.reorderable:reorderable:2.5.1")
             implementation(libs.koin.core)
             implementation(libs.koin.compose.viewmodel)
+            implementation(libs.multiplatform.settings)
+            implementation(libs.multiplatform.settings.coroutines)
         }
         val jvmMain by getting {
             dependencies {
@@ -65,6 +67,7 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.multiplatform.settings.test)
         }
     }
 }

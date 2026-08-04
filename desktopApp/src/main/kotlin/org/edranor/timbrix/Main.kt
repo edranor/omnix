@@ -35,7 +35,6 @@ private fun initDatabase(): TimbrixDatabase {
     if (isNewDb) {
         TimbrixDatabase.Schema.create(driver)
     }
-    driver.execute(null, "CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);", 0)
 
     return TimbrixDatabase(driver)
 }
@@ -95,6 +94,11 @@ fun main() =
                 position = initialPosition,
             )
 
+        val platformModule = org.koin.dsl.module {
+            single { database }
+            single<com.russhwolf.settings.Settings> { com.russhwolf.settings.PreferencesSettings(Preferences.userRoot().node("timbrix_settings")) }
+        }
+
         Window(
             onCloseRequest = {
                 prefs.putFloat("width", windowState.size.width.value)
@@ -113,7 +117,7 @@ fun main() =
             var importedCount by remember { mutableStateOf<Int?>(null) }
 
             App(
-                database = database,
+                platformModule = platformModule,
                 onImportRequested = {
                     handleImport(database, scope) { total ->
                         importedCount = total

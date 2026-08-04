@@ -39,7 +39,8 @@ class CatalogViewModelTest {
 
         repository = CatalogItemsRepository(database, testDispatcher)
         categoriesRepository = CategoriesRepository(database, testDispatcher)
-        settingsRepository = SettingsRepository(database)
+        val settings = com.russhwolf.settings.MapSettings()
+        settingsRepository = SettingsRepository(settings)
     }
 
     @After
