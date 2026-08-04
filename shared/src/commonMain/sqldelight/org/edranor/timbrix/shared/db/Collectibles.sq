@@ -37,7 +37,8 @@ CREATE TABLE country_denomination (
     country_id TEXT NOT NULL REFERENCES country(id),
     name TEXT NOT NULL,
     symbol TEXT,
-    display_name TEXT
+    display_name TEXT,
+    is_symbol_prefix INTEGER DEFAULT 0
 );
 
 CREATE TABLE denomination_import_rule (
@@ -222,8 +223,8 @@ deleteCountryDefaultCatalog:
 DELETE FROM country_default_catalog WHERE country_id = ? AND category_id = ?;
 
 insertCountryDenomination:
-INSERT OR REPLACE INTO country_denomination (id, country_id, name, symbol)
-VALUES (?, ?, ?, ?);
+INSERT OR REPLACE INTO country_denomination (id, country_id, name, symbol, display_name, is_symbol_prefix)
+VALUES (?, ?, ?, ?, ?, ?);
 
 getCountryDenominations:
 SELECT * FROM country_denomination WHERE country_id = ?;
@@ -232,7 +233,7 @@ getAllDenominations:
 SELECT * FROM country_denomination ORDER BY name ASC;
 
 updateCountryDenominationDetails:
-UPDATE country_denomination SET symbol = ?, display_name = ? WHERE id = ?;
+UPDATE country_denomination SET symbol = ?, display_name = ?, is_symbol_prefix = ? WHERE id = ?;
 
 getDenominationByNameAndCountry:
 SELECT * FROM country_denomination WHERE name = ? AND country_id = ? LIMIT 1;
@@ -284,7 +285,7 @@ SELECT *
 FROM catalog_item;
 
 getCatalogItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix
 FROM catalog_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
@@ -301,7 +302,7 @@ SELECT COUNT(*) FROM catalog_item
 WHERE (:categoryId IS NULL OR category_id = :categoryId);
 
 searchCatalogItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix
 FROM catalog_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id

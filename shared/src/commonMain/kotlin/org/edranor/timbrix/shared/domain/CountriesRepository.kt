@@ -85,7 +85,7 @@ class CountriesRepository(
         if (existing != null) return existing.id
 
         val newId = "den_${countryId}_${name.hashCode().toUInt()}"
-        queries.insertCountryDenomination(newId, countryId, name, symbol)
+        queries.insertCountryDenomination(newId, countryId, name, symbol, null, 0L)
         return newId
     }
 
@@ -108,8 +108,9 @@ class CountriesRepository(
         id: String,
         symbol: String?,
         displayName: String?,
+        isSymbolPrefix: Boolean,
     ) {
-        queries.updateCountryDenominationDetails(symbol, displayName, id)
+        queries.updateCountryDenominationDetails(symbol, displayName, if (isSymbolPrefix) 1L else 0L, id)
     }
 
     fun createDenominationRule(

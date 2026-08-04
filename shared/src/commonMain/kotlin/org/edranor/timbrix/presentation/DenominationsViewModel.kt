@@ -50,10 +50,11 @@ class DenominationsViewModel(
         denominationId: String,
         symbol: String?,
         displayName: String?,
+        isSymbolPrefix: Boolean,
     ) {
         viewModelScope.launch {
             try {
-                countriesRepository.updateDenominationDetails(denominationId, symbol, displayName)
+                countriesRepository.updateDenominationDetails(denominationId, symbol, displayName, isSymbolPrefix)
                 _editingSymbolDenomination.value = null
             } catch (e: Exception) {
                 _appError.value = "Failed to update details: ${e.message}"

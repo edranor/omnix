@@ -195,6 +195,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                         denominationName = null,
                         denominationSymbol = null,
                         denominationDisplayName = null,
+                        denominationIsSymbolPrefix = false,
                         colnectId = colnectId,
                         majorVariantRootColnectId = majorRoot,
                         minorVariantRootColnectId = minorRoot,

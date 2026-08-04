@@ -84,7 +84,13 @@ fun DenominationEditor(viewModel: DenominationsViewModel) {
                             modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.spacingLarge),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(denomination.displayName ?: denomination.name, modifier = Modifier.weight(2f))
+                            val displayNameText =
+                                if (!denomination.displayName.isNullOrBlank()) {
+                                    "${denomination.name} (${denomination.displayName})"
+                                } else {
+                                    denomination.name
+                                }
+                            Text(displayNameText, modifier = Modifier.weight(2f))
                             Text(denomination.symbol ?: "-", modifier = Modifier.weight(1f))
                             val country = countries.find { it.id == denomination.countryId }
                             val countryDisplay = country?.shortName?.takeIf { it.isNotBlank() } ?: country?.name ?: "Unknown"
@@ -112,6 +118,7 @@ fun DenominationEditor(viewModel: DenominationsViewModel) {
     if (editingSymbolDenomination != null) {
         var symbol by remember { mutableStateOf(editingSymbolDenomination?.symbol ?: "") }
         var displayName by remember { mutableStateOf(editingSymbolDenomination?.displayName ?: "") }
+        var isSymbolPrefix by remember { mutableStateOf(editingSymbolDenomination?.isSymbolPrefix ?: false) }
         AlertDialog(
             onDismissRequest = { viewModel.setEditingSymbolDenomination(null) },
             title = { Text("Edit Details for '${editingSymbolDenomination?.name}'") },
@@ -131,6 +138,13 @@ fun DenominationEditor(viewModel: DenominationsViewModel) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        androidx.compose.material3.Checkbox(
+                            checked = isSymbolPrefix,
+                            onCheckedChange = { isSymbolPrefix = it },
+                        )
+                        Text("Symbol is a prefix (e.g. £1 vs 1d)")
+                    }
                 }
             },
             confirmButton = {
@@ -139,6 +153,7 @@ fun DenominationEditor(viewModel: DenominationsViewModel) {
                         editingSymbolDenomination!!.id,
                         symbol.takeIf { it.isNotBlank() },
                         displayName.takeIf { it.isNotBlank() },
+                        isSymbolPrefix,
                     )
                 }) { Text("Save") }
             },
