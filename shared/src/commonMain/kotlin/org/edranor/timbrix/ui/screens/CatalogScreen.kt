@@ -61,8 +61,11 @@ fun CatalogScreen(
     val totalItems by viewModel.totalItems.collectAsState(initial = 0L)
     val visibleColumns by viewModel.visibleColumns.collectAsState()
     val allColumns by viewModel.allColumns.collectAsState()
+    val columnAlignments by viewModel.columnAlignments.collectAsState()
+    val columnWeights by viewModel.columnWeights.collectAsState()
 
-    var showColumnDialog by remember { mutableStateOf(false) }
+    var showSettingsPanel by remember { mutableStateOf(false) }
+    var panelOnLeft by remember { mutableStateOf(false) }
 
     val pageSize = viewModel.pageSize
     val totalPages = if (totalItems == 0L) 1 else ((totalItems + pageSize - 1) / pageSize).toInt()
@@ -78,7 +81,7 @@ fun CatalogScreen(
                 },
                 actions = {
                     if (isTableView) {
-                        TextButton(onClick = { showColumnDialog = true }) {
+                        TextButton(onClick = { showSettingsPanel = true }) {
                             Text("Columns", color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
@@ -97,75 +100,89 @@ fun CatalogScreen(
             )
         },
     ) { padding ->
-        if (showColumnDialog) {
-            org.edranor.timbrix.ui.components.ColumnSelectionDialog(
-                visibleColumns = visibleColumns,
-                availableColumns = allColumns,
-                onColumnToggle = viewModel::toggleColumn,
-                onColumnReorder = viewModel::reorderColumn,
-                onDismiss = { showColumnDialog = false },
-            )
-        }
+        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { viewModel.setSearchQuery(it) },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+                    placeholder = { Text("Search by title or year...") },
+                    singleLine = true,
+                )
 
-        Column(
-            modifier =
-                Modifier
-                    .padding(padding)
-                    .fillMaxSize()
-                    .padding(Dimens.paddingMedium),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { viewModel.setSearchQuery(it) },
-                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
-                placeholder = { Text("Search by title or year...") },
-                singleLine = true,
-            )
-
-            if (items.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    val message =
-                        if (searchQuery.isBlank()) {
-                            "No items in the database yet.\nUse the Importer to add some!"
-                        } else {
-                            "No matching items found."
-                        }
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-            } else {
-                val onNextPage = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) }
-                val onPrevPage = { if (currentPage > 0) viewModel.setPage(currentPage - 1) }
-
-                if (isTableView) {
-                    CatalogTableView(
-                        items = items,
-                        currentPage = currentPage,
-                        totalPages = totalPages,
-                        visibleColumns = visibleColumns,
-                        onNextPage = onNextPage,
-                        onPrevPage = onPrevPage,
-                        onFetchMajorVariants = viewModel::getMajorVariants,
-                        onFetchMinorVariants = viewModel::getMinorVariants,
-                        onFetchOverprintVariants = viewModel::getOverprintVariants,
-                    )
+                if (items.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        val message =
+                            if (searchQuery.isBlank()) {
+                                "No items in the database yet.\nUse the Importer to add some!"
+                            } else {
+                                "No matching items found."
+                            }
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
                 } else {
-                    CatalogCardView(
-                        items = items,
-                        currentPage = currentPage,
-                        totalPages = totalPages,
-                        visibleColumns = visibleColumns,
-                        onNextPage = onNextPage,
-                        onPrevPage = onPrevPage,
-                        onFetchMajorVariants = viewModel::getMajorVariants,
-                        onFetchMinorVariants = viewModel::getMinorVariants,
-                        onFetchOverprintVariants = viewModel::getOverprintVariants,
+                    val onNextPage = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) }
+                    val onPrevPage = { if (currentPage > 0) viewModel.setPage(currentPage - 1) }
+
+                    if (isTableView) {
+                        CatalogTableView(
+                            items = items,
+                            currentPage = currentPage,
+                            totalPages = totalPages,
+                            visibleColumns = visibleColumns,
+                            columnAlignments = columnAlignments,
+                            columnWeights = columnWeights,
+                            onNextPage = onNextPage,
+                            onPrevPage = onPrevPage,
+                            onFetchMajorVariants = viewModel::getMajorVariants,
+                            onFetchMinorVariants = viewModel::getMinorVariants,
+                            onFetchOverprintVariants = viewModel::getOverprintVariants,
+                        )
+                    } else {
+                        CatalogCardView(
+                            items = items,
+                            currentPage = currentPage,
+                            totalPages = totalPages,
+                            visibleColumns = visibleColumns,
+                            onNextPage = onNextPage,
+                            onPrevPage = onPrevPage,
+                            onFetchMajorVariants = viewModel::getMajorVariants,
+                            onFetchMinorVariants = viewModel::getMinorVariants,
+                            onFetchOverprintVariants = viewModel::getOverprintVariants,
+                        )
+                    }
+                }
+            } // end Column
+
+            if (showSettingsPanel) {
+                val panelAlignment = if (panelOnLeft) Alignment.CenterStart else Alignment.CenterEnd
+                Box(modifier = Modifier.align(panelAlignment)) {
+                    org.edranor.timbrix.ui.components.ColumnSettingsPanel(
+                        state =
+                            org.edranor.timbrix.ui.components.ColumnSettingsState(
+                                visibleColumns = visibleColumns,
+                                availableColumns = allColumns,
+                                columnAlignments = columnAlignments,
+                                columnWeights = columnWeights,
+                            ),
+                        events =
+                            org.edranor.timbrix.ui.components.ColumnSettingsEvents(
+                                onToggle = viewModel::toggleColumn,
+                                onAlignmentToggle = viewModel::toggleColumnAlignment,
+                                onWeightChange = viewModel::setColumnWeight,
+                                onReorder = viewModel::reorderColumn,
+                                onToggleSide = { panelOnLeft = !panelOnLeft },
+                                onClose = { showSettingsPanel = false },
+                            ),
                     )
                 }
             }
-        }
+        } // end Box
     }
 }

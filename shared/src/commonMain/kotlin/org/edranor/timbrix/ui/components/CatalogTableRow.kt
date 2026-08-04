@@ -27,12 +27,18 @@ import org.edranor.timbrix.theme.Dimens
  * @param isMixedCatalog True if the catalog header should display a generic mixed label.
  * @param catalogHeaderOverride Optional override string for the catalog column header.
  */
+data class ResolvedCatalogColumn(
+    val column: CatalogColumn,
+    val weight: Float,
+    val alignment: ColumnAlignment,
+)
+
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogTableRow(
     isHeader: Boolean = false,
     item: CatalogItemModel? = null,
-    visibleColumns: List<CatalogColumn>,
+    resolvedColumns: List<ResolvedCatalogColumn>,
     isMixedCatalog: Boolean = false,
     catalogHeaderOverride: String? = null,
     onFetchMajorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
@@ -46,9 +52,10 @@ fun CatalogTableRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (column in visibleColumns) {
-            val align = if (column.alignment == ColumnAlignment.Center) Alignment.Center else Alignment.CenterStart
-            Box(modifier = Modifier.weight(column.weight), contentAlignment = align) {
+        for (resolved in resolvedColumns) {
+            val column = resolved.column
+            val align = if (resolved.alignment == ColumnAlignment.Center) Alignment.Center else Alignment.CenterStart
+            Box(modifier = Modifier.weight(resolved.weight), contentAlignment = align) {
                 if (isHeader) {
                     val headerText =
                         if (column == CatalogColumn.CatalogCode && catalogHeaderOverride != null) {

@@ -38,6 +38,8 @@ class CatalogViewModel(
     companion object {
         private const val SETTING_ALL_COLUMNS = "all_columns"
         private const val SETTING_VISIBLE_COLUMNS = "visible_columns"
+        private const val SETTING_COLUMN_ALIGNMENTS = "column_alignments"
+        private const val SETTING_COLUMN_WEIGHTS = "column_weights"
     }
 
     private val _visibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
@@ -45,6 +47,12 @@ class CatalogViewModel(
 
     private val _allColumns = MutableStateFlow(CatalogColumn.availableStaticColumns)
     val allColumns: StateFlow<List<CatalogColumn>> = _allColumns.asStateFlow()
+
+    private val _columnAlignments = MutableStateFlow<Map<String, org.edranor.timbrix.presentation.ColumnAlignment>>(emptyMap())
+    val columnAlignments: StateFlow<Map<String, org.edranor.timbrix.presentation.ColumnAlignment>> = _columnAlignments.asStateFlow()
+
+    private val _columnWeights = MutableStateFlow<Map<String, Float>>(emptyMap())
+    val columnWeights: StateFlow<Map<String, Float>> = _columnWeights.asStateFlow()
 
     init {
         try {
@@ -70,6 +78,42 @@ class CatalogViewModel(
                 if (loadedColumns.isNotEmpty()) {
                     _visibleColumns.value = _allColumns.value.filter { it in loadedColumns }
                 }
+            }
+
+            val savedAlignments = database?.collectiblesQueries?.getSetting(SETTING_COLUMN_ALIGNMENTS)?.executeAsOneOrNull()
+            if (savedAlignments != null && savedAlignments.isNotBlank()) {
+                val map =
+                    savedAlignments.split(",").mapNotNull { part ->
+                        val split = part.split(":")
+                        if (split.size == 2) {
+                            try {
+                                split[0] to org.edranor.timbrix.presentation.ColumnAlignment.valueOf(split[1])
+                            } catch (e: Exception) {
+                                null
+                            }
+                        } else {
+                            null
+                        }
+                    }.toMap()
+                _columnAlignments.value = map
+            }
+
+            val savedWeights = database?.collectiblesQueries?.getSetting(SETTING_COLUMN_WEIGHTS)?.executeAsOneOrNull()
+            if (savedWeights != null && savedWeights.isNotBlank()) {
+                val map =
+                    savedWeights.split(",").mapNotNull { part ->
+                        val split = part.split(":")
+                        if (split.size == 2) {
+                            try {
+                                split[0] to split[1].toFloat()
+                            } catch (e: Exception) {
+                                null
+                            }
+                        } else {
+                            null
+                        }
+                    }.toMap()
+                _columnWeights.value = map
             }
 
             // Discover and append any new dynamic keys asynchronously
@@ -216,6 +260,48 @@ class CatalogViewModel(
         try {
             database?.collectiblesQueries?.upsertSetting(SETTING_ALL_COLUMNS, list.joinToString(",") { it.id })
             database?.collectiblesQueries?.upsertSetting(SETTING_VISIBLE_COLUMNS, orderedVisible.joinToString(",") { it.id })
+        } catch (e: Exception) {
+            // Ignore if table doesn't exist yet
+        }
+    }
+
+    /**
+     * Toggles the horizontal alignment of a column (Left <-> Center) and saves the preference.
+     */
+    fun toggleColumnAlignment(column: CatalogColumn) {
+        val currentMap = _columnAlignments.value.toMutableMap()
+        val currentAlignment = currentMap[column.id] ?: column.alignment
+        val newAlignment =
+            if (currentAlignment == org.edranor.timbrix.presentation.ColumnAlignment.Left) {
+                org.edranor.timbrix.presentation.ColumnAlignment.Center
+            } else {
+                org.edranor.timbrix.presentation.ColumnAlignment.Left
+            }
+        currentMap[column.id] = newAlignment
+        _columnAlignments.value = currentMap
+
+        try {
+            val serialized = currentMap.entries.joinToString(",") { "${it.key}:${it.value.name}" }
+            database?.collectiblesQueries?.upsertSetting(SETTING_COLUMN_ALIGNMENTS, serialized)
+        } catch (e: Exception) {
+            // Ignore if table doesn't exist yet
+        }
+    }
+
+    /**
+     * Updates the horizontal weight of a column and saves the preference.
+     */
+    fun setColumnWeight(
+        column: CatalogColumn,
+        weight: Float,
+    ) {
+        val currentMap = _columnWeights.value.toMutableMap()
+        currentMap[column.id] = weight
+        _columnWeights.value = currentMap
+
+        try {
+            val serialized = currentMap.entries.joinToString(",") { "${it.key}:${it.value}" }
+            database?.collectiblesQueries?.upsertSetting(SETTING_COLUMN_WEIGHTS, serialized)
         } catch (e: Exception) {
             // Ignore if table doesn't exist yet
         }

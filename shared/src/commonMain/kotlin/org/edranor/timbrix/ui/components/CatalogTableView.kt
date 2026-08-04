@@ -22,6 +22,8 @@ fun CatalogTableView(
     currentPage: Int,
     totalPages: Int,
     visibleColumns: List<org.edranor.timbrix.presentation.CatalogColumn>,
+    columnAlignments: Map<String, org.edranor.timbrix.presentation.ColumnAlignment>,
+    columnWeights: Map<String, Float>,
     onNextPage: () -> Unit,
     onPrevPage: () -> Unit,
     onFetchMajorVariants: (String) -> Flow<List<CatalogItemModel>>,
@@ -43,11 +45,22 @@ fun CatalogTableView(
                     else -> "Catalog(*)"
                 }
 
+            val resolvedColumns =
+                androidx.compose.runtime.remember(visibleColumns, columnWeights, columnAlignments) {
+                    visibleColumns.map { column ->
+                        ResolvedCatalogColumn(
+                            column = column,
+                            weight = columnWeights[column.id] ?: column.weight,
+                            alignment = columnAlignments[column.id] ?: column.alignment,
+                        )
+                    }
+                }
+
             CatalogTableRow(
                 isHeader = true,
                 isMixedCatalog = isMixed,
                 catalogHeaderOverride = catalogHeader,
-                visibleColumns = visibleColumns,
+                resolvedColumns = resolvedColumns,
             )
             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
             LazyColumn(modifier = Modifier.weight(1f)) {
@@ -66,7 +79,7 @@ fun CatalogTableView(
                         isHeader = false,
                         isMixedCatalog = isMixed,
                         item = item,
-                        visibleColumns = visibleColumns,
+                        resolvedColumns = resolvedColumns,
                         onFetchMajorVariants = onFetchMajorVariants,
                         onFetchMinorVariants = onFetchMinorVariants,
                         onFetchOverprintVariants = onFetchOverprintVariants,
