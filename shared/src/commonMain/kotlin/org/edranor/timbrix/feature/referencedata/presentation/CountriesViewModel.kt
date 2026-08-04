@@ -15,37 +15,62 @@ import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
 import org.edranor.timbrix.feature.referencedata.domain.CountryModel
 
+/**
+ * ViewModel responsible for managing countries in the reference data section.
+ * It provides state flows for the list of countries, catalogs, and categories,
+ * and manages the UI state for adding, editing, and deleting countries.
+ */
 class CountriesViewModel(
     private val repository: CountriesRepository?,
     private val catalogsRepository: CatalogsRepository?,
     private val categoriesRepository: CategoriesRepository?,
 ) : ViewModel() {
     private val _appError = MutableStateFlow<String?>(null)
+
+    /** StateFlow containing the current application error message, or null if no error. */
     val appError: StateFlow<String?> = _appError.asStateFlow()
 
+    /** Flow of all countries available in the repository. */
     val countries = repository?.getAllCountries() ?: flowOf(emptyList())
+
+    /** Flow of all catalogs available in the repository. */
     val catalogs = catalogsRepository?.getAllCatalogs() ?: flowOf(emptyList())
+
+    /** Flow of all categories available in the repository. */
     val categories = categoriesRepository?.getAllCategories() ?: flowOf(emptyList())
 
     private val _editingCountry = MutableStateFlow<CountryModel?>(null)
+
+    /** StateFlow holding the country currently being edited, or null if none. */
     val editingCountry: StateFlow<CountryModel?> = _editingCountry.asStateFlow()
     private val _deletingCountry = MutableStateFlow<CountryModel?>(null)
+
+    /** StateFlow holding the country currently being confirmed for deletion, or null if none. */
     val deletingCountry: StateFlow<CountryModel?> = _deletingCountry.asStateFlow()
     private val _isAddingCountry = MutableStateFlow(false)
+
+    /** StateFlow indicating whether the UI is currently in the state of adding a new country. */
     val isAddingCountry: StateFlow<Boolean> = _isAddingCountry.asStateFlow()
 
+    /** Clears the current application error. */
     fun clearError() {
         _appError.value = null
     }
 
+    /** Sets the state for whether a new country is being added. */
     fun setAddingCountry(isAdding: Boolean) {
         _isAddingCountry.value = isAdding
     }
 
+    /** Sets the country that is currently being edited. */
     fun setEditingCountry(country: CountryModel?) {
         _editingCountry.value = country
     }
 
+    /**
+     * Attempts to delete a country by first checking if it is assigned to any items.
+     * If it is used, an error is set; otherwise, it marks the country for deletion confirmation.
+     */
     fun attemptDeleteCountry(country: CountryModel) {
         viewModelScope.launch {
             val count = withContext(Dispatchers.Default) { repository?.countCountryItems(country.id) ?: 0 }
@@ -57,6 +82,7 @@ class CountriesViewModel(
         }
     }
 
+    /** Confirms the deletion of the currently marked country and removes it from the repository. */
     fun confirmDeleteCountry() {
         _deletingCountry.value?.let { country ->
             viewModelScope.launch {
@@ -68,14 +94,24 @@ class CountriesViewModel(
         }
     }
 
+    /** Cancels the deletion process for the currently marked country. */
     fun cancelDeleteCountry() {
         _deletingCountry.value = null
     }
 
+    /** Returns a map of category IDs to their default catalog IDs for the specified country. */
     fun getCountryDefaultCatalogs(countryId: String): Map<String, String> {
         return repository?.getCountryDefaultCatalogs(countryId) ?: emptyMap()
     }
 
+    /**
+     * Saves the current country being added or edited.
+     *
+     * @param name The name of the country.
+     * @param code The country code.
+     * @param shortName The short name of the country.
+     * @param defaultCatalogs A map assigning default catalog IDs to category IDs for this country.
+     */
     fun saveCountry(
         name: String,
         code: String,

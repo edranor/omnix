@@ -9,11 +9,21 @@ import kotlinx.coroutines.launch
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.feature.catalog.data.CatalogItemsRepository
 
+/**
+ * ViewModel responsible for managing the layout and display settings of the catalog items.
+ * It handles the configuration of columns for both table and card views, their alignments,
+ * weights, and other UI preferences. Settings are persisted based on the active category.
+ *
+ * @property settingsRepository Repository for persisting and retrieving layout settings.
+ * @property repository Repository for accessing catalog item details to discover dynamic columns.
+ */
 class CatalogLayoutViewModel(
     private val settingsRepository: SettingsRepository?,
     private val repository: CatalogItemsRepository?,
 ) : ViewModel() {
     private val _isTableView = MutableStateFlow(true)
+
+    /** State representing whether the view is in table mode (true) or card mode (false). */
     val isTableView: StateFlow<Boolean> = _isTableView.asStateFlow()
 
     private val activeCategoryId = MutableStateFlow<String?>(null)
@@ -36,33 +46,56 @@ class CatalogLayoutViewModel(
     }
 
     private val _tableVisibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
+
+    /** State representing the list of visible columns in the table view. */
     val tableVisibleColumns: StateFlow<List<CatalogColumn>> = _tableVisibleColumns.asStateFlow()
 
     private val _cardVisibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
+
+    /** State representing the list of visible columns in the card view. */
     val cardVisibleColumns: StateFlow<List<CatalogColumn>> = _cardVisibleColumns.asStateFlow()
 
     private val _cardColumnSpacing = MutableStateFlow(32f)
+
+    /** State representing the spacing between columns in the card view. */
     val cardColumnSpacing: StateFlow<Float> = _cardColumnSpacing.asStateFlow()
 
     private val _cardMaxHeight = MutableStateFlow(120f)
+
+    /** State representing the maximum height of a card. */
     val cardMaxHeight: StateFlow<Float> = _cardMaxHeight.asStateFlow()
 
     private val _cardTitleFieldCount = MutableStateFlow(1)
+
+    /** State representing the number of fields to display as a title in the card view. */
     val cardTitleFieldCount: StateFlow<Int> = _cardTitleFieldCount.asStateFlow()
 
     private val _cardRepeatedTitleColumnIds = MutableStateFlow<Set<String>>(emptySet())
+
+    /** State representing the set of column IDs whose titles are repeated inside the card. */
     val cardRepeatedTitleColumnIds: StateFlow<Set<String>> = _cardRepeatedTitleColumnIds.asStateFlow()
 
     private val _allColumns = MutableStateFlow(CatalogColumn.availableStaticColumns)
+
+    /** State representing all available columns, including dynamically discovered ones. */
     val allColumns: StateFlow<List<CatalogColumn>> = _allColumns.asStateFlow()
 
     private val _columnAlignments =
         MutableStateFlow<Map<String, ColumnAlignment>>(emptyMap())
+
+    /** State representing the text alignments for each column, mapped by column ID. */
     val columnAlignments: StateFlow<Map<String, ColumnAlignment>> = _columnAlignments.asStateFlow()
 
     private val _columnWeights = MutableStateFlow<Map<String, Float>>(emptyMap())
+
+    /** State representing the relative layout weights for each column, mapped by column ID. */
     val columnWeights: StateFlow<Map<String, Float>> = _columnWeights.asStateFlow()
 
+    /**
+     * Sets the active category ID and reloads the specific settings for this category.
+     *
+     * @param categoryId The new category ID to set.
+     */
     fun setActiveCategory(categoryId: String?) {
         if (activeCategoryId.value != categoryId) {
             activeCategoryId.value = categoryId
@@ -193,10 +226,21 @@ class CatalogLayoutViewModel(
         }
     }
 
+    /**
+     * Toggles between table view and card view modes.
+     *
+     * @param isTableView True for table view, false for card view.
+     */
     fun setTableView(isTableView: Boolean) {
         _isTableView.value = isTableView
     }
 
+    /**
+     * Toggles the visibility of a specified [CatalogColumn] for the current view mode (table or card).
+     * The changes are persisted to the settings repository.
+     *
+     * @param column The column to toggle.
+     */
     fun toggleColumn(column: CatalogColumn) {
         val isTable = _isTableView.value
         val flow = if (isTable) _tableVisibleColumns else _cardVisibleColumns
@@ -218,6 +262,12 @@ class CatalogLayoutViewModel(
         settingsRepository?.upsertSetting(getSettingKey(settingKey), ordered.joinToString(",") { it.id })
     }
 
+    /**
+     * Reorders a column in the list of all columns and updates the visible columns accordingly.
+     *
+     * @param fromIndex The original index of the column.
+     * @param toIndex The target index for the column.
+     */
     fun reorderColumn(
         fromIndex: Int,
         toIndex: Int,
@@ -242,6 +292,11 @@ class CatalogLayoutViewModel(
         settingsRepository?.upsertSetting(getSettingKey(settingKey), orderedVisible.joinToString(",") { it.id })
     }
 
+    /**
+     * Toggles the horizontal alignment of the specified column between Left and Center.
+     *
+     * @param column The column to update.
+     */
     fun toggleColumnAlignment(column: CatalogColumn) {
         val currentMap = _columnAlignments.value.toMutableMap()
         val currentAlignment = currentMap[column.id] ?: column.alignment
@@ -258,6 +313,12 @@ class CatalogLayoutViewModel(
         settingsRepository?.upsertSetting(getSettingKey(SETTING_COLUMN_ALIGNMENTS), serialized)
     }
 
+    /**
+     * Sets the layout weight for the specified column.
+     *
+     * @param column The column to update.
+     * @param weight The new layout weight.
+     */
     fun setColumnWeight(
         column: CatalogColumn,
         weight: Float,
@@ -270,21 +331,41 @@ class CatalogLayoutViewModel(
         settingsRepository?.upsertSetting(getSettingKey(SETTING_COLUMN_WEIGHTS), serialized)
     }
 
+    /**
+     * Sets the spacing between columns in the card view.
+     *
+     * @param spacing The new spacing value.
+     */
     fun setCardColumnSpacing(spacing: Float) {
         _cardColumnSpacing.value = spacing
         settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_COLUMN_SPACING), spacing.toString())
     }
 
+    /**
+     * Sets the maximum height for cards in the card view.
+     *
+     * @param height The new maximum height.
+     */
     fun setCardMaxHeight(height: Float) {
         _cardMaxHeight.value = height
         settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_MAX_HEIGHT), height.toString())
     }
 
+    /**
+     * Sets the number of fields to display in the card title.
+     *
+     * @param count The number of title fields.
+     */
     fun setCardTitleFieldCount(count: Int) {
         _cardTitleFieldCount.value = count
         settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_TITLE_FIELDS), count.toString())
     }
 
+    /**
+     * Toggles whether the title of a specific column is repeated inside the card content.
+     *
+     * @param column The column to toggle.
+     */
     fun toggleCardRepeatedTitleColumn(column: CatalogColumn) {
         val current = _cardRepeatedTitleColumnIds.value.toMutableSet()
         if (current.contains(column.id)) {

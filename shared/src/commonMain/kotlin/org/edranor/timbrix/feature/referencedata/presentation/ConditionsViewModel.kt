@@ -13,31 +13,52 @@ import kotlinx.coroutines.withContext
 import org.edranor.timbrix.feature.referencedata.data.ConditionsRepository
 import org.edranor.timbrix.feature.referencedata.domain.ConditionModel
 
+/**
+ * ViewModel responsible for managing conditions in the reference data section.
+ * It provides the state flow for the list of conditions and manages
+ * the UI state for adding, editing, and deleting condition entries.
+ */
 class ConditionsViewModel(private val repository: ConditionsRepository?) : ViewModel() {
     private val _appError = MutableStateFlow<String?>(null)
+
+    /** StateFlow containing the current application error message, or null if no error. */
     val appError: StateFlow<String?> = _appError.asStateFlow()
 
+    /** Flow of all conditions available in the repository. */
     val conditions = repository?.getAllConditions() ?: flowOf(emptyList())
 
     private val _editingCondition = MutableStateFlow<ConditionModel?>(null)
+
+    /** StateFlow holding the condition currently being edited, or null if none. */
     val editingCondition: StateFlow<ConditionModel?> = _editingCondition.asStateFlow()
     private val _deletingCondition = MutableStateFlow<ConditionModel?>(null)
+
+    /** StateFlow holding the condition currently being confirmed for deletion, or null if none. */
     val deletingCondition: StateFlow<ConditionModel?> = _deletingCondition.asStateFlow()
     private val _isAddingCondition = MutableStateFlow(false)
+
+    /** StateFlow indicating whether the UI is currently in the state of adding a new condition. */
     val isAddingCondition: StateFlow<Boolean> = _isAddingCondition.asStateFlow()
 
+    /** Clears the current application error. */
     fun clearError() {
         _appError.value = null
     }
 
+    /** Sets the state for whether a new condition is being added. */
     fun setAddingCondition(isAdding: Boolean) {
         _isAddingCondition.value = isAdding
     }
 
+    /** Sets the condition that is currently being edited. */
     fun setEditingCondition(condition: ConditionModel?) {
         _editingCondition.value = condition
     }
 
+    /**
+     * Attempts to delete a condition by first checking if it is assigned to any items.
+     * If it is used, an error is set; otherwise, it marks the condition for deletion confirmation.
+     */
     fun attemptDeleteCondition(condition: ConditionModel) {
         viewModelScope.launch {
             val count = withContext(Dispatchers.Default) { repository?.countConditionItems(condition.id) ?: 0 }
@@ -49,6 +70,7 @@ class ConditionsViewModel(private val repository: ConditionsRepository?) : ViewM
         }
     }
 
+    /** Confirms the deletion of the currently marked condition and removes it from the repository. */
     fun confirmDeleteCondition() {
         _deletingCondition.value?.let { condition ->
             viewModelScope.launch {
@@ -60,10 +82,17 @@ class ConditionsViewModel(private val repository: ConditionsRepository?) : ViewM
         }
     }
 
+    /** Cancels the deletion process for the currently marked condition. */
     fun cancelDeleteCondition() {
         _deletingCondition.value = null
     }
 
+    /**
+     * Saves the current condition being added or edited.
+     *
+     * @param code The code of the condition.
+     * @param description The description of the condition.
+     */
     fun saveCondition(
         code: String,
         description: String,

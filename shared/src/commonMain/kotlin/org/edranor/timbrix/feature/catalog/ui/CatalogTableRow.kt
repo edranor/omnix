@@ -19,13 +19,17 @@ import org.edranor.timbrix.theme.Dimens
 /**
  * A composable that represents a single row in the catalog table view.
  *
- * It displays various attributes of a catalog item dynamically based on `visibleColumns`.
+ * It displays various attributes of a catalog item dynamically based on `resolvedColumns`.
  *
  * @param isHeader Indicates whether this row should be styled as a header.
  * @param item The optional [CatalogItemModel] representing the row data.
- * @param visibleColumns The list of columns to render in this row.
+ * @param resolvedColumns The list of column configurations to render in this row.
  * @param isMixedCatalog True if the catalog header should display a generic mixed label.
  * @param catalogHeaderOverride Optional override string for the catalog column header.
+ * @param variantCache Cache containing loaded variants.
+ * @param onLoadMajorVariants Callback to load major variants.
+ * @param onLoadMinorVariants Callback to load minor variants.
+ * @param onLoadOverprintVariants Callback to load overprint variants.
  */
 data class ResolvedCatalogColumn(
     val column: CatalogColumn,

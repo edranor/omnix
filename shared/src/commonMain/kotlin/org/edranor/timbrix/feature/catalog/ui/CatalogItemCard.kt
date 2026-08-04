@@ -29,6 +29,16 @@ import org.edranor.timbrix.theme.Dimens
  * It shows the item's title, variant badges, country, catalog code, issue date, and face value.
  *
  * @param item The [CatalogItemModel] to display.
+ * @param visibleColumns The list of columns configured to be visible.
+ * @param modifier The modifier to be applied to the card.
+ * @param variantCache Cache containing loaded variants.
+ * @param onLoadMajorVariants Callback to load major variants.
+ * @param onLoadMinorVariants Callback to load minor variants.
+ * @param onLoadOverprintVariants Callback to load overprint variants.
+ * @param columnSpacing The spacing between body columns within the card.
+ * @param maxHeight The maximum height the body columns container is allowed to grow.
+ * @param titleFieldCount The number of fields to extract for the title area.
+ * @param repeatedTitleColumnIds The set of column IDs from the title that should also be repeated in the card body.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")

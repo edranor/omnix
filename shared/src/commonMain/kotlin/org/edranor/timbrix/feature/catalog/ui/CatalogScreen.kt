@@ -33,6 +33,16 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import timbrix_kmp.shared.generated.resources.*
 
+/**
+ * The main screen composable for the catalog feature.
+ *
+ * It provides the overall scaffolding including a top app bar, search bar,
+ * and toggles between a table or card view for displaying catalog items.
+ *
+ * @param onOpenDrawer Callback invoked when the navigation drawer icon is clicked.
+ * @param viewModel The view model managing catalog data and state.
+ * @param layoutViewModel The view model managing UI layout preferences.
+ */
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

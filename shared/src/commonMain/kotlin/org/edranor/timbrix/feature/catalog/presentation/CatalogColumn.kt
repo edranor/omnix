@@ -1,5 +1,8 @@
 package org.edranor.timbrix.feature.catalog.presentation
 
+/**
+ * Defines the horizontal alignment of the content within a [CatalogColumn].
+ */
 enum class ColumnAlignment {
     Left,
     Center,

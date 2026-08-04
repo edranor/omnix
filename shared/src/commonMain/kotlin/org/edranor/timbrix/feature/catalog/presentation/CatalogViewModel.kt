@@ -15,20 +15,35 @@ import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 
+/**
+ * ViewModel managing the state and data loading for the catalog presentation.
+ * It handles pagination, search queries, active category selection, and loading variant details.
+ *
+ * @property repository Repository for retrieving catalog items and variants.
+ * @property categoriesRepository Repository for retrieving the list of available categories.
+ */
 class CatalogViewModel(
     private val repository: CatalogItemsRepository?,
     private val categoriesRepository: CategoriesRepository?,
 ) : ViewModel() {
     private val _searchQuery = MutableStateFlow("")
+
+    /** State representing the current search query string. */
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     private val _currentPage = MutableStateFlow(0)
+
+    /** State representing the current page index for pagination. */
     val currentPage: StateFlow<Int> = _currentPage.asStateFlow()
 
     private val _categories = MutableStateFlow<List<CategoryModel>>(emptyList())
+
+    /** State representing the available categories. */
     val categories: StateFlow<List<CategoryModel>> = _categories.asStateFlow()
 
     private val _activeCategoryId = MutableStateFlow<String?>(null)
+
+    /** State representing the currently active category ID. */
     val activeCategoryId: StateFlow<String?> = _activeCategoryId.asStateFlow()
 
     init {
@@ -42,6 +57,11 @@ class CatalogViewModel(
         }
     }
 
+    /**
+     * Sets the active category and resets the pagination to the first page.
+     *
+     * @param categoryId The ID of the category to activate.
+     */
     fun setActiveCategory(categoryId: String?) {
         if (_activeCategoryId.value != categoryId) {
             _activeCategoryId.value = categoryId
@@ -51,6 +71,7 @@ class CatalogViewModel(
 
     val pageSize = 100L
 
+    /** Paged stream of catalog items based on current search query, page, and active category. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val items =
         combine(_searchQuery, _currentPage, _activeCategoryId) { query, page, categoryId ->
@@ -64,6 +85,7 @@ class CatalogViewModel(
             }
         }
 
+    /** Stream of the total count of catalog items matching the search query and active category. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val totalItems =
         combine(_searchQuery, _activeCategoryId) { query, categoryId ->
@@ -76,18 +98,35 @@ class CatalogViewModel(
             }
         }
 
+    /**
+     * Updates the search query and resets the pagination to the first page.
+     *
+     * @param query The new search string.
+     */
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
         _currentPage.value = 0
     }
 
+    /**
+     * Updates the current page index.
+     *
+     * @param page The new page index.
+     */
     fun setPage(page: Int) {
         _currentPage.value = page
     }
 
     private val _variantCache = MutableStateFlow<Map<String, List<CatalogItemModel>>>(emptyMap())
+
+    /** Cache of loaded variants (major, minor, overprint) mapped by a derived key. */
     val variantCache: StateFlow<Map<String, List<CatalogItemModel>>> = _variantCache.asStateFlow()
 
+    /**
+     * Loads major variants for a given Colnect ID into the cache, if not already loaded.
+     *
+     * @param colnectId The identifier of the parent item.
+     */
     fun loadMajorVariants(colnectId: String) {
         if (_variantCache.value.containsKey("major_$colnectId")) return
         viewModelScope.launch {
@@ -97,6 +136,11 @@ class CatalogViewModel(
         }
     }
 
+    /**
+     * Loads minor variants for a given Colnect ID into the cache, if not already loaded.
+     *
+     * @param colnectId The identifier of the parent item.
+     */
     fun loadMinorVariants(colnectId: String) {
         if (_variantCache.value.containsKey("minor_$colnectId")) return
         viewModelScope.launch {
@@ -106,6 +150,11 @@ class CatalogViewModel(
         }
     }
 
+    /**
+     * Loads overprint variants for a given Colnect ID into the cache, if not already loaded.
+     *
+     * @param colnectId The identifier of the parent item.
+     */
     fun loadOverprintVariants(colnectId: String) {
         if (_variantCache.value.containsKey("overprint_$colnectId")) return
         viewModelScope.launch {

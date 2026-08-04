@@ -14,6 +14,25 @@ import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.ui.components.PaginationControls
 
+/**
+ * A composable that displays a paginated list of catalog items in a card format.
+ *
+ * @param items The list of [CatalogItemModel] to display on the current page.
+ * @param currentPage The current zero-based page index.
+ * @param totalPages The total number of pages available.
+ * @param visibleColumns The list of columns configured to be visible.
+ * @param onNextPage Callback invoked to navigate to the next page.
+ * @param onPrevPage Callback invoked to navigate to the previous page.
+ * @param variantCache Cache containing loaded variants.
+ * @param onLoadMajorVariants Callback to load major variants for a given root ID.
+ * @param onLoadMinorVariants Callback to load minor variants for a given root ID.
+ * @param onLoadOverprintVariants Callback to load overprint variants for a given root ID.
+ * @param cardColumnSpacing The spacing between columns within the card layout.
+ * @param cardMaxHeight The maximum height a card is allowed to grow.
+ * @param cardTitleFieldCount The number of fields to display in the title area.
+ * @param cardRepeatedTitleColumnIds The set of column IDs from the title that should also be repeated in the card body.
+ * @param listState The state object to be used to control or observe the list's state.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogCardView(

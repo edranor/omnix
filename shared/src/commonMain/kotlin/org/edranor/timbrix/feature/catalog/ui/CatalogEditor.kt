@@ -21,6 +21,22 @@ import org.edranor.timbrix.ui.components.CrudListEditor
 import org.jetbrains.compose.resources.stringResource
 import timbrix_kmp.shared.generated.resources.*
 
+/**
+ * A composable that provides a CRUD interface for managing catalog models.
+ *
+ * @param catalogs The list of catalogs currently available.
+ * @param editingCatalog The catalog currently being edited, or null if none.
+ * @param deletingCatalog The catalog currently pending deletion, or null if none.
+ * @param isAdding Indicates whether a new catalog is currently being added.
+ * @param appError An optional error message to display in a dialog.
+ * @param onSetAdding Callback to toggle the adding state.
+ * @param onSetEditing Callback to set the currently editing catalog.
+ * @param onAttemptDelete Callback to initiate the deletion process for a catalog.
+ * @param onConfirmDelete Callback to confirm the deletion of the pending catalog.
+ * @param onCancelDelete Callback to cancel the deletion process.
+ * @param onSave Callback to save a new or edited catalog.
+ * @param onClearError Callback to clear the current application error.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogEditor(

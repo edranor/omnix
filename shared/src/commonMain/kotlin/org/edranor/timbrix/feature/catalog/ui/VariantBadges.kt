@@ -23,6 +23,18 @@ import androidx.compose.ui.graphics.Color
 import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
 import org.edranor.timbrix.theme.Dimens
 
+/**
+ * A composable that displays a row of variant badges for a catalog item.
+ *
+ * It checks the item for major, minor, and overprint variants, and displays badges accordingly.
+ *
+ * @param item The [CatalogItemModel] whose variants are to be displayed.
+ * @param modifier The modifier to be applied to the row.
+ * @param variantCache Cache containing loaded variants.
+ * @param onLoadMajorVariants Callback to load major variants.
+ * @param onLoadMinorVariants Callback to load minor variants.
+ * @param onLoadOverprintVariants Callback to load overprint variants.
+ */
 @Suppress("FunctionName")
 @Composable
 fun VariantBadges(

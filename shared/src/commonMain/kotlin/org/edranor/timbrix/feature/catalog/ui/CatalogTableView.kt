@@ -19,6 +19,23 @@ import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.PaginationControls
 
+/**
+ * A composable that displays a paginated list of catalog items in a tabular format.
+ *
+ * @param items The list of [CatalogItemModel] to display on the current page.
+ * @param currentPage The current zero-based page index.
+ * @param totalPages The total number of pages available.
+ * @param visibleColumns The list of columns configured to be visible.
+ * @param columnAlignments A map defining the alignment for each column ID.
+ * @param columnWeights A map defining the weight for each column ID.
+ * @param listState The state object to be used to control or observe the list's state.
+ * @param onNextPage Callback invoked to navigate to the next page.
+ * @param onPrevPage Callback invoked to navigate to the previous page.
+ * @param variantCache Cache containing loaded variants.
+ * @param onLoadMajorVariants Callback to load major variants.
+ * @param onLoadMinorVariants Callback to load minor variants.
+ * @param onLoadOverprintVariants Callback to load overprint variants.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogTableView(

@@ -86,6 +86,12 @@ data class ColumnSettingsEvents(
     val onToggleRepeatTitleColumn: (CatalogColumn) -> Unit = {},
 )
 
+/**
+ * A dialog/panel allowing users to configure column layouts for either table or card views.
+ *
+ * @param state The current state containing column settings and configurations.
+ * @param events The events callback interface to handle user interactions within the panel.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun ColumnSettingsPanel(
@@ -254,6 +260,23 @@ fun ColumnSettingsPanel(
     }
 }
 
+/**
+ * A composable representing a single column setting row within the [ColumnSettingsPanel].
+ *
+ * @param column The column being configured.
+ * @param isChecked Whether the column is currently visible.
+ * @param isTitleField Whether the column is currently part of the title (for card views).
+ * @param isRepeatedInBody Whether the column is repeated in the body even if it is a title field.
+ * @param weight The current weight of the column (for table layouts).
+ * @param align The current alignment of the column (for table layouts).
+ * @param isDragging Whether this row is currently being dragged for reordering.
+ * @param showAdvancedSettings Whether to show advanced table settings (alignment, weight).
+ * @param dragHandleModifier The modifier to apply to the drag handle icon.
+ * @param onColumnToggle Callback invoked when the column's visibility is toggled.
+ * @param onToggleRepeatInBody Callback invoked when the repeat-in-body setting is toggled.
+ * @param onColumnWeightChange Callback invoked when the column's weight is changed.
+ * @param onColumnAlignmentToggle Callback invoked when the column's alignment is toggled.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 private fun ColumnSettingsRow(

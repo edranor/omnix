@@ -40,11 +40,9 @@ import timbrix_kmp.shared.generated.resources.*
  *
  * It provides a split-pane layout with a list of tables on the left and
  * an editor for the selected table on the right. Supported editors include
- * Catalogs, Countries, Categories, and Conditions.
+ * Catalogs, Countries, Denominations, Categories, and Conditions.
  *
- * @param repository The repository for accessing collectibles data.
  * @param onBack Callback invoked when the user navigates back.
- * @param viewModel The ViewModel providing state for this screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

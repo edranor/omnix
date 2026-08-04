@@ -13,33 +13,65 @@ import kotlinx.coroutines.withContext
 import org.edranor.timbrix.feature.catalog.data.CatalogsRepository
 import org.edranor.timbrix.feature.catalog.domain.CatalogModel
 
+/**
+ * ViewModel responsible for managing the list of catalogs and handling operations
+ * such as adding, editing, and deleting catalogs.
+ *
+ * @property repository Repository for performing CRUD operations on catalogs.
+ */
 class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel() {
     private val _appError = MutableStateFlow<String?>(null)
+
+    /** State containing the current application error message, if any. */
     val appError: StateFlow<String?> = _appError.asStateFlow()
 
+    /** Flow of all available catalogs. */
     val catalogs = repository?.getAllCatalogs() ?: flowOf(emptyList())
 
     private val _editingCatalog = MutableStateFlow<CatalogModel?>(null)
+
+    /** State representing the catalog currently being edited, or null if none. */
     val editingCatalog: StateFlow<CatalogModel?> = _editingCatalog.asStateFlow()
 
     private val _deletingCatalog = MutableStateFlow<CatalogModel?>(null)
+
+    /** State representing the catalog currently pending deletion confirmation, or null if none. */
     val deletingCatalog: StateFlow<CatalogModel?> = _deletingCatalog.asStateFlow()
 
     private val _isAddingCatalog = MutableStateFlow(false)
+
+    /** State indicating whether the user is currently in the process of adding a new catalog. */
     val isAddingCatalog: StateFlow<Boolean> = _isAddingCatalog.asStateFlow()
 
+    /** Clears the current application error message. */
     fun clearError() {
         _appError.value = null
     }
 
+    /**
+     * Toggles the state of adding a new catalog.
+     *
+     * @param isAdding True if adding a new catalog, false otherwise.
+     */
     fun setAddingCatalog(isAdding: Boolean) {
         _isAddingCatalog.value = isAdding
     }
 
+    /**
+     * Sets the catalog to be edited.
+     *
+     * @param catalog The catalog to edit, or null to clear the selection.
+     */
     fun setEditingCatalog(catalog: CatalogModel?) {
         _editingCatalog.value = catalog
     }
 
+    /**
+     * Initiates the deletion process for a catalog. Validates if the catalog
+     * can be deleted (e.g., has no associated items).
+     *
+     * @param catalog The catalog to attempt to delete.
+     */
     fun attemptDeleteCatalog(catalog: CatalogModel) {
         viewModelScope.launch {
             val count = withContext(Dispatchers.Default) { repository?.countCatalogItems(catalog.id) ?: 0 }
@@ -51,6 +83,7 @@ class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel
         }
     }
 
+    /** Confirms and executes the deletion of the catalog currently pending deletion. */
     fun confirmDeleteCatalog() {
         _deletingCatalog.value?.let { cat ->
             viewModelScope.launch {
@@ -62,10 +95,17 @@ class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel
         }
     }
 
+    /** Cancels the pending deletion of a catalog. */
     fun cancelDeleteCatalog() {
         _deletingCatalog.value = null
     }
 
+    /**
+     * Saves a new or edited catalog.
+     *
+     * @param code The code of the catalog.
+     * @param name The name of the catalog.
+     */
     fun saveCatalog(
         code: String,
         name: String,

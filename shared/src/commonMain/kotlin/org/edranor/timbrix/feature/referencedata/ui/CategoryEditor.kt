@@ -23,6 +23,26 @@ import org.edranor.timbrix.ui.components.CrudListEditor
 import org.jetbrains.compose.resources.stringResource
 import timbrix_kmp.shared.generated.resources.*
 
+/**
+ * A Composable that provides a UI for managing categories.
+ *
+ * It uses a [CrudListEditor] to display a list of categories and handles
+ * adding, editing, and deleting them through various callback functions.
+ *
+ * @param categories The list of categories to display.
+ * @param catalogs The list of available catalogs, used for the default catalog selection.
+ * @param editingCategory The category currently being edited, or null if none.
+ * @param deletingCategory The category currently staged for deletion, or null if none.
+ * @param isAdding Whether the user is currently adding a new category.
+ * @param appError An optional error message to display in a dialog.
+ * @param onSetAdding Callback to toggle the adding state.
+ * @param onSetEditing Callback to set or clear the category being edited.
+ * @param onAttemptDelete Callback when the user initiates a deletion of a category.
+ * @param onConfirmDelete Callback when the user confirms the deletion.
+ * @param onCancelDelete Callback to cancel an ongoing deletion.
+ * @param onSave Callback to save a category with its name, UI schema, validation schema, and default catalog ID.
+ * @param onClearError Callback to dismiss the error dialog.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CategoryEditor(

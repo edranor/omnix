@@ -34,6 +34,25 @@ import org.edranor.timbrix.ui.components.TooltipIconButton
 import org.jetbrains.compose.resources.stringResource
 import timbrix_kmp.shared.generated.resources.*
 
+/**
+ * A Composable that provides a UI for managing denominations.
+ *
+ * It uses a [CrudListEditor] to display a list of denominations and allows the user
+ * to edit denomination details (like display name and symbol) and create mapping rules
+ * to convert between denominations.
+ *
+ * @param denominations The list of denominations to display.
+ * @param countries The list of countries, used to resolve country names for the denominations.
+ * @param categories The list of categories, used when creating a mapping rule.
+ * @param editingSymbolDenomination The denomination whose symbol/details are being edited, or null.
+ * @param editingDenomination The denomination being mapped to another denomination, or null.
+ * @param appError An optional error message to display in a dialog.
+ * @param onSetEditingSymbol Callback to set or clear the denomination being edited for symbol details.
+ * @param onSetEditingDenomination Callback to set or clear the denomination being edited for mapping rules.
+ * @param onUpdateDetails Callback to save changes to a denomination's symbol and display details.
+ * @param onCreateMappingRule Callback to create a rule mapping one denomination to another with a multiplier.
+ * @param onClearError Callback to dismiss the error dialog.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun DenominationEditor(

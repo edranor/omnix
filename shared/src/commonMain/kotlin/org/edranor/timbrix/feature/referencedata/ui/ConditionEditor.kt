@@ -21,6 +21,25 @@ import org.edranor.timbrix.ui.components.CrudListEditor
 import org.jetbrains.compose.resources.stringResource
 import timbrix_kmp.shared.generated.resources.*
 
+/**
+ * A Composable that provides a UI for managing item conditions.
+ *
+ * It uses a [CrudListEditor] to display a list of conditions and handles
+ * adding, editing, and deleting them through various callback functions.
+ *
+ * @param conditions The list of conditions to display.
+ * @param editingCondition The condition currently being edited, or null if none.
+ * @param deletingCondition The condition currently staged for deletion, or null if none.
+ * @param isAdding Whether the user is currently adding a new condition.
+ * @param appError An optional error message to display in a dialog.
+ * @param onSetAdding Callback to toggle the adding state.
+ * @param onSetEditing Callback to set or clear the condition being edited.
+ * @param onAttemptDelete Callback when the user initiates a deletion of a condition.
+ * @param onConfirmDelete Callback when the user confirms the deletion.
+ * @param onCancelDelete Callback to cancel an ongoing deletion.
+ * @param onSave Callback to save a condition with its code and description.
+ * @param onClearError Callback to dismiss the error dialog.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun ConditionEditor(

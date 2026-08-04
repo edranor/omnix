@@ -28,6 +28,29 @@ import org.edranor.timbrix.ui.components.CrudListEditor
 import org.jetbrains.compose.resources.stringResource
 import timbrix_kmp.shared.generated.resources.*
 
+/**
+ * A Composable that provides a UI for managing countries.
+ *
+ * It uses a [CrudListEditor] to display a list of countries and provides
+ * functionality to add, edit, and delete countries, as well as managing
+ * default catalogs per category for a country.
+ *
+ * @param countries The list of countries to display.
+ * @param catalogs The list of available catalogs to select as defaults.
+ * @param categories The list of available categories for assigning default catalogs.
+ * @param editingCountry The country currently being edited, or null if none.
+ * @param deletingCountry The country currently staged for deletion, or null if none.
+ * @param isAdding Whether the user is currently adding a new country.
+ * @param appError An optional error message to display in a dialog.
+ * @param countryDefaultCatalogs A map of category IDs to their default catalog IDs for the country being edited.
+ * @param onSetAdding Callback to toggle the adding state.
+ * @param onSetEditing Callback to set or clear the country being edited.
+ * @param onAttemptDelete Callback when the user initiates a deletion of a country.
+ * @param onConfirmDelete Callback when the user confirms the deletion.
+ * @param onCancelDelete Callback to cancel an ongoing deletion.
+ * @param onSave Callback to save a country with its name, code, short name, and default catalogs mapping.
+ * @param onClearError Callback to dismiss the error dialog.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CountryEditor(
