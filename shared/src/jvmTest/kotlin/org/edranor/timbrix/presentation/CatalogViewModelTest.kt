@@ -68,6 +68,7 @@ class CatalogViewModelTest {
                     denominationId = "d1",
                     denominationName = "Pound",
                     denominationSymbol = "£",
+                    denominationDisplayName = null,
                     colnectId = "c1",
                     majorVariantRootColnectId = null,
                     minorVariantRootColnectId = null,

@@ -46,16 +46,17 @@ class DenominationsViewModel(
         _editingSymbolDenomination.value = denomination
     }
 
-    fun updateSymbol(
+    fun updateDetails(
         denominationId: String,
         symbol: String?,
+        displayName: String?,
     ) {
         viewModelScope.launch {
             try {
-                countriesRepository.updateDenominationSymbol(denominationId, symbol)
+                countriesRepository.updateDenominationDetails(denominationId, symbol, displayName)
                 _editingSymbolDenomination.value = null
             } catch (e: Exception) {
-                _appError.value = "Failed to update symbol: ${e.message}"
+                _appError.value = "Failed to update details: ${e.message}"
             }
         }
     }

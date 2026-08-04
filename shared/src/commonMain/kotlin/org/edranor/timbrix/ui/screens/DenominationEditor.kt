@@ -84,15 +84,16 @@ fun DenominationEditor(viewModel: DenominationsViewModel) {
                             modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.spacingLarge),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(denomination.name, modifier = Modifier.weight(2f))
+                            Text(denomination.displayName ?: denomination.name, modifier = Modifier.weight(2f))
                             Text(denomination.symbol ?: "-", modifier = Modifier.weight(1f))
                             val country = countries.find { it.id == denomination.countryId }
-                            Text(country?.name ?: "Unknown", modifier = Modifier.weight(2f))
+                            val countryDisplay = country?.shortName?.takeIf { it.isNotBlank() } ?: country?.name ?: "Unknown"
+                            Text(countryDisplay, modifier = Modifier.weight(2f))
                             Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
                                 TooltipIconButton(
-                                    text = "Edit Symbol",
+                                    text = "Edit Details",
                                     onClick = { viewModel.setEditingSymbolDenomination(denomination) },
-                                ) { Icon(Icons.Outlined.Edit, contentDescription = "Edit Symbol") }
+                                ) { Icon(Icons.Outlined.Edit, contentDescription = "Edit Details") }
                                 TooltipIconButton(
                                     text = "Create Rule",
                                     onClick = { viewModel.setEditingDenomination(denomination) },
@@ -110,21 +111,35 @@ fun DenominationEditor(viewModel: DenominationsViewModel) {
 
     if (editingSymbolDenomination != null) {
         var symbol by remember { mutableStateOf(editingSymbolDenomination?.symbol ?: "") }
+        var displayName by remember { mutableStateOf(editingSymbolDenomination?.displayName ?: "") }
         AlertDialog(
             onDismissRequest = { viewModel.setEditingSymbolDenomination(null) },
-            title = { Text("Edit Symbol for '${editingSymbolDenomination?.name}'") },
+            title = { Text("Edit Details for '${editingSymbolDenomination?.name}'") },
             text = {
-                OutlinedTextField(
-                    value = symbol,
-                    onValueChange = { symbol = it },
-                    label = { Text("Symbol (e.g. £, $, d)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
-                )
+                Column {
+                    OutlinedTextField(
+                        value = displayName,
+                        onValueChange = { displayName = it },
+                        label = { Text("Display Name (e.g. Farthing)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                    )
+                    OutlinedTextField(
+                        value = symbol,
+                        onValueChange = { symbol = it },
+                        label = { Text("Symbol (e.g. £, $, d)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                    )
+                }
             },
             confirmButton = {
                 Button(onClick = {
-                    viewModel.updateSymbol(editingSymbolDenomination!!.id, symbol.takeIf { it.isNotBlank() })
+                    viewModel.updateDetails(
+                        editingSymbolDenomination!!.id,
+                        symbol.takeIf { it.isNotBlank() },
+                        displayName.takeIf { it.isNotBlank() },
+                    )
                 }) { Text("Save") }
             },
             dismissButton = {

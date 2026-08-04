@@ -23,6 +23,7 @@ data class CatalogItemModel(
     val denominationId: String?,
     val denominationName: String?,
     val denominationSymbol: String?,
+    val denominationDisplayName: String?,
     val colnectId: String?,
     val majorVariantRootColnectId: String?,
     val minorVariantRootColnectId: String?,
@@ -41,10 +42,13 @@ data class CatalogItemModel(
     val color: String?
         get() = details["Colors"]?.toString()?.replace("\"", "")
 
+    val displayDenominationName: String?
+        get() = denominationDisplayName ?: denominationName
+
     val displayFaceValue: String
         get() {
             val fv = faceValue ?: ""
-            val sym = denominationSymbol ?: denominationName ?: ""
+            val sym = denominationSymbol ?: denominationDisplayName ?: denominationName ?: ""
             return if (fv.isNotBlank() && sym.isNotBlank()) {
                 "$fv $sym".trim()
             } else if (fv.isNotBlank()) {
@@ -76,6 +80,7 @@ fun org.edranor.timbrix.shared.db.Catalog_item.toDomainModel(): CatalogItemModel
         denominationId = denomination_id,
         denominationName = null,
         denominationSymbol = null,
+        denominationDisplayName = null,
         colnectId = colnect_id,
         majorVariantRootColnectId = major_variant_root_colnect_id,
         minorVariantRootColnectId = minor_variant_root_colnect_id,
@@ -101,6 +106,7 @@ fun org.edranor.timbrix.shared.db.GetCatalogItemsPaged.toDomainModel(): CatalogI
         denominationId = denomination_id,
         denominationName = denomination_name,
         denominationSymbol = denomination_symbol,
+        denominationDisplayName = denomination_display_name,
         colnectId = colnect_id,
         majorVariantRootColnectId = major_variant_root_colnect_id,
         minorVariantRootColnectId = minor_variant_root_colnect_id,
@@ -125,6 +131,7 @@ fun org.edranor.timbrix.shared.db.SearchCatalogItemsPaged.toDomainModel(): Catal
         denominationId = denomination_id,
         denominationName = denomination_name,
         denominationSymbol = denomination_symbol,
+        denominationDisplayName = denomination_display_name,
         colnectId = colnect_id,
         majorVariantRootColnectId = major_variant_root_colnect_id,
         minorVariantRootColnectId = minor_variant_root_colnect_id,

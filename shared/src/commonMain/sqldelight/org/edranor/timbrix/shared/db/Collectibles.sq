@@ -36,7 +36,8 @@ CREATE TABLE country_denomination (
     id TEXT PRIMARY KEY,
     country_id TEXT NOT NULL REFERENCES country(id),
     name TEXT NOT NULL,
-    symbol TEXT
+    symbol TEXT,
+    display_name TEXT
 );
 
 CREATE TABLE denomination_import_rule (
@@ -230,8 +231,8 @@ SELECT * FROM country_denomination WHERE country_id = ?;
 getAllDenominations:
 SELECT * FROM country_denomination ORDER BY name ASC;
 
-updateCountryDenominationSymbol:
-UPDATE country_denomination SET symbol = ? WHERE id = ?;
+updateCountryDenominationDetails:
+UPDATE country_denomination SET symbol = ?, display_name = ? WHERE id = ?;
 
 getDenominationByNameAndCountry:
 SELECT * FROM country_denomination WHERE name = ? AND country_id = ? LIMIT 1;
@@ -283,7 +284,7 @@ SELECT *
 FROM catalog_item;
 
 getCatalogItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name
 FROM catalog_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
@@ -300,7 +301,7 @@ SELECT COUNT(*) FROM catalog_item
 WHERE (:categoryId IS NULL OR category_id = :categoryId);
 
 searchCatalogItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name
 FROM catalog_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id

@@ -95,7 +95,7 @@ fun CatalogTableRow(
                         is CatalogColumn.FaceValue -> Text(item.displayFaceValue, style = textStyle, color = color, maxLines = 1)
                         is CatalogColumn.Denomination ->
                             Text(
-                                item.denominationName ?: "N/A",
+                                item.displayDenominationName ?: "N/A",
                                 style = textStyle,
                                 color = color,
                                 maxLines = 1,
