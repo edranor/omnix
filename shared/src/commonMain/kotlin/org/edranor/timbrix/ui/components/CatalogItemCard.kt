@@ -65,20 +65,20 @@ fun CatalogItemCard(
             if (item.displayCountry != null) {
                 Text(
                     text = "Country: ${item.displayCountry}",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
             if (item.colnectId != null) {
                 Text(
                     text = "Colnect: ${item.colnectId}",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.secondary,
                 )
             }
             if (item.catalogCode != null) {
                 Text(
                     text = "Catalog: ${item.catalogCode}",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -90,7 +90,7 @@ fun CatalogItemCard(
 
             if (item.faceValue != null) {
                 Text(
-                    text = "FV: ${item.faceValue}",
+                    text = "Face Value: ${item.faceValue}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
