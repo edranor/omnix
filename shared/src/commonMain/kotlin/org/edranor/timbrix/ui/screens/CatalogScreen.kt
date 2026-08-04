@@ -18,6 +18,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -51,6 +54,9 @@ fun CatalogScreen(
     val currentPage by viewModel.currentPage.collectAsState()
     val items by viewModel.items.collectAsState(initial = emptyList())
     val totalItems by viewModel.totalItems.collectAsState(initial = 0L)
+    val visibleColumns by viewModel.visibleColumns.collectAsState()
+
+    var showColumnDialog by remember { mutableStateOf(false) }
 
     val pageSize = viewModel.pageSize
     val totalPages = if (totalItems == 0L) 1 else ((totalItems + pageSize - 1) / pageSize).toInt()
@@ -65,6 +71,11 @@ fun CatalogScreen(
                     }
                 },
                 actions = {
+                    if (isTableView) {
+                        TextButton(onClick = { showColumnDialog = true }) {
+                            Text("Columns", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
                     TextButton(onClick = { viewModel.setTableView(!isTableView) }) {
                         Text(
                             if (isTableView) "Switch to Cards" else "Switch to Table",
@@ -80,6 +91,15 @@ fun CatalogScreen(
             )
         },
     ) { padding ->
+        if (showColumnDialog) {
+            org.edranor.timbrix.ui.components.ColumnSelectionDialog(
+                visibleColumns = visibleColumns,
+                availableColumns = org.edranor.timbrix.presentation.CatalogColumn.availableStaticColumns,
+                onColumnToggle = viewModel::toggleColumn,
+                onDismiss = { showColumnDialog = false },
+            )
+        }
+
         Column(
             modifier =
                 Modifier
@@ -115,6 +135,7 @@ fun CatalogScreen(
                         items = items,
                         currentPage = currentPage,
                         totalPages = totalPages,
+                        visibleColumns = visibleColumns,
                         onNextPage = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) },
                         onPrevPage = { if (currentPage > 0) viewModel.setPage(currentPage - 1) },
                         onFetchMajorVariants = viewModel::getMajorVariants,

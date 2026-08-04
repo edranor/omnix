@@ -21,6 +21,7 @@ fun CatalogTableView(
     items: List<CatalogItemModel>,
     currentPage: Int,
     totalPages: Int,
+    visibleColumns: List<org.edranor.timbrix.presentation.CatalogColumn>,
     onNextPage: () -> Unit,
     onPrevPage: () -> Unit,
     onFetchMajorVariants: (String) -> Flow<List<CatalogItemModel>>,
@@ -43,13 +44,10 @@ fun CatalogTableView(
                 }
 
             CatalogTableRow(
-                country = "Country",
-                catalog = catalogHeader,
-                year = "Issued",
-                title = "Title",
-                value = "FV",
-                colnectNo = "Colnect",
                 isHeader = true,
+                isMixedCatalog = isMixed,
+                catalogHeaderOverride = catalogHeader,
+                visibleColumns = visibleColumns,
             )
             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
             LazyColumn(modifier = Modifier.weight(1f)) {
@@ -64,21 +62,11 @@ fun CatalogTableView(
                     }
                 }
                 items(items) { item ->
-                    val displayCat =
-                        if (isMixed && item.defaultCatalogName != null) {
-                            "${item.defaultCatalogName} ${item.catalogCode ?: "-"}"
-                        } else {
-                            item.catalogCode ?: "-"
-                        }
                     CatalogTableRow(
-                        country = item.displayCountry ?: "-",
-                        catalog = displayCat,
-                        year = item.issueDate ?: item.issueYear?.toString() ?: "Unknown",
-                        title = item.title,
-                        value = item.faceValue ?: "N/A",
-                        colnectNo = item.colnectId ?: "-",
                         isHeader = false,
+                        isMixedCatalog = isMixed,
                         item = item,
+                        visibleColumns = visibleColumns,
                         onFetchMajorVariants = onFetchMajorVariants,
                         onFetchMinorVariants = onFetchMinorVariants,
                         onFetchOverprintVariants = onFetchOverprintVariants,

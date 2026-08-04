@@ -9,48 +9,33 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import org.edranor.timbrix.presentation.CatalogColumn
 import org.edranor.timbrix.shared.domain.CatalogItemModel
 import org.edranor.timbrix.theme.Dimens
 
 /**
  * A composable that represents a single row in the catalog table view.
  *
- * It displays various attributes of a catalog item in a columnar layout.
- * It can also be configured to act as the table header.
+ * It displays various attributes of a catalog item dynamically based on `visibleColumns`.
  *
- * @param country The country name.
- * @param catalog The catalog code.
- * @param year The issue year.
- * @param title The item title.
- * @param value The face value.
- * @param colnectNo The Colnect identifier.
  * @param isHeader Indicates whether this row should be styled as a header.
- * @param item The optional [CatalogItemModel] representing the row data (used for badges).
- * @param repository The optional repository for fetching variant information.
+ * @param item The optional [CatalogItemModel] representing the row data.
+ * @param visibleColumns The list of columns to render in this row.
+ * @param isMixedCatalog True if the catalog header should display a generic mixed label.
+ * @param catalogHeaderOverride Optional override string for the catalog column header.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogTableRow(
-    country: String,
-    catalog: String,
-    year: String,
-    title: String,
-    value: String,
-    colnectNo: String,
     isHeader: Boolean = false,
     item: CatalogItemModel? = null,
+    visibleColumns: List<CatalogColumn>,
+    isMixedCatalog: Boolean = false,
+    catalogHeaderOverride: String? = null,
     onFetchMajorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
     onFetchMinorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
     onFetchOverprintVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
 ) {
-    val weightCountry = 1.5f
-    val weightCatalog = 1.5f
-    val weightYear = 1.2f
-    val weightTitle = 1.5f
-    val weightVariant = 1.0f
-    val weightValue = 0.8f
-    val weightColnect = 1f
-
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
 
@@ -58,23 +43,53 @@ fun CatalogTableRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(country, modifier = Modifier.weight(weightCountry), style = textStyle, color = color, maxLines = 1)
-        Text(catalog, modifier = Modifier.weight(weightCatalog), style = textStyle, color = color, maxLines = 1)
-        Text(year, modifier = Modifier.weight(weightYear), style = textStyle, color = color, maxLines = 1)
-        Text(title, modifier = Modifier.weight(weightTitle), style = textStyle, color = color, maxLines = 1)
-        Box(modifier = Modifier.weight(weightVariant)) {
-            if (isHeader) {
-                Text("Variant", style = textStyle, color = color, maxLines = 1)
-            } else if (item != null) {
-                VariantBadges(
-                    item = item,
-                    onFetchMajorVariants = onFetchMajorVariants,
-                    onFetchMinorVariants = onFetchMinorVariants,
-                    onFetchOverprintVariants = onFetchOverprintVariants,
-                )
+        for (column in visibleColumns) {
+            Box(modifier = Modifier.weight(column.weight), contentAlignment = Alignment.CenterStart) {
+                if (isHeader) {
+                    val headerText =
+                        if (column == CatalogColumn.CatalogCode && catalogHeaderOverride != null) {
+                            catalogHeaderOverride
+                        } else {
+                            column.title
+                        }
+
+                    Text(headerText, style = textStyle, color = color, maxLines = 1)
+                } else if (item != null) {
+                    when (column) {
+                        is CatalogColumn.Country -> Text(item.displayCountry ?: "-", style = textStyle, color = color, maxLines = 1)
+                        is CatalogColumn.CatalogCode -> {
+                            val displayCat =
+                                if (isMixedCatalog && item.defaultCatalogName != null) {
+                                    "${item.defaultCatalogName} ${item.catalogCode ?: "-"}"
+                                } else {
+                                    item.catalogCode ?: "-"
+                                }
+                            Text(displayCat, style = textStyle, color = color, maxLines = 1)
+                        }
+                        is CatalogColumn.Year ->
+                            Text(
+                                item.issueDate ?: item.issueYear?.toString() ?: "Unknown",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                            )
+                        is CatalogColumn.Title -> Text(item.title, style = textStyle, color = color, maxLines = 1)
+                        is CatalogColumn.FaceValue -> Text(item.faceValue ?: "N/A", style = textStyle, color = color, maxLines = 1)
+                        is CatalogColumn.ColnectNo -> Text(item.colnectId ?: "-", style = textStyle, color = color, maxLines = 1)
+                        is CatalogColumn.Variant -> {
+                            VariantBadges(
+                                item = item,
+                                onFetchMajorVariants = onFetchMajorVariants,
+                                onFetchMinorVariants = onFetchMinorVariants,
+                                onFetchOverprintVariants = onFetchOverprintVariants,
+                            )
+                        }
+                        is CatalogColumn.DynamicDetail -> {
+                            Text("-", style = textStyle, color = color, maxLines = 1)
+                        }
+                    }
+                }
             }
         }
-        Text(value, modifier = Modifier.weight(weightValue), style = textStyle, color = color, maxLines = 1)
-        Text(colnectNo, modifier = Modifier.weight(weightColnect), style = textStyle, color = color, maxLines = 1)
     }
 }

@@ -29,6 +29,9 @@ class CatalogViewModel(private val repository: CatalogItemsRepository?) : ViewMo
     private val _currentPage = MutableStateFlow(0)
     val currentPage: StateFlow<Int> = _currentPage.asStateFlow()
 
+    private val _visibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
+    val visibleColumns: StateFlow<List<CatalogColumn>> = _visibleColumns.asStateFlow()
+
     val pageSize = 100L
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -102,4 +105,24 @@ class CatalogViewModel(private val repository: CatalogItemsRepository?) : ViewMo
      * @param colnectId The colnect ID of the root item.
      */
     fun getOverprintVariants(colnectId: String) = repository?.getOverprintVariants(colnectId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+
+    /**
+     * Toggles the visibility of a specific column.
+     * Order of columns is maintained relative to the availableStaticColumns list.
+     *
+     * @param column The column to toggle.
+     */
+    fun toggleColumn(column: CatalogColumn) {
+        val current = _visibleColumns.value
+        val updated =
+            if (current.contains(column)) {
+                current - column
+            } else {
+                current + column
+            }
+        // Keep them ordered correctly based on the static list order, and append dynamic ones.
+        _visibleColumns.value = CatalogColumn.availableStaticColumns.filter {
+            it in updated
+        } + updated.filterIsInstance<CatalogColumn.DynamicDetail>()
+    }
 }
