@@ -27,10 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.edranor.timbrix.presentation.CatalogViewModel
-import org.edranor.timbrix.shared.db.TimbrixDatabase
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CatalogCardView
 import org.edranor.timbrix.ui.components.CatalogTableView
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The main screen for displaying the catalog of collectibles.
@@ -43,18 +43,11 @@ import org.edranor.timbrix.ui.components.CatalogTableView
  * @param viewModel The ViewModel providing state for this screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
 fun CatalogScreen(
-    database: TimbrixDatabase?,
     onOpenDrawer: () -> Unit,
-    viewModel: CatalogViewModel =
-        viewModel {
-            CatalogViewModel(
-                repository = database?.let { org.edranor.timbrix.shared.domain.CatalogItemsRepository(it) },
-                database = database,
-            )
-        },
+    viewModel: CatalogViewModel = koinViewModel(),
 ) {
     val isTableView by viewModel.isTableView.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()

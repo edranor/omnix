@@ -13,6 +13,7 @@ import org.edranor.timbrix.shared.db.TimbrixDatabase
 import org.edranor.timbrix.shared.domain.CatalogItemModel
 import org.edranor.timbrix.shared.domain.CatalogItemsRepository
 import org.edranor.timbrix.shared.domain.CategoriesRepository
+import org.edranor.timbrix.shared.domain.SettingsRepository
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -25,6 +26,7 @@ class CatalogViewModelTest {
     private lateinit var database: TimbrixDatabase
     private lateinit var repository: CatalogItemsRepository
     private lateinit var categoriesRepository: CategoriesRepository
+    private lateinit var settingsRepository: SettingsRepository
 
     @Before
     fun setup() {
@@ -37,6 +39,7 @@ class CatalogViewModelTest {
 
         repository = CatalogItemsRepository(database, testDispatcher)
         categoriesRepository = CategoriesRepository(database, testDispatcher)
+        settingsRepository = SettingsRepository(database)
     }
 
     @After
@@ -77,7 +80,7 @@ class CatalogViewModelTest {
             )
 
             // Init ViewModel. The init block launches a coroutine to fetch distinct keys.
-            val viewModel = CatalogViewModel(repository, database)
+            val viewModel = CatalogViewModel(repository, categoriesRepository, settingsRepository)
 
             val allCols = viewModel.allColumns.value
 
@@ -91,7 +94,7 @@ class CatalogViewModelTest {
     @Test
     fun testToggleColumn() =
         runTest {
-            val viewModel = CatalogViewModel(repository, database)
+            val viewModel = CatalogViewModel(repository, categoriesRepository, settingsRepository)
 
             // Grab a column that is NOT visible by default, e.g., the issue date or year
             // We know defaultColumns. For simplicity, let's grab one that isn't in defaultColumns,

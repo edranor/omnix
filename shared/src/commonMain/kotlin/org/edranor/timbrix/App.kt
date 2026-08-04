@@ -20,12 +20,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
+import org.edranor.timbrix.di.appModule
 import org.edranor.timbrix.shared.db.TimbrixDatabase
+import org.edranor.timbrix.shared.domain.CatalogItemsRepository
+import org.edranor.timbrix.shared.domain.CatalogsRepository
+import org.edranor.timbrix.shared.domain.CategoriesRepository
+import org.edranor.timbrix.shared.domain.ConditionsRepository
+import org.edranor.timbrix.shared.domain.CountriesRepository
+import org.edranor.timbrix.shared.domain.SettingsRepository
 import org.edranor.timbrix.theme.DarkColors
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.theme.LightColors
 import org.edranor.timbrix.ui.screens.CatalogScreen
 import org.edranor.timbrix.ui.screens.ReferenceDataScreen
+import org.koin.compose.KoinApplication
+import org.koin.dsl.module
 
 /**
  * Represents the main navigation destinations within the application.
@@ -63,50 +72,67 @@ fun App(
         }
 
     MaterialTheme(colorScheme = colors) {
-        val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-        val scope = rememberCoroutineScope()
-        var currentDestination by remember { mutableStateOf(AppDestination.CATALOG) }
+        KoinApplication(application = {
+            modules(
+                module {
+                    if (database != null) {
+                        single<TimbrixDatabase> { database }
+                        factory { CatalogItemsRepository(get()) }
+                        factory { CategoriesRepository(get()) }
+                        factory { CatalogsRepository(get()) }
+                        factory { CountriesRepository(get()) }
+                        factory { SettingsRepository(get()) }
+                        factory { ConditionsRepository(get()) }
+                    }
+                },
+                appModule,
+            )
+        }) {
+            val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+            val scope = rememberCoroutineScope()
+            var currentDestination by remember { mutableStateOf(AppDestination.CATALOG) }
 
-        ModalNavigationDrawer(
-            drawerState = drawerState,
-            drawerContent = {
-                ModalDrawerSheet(modifier = Modifier.width(Dimens.menuWidth)) {
-                    Text("Timbrix Menu", modifier = Modifier.padding(Dimens.paddingMedium), style = MaterialTheme.typography.titleLarge)
-                    HorizontalDivider()
-                    NavigationDrawerItem(
-                        label = { Text("Stamp Catalog") },
-                        selected = currentDestination == AppDestination.CATALOG,
-                        onClick = {
-                            currentDestination = AppDestination.CATALOG
-                            scope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.padding(Dimens.paddingSmall),
-                    )
-                    NavigationDrawerItem(
-                        label = { Text("Reference Data") },
-                        selected = currentDestination == AppDestination.REFERENCE_DATA,
-                        onClick = {
-                            currentDestination = AppDestination.REFERENCE_DATA
-                            scope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.padding(Dimens.paddingSmall),
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-                    NavigationDrawerItem(
-                        label = { Text("Import Data...") },
-                        selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            onImportRequested()
-                        },
-                        modifier = Modifier.padding(Dimens.paddingSmall),
-                    )
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                drawerContent = {
+                    ModalDrawerSheet(modifier = Modifier.width(Dimens.menuWidth)) {
+                        Text("Timbrix Menu", modifier = Modifier.padding(Dimens.paddingMedium), style = MaterialTheme.typography.titleLarge)
+                        HorizontalDivider()
+                        NavigationDrawerItem(
+                            label = { Text("Stamp Catalog") },
+                            selected = currentDestination == AppDestination.CATALOG,
+                            onClick = {
+                                currentDestination = AppDestination.CATALOG
+                                scope.launch { drawerState.close() }
+                            },
+                            modifier = Modifier.padding(Dimens.paddingSmall),
+                        )
+                        NavigationDrawerItem(
+                            label = { Text("Reference Data") },
+                            selected = currentDestination == AppDestination.REFERENCE_DATA,
+                            onClick = {
+                                currentDestination = AppDestination.REFERENCE_DATA
+                                scope.launch { drawerState.close() }
+                            },
+                            modifier = Modifier.padding(Dimens.paddingSmall),
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                        NavigationDrawerItem(
+                            label = { Text("Import Data...") },
+                            selected = false,
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                onImportRequested()
+                            },
+                            modifier = Modifier.padding(Dimens.paddingSmall),
+                        )
+                    }
+                },
+            ) {
+                when (currentDestination) {
+                    AppDestination.CATALOG -> CatalogScreen(onOpenDrawer = { scope.launch { drawerState.open() } })
+                    AppDestination.REFERENCE_DATA -> ReferenceDataScreen(onBack = { currentDestination = AppDestination.CATALOG })
                 }
-            },
-        ) {
-            when (currentDestination) {
-                AppDestination.CATALOG -> CatalogScreen(database, onOpenDrawer = { scope.launch { drawerState.open() } })
-                AppDestination.REFERENCE_DATA -> ReferenceDataScreen(database, onBack = { currentDestination = AppDestination.CATALOG })
             }
         }
     }

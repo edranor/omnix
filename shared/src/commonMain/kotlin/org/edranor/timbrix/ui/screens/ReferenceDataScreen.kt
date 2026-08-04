@@ -23,17 +23,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.viewmodel.compose.viewModel
 import org.edranor.timbrix.presentation.CatalogsViewModel
 import org.edranor.timbrix.presentation.CategoriesViewModel
 import org.edranor.timbrix.presentation.ConditionsViewModel
 import org.edranor.timbrix.presentation.CountriesViewModel
-import org.edranor.timbrix.shared.db.TimbrixDatabase
-import org.edranor.timbrix.shared.domain.CatalogsRepository
-import org.edranor.timbrix.shared.domain.CategoriesRepository
-import org.edranor.timbrix.shared.domain.ConditionsRepository
-import org.edranor.timbrix.shared.domain.CountriesRepository
 import org.edranor.timbrix.theme.Dimens
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The screen for managing application reference data.
@@ -47,12 +42,9 @@ import org.edranor.timbrix.theme.Dimens
  * @param viewModel The ViewModel providing state for this screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
-fun ReferenceDataScreen(
-    database: TimbrixDatabase?,
-    onBack: () -> Unit,
-) {
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+fun ReferenceDataScreen(onBack: () -> Unit) {
     var selectedTable by remember { mutableStateOf("Catalogs") }
     val tables = listOf("Catalogs", "Countries", "Categories", "Conditions")
 
@@ -102,27 +94,19 @@ fun ReferenceDataScreen(
             Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(Dimens.paddingMedium)) {
                 when (selectedTable) {
                     "Catalogs" -> {
-                        val catalogsViewModel: CatalogsViewModel = viewModel { CatalogsViewModel(database?.let { CatalogsRepository(it) }) }
+                        val catalogsViewModel: CatalogsViewModel = koinViewModel()
                         CatalogEditor(catalogsViewModel)
                     }
                     "Countries" -> {
-                        val countriesViewModel: CountriesViewModel =
-                            viewModel {
-                                CountriesViewModel(
-                                    database?.let { CountriesRepository(it) },
-                                    database?.let { CatalogsRepository(it) },
-                                )
-                            }
+                        val countriesViewModel: CountriesViewModel = koinViewModel()
                         CountryEditor(countriesViewModel)
                     }
                     "Categories" -> {
-                        val categoriesViewModel: CategoriesViewModel =
-                            viewModel { CategoriesViewModel(database?.let { CategoriesRepository(it) }) }
+                        val categoriesViewModel: CategoriesViewModel = koinViewModel()
                         CategoryEditor(categoriesViewModel)
                     }
                     "Conditions" -> {
-                        val conditionsViewModel: ConditionsViewModel =
-                            viewModel { ConditionsViewModel(database?.let { ConditionsRepository(it) }) }
+                        val conditionsViewModel: ConditionsViewModel = koinViewModel()
                         ConditionEditor(conditionsViewModel)
                     }
                     else -> Text("Editor for $selectedTable coming soon...", style = MaterialTheme.typography.bodyLarge)
