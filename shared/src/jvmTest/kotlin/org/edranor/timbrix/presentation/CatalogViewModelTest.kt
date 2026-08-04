@@ -118,4 +118,18 @@ class CatalogViewModelTest {
 
             assertTrue(viewModel.tableVisibleColumns.value.contains(columnToToggleOff))
         }
+
+    @Test
+    fun testInvalidSettingsParsing_doesNotCrash() =
+        runTest {
+            database.collectiblesQueries.upsertSetting("column_alignments", "issueYear:INVALID_ENUM")
+            database.collectiblesQueries.upsertSetting("column_weights", "issueYear:NOT_A_NUMBER")
+
+            // Init ViewModel should swallow the errors using toFloatOrNull/runCatching and not crash
+            val viewModel = CatalogViewModel(repository, categoriesRepository, settingsRepository)
+
+            // Value should gracefully fallback to empty map
+            assertTrue(viewModel.columnAlignments.value.isEmpty())
+            assertTrue(viewModel.columnWeights.value.isEmpty())
+        }
 }
