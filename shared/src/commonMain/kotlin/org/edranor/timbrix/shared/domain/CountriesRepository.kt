@@ -25,8 +25,11 @@ class CountriesRepository(
         return newId
     }
 
-    fun getAllCountries(): Flow<List<CountryModel>> {
-        return queries.getAllCountries()
+    fun getAllCountries(
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<CountryModel>> {
+        return queries.getAllCountries(limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
@@ -97,8 +100,11 @@ class CountriesRepository(
         return queries.getDenominationImportRule(categoryId, countryId, importMatchString).executeAsOneOrNull()
     }
 
-    fun getAllDenominations(): Flow<List<DenominationModel>> {
-        return queries.getAllDenominations()
+    fun getAllDenominations(
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<DenominationModel>> {
+        return queries.getAllDenominations(limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }

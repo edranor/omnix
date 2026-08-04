@@ -167,7 +167,8 @@ INSERT OR IGNORE INTO category_schema (id, name, ui_schema, validation_schema, d
 VALUES (?, ?, ?, ?, ?);
 
 getAllCategories:
-SELECT * FROM category_schema ORDER BY name ASC;
+SELECT * FROM category_schema ORDER BY name ASC
+LIMIT :limit OFFSET :offset;
 
 updateCategory:
 UPDATE category_schema SET name = ?, ui_schema = ?, validation_schema = ?, default_catalog_id = ? WHERE id = ?;
@@ -181,7 +182,8 @@ SELECT COUNT(*) FROM catalog_item WHERE category_id = ?;
 -- condition_grade
 
 getAllConditions:
-SELECT * FROM condition_grade ORDER BY id ASC;
+SELECT * FROM condition_grade ORDER BY id ASC
+LIMIT :limit OFFSET :offset;
 
 insertCondition:
 INSERT INTO condition_grade (code, description)
@@ -200,7 +202,8 @@ getCountryByName:
 SELECT * FROM country WHERE name = ?;
 
 getAllCountries:
-SELECT * FROM country ORDER BY name ASC;
+SELECT * FROM country ORDER BY name ASC
+LIMIT :limit OFFSET :offset;
 
 updateCountry:
 UPDATE country SET name = ?, code = ?, short_name = ? WHERE id = ?;
@@ -233,7 +236,8 @@ getCountryDenominations:
 SELECT * FROM country_denomination WHERE country_id = ?;
 
 getAllDenominations:
-SELECT * FROM country_denomination ORDER BY name ASC;
+SELECT * FROM country_denomination ORDER BY name ASC
+LIMIT :limit OFFSET :offset;
 
 updateCountryDenominationDetails:
 UPDATE country_denomination SET symbol = ?, display_name = ?, is_symbol_prefix = ? WHERE id = ?;
@@ -270,7 +274,8 @@ getCatalogByCode:
 SELECT * FROM catalog WHERE code = ?;
 
 getAllCatalogs:
-SELECT * FROM catalog ORDER BY name ASC;
+SELECT * FROM catalog ORDER BY name ASC
+LIMIT :limit OFFSET :offset;
 
 updateCatalog:
 UPDATE catalog SET code = ?, name = ? WHERE id = ?;
@@ -285,7 +290,8 @@ VALUES (?, ?, ?);
 
 getAllCatalogItems:
 SELECT *
-FROM catalog_item;
+FROM catalog_item
+LIMIT :limit OFFSET :offset;
 
 getCatalogItemsPaged:
 SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix
@@ -342,21 +348,24 @@ SELECT *
 FROM catalog_item
 WHERE minor_variant_root_colnect_id = :rootColnectId
    OR colnect_id = :rootColnectId
-ORDER BY issue_date ASC, title ASC;
+ORDER BY issue_date ASC, title ASC
+LIMIT :limit OFFSET :offset;
 
 getMajorVariants:
 SELECT *
 FROM catalog_item
 WHERE major_variant_root_colnect_id = :rootColnectId
    OR colnect_id = :rootColnectId
-ORDER BY issue_date ASC, title ASC;
+ORDER BY issue_date ASC, title ASC
+LIMIT :limit OFFSET :offset;
 
 getOverprintVariants:
 SELECT *
 FROM catalog_item
 WHERE overprint_root_colnect_id = :rootColnectId
    OR colnect_id = :rootColnectId
-ORDER BY issue_date ASC, title ASC;
+ORDER BY issue_date ASC, title ASC
+LIMIT :limit OFFSET :offset;
 
 -- ==============================================================================
 -- 4. SETTINGS LAYER

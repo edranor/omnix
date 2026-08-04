@@ -28,8 +28,11 @@ class CatalogItemsRepository(
             .map { list -> list.map { it.toDomainModel() } }
     }
 
-    fun getAllCatalogItems(): Flow<List<CatalogItemModel>> {
-        return queries.getAllCatalogItems()
+    fun getAllCatalogItems(
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<CatalogItemModel>> {
+        return queries.getAllCatalogItems(limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
@@ -69,22 +72,34 @@ class CatalogItemsRepository(
             .map { list -> list.firstOrNull()?.toDomainModel() }
     }
 
-    fun getMinorVariants(rootColnectId: String): Flow<List<CatalogItemModel>> {
-        return queries.getMinorVariants(rootColnectId)
+    fun getMinorVariants(
+        rootColnectId: String,
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<CatalogItemModel>> {
+        return queries.getMinorVariants(rootColnectId, limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
-    fun getMajorVariants(rootColnectId: String): Flow<List<CatalogItemModel>> {
-        return queries.getMajorVariants(rootColnectId)
+    fun getMajorVariants(
+        rootColnectId: String,
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<CatalogItemModel>> {
+        return queries.getMajorVariants(rootColnectId, limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
-    fun getOverprintVariants(rootColnectId: String): Flow<List<CatalogItemModel>> {
-        return queries.getOverprintVariants(rootColnectId)
+    fun getOverprintVariants(
+        rootColnectId: String,
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<CatalogItemModel>> {
+        return queries.getOverprintVariants(rootColnectId, limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }

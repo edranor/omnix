@@ -27,8 +27,11 @@ class CatalogsRepository(
         return newId
     }
 
-    fun getAllCatalogs(): Flow<List<CatalogModel>> {
-        return queries.getAllCatalogs()
+    fun getAllCatalogs(
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<CatalogModel>> {
+        return queries.getAllCatalogs(limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }

@@ -14,8 +14,11 @@ class ConditionsRepository(
 ) {
     private val queries = database.collectiblesQueries
 
-    fun getAllConditions(): Flow<List<ConditionModel>> {
-        return queries.getAllConditions()
+    fun getAllConditions(
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<ConditionModel>> {
+        return queries.getAllConditions(limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }

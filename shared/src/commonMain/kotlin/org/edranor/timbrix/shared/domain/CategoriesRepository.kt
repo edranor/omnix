@@ -22,8 +22,11 @@ class CategoriesRepository(
         queries.insertCategory(id, name, "{}", "{}", defaultCatalogId)
     }
 
-    fun getAllCategories(): Flow<List<CategoryModel>> {
-        return queries.getAllCategories()
+    fun getAllCategories(
+        limit: Long = 1000,
+        offset: Long = 0,
+    ): Flow<List<CategoryModel>> {
+        return queries.getAllCategories(limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
