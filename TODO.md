@@ -1,9 +1,6 @@
 # TODO
 
 
-## 2. Unbounded Database Queries
-**The Smell:** Queries in `Collectibles.sq` like `getAllCategories`, `getAllCountries`, and variant lookups do not use `LIMIT` or `OFFSET`.
-**How to fix:** Enforce pagination on all lists that can grow unboundedly to prevent Out-Of-Memory (OOM) crashes on mobile devices as the catalog scales.
 
 ## 3. Data Fetching Inside Lazy List Items (Compose Performance)
 **The Smell:** `CatalogTableView` passes lambda fetching functions (`onFetchMajorVariants`, etc.) down into individual `CatalogTableRow` items rendered inside a `LazyColumn`.
