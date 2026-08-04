@@ -2,9 +2,6 @@
 
 
 
-## 3. Data Fetching Inside Lazy List Items (Compose Performance)
-**The Smell:** `CatalogTableView` passes lambda fetching functions (`onFetchMajorVariants`, etc.) down into individual `CatalogTableRow` items rendered inside a `LazyColumn`.
-**How to fix:** Firing off repository Flow fetches from inside individual Lazy list items during composition can lead to severe performance issues. Data should be pre-fetched, cached in the ViewModel, or loaded via a proper Paging library.
 
 ## 4. Database Leaking into the Presentation Layer
 **The Smell:** The raw SQLDelight `TimbrixDatabase` instance is passed directly down into the UI layer (like `App.kt` and `CatalogScreen.kt`) and into ViewModels.
