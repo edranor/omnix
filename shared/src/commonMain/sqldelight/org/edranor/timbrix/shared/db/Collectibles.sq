@@ -227,11 +227,13 @@ FROM catalog_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN item_catalog_code icc ON icc.catalog_item_id = c.id AND icc.catalog_id = COALESCE(co.default_catalog_id, (SELECT id FROM catalog WHERE is_system_default = 1 LIMIT 1))
 LEFT JOIN catalog cat ON cat.id = COALESCE(co.default_catalog_id, (SELECT id FROM catalog WHERE is_system_default = 1 LIMIT 1))
+WHERE (:categoryId IS NULL OR c.category_id = :categoryId)
 ORDER BY c.issue_year ASC, c.title ASC
 LIMIT :limit OFFSET :offset;
 
 getCatalogItemsCount:
-SELECT COUNT(*) FROM catalog_item;
+SELECT COUNT(*) FROM catalog_item
+WHERE (:categoryId IS NULL OR category_id = :categoryId);
 
 searchCatalogItemsPaged:
 SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name
@@ -239,15 +241,15 @@ FROM catalog_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN item_catalog_code icc ON icc.catalog_item_id = c.id AND icc.catalog_id = COALESCE(co.default_catalog_id, (SELECT id FROM catalog WHERE is_system_default = 1 LIMIT 1))
 LEFT JOIN catalog cat ON cat.id = COALESCE(co.default_catalog_id, (SELECT id FROM catalog WHERE is_system_default = 1 LIMIT 1))
-WHERE c.title LIKE '%' || :query || '%'
-   OR c.issue_year LIKE '%' || :query || '%'
+WHERE ((:categoryId IS NULL OR c.category_id = :categoryId) AND (c.title LIKE '%' || :query || '%'
+   OR c.issue_year LIKE '%' || :query || '%'))
 ORDER BY c.issue_year ASC, c.title ASC
 LIMIT :limit OFFSET :offset;
 
 searchCatalogItemsCount:
 SELECT COUNT(*) FROM catalog_item
-WHERE title LIKE '%' || :query || '%'
-   OR issue_year LIKE '%' || :query || '%';
+WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (title LIKE '%' || :query || '%'
+   OR issue_year LIKE '%' || :query || '%'));
 
 getCatalogItemById:
 SELECT *
@@ -301,4 +303,4 @@ SELECT value FROM app_settings WHERE key = ?;
 getAllCatalogItemDetails:
 SELECT DISTINCT details 
 FROM catalog_item 
-WHERE details IS NOT NULL AND details != '{}';
+WHERE details IS NOT NULL AND details != '{}' AND (:categoryId IS NULL OR category_id = :categoryId);

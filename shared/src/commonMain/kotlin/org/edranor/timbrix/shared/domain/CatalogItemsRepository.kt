@@ -20,8 +20,9 @@ class CatalogItemsRepository(
     fun getCatalogItemsPaged(
         limit: Long,
         offset: Long,
+        categoryId: String? = null,
     ): Flow<List<CatalogItemModel>> {
-        return queries.getCatalogItemsPaged(limit, offset)
+        return queries.getCatalogItemsPaged(categoryId = categoryId, limit = limit, offset = offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
@@ -38,21 +39,25 @@ class CatalogItemsRepository(
         query: String,
         limit: Long,
         offset: Long,
+        categoryId: String? = null,
     ): Flow<List<CatalogItemModel>> {
-        return queries.searchCatalogItemsPaged(query, limit, offset)
+        return queries.searchCatalogItemsPaged(categoryId = categoryId, query = query, limit = limit, offset = offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
-    fun getCatalogItemsCount(): Flow<Long> {
-        return queries.getCatalogItemsCount()
+    fun getCatalogItemsCount(categoryId: String? = null): Flow<Long> {
+        return queries.getCatalogItemsCount(categoryId)
             .asFlow()
             .mapToOne(dispatcher)
     }
 
-    fun searchCatalogItemsCount(query: String): Flow<Long> {
-        return queries.searchCatalogItemsCount(query)
+    fun searchCatalogItemsCount(
+        query: String,
+        categoryId: String? = null,
+    ): Flow<Long> {
+        return queries.searchCatalogItemsCount(categoryId, query)
             .asFlow()
             .mapToOne(dispatcher)
     }
@@ -91,9 +96,9 @@ class CatalogItemsRepository(
             .mapToList(dispatcher)
     }
 
-    suspend fun getDistinctDetailKeys(): List<String> =
+    suspend fun getDistinctDetailKeys(categoryId: String? = null): List<String> =
         kotlinx.coroutines.withContext(dispatcher) {
-            val detailsList = queries.getAllCatalogItemDetails().executeAsList()
+            val detailsList = queries.getAllCatalogItemDetails(categoryId).executeAsList()
             val keys = mutableSetOf<String>()
             detailsList.forEach { detailsJson ->
                 try {

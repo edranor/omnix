@@ -67,6 +67,17 @@ class ColnectImporter(private val database: TimbrixDatabase) {
         val rows = CsvParser.parseCsvWithHeader(validCsvContent)
         var importedCount = 0
 
+        val firstLine = rawContent.substringBefore("\n").lowercase()
+        val (categoryId, categoryName) =
+            when {
+                firstLine.contains("coins on colnect") -> "coins" to "Coins"
+                firstLine.contains("banknotes on colnect") -> "banknotes" to "Banknotes"
+                firstLine.contains("stamps on colnect") -> "stamps" to "Stamps"
+                fileName.contains("_coins_", ignoreCase = true) -> "coins" to "Coins" // fallback
+                fileName.contains("_banknotes_", ignoreCase = true) -> "banknotes" to "Banknotes" // fallback
+                else -> "stamps" to "Stamps" // ultimate fallback
+            }
+
         val knownCatalogs =
             mapOf(
                 "Sg" to "Stanley Gibbons",
@@ -81,7 +92,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
 
         // Wrapping everything in a transaction is CRITICAL for bulk performance
         catalogItemsRepository.transaction {
-            categoriesRepository.ensureCategoryExists("stamps", "Stamps")
+            categoriesRepository.ensureCategoryExists(categoryId, categoryName)
 
             val catalogIdMap = mutableMapOf<String, String>()
             knownCatalogs.forEach { (code, name) ->
@@ -143,7 +154,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                 val model =
                     CatalogItemModel(
                         id = Uuid.random().toString(),
-                        categoryId = "stamps",
+                        categoryId = categoryId,
                         countryId = countryId,
                         countryName = countryName,
                         countryShortName = null,

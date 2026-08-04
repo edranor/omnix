@@ -12,20 +12,18 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.shared.db.TimbrixDatabase
 import org.edranor.timbrix.shared.domain.CatalogItemsRepository
+import org.edranor.timbrix.shared.domain.CategoriesRepository
+import org.edranor.timbrix.shared.domain.CategoryModel
 
 /**
  * ViewModel managing the state for the Catalog screen.
- *
- * This class handles pagination, searching, and toggling between different
- * view modes (table vs. grid) for the catalog items. It communicates with
- * the [CollectiblesRepository] to fetch data.
- *
- * @property repository The repository for accessing collectibles data.
  */
 class CatalogViewModel(
     private val repository: CatalogItemsRepository?,
     private val database: TimbrixDatabase? = null,
 ) : ViewModel() {
+    private val categoriesRepository = database?.let { CategoriesRepository(it) }
+
     private val _isTableView = MutableStateFlow(true)
     val isTableView: StateFlow<Boolean> = _isTableView.asStateFlow()
 
@@ -34,6 +32,12 @@ class CatalogViewModel(
 
     private val _currentPage = MutableStateFlow(0)
     val currentPage: StateFlow<Int> = _currentPage.asStateFlow()
+
+    private val _categories = MutableStateFlow<List<CategoryModel>>(emptyList())
+    val categories: StateFlow<List<CategoryModel>> = _categories.asStateFlow()
+
+    private val _activeCategoryId = MutableStateFlow<String?>(null)
+    val activeCategoryId: StateFlow<String?> = _activeCategoryId.asStateFlow()
 
     companion object {
         private const val SETTING_ALL_COLUMNS = "all_columns"
@@ -45,6 +49,11 @@ class CatalogViewModel(
         private const val SETTING_CARD_MAX_HEIGHT = "card_max_height"
         private const val SETTING_CARD_TITLE_FIELDS = "card_title_fields"
         private const val SETTING_CARD_REPEATED_TITLE_COLUMNS = "card_repeated_title_cols"
+    }
+
+    private fun getSettingKey(baseKey: String): String {
+        val cat = _activeCategoryId.value
+        return if (cat != null) "${baseKey}_$cat" else baseKey
     }
 
     private val _tableVisibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
@@ -75,8 +84,28 @@ class CatalogViewModel(
     val columnWeights: StateFlow<Map<String, Float>> = _columnWeights.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            categoriesRepository?.getAllCategories()?.collect { cats ->
+                _categories.value = cats
+                if (_activeCategoryId.value == null && cats.isNotEmpty()) {
+                    setActiveCategory(cats.first().id)
+                }
+            }
+        }
+        loadSettingsForCategory()
+    }
+
+    fun setActiveCategory(categoryId: String?) {
+        if (_activeCategoryId.value != categoryId) {
+            _activeCategoryId.value = categoryId
+            _currentPage.value = 0
+            loadSettingsForCategory()
+        }
+    }
+
+    private fun loadSettingsForCategory() {
         try {
-            val allSaved = database?.collectiblesQueries?.getSetting(SETTING_ALL_COLUMNS)?.executeAsOneOrNull()
+            val allSaved = database?.collectiblesQueries?.getSetting(getSettingKey(SETTING_ALL_COLUMNS))?.executeAsOneOrNull()
             if (allSaved != null && allSaved.isNotBlank()) {
                 val ids = allSaved.split(",")
                 val loadedAll =
@@ -86,9 +115,11 @@ class CatalogViewModel(
                     }
                 val missing = CatalogColumn.availableStaticColumns - loadedAll.toSet()
                 _allColumns.value = loadedAll + missing
+            } else {
+                _allColumns.value = CatalogColumn.availableStaticColumns
             }
 
-            val savedTable = database?.collectiblesQueries?.getSetting(SETTING_VISIBLE_COLUMNS)?.executeAsOneOrNull()
+            val savedTable = database?.collectiblesQueries?.getSetting(getSettingKey(SETTING_VISIBLE_COLUMNS))?.executeAsOneOrNull()
             if (savedTable != null && savedTable.isNotBlank()) {
                 val ids = savedTable.split(",")
                 val loadedColumns =
@@ -98,9 +129,11 @@ class CatalogViewModel(
                 if (loadedColumns.isNotEmpty()) {
                     _tableVisibleColumns.value = _allColumns.value.filter { it in loadedColumns }
                 }
+            } else {
+                _tableVisibleColumns.value = CatalogColumn.defaultColumns
             }
 
-            val savedCard = database?.collectiblesQueries?.getSetting(SETTING_CARD_VISIBLE_COLUMNS)?.executeAsOneOrNull()
+            val savedCard = database?.collectiblesQueries?.getSetting(getSettingKey(SETTING_CARD_VISIBLE_COLUMNS))?.executeAsOneOrNull()
             if (savedCard != null && savedCard.isNotBlank()) {
                 val ids = savedCard.split(",")
                 val loadedColumns =
@@ -110,9 +143,11 @@ class CatalogViewModel(
                 if (loadedColumns.isNotEmpty()) {
                     _cardVisibleColumns.value = _allColumns.value.filter { it in loadedColumns }
                 }
+            } else {
+                _cardVisibleColumns.value = CatalogColumn.defaultColumns
             }
 
-            val savedAlignments = database?.collectiblesQueries?.getSetting(SETTING_COLUMN_ALIGNMENTS)?.executeAsOneOrNull()
+            val savedAlignments = database?.collectiblesQueries?.getSetting(getSettingKey(SETTING_COLUMN_ALIGNMENTS))?.executeAsOneOrNull()
             if (savedAlignments != null && savedAlignments.isNotBlank()) {
                 val map =
                     savedAlignments.split(",").mapNotNull { part ->
@@ -128,9 +163,11 @@ class CatalogViewModel(
                         }
                     }.toMap()
                 _columnAlignments.value = map
+            } else {
+                _columnAlignments.value = emptyMap()
             }
 
-            val savedWeights = database?.collectiblesQueries?.getSetting(SETTING_COLUMN_WEIGHTS)?.executeAsOneOrNull()
+            val savedWeights = database?.collectiblesQueries?.getSetting(getSettingKey(SETTING_COLUMN_WEIGHTS))?.executeAsOneOrNull()
             if (savedWeights != null && savedWeights.isNotBlank()) {
                 val map =
                     savedWeights.split(",").mapNotNull { part ->
@@ -146,36 +183,47 @@ class CatalogViewModel(
                         }
                     }.toMap()
                 _columnWeights.value = map
+            } else {
+                _columnWeights.value = emptyMap()
             }
 
-            val savedSpacing = database?.collectiblesQueries?.getSetting(SETTING_CARD_COLUMN_SPACING)?.executeAsOneOrNull()
+            val savedSpacing = database?.collectiblesQueries?.getSetting(getSettingKey(SETTING_CARD_COLUMN_SPACING))?.executeAsOneOrNull()
             if (savedSpacing != null) {
                 savedSpacing.toFloatOrNull()?.let { _cardColumnSpacing.value = it }
+            } else {
+                _cardColumnSpacing.value = 32f
             }
 
-            val savedHeight = database?.collectiblesQueries?.getSetting(SETTING_CARD_MAX_HEIGHT)?.executeAsOneOrNull()
+            val savedHeight = database?.collectiblesQueries?.getSetting(getSettingKey(SETTING_CARD_MAX_HEIGHT))?.executeAsOneOrNull()
             if (savedHeight != null) {
                 savedHeight.toFloatOrNull()?.let { _cardMaxHeight.value = it }
+            } else {
+                _cardMaxHeight.value = 120f
             }
 
-            val savedTitleCount = database?.collectiblesQueries?.getSetting(SETTING_CARD_TITLE_FIELDS)?.executeAsOneOrNull()
+            val savedTitleCount = database?.collectiblesQueries?.getSetting(getSettingKey(SETTING_CARD_TITLE_FIELDS))?.executeAsOneOrNull()
             if (savedTitleCount != null) {
                 savedTitleCount.toIntOrNull()?.let { _cardTitleFieldCount.value = it }
+            } else {
+                _cardTitleFieldCount.value = 1
             }
 
-            val savedRepeatedCols = database?.collectiblesQueries?.getSetting(SETTING_CARD_REPEATED_TITLE_COLUMNS)?.executeAsOneOrNull()
+            val savedRepeatedCols =
+                database?.collectiblesQueries?.getSetting(
+                    getSettingKey(SETTING_CARD_REPEATED_TITLE_COLUMNS),
+                )?.executeAsOneOrNull()
             if (savedRepeatedCols != null) {
                 _cardRepeatedTitleColumnIds.value = savedRepeatedCols.split(",").filter { it.isNotBlank() }.toSet()
+            } else {
+                _cardRepeatedTitleColumnIds.value = emptySet()
             }
 
-            // Discover and append any new dynamic keys asynchronously
             repository?.let { repo ->
                 viewModelScope.launch {
-                    val dynamicKeys = repo.getDistinctDetailKeys()
+                    val dynamicKeys = repo.getDistinctDetailKeys(_activeCategoryId.value)
                     val newDynamicColumns = dynamicKeys.map { CatalogColumn.DynamicDetail(it) }
 
                     val currentAll = _allColumns.value
-                    // Add only the ones not already in currentAll
                     val unseen = newDynamicColumns.filterNot { currentAll.contains(it) }
                     if (unseen.isNotEmpty()) {
                         _allColumns.value = currentAll + unseen
@@ -191,82 +239,48 @@ class CatalogViewModel(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val items =
-        combine(_searchQuery, _currentPage) { query, page ->
-            Pair(query, page)
-        }.flatMapLatest { (query, page) ->
+        combine(_searchQuery, _currentPage, _activeCategoryId) { query, page, categoryId ->
+            Triple(query, page, categoryId)
+        }.flatMapLatest { (query, page, categoryId) ->
             val offset = page * pageSize
             if (query.isBlank()) {
-                repository?.getCatalogItemsPaged(pageSize, offset) ?: flowOf(emptyList())
+                repository?.getCatalogItemsPaged(pageSize, offset, categoryId) ?: flowOf(emptyList())
             } else {
-                repository?.searchCatalogItemsPaged(query, pageSize, offset) ?: flowOf(emptyList())
+                repository?.searchCatalogItemsPaged(query, pageSize, offset, categoryId) ?: flowOf(emptyList())
             }
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val totalItems =
-        _searchQuery.flatMapLatest { query ->
+        combine(_searchQuery, _activeCategoryId) { query, categoryId ->
+            Pair(query, categoryId)
+        }.flatMapLatest { (query, categoryId) ->
             if (query.isBlank()) {
-                repository?.getCatalogItemsCount() ?: flowOf(0L)
+                repository?.getCatalogItemsCount(categoryId) ?: flowOf(0L)
             } else {
-                repository?.searchCatalogItemsCount(query) ?: flowOf(0L)
+                repository?.searchCatalogItemsCount(query, categoryId) ?: flowOf(0L)
             }
         }
 
-    /**
-     * Updates the view mode state.
-     *
-     * @param isTableView True for table view, false for grid view.
-     */
     fun setTableView(isTableView: Boolean) {
         _isTableView.value = isTableView
     }
 
-    /**
-     * Updates the search query and resets the pagination to the first page.
-     *
-     * @param query The search query string.
-     */
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
         _currentPage.value = 0
     }
 
-    /**
-     * Updates the current page index for pagination.
-     *
-     * @param page The new page index (0-based).
-     */
     fun setPage(page: Int) {
         _currentPage.value = page
     }
 
-    /**
-     * Retrieves major variants for a given catalog item.
-     *
-     * @param colnectId The colnect ID of the root item.
-     */
     fun getMajorVariants(colnectId: String) = repository?.getMajorVariants(colnectId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
 
-    /**
-     * Retrieves minor variants for a given catalog item.
-     *
-     * @param colnectId The colnect ID of the root item.
-     */
     fun getMinorVariants(colnectId: String) = repository?.getMinorVariants(colnectId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
 
-    /**
-     * Retrieves overprint variants for a given catalog item.
-     *
-     * @param colnectId The colnect ID of the root item.
-     */
     fun getOverprintVariants(colnectId: String) = repository?.getOverprintVariants(colnectId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
 
-    /**
-     * Toggles the visibility of a specific column.
-     * Order of columns is maintained relative to the availableStaticColumns list.
-     *
-     * @param column The column to toggle.
-     */
     fun toggleColumn(column: CatalogColumn) {
         val isTable = _isTableView.value
         val flow = if (isTable) _tableVisibleColumns else _cardVisibleColumns
@@ -279,7 +293,6 @@ class CatalogViewModel(
             } else {
                 current + column
             }
-        // Keep them ordered correctly based on the static list order, and append dynamic ones.
         val ordered =
             _allColumns.value.filter {
                 it in updated
@@ -287,15 +300,12 @@ class CatalogViewModel(
         flow.value = ordered
 
         try {
-            database?.collectiblesQueries?.upsertSetting(settingKey, ordered.joinToString(",") { it.id })
+            database?.collectiblesQueries?.upsertSetting(getSettingKey(settingKey), ordered.joinToString(",") { it.id })
         } catch (e: Exception) {
-            // Ignore if table doesn't exist yet
+            // Ignore
         }
     }
 
-    /**
-     * Reorders a column in the allColumns list and updates visibleColumns ordering.
-     */
     fun reorderColumn(
         fromIndex: Int,
         toIndex: Int,
@@ -310,7 +320,6 @@ class CatalogViewModel(
         val flow = if (isTable) _tableVisibleColumns else _cardVisibleColumns
         val settingKey = if (isTable) SETTING_VISIBLE_COLUMNS else SETTING_CARD_VISIBLE_COLUMNS
 
-        // Re-evaluate visible columns order
         val orderedVisible =
             list.filter {
                 it in flow.value
@@ -318,16 +327,13 @@ class CatalogViewModel(
         flow.value = orderedVisible
 
         try {
-            database?.collectiblesQueries?.upsertSetting(SETTING_ALL_COLUMNS, list.joinToString(",") { it.id })
-            database?.collectiblesQueries?.upsertSetting(settingKey, orderedVisible.joinToString(",") { it.id })
+            database?.collectiblesQueries?.upsertSetting(getSettingKey(SETTING_ALL_COLUMNS), list.joinToString(",") { it.id })
+            database?.collectiblesQueries?.upsertSetting(getSettingKey(settingKey), orderedVisible.joinToString(",") { it.id })
         } catch (e: Exception) {
-            // Ignore if table doesn't exist yet
+            // Ignore
         }
     }
 
-    /**
-     * Toggles the horizontal alignment of a column (Left <-> Center) and saves the preference.
-     */
     fun toggleColumnAlignment(column: CatalogColumn) {
         val currentMap = _columnAlignments.value.toMutableMap()
         val currentAlignment = currentMap[column.id] ?: column.alignment
@@ -342,15 +348,12 @@ class CatalogViewModel(
 
         try {
             val serialized = currentMap.entries.joinToString(",") { "${it.key}:${it.value.name}" }
-            database?.collectiblesQueries?.upsertSetting(SETTING_COLUMN_ALIGNMENTS, serialized)
+            database?.collectiblesQueries?.upsertSetting(getSettingKey(SETTING_COLUMN_ALIGNMENTS), serialized)
         } catch (e: Exception) {
-            // Ignore if table doesn't exist yet
+            // Ignore
         }
     }
 
-    /**
-     * Updates the horizontal weight of a column and saves the preference.
-     */
     fun setColumnWeight(
         column: CatalogColumn,
         weight: Float,
@@ -361,16 +364,16 @@ class CatalogViewModel(
 
         try {
             val serialized = currentMap.entries.joinToString(",") { "${it.key}:${it.value}" }
-            database?.collectiblesQueries?.upsertSetting(SETTING_COLUMN_WEIGHTS, serialized)
+            database?.collectiblesQueries?.upsertSetting(getSettingKey(SETTING_COLUMN_WEIGHTS), serialized)
         } catch (e: Exception) {
-            // Ignore if table doesn't exist yet
+            // Ignore
         }
     }
 
     fun setCardColumnSpacing(spacing: Float) {
         _cardColumnSpacing.value = spacing
         try {
-            database?.collectiblesQueries?.upsertSetting(SETTING_CARD_COLUMN_SPACING, spacing.toString())
+            database?.collectiblesQueries?.upsertSetting(getSettingKey(SETTING_CARD_COLUMN_SPACING), spacing.toString())
         } catch (e: Exception) {
             // Ignore
         }
@@ -379,7 +382,7 @@ class CatalogViewModel(
     fun setCardMaxHeight(height: Float) {
         _cardMaxHeight.value = height
         try {
-            database?.collectiblesQueries?.upsertSetting(SETTING_CARD_MAX_HEIGHT, height.toString())
+            database?.collectiblesQueries?.upsertSetting(getSettingKey(SETTING_CARD_MAX_HEIGHT), height.toString())
         } catch (e: Exception) {
             // Ignore
         }
@@ -388,7 +391,7 @@ class CatalogViewModel(
     fun setCardTitleFieldCount(count: Int) {
         _cardTitleFieldCount.value = count
         try {
-            database?.collectiblesQueries?.upsertSetting(SETTING_CARD_TITLE_FIELDS, count.toString())
+            database?.collectiblesQueries?.upsertSetting(getSettingKey(SETTING_CARD_TITLE_FIELDS), count.toString())
         } catch (e: Exception) {
             // Ignore
         }
@@ -403,7 +406,7 @@ class CatalogViewModel(
         }
         _cardRepeatedTitleColumnIds.value = current
         try {
-            database?.collectiblesQueries?.upsertSetting(SETTING_CARD_REPEATED_TITLE_COLUMNS, current.joinToString(","))
+            database?.collectiblesQueries?.upsertSetting(getSettingKey(SETTING_CARD_REPEATED_TITLE_COLUMNS), current.joinToString(","))
         } catch (e: Exception) {
             // Ignore
         }

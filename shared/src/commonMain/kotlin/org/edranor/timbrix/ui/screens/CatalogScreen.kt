@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,8 +71,12 @@ fun CatalogScreen(
     val cardTitleFieldCount by viewModel.cardTitleFieldCount.collectAsState()
     val cardRepeatedTitleColumnIds by viewModel.cardRepeatedTitleColumnIds.collectAsState()
 
+    val categories by viewModel.categories.collectAsState()
+    val activeCategoryId by viewModel.activeCategoryId.collectAsState()
+
     var showSettingsPanel by remember { mutableStateOf(false) }
     var panelOnLeft by remember { mutableStateOf(false) }
+    var showCategoryDropdown by remember { mutableStateOf(false) }
 
     val pageSize = viewModel.pageSize
     val totalPages = if (totalItems == 0L) 1 else ((totalItems + pageSize - 1) / pageSize).toInt()
@@ -80,7 +86,36 @@ fun CatalogScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Catalog") },
+                title = {
+                    val activeCat = categories.find { it.id == activeCategoryId }
+                    val titleText = activeCat?.name ?: "Catalog"
+
+                    Box {
+                        TextButton(onClick = { showCategoryDropdown = true }) {
+                            Text(
+                                titleText,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Text(" ▼", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+
+                        DropdownMenu(
+                            expanded = showCategoryDropdown,
+                            onDismissRequest = { showCategoryDropdown = false },
+                        ) {
+                            categories.forEach { cat ->
+                                DropdownMenuItem(
+                                    text = { Text(cat.name) },
+                                    onClick = {
+                                        viewModel.setActiveCategory(cat.id)
+                                        showCategoryDropdown = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onOpenDrawer) {
                         Text("☰", style = MaterialTheme.typography.titleLarge)
