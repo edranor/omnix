@@ -27,7 +27,7 @@ class ColnectImporterTest {
 
             assertTrue(csvFile.exists(), "Test CSV file does not exist at ${csvFile.absolutePath}")
 
-            importer.importCsv(csvFile)
+            importer.importCsv(csvFile.readText(), csvFile.name)
 
             val catalogItems = catalogItemsRepository.getAllCatalogItems().first()
 

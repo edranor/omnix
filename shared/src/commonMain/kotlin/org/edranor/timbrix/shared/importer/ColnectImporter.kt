@@ -1,6 +1,6 @@
 package org.edranor.timbrix.shared.importer
 
-import com.github.doyaaaaaken.kotlincsv.dsl.csvReader
+// import removed
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.edranor.timbrix.shared.db.TimbrixDatabase
@@ -9,8 +9,8 @@ import org.edranor.timbrix.shared.domain.CatalogItemsRepository
 import org.edranor.timbrix.shared.domain.CatalogsRepository
 import org.edranor.timbrix.shared.domain.CategoriesRepository
 import org.edranor.timbrix.shared.domain.CountriesRepository
-import java.io.File
-import java.util.UUID
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 data class ImportResult(
     val importedCount: Int,
@@ -42,13 +42,16 @@ class ColnectImporter(private val database: TimbrixDatabase) {
         return cleaned
     }
 
-    fun importCsv(file: File): ImportResult {
+    @OptIn(ExperimentalUuidApi::class)
+    fun importCsv(
+        rawContent: String,
+        fileName: String,
+    ): ImportResult {
         val errors = mutableListOf<String>()
-        val rawContent = file.readText()
 
         val headerStartIndex = rawContent.indexOf("Name,Country,Series")
         if (headerStartIndex == -1) {
-            val msg = "Error: Could not find Colnect CSV header in ${file.name}"
+            val msg = "Error: Could not find Colnect CSV header in $fileName"
             return ImportResult(0, listOf(msg))
         }
 
@@ -61,7 +64,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                 rawContent.substring(headerStartIndex).trim()
             }
 
-        val rows = csvReader().readAllWithHeader(validCsvContent)
+        val rows = CsvParser.parseCsvWithHeader(validCsvContent)
         var importedCount = 0
 
         val knownCatalogs =
@@ -139,7 +142,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
 
                 val model =
                     CatalogItemModel(
-                        id = UUID.randomUUID().toString(),
+                        id = Uuid.random().toString(),
                         categoryId = "stamps",
                         countryId = countryId,
                         countryName = countryName,

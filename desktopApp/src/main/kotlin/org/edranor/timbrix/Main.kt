@@ -58,7 +58,7 @@ private fun handleImport(
             var total = 0
             selectedFiles.forEach { file ->
                 println("Importing ${file.name} from UI...")
-                val result = importer.importCsv(file)
+                val result = importer.importCsv(file.readText(), file.name)
                 total += result.importedCount
                 if (result.errors.isNotEmpty()) {
                     println("Errors for ${file.name}:")

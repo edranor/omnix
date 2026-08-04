@@ -44,7 +44,7 @@ fun main() {
 
     csvFiles.forEach { file ->
         println("Importing ${file.name}...")
-        val result = importer.importCsv(file)
+        val result = importer.importCsv(file.readText(), file.name)
         if (result.errors.isNotEmpty()) {
             result.errors.forEach { println(" - $it") }
         }

@@ -50,7 +50,6 @@ kotlin {
         val jvmMain by getting {
             dependencies {
                 implementation(libs.sqldelight.jvm)
-                implementation(libs.kotlin.csv)
             }
         }
         val iosMain by creating {
