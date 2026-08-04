@@ -1,5 +1,6 @@
 package org.edranor.timbrix.di
 
+import org.edranor.timbrix.presentation.CatalogLayoutViewModel
 import org.edranor.timbrix.presentation.CatalogViewModel
 import org.edranor.timbrix.presentation.CatalogsViewModel
 import org.edranor.timbrix.presentation.CategoriesViewModel
@@ -11,6 +12,7 @@ import org.koin.dsl.module
 
 val appModule =
     module {
+        factoryOf(::CatalogLayoutViewModel)
         factoryOf(::CatalogViewModel)
         factoryOf(::CatalogsViewModel)
         factoryOf(::CategoriesViewModel)

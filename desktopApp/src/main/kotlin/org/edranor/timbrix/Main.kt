@@ -70,11 +70,32 @@ private fun handleImport(
     }
 }
 
+private fun createPlatformModule(database: org.edranor.timbrix.shared.db.TimbrixDatabase) =
+    org.koin.dsl.module {
+        single { database }
+        single<com.russhwolf.settings.Settings> {
+            com.russhwolf.settings.PreferencesSettings(Preferences.userRoot().node("timbrix_settings"))
+        }
+    }
+
+private fun saveWindowState(
+    prefs: Preferences,
+    windowState: androidx.compose.ui.window.WindowState,
+) {
+    prefs.putFloat("width", windowState.size.width.value)
+    prefs.putFloat("height", windowState.size.height.value)
+    if (windowState.position is WindowPosition.Absolute) {
+        val absPos = windowState.position as WindowPosition.Absolute
+        prefs.putFloat("x", absPos.x.value)
+        prefs.putFloat("y", absPos.y.value)
+    }
+}
+
 fun main() =
     application {
         val database = initDatabase()
-
         val prefs = Preferences.userRoot().node("timbrix_window")
+
         val savedWidth = prefs.getFloat("width", DEFAULT_WINDOW_WIDTH)
         val savedHeight = prefs.getFloat("height", DEFAULT_WINDOW_HEIGHT)
         val savedX = prefs.getFloat("x", Float.NaN)
@@ -94,20 +115,11 @@ fun main() =
                 position = initialPosition,
             )
 
-        val platformModule = org.koin.dsl.module {
-            single { database }
-            single<com.russhwolf.settings.Settings> { com.russhwolf.settings.PreferencesSettings(Preferences.userRoot().node("timbrix_settings")) }
-        }
+        val platformModule = createPlatformModule(database)
 
         Window(
             onCloseRequest = {
-                prefs.putFloat("width", windowState.size.width.value)
-                prefs.putFloat("height", windowState.size.height.value)
-                if (windowState.position is WindowPosition.Absolute) {
-                    val absPos = windowState.position as WindowPosition.Absolute
-                    prefs.putFloat("x", absPos.x.value)
-                    prefs.putFloat("y", absPos.y.value)
-                }
+                saveWindowState(prefs, windowState)
                 exitApplication()
             },
             state = windowState,

@@ -86,9 +86,10 @@ class CatalogViewModelTest {
             )
 
             // Init ViewModel. The init block launches a coroutine to fetch distinct keys.
-            val viewModel = CatalogViewModel(repository, categoriesRepository, settingsRepository)
+            val layoutViewModel = org.edranor.timbrix.presentation.CatalogLayoutViewModel(settingsRepository, repository)
+            layoutViewModel.setActiveCategory("cat1")
 
-            val allCols = viewModel.allColumns.value
+            val allCols = layoutViewModel.allColumns.value
 
             // We should have the static columns PLUS the dynamic ones.
             val dynamicColumns = allCols.filterIsInstance<CatalogColumn.DynamicDetail>()
@@ -100,37 +101,31 @@ class CatalogViewModelTest {
     @Test
     fun testToggleColumn() =
         runTest {
-            val viewModel = CatalogViewModel(repository, categoriesRepository, settingsRepository)
-
-            // Grab a column that is NOT visible by default, e.g., the issue date or year
-            // We know defaultColumns. For simplicity, let's grab one that isn't in defaultColumns,
-            // or just toggle one off.
-            val columnToToggleOff = viewModel.tableVisibleColumns.value.first()
-
-            assertTrue(viewModel.tableVisibleColumns.value.contains(columnToToggleOff))
+            val layoutViewModel = org.edranor.timbrix.presentation.CatalogLayoutViewModel(settingsRepository, repository)
+            val columnToToggleOff = CatalogColumn.availableStaticColumns.first()
 
             // Toggle off
-            viewModel.toggleColumn(columnToToggleOff)
+            layoutViewModel.toggleColumn(columnToToggleOff)
 
-            assertFalse(viewModel.tableVisibleColumns.value.contains(columnToToggleOff))
+            assertFalse(layoutViewModel.tableVisibleColumns.value.contains(columnToToggleOff))
 
             // Toggle back on
-            viewModel.toggleColumn(columnToToggleOff)
+            layoutViewModel.toggleColumn(columnToToggleOff)
 
-            assertTrue(viewModel.tableVisibleColumns.value.contains(columnToToggleOff))
+            assertTrue(layoutViewModel.tableVisibleColumns.value.contains(columnToToggleOff))
         }
 
     @Test
     fun testInvalidSettingsParsing_doesNotCrash() =
         runTest {
-            database.collectiblesQueries.upsertSetting("column_alignments", "issueYear:INVALID_ENUM")
-            database.collectiblesQueries.upsertSetting("column_weights", "issueYear:NOT_A_NUMBER")
+            settingsRepository.upsertSetting("column_alignments", "issueYear:INVALID_ENUM")
+            settingsRepository.upsertSetting("column_weights", "issueYear:NOT_A_NUMBER")
 
             // Init ViewModel should swallow the errors using toFloatOrNull/runCatching and not crash
-            val viewModel = CatalogViewModel(repository, categoriesRepository, settingsRepository)
+            val layoutViewModel = org.edranor.timbrix.presentation.CatalogLayoutViewModel(settingsRepository, repository)
 
             // Value should gracefully fallback to empty map
-            assertTrue(viewModel.columnAlignments.value.isEmpty())
-            assertTrue(viewModel.columnWeights.value.isEmpty())
+            assertTrue(layoutViewModel.columnAlignments.value.isEmpty())
+            assertTrue(layoutViewModel.columnWeights.value.isEmpty())
         }
 }

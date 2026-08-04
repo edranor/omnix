@@ -14,8 +14,8 @@ fun MainViewController(onImportRequested: () -> Unit = {}) =
         val platformModule =
             module {
                 single { database }
-                single<com.russhwolf.settings.Settings> { 
-                    com.russhwolf.settings.NSUserDefaultsSettings(platform.Foundation.NSUserDefaults.standardUserDefaults) 
+                single<com.russhwolf.settings.Settings> {
+                    com.russhwolf.settings.NSUserDefaultsSettings(platform.Foundation.NSUserDefaults.standardUserDefaults)
                 }
             }
 

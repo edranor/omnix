@@ -20,6 +20,7 @@ dependencies {
 
     implementation(libs.sqldelight.android)
     implementation(libs.koin.core)
+    implementation(libs.multiplatform.settings)
 }
 
 android {

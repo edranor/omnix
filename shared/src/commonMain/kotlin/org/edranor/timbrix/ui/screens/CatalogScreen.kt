@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,48 +26,43 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.viewmodel.compose.viewModel
+import org.edranor.timbrix.presentation.CatalogLayoutViewModel
 import org.edranor.timbrix.presentation.CatalogViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CatalogCardView
 import org.edranor.timbrix.ui.components.CatalogTableView
 import org.koin.compose.viewmodel.koinViewModel
 
-/**
- * The main screen for displaying the catalog of collectibles.
- *
- * It supports switching between a table view and a card view, searching,
- * and pagination. It connects to the [CatalogViewModel] to manage its state.
- *
- * @param repository The repository for accessing collectibles data.
- * @param onOpenDrawer Callback invoked to open the navigation drawer.
- * @param viewModel The ViewModel providing state for this screen.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun CatalogScreen(
     onOpenDrawer: () -> Unit,
     viewModel: CatalogViewModel = koinViewModel(),
+    layoutViewModel: CatalogLayoutViewModel = koinViewModel(),
 ) {
-    val isTableView by viewModel.isTableView.collectAsState()
+    val isTableView by layoutViewModel.isTableView.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val currentPage by viewModel.currentPage.collectAsState()
     val items by viewModel.items.collectAsState(initial = emptyList())
     val totalItems by viewModel.totalItems.collectAsState(initial = 0L)
-    val tableVisibleColumns by viewModel.tableVisibleColumns.collectAsState()
-    val cardVisibleColumns by viewModel.cardVisibleColumns.collectAsState()
-    val allColumns by viewModel.allColumns.collectAsState()
-    val columnAlignments by viewModel.columnAlignments.collectAsState()
-    val columnWeights by viewModel.columnWeights.collectAsState()
-    val cardColumnSpacing by viewModel.cardColumnSpacing.collectAsState()
-    val cardMaxHeight by viewModel.cardMaxHeight.collectAsState()
-    val cardTitleFieldCount by viewModel.cardTitleFieldCount.collectAsState()
-    val cardRepeatedTitleColumnIds by viewModel.cardRepeatedTitleColumnIds.collectAsState()
+    val tableVisibleColumns by layoutViewModel.tableVisibleColumns.collectAsState()
+    val cardVisibleColumns by layoutViewModel.cardVisibleColumns.collectAsState()
+    val allColumns by layoutViewModel.allColumns.collectAsState()
+    val columnAlignments by layoutViewModel.columnAlignments.collectAsState()
+    val columnWeights by layoutViewModel.columnWeights.collectAsState()
+    val cardColumnSpacing by layoutViewModel.cardColumnSpacing.collectAsState()
+    val cardMaxHeight by layoutViewModel.cardMaxHeight.collectAsState()
+    val cardTitleFieldCount by layoutViewModel.cardTitleFieldCount.collectAsState()
+    val cardRepeatedTitleColumnIds by layoutViewModel.cardRepeatedTitleColumnIds.collectAsState()
     val variantCache by viewModel.variantCache.collectAsState()
 
     val categories by viewModel.categories.collectAsState()
     val activeCategoryId by viewModel.activeCategoryId.collectAsState()
+
+    LaunchedEffect(activeCategoryId) {
+        layoutViewModel.setActiveCategory(activeCategoryId)
+    }
 
     var showSettingsPanel by remember { mutableStateOf(false) }
     var panelOnLeft by remember { mutableStateOf(false) }
@@ -120,7 +116,7 @@ fun CatalogScreen(
                         Text("Layout", color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     TextButton(onClick = {
-                        viewModel.setTableView(!isTableView)
+                        layoutViewModel.setTableView(!isTableView)
                         showSettingsPanel = false
                     }) {
                         Text(
@@ -224,16 +220,16 @@ fun CatalogScreen(
                             ),
                         events =
                             org.edranor.timbrix.ui.components.ColumnSettingsEvents(
-                                onToggle = viewModel::toggleColumn,
-                                onAlignmentToggle = viewModel::toggleColumnAlignment,
-                                onWeightChange = viewModel::setColumnWeight,
-                                onReorder = viewModel::reorderColumn,
+                                onToggle = layoutViewModel::toggleColumn,
+                                onAlignmentToggle = layoutViewModel::toggleColumnAlignment,
+                                onWeightChange = layoutViewModel::setColumnWeight,
+                                onReorder = layoutViewModel::reorderColumn,
                                 onToggleSide = { panelOnLeft = !panelOnLeft },
                                 onClose = { showSettingsPanel = false },
-                                onCardColumnSpacingChange = viewModel::setCardColumnSpacing,
-                                onCardMaxHeightChange = viewModel::setCardMaxHeight,
-                                onCardTitleFieldCountChange = viewModel::setCardTitleFieldCount,
-                                onToggleRepeatTitleColumn = viewModel::toggleCardRepeatedTitleColumn,
+                                onCardColumnSpacingChange = layoutViewModel::setCardColumnSpacing,
+                                onCardMaxHeightChange = layoutViewModel::setCardMaxHeight,
+                                onCardTitleFieldCountChange = layoutViewModel::setCardTitleFieldCount,
+                                onToggleRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
                             ),
                     )
                 }
