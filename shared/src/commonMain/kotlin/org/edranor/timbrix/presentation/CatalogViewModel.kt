@@ -1,6 +1,8 @@
 package org.edranor.timbrix.presentation
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -8,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import org.edranor.timbrix.shared.db.TimbrixDatabase
 import org.edranor.timbrix.shared.domain.CatalogItemsRepository
 
@@ -67,6 +70,21 @@ class CatalogViewModel(
                     }
                 if (loadedColumns.isNotEmpty()) {
                     _visibleColumns.value = _allColumns.value.filter { it in loadedColumns }
+                }
+            }
+
+            // Discover and append any new dynamic keys asynchronously
+            repository?.let { repo ->
+                viewModelScope.launch(Dispatchers.Default) {
+                    val dynamicKeys = repo.getDistinctDetailKeys()
+                    val newDynamicColumns = dynamicKeys.map { CatalogColumn.DynamicDetail(it) }
+
+                    val currentAll = _allColumns.value
+                    // Add only the ones not already in currentAll
+                    val unseen = newDynamicColumns.filterNot { currentAll.contains(it) }
+                    if (unseen.isNotEmpty()) {
+                        _allColumns.value = currentAll + unseen
+                    }
                 }
             }
         } catch (e: Exception) {

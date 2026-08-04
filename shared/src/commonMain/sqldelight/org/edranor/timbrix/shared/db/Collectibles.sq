@@ -297,3 +297,8 @@ INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);
 
 getSetting:
 SELECT value FROM app_settings WHERE key = ?;
+
+getAllCatalogItemDetails:
+SELECT DISTINCT details 
+FROM catalog_item 
+WHERE details IS NOT NULL AND details != '{}';

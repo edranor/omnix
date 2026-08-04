@@ -7,6 +7,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.edranor.timbrix.shared.db.TimbrixDatabase
 
 class CatalogItemsRepository(
@@ -87,6 +89,20 @@ class CatalogItemsRepository(
         return queries.getPhysicalItemsForCatalogItem(catalogItemId)
             .asFlow()
             .mapToList(dispatcher)
+    }
+
+    fun getDistinctDetailKeys(): List<String> {
+        val detailsList = queries.getAllCatalogItemDetails().executeAsList()
+        val keys = mutableSetOf<String>()
+        detailsList.forEach { detailsJson ->
+            try {
+                val obj = Json.parseToJsonElement(detailsJson).jsonObject
+                keys.addAll(obj.keys)
+            } catch (e: Exception) {
+                // Ignore malformed JSON
+            }
+        }
+        return keys.toList().sorted()
     }
 
     fun insertCatalogItem(item: CatalogItemModel) {
