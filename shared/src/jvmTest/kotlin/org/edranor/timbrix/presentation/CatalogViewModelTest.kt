@@ -1,0 +1,113 @@
+package org.edranor.timbrix.presentation
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.edranor.timbrix.shared.db.TimbrixDatabase
+import org.edranor.timbrix.shared.domain.CatalogItemModel
+import org.edranor.timbrix.shared.domain.CatalogItemsRepository
+import org.edranor.timbrix.shared.domain.CategoriesRepository
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CatalogViewModelTest {
+    private lateinit var database: TimbrixDatabase
+    private lateinit var repository: CatalogItemsRepository
+    private lateinit var categoriesRepository: CategoriesRepository
+
+    @Before
+    fun setup() {
+        val testDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(testDispatcher)
+
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        TimbrixDatabase.Schema.create(driver)
+        database = TimbrixDatabase(driver)
+
+        repository = CatalogItemsRepository(database, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, testDispatcher)
+    }
+
+    @After
+    fun teardown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun testDynamicKeysDiscoveredOnInit() =
+        runTest {
+            // Setup data with dynamic JSON details
+            database.collectiblesQueries.insertCategory("cat1", "Test Category", null, null)
+            database.collectiblesQueries.insertCountry("cou1", "Test Country", "TC", null, null)
+
+            repository.insertCatalogItem(
+                CatalogItemModel(
+                    id = "item1",
+                    categoryId = "cat1",
+                    countryId = "cou1",
+                    countryName = "Test Country",
+                    countryShortName = "TC",
+                    title = "Stamp 1",
+                    issueYear = 2000,
+                    issueDate = "2000-01-01",
+                    faceValue = "1.00",
+                    colnectId = "c1",
+                    majorVariantRootColnectId = null,
+                    minorVariantRootColnectId = null,
+                    overprintRootColnectId = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details =
+                        buildJsonObject {
+                            put("Watermark", "Crown")
+                            put("Color", "Red")
+                        },
+                ),
+            )
+
+            // Init ViewModel. The init block launches a coroutine to fetch distinct keys.
+            val viewModel = CatalogViewModel(repository, database)
+
+            val allCols = viewModel.allColumns.value
+
+            // We should have the static columns PLUS the dynamic ones.
+            val dynamicColumns = allCols.filterIsInstance<CatalogColumn.DynamicDetail>()
+            assertEquals(2, dynamicColumns.size)
+            assertTrue(dynamicColumns.any { it.jsonKey == "Color" })
+            assertTrue(dynamicColumns.any { it.jsonKey == "Watermark" })
+        }
+
+    @Test
+    fun testToggleColumn() =
+        runTest {
+            val viewModel = CatalogViewModel(repository, database)
+
+            // Grab a column that is NOT visible by default, e.g., the issue date or year
+            // We know defaultColumns. For simplicity, let's grab one that isn't in defaultColumns,
+            // or just toggle one off.
+            val columnToToggleOff = viewModel.visibleColumns.value.first()
+
+            assertTrue(viewModel.visibleColumns.value.contains(columnToToggleOff))
+
+            // Toggle off
+            viewModel.toggleColumn(columnToToggleOff)
+
+            assertFalse(viewModel.visibleColumns.value.contains(columnToToggleOff))
+
+            // Toggle back on
+            viewModel.toggleColumn(columnToToggleOff)
+
+            assertTrue(viewModel.visibleColumns.value.contains(columnToToggleOff))
+        }
+}

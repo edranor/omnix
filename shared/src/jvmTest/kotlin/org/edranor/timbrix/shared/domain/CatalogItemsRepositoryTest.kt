@@ -1,0 +1,96 @@
+package org.edranor.timbrix.shared.domain
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.edranor.timbrix.shared.db.TimbrixDatabase
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CatalogItemsRepositoryTest {
+    private lateinit var database: TimbrixDatabase
+    private lateinit var repository: CatalogItemsRepository
+    private lateinit var categoriesRepository: CategoriesRepository
+
+    @Before
+    fun setup() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        TimbrixDatabase.Schema.create(driver)
+        database = TimbrixDatabase(driver)
+
+        val testDispatcher = UnconfinedTestDispatcher()
+        repository = CatalogItemsRepository(database, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, testDispatcher)
+    }
+
+    @Test
+    fun testGetDistinctDetailKeys() =
+        runTest {
+            // First ensure a category and country exists to satisfy foreign keys
+            database.collectiblesQueries.insertCategory("cat1", "Test Category", null, null)
+            database.collectiblesQueries.insertCountry("cou1", "Test Country", "TC", null, null)
+
+            // Item 1
+            repository.insertCatalogItem(
+                CatalogItemModel(
+                    id = "item1",
+                    categoryId = "cat1",
+                    countryId = "cou1",
+                    countryName = "Test Country",
+                    countryShortName = "TC",
+                    title = "Stamp 1",
+                    issueYear = 2000,
+                    issueDate = "2000-01-01",
+                    faceValue = "1.00",
+                    colnectId = "c1",
+                    majorVariantRootColnectId = null,
+                    minorVariantRootColnectId = null,
+                    overprintRootColnectId = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details =
+                        buildJsonObject {
+                            put("Watermark", "Crown")
+                            put("Color", "Red")
+                        },
+                ),
+            )
+
+            // Item 2
+            repository.insertCatalogItem(
+                CatalogItemModel(
+                    id = "item2",
+                    categoryId = "cat1",
+                    countryId = "cou1",
+                    countryName = "Test Country",
+                    countryShortName = "TC",
+                    title = "Stamp 2",
+                    issueYear = 2001,
+                    issueDate = "2001-01-01",
+                    faceValue = "2.00",
+                    colnectId = "c2",
+                    majorVariantRootColnectId = null,
+                    minorVariantRootColnectId = null,
+                    overprintRootColnectId = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details =
+                        buildJsonObject {
+                            put("Color", "Blue")
+                            put("Printer", "Harrison & Sons")
+                        },
+                ),
+            )
+
+            // Call getDistinctDetailKeys
+            val keys = repository.getDistinctDetailKeys()
+
+            // Assert keys are correctly deduplicated and sorted alphabetically
+            assertEquals(listOf("Color", "Printer", "Watermark"), keys)
+        }
+}

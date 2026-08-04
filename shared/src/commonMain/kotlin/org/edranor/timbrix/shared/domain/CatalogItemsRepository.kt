@@ -91,19 +91,20 @@ class CatalogItemsRepository(
             .mapToList(dispatcher)
     }
 
-    fun getDistinctDetailKeys(): List<String> {
-        val detailsList = queries.getAllCatalogItemDetails().executeAsList()
-        val keys = mutableSetOf<String>()
-        detailsList.forEach { detailsJson ->
-            try {
-                val obj = Json.parseToJsonElement(detailsJson).jsonObject
-                keys.addAll(obj.keys)
-            } catch (e: Exception) {
-                // Ignore malformed JSON
+    suspend fun getDistinctDetailKeys(): List<String> =
+        kotlinx.coroutines.withContext(dispatcher) {
+            val detailsList = queries.getAllCatalogItemDetails().executeAsList()
+            val keys = mutableSetOf<String>()
+            detailsList.forEach { detailsJson ->
+                try {
+                    val obj = Json.parseToJsonElement(detailsJson).jsonObject
+                    keys.addAll(obj.keys)
+                } catch (e: Exception) {
+                    // Ignore malformed JSON
+                }
             }
+            keys.toList().sorted()
         }
-        return keys.toList().sorted()
-    }
 
     fun insertCatalogItem(item: CatalogItemModel) {
         queries.insertCatalogItem(

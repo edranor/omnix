@@ -2,7 +2,6 @@ package org.edranor.timbrix.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -75,7 +74,7 @@ class CatalogViewModel(
 
             // Discover and append any new dynamic keys asynchronously
             repository?.let { repo ->
-                viewModelScope.launch(Dispatchers.Default) {
+                viewModelScope.launch {
                     val dynamicKeys = repo.getDistinctDetailKeys()
                     val newDynamicColumns = dynamicKeys.map { CatalogColumn.DynamicDetail(it) }
 
