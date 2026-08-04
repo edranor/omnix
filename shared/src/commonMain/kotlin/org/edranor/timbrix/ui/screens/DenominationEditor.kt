@@ -67,7 +67,8 @@ fun DenominationEditor(viewModel: DenominationsViewModel) {
                             modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("Name", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(2f))
+                            Text("Original Name", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(2f))
+                            Text("Display Name", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(2f))
                             Text("Symbol", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Text("Country", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(2f))
                             Text(
@@ -84,13 +85,8 @@ fun DenominationEditor(viewModel: DenominationsViewModel) {
                             modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.spacingLarge),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val displayNameText =
-                                if (!denomination.displayName.isNullOrBlank()) {
-                                    "${denomination.name} (${denomination.displayName})"
-                                } else {
-                                    denomination.name
-                                }
-                            Text(displayNameText, modifier = Modifier.weight(2f))
+                            Text(denomination.name, modifier = Modifier.weight(2f))
+                            Text(denomination.displayName ?: "-", modifier = Modifier.weight(2f))
                             Text(denomination.symbol ?: "-", modifier = Modifier.weight(1f))
                             val country = countries.find { it.id == denomination.countryId }
                             val countryDisplay = country?.shortName?.takeIf { it.isNotBlank() } ?: country?.name ?: "Unknown"
