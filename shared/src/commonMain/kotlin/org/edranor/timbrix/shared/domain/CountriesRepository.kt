@@ -104,6 +104,13 @@ class CountriesRepository(
             .map { list -> list.map { it.toDomainModel() } }
     }
 
+    fun updateDenominationSymbol(
+        id: String,
+        symbol: String?,
+    ) {
+        queries.updateCountryDenominationSymbol(symbol, id)
+    }
+
     fun createDenominationRule(
         categoryId: String,
         countryId: String,

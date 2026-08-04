@@ -230,6 +230,9 @@ SELECT * FROM country_denomination WHERE country_id = ?;
 getAllDenominations:
 SELECT * FROM country_denomination ORDER BY name ASC;
 
+updateCountryDenominationSymbol:
+UPDATE country_denomination SET symbol = ? WHERE id = ?;
+
 getDenominationByNameAndCountry:
 SELECT * FROM country_denomination WHERE name = ? AND country_id = ? LIMIT 1;
 

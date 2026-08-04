@@ -32,11 +32,32 @@ class DenominationsViewModel(
     private val _editingDenomination = MutableStateFlow<DenominationModel?>(null)
     val editingDenomination: StateFlow<DenominationModel?> = _editingDenomination.asStateFlow()
 
+    private val _editingSymbolDenomination = MutableStateFlow<DenominationModel?>(null)
+    val editingSymbolDenomination: StateFlow<DenominationModel?> = _editingSymbolDenomination.asStateFlow()
+
     private val _appError = MutableStateFlow<String?>(null)
     val appError: StateFlow<String?> = _appError.asStateFlow()
 
     fun setEditingDenomination(denomination: DenominationModel?) {
         _editingDenomination.value = denomination
+    }
+
+    fun setEditingSymbolDenomination(denomination: DenominationModel?) {
+        _editingSymbolDenomination.value = denomination
+    }
+
+    fun updateSymbol(
+        denominationId: String,
+        symbol: String?,
+    ) {
+        viewModelScope.launch {
+            try {
+                countriesRepository.updateDenominationSymbol(denominationId, symbol)
+                _editingSymbolDenomination.value = null
+            } catch (e: Exception) {
+                _appError.value = "Failed to update symbol: ${e.message}"
+            }
+        }
     }
 
     fun applyRule(
