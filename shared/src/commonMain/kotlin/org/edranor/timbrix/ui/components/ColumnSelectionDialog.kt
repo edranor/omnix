@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import org.edranor.timbrix.presentation.CatalogColumn
 import org.edranor.timbrix.theme.Dimens
 
@@ -35,16 +39,24 @@ fun ColumnSelectionDialog(
         onDismissRequest = onDismiss,
         title = { Text("Select Columns", style = MaterialTheme.typography.titleLarge) },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 for (column in availableColumns) {
                     val isChecked = visibleColumns.contains(column)
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = isChecked,
+                                    role = Role.Checkbox,
+                                    onValueChange = { onColumnToggle(column) },
+                                )
+                                .padding(vertical = Dimens.paddingSmall),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
                             checked = isChecked,
-                            onCheckedChange = { onColumnToggle(column) },
+                            onCheckedChange = null,
                         )
                         Text(
                             text = column.title,

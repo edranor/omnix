@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import org.edranor.timbrix.shared.db.TimbrixDatabase
 import org.edranor.timbrix.shared.domain.CatalogItemsRepository
 
 /**
@@ -19,7 +20,10 @@ import org.edranor.timbrix.shared.domain.CatalogItemsRepository
  *
  * @property repository The repository for accessing collectibles data.
  */
-class CatalogViewModel(private val repository: CatalogItemsRepository?) : ViewModel() {
+class CatalogViewModel(
+    private val repository: CatalogItemsRepository?,
+    private val database: TimbrixDatabase? = null,
+) : ViewModel() {
     private val _isTableView = MutableStateFlow(true)
     val isTableView: StateFlow<Boolean> = _isTableView.asStateFlow()
 
@@ -31,6 +35,25 @@ class CatalogViewModel(private val repository: CatalogItemsRepository?) : ViewMo
 
     private val _visibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
     val visibleColumns: StateFlow<List<CatalogColumn>> = _visibleColumns.asStateFlow()
+
+    init {
+        try {
+            val saved = database?.collectiblesQueries?.getSetting("visible_columns")?.executeAsOneOrNull()
+            if (saved != null && saved.isNotBlank()) {
+                val ids = saved.split(",")
+                val loadedColumns =
+                    ids.mapNotNull { id ->
+                        CatalogColumn.availableStaticColumns.find { it.id == id }
+                            ?: if (id.startsWith("detail_")) CatalogColumn.DynamicDetail(id.removePrefix("detail_")) else null
+                    }
+                if (loadedColumns.isNotEmpty()) {
+                    _visibleColumns.value = loadedColumns
+                }
+            }
+        } catch (e: Exception) {
+            // Ignore if table doesn't exist yet
+        }
+    }
 
     val pageSize = 100L
 
@@ -121,8 +144,15 @@ class CatalogViewModel(private val repository: CatalogItemsRepository?) : ViewMo
                 current + column
             }
         // Keep them ordered correctly based on the static list order, and append dynamic ones.
-        _visibleColumns.value = CatalogColumn.availableStaticColumns.filter {
-            it in updated
-        } + updated.filterIsInstance<CatalogColumn.DynamicDetail>()
+        val ordered =
+            CatalogColumn.availableStaticColumns.filter { it in updated } +
+                updated.filterIsInstance<CatalogColumn.DynamicDetail>()
+        _visibleColumns.value = ordered
+
+        try {
+            database?.collectiblesQueries?.upsertSetting("visible_columns", ordered.joinToString(",") { it.id })
+        } catch (e: Exception) {
+            // Ignore if table doesn't exist yet
+        }
     }
 }

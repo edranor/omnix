@@ -283,3 +283,17 @@ FROM catalog_item
 WHERE overprint_root_colnect_id = :rootColnectId
    OR colnect_id = :rootColnectId
 ORDER BY issue_date ASC, title ASC;
+
+-- ==============================================================================
+-- 4. SETTINGS LAYER
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+upsertSetting:
+INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);
+
+getSetting:
+SELECT value FROM app_settings WHERE key = ?;

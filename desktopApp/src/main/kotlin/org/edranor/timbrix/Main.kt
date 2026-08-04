@@ -29,6 +29,7 @@ fun main() =
         if (isNewDb) {
             TimbrixDatabase.Schema.create(driver)
         }
+        driver.execute(null, "CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);", 0)
 
         val database = TimbrixDatabase(driver)
 

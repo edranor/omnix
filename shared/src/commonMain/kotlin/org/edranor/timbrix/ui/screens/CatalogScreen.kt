@@ -47,7 +47,12 @@ fun CatalogScreen(
     database: TimbrixDatabase?,
     onOpenDrawer: () -> Unit,
     viewModel: CatalogViewModel =
-        viewModel { CatalogViewModel(database?.let { org.edranor.timbrix.shared.domain.CatalogItemsRepository(it) }) },
+        viewModel {
+            CatalogViewModel(
+                repository = database?.let { org.edranor.timbrix.shared.domain.CatalogItemsRepository(it) },
+                database = database,
+            )
+        },
 ) {
     val isTableView by viewModel.isTableView.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
