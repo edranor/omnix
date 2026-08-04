@@ -67,16 +67,37 @@ class ColnectImporter(private val database: TimbrixDatabase) {
         val rows = CsvParser.parseCsvWithHeader(validCsvContent)
         var importedCount = 0
 
-        val firstLine = rawContent.substringBefore("\n").lowercase()
-        val (categoryId, categoryName) =
+        val firstLine = rawContent.substringBefore("\n").trim()
+        val onMatch = Regex("(?i)^(.+?)\\s+on\\s+(.+?)$").find(firstLine.replace("\"", ""))
+
+        val categoryId: String
+        val categoryName: String
+        val source: String
+
+        if (onMatch != null) {
+            val rawCat = onMatch.groupValues[1].trim()
+            categoryName = rawCat.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+            categoryId = categoryName.lowercase()
+            source = onMatch.groupValues[2].trim()
+        } else {
+            // fallbacks if regex doesn't match
+            source = "Colnect"
+            val fn = fileName.lowercase()
             when {
-                firstLine.contains("coins on colnect") -> "coins" to "Coins"
-                firstLine.contains("banknotes on colnect") -> "banknotes" to "Banknotes"
-                firstLine.contains("stamps on colnect") -> "stamps" to "Stamps"
-                fileName.contains("_coins_", ignoreCase = true) -> "coins" to "Coins" // fallback
-                fileName.contains("_banknotes_", ignoreCase = true) -> "banknotes" to "Banknotes" // fallback
-                else -> "stamps" to "Stamps" // ultimate fallback
+                fn.contains("_coins_") -> {
+                    categoryId = "coins"
+                    categoryName = "Coins"
+                }
+                fn.contains("_banknotes_") -> {
+                    categoryId = "banknotes"
+                    categoryName = "Banknotes"
+                }
+                else -> {
+                    categoryId = "stamps"
+                    categoryName = "Stamps"
+                }
             }
+        }
 
         val knownCatalogs =
             mapOf(
@@ -138,6 +159,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
 
                 val detailsJson =
                     buildJsonObject {
+                        put("Source", source)
                         rowMap.forEach { (key, value) ->
                             val excludedKeys =
                                 listOf(
