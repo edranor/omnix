@@ -1,7 +1,8 @@
 package org.edranor.timbrix.presentation
 
 enum class ColumnAlignment {
-    Left, Center
+    Left,
+    Center,
 }
 
 /**
