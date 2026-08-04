@@ -45,6 +45,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.sqldelight.coroutines)
             implementation(libs.kotlinx.serialization.json)
+            implementation("sh.calvin.reorderable:reorderable:2.5.1")
         }
         val jvmMain by getting {
             dependencies {

@@ -60,6 +60,7 @@ fun CatalogScreen(
     val items by viewModel.items.collectAsState(initial = emptyList())
     val totalItems by viewModel.totalItems.collectAsState(initial = 0L)
     val visibleColumns by viewModel.visibleColumns.collectAsState()
+    val allColumns by viewModel.allColumns.collectAsState()
 
     var showColumnDialog by remember { mutableStateOf(false) }
 
@@ -99,8 +100,9 @@ fun CatalogScreen(
         if (showColumnDialog) {
             org.edranor.timbrix.ui.components.ColumnSelectionDialog(
                 visibleColumns = visibleColumns,
-                availableColumns = org.edranor.timbrix.presentation.CatalogColumn.availableStaticColumns,
+                availableColumns = allColumns,
                 onColumnToggle = viewModel::toggleColumn,
+                onColumnReorder = viewModel::reorderColumn,
                 onDismiss = { showColumnDialog = false },
             )
         }

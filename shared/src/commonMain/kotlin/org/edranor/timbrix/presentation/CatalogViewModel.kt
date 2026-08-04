@@ -36,18 +36,32 @@ class CatalogViewModel(
     private val _visibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
     val visibleColumns: StateFlow<List<CatalogColumn>> = _visibleColumns.asStateFlow()
 
+    private val _allColumns = MutableStateFlow(CatalogColumn.availableStaticColumns)
+    val allColumns: StateFlow<List<CatalogColumn>> = _allColumns.asStateFlow()
+
     init {
         try {
+            val allSaved = database?.collectiblesQueries?.getSetting("all_columns")?.executeAsOneOrNull()
+            if (allSaved != null && allSaved.isNotBlank()) {
+                val ids = allSaved.split(",")
+                val loadedAll =
+                    ids.mapNotNull { id ->
+                        CatalogColumn.availableStaticColumns.find { it.id == id }
+                            ?: if (id.startsWith("detail_")) CatalogColumn.DynamicDetail(id.removePrefix("detail_")) else null
+                    }
+                val missing = CatalogColumn.availableStaticColumns - loadedAll.toSet()
+                _allColumns.value = loadedAll + missing
+            }
+
             val saved = database?.collectiblesQueries?.getSetting("visible_columns")?.executeAsOneOrNull()
             if (saved != null && saved.isNotBlank()) {
                 val ids = saved.split(",")
                 val loadedColumns =
                     ids.mapNotNull { id ->
-                        CatalogColumn.availableStaticColumns.find { it.id == id }
-                            ?: if (id.startsWith("detail_")) CatalogColumn.DynamicDetail(id.removePrefix("detail_")) else null
+                        _allColumns.value.find { it.id == id }
                     }
                 if (loadedColumns.isNotEmpty()) {
-                    _visibleColumns.value = loadedColumns
+                    _visibleColumns.value = _allColumns.value.filter { it in loadedColumns }
                 }
             }
         } catch (e: Exception) {
@@ -145,12 +159,41 @@ class CatalogViewModel(
             }
         // Keep them ordered correctly based on the static list order, and append dynamic ones.
         val ordered =
-            CatalogColumn.availableStaticColumns.filter { it in updated } +
-                updated.filterIsInstance<CatalogColumn.DynamicDetail>()
+            _allColumns.value.filter {
+                it in updated
+            } + updated.filterIsInstance<CatalogColumn.DynamicDetail>().filterNot { it in _allColumns.value }
         _visibleColumns.value = ordered
 
         try {
             database?.collectiblesQueries?.upsertSetting("visible_columns", ordered.joinToString(",") { it.id })
+        } catch (e: Exception) {
+            // Ignore if table doesn't exist yet
+        }
+    }
+
+    /**
+     * Reorders a column in the allColumns list and updates visibleColumns ordering.
+     */
+    fun reorderColumn(
+        fromIndex: Int,
+        toIndex: Int,
+    ) {
+        val list = _allColumns.value.toMutableList()
+        if (fromIndex !in list.indices || toIndex !in list.indices) return
+        val item = list.removeAt(fromIndex)
+        list.add(toIndex, item)
+        _allColumns.value = list
+
+        // Re-evaluate visible columns order
+        val orderedVisible =
+            list.filter {
+                it in _visibleColumns.value
+            } + _visibleColumns.value.filterIsInstance<CatalogColumn.DynamicDetail>().filterNot { it in list }
+        _visibleColumns.value = orderedVisible
+
+        try {
+            database?.collectiblesQueries?.upsertSetting("all_columns", list.joinToString(",") { it.id })
+            database?.collectiblesQueries?.upsertSetting("visible_columns", orderedVisible.joinToString(",") { it.id })
         } catch (e: Exception) {
             // Ignore if table doesn't exist yet
         }
