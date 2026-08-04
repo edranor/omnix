@@ -1,3 +1,39 @@
-# TODO
+# TODO - Code Smells & Tech Debt
 
-*No code smells or high-priority technical debt remaining!*
+Ranked by Priority:
+
+## High Priority
+
+### 1. Coroutine Dispatcher Misuse (UI Freezes)
+**The Smell:** Synchronous/blocking SQL transactions (e.g., `ColnectImporter.importCsv`, `insertCatalogItem`) are being called from UI-bound ViewModel scopes. `Dispatchers.Default` is also being misused for heavy I/O operations like DB reads.
+**Why it's bad:** Blocking the main thread will cause UI stuttering and ANRs (Application Not Responding) during data imports. `Dispatchers.Default` is for CPU-bound tasks, not I/O.
+**How to fix:** Refactor repository methods to be `suspend` functions and wrap database transactions in `withContext(Dispatchers.IO)`.
+
+### 2. Database Schema Smells (Orphaned Data & Slow Queries)
+**The Smell:** Core relationships (like `catalog_item.country_id`) lack `ON DELETE SET NULL` or `CASCADE` rules. Also, `getDistinctDetailKeys` parses every JSON blob in Kotlin to extract dynamic keys.
+**Why it's bad:** Deleting a referenced entity will leave dangling pointers (crashing joins). The JSON key extraction will become exponentially slower and more memory-intensive as the catalog grows.
+**How to fix:** Add proper `ON DELETE` constraints to schema definitions. Offload JSON key extraction to SQLite's native `json_each`/`json_tree` functions or maintain a normalization table.
+
+## Medium Priority
+
+### 3. State Hoisting Violations (Composables taking ViewModels)
+**The Smell:** Composables like `CategoryEditor`, `CountryEditor`, etc., take ViewModel instances directly as parameters.
+**Why it's bad:** Tightly couples the UI to specific ViewModels, making Compose Previews impossible and destroying component reusability.
+**How to fix:** Pass minimal state (e.g., `UiState`) and callback lambdas (e.g., `onSave`, `onDelete`) into Composables. Hoist ViewModel injection to the navigation/screen root.
+
+### 4. Giant Composable Functions
+**The Smell:** `CatalogScreen`, `CategoryEditor`, and `DenominationEditor` are huge (200-270+ lines) and contain multiple dialogs and layout rules in one body.
+**Why it's bad:** Violates Single Responsibility Principle, making them incredibly hard to read, maintain, and modify.
+**How to fix:** Extract dialogs (Add/Edit, Delete Confirmations) and complex panels into their own isolated Composable functions.
+
+### 5. Code Duplication in CRUD Editors
+**The Smell:** The reference data editors (`CatalogEditor`, `CountryEditor`, `ConditionEditor`, etc.) copy-paste the exact same List + Dialog UI structure.
+**Why it's bad:** Any bug fix or UI enhancement must be replicated 5+ times.
+**How to fix:** Create a generic `CrudListEditor<T>` Composable that takes a list of generic items, column definitions, and action callbacks.
+
+## Low Priority
+
+### 6. Hardcoded Strings in the UI
+**The Smell:** All user-facing text strings are hardcoded literals (e.g., `Text("Save")`).
+**Why it's bad:** Prevents localization (translation) and makes bulk string updates tedious.
+**How to fix:** Introduce a centralized resource management system (like Compose Multiplatform Resources) and replace literals with resource lookups.
