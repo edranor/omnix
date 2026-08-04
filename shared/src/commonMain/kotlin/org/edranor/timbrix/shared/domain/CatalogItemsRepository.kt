@@ -3,12 +3,16 @@ package org.edranor.timbrix.shared.domain
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOne
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.edranor.timbrix.shared.db.TimbrixDatabase
 
-class CatalogItemsRepository(private val database: TimbrixDatabase) {
+class CatalogItemsRepository(
+    private val database: TimbrixDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) {
     private val queries = database.collectiblesQueries
 
     fun getCatalogItemsPaged(
@@ -17,14 +21,14 @@ class CatalogItemsRepository(private val database: TimbrixDatabase) {
     ): Flow<List<CatalogItemModel>> {
         return queries.getCatalogItemsPaged(limit, offset)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
     fun getAllCatalogItems(): Flow<List<CatalogItemModel>> {
         return queries.getAllCatalogItems()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
@@ -35,54 +39,54 @@ class CatalogItemsRepository(private val database: TimbrixDatabase) {
     ): Flow<List<CatalogItemModel>> {
         return queries.searchCatalogItemsPaged(query, limit, offset)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
     fun getCatalogItemsCount(): Flow<Long> {
         return queries.getCatalogItemsCount()
             .asFlow()
-            .mapToOne(Dispatchers.Default)
+            .mapToOne(dispatcher)
     }
 
     fun searchCatalogItemsCount(query: String): Flow<Long> {
         return queries.searchCatalogItemsCount(query)
             .asFlow()
-            .mapToOne(Dispatchers.Default)
+            .mapToOne(dispatcher)
     }
 
     fun getCatalogItemById(id: String): Flow<CatalogItemModel?> {
         return queries.getCatalogItemById(id)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list -> list.firstOrNull()?.toDomainModel() }
     }
 
     fun getMinorVariants(rootColnectId: String): Flow<List<CatalogItemModel>> {
         return queries.getMinorVariants(rootColnectId)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
     fun getMajorVariants(rootColnectId: String): Flow<List<CatalogItemModel>> {
         return queries.getMajorVariants(rootColnectId)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
     fun getOverprintVariants(rootColnectId: String): Flow<List<CatalogItemModel>> {
         return queries.getOverprintVariants(rootColnectId)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
     fun getPhysicalItemsForCatalogItem(catalogItemId: String): Flow<List<org.edranor.timbrix.shared.db.Physical_item>> {
         return queries.getPhysicalItemsForCatalogItem(catalogItemId)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
     }
 
     fun insertCatalogItem(item: CatalogItemModel) {

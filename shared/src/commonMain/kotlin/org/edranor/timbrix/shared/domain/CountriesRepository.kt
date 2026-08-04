@@ -2,12 +2,16 @@ package org.edranor.timbrix.shared.domain
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.edranor.timbrix.shared.db.TimbrixDatabase
 
-class CountriesRepository(private val database: TimbrixDatabase) {
+class CountriesRepository(
+    private val database: TimbrixDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) {
     private val queries = database.collectiblesQueries
 
     fun getOrCreateCountry(name: String): String {
@@ -24,7 +28,7 @@ class CountriesRepository(private val database: TimbrixDatabase) {
     fun getAllCountries(): Flow<List<CountryModel>> {
         return queries.getAllCountries()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
