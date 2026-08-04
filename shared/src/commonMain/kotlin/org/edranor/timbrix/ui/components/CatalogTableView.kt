@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -24,6 +26,7 @@ fun CatalogTableView(
     visibleColumns: List<org.edranor.timbrix.presentation.CatalogColumn>,
     columnAlignments: Map<String, org.edranor.timbrix.presentation.ColumnAlignment>,
     columnWeights: Map<String, Float>,
+    listState: LazyListState = rememberLazyListState(),
     onNextPage: () -> Unit,
     onPrevPage: () -> Unit,
     onFetchMajorVariants: (String) -> Flow<List<CatalogItemModel>>,
@@ -62,8 +65,16 @@ fun CatalogTableView(
                 catalogHeaderOverride = catalogHeader,
                 resolvedColumns = resolvedColumns,
             )
-            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-            LazyColumn(modifier = Modifier.weight(1f)) {
+            HorizontalDivider(modifier = Modifier.padding(top = Dimens.paddingSmall))
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f),
+                flingBehavior =
+                    androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(
+                        lazyListState = listState,
+                        snapPosition = androidx.compose.foundation.gestures.snapping.SnapPosition.Start,
+                    ),
+            ) {
                 if (currentPage > 0) {
                     item {
                         PaginationControls(
@@ -75,16 +86,18 @@ fun CatalogTableView(
                     }
                 }
                 items(items) { item ->
-                    CatalogTableRow(
-                        isHeader = false,
-                        isMixedCatalog = isMixed,
-                        item = item,
-                        resolvedColumns = resolvedColumns,
-                        onFetchMajorVariants = onFetchMajorVariants,
-                        onFetchMinorVariants = onFetchMinorVariants,
-                        onFetchOverprintVariants = onFetchOverprintVariants,
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                    Column {
+                        CatalogTableRow(
+                            isHeader = false,
+                            isMixedCatalog = isMixed,
+                            item = item,
+                            resolvedColumns = resolvedColumns,
+                            onFetchMajorVariants = onFetchMajorVariants,
+                            onFetchMinorVariants = onFetchMinorVariants,
+                            onFetchOverprintVariants = onFetchOverprintVariants,
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                    }
                 }
                 if (currentPage < totalPages - 1) {
                     item {

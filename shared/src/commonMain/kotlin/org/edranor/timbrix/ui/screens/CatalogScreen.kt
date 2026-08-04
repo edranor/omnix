@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,16 +59,23 @@ fun CatalogScreen(
     val currentPage by viewModel.currentPage.collectAsState()
     val items by viewModel.items.collectAsState(initial = emptyList())
     val totalItems by viewModel.totalItems.collectAsState(initial = 0L)
-    val visibleColumns by viewModel.visibleColumns.collectAsState()
+    val tableVisibleColumns by viewModel.tableVisibleColumns.collectAsState()
+    val cardVisibleColumns by viewModel.cardVisibleColumns.collectAsState()
     val allColumns by viewModel.allColumns.collectAsState()
     val columnAlignments by viewModel.columnAlignments.collectAsState()
     val columnWeights by viewModel.columnWeights.collectAsState()
+    val cardColumnSpacing by viewModel.cardColumnSpacing.collectAsState()
+    val cardMaxHeight by viewModel.cardMaxHeight.collectAsState()
+    val cardTitleFieldCount by viewModel.cardTitleFieldCount.collectAsState()
+    val cardRepeatedTitleColumnIds by viewModel.cardRepeatedTitleColumnIds.collectAsState()
 
     var showSettingsPanel by remember { mutableStateOf(false) }
     var panelOnLeft by remember { mutableStateOf(false) }
 
     val pageSize = viewModel.pageSize
     val totalPages = if (totalItems == 0L) 1 else ((totalItems + pageSize - 1) / pageSize).toInt()
+
+    val currentVisibleColumns = if (isTableView) tableVisibleColumns else cardVisibleColumns
 
     Scaffold(
         topBar = {
@@ -80,12 +87,13 @@ fun CatalogScreen(
                     }
                 },
                 actions = {
-                    if (isTableView) {
-                        TextButton(onClick = { showSettingsPanel = true }) {
-                            Text("Columns", color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
+                    TextButton(onClick = { showSettingsPanel = true }) {
+                        Text("Layout", color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
-                    TextButton(onClick = { viewModel.setTableView(!isTableView) }) {
+                    TextButton(onClick = {
+                        viewModel.setTableView(!isTableView)
+                        showSettingsPanel = false
+                    }) {
                         Text(
                             if (isTableView) "Switch to Cards" else "Switch to Table",
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -127,6 +135,7 @@ fun CatalogScreen(
                         )
                     }
                 } else {
+                    val listState = rememberLazyListState()
                     val onNextPage = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) }
                     val onPrevPage = { if (currentPage > 0) viewModel.setPage(currentPage - 1) }
 
@@ -135,9 +144,10 @@ fun CatalogScreen(
                             items = items,
                             currentPage = currentPage,
                             totalPages = totalPages,
-                            visibleColumns = visibleColumns,
+                            visibleColumns = tableVisibleColumns,
                             columnAlignments = columnAlignments,
                             columnWeights = columnWeights,
+                            listState = listState,
                             onNextPage = onNextPage,
                             onPrevPage = onPrevPage,
                             onFetchMajorVariants = viewModel::getMajorVariants,
@@ -149,12 +159,17 @@ fun CatalogScreen(
                             items = items,
                             currentPage = currentPage,
                             totalPages = totalPages,
-                            visibleColumns = visibleColumns,
+                            visibleColumns = cardVisibleColumns,
                             onNextPage = onNextPage,
                             onPrevPage = onPrevPage,
                             onFetchMajorVariants = viewModel::getMajorVariants,
                             onFetchMinorVariants = viewModel::getMinorVariants,
                             onFetchOverprintVariants = viewModel::getOverprintVariants,
+                            cardColumnSpacing = cardColumnSpacing,
+                            cardMaxHeight = cardMaxHeight,
+                            cardTitleFieldCount = cardTitleFieldCount,
+                            cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                            listState = listState,
                         )
                     }
                 }
@@ -166,10 +181,15 @@ fun CatalogScreen(
                     org.edranor.timbrix.ui.components.ColumnSettingsPanel(
                         state =
                             org.edranor.timbrix.ui.components.ColumnSettingsState(
-                                visibleColumns = visibleColumns,
+                                visibleColumns = currentVisibleColumns,
                                 availableColumns = allColumns,
                                 columnAlignments = columnAlignments,
                                 columnWeights = columnWeights,
+                                showAdvancedSettings = isTableView,
+                                cardColumnSpacing = cardColumnSpacing,
+                                cardMaxHeight = cardMaxHeight,
+                                cardTitleFieldCount = cardTitleFieldCount,
+                                cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
                             ),
                         events =
                             org.edranor.timbrix.ui.components.ColumnSettingsEvents(
@@ -179,6 +199,10 @@ fun CatalogScreen(
                                 onReorder = viewModel::reorderColumn,
                                 onToggleSide = { panelOnLeft = !panelOnLeft },
                                 onClose = { showSettingsPanel = false },
+                                onCardColumnSpacingChange = viewModel::setCardColumnSpacing,
+                                onCardMaxHeightChange = viewModel::setCardMaxHeight,
+                                onCardTitleFieldCountChange = viewModel::setCardTitleFieldCount,
+                                onToggleRepeatTitleColumn = viewModel::toggleCardRepeatedTitleColumn,
                             ),
                     )
                 }

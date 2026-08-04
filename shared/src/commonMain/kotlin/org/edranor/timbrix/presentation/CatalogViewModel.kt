@@ -38,12 +38,32 @@ class CatalogViewModel(
     companion object {
         private const val SETTING_ALL_COLUMNS = "all_columns"
         private const val SETTING_VISIBLE_COLUMNS = "visible_columns"
+        private const val SETTING_CARD_VISIBLE_COLUMNS = "card_visible_columns"
         private const val SETTING_COLUMN_ALIGNMENTS = "column_alignments"
         private const val SETTING_COLUMN_WEIGHTS = "column_weights"
+        private const val SETTING_CARD_COLUMN_SPACING = "card_column_spacing"
+        private const val SETTING_CARD_MAX_HEIGHT = "card_max_height"
+        private const val SETTING_CARD_TITLE_FIELDS = "card_title_fields"
+        private const val SETTING_CARD_REPEATED_TITLE_COLUMNS = "card_repeated_title_cols"
     }
 
-    private val _visibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
-    val visibleColumns: StateFlow<List<CatalogColumn>> = _visibleColumns.asStateFlow()
+    private val _tableVisibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
+    val tableVisibleColumns: StateFlow<List<CatalogColumn>> = _tableVisibleColumns.asStateFlow()
+
+    private val _cardVisibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
+    val cardVisibleColumns: StateFlow<List<CatalogColumn>> = _cardVisibleColumns.asStateFlow()
+
+    private val _cardColumnSpacing = MutableStateFlow(32f)
+    val cardColumnSpacing: StateFlow<Float> = _cardColumnSpacing.asStateFlow()
+
+    private val _cardMaxHeight = MutableStateFlow(120f)
+    val cardMaxHeight: StateFlow<Float> = _cardMaxHeight.asStateFlow()
+
+    private val _cardTitleFieldCount = MutableStateFlow(1)
+    val cardTitleFieldCount: StateFlow<Int> = _cardTitleFieldCount.asStateFlow()
+
+    private val _cardRepeatedTitleColumnIds = MutableStateFlow<Set<String>>(emptySet())
+    val cardRepeatedTitleColumnIds: StateFlow<Set<String>> = _cardRepeatedTitleColumnIds.asStateFlow()
 
     private val _allColumns = MutableStateFlow(CatalogColumn.availableStaticColumns)
     val allColumns: StateFlow<List<CatalogColumn>> = _allColumns.asStateFlow()
@@ -68,15 +88,27 @@ class CatalogViewModel(
                 _allColumns.value = loadedAll + missing
             }
 
-            val saved = database?.collectiblesQueries?.getSetting(SETTING_VISIBLE_COLUMNS)?.executeAsOneOrNull()
-            if (saved != null && saved.isNotBlank()) {
-                val ids = saved.split(",")
+            val savedTable = database?.collectiblesQueries?.getSetting(SETTING_VISIBLE_COLUMNS)?.executeAsOneOrNull()
+            if (savedTable != null && savedTable.isNotBlank()) {
+                val ids = savedTable.split(",")
                 val loadedColumns =
                     ids.mapNotNull { id ->
                         _allColumns.value.find { it.id == id }
                     }
                 if (loadedColumns.isNotEmpty()) {
-                    _visibleColumns.value = _allColumns.value.filter { it in loadedColumns }
+                    _tableVisibleColumns.value = _allColumns.value.filter { it in loadedColumns }
+                }
+            }
+
+            val savedCard = database?.collectiblesQueries?.getSetting(SETTING_CARD_VISIBLE_COLUMNS)?.executeAsOneOrNull()
+            if (savedCard != null && savedCard.isNotBlank()) {
+                val ids = savedCard.split(",")
+                val loadedColumns =
+                    ids.mapNotNull { id ->
+                        _allColumns.value.find { it.id == id }
+                    }
+                if (loadedColumns.isNotEmpty()) {
+                    _cardVisibleColumns.value = _allColumns.value.filter { it in loadedColumns }
                 }
             }
 
@@ -114,6 +146,26 @@ class CatalogViewModel(
                         }
                     }.toMap()
                 _columnWeights.value = map
+            }
+
+            val savedSpacing = database?.collectiblesQueries?.getSetting(SETTING_CARD_COLUMN_SPACING)?.executeAsOneOrNull()
+            if (savedSpacing != null) {
+                savedSpacing.toFloatOrNull()?.let { _cardColumnSpacing.value = it }
+            }
+
+            val savedHeight = database?.collectiblesQueries?.getSetting(SETTING_CARD_MAX_HEIGHT)?.executeAsOneOrNull()
+            if (savedHeight != null) {
+                savedHeight.toFloatOrNull()?.let { _cardMaxHeight.value = it }
+            }
+
+            val savedTitleCount = database?.collectiblesQueries?.getSetting(SETTING_CARD_TITLE_FIELDS)?.executeAsOneOrNull()
+            if (savedTitleCount != null) {
+                savedTitleCount.toIntOrNull()?.let { _cardTitleFieldCount.value = it }
+            }
+
+            val savedRepeatedCols = database?.collectiblesQueries?.getSetting(SETTING_CARD_REPEATED_TITLE_COLUMNS)?.executeAsOneOrNull()
+            if (savedRepeatedCols != null) {
+                _cardRepeatedTitleColumnIds.value = savedRepeatedCols.split(",").filter { it.isNotBlank() }.toSet()
             }
 
             // Discover and append any new dynamic keys asynchronously
@@ -216,7 +268,11 @@ class CatalogViewModel(
      * @param column The column to toggle.
      */
     fun toggleColumn(column: CatalogColumn) {
-        val current = _visibleColumns.value
+        val isTable = _isTableView.value
+        val flow = if (isTable) _tableVisibleColumns else _cardVisibleColumns
+        val settingKey = if (isTable) SETTING_VISIBLE_COLUMNS else SETTING_CARD_VISIBLE_COLUMNS
+
+        val current = flow.value
         val updated =
             if (current.contains(column)) {
                 current - column
@@ -228,10 +284,10 @@ class CatalogViewModel(
             _allColumns.value.filter {
                 it in updated
             } + updated.filterIsInstance<CatalogColumn.DynamicDetail>().filterNot { it in _allColumns.value }
-        _visibleColumns.value = ordered
+        flow.value = ordered
 
         try {
-            database?.collectiblesQueries?.upsertSetting(SETTING_VISIBLE_COLUMNS, ordered.joinToString(",") { it.id })
+            database?.collectiblesQueries?.upsertSetting(settingKey, ordered.joinToString(",") { it.id })
         } catch (e: Exception) {
             // Ignore if table doesn't exist yet
         }
@@ -250,16 +306,20 @@ class CatalogViewModel(
         list.add(toIndex, item)
         _allColumns.value = list
 
+        val isTable = _isTableView.value
+        val flow = if (isTable) _tableVisibleColumns else _cardVisibleColumns
+        val settingKey = if (isTable) SETTING_VISIBLE_COLUMNS else SETTING_CARD_VISIBLE_COLUMNS
+
         // Re-evaluate visible columns order
         val orderedVisible =
             list.filter {
-                it in _visibleColumns.value
-            } + _visibleColumns.value.filterIsInstance<CatalogColumn.DynamicDetail>().filterNot { it in list }
-        _visibleColumns.value = orderedVisible
+                it in flow.value
+            } + flow.value.filterIsInstance<CatalogColumn.DynamicDetail>().filterNot { it in list }
+        flow.value = orderedVisible
 
         try {
             database?.collectiblesQueries?.upsertSetting(SETTING_ALL_COLUMNS, list.joinToString(",") { it.id })
-            database?.collectiblesQueries?.upsertSetting(SETTING_VISIBLE_COLUMNS, orderedVisible.joinToString(",") { it.id })
+            database?.collectiblesQueries?.upsertSetting(settingKey, orderedVisible.joinToString(",") { it.id })
         } catch (e: Exception) {
             // Ignore if table doesn't exist yet
         }
@@ -304,6 +364,48 @@ class CatalogViewModel(
             database?.collectiblesQueries?.upsertSetting(SETTING_COLUMN_WEIGHTS, serialized)
         } catch (e: Exception) {
             // Ignore if table doesn't exist yet
+        }
+    }
+
+    fun setCardColumnSpacing(spacing: Float) {
+        _cardColumnSpacing.value = spacing
+        try {
+            database?.collectiblesQueries?.upsertSetting(SETTING_CARD_COLUMN_SPACING, spacing.toString())
+        } catch (e: Exception) {
+            // Ignore
+        }
+    }
+
+    fun setCardMaxHeight(height: Float) {
+        _cardMaxHeight.value = height
+        try {
+            database?.collectiblesQueries?.upsertSetting(SETTING_CARD_MAX_HEIGHT, height.toString())
+        } catch (e: Exception) {
+            // Ignore
+        }
+    }
+
+    fun setCardTitleFieldCount(count: Int) {
+        _cardTitleFieldCount.value = count
+        try {
+            database?.collectiblesQueries?.upsertSetting(SETTING_CARD_TITLE_FIELDS, count.toString())
+        } catch (e: Exception) {
+            // Ignore
+        }
+    }
+
+    fun toggleCardRepeatedTitleColumn(column: CatalogColumn) {
+        val current = _cardRepeatedTitleColumnIds.value.toMutableSet()
+        if (current.contains(column.id)) {
+            current.remove(column.id)
+        } else {
+            current.add(column.id)
+        }
+        _cardRepeatedTitleColumnIds.value = current
+        try {
+            database?.collectiblesQueries?.upsertSetting(SETTING_CARD_REPEATED_TITLE_COLUMNS, current.joinToString(","))
+        } catch (e: Exception) {
+            // Ignore
         }
     }
 }

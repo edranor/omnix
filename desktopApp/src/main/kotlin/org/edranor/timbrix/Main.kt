@@ -8,8 +8,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -18,23 +22,91 @@ import org.edranor.timbrix.shared.importer.ColnectImporter
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
+import java.util.prefs.Preferences
+
+private const val DEFAULT_WINDOW_WIDTH = 1200f
+private const val DEFAULT_WINDOW_HEIGHT = 800f
+
+private fun initDatabase(): TimbrixDatabase {
+    val dbFile = File("timbrix.db")
+    val isNewDb = !dbFile.exists() || dbFile.length() == 0L
+    val driver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
+
+    if (isNewDb) {
+        TimbrixDatabase.Schema.create(driver)
+    }
+    driver.execute(null, "CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);", 0)
+
+    return TimbrixDatabase(driver)
+}
+
+private fun handleImport(
+    database: TimbrixDatabase,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onImportComplete: (Int) -> Unit,
+) {
+    val dialog = FileDialog(null as Frame?, "Select Colnect CSV Files", FileDialog.LOAD)
+    dialog.isMultipleMode = true
+    dialog.file = "*.csv"
+    dialog.isVisible = true
+
+    val selectedFiles = dialog.files
+
+    if (selectedFiles.isNotEmpty()) {
+        scope.launch(Dispatchers.IO) {
+            val importer = ColnectImporter(database)
+            var total = 0
+            selectedFiles.forEach { file ->
+                println("Importing ${file.name} from UI...")
+                val result = importer.importCsv(file)
+                total += result.importedCount
+                if (result.errors.isNotEmpty()) {
+                    println("Errors for ${file.name}:")
+                    result.errors.forEach { println(" - $it") }
+                }
+            }
+            println("UI Import Complete! Total: $total")
+            onImportComplete(total)
+        }
+    }
+}
 
 fun main() =
     application {
-        // 1. Initialize SQLite Database for Desktop
-        val dbFile = File("timbrix.db")
-        val isNewDb = !dbFile.exists() || dbFile.length() == 0L
-        val driver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
+        val database = initDatabase()
 
-        if (isNewDb) {
-            TimbrixDatabase.Schema.create(driver)
-        }
-        driver.execute(null, "CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);", 0)
+        val prefs = Preferences.userRoot().node("timbrix_window")
+        val savedWidth = prefs.getFloat("width", DEFAULT_WINDOW_WIDTH)
+        val savedHeight = prefs.getFloat("height", DEFAULT_WINDOW_HEIGHT)
+        val savedX = prefs.getFloat("x", Float.NaN)
+        val savedY = prefs.getFloat("y", Float.NaN)
 
-        val database = TimbrixDatabase(driver)
+        val initialSize = DpSize(savedWidth.dp, savedHeight.dp)
+        val initialPosition =
+            if (savedX.isNaN() || savedY.isNaN()) {
+                WindowPosition.PlatformDefault
+            } else {
+                WindowPosition(savedX.dp, savedY.dp)
+            }
+
+        val windowState =
+            rememberWindowState(
+                size = initialSize,
+                position = initialPosition,
+            )
 
         Window(
-            onCloseRequest = ::exitApplication,
+            onCloseRequest = {
+                prefs.putFloat("width", windowState.size.width.value)
+                prefs.putFloat("height", windowState.size.height.value)
+                if (windowState.position is WindowPosition.Absolute) {
+                    val absPos = windowState.position as WindowPosition.Absolute
+                    prefs.putFloat("x", absPos.x.value)
+                    prefs.putFloat("y", absPos.y.value)
+                }
+                exitApplication()
+            },
+            state = windowState,
             title = "Timbrix Collectibles",
         ) {
             val scope = rememberCoroutineScope()
@@ -43,30 +115,8 @@ fun main() =
             App(
                 database = database,
                 onImportRequested = {
-                    // Open native file picker dialog
-                    val dialog = FileDialog(null as Frame?, "Select Colnect CSV Files", FileDialog.LOAD)
-                    dialog.isMultipleMode = true
-                    dialog.file = "*.csv"
-                    dialog.isVisible = true
-
-                    val selectedFiles = dialog.files
-
-                    if (selectedFiles.isNotEmpty()) {
-                        scope.launch(Dispatchers.IO) {
-                            val importer = ColnectImporter(database)
-                            var total = 0
-                            selectedFiles.forEach { file ->
-                                println("Importing ${file.name} from UI...")
-                                val result = importer.importCsv(file)
-                                total += result.importedCount
-                                if (result.errors.isNotEmpty()) {
-                                    println("Errors for ${file.name}:")
-                                    result.errors.forEach { println(" - $it") }
-                                }
-                            }
-                            println("UI Import Complete! Total: $total")
-                            importedCount = total
-                        }
+                    handleImport(database, scope) { total ->
+                        importedCount = total
                     }
                 },
             )

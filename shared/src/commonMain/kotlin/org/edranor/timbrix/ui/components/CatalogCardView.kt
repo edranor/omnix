@@ -3,7 +3,9 @@ package org.edranor.timbrix.ui.components
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.Flow
@@ -22,9 +24,22 @@ fun CatalogCardView(
     onFetchMajorVariants: (String) -> Flow<List<CatalogItemModel>>,
     onFetchMinorVariants: (String) -> Flow<List<CatalogItemModel>>,
     onFetchOverprintVariants: (String) -> Flow<List<CatalogItemModel>>,
+    cardColumnSpacing: Float,
+    cardMaxHeight: Float,
+    cardTitleFieldCount: Int,
+    cardRepeatedTitleColumnIds: Set<String>,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(modifier = Modifier.weight(1f)) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            flingBehavior =
+                androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(
+                    lazyListState = listState,
+                    snapPosition = androidx.compose.foundation.gestures.snapping.SnapPosition.Start,
+                ),
+        ) {
             if (currentPage > 0) {
                 item {
                     PaginationControls(
@@ -42,6 +57,10 @@ fun CatalogCardView(
                     onFetchMajorVariants = onFetchMajorVariants,
                     onFetchMinorVariants = onFetchMinorVariants,
                     onFetchOverprintVariants = onFetchOverprintVariants,
+                    columnSpacing = cardColumnSpacing,
+                    maxHeight = cardMaxHeight,
+                    titleFieldCount = cardTitleFieldCount,
+                    repeatedTitleColumnIds = cardRepeatedTitleColumnIds,
                 )
             }
             if (currentPage < totalPages - 1) {

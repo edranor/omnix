@@ -25,7 +25,9 @@ sealed class CatalogColumn(
 
     data object CatalogCode : CatalogColumn("core_catalog", "Catalog", 1.5f)
 
-    data object Year : CatalogColumn("core_year", "Issued", 1.2f)
+    data object Issued : CatalogColumn("core_issued", "Issued", 1.2f)
+
+    data object IssueYear : CatalogColumn("core_issue_year", "Year", 1.0f)
 
     data object Title : CatalogColumn("core_title", "Title", 1.5f)
 
@@ -46,7 +48,8 @@ sealed class CatalogColumn(
             listOf(
                 Country,
                 CatalogCode,
-                Year,
+                Issued,
+                IssueYear,
                 Title,
                 Variant,
                 FaceValue,
@@ -58,7 +61,8 @@ sealed class CatalogColumn(
             listOf(
                 Country,
                 CatalogCode,
-                Year,
+                Issued,
+                IssueYear,
                 Title,
                 Variant,
                 FaceValue,

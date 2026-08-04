@@ -1,36 +1,47 @@
 package org.edranor.timbrix.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FormatAlignCenter
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.timbrix.presentation.CatalogColumn
 import org.edranor.timbrix.presentation.ColumnAlignment
@@ -52,6 +63,11 @@ data class ColumnSettingsState(
     val availableColumns: List<CatalogColumn>,
     val columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
     val columnWeights: Map<String, Float> = emptyMap(),
+    val showAdvancedSettings: Boolean = true,
+    val cardColumnSpacing: Float = 32f,
+    val cardMaxHeight: Float = 120f,
+    val cardTitleFieldCount: Int = 1,
+    val cardRepeatedTitleColumnIds: Set<String> = emptySet(),
 )
 
 data class ColumnSettingsEvents(
@@ -61,6 +77,10 @@ data class ColumnSettingsEvents(
     val onReorder: (from: Int, to: Int) -> Unit,
     val onToggleSide: () -> Unit,
     val onClose: () -> Unit,
+    val onCardColumnSpacingChange: (Float) -> Unit = {},
+    val onCardMaxHeightChange: (Float) -> Unit = {},
+    val onCardTitleFieldCountChange: (Int) -> Unit = {},
+    val onToggleRepeatTitleColumn: (CatalogColumn) -> Unit = {},
 )
 
 @Suppress("FunctionName", "ktlint:standard:function-naming")
@@ -81,7 +101,7 @@ fun ColumnSettingsPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Select Columns",
+                    text = if (state.showAdvancedSettings) "Table Layout" else "Card Layout",
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
@@ -99,34 +119,131 @@ fun ColumnSettingsPanel(
                     events.onReorder(from.index, to.index)
                 }
 
-            Text(
-                text = "Drag to reorder. Scroll to view more.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = Dimens.paddingSmall),
-            )
+            if (!state.showAdvancedSettings) {
+                var slidersExpanded by remember { mutableStateOf(false) }
 
-            LazyColumn(
-                state = lazyListState,
+                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { slidersExpanded = !slidersExpanded }
+                            .padding(vertical = Dimens.paddingSmall),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Layout Settings", style = MaterialTheme.typography.titleSmall)
+                    Icon(
+                        imageVector = if (slidersExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (slidersExpanded) "Collapse" else "Expand",
+                    )
+                }
+
+                AnimatedVisibility(visible = slidersExpanded) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                        Text("Title Fields (top N): ${state.cardTitleFieldCount}", style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.Slider(
+                            value = state.cardTitleFieldCount.toFloat(),
+                            onValueChange = { events.onCardTitleFieldCountChange(it.toInt()) },
+                            valueRange = 0f..5f,
+                            steps = 4,
+                            modifier = Modifier.height(24.dp),
+                        )
+
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+                        Text("Max Wrap Height: ${state.cardMaxHeight.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.Slider(
+                            value = state.cardMaxHeight,
+                            onValueChange = events.onCardMaxHeightChange,
+                            valueRange = 60f..400f,
+                            modifier = Modifier.height(24.dp),
+                        )
+
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+                        Text("Column Spacing: ${state.cardColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.Slider(
+                            value = state.cardColumnSpacing,
+                            onValueChange = events.onCardColumnSpacingChange,
+                            valueRange = 8f..120f,
+                            modifier = Modifier.height(24.dp),
+                        )
+
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+            }
+
+            var fieldsExpanded by remember { mutableStateOf(true) }
+
+            if (!state.showAdvancedSettings) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { fieldsExpanded = !fieldsExpanded }
+                            .padding(vertical = Dimens.paddingSmall),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Visible Fields", style = MaterialTheme.typography.titleSmall)
+                    Icon(
+                        imageVector = if (fieldsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (fieldsExpanded) "Collapse" else "Expand",
+                    )
+                }
+            } else {
+                fieldsExpanded = true
+            }
+
+            AnimatedVisibility(
+                visible = fieldsExpanded,
                 modifier = Modifier.weight(1f),
             ) {
-                items(state.availableColumns, key = { it.id }) { column ->
-                    ReorderableItem(reorderableState, key = column.id) { isDragging ->
-                        val isChecked = state.visibleColumns.contains(column)
-                        val weight = state.columnWeights[column.id] ?: column.weight
-                        val align = state.columnAlignments[column.id] ?: column.alignment
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Text(
+                        text = "Tip: drag to reorder",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = Dimens.paddingSmall),
+                    )
 
-                        ColumnSettingsRow(
-                            column = column,
-                            isChecked = isChecked,
-                            weight = weight,
-                            align = align,
-                            isDragging = isDragging,
-                            dragHandleModifier = Modifier.draggableHandle(),
-                            onColumnToggle = events.onToggle,
-                            onColumnWeightChange = events.onWeightChange,
-                            onColumnAlignmentToggle = events.onAlignmentToggle,
-                        )
+                    LazyColumn(
+                        state = lazyListState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        itemsIndexed(state.availableColumns, key = { _, col -> col.id }) { index, column ->
+                            ReorderableItem(reorderableState, key = column.id) { isDragging ->
+                                val isChecked = state.visibleColumns.contains(column)
+
+                                // We need to find the visible index to determine if it's a title field
+                                val visibleIndex = state.visibleColumns.indexOf(column)
+                                val isTitleField = visibleIndex in 0 until state.cardTitleFieldCount
+
+                                val weight = state.columnWeights[column.id] ?: column.weight
+                                val align = state.columnAlignments[column.id] ?: column.alignment
+
+                                ColumnSettingsRow(
+                                    column = column,
+                                    isChecked = isChecked,
+                                    isTitleField = isTitleField,
+                                    isRepeatedInBody = state.cardRepeatedTitleColumnIds.contains(column.id),
+                                    weight = weight,
+                                    align = align,
+                                    isDragging = isDragging,
+                                    showAdvancedSettings = state.showAdvancedSettings,
+                                    dragHandleModifier = Modifier.draggableHandle(),
+                                    onColumnToggle = events.onToggle,
+                                    onToggleRepeatInBody = events.onToggleRepeatTitleColumn,
+                                    onColumnWeightChange = events.onWeightChange,
+                                    onColumnAlignmentToggle = events.onAlignmentToggle,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -139,11 +256,15 @@ fun ColumnSettingsPanel(
 private fun ColumnSettingsRow(
     column: CatalogColumn,
     isChecked: Boolean,
+    isTitleField: Boolean,
+    isRepeatedInBody: Boolean,
     weight: Float,
     align: ColumnAlignment,
     isDragging: Boolean,
+    showAdvancedSettings: Boolean,
     dragHandleModifier: Modifier,
     onColumnToggle: (CatalogColumn) -> Unit,
+    onToggleRepeatInBody: (CatalogColumn) -> Unit,
     onColumnWeightChange: (CatalogColumn, Float) -> Unit,
     onColumnAlignmentToggle: (CatalogColumn) -> Unit,
 ) {
@@ -172,34 +293,56 @@ private fun ColumnSettingsRow(
         )
         Text(
             text = column.title,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f).padding(start = Dimens.paddingSmall, end = Dimens.paddingSmall),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (isChecked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
         )
 
-        if (isChecked) {
-            androidx.compose.material3.Slider(
-                value = weight,
-                onValueChange = { onColumnWeightChange(column, it) },
-                valueRange = 0.2f..3.0f,
-                modifier = Modifier.width(80.dp).height(24.dp).padding(end = Dimens.paddingSmall),
-            )
+        if (!showAdvancedSettings && isTitleField && isChecked) {
+            TooltipIconButton(
+                text = "Repeat field in body layout",
+                onClick = { onToggleRepeatInBody(column) },
+                modifier = Modifier.padding(end = Dimens.paddingSmall),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ContentCopy,
+                    contentDescription = "Repeat in body",
+                    tint =
+                        if (isRepeatedInBody) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                alpha = 0.3f,
+                            )
+                        },
+                )
+            }
         }
 
-        IconButton(onClick = { onColumnAlignmentToggle(column) }) {
-            if (align == ColumnAlignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.FormatAlignCenter,
-                    contentDescription = "Center Aligned",
-                    tint = MaterialTheme.colorScheme.primary,
+        if (showAdvancedSettings && isChecked) {
+            if (isChecked) {
+                androidx.compose.material3.Slider(
+                    value = weight,
+                    onValueChange = { onColumnWeightChange(column, it) },
+                    valueRange = 0.2f..3.0f,
+                    modifier = Modifier.width(80.dp).height(24.dp).padding(end = Dimens.paddingSmall),
                 )
-            } else {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.FormatAlignLeft,
-                    contentDescription = "Left Aligned",
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+            }
+
+            IconButton(onClick = { onColumnAlignmentToggle(column) }) {
+                if (align == ColumnAlignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.FormatAlignCenter,
+                        contentDescription = "Center Aligned",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.FormatAlignLeft,
+                        contentDescription = "Left Aligned",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
     }

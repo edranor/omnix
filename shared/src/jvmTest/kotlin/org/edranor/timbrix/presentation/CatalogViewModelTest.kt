@@ -96,18 +96,18 @@ class CatalogViewModelTest {
             // Grab a column that is NOT visible by default, e.g., the issue date or year
             // We know defaultColumns. For simplicity, let's grab one that isn't in defaultColumns,
             // or just toggle one off.
-            val columnToToggleOff = viewModel.visibleColumns.value.first()
+            val columnToToggleOff = viewModel.tableVisibleColumns.value.first()
 
-            assertTrue(viewModel.visibleColumns.value.contains(columnToToggleOff))
+            assertTrue(viewModel.tableVisibleColumns.value.contains(columnToToggleOff))
 
             // Toggle off
             viewModel.toggleColumn(columnToToggleOff)
 
-            assertFalse(viewModel.visibleColumns.value.contains(columnToToggleOff))
+            assertFalse(viewModel.tableVisibleColumns.value.contains(columnToToggleOff))
 
             // Toggle back on
             viewModel.toggleColumn(columnToToggleOff)
 
-            assertTrue(viewModel.visibleColumns.value.contains(columnToToggleOff))
+            assertTrue(viewModel.tableVisibleColumns.value.contains(columnToToggleOff))
         }
 }

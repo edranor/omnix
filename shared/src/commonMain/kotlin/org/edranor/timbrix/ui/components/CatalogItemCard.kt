@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.presentation.CatalogColumn
@@ -28,6 +30,7 @@ import org.edranor.timbrix.theme.Dimens
  *
  * @param item The [CatalogItemModel] to display.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogItemCard(
@@ -37,6 +40,10 @@ fun CatalogItemCard(
     onFetchMajorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
     onFetchMinorVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
     onFetchOverprintVariants: ((String) -> kotlinx.coroutines.flow.Flow<List<CatalogItemModel>>)? = null,
+    columnSpacing: Float = 32f,
+    maxHeight: Float = 120f,
+    titleFieldCount: Int = 1,
+    repeatedTitleColumnIds: Set<String> = emptySet(),
 ) {
     Card(
         modifier =
@@ -47,63 +54,126 @@ fun CatalogItemCard(
         colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
     ) {
         Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            val nonVariantColumns = visibleColumns.filter { it !is CatalogColumn.Variant }
+            val titleColumns = nonVariantColumns.take(titleFieldCount)
+            val bodyColumns = visibleColumns.filter { it !in titleColumns || repeatedTitleColumnIds.contains(it.id) }
+
+            val showVariants = visibleColumns.any { it is CatalogColumn.Variant }
+
+            if (titleColumns.isNotEmpty() || showVariants) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (titleColumns.isNotEmpty()) {
+                        val titleText =
+                            titleColumns.mapNotNull { column ->
+                                when (column) {
+                                    is CatalogColumn.Title -> item.title
+                                    is CatalogColumn.Country -> item.displayCountry
+                                    is CatalogColumn.ColnectNo -> item.colnectId
+                                    is CatalogColumn.CatalogCode -> item.catalogCode
+                                    is CatalogColumn.Issued -> item.issueDate
+                                    is CatalogColumn.IssueYear -> item.issueYear?.toString()
+                                    is CatalogColumn.FaceValue -> item.faceValue
+                                    is CatalogColumn.DynamicDetail -> item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
+                                    else -> null
+                                }?.takeIf { it.isNotBlank() }
+                            }.joinToString(" - ")
+
+                        Text(
+                            text = titleText.ifBlank { "Untitled" },
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    if (showVariants) {
+                        VariantBadges(
+                            item = item,
+                            onFetchMajorVariants = onFetchMajorVariants,
+                            onFetchMinorVariants = onFetchMinorVariants,
+                            onFetchOverprintVariants = onFetchOverprintVariants,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(Dimens.spacingSmall))
+            }
+
+            androidx.compose.foundation.layout.FlowColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight.dp),
+                horizontalArrangement = Arrangement.spacedBy(columnSpacing.dp),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
             ) {
-                Text(item.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                VariantBadges(
-                    item = item,
-                    onFetchMajorVariants = onFetchMajorVariants,
-                    onFetchMinorVariants = onFetchMinorVariants,
-                    onFetchOverprintVariants = onFetchOverprintVariants,
-                )
-            }
-            Spacer(modifier = Modifier.height(Dimens.spacingSmall))
-
-            if (item.displayCountry != null) {
-                Text(
-                    text = "Country: ${item.displayCountry}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            if (item.colnectId != null) {
-                Text(
-                    text = "Colnect: ${item.colnectId}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-            if (item.catalogCode != null) {
-                Text(
-                    text = "Catalog: ${item.catalogCode}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Spacer(modifier = Modifier.height(Dimens.spacingSmall))
-            Text(
-                text = "Issued: ${item.issueDate ?: item.issueYear?.toString() ?: "Unknown"}",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-
-            if (item.faceValue != null) {
-                Text(
-                    text = "Face Value: ${item.faceValue}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            visibleColumns.filterIsInstance<CatalogColumn.DynamicDetail>().forEach { column ->
-                val rawValue = item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
-                if (!rawValue.isNullOrBlank()) {
-                    Text(
-                        text = "${column.title}: $rawValue",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                bodyColumns.forEach { column ->
+                    when (column) {
+                        is CatalogColumn.Variant -> {} // Rendered in header
+                        is CatalogColumn.Title -> {
+                            Text(
+                                text = "Title: ${item.title}",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        is CatalogColumn.Country -> {
+                            if (item.displayCountry != null) {
+                                Text(
+                                    text = "Country: ${item.displayCountry}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                        is CatalogColumn.ColnectNo -> {
+                            if (item.colnectId != null) {
+                                Text(
+                                    text = "Colnect: ${item.colnectId}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
+                        }
+                        is CatalogColumn.CatalogCode -> {
+                            if (item.catalogCode != null) {
+                                Text(
+                                    text = "Catalog: ${item.catalogCode}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        is CatalogColumn.Issued -> {
+                            Text(
+                                text = "Issued: ${item.issueDate ?: "Unknown"}",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        is CatalogColumn.IssueYear -> {
+                            Text(
+                                text = "Year: ${item.issueYear?.toString() ?: "Unknown"}",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        is CatalogColumn.FaceValue -> {
+                            if (item.faceValue != null) {
+                                Text(
+                                    text = "Face Value: ${item.faceValue}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        is CatalogColumn.DynamicDetail -> {
+                            val rawValue = item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
+                            if (!rawValue.isNullOrBlank()) {
+                                Text(
+                                    text = "${column.title}: $rawValue",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -98,7 +98,10 @@ private fun VariantBadgeWithTooltip(
     }
 
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+        positionProvider =
+            TooltipDefaults.rememberTooltipPositionProvider(
+                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+            ),
         tooltip = {
             PlainTooltip {
                 if (variants == null) {

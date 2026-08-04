@@ -22,14 +22,18 @@ import androidx.compose.runtime.Composable
 fun TooltipIconButton(
     text: String,
     onClick: () -> Unit,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
     icon: @Composable () -> Unit,
 ) {
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+        positionProvider =
+            TooltipDefaults.rememberTooltipPositionProvider(
+                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+            ),
         tooltip = { PlainTooltip { Text(text) } },
         state = rememberTooltipState(),
     ) {
-        IconButton(onClick = onClick) {
+        IconButton(onClick = onClick, modifier = modifier) {
             icon()
         }
     }

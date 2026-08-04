@@ -77,9 +77,16 @@ fun CatalogTableRow(
                                 }
                             Text(displayCat, style = textStyle, color = color, maxLines = 1)
                         }
-                        is CatalogColumn.Year ->
+                        is CatalogColumn.Issued ->
                             Text(
-                                item.issueDate ?: item.issueYear?.toString() ?: "Unknown",
+                                item.issueDate ?: "Unknown",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                            )
+                        is CatalogColumn.IssueYear ->
+                            Text(
+                                item.issueYear?.toString() ?: "Unknown",
                                 style = textStyle,
                                 color = color,
                                 maxLines = 1,
