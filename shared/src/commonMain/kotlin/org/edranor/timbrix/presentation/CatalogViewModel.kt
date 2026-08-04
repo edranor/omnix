@@ -149,11 +149,7 @@ class CatalogViewModel(
                     savedAlignments.split(",").mapNotNull { part ->
                         val split = part.split(":")
                         if (split.size == 2) {
-                            try {
-                                split[0] to org.edranor.timbrix.presentation.ColumnAlignment.valueOf(split[1])
-                            } catch (e: Exception) {
-                                null
-                            }
+                            runCatching { split[0] to org.edranor.timbrix.presentation.ColumnAlignment.valueOf(split[1]) }.getOrNull()
                         } else {
                             null
                         }
@@ -169,11 +165,7 @@ class CatalogViewModel(
                     savedWeights.split(",").mapNotNull { part ->
                         val split = part.split(":")
                         if (split.size == 2) {
-                            try {
-                                split[0] to split[1].toFloat()
-                            } catch (e: Exception) {
-                                null
-                            }
+                            split[1].toFloatOrNull()?.let { split[0] to it }
                         } else {
                             null
                         }
@@ -223,6 +215,8 @@ class CatalogViewModel(
                     }
                 }
             }
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Ignore
         }

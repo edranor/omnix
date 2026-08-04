@@ -104,6 +104,8 @@ class CatalogItemsRepository(
                 try {
                     val obj = Json.parseToJsonElement(detailsJson).jsonObject
                     keys.addAll(obj.keys)
+                } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Ignore malformed JSON
                 }

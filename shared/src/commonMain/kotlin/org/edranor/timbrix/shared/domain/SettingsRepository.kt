@@ -12,6 +12,8 @@ class SettingsRepository(private val database: TimbrixDatabase) {
         return try {
             val result = queries.getSetting(key).executeAsOneOrNull()
             if (result.isNullOrBlank()) defaultValue else result
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
         } catch (e: Exception) {
             defaultValue
         }
@@ -23,6 +25,8 @@ class SettingsRepository(private val database: TimbrixDatabase) {
     ) {
         try {
             queries.upsertSetting(key, value)
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Ignore if table doesn't exist yet
         }

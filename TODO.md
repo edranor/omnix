@@ -1,17 +1,5 @@
 # TODO
 
-## 1. "Pokemon" Exception Handling (Catching 'em all)
-In the `ColnectImporter` (and inside parts of `CatalogViewModel` when loading settings), there are blocks that do:
-```kotlin
-try { 
-   // ... code ...
-} catch (e: Exception) { 
-   // ignore or log generic string 
-}
-```
-Catching the generic base `Exception` is considered a code smell because it can accidentally swallow critical crashes (like OutOfMemory errors or Coroutine cancellations).
-**How to fix:**
-Catch specific exceptions (e.g., `NumberFormatException`, `SqlException`) or use Kotlin's `runCatching { ... }` blocks to handle failures more idiomatically.
 
 ## 2. Unbounded Database Queries
 **The Smell:** Queries in `Collectibles.sq` like `getAllCategories`, `getAllCountries`, and variant lookups do not use `LIMIT` or `OFFSET`.

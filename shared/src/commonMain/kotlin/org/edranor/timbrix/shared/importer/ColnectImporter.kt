@@ -228,6 +228,8 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                     }
 
                     importedCount++
+                } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     errors.add("Skipping item '$name' (Colnect ID: $colnectId) - ${e.message}")
                 }
