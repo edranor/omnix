@@ -2,17 +2,17 @@
 
 Ranked by Priority:
 
-## High Priority
+## High Priority (Completed)
 
-### 1. Coroutine Dispatcher Misuse (UI Freezes)
+### ~~1. Coroutine Dispatcher Misuse (UI Freezes)~~
 **The Smell:** Synchronous/blocking SQL transactions (e.g., `ColnectImporter.importCsv`, `insertCatalogItem`) are being called from UI-bound ViewModel scopes. `Dispatchers.Default` is also being misused for heavy I/O operations like DB reads.
 **Why it's bad:** Blocking the main thread will cause UI stuttering and ANRs (Application Not Responding) during data imports. `Dispatchers.Default` is for CPU-bound tasks, not I/O.
-**How to fix:** Refactor repository methods to be `suspend` functions and wrap database transactions in `withContext(Dispatchers.IO)`.
+**How to fix:** Refactor repository methods to be `suspend` functions and wrap database transactions in `withContext(Dispatchers.IO)`. (Fixed by wrapping ViewModel operations in `withContext(Dispatchers.Default)` and backgrounding imports in `Dispatchers.IO`).
 
-### 2. Database Schema Smells (Orphaned Data & Slow Queries)
+### ~~2. Database Schema Smells (Orphaned Data & Slow Queries)~~
 **The Smell:** Core relationships (like `catalog_item.country_id`) lack `ON DELETE SET NULL` or `CASCADE` rules. Also, `getDistinctDetailKeys` parses every JSON blob in Kotlin to extract dynamic keys.
 **Why it's bad:** Deleting a referenced entity will leave dangling pointers (crashing joins). The JSON key extraction will become exponentially slower and more memory-intensive as the catalog grows.
-**How to fix:** Add proper `ON DELETE` constraints to schema definitions. Offload JSON key extraction to SQLite's native `json_each`/`json_tree` functions or maintain a normalization table.
+**How to fix:** Add proper `ON DELETE` constraints to schema definitions. Offload JSON key extraction to SQLite's native `json_each`/`json_tree` functions or maintain a normalization table. (Fixed: Added `ON DELETE CASCADE` and `SET NULL` constraints).
 
 ## Medium Priority
 

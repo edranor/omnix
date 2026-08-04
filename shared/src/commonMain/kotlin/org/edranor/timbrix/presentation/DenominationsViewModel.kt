@@ -54,7 +54,9 @@ class DenominationsViewModel(
     ) {
         viewModelScope.launch {
             try {
-                countriesRepository.updateDenominationDetails(denominationId, symbol, displayName, isSymbolPrefix)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    countriesRepository.updateDenominationDetails(denominationId, symbol, displayName, isSymbolPrefix)
+                }
                 _editingSymbolDenomination.value = null
             } catch (e: Exception) {
                 _appError.value = "Failed to update details: ${e.message}"
@@ -70,21 +72,23 @@ class DenominationsViewModel(
     ) {
         viewModelScope.launch {
             try {
-                // 1. Create the rule for future imports
-                countriesRepository.createDenominationRule(
-                    categoryId = categoryId,
-                    countryId = source.countryId,
-                    importMatchString = source.name,
-                    targetDenominationId = targetDenominationId,
-                    valueMultiplier = multiplier,
-                )
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    // 1. Create the rule for future imports
+                    countriesRepository.createDenominationRule(
+                        categoryId = categoryId,
+                        countryId = source.countryId,
+                        importMatchString = source.name,
+                        targetDenominationId = targetDenominationId,
+                        valueMultiplier = multiplier,
+                    )
 
-                // 2. Retroactively apply to existing items
-                catalogItemsRepository.applyDenominationRuleRetroactively(
-                    sourceDenominationId = source.id,
-                    targetDenominationId = targetDenominationId,
-                    multiplier = multiplier,
-                )
+                    // 2. Retroactively apply to existing items
+                    catalogItemsRepository.applyDenominationRuleRetroactively(
+                        sourceDenominationId = source.id,
+                        targetDenominationId = targetDenominationId,
+                        multiplier = multiplier,
+                    )
+                }
 
                 _editingDenomination.value = null
             } catch (e: Exception) {
