@@ -19,6 +19,10 @@ object Dimens {
 
     val menuWidth = 300.dp
     val sidePanelWidth = 200.dp
+    val settingsPanelWidth = 350.dp
+    val settingsPanelElevation = 8.dp
+    val sliderHeight = 24.dp
+    val alignmentBoxWidth = 80.dp
 
     val spacingSmall = 4.dp
     val spacingMedium = 8.dp

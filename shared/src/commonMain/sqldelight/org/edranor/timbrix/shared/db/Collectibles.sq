@@ -88,6 +88,9 @@ CREATE INDEX idx_catalog_item_year ON catalog_item(json_extract(details, '$.issu
 CREATE INDEX idx_catalog_item_major_variant ON catalog_item(major_variant_root_colnect_id);
 CREATE INDEX idx_catalog_item_minor_variant ON catalog_item(minor_variant_root_colnect_id);
 CREATE INDEX idx_catalog_item_overprint ON catalog_item(overprint_root_colnect_id);
+CREATE INDEX idx_catalog_item_category ON catalog_item(category_id);
+CREATE INDEX idx_catalog_item_country ON catalog_item(country_id);
+CREATE INDEX idx_catalog_item_denomination ON catalog_item(denomination_id);
 
 -- ==============================================================================
 -- 2. INVENTORY LAYER (Physical Items & Storage)
@@ -119,6 +122,10 @@ CREATE TABLE physical_item (
     custom_attributes TEXT DEFAULT '{}',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX idx_physical_item_catalog_item ON physical_item(catalog_item_id);
+CREATE INDEX idx_physical_item_owner ON physical_item(owner_user_id);
+CREATE INDEX idx_physical_item_container ON physical_item(container_id);
 
 -- ==============================================================================
 -- 3. PRESENTATION LAYER (The Bolt-On Album Engine)

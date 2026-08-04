@@ -90,8 +90,8 @@ fun ColumnSettingsPanel(
     events: ColumnSettingsEvents,
 ) {
     Card(
-        modifier = Modifier.width(350.dp).fillMaxHeight(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+        modifier = Modifier.width(Dimens.settingsPanelWidth).fillMaxHeight(),
+        elevation = CardDefaults.cardElevation(defaultElevation = Dimens.settingsPanelElevation),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
@@ -149,7 +149,7 @@ fun ColumnSettingsPanel(
                             onValueChange = { events.onCardTitleFieldCountChange(it.toInt()) },
                             valueRange = 0f..5f,
                             steps = 4,
-                            modifier = Modifier.height(24.dp),
+                            modifier = Modifier.height(Dimens.sliderHeight),
                         )
 
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
@@ -159,7 +159,7 @@ fun ColumnSettingsPanel(
                             value = state.cardMaxHeight,
                             onValueChange = events.onCardMaxHeightChange,
                             valueRange = 60f..400f,
-                            modifier = Modifier.height(24.dp),
+                            modifier = Modifier.height(Dimens.sliderHeight),
                         )
 
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
@@ -169,7 +169,7 @@ fun ColumnSettingsPanel(
                             value = state.cardColumnSpacing,
                             onValueChange = events.onCardColumnSpacingChange,
                             valueRange = 8f..120f,
-                            modifier = Modifier.height(24.dp),
+                            modifier = Modifier.height(Dimens.sliderHeight),
                         )
 
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
@@ -325,7 +325,7 @@ private fun ColumnSettingsRow(
                     value = weight,
                     onValueChange = { onColumnWeightChange(column, it) },
                     valueRange = 0.2f..3.0f,
-                    modifier = Modifier.width(80.dp).height(24.dp).padding(end = Dimens.paddingSmall),
+                    modifier = Modifier.width(Dimens.alignmentBoxWidth).height(Dimens.sliderHeight).padding(end = Dimens.paddingSmall),
                 )
             }
 
