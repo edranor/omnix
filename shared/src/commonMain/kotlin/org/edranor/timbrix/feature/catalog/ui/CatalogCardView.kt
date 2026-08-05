@@ -50,6 +50,8 @@ fun CatalogCardView(
     cardMaxHeight: Float,
     cardTitleFieldCount: Int,
     cardRepeatedTitleColumnIds: Set<String>,
+    onImageDropped: ((String, ByteArray) -> Unit)? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     listState: LazyListState = rememberLazyListState(),
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -84,6 +86,10 @@ fun CatalogCardView(
                     maxHeight = cardMaxHeight,
                     titleFieldCount = cardTitleFieldCount,
                     repeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                    onImageDropped = { bytes ->
+                        onImageDropped?.invoke(item.id, bytes)
+                    },
+                    onLoadImageBlob = onLoadImageBlob,
                 )
             }
             if (currentPage < totalPages - 1) {

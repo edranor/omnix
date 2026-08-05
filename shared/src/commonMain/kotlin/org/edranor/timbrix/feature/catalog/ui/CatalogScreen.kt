@@ -252,6 +252,8 @@ fun CatalogScreen(
                             cardMaxHeight = cardMaxHeight,
                             cardTitleFieldCount = cardTitleFieldCount,
                             cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                            onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
+                            onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             listState = listState,
                         )
                     }

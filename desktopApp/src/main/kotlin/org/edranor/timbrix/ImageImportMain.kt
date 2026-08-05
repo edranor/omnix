@@ -10,7 +10,7 @@ import java.util.UUID
  * Place your images in the `import-images` folder.
  * The filename (without extension) should match the sourceRef of the item (e.g., 516235.jpg -> sourceRef 516235).
  */
-@Suppress("ReturnCount")
+@Suppress("ReturnCount", "LongMethod", "ktlint:standard:max-line-length")
 fun main() {
     println("Starting Local Image Import...")
 
@@ -47,38 +47,60 @@ fun main() {
 
     database.transaction {
         imageFiles.forEach { file ->
-            val sourceRef = file.nameWithoutExtension
-
-            // Find the item by source_ref
-            val query = "SELECT id FROM reference_item WHERE source_ref = ?"
-            driver.executeQuery(
-                identifier = null,
-                sql = query,
-                mapper = { cursor ->
-                    if (cursor.next().value) {
-                        val itemId = cursor.getString(0)!!
-                        // Insert the image
-                        database.collectiblesQueries.insertReferenceItemImage(
-                            id = UUID.randomUUID().toString(),
-                            reference_item_id = itemId,
-                            image_path = file.absolutePath,
-                            is_primary = 1,
-                        )
-                        linkedCount++
-                        println("Linked ${file.name} to item ID: $itemId")
-                    } else {
-                        notFoundCount++
-                        println("Warning: No catalog item found for sourceRef = $sourceRef (${file.name})")
-                    }
-                    app.cash.sqldelight.db.QueryResult.Value(Unit)
-                },
-                parameters = 1,
-                binders = {
-                    bindString(0, sourceRef)
-                },
-            )
+            val found = processImageFile(file, database, driver)
+            if (found) {
+                linkedCount++
+            } else {
+                notFoundCount++
+            }
         }
     }
 
     println("\nDone! Linked $linkedCount images. ($notFoundCount not found)")
+}
+
+private fun processImageFile(
+    file: java.io.File,
+    database: org.edranor.timbrix.database.TimbrixDatabase,
+    driver: app.cash.sqldelight.db.SqlDriver,
+): Boolean {
+    val sourceRef = file.nameWithoutExtension
+    var found = false
+
+    val query = "SELECT id FROM reference_item WHERE source_ref = ?"
+    driver.executeQuery(
+        identifier = null,
+        sql = query,
+        mapper = { cursor ->
+            if (cursor.next().value) {
+                found = true
+                val itemId = cursor.getString(0)!!
+                val imageId = java.util.UUID.randomUUID().toString()
+
+                val ext = file.extension
+                val appDir = java.io.File(System.getProperty("user.home"), ".timbrix/images")
+                appDir.mkdirs()
+                val targetFile = java.io.File(appDir, "$imageId.$ext")
+                file.copyTo(targetFile, overwrite = true)
+
+                database.collectiblesQueries.insertReferenceItemImage(
+                    id = imageId,
+                    reference_item_id = itemId,
+                    storage_type = "LOCAL_FILE",
+                    image_path = "$imageId.$ext",
+                    image_data = null,
+                    is_primary = 1,
+                )
+                println("Linked ${file.name} to item ID: $itemId")
+            } else {
+                println("Warning: No catalog item found for sourceRef = $sourceRef (${file.name})")
+            }
+            app.cash.sqldelight.db.QueryResult.Value(Unit)
+        },
+        parameters = 1,
+        binders = {
+            bindString(0, sourceRef)
+        },
+    )
+    return found
 }

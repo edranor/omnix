@@ -1,5 +1,6 @@
 package org.edranor.timbrix.feature.catalog.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +31,7 @@ import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import org.edranor.timbrix.core.utils.getAppImagesDirectory
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.theme.Dimens
@@ -46,6 +53,7 @@ import org.edranor.timbrix.theme.Dimens
  * @param titleFieldCount The number of fields to extract for the title area.
  * @param repeatedTitleColumnIds The set of column IDs from the title that should also be repeated in the card body.
  */
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -61,14 +69,47 @@ fun ReferenceItemCard(
     maxHeight: Float = 120f,
     titleFieldCount: Int = 1,
     repeatedTitleColumnIds: Set<String> = emptySet(),
+    onImageDropped: ((ByteArray) -> Unit)? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
+    var isDraggingOver by remember { mutableStateOf(false) }
+    var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
+    var imageResource by remember(item.primaryImage) { mutableStateOf<Any?>(null) }
+
+    LaunchedEffect(item.primaryImage) {
+        if (item.primaryImage?.startsWith("db://image/") == true) {
+            val id = item.primaryImage.removePrefix("db://image/")
+            if (onLoadImageBlob != null) {
+                loadedBlob = onLoadImageBlob.invoke(id)
+                imageResource = loadedBlob
+            }
+        } else if (item.primaryImage?.startsWith("local://") == true) {
+            val filename = item.primaryImage.removePrefix("local://")
+            val appDir = getAppImagesDirectory()
+            imageResource = "file://$appDir/$filename"
+        } else {
+            imageResource = item.primaryImage?.let { "file://$it" }
+        }
+    }
+
     Card(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(vertical = Dimens.paddingSmall),
+                .padding(vertical = Dimens.paddingSmall)
+                .let { m ->
+                    if (onImageDropped != null) {
+                        m.onExternalImageDrop(
+                            onDragStateChanged = { isDraggingOver = it },
+                            onDrop = { bytes -> onImageDropped(bytes) },
+                        )
+                    } else {
+                        m
+                    }
+                },
         elevation = CardDefaults.cardElevation(Dimens.cardElevation),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
+        border = if (isDraggingOver) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
             val nonVariantColumns = visibleColumns.filter { it !is CatalogColumn.Variant }
@@ -123,17 +164,38 @@ fun ReferenceItemCard(
             }
 
             Row(modifier = Modifier.fillMaxWidth()) {
-                if (item.primaryImage != null) {
-                    KamelImage(
-                        resource = asyncPainterResource(data = "file://${item.primaryImage}"),
-                        contentDescription = "Item Image",
-                        modifier =
-                            Modifier
-                                .size(120.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .padding(end = Dimens.spacingMedium),
-                        contentScale = ContentScale.Crop,
-                    )
+                if (imageResource != null) {
+                    if (imageResource is ByteArray) {
+                        val bitmap =
+                            remember(imageResource) {
+                                org.edranor.timbrix.core.utils.decodeImageBitmap(
+                                    imageResource as ByteArray,
+                                )
+                            }
+                        if (bitmap != null) {
+                            androidx.compose.foundation.Image(
+                                bitmap = bitmap,
+                                contentDescription = "Item Image",
+                                modifier =
+                                    Modifier
+                                        .size(120.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .padding(end = Dimens.spacingMedium),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
+                    } else {
+                        KamelImage(
+                            resource = asyncPainterResource(data = imageResource!!),
+                            contentDescription = "Item Image",
+                            modifier =
+                                Modifier
+                                    .size(120.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .padding(end = Dimens.spacingMedium),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
                 }
 
                 androidx.compose.foundation.layout.FlowColumn(

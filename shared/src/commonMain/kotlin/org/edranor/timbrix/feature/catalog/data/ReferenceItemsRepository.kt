@@ -263,6 +263,36 @@ class ReferenceItemsRepository(
     }
 
     /**
+     * Retrieves the raw byte array of an image blob by its ID.
+     */
+    suspend fun getImageBlob(id: String): ByteArray? {
+        return withContext(dispatcher) {
+            queries.getReferenceItemImageBlob(id).executeAsOneOrNull()?.image_data
+        }
+    }
+
+    /**
+     * Inserts an image for a catalog item.
+     */
+    fun insertImage(
+        itemId: String,
+        imageData: ByteArray,
+        storageType: String = "DATABASE_BLOB",
+    ) {
+        val newId = org.edranor.timbrix.core.utils.generateUuidString()
+        println("ReferenceItemsRepository: inserting image $newId for item $itemId, type=$storageType, bytes=${imageData.size}")
+        queries.insertReferenceItemImage(
+            id = newId,
+            reference_item_id = itemId,
+            storage_type = storageType,
+            image_path = null,
+            image_data = imageData,
+            is_primary = 1,
+        )
+        println("ReferenceItemsRepository: insertion complete")
+    }
+
+    /**
      * Inserts a catalog code mapping for a specific catalog item.
      *
      * @param itemId The ID of the catalog item.

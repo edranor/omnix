@@ -97,7 +97,9 @@ CREATE TABLE reference_item_publisher_code (
 CREATE TABLE reference_item_image (
     id TEXT PRIMARY KEY,
     reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
-    image_path TEXT NOT NULL,
+    storage_type TEXT NOT NULL DEFAULT 'DATABASE_BLOB',
+    image_path TEXT,
+    image_data BLOB,
     is_primary INTEGER NOT NULL DEFAULT 0,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -276,7 +278,7 @@ INSERT OR REPLACE INTO country_denomination (id, country_id, name, symbol, displ
 VALUES (?, ?, ?, ?, ?, ?);
 
 getCountryDenominations:
-SELECT * FROM country_denomination WHERE country_id = ?;
+SELECT * FROM country_denomination WHERE country_id = :countryId ORDER BY name ASC;
 
 getAllDenominations:
 SELECT * FROM country_denomination ORDER BY name ASC
@@ -337,7 +339,7 @@ FROM reference_item
 LIMIT :limit OFFSET :offset;
 
 getReferenceItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT image_path FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, created_at ASC LIMIT 1), '') AS primary_image_path
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT CASE WHEN storage_type = 'DATABASE_BLOB' THEN 'db://image/' || id ELSE 'local://' || image_path END FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, created_at ASC LIMIT 1), '') AS primary_image_path
 FROM reference_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
@@ -354,7 +356,7 @@ SELECT COUNT(*) FROM reference_item
 WHERE (:categoryId IS NULL OR category_id = :categoryId);
 
 searchReferenceItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT image_path FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, created_at ASC LIMIT 1), '') AS primary_image_path
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT CASE WHEN storage_type = 'DATABASE_BLOB' THEN 'db://image/' || id ELSE 'local://' || image_path END FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, created_at ASC LIMIT 1), '') AS primary_image_path
 FROM reference_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
@@ -418,11 +420,20 @@ FROM reference_item
 WHERE details IS NOT NULL AND details != '{}' AND (:categoryId IS NULL OR category_id = :categoryId);
 
 insertReferenceItemImage:
-INSERT INTO reference_item_image (id, reference_item_id, image_path, is_primary)
-VALUES (?, ?, ?, ?);
+INSERT INTO reference_item_image (id, reference_item_id, storage_type, image_path, image_data, is_primary)
+VALUES (?, ?, ?, ?, ?, ?);
 
 getImagesForReferenceItem:
 SELECT * FROM reference_item_image WHERE reference_item_id = ? ORDER BY is_primary DESC, created_at ASC;
 
 getPrimaryImageForReferenceItem:
 SELECT * FROM reference_item_image WHERE reference_item_id = ? ORDER BY is_primary DESC, created_at ASC LIMIT 1;
+
+getReferenceItemImageBlob:
+SELECT image_data FROM reference_item_image WHERE id = ? AND storage_type = 'DATABASE_BLOB';
+
+getAllReferenceItemImages:
+SELECT * FROM reference_item_image;
+
+updateReferenceItemImageStorageType:
+UPDATE reference_item_image SET storage_type = ?, image_path = ?, image_data = ? WHERE id = ?;

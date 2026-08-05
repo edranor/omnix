@@ -71,10 +71,12 @@ class CatalogViewModel(
 
     val pageSize = 100L
 
+    private val refreshTrigger = MutableStateFlow(0)
+
     /** Paged stream of catalog items based on current search query, page, and active category. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val items =
-        combine(_searchQuery, _currentPage, _activeCategoryId) { query, page, categoryId ->
+        combine(_searchQuery, _currentPage, _activeCategoryId, refreshTrigger) { query, page, categoryId, _ ->
             Triple(query, page, categoryId)
         }.flatMapLatest { (query, page, categoryId) ->
             val offset = page * pageSize
@@ -162,5 +164,32 @@ class CatalogViewModel(
                 _variantCache.value = _variantCache.value + ("overprint_$sourceRef" to list)
             }
         }
+    }
+
+    /**
+     * Saves an image dropped onto the catalog item card into the database.
+     */
+    fun saveImage(
+        itemId: String,
+        imageData: ByteArray,
+    ) {
+        println("CatalogViewModel: saveImage called for itemId=$itemId with ${imageData.size} bytes")
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            try {
+                repository?.insertImage(itemId, imageData)
+                refreshTrigger.value += 1
+                println("CatalogViewModel: successfully inserted image and triggered refresh")
+            } catch (e: Exception) {
+                println("CatalogViewModel: Error inserting image: ${e.message}")
+                e.printStackTrace()
+            }
+        }
+    }
+
+    /**
+     * Loads the raw byte array of an image blob from the database.
+     */
+    suspend fun loadImageBlob(id: String): ByteArray? {
+        return repository?.getImageBlob(id)
     }
 }
