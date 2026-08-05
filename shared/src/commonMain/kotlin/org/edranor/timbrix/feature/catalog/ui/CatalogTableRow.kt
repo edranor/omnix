@@ -63,13 +63,15 @@ fun CatalogTableRow(
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
 
+    val verticalPadding = if (tableShowImages) Dimens.paddingSmall else Dimens.paddingExtraSmall
+
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
+        modifier = Modifier.fillMaxWidth().padding(vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (tableShowImages) {
             if (isHeader) {
-                Spacer(modifier = Modifier.width(60.dp).padding(end = Dimens.spacingSmall))
+                Spacer(modifier = Modifier.width(60.dp).padding(end = Dimens.paddingMedium))
             } else if (item != null) {
                 CatalogItemImage(
                     item = item,
@@ -77,7 +79,7 @@ fun CatalogTableRow(
                     onLoadImageBlob = onLoadImageBlob,
                     modifier =
                         Modifier
-                            .padding(end = Dimens.spacingSmall)
+                            .padding(end = Dimens.paddingMedium)
                             .width(60.dp)
                             .height(60.dp)
                             .clip(RoundedCornerShape(4.dp)),
