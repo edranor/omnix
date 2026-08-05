@@ -123,57 +123,57 @@ class CatalogItemsRepository(
     }
 
     /**
-     * Retrieves minor variants of a catalog item based on its root Colnect ID.
+     * Retrieves minor variants of a catalog item based on its root source reference.
      *
-     * @param rootColnectId The Colnect ID of the root item.
+     * @param rootSourceRef The source reference of the root item.
      * @param limit The maximum number of records to retrieve (default is 1000).
      * @param offset The number of records to skip (default is 0).
      * @return A [Flow] emitting a list of minor variant [CatalogItemModel] objects.
      */
     fun getMinorVariants(
-        rootColnectId: String,
+        rootSourceRef: String,
         limit: Long = 1000,
         offset: Long = 0,
     ): Flow<List<CatalogItemModel>> {
-        return queries.getMinorVariants(rootColnectId, limit, offset)
+        return queries.getMinorVariants(rootSourceRef, limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
     /**
-     * Retrieves major variants of a catalog item based on its root Colnect ID.
+     * Retrieves major variants of a catalog item based on its root source reference.
      *
-     * @param rootColnectId The Colnect ID of the root item.
+     * @param rootSourceRef The source reference of the root item.
      * @param limit The maximum number of records to retrieve (default is 1000).
      * @param offset The number of records to skip (default is 0).
      * @return A [Flow] emitting a list of major variant [CatalogItemModel] objects.
      */
     fun getMajorVariants(
-        rootColnectId: String,
+        rootSourceRef: String,
         limit: Long = 1000,
         offset: Long = 0,
     ): Flow<List<CatalogItemModel>> {
-        return queries.getMajorVariants(rootColnectId, limit, offset)
+        return queries.getMajorVariants(rootSourceRef, limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
     /**
-     * Retrieves overprint variants of a catalog item based on its root Colnect ID.
+     * Retrieves overprint variants of a catalog item based on its root source reference.
      *
-     * @param rootColnectId The Colnect ID of the root item.
+     * @param rootSourceRef The source reference of the root item.
      * @param limit The maximum number of records to retrieve (default is 1000).
      * @param offset The number of records to skip (default is 0).
      * @return A [Flow] emitting a list of overprint variant [CatalogItemModel] objects.
      */
     fun getOverprintVariants(
-        rootColnectId: String,
+        rootSourceRef: String,
         limit: Long = 1000,
         offset: Long = 0,
     ): Flow<List<CatalogItemModel>> {
-        return queries.getOverprintVariants(rootColnectId, limit, offset)
+        return queries.getOverprintVariants(rootSourceRef, limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
@@ -215,6 +215,17 @@ class CatalogItemsRepository(
         }
 
     /**
+     * Inserts or replaces a data source in the database.
+     */
+    fun ensureDataSourceExists(
+        id: String,
+        name: String,
+        baseUrl: String? = null,
+    ) {
+        queries.insertDataSource(id, name, baseUrl)
+    }
+
+    /**
      * Inserts a new catalog item into the database.
      *
      * @param item The [CatalogItemModel] representing the item to insert.
@@ -229,10 +240,11 @@ class CatalogItemsRepository(
             issue_date = item.issueDate,
             face_value = item.faceValue,
             denomination_id = item.denominationId,
-            colnect_id = item.colnectId,
-            major_variant_root_colnect_id = item.majorVariantRootColnectId,
-            minor_variant_root_colnect_id = item.minorVariantRootColnectId,
-            overprint_root_colnect_id = item.overprintRootColnectId,
+            source_id = item.sourceId,
+            source_ref = item.sourceRef,
+            major_variant_root_source_ref = item.majorVariantRootSourceRef,
+            minor_variant_root_source_ref = item.minorVariantRootSourceRef,
+            overprint_root_source_ref = item.overprintRootSourceRef,
             details = item.details.toString(),
         )
     }
@@ -295,10 +307,11 @@ class CatalogItemsRepository(
                     issue_date = item.issue_date,
                     face_value = newFaceValue ?: item.face_value,
                     denomination_id = targetDenominationId,
-                    colnect_id = item.colnect_id,
-                    major_variant_root_colnect_id = item.major_variant_root_colnect_id,
-                    minor_variant_root_colnect_id = item.minor_variant_root_colnect_id,
-                    overprint_root_colnect_id = item.overprint_root_colnect_id,
+                    source_id = item.source_id,
+                    source_ref = item.source_ref,
+                    major_variant_root_source_ref = item.major_variant_root_source_ref,
+                    minor_variant_root_source_ref = item.minor_variant_root_source_ref,
+                    overprint_root_source_ref = item.overprint_root_source_ref,
                     details = item.details,
                 )
             }

@@ -83,7 +83,7 @@ fun CatalogItemCard(
                                 when (column) {
                                     is CatalogColumn.Title -> item.title
                                     is CatalogColumn.Country -> item.displayCountry
-                                    is CatalogColumn.ColnectNo -> item.colnectId
+                                    is CatalogColumn.SourceRef -> item.sourceRef
                                     is CatalogColumn.CatalogCode -> item.catalogCode
                                     is CatalogColumn.Issued -> item.issueDate
                                     is CatalogColumn.IssueYear -> item.issueYear?.toString()
@@ -137,10 +137,10 @@ fun CatalogItemCard(
                                 )
                             }
                         }
-                        is CatalogColumn.ColnectNo -> {
-                            if (item.colnectId != null) {
+                        is CatalogColumn.SourceRef -> {
+                            if (item.sourceRef != null) {
                                 Text(
-                                    text = "Colnect: ${item.colnectId}",
+                                    text = "Source Ref: ${item.sourceRef}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.secondary,
                                 )

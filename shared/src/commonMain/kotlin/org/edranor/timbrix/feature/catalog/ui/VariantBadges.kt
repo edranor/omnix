@@ -46,27 +46,27 @@ fun VariantBadges(
     onLoadOverprintVariants: ((String) -> Unit)? = null,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall), modifier = modifier) {
-        if (item.majorVariantRootColnectId != null && onLoadMajorVariants != null) {
+        if (item.majorVariantRootSourceRef != null && onLoadMajorVariants != null) {
             VariantBadgeWithTooltip(
                 text = "Maj",
                 backgroundColor = MaterialTheme.colorScheme.primaryContainer,
                 textColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 variantType = "Major",
-                variants = variantCache["major_${item.majorVariantRootColnectId}"],
-                onLoadVariants = { onLoadMajorVariants(item.majorVariantRootColnectId) },
+                variants = variantCache["major_${item.majorVariantRootSourceRef}"],
+                onLoadVariants = { onLoadMajorVariants(item.majorVariantRootSourceRef) },
             )
         }
 
         // If it's a root of a minor variant group, or a minor variant itself
-        if (item.minorVariantRootColnectId != null && onLoadMinorVariants != null) {
-            if (item.colnectId == item.minorVariantRootColnectId) {
+        if (item.minorVariantRootSourceRef != null && onLoadMinorVariants != null) {
+            if (item.sourceRef == item.minorVariantRootSourceRef) {
                 VariantBadgeWithTooltip(
                     text = "Base",
                     backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
                     textColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     variantType = "Minor (Base)",
-                    variants = variantCache["minor_${item.minorVariantRootColnectId}"],
-                    onLoadVariants = { onLoadMinorVariants(item.minorVariantRootColnectId) },
+                    variants = variantCache["minor_${item.minorVariantRootSourceRef}"],
+                    onLoadVariants = { onLoadMinorVariants(item.minorVariantRootSourceRef) },
                 )
             } else {
                 VariantBadgeWithTooltip(
@@ -74,20 +74,20 @@ fun VariantBadges(
                     backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
                     textColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     variantType = "Minor",
-                    variants = variantCache["minor_${item.minorVariantRootColnectId}"],
-                    onLoadVariants = { onLoadMinorVariants(item.minorVariantRootColnectId) },
+                    variants = variantCache["minor_${item.minorVariantRootSourceRef}"],
+                    onLoadVariants = { onLoadMinorVariants(item.minorVariantRootSourceRef) },
                 )
             }
         }
 
-        if (item.overprintRootColnectId != null && onLoadOverprintVariants != null) {
+        if (item.overprintRootSourceRef != null && onLoadOverprintVariants != null) {
             VariantBadgeWithTooltip(
                 text = "Ovp",
                 backgroundColor = MaterialTheme.colorScheme.errorContainer,
                 textColor = MaterialTheme.colorScheme.onErrorContainer,
                 variantType = "Overprint",
-                variants = variantCache["overprint_${item.overprintRootColnectId}"],
-                onLoadVariants = { onLoadOverprintVariants(item.overprintRootColnectId) },
+                variants = variantCache["overprint_${item.overprintRootSourceRef}"],
+                onLoadVariants = { onLoadOverprintVariants(item.overprintRootSourceRef) },
             )
         }
     }

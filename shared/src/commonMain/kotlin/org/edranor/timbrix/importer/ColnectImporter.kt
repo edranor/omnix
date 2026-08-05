@@ -135,6 +135,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
         // Wrapping everything in a transaction is CRITICAL for bulk performance
         catalogItemsRepository.transaction {
             categoriesRepository.ensureCategoryExists(categoryId, categoryName)
+            catalogItemsRepository.ensureDataSourceExists("src_colnect", "Colnect", "https://colnect.com")
 
             val catalogIdMap = mutableMapOf<String, String>()
             knownCatalogs.forEach { (code, name) ->
@@ -217,10 +218,11 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                         denominationSymbol = null,
                         denominationDisplayName = null,
                         denominationIsSymbolPrefix = false,
-                        colnectId = colnectId,
-                        majorVariantRootColnectId = majorRoot,
-                        minorVariantRootColnectId = minorRoot,
-                        overprintRootColnectId = overprintRoot,
+                        sourceId = "src_colnect",
+                        sourceRef = colnectId,
+                        majorVariantRootSourceRef = majorRoot,
+                        minorVariantRootSourceRef = minorRoot,
+                        overprintRootSourceRef = overprintRoot,
                         catalogCode = null,
                         defaultCatalogName = null,
                         details = detailsJson,

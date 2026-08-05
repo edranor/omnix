@@ -123,43 +123,43 @@ class CatalogViewModel(
     val variantCache: StateFlow<Map<String, List<CatalogItemModel>>> = _variantCache.asStateFlow()
 
     /**
-     * Loads major variants for a given Colnect ID into the cache, if not already loaded.
+     * Loads major variants for a given source reference into the cache, if not already loaded.
      *
-     * @param colnectId The identifier of the parent item.
+     * @param sourceRef The source reference of the parent item.
      */
-    fun loadMajorVariants(colnectId: String) {
-        if (_variantCache.value.containsKey("major_$colnectId")) return
+    fun loadMajorVariants(sourceRef: String) {
+        if (_variantCache.value.containsKey("major_$sourceRef")) return
         viewModelScope.launch {
-            repository?.getMajorVariants(colnectId)?.collect { list ->
-                _variantCache.value = _variantCache.value + ("major_$colnectId" to list)
+            repository?.getMajorVariants(sourceRef)?.collect { list ->
+                _variantCache.value = _variantCache.value + ("major_$sourceRef" to list)
             }
         }
     }
 
     /**
-     * Loads minor variants for a given Colnect ID into the cache, if not already loaded.
+     * Loads minor variants for a given source reference into the cache, if not already loaded.
      *
-     * @param colnectId The identifier of the parent item.
+     * @param sourceRef The source reference of the parent item.
      */
-    fun loadMinorVariants(colnectId: String) {
-        if (_variantCache.value.containsKey("minor_$colnectId")) return
+    fun loadMinorVariants(sourceRef: String) {
+        if (_variantCache.value.containsKey("minor_$sourceRef")) return
         viewModelScope.launch {
-            repository?.getMinorVariants(colnectId)?.collect { list ->
-                _variantCache.value = _variantCache.value + ("minor_$colnectId" to list)
+            repository?.getMinorVariants(sourceRef)?.collect { list ->
+                _variantCache.value = _variantCache.value + ("minor_$sourceRef" to list)
             }
         }
     }
 
     /**
-     * Loads overprint variants for a given Colnect ID into the cache, if not already loaded.
+     * Loads overprint variants for a given source reference into the cache, if not already loaded.
      *
-     * @param colnectId The identifier of the parent item.
+     * @param sourceRef The source reference of the parent item.
      */
-    fun loadOverprintVariants(colnectId: String) {
-        if (_variantCache.value.containsKey("overprint_$colnectId")) return
+    fun loadOverprintVariants(sourceRef: String) {
+        if (_variantCache.value.containsKey("overprint_$sourceRef")) return
         viewModelScope.launch {
-            repository?.getOverprintVariants(colnectId)?.collect { list ->
-                _variantCache.value = _variantCache.value + ("overprint_$colnectId" to list)
+            repository?.getOverprintVariants(sourceRef)?.collect { list ->
+                _variantCache.value = _variantCache.value + ("overprint_$sourceRef" to list)
             }
         }
     }

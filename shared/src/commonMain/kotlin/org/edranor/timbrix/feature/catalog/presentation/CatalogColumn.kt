@@ -40,7 +40,7 @@ sealed class CatalogColumn(
 
     data object Denomination : CatalogColumn("fix_denomination", "Denomination", 0.8f)
 
-    data object ColnectNo : CatalogColumn("fix_colnect_no", "Colnect", 1.0f)
+    data object SourceRef : CatalogColumn("fix_source_ref", "Source Ref", 1.0f)
 
     /**
      * Future-proofing for JSON-based dynamic columns.
@@ -58,7 +58,7 @@ sealed class CatalogColumn(
                 Variant,
                 FaceValue,
                 Denomination,
-                ColnectNo,
+                SourceRef,
             )
 
         /** All available static columns that the user can choose from. */
@@ -72,7 +72,7 @@ sealed class CatalogColumn(
                 Variant,
                 FaceValue,
                 Denomination,
-                ColnectNo,
+                SourceRef,
             )
     }
 }

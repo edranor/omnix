@@ -105,7 +105,7 @@ fun CatalogTableRow(
                                 color = color,
                                 maxLines = 1,
                             )
-                        is CatalogColumn.ColnectNo -> Text(item.colnectId ?: "-", style = textStyle, color = color, maxLines = 1)
+                        is CatalogColumn.SourceRef -> Text(item.sourceRef ?: "-", style = textStyle, color = color, maxLines = 1)
                         is CatalogColumn.Variant -> {
                             VariantBadges(
                                 item = item,

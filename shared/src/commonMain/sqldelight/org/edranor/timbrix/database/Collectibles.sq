@@ -17,6 +17,12 @@ CREATE TABLE category_schema (
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE data_source (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    base_url TEXT
+);
+
 CREATE TABLE country (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
@@ -59,16 +65,20 @@ CREATE TABLE catalog_item (
     issue_date TEXT,
     face_value TEXT,
     denomination_id TEXT REFERENCES country_denomination(id) ON DELETE SET NULL,
-    colnect_id TEXT UNIQUE,
     
-    -- Loose References (Store Colnect IDs here, NO foreign key constraints)
-    major_variant_root_colnect_id TEXT,
-    minor_variant_root_colnect_id TEXT,
-    overprint_root_colnect_id TEXT,
+    source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
+    source_ref TEXT,
+    
+    -- Loose References (Store source refs here, NO foreign key constraints)
+    major_variant_root_source_ref TEXT,
+    minor_variant_root_source_ref TEXT,
+    overprint_root_source_ref TEXT,
     
     details TEXT DEFAULT '{}',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    
+    UNIQUE (source_id, source_ref)
 );
 
 CREATE TABLE catalog (
@@ -85,9 +95,9 @@ CREATE TABLE item_catalog_code (
 );
 
 CREATE INDEX idx_catalog_item_year ON catalog_item(json_extract(details, '$.issue_year'));
-CREATE INDEX idx_catalog_item_major_variant ON catalog_item(major_variant_root_colnect_id);
-CREATE INDEX idx_catalog_item_minor_variant ON catalog_item(minor_variant_root_colnect_id);
-CREATE INDEX idx_catalog_item_overprint ON catalog_item(overprint_root_colnect_id);
+CREATE INDEX idx_catalog_item_major_variant ON catalog_item(major_variant_root_source_ref);
+CREATE INDEX idx_catalog_item_minor_variant ON catalog_item(minor_variant_root_source_ref);
+CREATE INDEX idx_catalog_item_overprint ON catalog_item(overprint_root_source_ref);
 CREATE INDEX idx_catalog_item_category ON catalog_item(category_id);
 CREATE INDEX idx_catalog_item_country ON catalog_item(country_id);
 CREATE INDEX idx_catalog_item_denomination ON catalog_item(denomination_id);
@@ -186,6 +196,15 @@ DELETE FROM category_schema WHERE id = ?;
 countCategoryItems:
 SELECT COUNT(*) FROM catalog_item WHERE category_id = ?;
 
+-- data_source
+
+insertDataSource:
+INSERT OR REPLACE INTO data_source (id, name, base_url)
+VALUES (?, ?, ?);
+
+getAllDataSources:
+SELECT * FROM data_source ORDER BY name ASC;
+
 -- condition_grade
 
 getAllConditions:
@@ -267,8 +286,8 @@ getItemsByDenominationId:
 SELECT * FROM catalog_item WHERE denomination_id = ?;
 
 insertCatalogItem:
-INSERT OR REPLACE INTO catalog_item (id, category_id, country_id, title, issue_year, issue_date, face_value, denomination_id, colnect_id, major_variant_root_colnect_id, minor_variant_root_colnect_id, overprint_root_colnect_id, details)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO catalog_item (id, category_id, country_id, title, issue_year, issue_date, face_value, denomination_id, source_id, source_ref, major_variant_root_source_ref, minor_variant_root_source_ref, overprint_root_source_ref, details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 countCatalogItems:
 SELECT COUNT(*) FROM item_catalog_code WHERE catalog_id = ?;
@@ -353,24 +372,24 @@ WHERE catalog_item_id = ?;
 getMinorVariants:
 SELECT *
 FROM catalog_item
-WHERE minor_variant_root_colnect_id = :rootColnectId
-   OR colnect_id = :rootColnectId
+WHERE minor_variant_root_source_ref = :rootSourceRef
+   OR source_ref = :rootSourceRef
 ORDER BY issue_date ASC, title ASC
 LIMIT :limit OFFSET :offset;
 
 getMajorVariants:
 SELECT *
 FROM catalog_item
-WHERE major_variant_root_colnect_id = :rootColnectId
-   OR colnect_id = :rootColnectId
+WHERE major_variant_root_source_ref = :rootSourceRef
+   OR source_ref = :rootSourceRef
 ORDER BY issue_date ASC, title ASC
 LIMIT :limit OFFSET :offset;
 
 getOverprintVariants:
 SELECT *
 FROM catalog_item
-WHERE overprint_root_colnect_id = :rootColnectId
-   OR colnect_id = :rootColnectId
+WHERE overprint_root_source_ref = :rootSourceRef
+   OR source_ref = :rootSourceRef
 ORDER BY issue_date ASC, title ASC
 LIMIT :limit OFFSET :offset;
 

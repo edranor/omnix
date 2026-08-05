@@ -34,7 +34,7 @@ class CategoriesRepository(
     ) {
         val defaultUiSchema =
             """{"default_table_columns":["fix_country","fix_catalog","fix_issued",""" +
-                """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_colnect_no"]}"""
+                """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_source_ref"]}"""
         queries.insertCategory(id, name, defaultUiSchema, "{}", defaultCatalogId)
     }
 
@@ -72,7 +72,7 @@ class CategoriesRepository(
         val newId = "cat_${name.hashCode().toUInt()}"
         val defaultUiSchema =
             """{"default_table_columns":["fix_country","fix_catalog","fix_issued",""" +
-                """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_colnect_no"]}"""
+                """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_source_ref"]}"""
         val finalUiSchema = if (uiSchema.isNullOrBlank() || uiSchema == "{}") defaultUiSchema else uiSchema
         queries.insertCategory(newId, name, finalUiSchema, validationSchema ?: "{}", defaultCatalogId)
     }

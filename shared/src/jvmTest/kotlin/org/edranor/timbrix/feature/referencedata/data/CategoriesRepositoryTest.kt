@@ -35,7 +35,7 @@ class CategoriesRepositoryTest {
             assertEquals("Stamps", categories[0].name)
             val defaultUiSchema =
                 """{"default_table_columns":["fix_country","fix_catalog","fix_issued",""" +
-                    """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_colnect_no"]}"""
+                    """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_source_ref"]}"""
             assertEquals(defaultUiSchema, categories[0].uiSchema)
         }
 
@@ -49,7 +49,7 @@ class CategoriesRepositoryTest {
             assertEquals("Stamps", categories[0].name)
             val defaultUiSchema =
                 """{"default_table_columns":["fix_country","fix_catalog","fix_issued",""" +
-                    """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_colnect_no"]}"""
+                    """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_source_ref"]}"""
             assertEquals(defaultUiSchema, categories[0].uiSchema)
         }
 
