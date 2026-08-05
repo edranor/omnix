@@ -22,5 +22,5 @@ val appModule =
         factoryOf(::CountriesViewModel)
         factoryOf(::DataSourcesViewModel)
         factoryOf(::DenominationsViewModel)
-        factoryOf(::SettingsViewModel)
+        factory { SettingsViewModel(get(), get()) }
     }
