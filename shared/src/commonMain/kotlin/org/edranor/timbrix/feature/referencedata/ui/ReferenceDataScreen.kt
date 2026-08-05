@@ -29,6 +29,7 @@ import org.edranor.timbrix.feature.catalog.ui.CatalogEditor
 import org.edranor.timbrix.feature.referencedata.presentation.CategoriesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.ConditionsViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.CountriesViewModel
+import org.edranor.timbrix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.DenominationsViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.jetbrains.compose.resources.stringResource
@@ -49,7 +50,7 @@ import timbrix_kmp.shared.generated.resources.*
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun ReferenceDataScreen(onBack: () -> Unit) {
     var selectedTable by remember { mutableStateOf("Catalogs") }
-    val tables = listOf("Catalogs", "Countries", "Denominations", "Categories", "Conditions")
+    val tables = listOf("Catalogs", "Data Sources", "Countries", "Denominations", "Categories", "Conditions")
 
     Scaffold(
         topBar = {
@@ -120,6 +121,29 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onConfirmDelete = vm::confirmDeleteCatalog,
                             onCancelDelete = vm::cancelDeleteCatalog,
                             onSave = vm::saveCatalog,
+                            onClearError = vm::clearError,
+                        )
+                    }
+                    "Data Sources" -> {
+                        val vm: DataSourcesViewModel = koinViewModel()
+                        val dataSources by vm.dataSources.collectAsState(initial = emptyList())
+                        val editingDataSource by vm.editingDataSource.collectAsState()
+                        val deletingDataSource by vm.deletingDataSource.collectAsState()
+                        val isAdding by vm.isAddingDataSource.collectAsState()
+                        val appError by vm.appError.collectAsState()
+
+                        DataSourceEditor(
+                            dataSources = dataSources,
+                            editingDataSource = editingDataSource,
+                            deletingDataSource = deletingDataSource,
+                            isAdding = isAdding,
+                            appError = appError,
+                            onSetAdding = vm::setAddingDataSource,
+                            onSetEditing = vm::setEditingDataSource,
+                            onAttemptDelete = vm::attemptDeleteDataSource,
+                            onConfirmDelete = vm::confirmDeleteDataSource,
+                            onCancelDelete = vm::cancelDeleteDataSource,
+                            onSave = vm::saveDataSource,
                             onClearError = vm::clearError,
                         )
                     }

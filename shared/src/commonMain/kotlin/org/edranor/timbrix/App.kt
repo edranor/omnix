@@ -28,6 +28,7 @@ import org.edranor.timbrix.feature.catalog.ui.CatalogScreen
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.ConditionsRepository
 import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
+import org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository
 import org.edranor.timbrix.feature.referencedata.ui.ReferenceDataScreen
 import org.edranor.timbrix.theme.DarkColors
 import org.edranor.timbrix.theme.Dimens
@@ -76,6 +77,7 @@ fun App(
             factory { CategoriesRepository(get()) }
             factory { CatalogsRepository(get()) }
             factory { CountriesRepository(get()) }
+            factory { DataSourcesRepository(get()) }
             factory { SettingsRepository(get()) }
             factory { ConditionsRepository(get()) }
         }

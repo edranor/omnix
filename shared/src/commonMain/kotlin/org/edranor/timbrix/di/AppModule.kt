@@ -6,6 +6,7 @@ import org.edranor.timbrix.feature.catalog.presentation.CatalogsViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.CategoriesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.ConditionsViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.CountriesViewModel
+import org.edranor.timbrix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.DenominationsViewModel
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.module
@@ -18,5 +19,6 @@ val appModule =
         factoryOf(::CategoriesViewModel)
         factoryOf(::ConditionsViewModel)
         factoryOf(::CountriesViewModel)
+        factoryOf(::DataSourcesViewModel)
         factoryOf(::DenominationsViewModel)
     }

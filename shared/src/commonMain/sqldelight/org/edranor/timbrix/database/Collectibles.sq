@@ -205,6 +205,15 @@ VALUES (?, ?, ?);
 getAllDataSources:
 SELECT * FROM data_source ORDER BY name ASC;
 
+updateDataSource:
+UPDATE data_source SET name = ?, base_url = ? WHERE id = ?;
+
+deleteDataSource:
+DELETE FROM data_source WHERE id = ?;
+
+countDataSourceItems:
+SELECT COUNT(*) FROM catalog_item WHERE source_id = ?;
+
 -- condition_grade
 
 getAllConditions:
