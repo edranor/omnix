@@ -101,7 +101,7 @@ fun App(
                         Text("Timbrix Menu", modifier = Modifier.padding(Dimens.paddingMedium), style = MaterialTheme.typography.titleLarge)
                         HorizontalDivider()
                         NavigationDrawerItem(
-                            label = { Text("Stamp Catalog") },
+                            label = { Text("Catalog") },
                             selected = currentDestination == AppDestination.CATALOG,
                             onClick = {
                                 currentDestination = AppDestination.CATALOG
