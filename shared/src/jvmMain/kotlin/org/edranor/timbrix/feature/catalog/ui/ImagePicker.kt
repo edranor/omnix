@@ -40,11 +40,12 @@ actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -> Unit): () -
     return remember(scope) {
         {
             scope.launch {
-                kotlinx.coroutines.delay(100)
+                kotlinx.coroutines.delay(300)
                 javax.swing.SwingUtilities.invokeLater {
                     val activeFrame =
                         java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow as? Frame
-                            ?: java.awt.Frame.getFrames().firstOrNull { it.isShowing }
+                            ?: java.awt.Frame.getFrames().firstOrNull { it.isActive }
+                            ?: java.awt.Frame.getFrames().firstOrNull { it.isShowing && it.title.isNotEmpty() }
                     val dialog = FileDialog(activeFrame, "Select Item Image", FileDialog.LOAD)
                     dialog.isAlwaysOnTop = true
                     dialog.isVisible = true
