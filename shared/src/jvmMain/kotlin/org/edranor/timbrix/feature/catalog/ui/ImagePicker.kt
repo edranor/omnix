@@ -37,7 +37,10 @@ actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -> Unit): () -
 
     return remember {
         {
-            val dialog = FileDialog(null as Frame?, "Select Item Image", FileDialog.LOAD)
+            val activeFrame =
+                java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow as? Frame
+                    ?: java.awt.Frame.getFrames().firstOrNull { it.isShowing }
+            val dialog = FileDialog(activeFrame, "Select Item Image", FileDialog.LOAD)
             dialog.isVisible = true
             val dir = dialog.directory
             val fname = dialog.file
