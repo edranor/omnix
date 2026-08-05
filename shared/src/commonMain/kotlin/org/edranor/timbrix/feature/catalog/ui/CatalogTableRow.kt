@@ -71,7 +71,7 @@ fun CatalogTableRow(
     ) {
         if (tableShowImages) {
             if (isHeader) {
-                Spacer(modifier = Modifier.width(60.dp).padding(end = Dimens.paddingMedium))
+                Spacer(modifier = Modifier.padding(end = Dimens.paddingMedium).width(60.dp))
             } else if (item != null) {
                 CatalogItemImage(
                     item = item,
