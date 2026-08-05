@@ -25,6 +25,7 @@ import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 class CatalogViewModel(
     private val repository: ReferenceItemsRepository?,
     private val categoriesRepository: CategoriesRepository?,
+    private val settingsRepository: org.edranor.timbrix.data.repository.SettingsRepository?,
 ) : ViewModel() {
     private val _searchQuery = MutableStateFlow("")
 
@@ -175,7 +176,24 @@ class CatalogViewModel(
     ) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
             try {
-                repository?.insertImage(itemId, imageData)
+                val storageType = settingsRepository?.getSetting("image_storage_type", "DATABASE_BLOB") ?: "DATABASE_BLOB"
+                if (storageType == "FILE") {
+                    val newId = org.edranor.timbrix.core.utils.generateUuidString()
+                    org.edranor.timbrix.core.utils.writeImageFile(newId, imageData)
+                    repository?.insertImage(
+                        itemId = itemId,
+                        imageData = null,
+                        storageType = "FILE",
+                        imagePath = newId,
+                        imageId = newId,
+                    )
+                } else {
+                    repository?.insertImage(
+                        itemId = itemId,
+                        imageData = imageData,
+                        storageType = "DATABASE_BLOB",
+                    )
+                }
                 refreshTrigger.value += 1
             } catch (e: Exception) {
                 // Log exception properly if logging framework exists, or ignore

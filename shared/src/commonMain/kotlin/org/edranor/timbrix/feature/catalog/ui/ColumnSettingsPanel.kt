@@ -75,6 +75,8 @@ data class ColumnSettingsState(
     val tableTitleFieldCount: Int = 0,
     val tableRepeatedTitleColumnIds: Set<String> = emptySet(),
     val showUnmappedFields: Boolean = false,
+    val cardShowImages: Boolean = true,
+    val tableShowImages: Boolean = true,
 )
 
 data class ColumnSettingsEvents(
@@ -91,6 +93,8 @@ data class ColumnSettingsEvents(
     val onTableTitleFieldCountChange: (Int) -> Unit = {},
     val onToggleTableRepeatTitleColumn: (CatalogColumn) -> Unit = {},
     val onToggleUnmappedFields: (Boolean) -> Unit = {},
+    val onToggleCardShowImages: () -> Unit = {},
+    val onToggleTableShowImages: () -> Unit = {},
     val onSaveAsDefault: () -> Unit = {},
 )
 
@@ -190,6 +194,18 @@ fun ColumnSettingsPanel(
                         )
 
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth().clickable { events.onToggleCardShowImages() },
+                        ) {
+                            Text("Show Images", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Switch(
+                                checked = state.cardShowImages,
+                                onCheckedChange = { events.onToggleCardShowImages() },
+                            )
+                        }
                     }
                 }
                 HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
@@ -227,6 +243,18 @@ fun ColumnSettingsPanel(
                         )
 
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth().clickable { events.onToggleTableShowImages() },
+                        ) {
+                            Text("Show Images", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Switch(
+                                checked = state.tableShowImages,
+                                onCheckedChange = { events.onToggleTableShowImages() },
+                            )
+                        }
                     }
                 }
                 HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))

@@ -30,6 +30,7 @@ import org.edranor.timbrix.feature.referencedata.data.ConditionsRepository
 import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
 import org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository
 import org.edranor.timbrix.feature.referencedata.ui.ReferenceDataScreen
+import org.edranor.timbrix.feature.settings.ui.SettingsScreen
 import org.edranor.timbrix.theme.DarkColors
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.theme.LightColors
@@ -42,6 +43,7 @@ import org.koin.dsl.module
 enum class AppDestination {
     CATALOG,
     REFERENCE_DATA,
+    SETTINGS,
 }
 
 /**
@@ -120,6 +122,15 @@ fun App(
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                         NavigationDrawerItem(
+                            label = { Text("Settings") },
+                            selected = currentDestination == AppDestination.SETTINGS,
+                            onClick = {
+                                currentDestination = AppDestination.SETTINGS
+                                scope.launch { drawerState.close() }
+                            },
+                            modifier = Modifier.padding(Dimens.paddingSmall),
+                        )
+                        NavigationDrawerItem(
                             label = { Text("Import Data...") },
                             selected = false,
                             onClick = {
@@ -134,6 +145,7 @@ fun App(
                 when (currentDestination) {
                     AppDestination.CATALOG -> CatalogScreen(onOpenDrawer = { scope.launch { drawerState.open() } })
                     AppDestination.REFERENCE_DATA -> ReferenceDataScreen(onBack = { currentDestination = AppDestination.CATALOG })
+                    AppDestination.SETTINGS -> SettingsScreen(onBack = { currentDestination = AppDestination.CATALOG })
                 }
             }
         }

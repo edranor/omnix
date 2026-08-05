@@ -271,23 +271,48 @@ class ReferenceItemsRepository(
         }
     }
 
+    suspend fun getAllReferenceItemImages(): List<org.edranor.timbrix.database.Reference_item_image> {
+        return withContext(dispatcher) {
+            queries.getAllReferenceItemImages().executeAsList()
+        }
+    }
+
+    suspend fun updateReferenceItemImageStorageType(
+        id: String,
+        storageType: String,
+        imagePath: String?,
+        imageData: ByteArray?,
+    ) {
+        withContext(dispatcher) {
+            queries.updateReferenceItemImageStorageType(
+                storage_type = storageType,
+                image_path = imagePath,
+                image_data = imageData,
+                id = id,
+            )
+        }
+    }
+
     /**
      * Inserts an image for a catalog item.
      */
     fun insertImage(
         itemId: String,
-        imageData: ByteArray,
+        imageData: ByteArray?,
         storageType: String = "DATABASE_BLOB",
-    ) {
-        val newId = org.edranor.timbrix.core.utils.generateUuidString()
+        imagePath: String? = null,
+        imageId: String? = null,
+    ): String {
+        val newId = imageId ?: org.edranor.timbrix.core.utils.generateUuidString()
         queries.insertReferenceItemImage(
             id = newId,
             reference_item_id = itemId,
             storage_type = storageType,
-            image_path = null,
+            image_path = imagePath,
             image_data = imageData,
             is_primary = 1,
         )
+        return newId
     }
 
     /**

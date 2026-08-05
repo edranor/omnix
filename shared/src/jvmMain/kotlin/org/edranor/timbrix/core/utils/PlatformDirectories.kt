@@ -10,3 +10,21 @@ actual fun getAppImagesDirectory(): String {
     }
     return dir.absolutePath
 }
+
+actual fun writeImageFile(
+    filename: String,
+    bytes: ByteArray,
+) {
+    val dir = File(getAppImagesDirectory())
+    if (!dir.exists()) dir.mkdirs()
+    File(dir, filename).writeBytes(bytes)
+}
+
+actual fun readImageFile(filename: String): ByteArray? {
+    val file = File(getAppImagesDirectory(), filename)
+    return if (file.exists()) file.readBytes() else null
+}
+
+actual fun deleteImageFile(filename: String) {
+    File(getAppImagesDirectory(), filename).delete()
+}

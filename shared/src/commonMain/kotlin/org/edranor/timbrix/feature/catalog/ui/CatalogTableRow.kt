@@ -4,13 +4,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -52,6 +56,9 @@ fun CatalogTableRow(
     onLoadMajorVariants: ((String) -> Unit)? = null,
     onLoadMinorVariants: ((String) -> Unit)? = null,
     onLoadOverprintVariants: ((String) -> Unit)? = null,
+    tableShowImages: Boolean = true,
+    onImageDropped: ((ByteArray) -> Unit)? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -60,6 +67,25 @@ fun CatalogTableRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (tableShowImages) {
+            if (isHeader) {
+                Spacer(modifier = Modifier.width(60.dp).padding(end = Dimens.spacingSmall))
+            } else if (item != null) {
+                CatalogItemImage(
+                    item = item,
+                    onImageDropped = onImageDropped,
+                    onLoadImageBlob = onLoadImageBlob,
+                    modifier =
+                        Modifier
+                            .padding(end = Dimens.spacingSmall)
+                            .width(60.dp)
+                            .height(60.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+        }
+
         for (resolved in resolvedColumns) {
             val column = resolved.column
             val align = if (resolved.alignment == ColumnAlignment.Center) Alignment.Center else Alignment.CenterStart

@@ -1,0 +1,123 @@
+package org.edranor.timbrix.feature.settings.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import org.edranor.timbrix.feature.settings.presentation.SettingsViewModel
+import org.edranor.timbrix.theme.Dimens
+import org.koin.compose.viewmodel.koinViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+fun SettingsScreen(
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel = koinViewModel(),
+) {
+    val storageType by viewModel.storageType.collectAsState()
+    val isMigrating by viewModel.isMigrating.collectAsState()
+    val migrationProgress by viewModel.migrationProgress.collectAsState()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Settings") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+            )
+        },
+    ) { paddingValues ->
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+        ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(Dimens.cardElevation),
+            ) {
+                Column(
+                    modifier = Modifier.padding(Dimens.paddingMedium),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                ) {
+                    Text(
+                        text = "Image Storage Preference",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text =
+                            "Choose how catalog images are stored. Database Blobs are best for mobile syncing, " +
+                                "while File storage saves database size.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = storageType == "DATABASE_BLOB",
+                            onClick = { viewModel.updateStorageType("DATABASE_BLOB") },
+                        )
+                        Spacer(modifier = Modifier.width(Dimens.spacingSmall))
+                        Text("Internal Database (BLOB)")
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = storageType == "FILE",
+                            onClick = { viewModel.updateStorageType("FILE") },
+                        )
+                        Spacer(modifier = Modifier.width(Dimens.spacingSmall))
+                        Text("Local File System")
+                    }
+
+                    Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
+
+                    Button(
+                        onClick = { viewModel.migrateImages(storageType) },
+                        enabled = !isMigrating,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (isMigrating) "Migrating..." else "Migrate Images to $storageType")
+                    }
+
+                    if (isMigrating || migrationProgress > 0f) {
+                        LinearProgressIndicator(
+                            progress = { migrationProgress },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

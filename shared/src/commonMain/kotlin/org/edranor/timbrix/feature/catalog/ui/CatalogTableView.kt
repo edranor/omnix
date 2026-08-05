@@ -56,6 +56,9 @@ fun CatalogTableView(
     onLoadOverprintVariants: (String) -> Unit,
     tableTitleFieldCount: Int = 0,
     tableRepeatedTitleColumnIds: Set<String> = emptySet(),
+    tableShowImages: Boolean = true,
+    onImageDropped: ((String, ByteArray) -> Unit)? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
     val titleColumns = visibleColumns.take(tableTitleFieldCount)
     val bodyColumns = visibleColumns.filter { it !in titleColumns || tableRepeatedTitleColumnIds.contains(it.id) }

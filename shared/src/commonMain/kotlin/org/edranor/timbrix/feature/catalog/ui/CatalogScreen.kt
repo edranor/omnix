@@ -73,6 +73,8 @@ fun CatalogScreen(
     val tableTitleFieldCount by layoutViewModel.tableTitleFieldCount.collectAsState()
     val tableRepeatedTitleColumnIds by layoutViewModel.tableRepeatedTitleColumnIds.collectAsState()
     val showUnmappedFields by layoutViewModel.showUnmappedFields.collectAsState()
+    val cardShowImages by layoutViewModel.cardShowImages.collectAsState()
+    val tableShowImages by layoutViewModel.tableShowImages.collectAsState()
     val variantCache by viewModel.variantCache.collectAsState()
 
     val categories by viewModel.categories.collectAsState()
@@ -235,6 +237,9 @@ fun CatalogScreen(
                             onLoadOverprintVariants = viewModel::loadOverprintVariants,
                             tableTitleFieldCount = tableTitleFieldCount,
                             tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                            tableShowImages = tableShowImages,
+                            onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
+                            onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                         )
                     } else {
                         CatalogCardView(
@@ -252,6 +257,7 @@ fun CatalogScreen(
                             cardMaxHeight = cardMaxHeight,
                             cardTitleFieldCount = cardTitleFieldCount,
                             cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                            cardShowImages = cardShowImages,
                             onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             listState = listState,
@@ -278,6 +284,8 @@ fun CatalogScreen(
                                 tableTitleFieldCount = tableTitleFieldCount,
                                 tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
                                 showUnmappedFields = showUnmappedFields,
+                                cardShowImages = cardShowImages,
+                                tableShowImages = tableShowImages,
                             ),
                         events =
                             ColumnSettingsEvents(
@@ -294,6 +302,8 @@ fun CatalogScreen(
                                 onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
                                 onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
                                 onToggleUnmappedFields = layoutViewModel::setShowUnmappedFields,
+                                onToggleCardShowImages = layoutViewModel::toggleCardShowImages,
+                                onToggleTableShowImages = layoutViewModel::toggleTableShowImages,
                                 onSaveAsDefault = {
                                     layoutViewModel.saveCurrentLayoutAsDefault {
                                         coroutineScope.launch {

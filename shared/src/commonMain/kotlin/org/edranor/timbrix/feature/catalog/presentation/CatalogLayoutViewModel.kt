@@ -52,6 +52,8 @@ class CatalogLayoutViewModel(
         private const val SETTING_TABLE_TITLE_FIELDS = "table_title_fields"
         private const val SETTING_TABLE_REPEATED_TITLE_COLUMNS = "table_repeated_title_cols"
         private const val SETTING_SHOW_UNMAPPED_FIELDS = "show_unmapped_fields"
+        private const val SETTING_CARD_SHOW_IMAGES = "card_show_images"
+        private const val SETTING_TABLE_SHOW_IMAGES = "table_show_images"
     }
 
     private fun getSettingKey(baseKey: String): String {
@@ -101,8 +103,18 @@ class CatalogLayoutViewModel(
 
     private val _tableRepeatedTitleColumnIds = MutableStateFlow<Set<String>>(emptySet())
 
-    /** State representing the set of column IDs whose titles are repeated inside the table body. */
+    /** State representing the set of column IDs whose titles are repeated inside the table view. */
     val tableRepeatedTitleColumnIds: StateFlow<Set<String>> = _tableRepeatedTitleColumnIds.asStateFlow()
+
+    private val _cardShowImages = MutableStateFlow(true)
+
+    /** State representing whether images should be displayed in the card view. */
+    val cardShowImages: StateFlow<Boolean> = _cardShowImages.asStateFlow()
+
+    private val _tableShowImages = MutableStateFlow(true)
+
+    /** State representing whether images should be displayed in the table view. */
+    val tableShowImages: StateFlow<Boolean> = _tableShowImages.asStateFlow()
 
     private val _allColumns = MutableStateFlow(CatalogColumn.availableStaticColumns)
 
@@ -283,6 +295,20 @@ class CatalogLayoutViewModel(
                 _tableRepeatedTitleColumnIds.value = savedTableRepeatedCols.split(",").filter { it.isNotBlank() }.toSet()
             } else {
                 _tableRepeatedTitleColumnIds.value = emptySet()
+            }
+
+            val savedCardShowImages = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_SHOW_IMAGES))
+            if (savedCardShowImages != null && savedCardShowImages.isNotBlank()) {
+                _cardShowImages.value = savedCardShowImages.toBoolean()
+            } else {
+                _cardShowImages.value = true
+            }
+
+            val savedTableShowImages = settingsRepository?.getSetting(getSettingKey(SETTING_TABLE_SHOW_IMAGES))
+            if (savedTableShowImages != null && savedTableShowImages.isNotBlank()) {
+                _tableShowImages.value = savedTableShowImages.toBoolean()
+            } else {
+                _tableShowImages.value = true
             }
 
             repository?.let { repo ->
@@ -475,7 +501,31 @@ class CatalogLayoutViewModel(
      */
     fun setTableTitleFieldCount(count: Int) {
         _tableTitleFieldCount.value = count
-        settingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_TITLE_FIELDS), count.toString())
+        viewModelScope.launch {
+            settingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_TITLE_FIELDS), count.toString())
+        }
+    }
+
+    /**
+     * Toggles whether images are shown in the card view.
+     */
+    fun toggleCardShowImages() {
+        val newValue = !_cardShowImages.value
+        _cardShowImages.value = newValue
+        viewModelScope.launch {
+            settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_SHOW_IMAGES), newValue.toString())
+        }
+    }
+
+    /**
+     * Toggles whether images are shown in the table view.
+     */
+    fun toggleTableShowImages() {
+        val newValue = !_tableShowImages.value
+        _tableShowImages.value = newValue
+        viewModelScope.launch {
+            settingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_SHOW_IMAGES), newValue.toString())
+        }
     }
 
     /**
