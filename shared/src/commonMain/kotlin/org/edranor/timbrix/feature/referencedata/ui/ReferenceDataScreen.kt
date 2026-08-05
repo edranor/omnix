@@ -50,7 +50,7 @@ import timbrix_kmp.shared.generated.resources.*
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun ReferenceDataScreen(onBack: () -> Unit) {
     var selectedTable by remember { mutableStateOf("Catalogs") }
-    val tables = listOf("Catalogs", "Data Sources", "Countries", "Denominations", "Categories", "Conditions")
+    val tables = listOf("Catalogs", "Categories", "Conditions", "Countries", "Data Sources", "Denominations")
 
     Scaffold(
         topBar = {
