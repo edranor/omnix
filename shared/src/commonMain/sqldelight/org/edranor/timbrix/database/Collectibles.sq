@@ -13,7 +13,7 @@ CREATE TABLE category_schema (
     name TEXT NOT NULL,
     ui_schema TEXT DEFAULT '{}',
     validation_schema TEXT DEFAULT '{}',
-    default_publisher_id TEXT REFERENCES catalog(id),
+    default_publisher_id TEXT REFERENCES publisher(id),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -34,7 +34,7 @@ CREATE TABLE country (
 CREATE TABLE country_default_publisher (
     country_id TEXT REFERENCES country(id) ON DELETE CASCADE,
     category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
-    publisher_id TEXT REFERENCES catalog(id) ON DELETE CASCADE,
+    publisher_id TEXT REFERENCES publisher(id) ON DELETE CASCADE,
     PRIMARY KEY (country_id, category_id)
 );
 
@@ -81,7 +81,7 @@ CREATE TABLE reference_item (
     UNIQUE (source_id, source_ref)
 );
 
-CREATE TABLE catalog (
+CREATE TABLE publisher (
     id TEXT PRIMARY KEY,
     code TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL
@@ -89,7 +89,7 @@ CREATE TABLE catalog (
 
 CREATE TABLE reference_item_publisher_code (
     reference_item_id TEXT REFERENCES reference_item(id) ON DELETE CASCADE,
-    publisher_id TEXT REFERENCES catalog(id) ON DELETE CASCADE,
+    publisher_id TEXT REFERENCES publisher(id) ON DELETE CASCADE,
     code_value TEXT NOT NULL,
     PRIMARY KEY (reference_item_id, publisher_id)
 );
@@ -261,14 +261,14 @@ insertCountry:
 INSERT INTO country (id, name, code, short_name)
 VALUES (?, ?, ?, ?);
 
-insertCountryDefaultCatalog:
+insertCountryDefaultPublisher:
 INSERT OR REPLACE INTO country_default_publisher (country_id, category_id, publisher_id)
 VALUES (?, ?, ?);
 
-getCountryDefaultCatalogs:
+getCountryDefaultPublishers:
 SELECT * FROM country_default_publisher WHERE country_id = ?;
 
-deleteCountryDefaultCatalog:
+deleteCountryDefaultPublisher:
 DELETE FROM country_default_publisher WHERE country_id = ? AND category_id = ?;
 
 insertCountryDenomination:
@@ -310,22 +310,22 @@ countReferenceItems:
 SELECT COUNT(*) FROM reference_item_publisher_code WHERE publisher_id = ?;
 
 insertPublisher:
-INSERT INTO catalog (id, code, name)
+INSERT INTO publisher (id, code, name)
 VALUES (?, ?, ?);
 
-getCatalogByCode:
-SELECT * FROM catalog WHERE code = ?;
+getPublisherByCode:
+SELECT * FROM publisher WHERE code = ?;
 
-getAllCatalogs:
-SELECT * FROM catalog ORDER BY name ASC
+getAllPublishers:
+SELECT * FROM publisher ORDER BY name ASC
 LIMIT :limit OFFSET :offset;
 
-updateCatalog:
-UPDATE catalog SET code = ?, name = ? WHERE id = ?;
+updatePublisher:
+UPDATE publisher SET code = ?, name = ? WHERE id = ?;
 
 
 deletePublisher:
-DELETE FROM catalog WHERE id = ?;
+DELETE FROM publisher WHERE id = ?;
 
 insertPublisherCode:
 INSERT OR REPLACE INTO reference_item_publisher_code (reference_item_id, publisher_id, code_value)
@@ -343,7 +343,7 @@ LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
 LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
 LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN catalog cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
 LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
 WHERE (:categoryId IS NULL OR c.category_id = :categoryId)
 ORDER BY c.issue_year ASC, c.title ASC
@@ -360,7 +360,7 @@ LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
 LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
 LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN catalog cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
 LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
 WHERE ((:categoryId IS NULL OR c.category_id = :categoryId) AND (c.title LIKE '%' || :query || '%'
    OR c.issue_year LIKE '%' || :query || '%'))

@@ -1,6 +1,6 @@
 package org.edranor.timbrix.feature.catalog.domain
 
-import org.edranor.timbrix.database.Catalog
+import org.edranor.timbrix.database.Publisher
 
 data class PublisherModel(
     val id: String,
@@ -8,7 +8,7 @@ data class PublisherModel(
     val name: String,
 )
 
-fun Catalog.toDomainModel(): PublisherModel {
+fun Publisher.toDomainModel(): PublisherModel {
     return PublisherModel(
         id = id,
         code = code,

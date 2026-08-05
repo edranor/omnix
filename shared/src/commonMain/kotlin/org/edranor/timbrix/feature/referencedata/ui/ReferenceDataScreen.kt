@@ -115,12 +115,12 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             deletingCatalog = deletingCatalog,
                             isAdding = isAdding,
                             appError = appError,
-                            onSetAdding = vm::setAddingCatalog,
-                            onSetEditing = vm::setEditingCatalog,
-                            onAttemptDelete = vm::attemptDeleteCatalog,
-                            onConfirmDelete = vm::confirmDeleteCatalog,
-                            onCancelDelete = vm::cancelDeleteCatalog,
-                            onSave = vm::saveCatalog,
+                            onSetAdding = vm::setAddingPublisher,
+                            onSetEditing = vm::setEditingPublisher,
+                            onAttemptDelete = vm::attemptDeletePublisher,
+                            onConfirmDelete = vm::confirmDeletePublisher,
+                            onCancelDelete = vm::cancelDeletePublisher,
+                            onSave = vm::savePublisher,
                             onClearError = vm::clearError,
                         )
                     }
@@ -156,7 +156,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                         val deletingCountry by vm.deletingCountry.collectAsState()
                         val isAdding by vm.isAddingCountry.collectAsState()
                         val appError by vm.appError.collectAsState()
-                        val countryDefaultCatalogs = editingCountry?.let { vm.getCountryDefaultCatalogs(it.id) } ?: emptyMap()
+                        val countryDefaultCatalogs = editingCountry?.let { vm.getCountryDefaultPublishers(it.id) } ?: emptyMap()
 
                         CountryEditor(
                             countries = countries,

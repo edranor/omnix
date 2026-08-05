@@ -140,7 +140,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
 
             val catalogIdMap = mutableMapOf<String, String>()
             knownCatalogs.forEach { (code, name) ->
-                catalogIdMap[code] = publishersRepository.getOrCreateCatalog(code, name)
+                catalogIdMap[code] = publishersRepository.getOrCreatePublisher(code, name)
             }
 
             for (rowMap in rows) {
@@ -243,7 +243,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                                 val catId =
                                     catalogIdMap.getOrPut(catCodeId) {
                                         val fallbackName = knownCatalogs[catCodeId] ?: catCodeId
-                                        publishersRepository.getOrCreateCatalog(catCodeId, fallbackName)
+                                        publishersRepository.getOrCreatePublisher(catCodeId, fallbackName)
                                     }
 
                                 referenceItemsRepository.insertPublisherCode(model.id, catId, catCodeVal)

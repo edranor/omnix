@@ -26,7 +26,7 @@ class PublishersViewModel(private val repository: PublishersRepository?) : ViewM
     val appError: StateFlow<String?> = _appError.asStateFlow()
 
     /** Flow of all available catalogs. */
-    val catalogs = repository?.getAllCatalogs() ?: flowOf(emptyList())
+    val catalogs = repository?.getAllPublishers() ?: flowOf(emptyList())
 
     private val _editingCatalog = MutableStateFlow<PublisherModel?>(null)
 
@@ -53,7 +53,7 @@ class PublishersViewModel(private val repository: PublishersRepository?) : ViewM
      *
      * @param isAdding True if adding a new catalog, false otherwise.
      */
-    fun setAddingCatalog(isAdding: Boolean) {
+    fun setAddingPublisher(isAdding: Boolean) {
         _isAddingCatalog.value = isAdding
     }
 
@@ -62,7 +62,7 @@ class PublishersViewModel(private val repository: PublishersRepository?) : ViewM
      *
      * @param catalog The catalog to edit, or null to clear the selection.
      */
-    fun setEditingCatalog(catalog: PublisherModel?) {
+    fun setEditingPublisher(catalog: PublisherModel?) {
         _editingCatalog.value = catalog
     }
 
@@ -72,7 +72,7 @@ class PublishersViewModel(private val repository: PublishersRepository?) : ViewM
      *
      * @param catalog The catalog to attempt to delete.
      */
-    fun attemptDeleteCatalog(catalog: PublisherModel) {
+    fun attemptDeletePublisher(catalog: PublisherModel) {
         viewModelScope.launch {
             val count = withContext(Dispatchers.Default) { repository?.countReferenceItems(catalog.id) ?: 0 }
             if (count > 0) {
@@ -84,7 +84,7 @@ class PublishersViewModel(private val repository: PublishersRepository?) : ViewM
     }
 
     /** Confirms and executes the deletion of the catalog currently pending deletion. */
-    fun confirmDeleteCatalog() {
+    fun confirmDeletePublisher() {
         _deletingCatalog.value?.let { cat ->
             viewModelScope.launch {
                 withContext(Dispatchers.Default) {
@@ -96,7 +96,7 @@ class PublishersViewModel(private val repository: PublishersRepository?) : ViewM
     }
 
     /** Cancels the pending deletion of a catalog. */
-    fun cancelDeleteCatalog() {
+    fun cancelDeletePublisher() {
         _deletingCatalog.value = null
     }
 
@@ -106,7 +106,7 @@ class PublishersViewModel(private val repository: PublishersRepository?) : ViewM
      * @param code The code of the catalog.
      * @param name The name of the catalog.
      */
-    fun saveCatalog(
+    fun savePublisher(
         code: String,
         name: String,
     ) {
@@ -114,10 +114,10 @@ class PublishersViewModel(private val repository: PublishersRepository?) : ViewM
             try {
                 withContext(Dispatchers.Default) {
                     if (_isAddingCatalog.value) {
-                        repository?.addCatalog(code, name)
+                        repository?.addPublisher(code, name)
                     } else {
                         _editingCatalog.value?.let { cat ->
-                            repository?.updateCatalog(cat.id, code, name)
+                            repository?.updatePublisher(cat.id, code, name)
                         }
                     }
                 }

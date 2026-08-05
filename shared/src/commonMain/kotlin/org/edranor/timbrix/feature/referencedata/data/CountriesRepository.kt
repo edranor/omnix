@@ -115,8 +115,8 @@ class CountriesRepository(
      * @param countryId The ID of the country.
      * @return A map where the key is the category ID and the value is the catalog ID.
      */
-    fun getCountryDefaultCatalogs(countryId: String): Map<String, String> {
-        return queries.getCountryDefaultCatalogs(countryId).executeAsList()
+    fun getCountryDefaultPublishers(countryId: String): Map<String, String> {
+        return queries.getCountryDefaultPublishers(countryId).executeAsList()
             .associate { (it.category_id ?: "") to (it.publisher_id ?: "") }
     }
 
@@ -127,15 +127,15 @@ class CountriesRepository(
      * @param categoryId The ID of the category.
      * @param catalogId The ID of the catalog to set as default, or null to remove the default.
      */
-    fun setCountryDefaultCatalog(
+    fun setCountryDefaultPublisher(
         countryId: String,
         categoryId: String,
         catalogId: String?,
     ) {
         if (catalogId == null) {
-            queries.deleteCountryDefaultCatalog(countryId, categoryId)
+            queries.deleteCountryDefaultPublisher(countryId, categoryId)
         } else {
-            queries.insertCountryDefaultCatalog(countryId, categoryId, catalogId)
+            queries.insertCountryDefaultPublisher(countryId, categoryId, catalogId)
         }
     }
 

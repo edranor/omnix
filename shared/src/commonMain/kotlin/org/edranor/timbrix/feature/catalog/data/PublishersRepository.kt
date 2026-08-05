@@ -27,11 +27,11 @@ class PublishersRepository(
      * @param name The display name of the catalog (e.g., "Michel").
      * @return The string ID of the retrieved or newly created catalog.
      */
-    fun getOrCreateCatalog(
+    fun getOrCreatePublisher(
         code: String,
         name: String,
     ): String {
-        val existing = queries.getCatalogByCode(code).executeAsOneOrNull()
+        val existing = queries.getPublisherByCode(code).executeAsOneOrNull()
         if (existing != null) {
             return existing.id
         }
@@ -47,11 +47,11 @@ class PublishersRepository(
      * @param offset The number of records to skip (default is 0).
      * @return A [Flow] emitting a list of [PublisherModel] objects.
      */
-    fun getAllCatalogs(
+    fun getAllPublishers(
         limit: Long = 1000,
         offset: Long = 0,
     ): Flow<List<PublisherModel>> {
-        return queries.getAllCatalogs(limit, offset)
+        return queries.getAllPublishers(limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
@@ -63,7 +63,7 @@ class PublishersRepository(
      * @param code The unique code for the catalog.
      * @param name The display name of the catalog.
      */
-    fun addCatalog(
+    fun addPublisher(
         code: String,
         name: String,
     ) {
@@ -78,12 +78,12 @@ class PublishersRepository(
      * @param code The new code for the catalog.
      * @param name The new name for the catalog.
      */
-    fun updateCatalog(
+    fun updatePublisher(
         id: String,
         code: String,
         name: String,
     ) {
-        queries.updateCatalog(code, name, id)
+        queries.updatePublisher(code, name, id)
     }
 
     /**

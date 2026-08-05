@@ -32,7 +32,7 @@ class CategoriesViewModel(
     val categories = repository?.getAllCategories() ?: flowOf(emptyList())
 
     /** Flow of all catalogs available in the repository. */
-    val catalogs = publishersRepository?.getAllCatalogs() ?: flowOf(emptyList())
+    val catalogs = publishersRepository?.getAllPublishers() ?: flowOf(emptyList())
 
     private val _editingCategory = MutableStateFlow<CategoryModel?>(null)
 

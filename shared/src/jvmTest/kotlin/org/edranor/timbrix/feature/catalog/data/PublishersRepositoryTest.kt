@@ -28,38 +28,38 @@ class PublishersRepositoryTest {
     @Test
     fun testAddAndGetAllCatalogs() =
         runTest {
-            var catalogs = repository.getAllCatalogs().first()
+            var catalogs = repository.getAllPublishers().first()
             assertTrue(catalogs.isEmpty())
 
-            repository.addCatalog("SCOTT", "Scott Standard Postage Stamp Catalogue")
+            repository.addPublisher("SCOTT", "Scott Standard Postage Stamp Catalogue")
 
-            catalogs = repository.getAllCatalogs().first()
+            catalogs = repository.getAllPublishers().first()
             assertEquals(1, catalogs.size)
             assertEquals("SCOTT", catalogs[0].code)
             assertEquals("Scott Standard Postage Stamp Catalogue", catalogs[0].name)
         }
 
     @Test
-    fun testUpdateCatalog() =
+    fun testUpdatePublisher() =
         runTest {
-            repository.addCatalog("YVERT", "Yvert et Tellier")
-            var catalog = repository.getAllCatalogs().first()[0]
+            repository.addPublisher("YVERT", "Yvert et Tellier")
+            var catalog = repository.getAllPublishers().first()[0]
 
-            repository.updateCatalog(catalog.id, "YVERT", "Yvert & Tellier Updated")
+            repository.updatePublisher(catalog.id, "YVERT", "Yvert & Tellier Updated")
 
-            catalog = repository.getAllCatalogs().first()[0]
+            catalog = repository.getAllPublishers().first()[0]
             assertEquals("Yvert & Tellier Updated", catalog.name)
         }
 
     @Test
-    fun testDeleteCatalog() =
+    fun testDeletePublisher() =
         runTest {
-            repository.addCatalog("SG", "Stanley Gibbons")
-            val catalog = repository.getAllCatalogs().first()[0]
+            repository.addPublisher("SG", "Stanley Gibbons")
+            val catalog = repository.getAllPublishers().first()[0]
 
             repository.deletePublisher(catalog.id)
 
-            val catalogs = repository.getAllCatalogs().first()
+            val catalogs = repository.getAllPublishers().first()
             assertTrue(catalogs.isEmpty())
         }
 }

@@ -34,7 +34,7 @@ class CountriesViewModel(
     val countries = repository?.getAllCountries() ?: flowOf(emptyList())
 
     /** Flow of all catalogs available in the repository. */
-    val catalogs = publishersRepository?.getAllCatalogs() ?: flowOf(emptyList())
+    val catalogs = publishersRepository?.getAllPublishers() ?: flowOf(emptyList())
 
     /** Flow of all categories available in the repository. */
     val categories = categoriesRepository?.getAllCategories() ?: flowOf(emptyList())
@@ -100,8 +100,8 @@ class CountriesViewModel(
     }
 
     /** Returns a map of category IDs to their default catalog IDs for the specified country. */
-    fun getCountryDefaultCatalogs(countryId: String): Map<String, String> {
-        return repository?.getCountryDefaultCatalogs(countryId) ?: emptyMap()
+    fun getCountryDefaultPublishers(countryId: String): Map<String, String> {
+        return repository?.getCountryDefaultPublishers(countryId) ?: emptyMap()
     }
 
     /**
@@ -142,7 +142,7 @@ class CountriesViewModel(
 
                     if (countryId != null && repository != null) {
                         defaultCatalogs.forEach { (categoryId, catalogId) ->
-                            repository.setCountryDefaultCatalog(countryId, categoryId, catalogId)
+                            repository.setCountryDefaultPublisher(countryId, categoryId, catalogId)
                         }
                     }
                 }
