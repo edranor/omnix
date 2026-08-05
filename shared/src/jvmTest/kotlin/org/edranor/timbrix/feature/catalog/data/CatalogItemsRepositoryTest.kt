@@ -107,4 +107,26 @@ class CatalogItemsRepositoryTest {
             // Assert keys are correctly deduplicated and sorted alphabetically
             assertEquals(listOf("Color", "Printer", "Watermark"), keys)
         }
+
+    @Test
+    fun testDataSources() =
+        runTest {
+            // Test that ensureDataSourceExists inserts successfully
+            repository.ensureDataSourceExists("src_colnect", "Colnect", "https://colnect.com")
+
+            // Test that ensuring again with same ID does not fail
+            repository.ensureDataSourceExists("src_colnect", "Colnect Updated", "https://colnect.com/updated")
+
+            // Test that we can get all data sources
+            val sources = repository.getAllDataSources()
+            assertEquals(1, sources.size)
+            assertEquals("src_colnect", sources[0].id)
+            assertEquals("Colnect Updated", sources[0].name)
+            assertEquals("https://colnect.com/updated", sources[0].base_url)
+
+            // Test inserting another source
+            repository.ensureDataSourceExists("src_other", "Other", null)
+            val allSources = repository.getAllDataSources()
+            assertEquals(2, allSources.size)
+        }
 }

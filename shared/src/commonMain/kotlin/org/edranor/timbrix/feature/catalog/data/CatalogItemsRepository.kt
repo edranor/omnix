@@ -226,6 +226,13 @@ class CatalogItemsRepository(
     }
 
     /**
+     * Retrieves all data sources from the database.
+     */
+    fun getAllDataSources(): List<org.edranor.timbrix.database.Data_source> {
+        return queries.getAllDataSources().executeAsList()
+    }
+
+    /**
      * Inserts a new catalog item into the database.
      *
      * @param item The [CatalogItemModel] representing the item to insert.
