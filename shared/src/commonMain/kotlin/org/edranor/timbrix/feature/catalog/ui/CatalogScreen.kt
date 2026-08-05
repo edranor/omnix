@@ -13,6 +13,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -23,9 +26,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.timbrix.theme.Dimens
@@ -65,6 +70,7 @@ fun CatalogScreen(
     val cardMaxHeight by layoutViewModel.cardMaxHeight.collectAsState()
     val cardTitleFieldCount by layoutViewModel.cardTitleFieldCount.collectAsState()
     val cardRepeatedTitleColumnIds by layoutViewModel.cardRepeatedTitleColumnIds.collectAsState()
+    val showUnmappedFields by layoutViewModel.showUnmappedFields.collectAsState()
     val variantCache by viewModel.variantCache.collectAsState()
 
     val categories by viewModel.categories.collectAsState()
@@ -78,12 +84,25 @@ fun CatalogScreen(
     var panelOnLeft by remember { mutableStateOf(false) }
     var showCategoryDropdown by remember { mutableStateOf(false) }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
     val pageSize = viewModel.pageSize
     val totalPages = if (totalItems == 0L) 1 else ((totalItems + pageSize - 1) / pageSize).toInt()
 
     val currentVisibleColumns = if (isTableView) tableVisibleColumns else cardVisibleColumns
 
     Scaffold(
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    shape = MaterialTheme.shapes.medium,
+                )
+            }
+        },
         topBar = {
             TopAppBar(
                 title = {
@@ -122,16 +141,39 @@ fun CatalogScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = { showSettingsPanel = true }) {
-                        Text(stringResource(Res.string.layout), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    TextButton(
+                        onClick = { showSettingsPanel = true },
+                        enabled = activeCategoryId != null,
+                    ) {
+                        Text(
+                            stringResource(Res.string.layout),
+                            color =
+                                if (activeCategoryId != null) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(
+                                        alpha = 0.38f,
+                                    )
+                                },
+                        )
                     }
-                    TextButton(onClick = {
-                        layoutViewModel.setTableView(!isTableView)
-                        showSettingsPanel = false
-                    }) {
+                    TextButton(
+                        onClick = {
+                            layoutViewModel.setTableView(!isTableView)
+                            showSettingsPanel = false
+                        },
+                        enabled = activeCategoryId != null,
+                    ) {
                         Text(
                             if (isTableView) "Switch to Cards" else "Switch to Table",
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color =
+                                if (activeCategoryId != null) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(
+                                        alpha = 0.38f,
+                                    )
+                                },
                         )
                     }
                 },
@@ -227,6 +269,7 @@ fun CatalogScreen(
                                 cardMaxHeight = cardMaxHeight,
                                 cardTitleFieldCount = cardTitleFieldCount,
                                 cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                                showUnmappedFields = showUnmappedFields,
                             ),
                         events =
                             ColumnSettingsEvents(
@@ -240,6 +283,17 @@ fun CatalogScreen(
                                 onCardMaxHeightChange = layoutViewModel::setCardMaxHeight,
                                 onCardTitleFieldCountChange = layoutViewModel::setCardTitleFieldCount,
                                 onToggleRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
+                                onToggleUnmappedFields = layoutViewModel::setShowUnmappedFields,
+                                onSaveAsDefault = {
+                                    layoutViewModel.saveCurrentLayoutAsDefault {
+                                        coroutineScope.launch {
+                                            val catName = categories.find { it.id == activeCategoryId }?.name ?: "category"
+                                            snackbarHostState.showSnackbar(
+                                                "Layout saved as default for $catName",
+                                            )
+                                        }
+                                    }
+                                },
                             ),
                     )
                 }

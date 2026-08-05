@@ -37,3 +37,4 @@ Ranked by Priority:
 **The Smell:** UI strings like `"Delete Catalog"`, `"Save"`, and `"Search by title or year..."` are hardcoded directly into the Composable files.
 **Why it's bad:** Makes internationalization impossible, scatters text across the codebase making it hard for translators or designers to review, and violates separation of concerns.
 **How to fix:** Introduce a centralized resource management system (like Compose Multiplatform Resources) and replace literals with resource lookups. (Fixed: Extracted all UI strings into `composeResources/values/strings.xml` and replaced literals with `stringResource(Res.string.key)`).
+- [ ] Add visual schema builder (form-based) for ui_schema in CategoryEditor

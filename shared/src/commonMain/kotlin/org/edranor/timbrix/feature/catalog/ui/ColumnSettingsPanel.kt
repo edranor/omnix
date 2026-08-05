@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FormatAlignCenter
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -71,6 +72,7 @@ data class ColumnSettingsState(
     val cardMaxHeight: Float = 120f,
     val cardTitleFieldCount: Int = 1,
     val cardRepeatedTitleColumnIds: Set<String> = emptySet(),
+    val showUnmappedFields: Boolean = false,
 )
 
 data class ColumnSettingsEvents(
@@ -84,6 +86,8 @@ data class ColumnSettingsEvents(
     val onCardMaxHeightChange: (Float) -> Unit = {},
     val onCardTitleFieldCountChange: (Int) -> Unit = {},
     val onToggleRepeatTitleColumn: (CatalogColumn) -> Unit = {},
+    val onToggleUnmappedFields: (Boolean) -> Unit = {},
+    val onSaveAsDefault: () -> Unit = {},
 )
 
 /**
@@ -221,9 +225,30 @@ fun ColumnSettingsPanel(
                         modifier = Modifier.padding(bottom = Dimens.paddingSmall),
                     )
 
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { events.onToggleUnmappedFields(!state.showUnmappedFields) }
+                                .padding(vertical = Dimens.paddingSmall),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Discover dynamic fields",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        androidx.compose.material3.Switch(
+                            checked = state.showUnmappedFields,
+                            onCheckedChange = events.onToggleUnmappedFields,
+                        )
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(bottom = Dimens.paddingSmall))
+
                     LazyColumn(
                         state = lazyListState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.weight(1f),
                     ) {
                         itemsIndexed(state.availableColumns, key = { _, col -> col.id }) { index, column ->
                             ReorderableItem(reorderableState, key = column.id) { isDragging ->
@@ -253,6 +278,16 @@ fun ColumnSettingsPanel(
                                 )
                             }
                         }
+                    }
+
+                    Button(
+                        onClick = events.onSaveAsDefault,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = Dimens.paddingMedium),
+                    ) {
+                        Text("Save Layout as Category Default")
                     }
                 }
             }

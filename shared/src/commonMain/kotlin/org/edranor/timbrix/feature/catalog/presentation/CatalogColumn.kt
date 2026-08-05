@@ -24,28 +24,28 @@ sealed class CatalogColumn(
     val weight: Float,
     val alignment: ColumnAlignment = ColumnAlignment.Left,
 ) {
-    data object Country : CatalogColumn("core_country", "Country", 1.5f)
+    data object Country : CatalogColumn("fix_country", "Country", 1.5f)
 
-    data object CatalogCode : CatalogColumn("core_catalog", "Catalog", 1.5f)
+    data object CatalogCode : CatalogColumn("fix_catalog", "Catalog", 1.5f)
 
-    data object Issued : CatalogColumn("core_issued", "Issued", 1.2f)
+    data object Issued : CatalogColumn("fix_issued", "Issued", 1.2f)
 
-    data object IssueYear : CatalogColumn("core_issue_year", "Year", 1.0f)
+    data object IssueYear : CatalogColumn("fix_issue_year", "Year", 1.0f)
 
-    data object Title : CatalogColumn("core_title", "Title", 1.5f)
+    data object Title : CatalogColumn("fix_title", "Title", 1.5f)
 
-    data object Variant : CatalogColumn("core_variant", "Variant", 1.0f)
+    data object Variant : CatalogColumn("fix_variant", "Variant", 1.0f)
 
-    data object FaceValue : CatalogColumn("core_face_value", "FV", 0.8f)
+    data object FaceValue : CatalogColumn("fix_face_value", "FV", 0.8f)
 
-    data object Denomination : CatalogColumn("core_denomination", "Denomination", 0.8f)
+    data object Denomination : CatalogColumn("fix_denomination", "Denomination", 0.8f)
 
-    data object ColnectNo : CatalogColumn("core_colnect_no", "Colnect", 1.0f)
+    data object ColnectNo : CatalogColumn("fix_colnect_no", "Colnect", 1.0f)
 
     /**
      * Future-proofing for JSON-based dynamic columns.
      */
-    data class DynamicDetail(val jsonKey: String) : CatalogColumn("detail_$jsonKey", jsonKey, 1.0f)
+    data class DynamicDetail(val jsonKey: String) : CatalogColumn("dyn_$jsonKey", jsonKey, 1.0f)
 
     companion object {
         /** The default set of columns to display. */
@@ -54,7 +54,6 @@ sealed class CatalogColumn(
                 Country,
                 CatalogCode,
                 Issued,
-                IssueYear,
                 Title,
                 Variant,
                 FaceValue,

@@ -15,6 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import org.edranor.timbrix.feature.catalog.domain.CatalogModel
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 import org.edranor.timbrix.theme.Dimens
@@ -68,7 +70,14 @@ fun CategoryEditor(
     val columns =
         listOf(
             CrudColumn<CategoryModel>("Name", 2f) { Text(it.name) },
-            CrudColumn<CategoryModel>("UI Schema", 1f) { Text(it.uiSchema ?: "{}") },
+            CrudColumn<CategoryModel>("UI Schema", 1f) {
+                val text = if (it.uiSchema.isNullOrBlank() || it.uiSchema == "{}") "{}" else "{...}"
+                Text(text)
+            },
+            CrudColumn<CategoryModel>("Val Schema", 1f) {
+                val text = if (it.validationSchema.isNullOrBlank() || it.validationSchema == "{}") "{}" else "{...}"
+                Text(text)
+            },
             CrudColumn<CategoryModel>("Def Catalog", 1f) {
                 Text(catalogs.find { cat -> cat.id == it.defaultCatalogId }?.code ?: "-")
             },
@@ -88,6 +97,7 @@ fun CategoryEditor(
                 var validationSchema by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.validationSchema ?: "") }
                 var defaultCatalogId by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.defaultCatalogId) }
                 var dropdownExpanded by remember { mutableStateOf(false) }
+                var jsonError by remember { mutableStateOf<String?>(null) }
 
                 AlertDialog(
                     onDismissRequest = {
@@ -146,11 +156,31 @@ fun CategoryEditor(
                                     }
                                 }
                             }
+                            if (jsonError != null) {
+                                Text(
+                                    text = jsonError!!,
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = Dimens.paddingSmall),
+                                )
+                            }
                         }
                     },
                     confirmButton = {
                         Button(
-                            onClick = { onSave(name, uiSchema, validationSchema, defaultCatalogId) },
+                            onClick = {
+                                jsonError = null
+                                try {
+                                    if (uiSchema.isNotBlank() && uiSchema != "{}") {
+                                        Json.parseToJsonElement(uiSchema)
+                                    }
+                                    if (validationSchema.isNotBlank() && validationSchema != "{}") {
+                                        Json.parseToJsonElement(validationSchema)
+                                    }
+                                    onSave(name, uiSchema, validationSchema, defaultCatalogId)
+                                } catch (e: SerializationException) {
+                                    jsonError = "Invalid JSON: ${e.message}"
+                                }
+                            },
                         ) { Text(stringResource(Res.string.save)) }
                     },
                     dismissButton = {

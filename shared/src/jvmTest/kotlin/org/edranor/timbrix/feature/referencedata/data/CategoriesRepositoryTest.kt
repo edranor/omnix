@@ -33,6 +33,24 @@ class CategoriesRepositoryTest {
             val categories = repository.getAllCategories().first()
             assertEquals(1, categories.size)
             assertEquals("Stamps", categories[0].name)
+            val defaultUiSchema =
+                """{"default_table_columns":["fix_country","fix_catalog","fix_issued",""" +
+                    """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_colnect_no"]}"""
+            assertEquals(defaultUiSchema, categories[0].uiSchema)
+        }
+
+    @Test
+    fun testEnsureCategoryExists() =
+        runTest {
+            repository.ensureCategoryExists("stamps", "Stamps", null)
+            val categories = repository.getAllCategories().first()
+            assertEquals(1, categories.size)
+            assertEquals("stamps", categories[0].id)
+            assertEquals("Stamps", categories[0].name)
+            val defaultUiSchema =
+                """{"default_table_columns":["fix_country","fix_catalog","fix_issued",""" +
+                    """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_colnect_no"]}"""
+            assertEquals(defaultUiSchema, categories[0].uiSchema)
         }
 
     @Test

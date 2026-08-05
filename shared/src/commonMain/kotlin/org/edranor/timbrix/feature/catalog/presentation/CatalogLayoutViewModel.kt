@@ -2,12 +2,22 @@ package org.edranor.timbrix.feature.catalog.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.putJsonArray
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.feature.catalog.data.CatalogItemsRepository
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 
 /**
  * ViewModel responsible for managing the layout and display settings of the catalog items.
@@ -20,6 +30,7 @@ import org.edranor.timbrix.feature.catalog.data.CatalogItemsRepository
 class CatalogLayoutViewModel(
     private val settingsRepository: SettingsRepository?,
     private val repository: CatalogItemsRepository?,
+    private val categoriesRepository: CategoriesRepository?,
 ) : ViewModel() {
     private val _isTableView = MutableStateFlow(true)
 
@@ -38,12 +49,18 @@ class CatalogLayoutViewModel(
         private const val SETTING_CARD_MAX_HEIGHT = "card_max_height"
         private const val SETTING_CARD_TITLE_FIELDS = "card_title_fields"
         private const val SETTING_CARD_REPEATED_TITLE_COLUMNS = "card_repeated_title_cols"
+        private const val SETTING_SHOW_UNMAPPED_FIELDS = "show_unmapped_fields"
     }
 
     private fun getSettingKey(baseKey: String): String {
         val cat = activeCategoryId.value
         return if (cat != null) "${baseKey}_$cat" else baseKey
     }
+
+    private val _showUnmappedFields = MutableStateFlow(false)
+
+    /** State representing whether to show all unmapped dynamic database fields. */
+    val showUnmappedFields: StateFlow<Boolean> = _showUnmappedFields.asStateFlow()
 
     private val _tableVisibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
 
@@ -105,18 +122,49 @@ class CatalogLayoutViewModel(
 
     private fun loadSettingsForCategory() {
         try {
+            val savedUnmapped = settingsRepository?.getSetting(getSettingKey(SETTING_SHOW_UNMAPPED_FIELDS))
+            if (savedUnmapped != null && savedUnmapped.isNotBlank()) {
+                _showUnmappedFields.value = savedUnmapped.toBoolean()
+            } else {
+                _showUnmappedFields.value = false
+            }
+
+            val category = activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it) }
+            val uiSchemaStr = category?.uiSchema ?: "{}"
+            var schemaAvailable: List<String>? = null
+            var schemaDefaultTable: List<String>? = null
+            try {
+                val json = Json.parseToJsonElement(uiSchemaStr).jsonObject
+                schemaAvailable = json["available_columns"]?.jsonArray?.map { it.jsonPrimitive.content }
+                schemaDefaultTable = json["default_table_columns"]?.jsonArray?.map { it.jsonPrimitive.content }
+            } catch (e: Exception) {
+                // Ignore parse errors
+            }
+
+            val schemaAvailableCols =
+                (schemaAvailable ?: schemaDefaultTable ?: CatalogColumn.availableStaticColumns.map { it.id }).mapNotNull { id ->
+                    CatalogColumn.availableStaticColumns.find { it.id == id }
+                        ?: if (id.startsWith("dyn_")) CatalogColumn.DynamicDetail(id.removePrefix("dyn_")) else null
+                }
+
+            val schemaDefaultCols =
+                (schemaDefaultTable ?: CatalogColumn.defaultColumns.map { it.id }).mapNotNull { id ->
+                    CatalogColumn.availableStaticColumns.find { it.id == id }
+                        ?: if (id.startsWith("dyn_")) CatalogColumn.DynamicDetail(id.removePrefix("dyn_")) else null
+                }
+
             val allSaved = settingsRepository?.getSetting(getSettingKey(SETTING_ALL_COLUMNS))
             if (!allSaved.isNullOrBlank()) {
                 val ids = allSaved.split(",")
                 val loadedAll =
                     ids.mapNotNull { id ->
                         CatalogColumn.availableStaticColumns.find { it.id == id }
-                            ?: if (id.startsWith("detail_")) CatalogColumn.DynamicDetail(id.removePrefix("detail_")) else null
+                            ?: if (id.startsWith("dyn_")) CatalogColumn.DynamicDetail(id.removePrefix("dyn_")) else null
                     }
-                val missing = CatalogColumn.availableStaticColumns - loadedAll.toSet()
+                val missing = schemaAvailableCols - loadedAll.toSet()
                 _allColumns.value = loadedAll + missing
             } else {
-                _allColumns.value = CatalogColumn.availableStaticColumns
+                _allColumns.value = schemaAvailableCols
             }
 
             val savedTable = settingsRepository?.getSetting(getSettingKey(SETTING_VISIBLE_COLUMNS))
@@ -128,9 +176,11 @@ class CatalogLayoutViewModel(
                     }
                 if (loadedColumns.isNotEmpty()) {
                     _tableVisibleColumns.value = _allColumns.value.filter { it in loadedColumns }
+                } else {
+                    _tableVisibleColumns.value = schemaDefaultCols
                 }
             } else {
-                _tableVisibleColumns.value = CatalogColumn.defaultColumns
+                _tableVisibleColumns.value = schemaDefaultCols
             }
 
             val savedCard = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_VISIBLE_COLUMNS))
@@ -142,9 +192,11 @@ class CatalogLayoutViewModel(
                     }
                 if (loadedColumns.isNotEmpty()) {
                     _cardVisibleColumns.value = _allColumns.value.filter { it in loadedColumns }
+                } else {
+                    _cardVisibleColumns.value = schemaDefaultCols
                 }
             } else {
-                _cardVisibleColumns.value = CatalogColumn.defaultColumns
+                _cardVisibleColumns.value = schemaDefaultCols
             }
 
             val savedAlignments = settingsRepository?.getSetting(getSettingKey(SETTING_COLUMN_ALIGNMENTS))
@@ -209,13 +261,17 @@ class CatalogLayoutViewModel(
 
             repository?.let { repo ->
                 viewModelScope.launch {
-                    val dynamicKeys = repo.getDistinctDetailKeys(activeCategoryId.value)
-                    val newDynamicColumns = dynamicKeys.map { CatalogColumn.DynamicDetail(it) }
+                    if (_showUnmappedFields.value) {
+                        val dynamicKeys = repo.getDistinctDetailKeys(activeCategoryId.value)
+                        val newDynamicColumns = dynamicKeys.map { CatalogColumn.DynamicDetail(it) }
 
-                    val currentAll = _allColumns.value
-                    val unseen = newDynamicColumns.filterNot { currentAll.contains(it) }
-                    if (unseen.isNotEmpty()) {
-                        _allColumns.value = currentAll + unseen
+                        val currentAll = _allColumns.value
+                        val unseenStatic = CatalogColumn.availableStaticColumns.filterNot { currentAll.contains(it) }
+                        val unseenDynamic = newDynamicColumns.filterNot { currentAll.contains(it) }
+
+                        if (unseenStatic.isNotEmpty() || unseenDynamic.isNotEmpty()) {
+                            _allColumns.value = currentAll + unseenStatic + unseenDynamic
+                        }
                     }
                 }
             }
@@ -224,6 +280,15 @@ class CatalogLayoutViewModel(
         } catch (e: Exception) {
             // Ignore
         }
+    }
+
+    /**
+     * Toggles whether to show unmapped dynamic fields.
+     */
+    fun setShowUnmappedFields(show: Boolean) {
+        _showUnmappedFields.value = show
+        settingsRepository?.upsertSetting(getSettingKey(SETTING_SHOW_UNMAPPED_FIELDS), show.toString())
+        loadSettingsForCategory()
     }
 
     /**
@@ -375,5 +440,70 @@ class CatalogLayoutViewModel(
         }
         _cardRepeatedTitleColumnIds.value = current
         settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_REPEATED_TITLE_COLUMNS), current.joinToString(","))
+    }
+
+    /**
+     * Saves the current layout (table/card columns, repeated title columns, etc.)
+     * as the default schema for the active category.
+     */
+    fun saveCurrentLayoutAsDefault(onSuccess: () -> Unit = {}) {
+        val catId = activeCategoryId.value ?: return
+        viewModelScope.launch(Dispatchers.Default) {
+            val category = categoriesRepository?.getCategoryById(catId) ?: return@launch
+
+            // Build the new UI schema
+            val newSchema =
+                buildJsonObject {
+                    // If there's an existing schema, copy its keys first (except the ones we're replacing)
+                    val existingObj =
+                        try {
+                            if (!category.uiSchema.isNullOrBlank() && category.uiSchema != "{}") {
+                                Json.parseToJsonElement(category.uiSchema).jsonObject
+                            } else {
+                                null
+                            }
+                        } catch (e: Exception) {
+                            null
+                        }
+
+                    existingObj?.forEach { (key, element) ->
+                        val excludedKeys =
+                            listOf(
+                                "default_table_columns",
+                                "default_card_columns",
+                                "card_repeated_title_columns",
+                                "available_columns",
+                            )
+                        if (key !in excludedKeys) {
+                            put(key, element)
+                        }
+                    }
+
+                    putJsonArray("default_table_columns") {
+                        _tableVisibleColumns.value.forEach { add(it.id) }
+                    }
+                    putJsonArray("default_card_columns") {
+                        _cardVisibleColumns.value.forEach { add(it.id) }
+                    }
+                    putJsonArray("card_repeated_title_columns") {
+                        _cardRepeatedTitleColumnIds.value.forEach { add(it) }
+                    }
+                    putJsonArray("available_columns") {
+                        _allColumns.value.forEach { add(it.id) }
+                    }
+                }
+
+            categoriesRepository.updateCategory(
+                id = category.id,
+                name = category.name,
+                uiSchema = newSchema.toString(),
+                validationSchema = category.validationSchema,
+                defaultCatalogId = category.defaultCatalogId,
+            )
+
+            withContext(Dispatchers.Main) {
+                onSuccess()
+            }
+        }
     }
 }

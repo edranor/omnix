@@ -86,8 +86,11 @@ class CatalogViewModelTest {
             )
 
             // Init ViewModel. The init block launches a coroutine to fetch distinct keys.
-            val layoutViewModel = CatalogLayoutViewModel(settingsRepository, repository)
+            val layoutViewModel = CatalogLayoutViewModel(settingsRepository, repository, null)
             layoutViewModel.setActiveCategory("cat1")
+
+            // Enable unmapped fields discovery
+            layoutViewModel.setShowUnmappedFields(true)
 
             val allCols = layoutViewModel.allColumns.value
 
@@ -101,7 +104,7 @@ class CatalogViewModelTest {
     @Test
     fun testToggleColumn() =
         runTest {
-            val layoutViewModel = CatalogLayoutViewModel(settingsRepository, repository)
+            val layoutViewModel = CatalogLayoutViewModel(settingsRepository, repository, null)
             val columnToToggleOff = CatalogColumn.availableStaticColumns.first()
 
             // Toggle off
@@ -122,7 +125,7 @@ class CatalogViewModelTest {
             settingsRepository.upsertSetting("column_weights", "issueYear:NOT_A_NUMBER")
 
             // Init ViewModel should swallow the errors using toFloatOrNull/runCatching and not crash
-            val layoutViewModel = CatalogLayoutViewModel(settingsRepository, repository)
+            val layoutViewModel = CatalogLayoutViewModel(settingsRepository, repository, null)
 
             // Value should gracefully fallback to empty map
             assertTrue(layoutViewModel.columnAlignments.value.isEmpty())

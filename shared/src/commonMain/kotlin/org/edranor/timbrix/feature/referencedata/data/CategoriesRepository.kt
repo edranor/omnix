@@ -21,7 +21,7 @@ class CategoriesRepository(
     private val queries = database.collectiblesQueries
 
     /**
-     * Ensures a category exists in the database. If it doesn't exist, it inserts it with empty schemas.
+     * Ensures a category exists in the database. If it doesn't exist, it inserts it with the default UI schema.
      *
      * @param id The unique string ID for the category (e.g., "stamps").
      * @param name The display name of the category (e.g., "Stamps").
@@ -32,7 +32,10 @@ class CategoriesRepository(
         name: String,
         defaultCatalogId: String? = null,
     ) {
-        queries.insertCategory(id, name, "{}", "{}", defaultCatalogId)
+        val defaultUiSchema =
+            """{"default_table_columns":["fix_country","fix_catalog","fix_issued",""" +
+                """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_colnect_no"]}"""
+        queries.insertCategory(id, name, defaultUiSchema, "{}", defaultCatalogId)
     }
 
     /**
@@ -67,7 +70,11 @@ class CategoriesRepository(
         defaultCatalogId: String? = null,
     ) {
         val newId = "cat_${name.hashCode().toUInt()}"
-        queries.insertCategory(newId, name, uiSchema ?: "{}", validationSchema ?: "{}", defaultCatalogId)
+        val defaultUiSchema =
+            """{"default_table_columns":["fix_country","fix_catalog","fix_issued",""" +
+                """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_colnect_no"]}"""
+        val finalUiSchema = if (uiSchema.isNullOrBlank() || uiSchema == "{}") defaultUiSchema else uiSchema
+        queries.insertCategory(newId, name, finalUiSchema, validationSchema ?: "{}", defaultCatalogId)
     }
 
     /**
@@ -106,5 +113,15 @@ class CategoriesRepository(
      */
     fun countCategoryItems(categoryId: String): Long {
         return queries.countCategoryItems(categoryId).executeAsOne()
+    }
+
+    /**
+     * Retrieves a category by its ID.
+     *
+     * @param id The ID of the category.
+     * @return The [CategoryModel] or null if not found.
+     */
+    fun getCategoryById(id: String): CategoryModel? {
+        return queries.getAllCategories(1000, 0).executeAsList().find { it.id == id }?.toDomainModel()
     }
 }
