@@ -90,6 +90,17 @@ data class CatalogItemModel(
                 "Unknown"
             }
         }
+
+    fun getExternalUrl(): String? {
+        return when (sourceId) {
+            "src_colnect" -> {
+                val category = categoryId?.removePrefix("cat_") ?: return null
+                val singular = if (category.endsWith("s")) category.dropLast(1) else category
+                "https://colnect.com/en/$category/$singular/$sourceRef"
+            }
+            else -> null
+        }
+    }
 }
 
 /**

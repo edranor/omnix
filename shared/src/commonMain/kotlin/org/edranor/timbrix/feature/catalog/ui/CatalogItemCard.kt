@@ -71,7 +71,7 @@ fun CatalogItemCard(
 
             val showVariants = visibleColumns.any { it is CatalogColumn.Variant }
 
-            if (titleColumns.isNotEmpty() || showVariants) {
+            if (titleColumns.isNotEmpty() || showVariants || item.getExternalUrl() != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -111,6 +111,7 @@ fun CatalogItemCard(
                             onLoadOverprintVariants = onLoadOverprintVariants,
                         )
                     }
+                    CatalogItemContextMenu(item = item)
                 }
                 Spacer(modifier = Modifier.height(Dimens.spacingSmall))
             }
