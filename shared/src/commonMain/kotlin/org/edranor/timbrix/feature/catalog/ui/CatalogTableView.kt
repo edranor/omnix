@@ -172,6 +172,7 @@ fun CatalogTableView(
                             isMixedCatalog = isMixed,
                             catalogHeaderOverride = catalogHeader,
                             resolvedColumns = resolvedColumns,
+                            tableShowImages = tableShowImages,
                         )
                         HorizontalDivider(modifier = Modifier.padding(top = Dimens.paddingSmall))
 
@@ -185,6 +186,9 @@ fun CatalogTableView(
                                 onLoadMajorVariants = onLoadMajorVariants,
                                 onLoadMinorVariants = onLoadMinorVariants,
                                 onLoadOverprintVariants = onLoadOverprintVariants,
+                                tableShowImages = tableShowImages,
+                                onImageDropped = onImageDropped?.let { callback -> { bytes -> callback(item.id, bytes) } },
+                                onLoadImageBlob = onLoadImageBlob,
                             )
                             if (index < groupItems.lastIndex) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
