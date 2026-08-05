@@ -181,7 +181,7 @@ fun ReferenceItemCard(
                                         .size(120.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .padding(end = Dimens.spacingMedium),
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                             )
                         }
                     } else {
@@ -193,7 +193,7 @@ fun ReferenceItemCard(
                                     .size(120.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .padding(end = Dimens.spacingMedium),
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.Fit,
                         )
                     }
                 }
