@@ -1,16 +1,27 @@
 package org.edranor.timbrix.feature.catalog.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import org.edranor.timbrix.core.utils.decodeImageBitmap
@@ -28,6 +39,7 @@ fun CatalogItemImage(
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
     var imageResource by remember(item.primaryImage) { mutableStateOf<Any?>(null) }
+    var isDraggingOver by remember { mutableStateOf(false) }
 
     LaunchedEffect(item.primaryImage) {
         if (item.primaryImage?.startsWith("db://image/") == true) {
@@ -48,31 +60,68 @@ fun CatalogItemImage(
     val dragModifier =
         if (onImageDropped != null) {
             Modifier.onExternalImageDrop(
-                onDragStateChanged = {},
+                onDragStateChanged = { isDraggingOver = it },
                 onDrop = onImageDropped,
             )
         } else {
             Modifier
         }
 
-    Box(modifier = modifier.then(dragModifier)) {
-        if (imageResource != null) {
-            if (imageResource is ByteArray) {
-                val bitmap = remember(imageResource) { decodeImageBitmap(imageResource as ByteArray) }
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap,
+    val containerColor =
+        if (isDraggingOver) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else if (imageResource == null) {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        }
+
+    val border =
+        if (isDraggingOver) {
+            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+        } else if (imageResource == null) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        } else {
+            null
+        }
+
+    Surface(
+        modifier = modifier.then(dragModifier),
+        shape = RoundedCornerShape(4.dp),
+        color = containerColor,
+        border = border,
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            if (imageResource != null) {
+                if (imageResource is ByteArray) {
+                    val bitmap = remember(imageResource) { decodeImageBitmap(imageResource as ByteArray) }
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = "Item Image",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = contentScale,
+                        )
+                    }
+                } else {
+                    KamelImage(
+                        resource = asyncPainterResource(data = imageResource!!),
                         contentDescription = "Item Image",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = contentScale,
                     )
                 }
             } else {
-                KamelImage(
-                    resource = asyncPainterResource(data = imageResource!!),
-                    contentDescription = "Item Image",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = contentScale,
+                Icon(
+                    imageVector = if (isDraggingOver) Icons.Default.Add else Icons.Default.Image,
+                    contentDescription = "Drop Image Here",
+                    tint =
+                        if (isDraggingOver) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                        },
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }

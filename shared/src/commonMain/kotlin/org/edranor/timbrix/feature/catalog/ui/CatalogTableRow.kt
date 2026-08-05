@@ -1,5 +1,8 @@
 package org.edranor.timbrix.feature.catalog.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,8 +72,38 @@ fun CatalogTableRow(
 
     val verticalPadding = if (tableShowImages) Dimens.paddingSmall else Dimens.paddingExtraSmall
 
+    var isDraggingOver by remember { mutableStateOf(false) }
+    val dragModifier =
+        if (!isHeader && item != null && onImageDropped != null) {
+            Modifier.onExternalImageDrop(
+                onDragStateChanged = { isDraggingOver = it },
+                onDrop = onImageDropped,
+            )
+        } else {
+            Modifier
+        }
+
+    val rowHighlightModifier =
+        if (isDraggingOver) {
+            Modifier
+                .background(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(4.dp),
+                ).border(
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                    shape = RoundedCornerShape(4.dp),
+                )
+        } else {
+            Modifier
+        }
+
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = verticalPadding),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = verticalPadding)
+                .then(dragModifier)
+                .then(rowHighlightModifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (tableShowImages) {
