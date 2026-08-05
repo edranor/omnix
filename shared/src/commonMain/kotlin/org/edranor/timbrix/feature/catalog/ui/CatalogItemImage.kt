@@ -34,6 +34,17 @@ import org.edranor.timbrix.core.utils.decodeImageBitmap
 import org.edranor.timbrix.core.utils.getAppImagesDirectory
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 
+/**
+ * A composable that displays the primary image for a [ReferenceItemModel].
+ * It handles loading images from database blobs, local file storage, or external URLs.
+ * It also supports drag-and-drop actions for assigning new images to the item.
+ *
+ * @param item The catalog reference item model containing the image references.
+ * @param onImageDropped Optional callback invoked when a new image file is dropped onto this component.
+ * @param onLoadImageBlob Optional callback to suspend and load image byte array data from local storage.
+ * @param modifier The modifier to be applied to the underlying Surface.
+ * @param contentScale Determines how the image should be scaled inside its container.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogItemImage(

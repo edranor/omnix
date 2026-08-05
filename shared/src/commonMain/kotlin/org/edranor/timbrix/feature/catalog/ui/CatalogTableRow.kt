@@ -31,6 +31,15 @@ import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
 import org.edranor.timbrix.theme.Dimens
 
 /**
+ * Represents a configured catalog column, including its layout weight and alignment.
+ */
+data class ResolvedCatalogColumn(
+    val column: CatalogColumn,
+    val weight: Float,
+    val alignment: ColumnAlignment,
+)
+
+/**
  * A composable that represents a single row in the catalog table view.
  *
  * It displays various attributes of a catalog item dynamically based on `resolvedColumns`.
@@ -44,13 +53,10 @@ import org.edranor.timbrix.theme.Dimens
  * @param onLoadMajorVariants Callback to load major variants.
  * @param onLoadMinorVariants Callback to load minor variants.
  * @param onLoadOverprintVariants Callback to load overprint variants.
+ * @param tableShowImages Indicates whether images should be rendered in the table row.
+ * @param onImageDropped Callback invoked when an image file is dropped onto the row's image.
+ * @param onLoadImageBlob Callback to fetch image blob data from the local database or storage.
  */
-data class ResolvedCatalogColumn(
-    val column: CatalogColumn,
-    val weight: Float,
-    val alignment: ColumnAlignment,
-)
-
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogTableRow(

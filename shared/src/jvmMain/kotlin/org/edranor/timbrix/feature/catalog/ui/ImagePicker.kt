@@ -1,7 +1,11 @@
 package org.edranor.timbrix.feature.catalog.ui
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import java.awt.FileDialog
@@ -11,14 +15,32 @@ import java.io.File
 @Composable
 actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -> Unit): () -> Unit {
     val currentOnImagePicked by rememberUpdatedState(onImagePicked)
+    val (errorPath, setErrorPath) = remember { mutableStateOf<String?>(null) }
+
+    if (errorPath != null) {
+        AlertDialog(
+            onDismissRequest = { setErrorPath(null) },
+            title = { Text("File Not Found") },
+            text = {
+                Text(
+                    "File does not exist or could not be read.\n\nPath:\n$errorPath\n\n" +
+                        "Please check that the file path does not contain emojis or other unsupported non-standard characters.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { setErrorPath(null) }) {
+                    Text("OK")
+                }
+            },
+        )
+    }
+
     return remember {
         {
-            println("[ImagePicker] Opening FileDialog...")
             val dialog = FileDialog(null as Frame?, "Select Item Image", FileDialog.LOAD)
             dialog.isVisible = true
             val dir = dialog.directory
             val fname = dialog.file
-            println("[ImagePicker] FileDialog closed. dir='$dir', fname='$fname', filesCount=${dialog.files.size}")
             val selectedFile =
                 dialog.files.firstOrNull()
                     ?: if (!dir.isNullOrBlank() && !fname.isNullOrBlank()) {
@@ -26,15 +48,17 @@ actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -> Unit): () -
                     } else {
                         null
                     }
-            println("[ImagePicker] Resolved selectedFile: $selectedFile (exists=${selectedFile?.exists()})")
-            if (selectedFile != null && selectedFile.exists() && selectedFile.isFile) {
-                try {
-                    val bytes = selectedFile.readBytes()
-                    println("[ImagePicker] Read ${bytes.size} bytes from file. Invoking onImagePicked...")
-                    currentOnImagePicked(bytes)
-                } catch (e: Exception) {
-                    println("[ImagePicker] Error reading file bytes: ${e.message}")
-                    e.printStackTrace()
+
+            if (selectedFile != null) {
+                if (selectedFile.exists() && selectedFile.isFile) {
+                    try {
+                        val bytes = selectedFile.readBytes()
+                        currentOnImagePicked(bytes)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                } else {
+                    setErrorPath(selectedFile.absolutePath)
                 }
             }
         }

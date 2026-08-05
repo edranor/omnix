@@ -339,7 +339,7 @@ FROM reference_item
 LIMIT :limit OFFSET :offset;
 
 getReferenceItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT CASE WHEN storage_type = 'DATABASE_BLOB' THEN 'db://image/' || id ELSE 'local://' || image_path END FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, created_at ASC LIMIT 1), '') AS primary_image_path
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT CASE WHEN storage_type = 'DATABASE_BLOB' THEN 'db://image/' || id ELSE 'local://' || image_path END FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, created_at DESC LIMIT 1), '') AS primary_image_path
 FROM reference_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
@@ -356,7 +356,7 @@ SELECT COUNT(*) FROM reference_item
 WHERE (:categoryId IS NULL OR category_id = :categoryId);
 
 searchReferenceItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT CASE WHEN storage_type = 'DATABASE_BLOB' THEN 'db://image/' || id ELSE 'local://' || image_path END FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, created_at ASC LIMIT 1), '') AS primary_image_path
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT CASE WHEN storage_type = 'DATABASE_BLOB' THEN 'db://image/' || id ELSE 'local://' || image_path END FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, created_at DESC LIMIT 1), '') AS primary_image_path
 FROM reference_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
@@ -424,10 +424,10 @@ INSERT INTO reference_item_image (id, reference_item_id, storage_type, image_pat
 VALUES (?, ?, ?, ?, ?, ?);
 
 getImagesForReferenceItem:
-SELECT * FROM reference_item_image WHERE reference_item_id = ? ORDER BY is_primary DESC, created_at ASC;
+SELECT * FROM reference_item_image WHERE reference_item_id = ? ORDER BY is_primary DESC, created_at DESC;
 
 getPrimaryImageForReferenceItem:
-SELECT * FROM reference_item_image WHERE reference_item_id = ? ORDER BY is_primary DESC, created_at ASC LIMIT 1;
+SELECT * FROM reference_item_image WHERE reference_item_id = ? ORDER BY is_primary DESC, created_at DESC LIMIT 1;
 
 
 getReferenceItemImageBlob:
