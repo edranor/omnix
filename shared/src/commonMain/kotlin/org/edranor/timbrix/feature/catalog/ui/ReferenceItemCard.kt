@@ -137,7 +137,10 @@ fun ReferenceItemCard(
                             onLoadOverprintVariants = onLoadOverprintVariants,
                         )
                     }
-                    ReferenceItemContextMenu(item = item)
+                    ReferenceItemContextMenu(
+                        item = item,
+                        onImageDropped = onImageDropped,
+                    )
                 }
                 Spacer(modifier = Modifier.height(Dimens.spacingSmall))
             }

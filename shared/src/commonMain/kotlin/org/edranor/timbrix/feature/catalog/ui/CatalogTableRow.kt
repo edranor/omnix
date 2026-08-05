@@ -196,7 +196,10 @@ fun CatalogTableRow(
             Spacer(modifier = Modifier.width(48.dp))
         } else if (item != null) {
             Box(modifier = Modifier.width(48.dp), contentAlignment = Alignment.Center) {
-                ReferenceItemContextMenu(item = item)
+                ReferenceItemContextMenu(
+                    item = item,
+                    onImageDropped = onImageDropped,
+                )
             }
         }
     }
