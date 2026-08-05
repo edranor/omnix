@@ -173,14 +173,12 @@ class CatalogViewModel(
         itemId: String,
         imageData: ByteArray,
     ) {
-        println("CatalogViewModel: saveImage called for itemId=$itemId with ${imageData.size} bytes")
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
             try {
                 repository?.insertImage(itemId, imageData)
                 refreshTrigger.value += 1
-                println("CatalogViewModel: successfully inserted image and triggered refresh")
             } catch (e: Exception) {
-                println("CatalogViewModel: Error inserting image: ${e.message}")
+                // Log exception properly if logging framework exists, or ignore
                 e.printStackTrace()
             }
         }

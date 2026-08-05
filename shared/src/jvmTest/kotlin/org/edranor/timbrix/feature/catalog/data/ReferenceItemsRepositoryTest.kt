@@ -129,4 +129,48 @@ class ReferenceItemsRepositoryTest {
             val allSources = repository.getAllDataSources()
             assertEquals(2, allSources.size)
         }
+
+    @Test
+    fun testInsertImage() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "{}", "{}", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            val itemId = "item_for_image"
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = itemId,
+                    categoryId = "cat1",
+                    countryId = "co1",
+                    countryName = "United Kingdom",
+                    countryShortName = "UK",
+                    title = "Stamp with Image",
+                    issueYear = 2000,
+                    issueDate = "2000-01-01",
+                    faceValue = "1.00",
+                    denominationId = "d1",
+                    denominationName = "Pound",
+                    denominationSymbol = "£",
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    sourceId = "src_colnect",
+                    sourceRef = "c_image",
+                    majorVariantRootSourceRef = null,
+                    minorVariantRootSourceRef = null,
+                    overprintRootSourceRef = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details = buildJsonObject { },
+                ),
+            )
+
+            val dummyBytes = byteArrayOf(1, 2, 3, 4, 5)
+            repository.insertImage(itemId, dummyBytes, "DATABASE_BLOB")
+
+            val image = database.collectiblesQueries.getPrimaryImageForReferenceItem(itemId).executeAsOneOrNull()
+            assertEquals("DATABASE_BLOB", image?.storage_type)
+            assertEquals(null, image?.image_path)
+            assertEquals(5, image?.image_data?.size)
+            assertEquals(dummyBytes.toList(), image?.image_data?.toList())
+        }
 }

@@ -280,7 +280,6 @@ class ReferenceItemsRepository(
         storageType: String = "DATABASE_BLOB",
     ) {
         val newId = org.edranor.timbrix.core.utils.generateUuidString()
-        println("ReferenceItemsRepository: inserting image $newId for item $itemId, type=$storageType, bytes=${imageData.size}")
         queries.insertReferenceItemImage(
             id = newId,
             reference_item_id = itemId,
@@ -289,7 +288,6 @@ class ReferenceItemsRepository(
             image_data = imageData,
             is_primary = 1,
         )
-        println("ReferenceItemsRepository: insertion complete")
     }
 
     /**
