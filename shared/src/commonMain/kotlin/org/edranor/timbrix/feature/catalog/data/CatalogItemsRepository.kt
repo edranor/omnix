@@ -216,6 +216,10 @@ class CatalogItemsRepository(
 
     /**
      * Inserts or replaces a data source in the database.
+     *
+     * @param id The unique identifier of the data source (e.g. "src_colnect").
+     * @param name The human-readable name of the data source.
+     * @param baseUrl The base URL of the data source, if applicable.
      */
     fun ensureDataSourceExists(
         id: String,
@@ -227,6 +231,8 @@ class CatalogItemsRepository(
 
     /**
      * Retrieves all data sources from the database.
+     *
+     * @return A list of all [org.edranor.timbrix.database.Data_source] entities.
      */
     fun getAllDataSources(): List<org.edranor.timbrix.database.Data_source> {
         return queries.getAllDataSources().executeAsList()

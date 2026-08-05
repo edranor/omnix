@@ -8,6 +8,29 @@ import org.edranor.timbrix.database.Catalog_item
 /**
  * Domain model representing a Catalog Item.
  * We use `JsonObject` for the sparse details so we don't have to define a rigid schema.
+ *
+ * @property id The unique identifier of the catalog item.
+ * @property categoryId The ID of the category this item belongs to.
+ * @property countryId The ID of the country this item belongs to.
+ * @property countryName The full name of the country.
+ * @property countryShortName The shortened name of the country, if available.
+ * @property title The main title or name of the catalog item.
+ * @property issueYear The year the item was issued.
+ * @property issueDate The full date the item was issued.
+ * @property faceValue The face value of the item.
+ * @property denominationId The ID of the denomination for this item's face value.
+ * @property denominationName The name of the denomination (e.g. "Pound").
+ * @property denominationSymbol The symbol of the denomination (e.g. "£").
+ * @property denominationDisplayName The display name of the denomination.
+ * @property denominationIsSymbolPrefix True if the symbol should be prefixed before the value.
+ * @property sourceId The ID of the external data source from which this item was imported (e.g., "src_colnect").
+ * @property sourceRef The external reference or identifier for this item within the source.
+ * @property majorVariantRootSourceRef The source reference of the major variant root item, if applicable.
+ * @property minorVariantRootSourceRef The source reference of the minor variant root item, if applicable.
+ * @property overprintRootSourceRef The source reference of the overprint root item, if applicable.
+ * @property catalogCode The primary catalog code for this item.
+ * @property defaultCatalogName The name of the default catalog.
+ * @property details Additional sparse metadata details stored as JSON.
  */
 @Serializable
 data class CatalogItemModel(
