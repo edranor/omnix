@@ -69,26 +69,27 @@ class ColnectImporter(private val database: TimbrixDatabase) {
         fileName: String,
     ): ImportResult {
         val errors = mutableListOf<String>()
+        val cleanContent = rawContent.replace("\uFEFF", "")
 
-        val headerStartIndex = rawContent.indexOf("Name,Country,Series")
+        val headerStartIndex = cleanContent.indexOf("Name,Country,Series")
         if (headerStartIndex == -1) {
             val msg = "Error: Could not find Colnect CSV header in $fileName"
             return ImportResult(0, listOf(msg))
         }
 
-        val footerStartIndex = rawContent.indexOf("\"END of Colnect list")
+        val footerStartIndex = cleanContent.indexOf("\"END of Colnect list")
 
         val validCsvContent =
             if (footerStartIndex != -1) {
-                rawContent.substring(headerStartIndex, footerStartIndex).trim()
+                cleanContent.substring(headerStartIndex, footerStartIndex).trim()
             } else {
-                rawContent.substring(headerStartIndex).trim()
+                cleanContent.substring(headerStartIndex).trim()
             }
 
         val rows = CsvParser.parseCsvWithHeader(validCsvContent)
         var importedCount = 0
 
-        val firstLine = rawContent.substringBefore("\n").trim()
+        val firstLine = cleanContent.substringBefore("\n").trim()
         val onMatch = Regex("(?i)^(.+?)\\s+on\\s+(.+?)$").find(firstLine.replace("\"", ""))
 
         val categoryId: String
