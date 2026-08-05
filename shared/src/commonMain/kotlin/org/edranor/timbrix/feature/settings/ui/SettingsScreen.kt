@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -41,6 +43,20 @@ fun SettingsScreen(
     val storageType by viewModel.storageType.collectAsState()
     val isMigrating by viewModel.isMigrating.collectAsState()
     val migrationProgress by viewModel.migrationProgress.collectAsState()
+    val showMigrationCompleteDialog by viewModel.showMigrationCompleteDialog.collectAsState()
+
+    if (showMigrationCompleteDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissMigrationCompleteDialog() },
+            title = { Text("Migration Complete") },
+            text = { Text("All images have been successfully migrated to $storageType.") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.dismissMigrationCompleteDialog() }) {
+                    Text("OK")
+                }
+            },
+        )
+    }
 
     Scaffold(
         topBar = {

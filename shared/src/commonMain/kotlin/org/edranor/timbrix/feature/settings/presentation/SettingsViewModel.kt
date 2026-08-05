@@ -34,6 +34,16 @@ class SettingsViewModel(
     private val _migrationProgress = MutableStateFlow(0f)
     val migrationProgress: StateFlow<Float> = _migrationProgress.asStateFlow()
 
+    private val _showMigrationCompleteDialog = MutableStateFlow(false)
+    val showMigrationCompleteDialog: StateFlow<Boolean> = _showMigrationCompleteDialog.asStateFlow()
+
+    /**
+     * Dismisses the migration complete dialog.
+     */
+    fun dismissMigrationCompleteDialog() {
+        _showMigrationCompleteDialog.value = false
+    }
+
     /**
      * Updates the user's preferred image storage type.
      *
@@ -105,6 +115,7 @@ class SettingsViewModel(
             } finally {
                 _isMigrating.value = false
                 _migrationProgress.value = 1f
+                _showMigrationCompleteDialog.value = true
             }
         }
     }
