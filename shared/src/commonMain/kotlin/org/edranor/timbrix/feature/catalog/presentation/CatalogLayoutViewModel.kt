@@ -49,6 +49,8 @@ class CatalogLayoutViewModel(
         private const val SETTING_CARD_MAX_HEIGHT = "card_max_height"
         private const val SETTING_CARD_TITLE_FIELDS = "card_title_fields"
         private const val SETTING_CARD_REPEATED_TITLE_COLUMNS = "card_repeated_title_cols"
+        private const val SETTING_TABLE_TITLE_FIELDS = "table_title_fields"
+        private const val SETTING_TABLE_REPEATED_TITLE_COLUMNS = "table_repeated_title_cols"
         private const val SETTING_SHOW_UNMAPPED_FIELDS = "show_unmapped_fields"
     }
 
@@ -91,6 +93,16 @@ class CatalogLayoutViewModel(
 
     /** State representing the set of column IDs whose titles are repeated inside the card. */
     val cardRepeatedTitleColumnIds: StateFlow<Set<String>> = _cardRepeatedTitleColumnIds.asStateFlow()
+
+    private val _tableTitleFieldCount = MutableStateFlow(0)
+
+    /** State representing the number of fields to display as a title in the table view. */
+    val tableTitleFieldCount: StateFlow<Int> = _tableTitleFieldCount.asStateFlow()
+
+    private val _tableRepeatedTitleColumnIds = MutableStateFlow<Set<String>>(emptySet())
+
+    /** State representing the set of column IDs whose titles are repeated inside the table body. */
+    val tableRepeatedTitleColumnIds: StateFlow<Set<String>> = _tableRepeatedTitleColumnIds.asStateFlow()
 
     private val _allColumns = MutableStateFlow(CatalogColumn.availableStaticColumns)
 
@@ -257,6 +269,20 @@ class CatalogLayoutViewModel(
                 _cardRepeatedTitleColumnIds.value = savedRepeatedCols.split(",").filter { it.isNotBlank() }.toSet()
             } else {
                 _cardRepeatedTitleColumnIds.value = emptySet()
+            }
+
+            val savedTableTitleCount = settingsRepository?.getSetting(getSettingKey(SETTING_TABLE_TITLE_FIELDS))
+            if (savedTableTitleCount != null && savedTableTitleCount.isNotBlank()) {
+                savedTableTitleCount.toIntOrNull()?.let { _tableTitleFieldCount.value = it }
+            } else {
+                _tableTitleFieldCount.value = 0
+            }
+
+            val savedTableRepeatedCols = settingsRepository?.getSetting(getSettingKey(SETTING_TABLE_REPEATED_TITLE_COLUMNS))
+            if (savedTableRepeatedCols != null && savedTableRepeatedCols.isNotBlank()) {
+                _tableRepeatedTitleColumnIds.value = savedTableRepeatedCols.split(",").filter { it.isNotBlank() }.toSet()
+            } else {
+                _tableRepeatedTitleColumnIds.value = emptySet()
             }
 
             repository?.let { repo ->
@@ -443,6 +469,32 @@ class CatalogLayoutViewModel(
     }
 
     /**
+     * Sets the number of fields to display in the table title.
+     *
+     * @param count The number of title fields.
+     */
+    fun setTableTitleFieldCount(count: Int) {
+        _tableTitleFieldCount.value = count
+        settingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_TITLE_FIELDS), count.toString())
+    }
+
+    /**
+     * Toggles whether the title of a specific column is repeated inside the table content.
+     *
+     * @param column The column to toggle.
+     */
+    fun toggleTableRepeatedTitleColumn(column: CatalogColumn) {
+        val current = _tableRepeatedTitleColumnIds.value.toMutableSet()
+        if (current.contains(column.id)) {
+            current.remove(column.id)
+        } else {
+            current.add(column.id)
+        }
+        _tableRepeatedTitleColumnIds.value = current
+        settingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_REPEATED_TITLE_COLUMNS), current.joinToString(","))
+    }
+
+    /**
      * Saves the current layout (table/card columns, repeated title columns, etc.)
      * as the default schema for the active category.
      */
@@ -487,6 +539,9 @@ class CatalogLayoutViewModel(
                     }
                     putJsonArray("card_repeated_title_columns") {
                         _cardRepeatedTitleColumnIds.value.forEach { add(it) }
+                    }
+                    putJsonArray("table_repeated_title_columns") {
+                        _tableRepeatedTitleColumnIds.value.forEach { add(it) }
                     }
                     putJsonArray("available_columns") {
                         _allColumns.value.forEach { add(it.id) }

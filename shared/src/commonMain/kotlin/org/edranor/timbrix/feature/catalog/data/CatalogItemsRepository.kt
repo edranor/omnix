@@ -249,7 +249,7 @@ class CatalogItemsRepository(
             category_id = item.categoryId,
             country_id = item.countryId,
             title = item.title,
-            issue_year = item.issueYear?.toLong(),
+            issue_year = item.issueYear,
             issue_date = item.issueDate,
             face_value = item.faceValue,
             denomination_id = item.denominationId,

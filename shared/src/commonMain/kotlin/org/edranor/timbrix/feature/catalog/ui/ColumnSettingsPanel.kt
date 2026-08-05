@@ -72,6 +72,8 @@ data class ColumnSettingsState(
     val cardMaxHeight: Float = 120f,
     val cardTitleFieldCount: Int = 1,
     val cardRepeatedTitleColumnIds: Set<String> = emptySet(),
+    val tableTitleFieldCount: Int = 0,
+    val tableRepeatedTitleColumnIds: Set<String> = emptySet(),
     val showUnmappedFields: Boolean = false,
 )
 
@@ -85,7 +87,9 @@ data class ColumnSettingsEvents(
     val onCardColumnSpacingChange: (Float) -> Unit = {},
     val onCardMaxHeightChange: (Float) -> Unit = {},
     val onCardTitleFieldCountChange: (Int) -> Unit = {},
-    val onToggleRepeatTitleColumn: (CatalogColumn) -> Unit = {},
+    val onToggleCardRepeatTitleColumn: (CatalogColumn) -> Unit = {},
+    val onTableTitleFieldCountChange: (Int) -> Unit = {},
+    val onToggleTableRepeatTitleColumn: (CatalogColumn) -> Unit = {},
     val onToggleUnmappedFields: (Boolean) -> Unit = {},
     val onSaveAsDefault: () -> Unit = {},
 )
@@ -189,6 +193,43 @@ fun ColumnSettingsPanel(
                     }
                 }
                 HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+            } else {
+                var slidersExpanded by remember { mutableStateOf(false) }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { slidersExpanded = !slidersExpanded }
+                            .padding(vertical = Dimens.paddingSmall),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(Res.string.layout_settings), style = MaterialTheme.typography.titleSmall)
+                    Icon(
+                        imageVector = if (slidersExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (slidersExpanded) "Collapse" else "Expand",
+                    )
+                }
+
+                AnimatedVisibility(visible = slidersExpanded) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                        Text("Title Fields (top N): ${state.tableTitleFieldCount}", style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.Slider(
+                            value = state.tableTitleFieldCount.toFloat(),
+                            onValueChange = { events.onTableTitleFieldCountChange(it.toInt()) },
+                            valueRange = 0f..5f,
+                            steps = 4,
+                            modifier = Modifier.height(Dimens.sliderHeight),
+                        )
+
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
             }
 
             var fieldsExpanded by remember { mutableStateOf(true) }
@@ -256,7 +297,18 @@ fun ColumnSettingsPanel(
 
                                 // We need to find the visible index to determine if it's a title field
                                 val visibleIndex = state.visibleColumns.indexOf(column)
-                                val isTitleField = visibleIndex in 0 until state.cardTitleFieldCount
+                                val isTitleField =
+                                    if (state.showAdvancedSettings) {
+                                        visibleIndex in 0 until state.tableTitleFieldCount
+                                    } else {
+                                        visibleIndex in 0 until state.cardTitleFieldCount
+                                    }
+                                val isRepeatedInBody =
+                                    if (state.showAdvancedSettings) {
+                                        state.tableRepeatedTitleColumnIds.contains(column.id)
+                                    } else {
+                                        state.cardRepeatedTitleColumnIds.contains(column.id)
+                                    }
 
                                 val weight = state.columnWeights[column.id] ?: column.weight
                                 val align = state.columnAlignments[column.id] ?: column.alignment
@@ -265,14 +317,20 @@ fun ColumnSettingsPanel(
                                     column = column,
                                     isChecked = isChecked,
                                     isTitleField = isTitleField,
-                                    isRepeatedInBody = state.cardRepeatedTitleColumnIds.contains(column.id),
+                                    isRepeatedInBody = isRepeatedInBody,
                                     weight = weight,
                                     align = align,
                                     isDragging = isDragging,
                                     showAdvancedSettings = state.showAdvancedSettings,
                                     dragHandleModifier = Modifier.draggableHandle(),
                                     onColumnToggle = events.onToggle,
-                                    onToggleRepeatInBody = events.onToggleRepeatTitleColumn,
+                                    onToggleRepeatInBody = { col ->
+                                        if (state.showAdvancedSettings) {
+                                            events.onToggleTableRepeatTitleColumn(col)
+                                        } else {
+                                            events.onToggleCardRepeatTitleColumn(col)
+                                        }
+                                    },
                                     onColumnWeightChange = events.onWeightChange,
                                     onColumnAlignmentToggle = events.onAlignmentToggle,
                                 )
@@ -359,7 +417,7 @@ private fun ColumnSettingsRow(
             modifier = Modifier.weight(1f),
         )
 
-        if (!showAdvancedSettings && isTitleField && isChecked) {
+        if (isTitleField && isChecked) {
             TooltipIconButton(
                 text = stringResource(Res.string.repeat_field_in_body_layout),
                 onClick = { onToggleRepeatInBody(column) },

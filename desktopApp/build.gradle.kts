@@ -16,6 +16,7 @@ dependencies {
     implementation(libs.sqldelight.jvm)
     implementation(libs.koin.core)
     implementation(libs.multiplatform.settings)
+    implementation("org.slf4j:slf4j-nop:1.7.36")
 }
 
 compose.desktop {

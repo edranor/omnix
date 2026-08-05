@@ -15,6 +15,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.PaginationControls
@@ -52,84 +54,152 @@ fun CatalogTableView(
     onLoadMajorVariants: (String) -> Unit,
     onLoadMinorVariants: (String) -> Unit,
     onLoadOverprintVariants: (String) -> Unit,
+    tableTitleFieldCount: Int = 0,
+    tableRepeatedTitleColumnIds: Set<String> = emptySet(),
 ) {
-    Card(
+    val titleColumns = visibleColumns.take(tableTitleFieldCount)
+    val bodyColumns = visibleColumns.filter { it !in titleColumns || tableRepeatedTitleColumnIds.contains(it.id) }
+
+    val resolvedColumns =
+        androidx.compose.runtime.remember(bodyColumns, columnWeights, columnAlignments) {
+            bodyColumns.map { column ->
+                ResolvedCatalogColumn(
+                    column = column,
+                    weight = columnWeights[column.id] ?: column.weight,
+                    alignment = columnAlignments[column.id] ?: column.alignment,
+                )
+            }
+        }
+
+    // Helper to get title for an item
+    val getTitleForItem: (CatalogItemModel) -> String? = { item ->
+        if (titleColumns.isNotEmpty()) {
+            titleColumns.mapNotNull { column ->
+                when (column) {
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Title -> item.title
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Country -> item.displayCountry
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.SourceRef -> item.sourceRef
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.CatalogCode -> item.catalogCode
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Issued -> item.issueDate
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.IssueYear -> item.issueYear?.toString()
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.FaceValue -> item.displayFaceValue
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Denomination -> item.displayDenominationName
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail -> {
+                        item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
+                    }
+                    else -> null
+                }?.takeIf { it.isNotBlank() }
+            }.joinToString(" - ").ifBlank { "Untitled" }
+        } else {
+            null
+        }
+    }
+
+    // Group items sequentially to preserve order but group consecutive identical titles
+    val groupedItems = mutableListOf<Pair<String?, List<CatalogItemModel>>>()
+    if (items.isNotEmpty()) {
+        var currentTitle = getTitleForItem(items.first())
+        var currentGroup = mutableListOf<CatalogItemModel>()
+
+        for (item in items) {
+            val title = getTitleForItem(item)
+            if (title == currentTitle) {
+                currentGroup.add(item)
+            } else {
+                groupedItems.add(currentTitle to currentGroup)
+                currentTitle = title
+                currentGroup = mutableListOf(item)
+            }
+        }
+        if (currentGroup.isNotEmpty()) {
+            groupedItems.add(currentTitle to currentGroup)
+        }
+    }
+
+    LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        elevation = CardDefaults.cardElevation(Dimens.cardElevation),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        flingBehavior =
+            androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(
+                lazyListState = listState,
+                snapPosition = androidx.compose.foundation.gestures.snapping.SnapPosition.Start,
+            ),
     ) {
-        Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
-            val defaultCatNames = items.mapNotNull { it.defaultCatalogName }.distinct()
-            val isMixed = defaultCatNames.size > 1
-            val catalogHeader =
-                when {
-                    defaultCatNames.isEmpty() -> "Catalog"
-                    !isMixed -> "Catalog(${defaultCatNames.first()})"
-                    else -> "Catalog(*)"
-                }
+        if (currentPage > 0) {
+            item {
+                PaginationControls(
+                    currentPage = currentPage,
+                    totalPages = totalPages,
+                    onNext = onNextPage,
+                    onPrev = onPrevPage,
+                )
+            }
+        }
 
-            val resolvedColumns =
-                androidx.compose.runtime.remember(visibleColumns, columnWeights, columnAlignments) {
-                    visibleColumns.map { column ->
-                        ResolvedCatalogColumn(
-                            column = column,
-                            weight = columnWeights[column.id] ?: column.weight,
-                            alignment = columnAlignments[column.id] ?: column.alignment,
-                        )
-                    }
+        groupedItems.forEach { (titleText, groupItems) ->
+            if (titleText != null) {
+                item(key = "title_$titleText") {
+                    androidx.compose.material3.Text(
+                        text = titleText,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = Dimens.paddingSmall, top = Dimens.paddingMedium, bottom = Dimens.paddingSmall),
+                    )
                 }
+            }
 
-            CatalogTableRow(
-                isHeader = true,
-                isMixedCatalog = isMixed,
-                catalogHeaderOverride = catalogHeader,
-                resolvedColumns = resolvedColumns,
-            )
-            HorizontalDivider(modifier = Modifier.padding(top = Dimens.paddingSmall))
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f),
-                flingBehavior =
-                    androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(
-                        lazyListState = listState,
-                        snapPosition = androidx.compose.foundation.gestures.snapping.SnapPosition.Start,
-                    ),
-            ) {
-                if (currentPage > 0) {
-                    item {
-                        PaginationControls(
-                            currentPage = currentPage,
-                            totalPages = totalPages,
-                            onNext = onNextPage,
-                            onPrev = onPrevPage,
-                        )
-                    }
-                }
-                items(items) { item ->
-                    Column {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxSize().padding(bottom = Dimens.paddingMedium),
+                    elevation = CardDefaults.cardElevation(Dimens.cardElevation),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
+                        val defaultCatNames = groupItems.mapNotNull { it.defaultCatalogName }.distinct()
+                        val isMixed = defaultCatNames.size > 1
+                        val catalogHeader =
+                            when {
+                                defaultCatNames.isEmpty() -> "Catalog"
+                                !isMixed -> "Catalog(${defaultCatNames.first()})"
+                                else -> "Catalog(*)"
+                            }
+
                         CatalogTableRow(
-                            isHeader = false,
+                            isHeader = true,
                             isMixedCatalog = isMixed,
-                            item = item,
+                            catalogHeaderOverride = catalogHeader,
                             resolvedColumns = resolvedColumns,
-                            variantCache = variantCache,
-                            onLoadMajorVariants = onLoadMajorVariants,
-                            onLoadMinorVariants = onLoadMinorVariants,
-                            onLoadOverprintVariants = onLoadOverprintVariants,
                         )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                        HorizontalDivider(modifier = Modifier.padding(top = Dimens.paddingSmall))
+
+                        groupItems.forEachIndexed { index, item ->
+                            CatalogTableRow(
+                                isHeader = false,
+                                isMixedCatalog = isMixed,
+                                item = item,
+                                resolvedColumns = resolvedColumns,
+                                variantCache = variantCache,
+                                onLoadMajorVariants = onLoadMajorVariants,
+                                onLoadMinorVariants = onLoadMinorVariants,
+                                onLoadOverprintVariants = onLoadOverprintVariants,
+                            )
+                            if (index < groupItems.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                            }
+                        }
                     }
                 }
-                if (currentPage < totalPages - 1) {
-                    item {
-                        PaginationControls(
-                            currentPage = currentPage,
-                            totalPages = totalPages,
-                            onNext = onNextPage,
-                            onPrev = onPrevPage,
-                        )
-                    }
-                }
+            }
+        }
+
+        if (currentPage < totalPages - 1) {
+            item {
+                PaginationControls(
+                    currentPage = currentPage,
+                    totalPages = totalPages,
+                    onNext = onNextPage,
+                    onPrev = onPrevPage,
+                )
             }
         }
     }

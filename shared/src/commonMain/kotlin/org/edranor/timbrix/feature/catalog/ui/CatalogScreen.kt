@@ -70,6 +70,8 @@ fun CatalogScreen(
     val cardMaxHeight by layoutViewModel.cardMaxHeight.collectAsState()
     val cardTitleFieldCount by layoutViewModel.cardTitleFieldCount.collectAsState()
     val cardRepeatedTitleColumnIds by layoutViewModel.cardRepeatedTitleColumnIds.collectAsState()
+    val tableTitleFieldCount by layoutViewModel.tableTitleFieldCount.collectAsState()
+    val tableRepeatedTitleColumnIds by layoutViewModel.tableRepeatedTitleColumnIds.collectAsState()
     val showUnmappedFields by layoutViewModel.showUnmappedFields.collectAsState()
     val variantCache by viewModel.variantCache.collectAsState()
 
@@ -231,6 +233,8 @@ fun CatalogScreen(
                             onLoadMajorVariants = viewModel::loadMajorVariants,
                             onLoadMinorVariants = viewModel::loadMinorVariants,
                             onLoadOverprintVariants = viewModel::loadOverprintVariants,
+                            tableTitleFieldCount = tableTitleFieldCount,
+                            tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
                         )
                     } else {
                         CatalogCardView(
@@ -269,6 +273,8 @@ fun CatalogScreen(
                                 cardMaxHeight = cardMaxHeight,
                                 cardTitleFieldCount = cardTitleFieldCount,
                                 cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                                tableTitleFieldCount = tableTitleFieldCount,
+                                tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
                                 showUnmappedFields = showUnmappedFields,
                             ),
                         events =
@@ -282,7 +288,9 @@ fun CatalogScreen(
                                 onCardColumnSpacingChange = layoutViewModel::setCardColumnSpacing,
                                 onCardMaxHeightChange = layoutViewModel::setCardMaxHeight,
                                 onCardTitleFieldCountChange = layoutViewModel::setCardTitleFieldCount,
-                                onToggleRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
+                                onToggleCardRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
+                                onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
+                                onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
                                 onToggleUnmappedFields = layoutViewModel::setShowUnmappedFields,
                                 onSaveAsDefault = {
                                     layoutViewModel.saveCurrentLayoutAsDefault {
