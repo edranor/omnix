@@ -2,8 +2,11 @@ package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -12,6 +15,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,7 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import org.edranor.timbrix.core.utils.decodeImageBitmap
@@ -69,9 +75,9 @@ fun CatalogItemImage(
 
     val containerColor =
         if (isDraggingOver) {
-            MaterialTheme.colorScheme.primaryContainer
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)
         } else if (imageResource == null) {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
         } else {
             MaterialTheme.colorScheme.surfaceVariant
         }
@@ -80,14 +86,14 @@ fun CatalogItemImage(
         if (isDraggingOver) {
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
         } else if (imageResource == null) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
         } else {
             null
         }
 
     Surface(
         modifier = modifier.then(dragModifier),
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(6.dp),
         color = containerColor,
         border = border,
     ) {
@@ -112,17 +118,35 @@ fun CatalogItemImage(
                     )
                 }
             } else {
-                Icon(
-                    imageVector = if (isDraggingOver) Icons.Default.Add else Icons.Default.Image,
-                    contentDescription = "Drop Image Here",
-                    tint =
-                        if (isDraggingOver) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                        },
-                    modifier = Modifier.size(24.dp),
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(2.dp),
+                ) {
+                    Icon(
+                        imageVector = if (isDraggingOver) Icons.Default.Add else Icons.Default.Image,
+                        contentDescription = "Drop Image Here",
+                        tint =
+                            if (isDraggingOver) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            },
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = if (isDraggingOver) "Drop" else "Drop Image",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        color =
+                            if (isDraggingOver) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            },
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
