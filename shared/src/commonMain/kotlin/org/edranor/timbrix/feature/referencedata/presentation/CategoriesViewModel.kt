@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.edranor.timbrix.feature.catalog.data.CatalogsRepository
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 
@@ -21,7 +21,7 @@ import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
  */
 class CategoriesViewModel(
     private val repository: CategoriesRepository?,
-    private val catalogsRepository: CatalogsRepository?,
+    private val publishersRepository: PublishersRepository?,
 ) : ViewModel() {
     private val _appError = MutableStateFlow<String?>(null)
 
@@ -32,7 +32,7 @@ class CategoriesViewModel(
     val categories = repository?.getAllCategories() ?: flowOf(emptyList())
 
     /** Flow of all catalogs available in the repository. */
-    val catalogs = catalogsRepository?.getAllCatalogs() ?: flowOf(emptyList())
+    val catalogs = publishersRepository?.getAllCatalogs() ?: flowOf(emptyList())
 
     private val _editingCategory = MutableStateFlow<CategoryModel?>(null)
 

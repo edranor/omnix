@@ -4,7 +4,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.edranor.timbrix.database.TimbrixDatabase
-import org.edranor.timbrix.feature.catalog.data.CatalogItemsRepository
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.junit.Test
 import java.io.File
 import kotlin.test.assertTrue
@@ -17,7 +17,7 @@ class ColnectImporterTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             TimbrixDatabase.Schema.create(driver)
             val database = TimbrixDatabase(driver)
-            val catalogItemsRepository = CatalogItemsRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database)
 
             val importer = ColnectImporter(database)
 
@@ -29,12 +29,12 @@ class ColnectImporterTest {
 
             importer.importCsv(csvFile.readText(), csvFile.name)
 
-            val catalogItems = catalogItemsRepository.getAllCatalogItems().first()
+            val referenceItems = referenceItemsRepository.getAllReferenceItems().first()
 
             // The file contains exactly 1 stamp according to its header
-            assertTrue(catalogItems.isNotEmpty(), "Database should have imported stamps")
+            assertTrue(referenceItems.isNotEmpty(), "Database should have imported stamps")
 
-            val firstItem = catalogItems.first()
+            val firstItem = referenceItems.first()
             println("Successfully imported: ${firstItem.title} (Year: ${firstItem.issueYear})")
             println("Details JSON Payload: ${firstItem.details}")
         }

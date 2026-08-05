@@ -11,8 +11,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.database.TimbrixDatabase
-import org.edranor.timbrix.feature.catalog.data.CatalogItemsRepository
-import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.junit.After
 import org.junit.Before
@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class CatalogViewModelTest {
     private lateinit var database: TimbrixDatabase
-    private lateinit var repository: CatalogItemsRepository
+    private lateinit var repository: ReferenceItemsRepository
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var settingsRepository: SettingsRepository
 
@@ -37,7 +37,7 @@ class CatalogViewModelTest {
         TimbrixDatabase.Schema.create(driver)
         database = TimbrixDatabase(driver)
 
-        repository = CatalogItemsRepository(database, testDispatcher)
+        repository = ReferenceItemsRepository(database, testDispatcher)
         categoriesRepository = CategoriesRepository(database, testDispatcher)
         val settings = com.russhwolf.settings.MapSettings()
         settingsRepository = SettingsRepository(settings)
@@ -55,8 +55,8 @@ class CatalogViewModelTest {
             database.collectiblesQueries.insertCategory("cat1", "Stamps", "{}", "{}", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
-            repository.insertCatalogItem(
-                CatalogItemModel(
+            repository.insertReferenceItem(
+                ReferenceItemModel(
                     id = "item1",
                     categoryId = "cat1",
                     countryId = "co1",

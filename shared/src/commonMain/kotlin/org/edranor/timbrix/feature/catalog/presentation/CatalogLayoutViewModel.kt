@@ -16,7 +16,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.putJsonArray
 import org.edranor.timbrix.data.repository.SettingsRepository
-import org.edranor.timbrix.feature.catalog.data.CatalogItemsRepository
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 
 /**
@@ -29,7 +29,7 @@ import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
  */
 class CatalogLayoutViewModel(
     private val settingsRepository: SettingsRepository?,
-    private val repository: CatalogItemsRepository?,
+    private val repository: ReferenceItemsRepository?,
     private val categoriesRepository: CategoriesRepository?,
 ) : ViewModel() {
     private val _isTableView = MutableStateFlow(true)

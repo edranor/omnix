@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.edranor.timbrix.feature.catalog.data.CatalogsRepository
-import org.edranor.timbrix.feature.catalog.domain.CatalogModel
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
+import org.edranor.timbrix.feature.catalog.domain.PublisherModel
 
 /**
  * ViewModel responsible for managing the list of catalogs and handling operations
@@ -19,7 +19,7 @@ import org.edranor.timbrix.feature.catalog.domain.CatalogModel
  *
  * @property repository Repository for performing CRUD operations on catalogs.
  */
-class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel() {
+class PublishersViewModel(private val repository: PublishersRepository?) : ViewModel() {
     private val _appError = MutableStateFlow<String?>(null)
 
     /** State containing the current application error message, if any. */
@@ -28,15 +28,15 @@ class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel
     /** Flow of all available catalogs. */
     val catalogs = repository?.getAllCatalogs() ?: flowOf(emptyList())
 
-    private val _editingCatalog = MutableStateFlow<CatalogModel?>(null)
+    private val _editingCatalog = MutableStateFlow<PublisherModel?>(null)
 
     /** State representing the catalog currently being edited, or null if none. */
-    val editingCatalog: StateFlow<CatalogModel?> = _editingCatalog.asStateFlow()
+    val editingCatalog: StateFlow<PublisherModel?> = _editingCatalog.asStateFlow()
 
-    private val _deletingCatalog = MutableStateFlow<CatalogModel?>(null)
+    private val _deletingCatalog = MutableStateFlow<PublisherModel?>(null)
 
     /** State representing the catalog currently pending deletion confirmation, or null if none. */
-    val deletingCatalog: StateFlow<CatalogModel?> = _deletingCatalog.asStateFlow()
+    val deletingCatalog: StateFlow<PublisherModel?> = _deletingCatalog.asStateFlow()
 
     private val _isAddingCatalog = MutableStateFlow(false)
 
@@ -62,7 +62,7 @@ class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel
      *
      * @param catalog The catalog to edit, or null to clear the selection.
      */
-    fun setEditingCatalog(catalog: CatalogModel?) {
+    fun setEditingCatalog(catalog: PublisherModel?) {
         _editingCatalog.value = catalog
     }
 
@@ -72,9 +72,9 @@ class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel
      *
      * @param catalog The catalog to attempt to delete.
      */
-    fun attemptDeleteCatalog(catalog: CatalogModel) {
+    fun attemptDeleteCatalog(catalog: PublisherModel) {
         viewModelScope.launch {
-            val count = withContext(Dispatchers.Default) { repository?.countCatalogItems(catalog.id) ?: 0 }
+            val count = withContext(Dispatchers.Default) { repository?.countReferenceItems(catalog.id) ?: 0 }
             if (count > 0) {
                 _appError.value = "Cannot delete: This catalog is used by $count item(s)."
             } else {
@@ -88,7 +88,7 @@ class CatalogsViewModel(private val repository: CatalogsRepository?) : ViewModel
         _deletingCatalog.value?.let { cat ->
             viewModelScope.launch {
                 withContext(Dispatchers.Default) {
-                    repository?.deleteCatalog(cat.id)
+                    repository?.deletePublisher(cat.id)
                 }
                 _deletingCatalog.value = null
             }

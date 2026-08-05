@@ -2,7 +2,7 @@ package org.edranor.timbrix.di
 
 import org.edranor.timbrix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
-import org.edranor.timbrix.feature.catalog.presentation.CatalogsViewModel
+import org.edranor.timbrix.feature.catalog.presentation.PublishersViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.CategoriesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.ConditionsViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.CountriesViewModel
@@ -15,7 +15,7 @@ val appModule =
     module {
         factoryOf(::CatalogLayoutViewModel)
         factoryOf(::CatalogViewModel)
-        factoryOf(::CatalogsViewModel)
+        factoryOf(::PublishersViewModel)
         factoryOf(::CategoriesViewModel)
         factoryOf(::ConditionsViewModel)
         factoryOf(::CountriesViewModel)

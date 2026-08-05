@@ -117,7 +117,7 @@ class CountriesRepository(
      */
     fun getCountryDefaultCatalogs(countryId: String): Map<String, String> {
         return queries.getCountryDefaultCatalogs(countryId).executeAsList()
-            .associate { (it.category_id ?: "") to (it.catalog_id ?: "") }
+            .associate { (it.category_id ?: "") to (it.publisher_id ?: "") }
     }
 
     /**

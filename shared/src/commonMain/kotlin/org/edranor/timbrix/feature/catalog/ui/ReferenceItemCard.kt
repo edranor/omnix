@@ -25,7 +25,7 @@ import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.theme.Dimens
 
@@ -34,7 +34,7 @@ import org.edranor.timbrix.theme.Dimens
  *
  * It shows the item's title, variant badges, country, catalog code, issue date, and face value.
  *
- * @param item The [CatalogItemModel] to display.
+ * @param item The [ReferenceItemModel] to display.
  * @param visibleColumns The list of columns configured to be visible.
  * @param modifier The modifier to be applied to the card.
  * @param variantCache Cache containing loaded variants.
@@ -49,11 +49,11 @@ import org.edranor.timbrix.theme.Dimens
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
-fun CatalogItemCard(
-    item: CatalogItemModel,
+fun ReferenceItemCard(
+    item: ReferenceItemModel,
     visibleColumns: List<CatalogColumn>,
     modifier: Modifier = Modifier,
-    variantCache: Map<String, List<CatalogItemModel>>,
+    variantCache: Map<String, List<ReferenceItemModel>>,
     onLoadMajorVariants: ((String) -> Unit)? = null,
     onLoadMinorVariants: ((String) -> Unit)? = null,
     onLoadOverprintVariants: ((String) -> Unit)? = null,
@@ -117,7 +117,7 @@ fun CatalogItemCard(
                             onLoadOverprintVariants = onLoadOverprintVariants,
                         )
                     }
-                    CatalogItemContextMenu(item = item)
+                    ReferenceItemContextMenu(item = item)
                 }
                 Spacer(modifier = Modifier.height(Dimens.spacingSmall))
             }

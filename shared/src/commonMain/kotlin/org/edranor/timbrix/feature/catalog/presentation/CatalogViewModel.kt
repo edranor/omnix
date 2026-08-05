@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import org.edranor.timbrix.feature.catalog.data.CatalogItemsRepository
-import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 
@@ -23,7 +23,7 @@ import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
  * @property categoriesRepository Repository for retrieving the list of available categories.
  */
 class CatalogViewModel(
-    private val repository: CatalogItemsRepository?,
+    private val repository: ReferenceItemsRepository?,
     private val categoriesRepository: CategoriesRepository?,
 ) : ViewModel() {
     private val _searchQuery = MutableStateFlow("")
@@ -79,9 +79,9 @@ class CatalogViewModel(
         }.flatMapLatest { (query, page, categoryId) ->
             val offset = page * pageSize
             if (query.isBlank()) {
-                repository?.getCatalogItemsPaged(pageSize, offset, categoryId) ?: flowOf(emptyList())
+                repository?.getReferenceItemsPaged(pageSize, offset, categoryId) ?: flowOf(emptyList())
             } else {
-                repository?.searchCatalogItemsPaged(query, pageSize, offset, categoryId) ?: flowOf(emptyList())
+                repository?.searchReferenceItemsPaged(query, pageSize, offset, categoryId) ?: flowOf(emptyList())
             }
         }
 
@@ -92,9 +92,9 @@ class CatalogViewModel(
             Pair(query, categoryId)
         }.flatMapLatest { (query, categoryId) ->
             if (query.isBlank()) {
-                repository?.getCatalogItemsCount(categoryId) ?: flowOf(0L)
+                repository?.getReferenceItemsCount(categoryId) ?: flowOf(0L)
             } else {
-                repository?.searchCatalogItemsCount(query, categoryId) ?: flowOf(0L)
+                repository?.searchReferenceItemsCount(query, categoryId) ?: flowOf(0L)
             }
         }
 
@@ -117,10 +117,10 @@ class CatalogViewModel(
         _currentPage.value = page
     }
 
-    private val _variantCache = MutableStateFlow<Map<String, List<CatalogItemModel>>>(emptyMap())
+    private val _variantCache = MutableStateFlow<Map<String, List<ReferenceItemModel>>>(emptyMap())
 
     /** Cache of loaded variants (major, minor, overprint) mapped by a derived key. */
-    val variantCache: StateFlow<Map<String, List<CatalogItemModel>>> = _variantCache.asStateFlow()
+    val variantCache: StateFlow<Map<String, List<ReferenceItemModel>>> = _variantCache.asStateFlow()
 
     /**
      * Loads major variants for a given source reference into the cache, if not already loaded.

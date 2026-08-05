@@ -9,7 +9,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.timbrix.database.TimbrixDatabase
-import org.edranor.timbrix.feature.catalog.data.CatalogsRepository
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.junit.After
 import org.junit.Before
@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 class CategoriesViewModelTest {
     private lateinit var database: TimbrixDatabase
     private lateinit var categoriesRepository: CategoriesRepository
-    private lateinit var catalogsRepository: CatalogsRepository
+    private lateinit var publishersRepository: PublishersRepository
     private lateinit var viewModel: CategoriesViewModel
 
     @Before
@@ -35,8 +35,8 @@ class CategoriesViewModelTest {
         database = TimbrixDatabase(driver)
 
         categoriesRepository = CategoriesRepository(database, testDispatcher)
-        catalogsRepository = CatalogsRepository(database, testDispatcher)
-        viewModel = CategoriesViewModel(categoriesRepository, catalogsRepository)
+        publishersRepository = PublishersRepository(database, testDispatcher)
+        viewModel = CategoriesViewModel(categoriesRepository, publishersRepository)
     }
 
     @After

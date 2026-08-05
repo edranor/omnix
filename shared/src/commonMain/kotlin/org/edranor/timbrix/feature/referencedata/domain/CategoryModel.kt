@@ -16,6 +16,6 @@ fun Category_schema.toDomainModel(): CategoryModel {
         name = name,
         uiSchema = ui_schema,
         validationSchema = validation_schema,
-        defaultCatalogId = default_catalog_id,
+        defaultCatalogId = default_publisher_id,
     )
 }

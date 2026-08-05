@@ -15,12 +15,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
-fun CatalogItemContextMenu(
-    item: CatalogItemModel,
+fun ReferenceItemContextMenu(
+    item: ReferenceItemModel,
     modifier: Modifier = Modifier,
 ) {
     val externalUrl = item.getExternalUrl()

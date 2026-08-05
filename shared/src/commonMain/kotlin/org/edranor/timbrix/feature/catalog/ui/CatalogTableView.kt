@@ -17,14 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.PaginationControls
 
 /**
  * A composable that displays a paginated list of catalog items in a tabular format.
  *
- * @param items The list of [CatalogItemModel] to display on the current page.
+ * @param items The list of [ReferenceItemModel] to display on the current page.
  * @param currentPage The current zero-based page index.
  * @param totalPages The total number of pages available.
  * @param visibleColumns The list of columns configured to be visible.
@@ -41,7 +41,7 @@ import org.edranor.timbrix.ui.components.PaginationControls
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogTableView(
-    items: List<CatalogItemModel>,
+    items: List<ReferenceItemModel>,
     currentPage: Int,
     totalPages: Int,
     visibleColumns: List<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn>,
@@ -50,7 +50,7 @@ fun CatalogTableView(
     listState: LazyListState = rememberLazyListState(),
     onNextPage: () -> Unit,
     onPrevPage: () -> Unit,
-    variantCache: Map<String, List<CatalogItemModel>>,
+    variantCache: Map<String, List<ReferenceItemModel>>,
     onLoadMajorVariants: (String) -> Unit,
     onLoadMinorVariants: (String) -> Unit,
     onLoadOverprintVariants: (String) -> Unit,
@@ -72,7 +72,7 @@ fun CatalogTableView(
         }
 
     // Helper to get title for an item
-    val getTitleForItem: (CatalogItemModel) -> String? = { item ->
+    val getTitleForItem: (ReferenceItemModel) -> String? = { item ->
         if (titleColumns.isNotEmpty()) {
             titleColumns.mapNotNull { column ->
                 when (column) {
@@ -96,10 +96,10 @@ fun CatalogTableView(
     }
 
     // Group items sequentially to preserve order but group consecutive identical titles
-    val groupedItems = mutableListOf<Pair<String?, List<CatalogItemModel>>>()
+    val groupedItems = mutableListOf<Pair<String?, List<ReferenceItemModel>>>()
     if (items.isNotEmpty()) {
         var currentTitle = getTitleForItem(items.first())
-        var currentGroup = mutableListOf<CatalogItemModel>()
+        var currentGroup = mutableListOf<ReferenceItemModel>()
 
         for (item in items) {
             val title = getTitleForItem(item)

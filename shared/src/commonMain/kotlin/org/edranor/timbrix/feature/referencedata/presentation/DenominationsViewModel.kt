@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
-import org.edranor.timbrix.feature.catalog.data.CatalogItemsRepository
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
 import org.edranor.timbrix.feature.referencedata.domain.DenominationModel
@@ -20,7 +20,7 @@ import org.edranor.timbrix.feature.referencedata.domain.DenominationModel
 class DenominationsViewModel(
     private val countriesRepository: CountriesRepository,
     private val categoriesRepository: CategoriesRepository,
-    private val catalogItemsRepository: CatalogItemsRepository,
+    private val referenceItemsRepository: ReferenceItemsRepository,
 ) : ViewModel() {
     /** Flow of all denominations across all countries. */
     val denominations =
@@ -116,7 +116,7 @@ class DenominationsViewModel(
                     )
 
                     // 2. Retroactively apply to existing items
-                    catalogItemsRepository.applyDenominationRuleRetroactively(
+                    referenceItemsRepository.applyDenominationRuleRetroactively(
                         sourceDenominationId = source.id,
                         targetDenominationId = targetDenominationId,
                         multiplier = multiplier,

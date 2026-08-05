@@ -10,9 +10,9 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class CatalogsRepositoryTest {
+class PublishersRepositoryTest {
     private lateinit var database: TimbrixDatabase
-    private lateinit var repository: CatalogsRepository
+    private lateinit var repository: PublishersRepository
 
     @Before
     fun setup() {
@@ -22,7 +22,7 @@ class CatalogsRepositoryTest {
 
         // Inject UnconfinedTestDispatcher for immediate flow emission
         val testDispatcher = UnconfinedTestDispatcher()
-        repository = CatalogsRepository(database, testDispatcher)
+        repository = PublishersRepository(database, testDispatcher)
     }
 
     @Test
@@ -57,7 +57,7 @@ class CatalogsRepositoryTest {
             repository.addCatalog("SG", "Stanley Gibbons")
             val catalog = repository.getAllCatalogs().first()[0]
 
-            repository.deleteCatalog(catalog.id)
+            repository.deletePublisher(catalog.id)
 
             val catalogs = repository.getAllCatalogs().first()
             assertTrue(catalogs.isEmpty())

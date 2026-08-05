@@ -19,7 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import org.edranor.timbrix.feature.catalog.domain.CatalogModel
+import org.edranor.timbrix.feature.catalog.domain.PublisherModel
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 import org.edranor.timbrix.feature.referencedata.domain.CountryModel
 import org.edranor.timbrix.theme.Dimens
@@ -55,7 +55,7 @@ import timbrix_kmp.shared.generated.resources.*
 @Composable
 fun CountryEditor(
     countries: List<CountryModel>,
-    catalogs: List<CatalogModel>,
+    catalogs: List<PublisherModel>,
     categories: List<CategoryModel>,
     editingCountry: CountryModel?,
     deletingCountry: CountryModel?,

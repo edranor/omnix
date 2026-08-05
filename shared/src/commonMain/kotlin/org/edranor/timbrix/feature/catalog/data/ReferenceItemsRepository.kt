@@ -11,14 +11,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.edranor.timbrix.database.TimbrixDatabase
-import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.catalog.domain.toDomainModel
 
 /**
  * Repository for managing catalog items in the database.
  * Handles CRUD operations, pagination, search, and variants for collectible items.
  */
-class CatalogItemsRepository(
+class ReferenceItemsRepository(
     private val database: TimbrixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
@@ -30,14 +30,14 @@ class CatalogItemsRepository(
      * @param limit The maximum number of records to retrieve.
      * @param offset The number of records to skip.
      * @param categoryId An optional category ID to filter by.
-     * @return A [Flow] emitting a list of [CatalogItemModel] objects.
+     * @return A [Flow] emitting a list of [ReferenceItemModel] objects.
      */
-    fun getCatalogItemsPaged(
+    fun getReferenceItemsPaged(
         limit: Long,
         offset: Long,
         categoryId: String? = null,
-    ): Flow<List<CatalogItemModel>> {
-        return queries.getCatalogItemsPaged(categoryId = categoryId, limit = limit, offset = offset)
+    ): Flow<List<ReferenceItemModel>> {
+        return queries.getReferenceItemsPaged(categoryId = categoryId, limit = limit, offset = offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
@@ -48,13 +48,13 @@ class CatalogItemsRepository(
      *
      * @param limit The maximum number of records to retrieve (default is 1000).
      * @param offset The number of records to skip (default is 0).
-     * @return A [Flow] emitting a list of [CatalogItemModel] objects.
+     * @return A [Flow] emitting a list of [ReferenceItemModel] objects.
      */
-    fun getAllCatalogItems(
+    fun getAllReferenceItems(
         limit: Long = 1000,
         offset: Long = 0,
-    ): Flow<List<CatalogItemModel>> {
-        return queries.getAllCatalogItems(limit, offset)
+    ): Flow<List<ReferenceItemModel>> {
+        return queries.getAllReferenceItems(limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
@@ -67,15 +67,15 @@ class CatalogItemsRepository(
      * @param limit The maximum number of records to retrieve.
      * @param offset The number of records to skip.
      * @param categoryId An optional category ID to filter by.
-     * @return A [Flow] emitting a list of [CatalogItemModel] objects.
+     * @return A [Flow] emitting a list of [ReferenceItemModel] objects.
      */
-    fun searchCatalogItemsPaged(
+    fun searchReferenceItemsPaged(
         query: String,
         limit: Long,
         offset: Long,
         categoryId: String? = null,
-    ): Flow<List<CatalogItemModel>> {
-        return queries.searchCatalogItemsPaged(categoryId = categoryId, query = query, limit = limit, offset = offset)
+    ): Flow<List<ReferenceItemModel>> {
+        return queries.searchReferenceItemsPaged(categoryId = categoryId, query = query, limit = limit, offset = offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
@@ -87,8 +87,8 @@ class CatalogItemsRepository(
      * @param categoryId An optional category ID to filter by.
      * @return A [Flow] emitting the total count as a Long.
      */
-    fun getCatalogItemsCount(categoryId: String? = null): Flow<Long> {
-        return queries.getCatalogItemsCount(categoryId)
+    fun getReferenceItemsCount(categoryId: String? = null): Flow<Long> {
+        return queries.getReferenceItemsCount(categoryId)
             .asFlow()
             .mapToOne(dispatcher)
     }
@@ -100,11 +100,11 @@ class CatalogItemsRepository(
      * @param categoryId An optional category ID to filter by.
      * @return A [Flow] emitting the count of matching items.
      */
-    fun searchCatalogItemsCount(
+    fun searchReferenceItemsCount(
         query: String,
         categoryId: String? = null,
     ): Flow<Long> {
-        return queries.searchCatalogItemsCount(categoryId, query)
+        return queries.searchReferenceItemsCount(categoryId, query)
             .asFlow()
             .mapToOne(dispatcher)
     }
@@ -113,10 +113,10 @@ class CatalogItemsRepository(
      * Retrieves a specific catalog item by its ID.
      *
      * @param id The unique ID of the catalog item.
-     * @return A [Flow] emitting the [CatalogItemModel] if found, or null.
+     * @return A [Flow] emitting the [ReferenceItemModel] if found, or null.
      */
-    fun getCatalogItemById(id: String): Flow<CatalogItemModel?> {
-        return queries.getCatalogItemById(id)
+    fun getReferenceItemById(id: String): Flow<ReferenceItemModel?> {
+        return queries.getReferenceItemById(id)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.firstOrNull()?.toDomainModel() }
@@ -128,13 +128,13 @@ class CatalogItemsRepository(
      * @param rootSourceRef The source reference of the root item.
      * @param limit The maximum number of records to retrieve (default is 1000).
      * @param offset The number of records to skip (default is 0).
-     * @return A [Flow] emitting a list of minor variant [CatalogItemModel] objects.
+     * @return A [Flow] emitting a list of minor variant [ReferenceItemModel] objects.
      */
     fun getMinorVariants(
         rootSourceRef: String,
         limit: Long = 1000,
         offset: Long = 0,
-    ): Flow<List<CatalogItemModel>> {
+    ): Flow<List<ReferenceItemModel>> {
         return queries.getMinorVariants(rootSourceRef, limit, offset)
             .asFlow()
             .mapToList(dispatcher)
@@ -147,13 +147,13 @@ class CatalogItemsRepository(
      * @param rootSourceRef The source reference of the root item.
      * @param limit The maximum number of records to retrieve (default is 1000).
      * @param offset The number of records to skip (default is 0).
-     * @return A [Flow] emitting a list of major variant [CatalogItemModel] objects.
+     * @return A [Flow] emitting a list of major variant [ReferenceItemModel] objects.
      */
     fun getMajorVariants(
         rootSourceRef: String,
         limit: Long = 1000,
         offset: Long = 0,
-    ): Flow<List<CatalogItemModel>> {
+    ): Flow<List<ReferenceItemModel>> {
         return queries.getMajorVariants(rootSourceRef, limit, offset)
             .asFlow()
             .mapToList(dispatcher)
@@ -166,13 +166,13 @@ class CatalogItemsRepository(
      * @param rootSourceRef The source reference of the root item.
      * @param limit The maximum number of records to retrieve (default is 1000).
      * @param offset The number of records to skip (default is 0).
-     * @return A [Flow] emitting a list of overprint variant [CatalogItemModel] objects.
+     * @return A [Flow] emitting a list of overprint variant [ReferenceItemModel] objects.
      */
     fun getOverprintVariants(
         rootSourceRef: String,
         limit: Long = 1000,
         offset: Long = 0,
-    ): Flow<List<CatalogItemModel>> {
+    ): Flow<List<ReferenceItemModel>> {
         return queries.getOverprintVariants(rootSourceRef, limit, offset)
             .asFlow()
             .mapToList(dispatcher)
@@ -182,11 +182,11 @@ class CatalogItemsRepository(
     /**
      * Retrieves all physical items in the user's collection associated with a catalog item.
      *
-     * @param catalogItemId The ID of the catalog item.
+     * @param referenceItemId The ID of the catalog item.
      * @return A [Flow] emitting a list of [Physical_item] objects.
      */
-    fun getPhysicalItemsForCatalogItem(catalogItemId: String): Flow<List<org.edranor.timbrix.database.Physical_item>> {
-        return queries.getPhysicalItemsForCatalogItem(catalogItemId)
+    fun getPhysicalItemsForReferenceItem(referenceItemId: String): Flow<List<org.edranor.timbrix.database.Physical_item>> {
+        return queries.getPhysicalItemsForReferenceItem(referenceItemId)
             .asFlow()
             .mapToList(dispatcher)
     }
@@ -199,7 +199,7 @@ class CatalogItemsRepository(
      */
     suspend fun getDistinctDetailKeys(categoryId: String? = null): List<String> =
         kotlinx.coroutines.withContext(dispatcher) {
-            val detailsList = queries.getAllCatalogItemDetails(categoryId).executeAsList()
+            val detailsList = queries.getAllReferenceItemDetails(categoryId).executeAsList()
             val keys = mutableSetOf<String>()
             detailsList.forEach { detailsJson ->
                 try {
@@ -241,10 +241,10 @@ class CatalogItemsRepository(
     /**
      * Inserts a new catalog item into the database.
      *
-     * @param item The [CatalogItemModel] representing the item to insert.
+     * @param item The [ReferenceItemModel] representing the item to insert.
      */
-    fun insertCatalogItem(item: CatalogItemModel) {
-        queries.insertCatalogItem(
+    fun insertReferenceItem(item: ReferenceItemModel) {
+        queries.insertReferenceItem(
             id = item.id,
             category_id = item.categoryId,
             country_id = item.countryId,
@@ -269,12 +269,12 @@ class CatalogItemsRepository(
      * @param catalogId The ID of the catalog system.
      * @param code The specific code in that catalog.
      */
-    fun insertCatalogCode(
+    fun insertPublisherCode(
         itemId: String,
         catalogId: String,
         code: String,
     ) {
-        queries.insertCatalogCode(itemId, catalogId, code)
+        queries.insertPublisherCode(itemId, catalogId, code)
     }
 
     /**
@@ -311,7 +311,7 @@ class CatalogItemsRepository(
                         it * multiplier
                     }?.toString()
 
-                queries.insertCatalogItem(
+                queries.insertReferenceItem(
                     id = item.id,
                     category_id = item.category_id,
                     country_id = item.country_id,

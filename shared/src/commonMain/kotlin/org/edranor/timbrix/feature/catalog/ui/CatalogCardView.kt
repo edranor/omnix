@@ -10,14 +10,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.ui.components.PaginationControls
 
 /**
  * A composable that displays a paginated list of catalog items in a card format.
  *
- * @param items The list of [CatalogItemModel] to display on the current page.
+ * @param items The list of [ReferenceItemModel] to display on the current page.
  * @param currentPage The current zero-based page index.
  * @param totalPages The total number of pages available.
  * @param visibleColumns The list of columns configured to be visible.
@@ -36,13 +36,13 @@ import org.edranor.timbrix.ui.components.PaginationControls
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogCardView(
-    items: List<CatalogItemModel>,
+    items: List<ReferenceItemModel>,
     currentPage: Int,
     totalPages: Int,
     visibleColumns: List<CatalogColumn>,
     onNextPage: () -> Unit,
     onPrevPage: () -> Unit,
-    variantCache: Map<String, List<CatalogItemModel>>,
+    variantCache: Map<String, List<ReferenceItemModel>>,
     onLoadMajorVariants: (String) -> Unit,
     onLoadMinorVariants: (String) -> Unit,
     onLoadOverprintVariants: (String) -> Unit,
@@ -73,7 +73,7 @@ fun CatalogCardView(
                 }
             }
             items(items) { item ->
-                CatalogItemCard(
+                ReferenceItemCard(
                     item = item,
                     visibleColumns = visibleColumns,
                     variantCache = variantCache,

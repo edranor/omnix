@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.edranor.timbrix.feature.catalog.data.CatalogsRepository
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
 import org.edranor.timbrix.feature.referencedata.domain.CountryModel
@@ -22,7 +22,7 @@ import org.edranor.timbrix.feature.referencedata.domain.CountryModel
  */
 class CountriesViewModel(
     private val repository: CountriesRepository?,
-    private val catalogsRepository: CatalogsRepository?,
+    private val publishersRepository: PublishersRepository?,
     private val categoriesRepository: CategoriesRepository?,
 ) : ViewModel() {
     private val _appError = MutableStateFlow<String?>(null)
@@ -34,7 +34,7 @@ class CountriesViewModel(
     val countries = repository?.getAllCountries() ?: flowOf(emptyList())
 
     /** Flow of all catalogs available in the repository. */
-    val catalogs = catalogsRepository?.getAllCatalogs() ?: flowOf(emptyList())
+    val catalogs = publishersRepository?.getAllCatalogs() ?: flowOf(emptyList())
 
     /** Flow of all categories available in the repository. */
     val categories = categoriesRepository?.getAllCategories() ?: flowOf(emptyList())

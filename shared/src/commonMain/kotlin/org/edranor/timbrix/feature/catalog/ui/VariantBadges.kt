@@ -20,7 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.theme.Dimens
 
 /**
@@ -28,7 +28,7 @@ import org.edranor.timbrix.theme.Dimens
  *
  * It checks the item for major, minor, and overprint variants, and displays badges accordingly.
  *
- * @param item The [CatalogItemModel] whose variants are to be displayed.
+ * @param item The [ReferenceItemModel] whose variants are to be displayed.
  * @param modifier The modifier to be applied to the row.
  * @param variantCache Cache containing loaded variants.
  * @param onLoadMajorVariants Callback to load major variants.
@@ -38,9 +38,9 @@ import org.edranor.timbrix.theme.Dimens
 @Suppress("FunctionName")
 @Composable
 fun VariantBadges(
-    item: CatalogItemModel,
+    item: ReferenceItemModel,
     modifier: Modifier = Modifier,
-    variantCache: Map<String, List<CatalogItemModel>> = emptyMap(),
+    variantCache: Map<String, List<ReferenceItemModel>> = emptyMap(),
     onLoadMajorVariants: ((String) -> Unit)? = null,
     onLoadMinorVariants: ((String) -> Unit)? = null,
     onLoadOverprintVariants: ((String) -> Unit)? = null,
@@ -101,7 +101,7 @@ private fun VariantBadgeWithTooltip(
     backgroundColor: Color,
     textColor: Color,
     variantType: String,
-    variants: List<CatalogItemModel>?,
+    variants: List<ReferenceItemModel>?,
     onLoadVariants: () -> Unit,
 ) {
     val tooltipState = rememberTooltipState()

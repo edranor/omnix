@@ -7,14 +7,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.edranor.timbrix.database.TimbrixDatabase
-import org.edranor.timbrix.feature.catalog.domain.CatalogModel
+import org.edranor.timbrix.feature.catalog.domain.PublisherModel
 import org.edranor.timbrix.feature.catalog.domain.toDomainModel
 
 /**
  * Repository for managing catalog reference data in the database.
  * Catalogs represent reference systems (e.g., Michel, Scott, Yvert et Tellier).
  */
-class CatalogsRepository(
+class PublishersRepository(
     private val database: TimbrixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
@@ -36,7 +36,7 @@ class CatalogsRepository(
             return existing.id
         }
         val newId = "cat_${code.hashCode().toUInt()}"
-        queries.insertCatalog(newId, code, name)
+        queries.insertPublisher(newId, code, name)
         return newId
     }
 
@@ -45,12 +45,12 @@ class CatalogsRepository(
      *
      * @param limit The maximum number of records to retrieve (default is 1000).
      * @param offset The number of records to skip (default is 0).
-     * @return A [Flow] emitting a list of [CatalogModel] objects.
+     * @return A [Flow] emitting a list of [PublisherModel] objects.
      */
     fun getAllCatalogs(
         limit: Long = 1000,
         offset: Long = 0,
-    ): Flow<List<CatalogModel>> {
+    ): Flow<List<PublisherModel>> {
         return queries.getAllCatalogs(limit, offset)
             .asFlow()
             .mapToList(dispatcher)
@@ -68,7 +68,7 @@ class CatalogsRepository(
         name: String,
     ) {
         val newId = "cat_${code.hashCode().toUInt()}"
-        queries.insertCatalog(newId, code, name)
+        queries.insertPublisher(newId, code, name)
     }
 
     /**
@@ -91,8 +91,8 @@ class CatalogsRepository(
      *
      * @param id The ID of the catalog to delete.
      */
-    fun deleteCatalog(id: String) {
-        queries.deleteCatalog(id)
+    fun deletePublisher(id: String) {
+        queries.deletePublisher(id)
     }
 
     /**
@@ -101,7 +101,7 @@ class CatalogsRepository(
      * @param catalogId The ID of the catalog.
      * @return The number of catalog items mapped to this catalog.
      */
-    fun countCatalogItems(catalogId: String): Long {
-        return queries.countCatalogItems(catalogId).executeAsOne()
+    fun countReferenceItems(catalogId: String): Long {
+        return queries.countReferenceItems(catalogId).executeAsOne()
     }
 }

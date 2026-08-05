@@ -3,7 +3,7 @@ package org.edranor.timbrix.feature.catalog.domain
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import org.edranor.timbrix.database.Catalog_item
+import org.edranor.timbrix.database.Reference_item
 
 /**
  * Domain model representing a Catalog Item.
@@ -33,7 +33,7 @@ import org.edranor.timbrix.database.Catalog_item
  * @property details Additional sparse metadata details stored as JSON.
  */
 @Serializable
-data class CatalogItemModel(
+data class ReferenceItemModel(
     val id: String,
     val categoryId: String?,
     val countryId: String?,
@@ -109,8 +109,8 @@ data class CatalogItemModel(
  * Extension function to map the raw SQLDelight object into our pure Kotlin Domain Model.
  * This is where we parse the SQLite TEXT field into a real JSON object.
  */
-fun org.edranor.timbrix.database.Catalog_item.toDomainModel(): CatalogItemModel {
-    return CatalogItemModel(
+fun org.edranor.timbrix.database.Reference_item.toDomainModel(): ReferenceItemModel {
+    return ReferenceItemModel(
         id = id,
         categoryId = category_id,
         countryId = country_id,
@@ -138,8 +138,8 @@ fun org.edranor.timbrix.database.Catalog_item.toDomainModel(): CatalogItemModel 
     )
 }
 
-fun org.edranor.timbrix.database.GetCatalogItemsPaged.toDomainModel(): CatalogItemModel {
-    return CatalogItemModel(
+fun org.edranor.timbrix.database.GetReferenceItemsPaged.toDomainModel(): ReferenceItemModel {
+    return ReferenceItemModel(
         id = id,
         categoryId = category_id,
         countryId = country_id,
@@ -166,8 +166,8 @@ fun org.edranor.timbrix.database.GetCatalogItemsPaged.toDomainModel(): CatalogIt
     )
 }
 
-fun org.edranor.timbrix.database.SearchCatalogItemsPaged.toDomainModel(): CatalogItemModel {
-    return CatalogItemModel(
+fun org.edranor.timbrix.database.SearchReferenceItemsPaged.toDomainModel(): ReferenceItemModel {
+    return ReferenceItemModel(
         id = id,
         categoryId = category_id,
         countryId = country_id,

@@ -4,9 +4,9 @@ package org.edranor.timbrix.importer
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.edranor.timbrix.database.TimbrixDatabase
-import org.edranor.timbrix.feature.catalog.data.CatalogItemsRepository
-import org.edranor.timbrix.feature.catalog.data.CatalogsRepository
-import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
 import kotlin.uuid.ExperimentalUuidApi
@@ -30,9 +30,9 @@ data class ImportResult(
  */
 class ColnectImporter(private val database: TimbrixDatabase) {
     private val categoriesRepository = CategoriesRepository(database)
-    private val catalogsRepository = CatalogsRepository(database)
+    private val publishersRepository = PublishersRepository(database)
     private val countriesRepository = CountriesRepository(database)
-    private val catalogItemsRepository = CatalogItemsRepository(database)
+    private val referenceItemsRepository = ReferenceItemsRepository(database)
 
     internal fun sanitizeValue(input: String): String {
         var cleaned = input
@@ -134,13 +134,13 @@ class ColnectImporter(private val database: TimbrixDatabase) {
             )
 
         // Wrapping everything in a transaction is CRITICAL for bulk performance
-        catalogItemsRepository.transaction {
+        referenceItemsRepository.transaction {
             categoriesRepository.ensureCategoryExists(categoryId, categoryName)
-            catalogItemsRepository.ensureDataSourceExists("src_colnect", "Colnect", "https://colnect.com")
+            referenceItemsRepository.ensureDataSourceExists("src_colnect", "Colnect", "https://colnect.com")
 
             val catalogIdMap = mutableMapOf<String, String>()
             knownCatalogs.forEach { (code, name) ->
-                catalogIdMap[code] = catalogsRepository.getOrCreateCatalog(code, name)
+                catalogIdMap[code] = publishersRepository.getOrCreateCatalog(code, name)
             }
 
             for (rowMap in rows) {
@@ -204,7 +204,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                     }
 
                 val model =
-                    CatalogItemModel(
+                    ReferenceItemModel(
                         id = Uuid.random().toString(),
                         categoryId = categoryId,
                         countryId = countryId,
@@ -230,7 +230,7 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                     )
 
                 try {
-                    catalogItemsRepository.insertCatalogItem(model)
+                    referenceItemsRepository.insertReferenceItem(model)
 
                     if (rawCatalogCodes.isNotBlank()) {
                         rawCatalogCodes.split(",").forEach { codePair ->
@@ -243,10 +243,10 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                                 val catId =
                                     catalogIdMap.getOrPut(catCodeId) {
                                         val fallbackName = knownCatalogs[catCodeId] ?: catCodeId
-                                        catalogsRepository.getOrCreateCatalog(catCodeId, fallbackName)
+                                        publishersRepository.getOrCreateCatalog(catCodeId, fallbackName)
                                     }
 
-                                catalogItemsRepository.insertCatalogCode(model.id, catId, catCodeVal)
+                                referenceItemsRepository.insertPublisherCode(model.id, catId, catCodeVal)
                             }
                         }
                     }

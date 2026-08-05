@@ -50,7 +50,7 @@ fun main() {
             val sourceRef = file.nameWithoutExtension
 
             // Find the item by source_ref
-            val query = "SELECT id FROM catalog_item WHERE source_ref = ?"
+            val query = "SELECT id FROM reference_item WHERE source_ref = ?"
             driver.executeQuery(
                 identifier = null,
                 sql = query,
@@ -58,9 +58,9 @@ fun main() {
                     if (cursor.next().value) {
                         val itemId = cursor.getString(0)!!
                         // Insert the image
-                        database.collectiblesQueries.insertCatalogItemImage(
+                        database.collectiblesQueries.insertReferenceItemImage(
                             id = UUID.randomUUID().toString(),
-                            catalog_item_id = itemId,
+                            reference_item_id = itemId,
                             image_path = file.absolutePath,
                             is_primary = 1,
                         )

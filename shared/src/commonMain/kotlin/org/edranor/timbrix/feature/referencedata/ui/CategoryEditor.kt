@@ -17,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import org.edranor.timbrix.feature.catalog.domain.CatalogModel
+import org.edranor.timbrix.feature.catalog.domain.PublisherModel
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CrudColumn
@@ -49,7 +49,7 @@ import timbrix_kmp.shared.generated.resources.*
 @Composable
 fun CategoryEditor(
     categories: List<CategoryModel>,
-    catalogs: List<CatalogModel>,
+    catalogs: List<PublisherModel>,
     editingCategory: CategoryModel?,
     deletingCategory: CategoryModel?,
     isAdding: Boolean,

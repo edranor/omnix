@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
 import org.edranor.timbrix.theme.Dimens
@@ -25,7 +25,7 @@ import org.edranor.timbrix.theme.Dimens
  * It displays various attributes of a catalog item dynamically based on `resolvedColumns`.
  *
  * @param isHeader Indicates whether this row should be styled as a header.
- * @param item The optional [CatalogItemModel] representing the row data.
+ * @param item The optional [ReferenceItemModel] representing the row data.
  * @param resolvedColumns The list of column configurations to render in this row.
  * @param isMixedCatalog True if the catalog header should display a generic mixed label.
  * @param catalogHeaderOverride Optional override string for the catalog column header.
@@ -44,11 +44,11 @@ data class ResolvedCatalogColumn(
 @Composable
 fun CatalogTableRow(
     isHeader: Boolean = false,
-    item: CatalogItemModel? = null,
+    item: ReferenceItemModel? = null,
     resolvedColumns: List<ResolvedCatalogColumn>,
     isMixedCatalog: Boolean = false,
     catalogHeaderOverride: String? = null,
-    variantCache: Map<String, List<CatalogItemModel>> = emptyMap(),
+    variantCache: Map<String, List<ReferenceItemModel>> = emptyMap(),
     onLoadMajorVariants: ((String) -> Unit)? = null,
     onLoadMinorVariants: ((String) -> Unit)? = null,
     onLoadOverprintVariants: ((String) -> Unit)? = null,
@@ -131,7 +131,7 @@ fun CatalogTableRow(
             Spacer(modifier = Modifier.width(48.dp))
         } else if (item != null) {
             Box(modifier = Modifier.width(48.dp), contentAlignment = Alignment.Center) {
-                CatalogItemContextMenu(item = item)
+                ReferenceItemContextMenu(item = item)
             }
         }
     }

@@ -14,7 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import org.edranor.timbrix.feature.catalog.domain.CatalogModel
+import org.edranor.timbrix.feature.catalog.domain.PublisherModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CrudColumn
 import org.edranor.timbrix.ui.components.CrudListEditor
@@ -40,14 +40,14 @@ import timbrix_kmp.shared.generated.resources.*
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogEditor(
-    catalogs: List<CatalogModel>,
-    editingCatalog: CatalogModel?,
-    deletingCatalog: CatalogModel?,
+    catalogs: List<PublisherModel>,
+    editingCatalog: PublisherModel?,
+    deletingCatalog: PublisherModel?,
     isAdding: Boolean,
     appError: String?,
     onSetAdding: (Boolean) -> Unit,
-    onSetEditing: (CatalogModel?) -> Unit,
-    onAttemptDelete: (CatalogModel) -> Unit,
+    onSetEditing: (PublisherModel?) -> Unit,
+    onAttemptDelete: (PublisherModel) -> Unit,
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
     onSave: (code: String, name: String) -> Unit,
@@ -55,8 +55,8 @@ fun CatalogEditor(
 ) {
     val columns =
         listOf(
-            CrudColumn<CatalogModel>("Code", 1f) { Text(it.code) },
-            CrudColumn<CatalogModel>("Name", 2f) { Text(it.name) },
+            CrudColumn<PublisherModel>("Code", 1f) { Text(it.code) },
+            CrudColumn<PublisherModel>("Name", 2f) { Text(it.name) },
         )
 
     CrudListEditor(

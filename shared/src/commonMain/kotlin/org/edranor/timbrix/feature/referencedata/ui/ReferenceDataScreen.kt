@@ -24,7 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import org.edranor.timbrix.feature.catalog.presentation.CatalogsViewModel
+import org.edranor.timbrix.feature.catalog.presentation.PublishersViewModel
 import org.edranor.timbrix.feature.catalog.ui.CatalogEditor
 import org.edranor.timbrix.feature.referencedata.presentation.CategoriesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.ConditionsViewModel
@@ -102,7 +102,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
             Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(Dimens.paddingMedium)) {
                 when (selectedTable) {
                     "Catalogs" -> {
-                        val vm: CatalogsViewModel = koinViewModel()
+                        val vm: PublishersViewModel = koinViewModel()
                         val catalogs by vm.catalogs.collectAsState(initial = emptyList())
                         val editingCatalog by vm.editingCatalog.collectAsState()
                         val deletingCatalog by vm.deletingCatalog.collectAsState()

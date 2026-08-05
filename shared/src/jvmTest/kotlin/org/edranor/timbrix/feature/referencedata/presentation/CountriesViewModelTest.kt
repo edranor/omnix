@@ -9,7 +9,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.timbrix.database.TimbrixDatabase
-import org.edranor.timbrix.feature.catalog.data.CatalogsRepository
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
 import org.junit.After
@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 class CountriesViewModelTest {
     private lateinit var database: TimbrixDatabase
     private lateinit var countriesRepository: CountriesRepository
-    private lateinit var catalogsRepository: CatalogsRepository
+    private lateinit var publishersRepository: PublishersRepository
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var viewModel: CountriesViewModel
 
@@ -37,9 +37,9 @@ class CountriesViewModelTest {
         database = TimbrixDatabase(driver)
 
         countriesRepository = CountriesRepository(database, testDispatcher)
-        catalogsRepository = CatalogsRepository(database, testDispatcher)
+        publishersRepository = PublishersRepository(database, testDispatcher)
         categoriesRepository = CategoriesRepository(database, testDispatcher)
-        viewModel = CountriesViewModel(countriesRepository, catalogsRepository, categoriesRepository)
+        viewModel = CountriesViewModel(countriesRepository, publishersRepository, categoriesRepository)
     }
 
     @After

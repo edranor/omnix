@@ -22,8 +22,8 @@ import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.di.appModule
-import org.edranor.timbrix.feature.catalog.data.CatalogItemsRepository
-import org.edranor.timbrix.feature.catalog.data.CatalogsRepository
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.ui.CatalogScreen
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.ConditionsRepository
@@ -73,9 +73,9 @@ fun App(
 
     val repositoryModule =
         module {
-            factory { CatalogItemsRepository(get()) }
+            factory { ReferenceItemsRepository(get()) }
             factory { CategoriesRepository(get()) }
-            factory { CatalogsRepository(get()) }
+            factory { PublishersRepository(get()) }
             factory { CountriesRepository(get()) }
             factory { DataSourcesRepository(get()) }
             factory { SettingsRepository(get()) }

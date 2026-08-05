@@ -7,16 +7,16 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.edranor.timbrix.database.TimbrixDatabase
-import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class CatalogItemsRepositoryTest {
+class ReferenceItemsRepositoryTest {
     private lateinit var database: TimbrixDatabase
-    private lateinit var repository: CatalogItemsRepository
+    private lateinit var repository: ReferenceItemsRepository
     private lateinit var categoriesRepository: CategoriesRepository
 
     @Before
@@ -26,7 +26,7 @@ class CatalogItemsRepositoryTest {
         database = TimbrixDatabase(driver)
 
         val testDispatcher = UnconfinedTestDispatcher()
-        repository = CatalogItemsRepository(database, testDispatcher)
+        repository = ReferenceItemsRepository(database, testDispatcher)
         categoriesRepository = CategoriesRepository(database, testDispatcher)
     }
 
@@ -38,8 +38,8 @@ class CatalogItemsRepositoryTest {
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             // Item 1
-            repository.insertCatalogItem(
-                CatalogItemModel(
+            repository.insertReferenceItem(
+                ReferenceItemModel(
                     id = "item1",
                     categoryId = "cat1",
                     countryId = "co1",
@@ -70,8 +70,8 @@ class CatalogItemsRepositoryTest {
             )
 
             // Item 2
-            repository.insertCatalogItem(
-                CatalogItemModel(
+            repository.insertReferenceItem(
+                ReferenceItemModel(
                     id = "item2",
                     categoryId = "cat1",
                     countryId = "co1",
