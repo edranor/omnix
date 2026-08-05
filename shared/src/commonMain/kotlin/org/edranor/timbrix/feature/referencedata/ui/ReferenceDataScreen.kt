@@ -49,8 +49,8 @@ import timbrix_kmp.shared.generated.resources.*
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun ReferenceDataScreen(onBack: () -> Unit) {
-    var selectedTable by remember { mutableStateOf("Publishers") }
-    val tables = listOf("Publishers", "Categories", "Conditions", "Countries", "Data Sources", "Denominations")
+    val tables = listOf("Publishers", "Categories", "Conditions", "Countries", "Data Sources", "Denominations").sorted()
+    var selectedTable by remember { mutableStateOf(tables.first()) }
 
     Scaffold(
         topBar = {
@@ -85,6 +85,8 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                         Text(
                             table,
                             color = if (selectedTable == table) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                         )
                     }
                 }
