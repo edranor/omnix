@@ -94,6 +94,14 @@ CREATE TABLE item_catalog_code (
     PRIMARY KEY (catalog_item_id, catalog_id)
 );
 
+CREATE TABLE catalog_item_image (
+    id TEXT PRIMARY KEY,
+    catalog_item_id TEXT NOT NULL REFERENCES catalog_item(id) ON DELETE CASCADE,
+    image_path TEXT NOT NULL,
+    is_primary INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX idx_catalog_item_year ON catalog_item(json_extract(details, '$.issue_year'));
 CREATE INDEX idx_catalog_item_major_variant ON catalog_item(major_variant_root_source_ref);
 CREATE INDEX idx_catalog_item_minor_variant ON catalog_item(minor_variant_root_source_ref);
@@ -329,7 +337,7 @@ FROM catalog_item
 LIMIT :limit OFFSET :offset;
 
 getCatalogItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, (SELECT image_path FROM catalog_item_image WHERE catalog_item_id = c.id ORDER BY is_primary DESC, created_at ASC LIMIT 1) AS primary_image_path
 FROM catalog_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
@@ -346,7 +354,7 @@ SELECT COUNT(*) FROM catalog_item
 WHERE (:categoryId IS NULL OR category_id = :categoryId);
 
 searchCatalogItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, (SELECT image_path FROM catalog_item_image WHERE catalog_item_id = c.id ORDER BY is_primary DESC, created_at ASC LIMIT 1) AS primary_image_path
 FROM catalog_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
@@ -407,3 +415,13 @@ getAllCatalogItemDetails:
 SELECT DISTINCT details 
 FROM catalog_item 
 WHERE details IS NOT NULL AND details != '{}' AND (:categoryId IS NULL OR category_id = :categoryId);
+
+insertCatalogItemImage:
+INSERT INTO catalog_item_image (id, catalog_item_id, image_path, is_primary)
+VALUES (?, ?, ?, ?);
+
+getImagesForCatalogItem:
+SELECT * FROM catalog_item_image WHERE catalog_item_id = ? ORDER BY is_primary DESC, created_at ASC;
+
+getPrimaryImageForCatalogItem:
+SELECT * FROM catalog_item_image WHERE catalog_item_id = ? ORDER BY is_primary DESC, created_at ASC LIMIT 1;

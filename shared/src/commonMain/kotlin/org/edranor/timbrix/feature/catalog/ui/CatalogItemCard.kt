@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -15,8 +17,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import io.kamel.image.KamelImage
+import io.kamel.image.asyncPainterResource
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.CatalogItemModel
@@ -116,84 +122,99 @@ fun CatalogItemCard(
                 Spacer(modifier = Modifier.height(Dimens.spacingSmall))
             }
 
-            androidx.compose.foundation.layout.FlowColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight.dp),
-                horizontalArrangement = Arrangement.spacedBy(columnSpacing.dp),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-            ) {
-                bodyColumns.forEach { column ->
-                    when (column) {
-                        is CatalogColumn.Variant -> {} // Rendered in header
-                        is CatalogColumn.Title -> {
-                            Text(
-                                text = "Title: ${item.title}",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        is CatalogColumn.Country -> {
-                            if (item.displayCountry != null) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                if (item.primaryImage != null) {
+                    KamelImage(
+                        resource = asyncPainterResource(data = "file://${item.primaryImage}"),
+                        contentDescription = "Item Image",
+                        modifier =
+                            Modifier
+                                .size(120.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .padding(end = Dimens.spacingMedium),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+
+                androidx.compose.foundation.layout.FlowColumn(
+                    modifier = Modifier.weight(1f).heightIn(max = maxHeight.dp),
+                    horizontalArrangement = Arrangement.spacedBy(columnSpacing.dp),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                ) {
+                    bodyColumns.forEach { column ->
+                        when (column) {
+                            is CatalogColumn.Variant -> {} // Rendered in header
+                            is CatalogColumn.Title -> {
                                 Text(
-                                    text = "Country: ${item.displayCountry}",
+                                    text = "Title: ${item.title}",
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
-                        }
-                        is CatalogColumn.SourceRef -> {
-                            if (item.sourceRef != null) {
+                            is CatalogColumn.Country -> {
+                                if (item.displayCountry != null) {
+                                    Text(
+                                        text = "Country: ${item.displayCountry}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                            }
+                            is CatalogColumn.SourceRef -> {
+                                if (item.sourceRef != null) {
+                                    Text(
+                                        text = "Source Ref: ${item.sourceRef}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                    )
+                                }
+                            }
+                            is CatalogColumn.CatalogCode -> {
+                                if (item.catalogCode != null) {
+                                    Text(
+                                        text = "Catalog: ${item.catalogCode}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                            is CatalogColumn.Issued -> {
                                 Text(
-                                    text = "Source Ref: ${item.sourceRef}",
+                                    text = "Issued: ${item.issueDate ?: "Unknown"}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.secondary,
                                 )
                             }
-                        }
-                        is CatalogColumn.CatalogCode -> {
-                            if (item.catalogCode != null) {
+                            is CatalogColumn.IssueYear -> {
                                 Text(
-                                    text = "Catalog: ${item.catalogCode}",
+                                    text = "Year: ${item.issueYear?.toString() ?: "Unknown"}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
-                        }
-                        is CatalogColumn.Issued -> {
-                            Text(
-                                text = "Issued: ${item.issueDate ?: "Unknown"}",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        is CatalogColumn.IssueYear -> {
-                            Text(
-                                text = "Year: ${item.issueYear?.toString() ?: "Unknown"}",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        is CatalogColumn.FaceValue -> {
-                            if (item.faceValue != null) {
-                                Text(
-                                    text = "Face Value: ${item.displayFaceValue}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            is CatalogColumn.FaceValue -> {
+                                if (item.faceValue != null) {
+                                    Text(
+                                        text = "Face Value: ${item.displayFaceValue}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
-                        }
-                        is CatalogColumn.Denomination -> {
-                            if (item.displayDenominationName != null) {
-                                Text(
-                                    text = "Denomination: ${item.displayDenominationName}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            is CatalogColumn.Denomination -> {
+                                if (item.displayDenominationName != null) {
+                                    Text(
+                                        text = "Denomination: ${item.displayDenominationName}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
-                        }
-                        is CatalogColumn.DynamicDetail -> {
-                            val rawValue = item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
-                            if (!rawValue.isNullOrBlank()) {
-                                Text(
-                                    text = "${column.title}: $rawValue",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            is CatalogColumn.DynamicDetail -> {
+                                val rawValue = item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
+                                if (!rawValue.isNullOrBlank()) {
+                                    Text(
+                                        text = "${column.title}: $rawValue",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }

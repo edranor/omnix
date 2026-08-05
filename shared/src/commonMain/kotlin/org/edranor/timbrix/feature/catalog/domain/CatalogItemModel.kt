@@ -55,6 +55,8 @@ data class CatalogItemModel(
     val overprintRootSourceRef: String?,
     val catalogCode: String?,
     val defaultCatalogName: String?,
+    val primaryImage: String? = null,
+    val images: List<String> = emptyList(),
     val details: JsonObject,
 ) {
     // Dynamic accessors to abstract the sparse JSON from the UI layer
@@ -159,6 +161,7 @@ fun org.edranor.timbrix.database.GetCatalogItemsPaged.toDomainModel(): CatalogIt
         overprintRootSourceRef = overprint_root_source_ref,
         catalogCode = catalog_code,
         defaultCatalogName = default_catalog_name,
+        primaryImage = primary_image_path,
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
 }
@@ -186,6 +189,7 @@ fun org.edranor.timbrix.database.SearchCatalogItemsPaged.toDomainModel(): Catalo
         overprintRootSourceRef = overprint_root_source_ref,
         catalogCode = catalog_code,
         defaultCatalogName = default_catalog_name,
+        primaryImage = primary_image_path,
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
 }

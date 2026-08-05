@@ -50,6 +50,7 @@ kotlin {
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.multiplatform.settings)
             implementation(libs.multiplatform.settings.coroutines)
+            implementation(libs.kamel.image)
         }
         val jvmMain by getting {
             dependencies {
