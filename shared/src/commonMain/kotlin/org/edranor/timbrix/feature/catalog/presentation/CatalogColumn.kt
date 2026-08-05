@@ -26,7 +26,7 @@ sealed class CatalogColumn(
 ) {
     data object Country : CatalogColumn("fix_country", "Country", 1.5f)
 
-    data object CatalogCode : CatalogColumn("fix_catalog", "Catalog", 1.5f)
+    data object CatalogCode : CatalogColumn("fix_catalog", "Publisher", 1.5f)
 
     data object Issued : CatalogColumn("fix_issued", "Issued", 1.2f)
 

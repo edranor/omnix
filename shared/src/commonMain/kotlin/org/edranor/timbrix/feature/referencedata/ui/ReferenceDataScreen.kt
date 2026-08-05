@@ -49,8 +49,8 @@ import timbrix_kmp.shared.generated.resources.*
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun ReferenceDataScreen(onBack: () -> Unit) {
-    var selectedTable by remember { mutableStateOf("Catalogs") }
-    val tables = listOf("Catalogs", "Categories", "Conditions", "Countries", "Data Sources", "Denominations")
+    var selectedTable by remember { mutableStateOf("Publishers") }
+    val tables = listOf("Publishers", "Categories", "Conditions", "Countries", "Data Sources", "Denominations")
 
     Scaffold(
         topBar = {
@@ -101,7 +101,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
             // Detail Pane (Right)
             Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(Dimens.paddingMedium)) {
                 when (selectedTable) {
-                    "Catalogs" -> {
+                    "Publishers" -> {
                         val vm: PublishersViewModel = koinViewModel()
                         val catalogs by vm.catalogs.collectAsState(initial = emptyList())
                         val editingCatalog by vm.editingCatalog.collectAsState()

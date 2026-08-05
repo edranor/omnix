@@ -170,7 +170,7 @@ fun ReferenceItemCard(
                             is CatalogColumn.CatalogCode -> {
                                 if (item.catalogCode != null) {
                                     Text(
-                                        text = "Catalog: ${item.catalogCode}",
+                                        text = "Publisher: ${item.catalogCode}",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.primary,
                                     )
