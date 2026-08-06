@@ -114,7 +114,7 @@ fun CatalogTableRow(
     ) {
         if (tableShowImages) {
             if (isHeader) {
-                Spacer(modifier = Modifier.padding(end = Dimens.paddingMedium).width(60.dp))
+                Spacer(modifier = Modifier.padding(end = Dimens.paddingLarge).width(60.dp))
             } else if (item != null) {
                 CatalogItemImage(
                     item = item,
@@ -122,7 +122,7 @@ fun CatalogTableRow(
                     onLoadImageBlob = onLoadImageBlob,
                     modifier =
                         Modifier
-                            .padding(end = Dimens.paddingMedium)
+                            .padding(end = Dimens.paddingLarge)
                             .width(60.dp)
                             .height(60.dp)
                             .clip(RoundedCornerShape(4.dp)),
