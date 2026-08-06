@@ -163,8 +163,8 @@ fun CatalogTableView(
                         val catalogHeader =
                             when {
                                 defaultCatNames.isEmpty() -> "Catalog"
-                                !isMixed -> "Publisher(${defaultCatNames.first()})"
-                                else -> "Publisher(*)"
+                                !isMixed -> "Catalog(${defaultCatNames.first()})"
+                                else -> "Catalog(*)"
                             }
 
                         CatalogTableRow(
