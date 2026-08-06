@@ -44,43 +44,38 @@ actual fun Modifier.onExternalImageDrop(
                     override fun onDrop(event: DragAndDropEvent): Boolean {
                         onDragStateChanged(false)
                         val dragData = event.dragData()
-                        if (dragData is DragData.FilesList) {
-                            val files = dragData.readFiles()
-                            val firstFileUri = files.firstOrNull()
-                            if (firstFileUri != null) {
-                                coroutineScope.launch(Dispatchers.IO) {
-                                    try {
-                                        val file =
-                                            if (firstFileUri.startsWith("file:/")) {
-                                                File(URI(firstFileUri))
-                                            } else {
-                                                File(firstFileUri)
-                                            }
+                        if (dragData !is DragData.FilesList) return false
 
-                                        val originalImage = ImageIO.read(file)
-                                        if (originalImage != null) {
-                                            val maxDimension = 800.0
-                                            val scale = minOf(1.0, maxDimension / maxOf(originalImage.width, originalImage.height))
-                                            val newWidth = (originalImage.width * scale).toInt()
-                                            val newHeight = (originalImage.height * scale).toInt()
+                        val firstFileUri = dragData.readFiles().firstOrNull() ?: return false
 
-                                            val resizedImage = BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_RGB)
-                                            val g = resizedImage.createGraphics()
-                                            g.drawImage(originalImage, 0, 0, newWidth, newHeight, null)
-                                            g.dispose()
-
-                                            val baos = ByteArrayOutputStream()
-                                            ImageIO.write(resizedImage, "jpg", baos)
-                                            onDrop(baos.toByteArray())
-                                        }
-                                    } catch (e: Exception) {
-                                        e.printStackTrace()
+                        coroutineScope.launch(Dispatchers.IO) {
+                            try {
+                                val file =
+                                    if (firstFileUri.startsWith("file:/")) {
+                                        File(URI(firstFileUri))
+                                    } else {
+                                        File(firstFileUri)
                                     }
-                                }
-                                return true
+
+                                val originalImage = ImageIO.read(file) ?: return@launch
+                                val maxDimension = 800.0
+                                val scale = minOf(1.0, maxDimension / maxOf(originalImage.width, originalImage.height))
+                                val newWidth = (originalImage.width * scale).toInt()
+                                val newHeight = (originalImage.height * scale).toInt()
+
+                                val resizedImage = BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_RGB)
+                                val g = resizedImage.createGraphics()
+                                g.drawImage(originalImage, 0, 0, newWidth, newHeight, null)
+                                g.dispose()
+
+                                val baos = ByteArrayOutputStream()
+                                ImageIO.write(resizedImage, "jpg", baos)
+                                onDrop(baos.toByteArray())
+                            } catch (e: Exception) {
+                                e.printStackTrace()
                             }
                         }
-                        return false
+                        return true
                     }
                 }
             }

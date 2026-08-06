@@ -19,7 +19,13 @@ class ColnectImporterTest {
             val database = TimbrixDatabase(driver)
             val referenceItemsRepository = ReferenceItemsRepository(database)
 
-            val importer = ColnectImporter(database)
+            val importer =
+                ColnectImporter(
+                    org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
+                    org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
+                    org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+                    referenceItemsRepository,
+                )
 
             // Target a specific file from the jvmTest resources folder
             // The test runner executes from the 'shared' folder
@@ -44,7 +50,13 @@ class ColnectImporterTest {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         TimbrixDatabase.Schema.create(driver)
         val database = TimbrixDatabase(driver)
-        val importer = ColnectImporter(database)
+        val importer =
+            ColnectImporter(
+                org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
+                org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
+                org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+                org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database),
+            )
 
         // Test basic HTML stripping
         kotlin.test.assertEquals("comb 15 x 14", importer.sanitizeValue("comb<i> 15 x 14</i>"))

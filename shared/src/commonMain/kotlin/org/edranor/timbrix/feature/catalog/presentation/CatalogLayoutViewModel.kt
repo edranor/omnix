@@ -228,11 +228,8 @@ class CatalogLayoutViewModel(
                 val map =
                     savedAlignments.split(",").mapNotNull { part ->
                         val split = part.split(":")
-                        if (split.size == 2) {
-                            runCatching { split[0] to ColumnAlignment.valueOf(split[1]) }.getOrNull()
-                        } else {
-                            null
-                        }
+                        if (split.size != 2) return@mapNotNull null
+                        runCatching { split[0] to ColumnAlignment.valueOf(split[1]) }.getOrNull()
                     }.toMap()
                 _columnAlignments.value = map
             } else {
@@ -244,11 +241,8 @@ class CatalogLayoutViewModel(
                 val map =
                     savedWeights.split(",").mapNotNull { part ->
                         val split = part.split(":")
-                        if (split.size == 2) {
-                            split[1].toFloatOrNull()?.let { split[0] to it }
-                        } else {
-                            null
-                        }
+                        if (split.size != 2) return@mapNotNull null
+                        split[1].toFloatOrNull()?.let { split[0] to it }
                     }.toMap()
                 _columnWeights.value = map
             } else {

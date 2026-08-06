@@ -3,7 +3,6 @@ package org.edranor.timbrix.importer
 // import removed
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.edranor.timbrix.database.TimbrixDatabase
 import org.edranor.timbrix.feature.catalog.data.PublishersRepository
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
@@ -28,12 +27,12 @@ data class ImportResult(
  * This class parses CSV exports from Colnect and imports them into the local database,
  * handling data cleansing, mapping to existing categories/countries, and resolving denominations.
  */
-class ColnectImporter(private val database: TimbrixDatabase) {
-    private val categoriesRepository = CategoriesRepository(database)
-    private val publishersRepository = PublishersRepository(database)
-    private val countriesRepository = CountriesRepository(database)
-    private val referenceItemsRepository = ReferenceItemsRepository(database)
-
+class ColnectImporter(
+    private val categoriesRepository: CategoriesRepository,
+    private val publishersRepository: PublishersRepository,
+    private val countriesRepository: CountriesRepository,
+    private val referenceItemsRepository: ReferenceItemsRepository,
+) {
     internal fun sanitizeValue(input: String): String {
         var cleaned = input
         // Decode common HTML entities first (Colnect uses &amp;, &quot;, &lt;, &gt;)
@@ -233,21 +232,20 @@ class ColnectImporter(private val database: TimbrixDatabase) {
                     referenceItemsRepository.insertReferenceItem(model)
 
                     if (rawCatalogCodes.isNotBlank()) {
-                        rawCatalogCodes.split(",").forEach { codePair ->
+                        for (codePair in rawCatalogCodes.split(",")) {
                             val parts = codePair.split(":")
-                            if (parts.size == 2) {
-                                val catCodeId = parts[0].trim()
-                                val catCodeVal = parts[1].trim()
+                            if (parts.size != 2) continue
 
-                                // Ensure the catalog exists in case it's a new unknown one
-                                val catId =
-                                    catalogIdMap.getOrPut(catCodeId) {
-                                        val fallbackName = knownCatalogs[catCodeId] ?: catCodeId
-                                        publishersRepository.getOrCreatePublisher(catCodeId, fallbackName)
-                                    }
+                            val catCodeId = parts[0].trim()
+                            val catCodeVal = parts[1].trim()
 
-                                referenceItemsRepository.insertPublisherCode(model.id, catId, catCodeVal)
-                            }
+                            val catId =
+                                catalogIdMap.getOrPut(catCodeId) {
+                                    val fallbackName = knownCatalogs[catCodeId] ?: catCodeId
+                                    publishersRepository.getOrCreatePublisher(catCodeId, fallbackName)
+                                }
+
+                            referenceItemsRepository.insertPublisherCode(model.id, catId, catCodeVal)
                         }
                     }
 

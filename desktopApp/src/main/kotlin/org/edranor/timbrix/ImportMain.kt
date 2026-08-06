@@ -23,7 +23,13 @@ fun main() {
     }
 
     val database = TimbrixDatabase(driver)
-    val importer = ColnectImporter(database)
+    val importer =
+        ColnectImporter(
+            org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
+            org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
+            org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+            org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database),
+        )
 
     // Locate the import-data directory (assuming script runs from project root)
     val importDir = File("import-data")

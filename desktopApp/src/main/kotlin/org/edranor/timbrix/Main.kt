@@ -53,7 +53,13 @@ private fun handleImport(
 
     if (selectedFiles.isNotEmpty()) {
         scope.launch(Dispatchers.IO) {
-            val importer = ColnectImporter(database)
+            val importer =
+                ColnectImporter(
+                    org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
+                    org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
+                    org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+                    org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database),
+                )
             var total = 0
             selectedFiles.forEach { file ->
                 println("Importing ${file.name} from UI...")
