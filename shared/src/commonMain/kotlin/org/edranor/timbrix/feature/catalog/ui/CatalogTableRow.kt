@@ -1,8 +1,10 @@
 package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -62,6 +64,7 @@ data class ResolvedCatalogColumn(
  * @param onImageDropped Callback invoked when an image file is dropped onto the row's image.
  * @param onLoadImageBlob Callback to fetch image blob data from the local database or storage.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogTableRow(
@@ -114,13 +117,24 @@ fun CatalogTableRow(
             Modifier
         }
 
+    val clickModifier =
+        if (!isHeader && item != null && onView != null) {
+            Modifier.combinedClickable(
+                onDoubleClick = { onView() },
+                onClick = {},
+            )
+        } else {
+            Modifier
+        }
+
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .padding(vertical = verticalPadding)
                 .then(dragModifier)
-                .then(rowHighlightModifier),
+                .then(rowHighlightModifier)
+                .then(clickModifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (tableShowImages) {

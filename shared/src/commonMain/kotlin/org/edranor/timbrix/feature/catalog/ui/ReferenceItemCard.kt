@@ -1,6 +1,8 @@
 package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,7 +53,7 @@ import org.edranor.timbrix.ui.components.CodeWithInfoPopup
  * @param repeatedTitleColumnIds The set of column IDs from the title that should also be repeated in the card body.
  */
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun ReferenceItemCard(
@@ -83,12 +85,23 @@ fun ReferenceItemCard(
             Modifier
         }
 
+    val clickModifier =
+        if (onView != null) {
+            Modifier.combinedClickable(
+                onDoubleClick = { onView() },
+                onClick = {},
+            )
+        } else {
+            Modifier
+        }
+
     Card(
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(vertical = Dimens.paddingSmall)
-                .then(dragModifier),
+                .then(dragModifier)
+                .then(clickModifier),
         elevation = CardDefaults.cardElevation(Dimens.cardElevation),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
         border = if (isDraggingOver) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
