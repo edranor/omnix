@@ -143,7 +143,7 @@ private fun DetailsTab(
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
             verticalAlignment = Alignment.Top,
         ) {
-            val headerInfo =
+            val fullWidthInfo =
                 listOf(
                     "Title" to item.title,
                     "Country" to item.displayCountry,
@@ -151,17 +151,17 @@ private fun DetailsTab(
 
             val generalInfo =
                 listOf(
-                    "Data Source" to (item.sourceFullName ?: item.sourceId),
                     "Source Ref" to item.sourceRef,
-                    "Publisher" to (item.defaultCatalogFullName ?: item.defaultCatalogName),
+                    "Data Source" to (item.sourceFullName ?: item.sourceId),
                     "Catalog Code" to item.catalogCode,
+                    "Publisher" to (item.defaultCatalogFullName ?: item.defaultCatalogName),
                     "Face Value" to item.displayFaceValue,
                     "Denomination" to item.displayDenominationName,
+                    "Issue Date" to item.issueDate,
                     "Category" to
                         item.categoryId?.removePrefix("cat_")?.replaceFirstChar {
                             if (it.isLowerCase()) it.titlecase() else it.toString()
                         },
-                    "Issue Date" to item.issueDate,
                     "Major Variant" to item.majorVariantRootSourceRef,
                     "Minor Variant" to item.minorVariantRootSourceRef,
                     "Overprint" to item.overprintRootSourceRef,
@@ -172,7 +172,7 @@ private fun DetailsTab(
                 DetailSection(
                     title = "General Information",
                     items = generalInfo,
-                    headerItems = headerInfo,
+                    fullWidthItems = fullWidthInfo,
                     columns = 2,
                     modifier = Modifier.fillMaxHeight(),
                 )
@@ -242,13 +242,13 @@ private fun DetailGrid(
 private fun DetailSection(
     title: String,
     items: List<Pair<String, String?>>,
-    headerItems: List<Pair<String, String?>> = emptyList(),
+    fullWidthItems: List<Pair<String, String?>> = emptyList(),
     columns: Int = 2,
     modifier: Modifier = Modifier,
 ) {
     val validItems = items.filter { !it.second.isNullOrBlank() }
-    val validHeaderItems = headerItems.filter { !it.second.isNullOrBlank() }
-    if (validItems.isEmpty() && validHeaderItems.isEmpty()) return
+    val validFullWidthItems = fullWidthItems.filter { !it.second.isNullOrBlank() }
+    if (validItems.isEmpty() && validFullWidthItems.isEmpty()) return
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -265,22 +265,27 @@ private fun DetailSection(
                 letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
             )
 
-            if (validHeaderItems.isNotEmpty()) {
+            if (validItems.isNotEmpty()) {
+                DetailGrid(validItems, columns)
+            }
+
+            if (validFullWidthItems.isNotEmpty()) {
+                val topPadding = if (validItems.isNotEmpty()) Dimens.paddingMedium else 0.dp
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+                    modifier = Modifier.fillMaxWidth().padding(top = topPadding),
                     verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
                 ) {
-                    validHeaderItems.forEach { header ->
+                    validFullWidthItems.forEach { item ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "${header.first}:",
+                                text = "${item.first}:",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.End,
                                 modifier = Modifier.weight(0.166f),
                             )
                             Text(
-                                text = header.second ?: "",
+                                text = item.second ?: "",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Medium,
@@ -289,10 +294,6 @@ private fun DetailSection(
                         }
                     }
                 }
-            }
-
-            if (validItems.isNotEmpty()) {
-                DetailGrid(validItems, columns)
             }
         }
     }
