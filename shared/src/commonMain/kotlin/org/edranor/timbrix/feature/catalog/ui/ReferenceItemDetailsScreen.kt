@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -121,6 +122,11 @@ private fun DetailsTab(
                 .padding(horizontal = Dimens.paddingLarge, vertical = Dimens.paddingLarge),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
+        val itemSpecifics =
+            item.details.filterKeys { it.lowercase() !in listOf("source", "themes") }.map { (key, value) ->
+                key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } to value.jsonPrimitive.content
+            }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
@@ -137,24 +143,12 @@ private fun DetailsTab(
                     "Denomination" to item.displayDenominationName,
                 )
 
-            val itemSpecifics =
-                item.details.filterKeys { it.lowercase() != "source" }.map { (key, value) ->
-                    key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } to value.jsonPrimitive.content
-                }
-
-            // Col 1: General Info
-            Column(modifier = Modifier.weight(1f)) {
-                DetailSection(title = "General Information", items = generalInfo)
+            // Top Half: General Info (2 cols) + Image (1 col)
+            Box(modifier = Modifier.weight(2f)) {
+                DetailSection(title = "General Information", items = generalInfo, columns = 2)
             }
 
-            // Col 2: Item Specifics
-            Column(modifier = Modifier.weight(1f)) {
-                if (itemSpecifics.isNotEmpty()) {
-                    DetailSection(title = "Item Specifics", items = itemSpecifics)
-                }
-            }
-
-            // Col 3: Image (Right aligned)
+            // Image (Right aligned)
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.TopEnd,
@@ -166,12 +160,23 @@ private fun DetailsTab(
                 )
             }
         }
+
+        if (itemSpecifics.isNotEmpty()) {
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = Dimens.paddingMedium),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            )
+            DetailSection(title = "Item Specifics", items = itemSpecifics, columns = 3)
+        }
     }
 }
 
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
-private fun DetailList(items: List<Pair<String, String?>>) {
+private fun DetailGrid(
+    items: List<Pair<String, String?>>,
+    columns: Int = 2,
+) {
     val validItems = items.filter { !it.second.isNullOrBlank() }
     if (validItems.isEmpty()) return
 
@@ -179,8 +184,21 @@ private fun DetailList(items: List<Pair<String, String?>>) {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
     ) {
-        validItems.forEach { (label, value) ->
-            DetailRow(label, value)
+        val rows = validItems.chunked(columns)
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+            ) {
+                rowItems.forEach { item ->
+                    Box(modifier = Modifier.weight(1f)) {
+                        DetailRow(item.first, item.second)
+                    }
+                }
+                repeat(columns - rowItems.size) {
+                    Box(modifier = Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -190,6 +208,7 @@ private fun DetailList(items: List<Pair<String, String?>>) {
 private fun DetailSection(
     title: String,
     items: List<Pair<String, String?>>,
+    columns: Int = 2,
 ) {
     val validItems = items.filter { !it.second.isNullOrBlank() }
     if (validItems.isEmpty()) return
@@ -202,7 +221,7 @@ private fun DetailSection(
             modifier = Modifier.padding(bottom = Dimens.paddingMedium),
             letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
         )
-        DetailList(validItems)
+        DetailGrid(validItems, columns)
     }
 }
 
