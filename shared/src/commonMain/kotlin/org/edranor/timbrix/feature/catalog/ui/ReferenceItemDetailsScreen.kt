@@ -143,18 +143,22 @@ private fun DetailsTab(
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
             verticalAlignment = Alignment.Top,
         ) {
+            val headerInfo =
+                listOf(
+                    "Country" to item.displayCountry,
+                    "Title" to item.title,
+                )
+
             val generalInfo =
                 listOf(
                     "Source Ref" to item.sourceRef,
                     "Data Source" to (item.sourceFullName ?: item.sourceId),
                     "Catalog Code" to item.catalogCode,
                     "Publisher" to (item.defaultCatalogFullName ?: item.defaultCatalogName),
-                    "Country" to item.displayCountry,
                     "Category" to
                         item.categoryId?.removePrefix("cat_")?.replaceFirstChar {
                             if (it.isLowerCase()) it.titlecase() else it.toString()
                         },
-                    "Title" to item.title,
                     "Issue Date" to item.issueDate,
                     "Face Value" to item.displayFaceValue,
                     "Denomination" to item.displayDenominationName,
@@ -163,8 +167,18 @@ private fun DetailsTab(
                     "Overprint" to item.overprintRootSourceRef,
                 )
 
-            // Top Half: General Info (2.5 cols) + Image (1 col)
-            Box(modifier = Modifier.weight(2.5f).fillMaxHeight()) {
+            // Top Half: Info (2.5 cols) + Image (1 col)
+            Column(
+                modifier = Modifier.weight(2.5f),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+            ) {
+                DetailSection(
+                    title = "Identification",
+                    items = headerInfo,
+                    columns = 1,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
                 DetailSection(
                     title = "General Information",
                     items = generalInfo,
