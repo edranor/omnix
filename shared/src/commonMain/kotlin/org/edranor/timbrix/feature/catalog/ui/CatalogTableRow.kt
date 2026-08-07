@@ -81,6 +81,7 @@ fun CatalogTableRow(
     tableShowImages: Boolean = true,
     onImageDropped: ((ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -263,6 +264,7 @@ fun CatalogTableRow(
                 ReferenceItemContextMenu(
                     item = item,
                     onImageDropped = onImageDropped,
+                    onDelete = onDelete,
                 )
             }
         }

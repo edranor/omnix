@@ -4,13 +4,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,17 +30,16 @@ import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 fun ReferenceItemContextMenu(
     item: ReferenceItemModel,
     onImageDropped: ((ByteArray) -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val externalUrl = item.getExternalUrl()
     val hasImage = !item.primaryImage.isNullOrBlank()
     val pickImage = if (onImageDropped != null) rememberImagePickerLauncher(onImageDropped) else null
 
-    if (pickImage == null && externalUrl == null) {
-        return
-    }
-
     var expanded by remember { mutableStateOf(false) }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
 
     Box(modifier = modifier) {
@@ -50,6 +54,22 @@ fun ReferenceItemContextMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
+            if (onEdit != null) {
+                DropdownMenuItem(
+                    text = { Text("Edit") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onEdit()
+                    },
+                )
+            }
+
             if (pickImage != null) {
                 DropdownMenuItem(
                     text = { Text(if (hasImage) "Change Image..." else "Add Image...") },
@@ -81,6 +101,46 @@ fun ReferenceItemContextMenu(
                     },
                 )
             }
+
+            if (onDelete != null) {
+                DropdownMenuItem(
+                    text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        showDeleteConfirmation = true
+                    },
+                )
+            }
         }
+    }
+
+    if (showDeleteConfirmation && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Confirm Deletion") },
+            text = { Text("Are you sure you want to delete '${item.title}'? This action cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        onDelete()
+                    },
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }

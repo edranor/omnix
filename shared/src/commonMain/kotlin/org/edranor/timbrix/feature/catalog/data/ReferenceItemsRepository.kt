@@ -240,6 +240,15 @@ class ReferenceItemsRepository(
     }
 
     /**
+     * Deletes a reference item from the database.
+     *
+     * @param id The unique identifier of the item to delete.
+     */
+    fun deleteReferenceItem(id: String) {
+        queries.deleteReferenceItem(id)
+    }
+
+    /**
      * Inserts a new catalog item into the database.
      *
      * @param item The [ReferenceItemModel] representing the item to insert.

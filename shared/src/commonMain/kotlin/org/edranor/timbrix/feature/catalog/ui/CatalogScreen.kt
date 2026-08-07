@@ -240,6 +240,7 @@ fun CatalogScreen(
                             tableShowImages = tableShowImages,
                             onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                            onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
                         )
                     } else {
                         CatalogCardView(
@@ -260,6 +261,7 @@ fun CatalogScreen(
                             cardShowImages = cardShowImages,
                             onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                            onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
                             listState = listState,
                         )
                     }

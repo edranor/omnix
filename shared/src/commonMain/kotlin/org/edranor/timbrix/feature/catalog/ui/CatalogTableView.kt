@@ -59,6 +59,7 @@ fun CatalogTableView(
     tableShowImages: Boolean = true,
     onImageDropped: ((String, ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    onDeleteReferenceItem: ((String) -> Unit)? = null,
 ) {
     val titleColumns = visibleColumns.take(tableTitleFieldCount)
     val bodyColumns = visibleColumns.filter { it !in titleColumns || tableRepeatedTitleColumnIds.contains(it.id) }
@@ -217,6 +218,7 @@ fun CatalogTableView(
                                 tableShowImages = tableShowImages,
                                 onImageDropped = onImageDropped?.let { callback -> { bytes -> callback(item.id, bytes) } },
                                 onLoadImageBlob = onLoadImageBlob,
+                                onDelete = onDeleteReferenceItem?.let { callback -> { callback(item.id) } },
                             )
                             if (index < groupItems.lastIndex) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))

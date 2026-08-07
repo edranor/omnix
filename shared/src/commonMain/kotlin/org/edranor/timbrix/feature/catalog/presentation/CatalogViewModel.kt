@@ -211,4 +211,14 @@ class CatalogViewModel(
     suspend fun loadImageBlob(id: String): ByteArray? {
         return repository?.getImageBlob(id)
     }
+
+    /**
+     * Deletes a reference item from the database.
+     */
+    fun deleteReferenceItem(id: String) {
+        viewModelScope.launch {
+            repository?.deleteReferenceItem(id)
+            refreshTrigger.value += 1
+        }
+    }
 }
