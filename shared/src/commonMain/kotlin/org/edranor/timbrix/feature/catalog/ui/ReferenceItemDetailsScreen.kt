@@ -153,6 +153,8 @@ private fun DetailsTab(
                 listOf(
                     "Data Source" to (item.sourceFullName ?: item.sourceId),
                     "Source Ref" to item.sourceRef,
+                    "Publisher" to (item.defaultCatalogFullName ?: item.defaultCatalogName),
+                    "Catalog Code" to item.catalogCode,
                     "Face Value" to item.displayFaceValue,
                     "Denomination" to item.displayDenominationName,
                     "Category" to
@@ -160,7 +162,6 @@ private fun DetailsTab(
                             if (it.isLowerCase()) it.titlecase() else it.toString()
                         },
                     "Issue Date" to item.issueDate,
-                    "Catalog Code" to item.catalogCode,
                     "Major Variant" to item.majorVariantRootSourceRef,
                     "Minor Variant" to item.minorVariantRootSourceRef,
                     "Overprint" to item.overprintRootSourceRef,
