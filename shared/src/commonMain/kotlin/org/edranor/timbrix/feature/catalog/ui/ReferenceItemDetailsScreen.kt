@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -160,14 +159,22 @@ private fun DetailsTab(
             }
 
             // Image (Right aligned)
-            Box(
+            Card(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = MaterialTheme.shapes.medium,
             ) {
-                CatalogItemImage(
-                    item = item,
-                    onLoadImageBlob = onLoadImageBlob,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CatalogItemImage(
+                        item = item,
+                        onLoadImageBlob = onLoadImageBlob,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
 
