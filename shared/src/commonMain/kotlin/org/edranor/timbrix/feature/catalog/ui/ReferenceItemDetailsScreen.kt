@@ -6,23 +6,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -37,6 +40,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
@@ -44,9 +51,9 @@ import org.edranor.timbrix.feature.catalog.presentation.ItemDetailsViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
 
-@Suppress("ktlint:standard:function-naming", "FunctionName")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
 fun ReferenceItemDetailsScreen(
     itemId: String,
     onBack: () -> Unit,
@@ -108,8 +115,8 @@ fun ReferenceItemDetailsScreen(
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Suppress("ktlint:standard:function-naming", "FunctionName")
 @Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun DetailsTab(
     item: ReferenceItemModel,
     imageBlob: ByteArray?,
@@ -119,69 +126,116 @@ private fun DetailsTab(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(Dimens.paddingMedium),
-        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                .padding(horizontal = Dimens.paddingLarge, vertical = Dimens.paddingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
-        // Top section with Image and Identity Card
+        // Hero Section
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+            verticalAlignment = Alignment.Top,
         ) {
-            // Identity Card takes remaining width
-            DetailCard(
-                title = "Identity",
-                modifier = Modifier.weight(1f),
-            ) {
-                DetailRow("Title", item.title)
-                DetailRow("Country", item.displayCountry)
-                DetailRow("Catalog Code", item.catalogCode)
-                DetailRow("Source Ref", item.sourceRef)
-            }
-
-            // Image on the right
+            // Left: Large prominent image
             CatalogItemImage(
                 item = item,
                 onLoadImageBlob = { imageBlob },
                 modifier =
                     Modifier
-                        .size(160.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                        .size(240.dp)
+                        .shadow(elevation = 8.dp, shape = RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(12.dp)),
             )
-        }
 
-        // Characteristics Card
-        DetailCard(title = "Characteristics") {
-            DetailRow("Issue Date", item.issueDate)
-            DetailRow("Face Value", item.displayFaceValue)
-            DetailRow("Denomination", item.displayDenominationName)
+            // Right: Core Identity fields bold and beautiful
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+            ) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                )
 
-            // Look for known physical characteristics in JSON
-            val physicalKeys = listOf("format", "emission", "color", "colour", "watermark", "perforation", "size")
-            item.details.filterKeys { it.lowercase() in physicalKeys }.forEach { (key, value) ->
-                val formattedKey = key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                DetailRow(formattedKey, value.jsonPrimitive.content)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(percent = 50),
+                    ) {
+                        Text(
+                            text = item.displayCountry ?: "Unknown Country",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+
+                    Text(
+                        text = "•",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Text(
+                        text = item.catalogCode ?: "Unknown Code",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // High-level overview attributes
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(48.dp),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                ) {
+                    DetailRow("Source Ref", item.sourceRef)
+                    DetailRow("Issue Date", item.issueDate)
+                    DetailRow("Face Value", item.displayFaceValue)
+                    DetailRow("Denomination", item.displayDenominationName)
+                }
             }
         }
 
-        // Production Card
-        DetailCard(title = "Production") {
-            val productionKeys = listOf("printer", "printing method", "designers", "print run")
-            item.details.filterKeys { it.lowercase() in productionKeys }.forEach { (key, value) ->
-                val formattedKey = key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                DetailRow(formattedKey, value.jsonPrimitive.content)
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = Dimens.paddingMedium),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        )
+
+        // Characteristics Section
+        val physicalKeys = listOf("format", "emission", "color", "colour", "watermark", "perforation", "size")
+        val physicalMap = item.details.filterKeys { it.lowercase() in physicalKeys }
+        if (physicalMap.isNotEmpty()) {
+            DetailSection(title = "Physical Characteristics") {
+                physicalMap.forEach { (key, value) ->
+                    val formattedKey = key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                    DetailRow(formattedKey, value.jsonPrimitive.content)
+                }
+            }
+        }
+
+        // Production Section
+        val productionKeys = listOf("printer", "printing method", "designers", "print run")
+        val productionMap = item.details.filterKeys { it.lowercase() in productionKeys }
+        if (productionMap.isNotEmpty()) {
+            DetailSection(title = "Production") {
+                productionMap.forEach { (key, value) ->
+                    val formattedKey = key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                    DetailRow(formattedKey, value.jsonPrimitive.content)
+                }
             }
         }
 
         // Other attributes
-        val usedKeys =
-            listOf(
-                "format", "emission", "color", "colour", "watermark",
-                "perforation", "size", "printer", "printing method",
-                "designers", "print run",
-            )
+        val usedKeys = physicalKeys + productionKeys
         val otherDetails = item.details.filterKeys { it.lowercase() !in usedKeys }
         if (otherDetails.isNotEmpty()) {
-            DetailCard(title = "Other Attributes") {
+            DetailSection(title = "Other Attributes") {
                 otherDetails.forEach { (key, value) ->
                     val formattedKey = key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
                     DetailRow(formattedKey, value.jsonPrimitive.content)
@@ -192,50 +246,54 @@ private fun DetailsTab(
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Suppress("ktlint:standard:function-naming", "FunctionName")
 @Composable
-private fun DetailCard(
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun DetailSection(
     title: String,
-    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-    ) {
-        Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = Dimens.paddingMedium),
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
-                verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-            ) {
-                content()
-            }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = Dimens.paddingMedium),
+            letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(48.dp),
+            verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+        ) {
+            content()
         }
     }
 }
 
-@Suppress("ktlint:standard:function-naming", "FunctionName")
 @Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun DetailRow(
     label: String,
     value: String?,
 ) {
     if (value.isNullOrBlank()) return
-    Column {
-        Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text = value, style = MaterialTheme.typography.bodyLarge)
+    Column(modifier = Modifier.widthIn(min = 120.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 
-@Suppress("ktlint:standard:function-naming", "FunctionName")
 @Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun PlaceholderTab(title: String) {
     Box(modifier = Modifier.fillMaxSize()) {
         Text(
