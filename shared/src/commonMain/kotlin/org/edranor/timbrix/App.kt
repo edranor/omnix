@@ -55,7 +55,7 @@ sealed class AppDestination {
  * @param repository The repository for accessing collectibles data. Defaults to null.
  * @param onImportRequested Callback invoked when the user selects the import action.
  */
-@Suppress("FunctionName")
+@Suppress("FunctionName", "DEPRECATION")
 @Composable
 fun App(
     platformModule: org.koin.core.module.Module = module { },
