@@ -143,25 +143,21 @@ private fun DetailsTab(
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
             verticalAlignment = Alignment.Top,
         ) {
-            val fullWidthInfo =
-                listOf(
-                    "Title" to item.title,
-                    "Country" to item.displayCountry,
-                )
-
             val generalInfo =
                 listOf(
                     "Source Ref" to item.sourceRef,
                     "Data Source" to (item.sourceFullName ?: item.sourceId),
                     "Catalog Code" to item.catalogCode,
                     "Publisher" to (item.defaultCatalogFullName ?: item.defaultCatalogName),
-                    "Face Value" to item.displayFaceValue,
-                    "Denomination" to item.displayDenominationName,
-                    "Issue Date" to item.issueDate,
+                    "Country" to item.displayCountry,
                     "Category" to
                         item.categoryId?.removePrefix("cat_")?.replaceFirstChar {
                             if (it.isLowerCase()) it.titlecase() else it.toString()
                         },
+                    "Title" to item.title,
+                    "Issue Date" to item.issueDate,
+                    "Face Value" to item.displayFaceValue,
+                    "Denomination" to item.displayDenominationName,
                     "Major Variant" to item.majorVariantRootSourceRef,
                     "Minor Variant" to item.minorVariantRootSourceRef,
                     "Overprint" to item.overprintRootSourceRef,
@@ -172,29 +168,38 @@ private fun DetailsTab(
                 DetailSection(
                     title = "General Information",
                     items = generalInfo,
-                    fullWidthItems = fullWidthInfo,
                     columns = 2,
                     modifier = Modifier.fillMaxHeight(),
                 )
             }
 
-            // Image (Right aligned)
             Card(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 shape = MaterialTheme.shapes.medium,
             ) {
-                Box(
+                Column(
                     modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
-                    contentAlignment = Alignment.Center,
                 ) {
-                    CatalogItemImage(
-                        item = item,
-                        onLoadImageBlob = onLoadImageBlob,
-                        modifier = Modifier.fillMaxSize(),
-                        backgroundColor = Color.Transparent,
+                    Text(
+                        text = "IMAGE",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = Dimens.paddingMedium),
+                        letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
                     )
+                    Box(
+                        modifier = Modifier.fillMaxSize().weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CatalogItemImage(
+                            item = item,
+                            onLoadImageBlob = onLoadImageBlob,
+                            modifier = Modifier.fillMaxSize(),
+                            backgroundColor = Color.Transparent,
+                        )
+                    }
                 }
             }
         }
@@ -242,13 +247,11 @@ private fun DetailGrid(
 private fun DetailSection(
     title: String,
     items: List<Pair<String, String?>>,
-    fullWidthItems: List<Pair<String, String?>> = emptyList(),
     columns: Int = 2,
     modifier: Modifier = Modifier,
 ) {
     val validItems = items.filter { !it.second.isNullOrBlank() }
-    val validFullWidthItems = fullWidthItems.filter { !it.second.isNullOrBlank() }
-    if (validItems.isEmpty() && validFullWidthItems.isEmpty()) return
+    if (validItems.isEmpty()) return
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -267,33 +270,6 @@ private fun DetailSection(
 
             if (validItems.isNotEmpty()) {
                 DetailGrid(validItems, columns)
-            }
-
-            if (validFullWidthItems.isNotEmpty()) {
-                val topPadding = if (validItems.isNotEmpty()) Dimens.paddingMedium else 0.dp
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = topPadding),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-                ) {
-                    validFullWidthItems.forEach { item ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "${item.first}:",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.weight(0.166f),
-                            )
-                            Text(
-                                text = item.second ?: "",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.weight(0.834f),
-                            )
-                        }
-                    }
-                }
             }
         }
     }
