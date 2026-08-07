@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -128,43 +126,44 @@ private fun DetailsTab(
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
             verticalAlignment = Alignment.Top,
         ) {
-            // Left: Large prominent image without frame
-            CatalogItemImage(
-                item = item,
-                onLoadImageBlob = { imageBlob },
-                modifier = Modifier.size(240.dp),
-            )
+            val generalInfo =
+                listOf(
+                    "Title" to item.title,
+                    "Country" to item.displayCountry,
+                    "Catalog Code" to item.catalogCode,
+                    "Source Ref" to item.sourceRef,
+                    "Issue Date" to item.issueDate,
+                    "Face Value" to item.displayFaceValue,
+                    "Denomination" to item.displayDenominationName,
+                )
 
-            // Right: Sections grouped by schema
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
-            ) {
-                val generalInfo =
-                    listOf(
-                        "Title" to item.title,
-                        "Country" to item.displayCountry,
-                        "Catalog Code" to item.catalogCode,
-                        "Source Ref" to item.sourceRef,
-                        "Issue Date" to item.issueDate,
-                        "Face Value" to item.displayFaceValue,
-                        "Denomination" to item.displayDenominationName,
-                    )
+            val itemSpecifics =
+                item.details.filterKeys { it.lowercase() != "source" }.map { (key, value) ->
+                    key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } to value.jsonPrimitive.content
+                }
 
+            // Col 1: General Info
+            Column(modifier = Modifier.weight(1f)) {
                 DetailSection(title = "General Information", items = generalInfo)
+            }
 
-                val itemSpecifics =
-                    item.details.filterKeys { it.lowercase() != "source" }.map { (key, value) ->
-                        key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } to value.jsonPrimitive.content
-                    }
-
+            // Col 2: Item Specifics
+            Column(modifier = Modifier.weight(1f)) {
                 if (itemSpecifics.isNotEmpty()) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = Dimens.paddingMedium),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    )
                     DetailSection(title = "Item Specifics", items = itemSpecifics)
                 }
+            }
+
+            // Col 3: Image (Right aligned)
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.TopEnd,
+            ) {
+                CatalogItemImage(
+                    item = item,
+                    onLoadImageBlob = { imageBlob },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -172,7 +171,7 @@ private fun DetailsTab(
 
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
-private fun DetailGrid(items: List<Pair<String, String?>>) {
+private fun DetailList(items: List<Pair<String, String?>>) {
     val validItems = items.filter { !it.second.isNullOrBlank() }
     if (validItems.isEmpty()) return
 
@@ -180,21 +179,8 @@ private fun DetailGrid(items: List<Pair<String, String?>>) {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
     ) {
-        val rows = validItems.chunked(2)
-        rows.forEach { rowItems ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    DetailRow(rowItems[0].first, rowItems[0].second)
-                }
-                Box(modifier = Modifier.weight(1f)) {
-                    if (rowItems.size > 1) {
-                        DetailRow(rowItems[1].first, rowItems[1].second)
-                    }
-                }
-            }
+        validItems.forEach { (label, value) ->
+            DetailRow(label, value)
         }
     }
 }
@@ -216,7 +202,7 @@ private fun DetailSection(
             modifier = Modifier.padding(bottom = Dimens.paddingMedium),
             letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
         )
-        DetailGrid(validItems)
+        DetailList(validItems)
     }
 }
 
