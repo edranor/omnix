@@ -275,12 +275,15 @@ private fun DetailSection(
                                 text = "${header.first}:",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(0.166f),
                             )
                             Text(
                                 text = header.second ?: "",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(0.834f),
                             )
                         }
                     }
