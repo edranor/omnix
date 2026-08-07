@@ -163,8 +163,8 @@ private fun DetailsTab(
                     "Overprint" to item.overprintRootSourceRef,
                 )
 
-            // Top Half: General Info (2 cols) + Image (1 col)
-            Box(modifier = Modifier.weight(2f).fillMaxHeight()) {
+            // Top Half: General Info (2.5 cols) + Image (1 col)
+            Box(modifier = Modifier.weight(2.5f).fillMaxHeight()) {
                 DetailSection(
                     title = "General Information",
                     items = generalInfo,
@@ -179,27 +179,16 @@ private fun DetailsTab(
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 shape = MaterialTheme.shapes.medium,
             ) {
-                Column(
+                Box(
                     modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = "IMAGE",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = Dimens.paddingMedium),
-                        letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
+                    CatalogItemImage(
+                        item = item,
+                        onLoadImageBlob = onLoadImageBlob,
+                        modifier = Modifier.fillMaxSize(),
+                        backgroundColor = Color.Transparent,
                     )
-                    Box(
-                        modifier = Modifier.fillMaxSize().weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CatalogItemImage(
-                            item = item,
-                            onLoadImageBlob = onLoadImageBlob,
-                            modifier = Modifier.fillMaxSize(),
-                            backgroundColor = Color.Transparent,
-                        )
-                    }
                 }
             }
         }
