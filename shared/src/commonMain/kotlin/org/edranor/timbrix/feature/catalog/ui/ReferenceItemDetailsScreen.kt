@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
@@ -153,7 +154,7 @@ private fun DetailsTab(
                 DetailSection(title = "General Information", items = generalInfo)
 
                 val itemSpecifics =
-                    item.details.map { (key, value) ->
+                    item.details.filterKeys { it.lowercase() != "source" }.map { (key, value) ->
                         key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } to value.jsonPrimitive.content
                     }
 
@@ -235,6 +236,7 @@ private fun DetailRow(
             text = "$label:",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
         Text(
