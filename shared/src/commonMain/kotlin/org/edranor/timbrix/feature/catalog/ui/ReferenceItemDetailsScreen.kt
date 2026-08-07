@@ -75,7 +75,7 @@ fun ReferenceItemDetailsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(item?.title ?: "Loading...") },
+                title = { Text("Item Details") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
