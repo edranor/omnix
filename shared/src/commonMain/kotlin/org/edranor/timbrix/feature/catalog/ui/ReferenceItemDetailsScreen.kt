@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
@@ -150,16 +151,16 @@ private fun DetailsTab(
 
             val generalInfo =
                 listOf(
+                    "Data Source" to (item.sourceFullName ?: item.sourceId),
+                    "Source Ref" to item.sourceRef,
+                    "Face Value" to item.displayFaceValue,
+                    "Denomination" to item.displayDenominationName,
                     "Category" to
                         item.categoryId?.removePrefix("cat_")?.replaceFirstChar {
                             if (it.isLowerCase()) it.titlecase() else it.toString()
                         },
-                    "Data Source" to (item.sourceFullName ?: item.sourceId),
-                    "Source Ref" to item.sourceRef,
-                    "Catalog Code" to item.catalogCode,
                     "Issue Date" to item.issueDate,
-                    "Face Value" to item.displayFaceValue,
-                    "Denomination" to item.displayDenominationName,
+                    "Catalog Code" to item.catalogCode,
                     "Major Variant" to item.majorVariantRootSourceRef,
                     "Minor Variant" to item.minorVariantRootSourceRef,
                     "Overprint" to item.overprintRootSourceRef,
@@ -191,6 +192,7 @@ private fun DetailsTab(
                         item = item,
                         onLoadImageBlob = onLoadImageBlob,
                         modifier = Modifier.fillMaxSize(),
+                        backgroundColor = Color.Transparent,
                     )
                 }
             }
@@ -268,7 +270,19 @@ private fun DetailSection(
                     verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
                 ) {
                     validHeaderItems.forEach { header ->
-                        DetailRow(header.first, header.second)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "${header.first}:",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = header.second ?: "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 }
             }

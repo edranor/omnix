@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,7 @@ fun CatalogItemImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
     alignment: Alignment = Alignment.Center,
+    backgroundColor: Color? = null,
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
     var imageResource by remember(item.primaryImage) { mutableStateOf<Any?>(null) }
@@ -86,7 +88,7 @@ fun CatalogItemImage(
         }
 
     val containerColor =
-        if (isDraggingOver) {
+        backgroundColor ?: if (isDraggingOver) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)
         } else if (imageResource == null) {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
@@ -95,7 +97,9 @@ fun CatalogItemImage(
         }
 
     val border =
-        if (isDraggingOver) {
+        if (backgroundColor != null) {
+            null // Don't draw border if background is overridden (usually means it's inside a panel)
+        } else if (isDraggingOver) {
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
         } else if (imageResource == null) {
             BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
