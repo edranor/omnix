@@ -142,20 +142,38 @@ private fun DetailsTab(
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
             verticalAlignment = Alignment.Top,
         ) {
-            val generalInfo =
+            val headerInfo =
                 listOf(
                     "Title" to item.title,
                     "Country" to item.displayCountry,
-                    "Catalog Code" to item.catalogCode,
+                )
+
+            val generalInfo =
+                listOf(
+                    "Category" to
+                        item.categoryId?.removePrefix("cat_")?.replaceFirstChar {
+                            if (it.isLowerCase()) it.titlecase() else it.toString()
+                        },
+                    "Data Source" to (item.sourceFullName ?: item.sourceId),
                     "Source Ref" to item.sourceRef,
+                    "Catalog Code" to item.catalogCode,
                     "Issue Date" to item.issueDate,
                     "Face Value" to item.displayFaceValue,
                     "Denomination" to item.displayDenominationName,
+                    "Major Variant" to item.majorVariantRootSourceRef,
+                    "Minor Variant" to item.minorVariantRootSourceRef,
+                    "Overprint" to item.overprintRootSourceRef,
                 )
 
             // Top Half: General Info (2 cols) + Image (1 col)
             Box(modifier = Modifier.weight(2f).fillMaxHeight()) {
-                DetailSection(title = "General Information", items = generalInfo, columns = 2, modifier = Modifier.fillMaxHeight())
+                DetailSection(
+                    title = "General Information",
+                    items = generalInfo,
+                    headerItems = headerInfo,
+                    columns = 2,
+                    modifier = Modifier.fillMaxHeight(),
+                )
             }
 
             // Image (Right aligned)
@@ -221,11 +239,13 @@ private fun DetailGrid(
 private fun DetailSection(
     title: String,
     items: List<Pair<String, String?>>,
+    headerItems: List<Pair<String, String?>> = emptyList(),
     columns: Int = 2,
     modifier: Modifier = Modifier,
 ) {
     val validItems = items.filter { !it.second.isNullOrBlank() }
-    if (validItems.isEmpty()) return
+    val validHeaderItems = headerItems.filter { !it.second.isNullOrBlank() }
+    if (validItems.isEmpty() && validHeaderItems.isEmpty()) return
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -241,7 +261,21 @@ private fun DetailSection(
                 modifier = Modifier.padding(bottom = Dimens.paddingMedium),
                 letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
             )
-            DetailGrid(validItems, columns)
+
+            if (validHeaderItems.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                ) {
+                    validHeaderItems.forEach { header ->
+                        DetailRow(header.first, header.second)
+                    }
+                }
+            }
+
+            if (validItems.isNotEmpty()) {
+                DetailGrid(validItems, columns)
+            }
         }
     }
 }
