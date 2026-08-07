@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -190,15 +189,14 @@ private fun DetailsTab(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // High-level overview attributes
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(48.dp),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-                ) {
-                    DetailRow("Source Ref", item.sourceRef)
-                    DetailRow("Issue Date", item.issueDate)
-                    DetailRow("Face Value", item.displayFaceValue)
-                    DetailRow("Denomination", item.displayDenominationName)
-                }
+                DetailGrid(
+                    listOf(
+                        "Source Ref" to item.sourceRef,
+                        "Issue Date" to item.issueDate,
+                        "Face Value" to item.displayFaceValue,
+                        "Denomination" to item.displayDenominationName,
+                    ),
+                )
             }
         }
 
@@ -211,47 +209,81 @@ private fun DetailsTab(
         val physicalKeys = listOf("format", "emission", "color", "colour", "watermark", "perforation", "size")
         val physicalMap = item.details.filterKeys { it.lowercase() in physicalKeys }
         if (physicalMap.isNotEmpty()) {
-            DetailSection(title = "Physical Characteristics") {
-                physicalMap.forEach { (key, value) ->
-                    val formattedKey = key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                    DetailRow(formattedKey, value.jsonPrimitive.content)
-                }
-            }
+            DetailSection(
+                title = "Physical Characteristics",
+                items =
+                    physicalMap.map { (key, value) ->
+                        key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } to value.jsonPrimitive.content
+                    },
+            )
         }
 
         // Production Section
         val productionKeys = listOf("printer", "printing method", "designers", "print run")
         val productionMap = item.details.filterKeys { it.lowercase() in productionKeys }
         if (productionMap.isNotEmpty()) {
-            DetailSection(title = "Production") {
-                productionMap.forEach { (key, value) ->
-                    val formattedKey = key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                    DetailRow(formattedKey, value.jsonPrimitive.content)
-                }
-            }
+            DetailSection(
+                title = "Production",
+                items =
+                    productionMap.map { (key, value) ->
+                        key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } to value.jsonPrimitive.content
+                    },
+            )
         }
 
         // Other attributes
         val usedKeys = physicalKeys + productionKeys
         val otherDetails = item.details.filterKeys { it.lowercase() !in usedKeys }
         if (otherDetails.isNotEmpty()) {
-            DetailSection(title = "Other Attributes") {
-                otherDetails.forEach { (key, value) ->
-                    val formattedKey = key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                    DetailRow(formattedKey, value.jsonPrimitive.content)
+            DetailSection(
+                title = "Other Attributes",
+                items =
+                    otherDetails.map { (key, value) ->
+                        key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } to value.jsonPrimitive.content
+                    },
+            )
+        }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun DetailGrid(items: List<Pair<String, String?>>) {
+    val validItems = items.filter { !it.second.isNullOrBlank() }
+    if (validItems.isEmpty()) return
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+    ) {
+        val rows = validItems.chunked(2)
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    DetailRow(rowItems[0].first, rowItems[0].second)
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    if (rowItems.size > 1) {
+                        DetailRow(rowItems[1].first, rowItems[1].second)
+                    }
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun DetailSection(
     title: String,
-    content: @Composable () -> Unit,
+    items: List<Pair<String, String?>>,
 ) {
+    val validItems = items.filter { !it.second.isNullOrBlank() }
+    if (validItems.isEmpty()) return
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = title.uppercase(),
@@ -260,13 +292,7 @@ private fun DetailSection(
             modifier = Modifier.padding(bottom = Dimens.paddingMedium),
             letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
         )
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(48.dp),
-            verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-        ) {
-            content()
-        }
+        DetailGrid(validItems)
     }
 }
 
