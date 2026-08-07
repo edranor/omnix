@@ -182,6 +182,20 @@ private fun DetailsTab(
                         modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
                         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
                     ) {
+                        val categoryTitle =
+                            item.categoryId
+                                ?.removePrefix("cat_")
+                                ?.removeSuffix("s")
+                                ?.uppercase() ?: "ITEM"
+
+                        Text(
+                            text = categoryTitle,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(bottom = Dimens.paddingSmall),
+                            letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
+                        )
+
                         headerInfo.forEach { item ->
                             if (!item.second.isNullOrBlank()) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
