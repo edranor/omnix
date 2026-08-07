@@ -15,11 +15,17 @@ class ItemDetailsViewModel(
     private val _item = MutableStateFlow<ReferenceItemModel?>(null)
     val item: StateFlow<ReferenceItemModel?> = _item.asStateFlow()
 
+    private val _imageBlob = MutableStateFlow<ByteArray?>(null)
+    val imageBlob: StateFlow<ByteArray?> = _imageBlob.asStateFlow()
+
     fun loadItem(id: String) {
         viewModelScope.launch {
             referenceItemsRepository.getReferenceItemById(id).collect {
                 _item.value = it
             }
+        }
+        viewModelScope.launch {
+            _imageBlob.value = referenceItemsRepository.getImageBlob(id)
         }
     }
 }
