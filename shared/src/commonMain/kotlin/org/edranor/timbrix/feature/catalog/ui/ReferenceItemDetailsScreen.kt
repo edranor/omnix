@@ -5,15 +5,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -24,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -38,8 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
@@ -128,120 +122,49 @@ private fun DetailsTab(
                 .padding(horizontal = Dimens.paddingLarge, vertical = Dimens.paddingLarge),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
-        // Hero Section
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
             verticalAlignment = Alignment.Top,
         ) {
-            // Left: Large prominent image
+            // Left: Large prominent image without frame
             CatalogItemImage(
                 item = item,
                 onLoadImageBlob = { imageBlob },
-                modifier =
-                    Modifier
-                        .size(240.dp)
-                        .shadow(elevation = 8.dp, shape = RoundedCornerShape(12.dp))
-                        .clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier.size(240.dp),
             )
 
-            // Right: Core Identity fields bold and beautiful
+            // Right: Sections grouped by schema
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
             ) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(percent = 50),
-                    ) {
-                        Text(
-                            text = item.displayCountry ?: "Unknown Country",
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-
-                    Text(
-                        text = "•",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    Text(
-                        text = item.catalogCode ?: "Unknown Code",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // High-level overview attributes
-                DetailGrid(
+                val generalInfo =
                     listOf(
+                        "Title" to item.title,
+                        "Country" to item.displayCountry,
+                        "Catalog Code" to item.catalogCode,
                         "Source Ref" to item.sourceRef,
                         "Issue Date" to item.issueDate,
                         "Face Value" to item.displayFaceValue,
                         "Denomination" to item.displayDenominationName,
-                    ),
-                )
+                    )
+
+                DetailSection(title = "General Information", items = generalInfo)
+
+                val itemSpecifics =
+                    item.details.map { (key, value) ->
+                        key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } to value.jsonPrimitive.content
+                    }
+
+                if (itemSpecifics.isNotEmpty()) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = Dimens.paddingMedium),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    )
+                    DetailSection(title = "Item Specifics", items = itemSpecifics)
+                }
             }
-        }
-
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = Dimens.paddingMedium),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        )
-
-        // Characteristics Section
-        val physicalKeys = listOf("format", "emission", "color", "colour", "watermark", "perforation", "size")
-        val physicalMap = item.details.filterKeys { it.lowercase() in physicalKeys }
-        if (physicalMap.isNotEmpty()) {
-            DetailSection(
-                title = "Physical Characteristics",
-                items =
-                    physicalMap.map { (key, value) ->
-                        key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } to value.jsonPrimitive.content
-                    },
-            )
-        }
-
-        // Production Section
-        val productionKeys = listOf("printer", "printing method", "designers", "print run")
-        val productionMap = item.details.filterKeys { it.lowercase() in productionKeys }
-        if (productionMap.isNotEmpty()) {
-            DetailSection(
-                title = "Production",
-                items =
-                    productionMap.map { (key, value) ->
-                        key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } to value.jsonPrimitive.content
-                    },
-            )
-        }
-
-        // Other attributes
-        val usedKeys = physicalKeys + productionKeys
-        val otherDetails = item.details.filterKeys { it.lowercase() !in usedKeys }
-        if (otherDetails.isNotEmpty()) {
-            DetailSection(
-                title = "Other Attributes",
-                items =
-                    otherDetails.map { (key, value) ->
-                        key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } to value.jsonPrimitive.content
-                    },
-            )
         }
     }
 }
@@ -303,17 +226,23 @@ private fun DetailRow(
     value: String?,
 ) {
     if (value.isNullOrBlank()) return
-    Column(modifier = Modifier.widthIn(min = 120.dp)) {
+    Row(
+        modifier = Modifier.widthIn(min = 120.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
+            text = "$label:",
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(2f),
         )
     }
 }
