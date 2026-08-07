@@ -192,7 +192,6 @@ private fun DetailsTab(
                             text = categoryTitle,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(bottom = Dimens.paddingSmall),
                             letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
                         )
 
