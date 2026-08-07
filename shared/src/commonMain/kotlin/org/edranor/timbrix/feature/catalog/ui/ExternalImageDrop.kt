@@ -13,3 +13,8 @@ expect fun Modifier.onExternalImageDrop(
     onDragStateChanged: (Boolean) -> Unit = {},
     onDrop: (imageBytes: ByteArray) -> Unit,
 ): Modifier
+
+/**
+ * Indicates whether the current platform supports external image drag-and-drop.
+ */
+expect val supportsExternalImageDrop: Boolean

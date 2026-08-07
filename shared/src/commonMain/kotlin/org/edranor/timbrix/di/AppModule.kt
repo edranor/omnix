@@ -1,26 +1,61 @@
 package org.edranor.timbrix.di
 
+import org.edranor.timbrix.data.repository.SettingsRepository
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.timbrix.feature.catalog.presentation.PublishersViewModel
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.edranor.timbrix.feature.referencedata.data.ConditionsRepository
+import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
+import org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository
 import org.edranor.timbrix.feature.referencedata.presentation.CategoriesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.ConditionsViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.CountriesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.DenominationsViewModel
 import org.edranor.timbrix.feature.settings.presentation.SettingsViewModel
-import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.module
 
+/**
+ * Koin module containing all ViewModel factories shared across platforms.
+ *
+ * We use explicit `factory { }` lambdas instead of `factoryOf(::ViewModel)` because on
+ * Kotlin/Native (iOS), `factoryOf` generates `get<T?>()` calls for nullable constructor
+ * parameters. Koin registers definitions under the non-nullable KType, so `get<T?>()` finds
+ * no matching definition and throws `NoBeanDefFoundException`. On JVM/Android this is masked
+ * by type erasure, but on Native it is a fatal unhandled exception.
+ *
+ * Fix: use `getOrNull<T>()` (non-nullable T) for nullable params — it resolves the
+ * non-nullable registered factory and returns null only if the factory truly isn't registered.
+ */
 val appModule =
     module {
-        factoryOf(::CatalogLayoutViewModel)
-        factoryOf(::CatalogViewModel)
-        factoryOf(::PublishersViewModel)
-        factoryOf(::CategoriesViewModel)
-        factoryOf(::ConditionsViewModel)
-        factoryOf(::CountriesViewModel)
-        factoryOf(::DataSourcesViewModel)
-        factoryOf(::DenominationsViewModel)
+        factory { CatalogLayoutViewModel(getOrNull(), getOrNull(), getOrNull()) }
+        factory { CatalogViewModel(getOrNull(), getOrNull(), getOrNull()) }
+        factory { PublishersViewModel(getOrNull()) }
+        factory { CategoriesViewModel(getOrNull(), getOrNull()) }
+        factory { ConditionsViewModel(getOrNull()) }
+        factory { CountriesViewModel(getOrNull(), getOrNull(), getOrNull()) }
+        // DataSourcesViewModel and DenominationsViewModel take non-nullable params — use get()
+        factory { DataSourcesViewModel(get()) }
+        factory { DenominationsViewModel(get(), get(), get()) }
         factory { SettingsViewModel(get(), get()) }
+    }
+
+/**
+ * Koin module containing all repository factories.
+ * Repositories depend on a platform-provided [org.edranor.timbrix.database.TimbrixDatabase]
+ * and [com.russhwolf.settings.Settings] singleton, which must be provided by a platform module.
+ */
+val repositoryModule =
+    module {
+        factory { ReferenceItemsRepository(get()) }
+        factory { CategoriesRepository(get()) }
+        factory { PublishersRepository(get()) }
+        factory { CountriesRepository(get()) }
+        factory { DataSourcesRepository(get()) }
+        factory { SettingsRepository(get()) }
+        factory { ConditionsRepository(get()) }
     }

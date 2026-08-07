@@ -6,3 +6,5 @@ actual fun Modifier.onExternalImageDrop(
     onDragStateChanged: (Boolean) -> Unit,
     onDrop: (imageBytes: ByteArray) -> Unit,
 ): Modifier = this
+
+actual val supportsExternalImageDrop: Boolean = false

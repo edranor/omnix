@@ -85,3 +85,5 @@ actual fun Modifier.onExternalImageDrop(
             target = target,
         )
     }
+
+actual val supportsExternalImageDrop: Boolean = true

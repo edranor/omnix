@@ -38,7 +38,7 @@ struct ContentView: View {
                         let content = try String(contentsOf: url)
                         let fileName = url.lastPathComponent
                         print("Successfully read \(fileName) (length: \(content.count))")
-                        // TODO: Pass content to ColnectImporter once iOS database is initialized
+                        MainViewControllerKt.processImportedCsv(fileName: fileName, content: content)
                     } catch {
                         print("Error reading file: \(error.localizedDescription)")
                     }

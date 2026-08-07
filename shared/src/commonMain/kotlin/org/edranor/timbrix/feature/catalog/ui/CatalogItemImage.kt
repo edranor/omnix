@@ -136,7 +136,7 @@ fun CatalogItemImage(
                 ) {
                     Icon(
                         imageVector = if (isDraggingOver) Icons.Default.Add else Icons.Default.Image,
-                        contentDescription = "Drop Image Here",
+                        contentDescription = if (supportsExternalImageDrop) "Drop Image Here" else "Image Placeholder",
                         tint =
                             if (isDraggingOver) {
                                 MaterialTheme.colorScheme.primary
@@ -145,18 +145,20 @@ fun CatalogItemImage(
                             },
                         modifier = Modifier.size(20.dp),
                     )
-                    Text(
-                        text = if (isDraggingOver) "Drop" else "Drop Image",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        color =
-                            if (isDraggingOver) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            },
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
+                    if (supportsExternalImageDrop) {
+                        Text(
+                            text = if (isDraggingOver) "Drop" else "Drop Image",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            color =
+                                if (isDraggingOver) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                },
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

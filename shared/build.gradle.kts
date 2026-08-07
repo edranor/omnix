@@ -22,6 +22,10 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
+            binaryOption("bundleId", "org.edranor.timbrix.shared")
+            // Required to link the system SQLite library used by SQLDelight's NativeSqliteDriver.
+            // Without this, Xcode reports: Undefined symbol: _sqlite3_bind_blob
+            linkerOpts("-lsqlite3")
         }
     }
 
@@ -59,12 +63,12 @@ kotlin {
         }
         val iosMain by creating {
             dependsOn(commonMain.get())
+            dependencies {
+                implementation(libs.sqldelight.native)
+            }
         }
-        iosArm64().compilations.getByName("main").defaultSourceSet.dependsOn(iosMain)
-        iosSimulatorArm64().compilations.getByName("main").defaultSourceSet.dependsOn(iosMain)
-        iosMain.dependencies {
-            implementation(libs.sqldelight.native)
-        }
+        val iosArm64Main by getting { dependsOn(iosMain) }
+        val iosSimulatorArm64Main by getting { dependsOn(iosMain) }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)

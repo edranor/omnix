@@ -2,22 +2,63 @@ package org.edranor.timbrix
 
 import androidx.compose.ui.window.ComposeUIViewController
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
+import com.russhwolf.settings.NSUserDefaultsSettings
 import org.edranor.timbrix.database.TimbrixDatabase
+import org.edranor.timbrix.di.appModule
+import org.edranor.timbrix.di.repositoryModule
+import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import platform.Foundation.NSUserDefaults
+
+// The SQLite driver and database are process-level singletons.
+// They must NOT be created inside the composable content lambda, as that lambda can be
+// re-invoked on recomposition, hot-reload, or ViewController recreation.
+private val iosDriver by lazy { NativeSqliteDriver(TimbrixDatabase.Schema, "timbrix.db") }
+private val iosDatabase by lazy { TimbrixDatabase(iosDriver) }
+
+// Koin is also initialized once, outside the composable.
+// Placing KoinApplication *inside* a composable means it starts via `remember`, which is
+// scoped to a single composition. If the composition is torn down and re-created (e.g., the
+// ViewController is recreated, the app returns from background, or Xcode re-sets content),
+// Koin starts a second time and throws KoinApplicationAlreadyStartedException — an unhandled
+// Kotlin exception that crosses the Kotlin/Native → ObjC boundary and triggers
+// terminateWithUnhandledException / abort().
+private val koinApp by lazy {
+    val iosPlatformModule =
+        module {
+            single { iosDatabase }
+            single<com.russhwolf.settings.Settings> {
+                NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults)
+            }
+        }
+    koinApplication {
+        modules(appModule, repositoryModule, iosPlatformModule)
+    }
+}
 
 @Suppress("FunctionName", "FunctionNaming")
 fun MainViewController(onImportRequested: () -> Unit = {}) =
     ComposeUIViewController {
-        val driver = NativeSqliteDriver(TimbrixDatabase.Schema, "timbrix.db")
-        val database = TimbrixDatabase(driver)
-
-        val platformModule =
-            module {
-                single { database }
-                single<com.russhwolf.settings.Settings> {
-                    com.russhwolf.settings.NSUserDefaultsSettings(platform.Foundation.NSUserDefaults.standardUserDefaults)
-                }
-            }
-
-        App(platformModule = platformModule, onImportRequested = onImportRequested)
+        // Pass the pre-built Koin instance. App() will wrap content in KoinContext instead
+        // of KoinApplication, so Koin is never started from inside the composable.
+        App(koin = koinApp.koin, onImportRequested = onImportRequested)
     }
+
+fun processImportedCsv(
+    fileName: String,
+    content: String,
+) {
+    val koin = koinApp.koin
+    val importer =
+        org.edranor.timbrix.importer.ColnectImporter(
+            koin.get(),
+            koin.get(),
+            koin.get(),
+            koin.get(),
+        )
+    val result = importer.importCsv(content, fileName)
+    println("Imported ${result.importedCount} items from $fileName. Errors: ${result.errors.size}")
+    if (result.errors.isNotEmpty()) {
+        println("First error: ${result.errors.first()}")
+    }
+}

@@ -20,21 +20,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
-import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.di.appModule
-import org.edranor.timbrix.feature.catalog.data.PublishersRepository
-import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.timbrix.di.repositoryModule
 import org.edranor.timbrix.feature.catalog.ui.CatalogScreen
-import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
-import org.edranor.timbrix.feature.referencedata.data.ConditionsRepository
-import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
-import org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository
 import org.edranor.timbrix.feature.referencedata.ui.ReferenceDataScreen
 import org.edranor.timbrix.feature.settings.ui.SettingsScreen
 import org.edranor.timbrix.theme.DarkColors
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.theme.LightColors
 import org.koin.compose.KoinApplication
+import org.koin.compose.KoinContext
+import org.koin.core.Koin
 import org.koin.dsl.module
 
 /**
@@ -60,6 +56,13 @@ enum class AppDestination {
 fun App(
     platformModule: org.koin.core.module.Module = module { },
     onImportRequested: () -> Unit = {},
+    /**
+     * Pre-built Koin instance to use instead of starting a new one inside the composable.
+     * Required on iOS to prevent Koin initialization exceptions from crossing the
+     * Kotlin/Native → Objective-C boundary and triggering terminateWithUnhandledException.
+     * Leave null on Android/Desktop where KoinApplication manages the lifecycle.
+     */
+    koin: Koin? = null,
 ) {
     val isDark = isSystemInDarkTheme()
     val colors =
@@ -73,25 +76,11 @@ fun App(
             )
         }
 
-    val repositoryModule =
-        module {
-            factory { ReferenceItemsRepository(get()) }
-            factory { CategoriesRepository(get()) }
-            factory { PublishersRepository(get()) }
-            factory { CountriesRepository(get()) }
-            factory { DataSourcesRepository(get()) }
-            factory { SettingsRepository(get()) }
-            factory { ConditionsRepository(get()) }
-        }
-
     MaterialTheme(colorScheme = colors) {
-        KoinApplication(application = {
-            modules(
-                appModule,
-                repositoryModule,
-                platformModule,
-            )
-        }) {
+        // iOS passes a pre-built Koin instance (koin != null) so initialization
+        // happens outside the composable, safely away from the ObjC boundary.
+        // Android/Desktop start Koin here via KoinApplication as normal.
+        val koinContent: @Composable () -> Unit = {
             val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
             val scope = rememberCoroutineScope()
             var currentDestination by remember { mutableStateOf(AppDestination.CATALOG) }
@@ -148,6 +137,17 @@ fun App(
                     AppDestination.SETTINGS -> SettingsScreen(onBack = { currentDestination = AppDestination.CATALOG })
                 }
             }
+        }
+
+        if (koin != null) {
+            KoinContext(koin, content = koinContent)
+        } else {
+            KoinApplication(
+                application = {
+                    modules(appModule, repositoryModule, platformModule)
+                },
+                content = koinContent,
+            )
         }
     }
 }
