@@ -103,7 +103,7 @@ fun ReferenceItemDetailsScreen(
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 } else {
                     when (selectedTabIndex) {
-                        0 -> DetailsTab(currentItem, imageBlob)
+                        0 -> DetailsTab(currentItem, viewModel::loadImageBlob)
                         1 -> TagsTab(currentItem)
                         2 -> PlaceholderTab("Images")
                         3 -> PlaceholderTab("References")
@@ -120,7 +120,7 @@ fun ReferenceItemDetailsScreen(
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun DetailsTab(
     item: ReferenceItemModel,
-    imageBlob: ByteArray?,
+    onLoadImageBlob: suspend (String) -> ByteArray?,
 ) {
     Column(
         modifier =
@@ -163,7 +163,7 @@ private fun DetailsTab(
             ) {
                 CatalogItemImage(
                     item = item,
-                    onLoadImageBlob = { imageBlob },
+                    onLoadImageBlob = onLoadImageBlob,
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                 )
             }

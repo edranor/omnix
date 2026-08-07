@@ -52,4 +52,8 @@ class ItemDetailsViewModel(
             _imageBlob.value = referenceItemsRepository.getImageBlob(id)
         }
     }
+
+    suspend fun loadImageBlob(id: String): ByteArray? {
+        return referenceItemsRepository.getImageBlob(id)
+    }
 }
