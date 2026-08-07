@@ -172,12 +172,38 @@ private fun DetailsTab(
                 modifier = Modifier.weight(2.5f),
                 verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
             ) {
-                DetailSection(
-                    title = "Identification",
-                    items = headerInfo,
-                    columns = 1,
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                )
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    shape = MaterialTheme.shapes.medium,
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                    ) {
+                        headerInfo.forEach { item ->
+                            if (!item.second.isNullOrBlank()) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "${item.first}:",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.End,
+                                        modifier = Modifier.weight(0.166f),
+                                    )
+                                    Text(
+                                        text = item.second ?: "",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.weight(0.834f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
                 DetailSection(
                     title = "General Information",
