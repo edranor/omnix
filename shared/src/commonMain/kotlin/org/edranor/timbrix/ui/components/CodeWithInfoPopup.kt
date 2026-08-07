@@ -23,6 +23,16 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+/**
+ * A composable that displays a primary text element alongside an info icon.
+ * When the info icon is clicked, a dropdown menu (popup) appears displaying the provided [infoText].
+ *
+ * @param text The main text to display.
+ * @param infoText The text to display inside the popup when the info icon is clicked.
+ * @param style The typography style applied to the [text].
+ * @param color The color applied to the [text].
+ * @param modifier The modifier to be applied to the layout.
+ */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CodeWithInfoPopup(
