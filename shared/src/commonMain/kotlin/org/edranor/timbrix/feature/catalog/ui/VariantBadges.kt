@@ -138,8 +138,19 @@ private fun VariantBadgeWithTooltip(
                             style = MaterialTheme.typography.titleSmall,
                         )
                         variants.forEach { variant ->
+                            val refCode =
+                                variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it]" }
+                                    ?: variant.sourceRef?.let { "[${variant.sourceCode ?: "?"}: $it]" }
+                                    ?: ""
+                            val details =
+                                buildList {
+                                    add(variant.displayFaceValue)
+                                    variant.color?.let { add(it) }
+                                    add(variant.issueYear?.toString() ?: "?")
+                                }.joinToString(" | ")
+
                             Text(
-                                text = "- ${variant.title} (${variant.issueDate ?: variant.issueYear ?: "?"})",
+                                text = listOf("-", refCode, variant.title, "($details)").filter { it.isNotBlank() }.joinToString(" "),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
