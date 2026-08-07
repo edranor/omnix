@@ -18,10 +18,34 @@ class ItemDetailsViewModel(
     private val _imageBlob = MutableStateFlow<ByteArray?>(null)
     val imageBlob: StateFlow<ByteArray?> = _imageBlob.asStateFlow()
 
+    private val _majorVariants = MutableStateFlow<List<ReferenceItemModel>>(emptyList())
+    val majorVariants: StateFlow<List<ReferenceItemModel>> = _majorVariants.asStateFlow()
+
+    private val _minorVariants = MutableStateFlow<List<ReferenceItemModel>>(emptyList())
+    val minorVariants: StateFlow<List<ReferenceItemModel>> = _minorVariants.asStateFlow()
+
+    private val _overprintVariants = MutableStateFlow<List<ReferenceItemModel>>(emptyList())
+    val overprintVariants: StateFlow<List<ReferenceItemModel>> = _overprintVariants.asStateFlow()
+
     fun loadItem(id: String) {
         viewModelScope.launch {
-            referenceItemsRepository.getReferenceItemById(id).collect {
-                _item.value = it
+            referenceItemsRepository.getReferenceItemById(id).collect { item ->
+                _item.value = item
+                item?.majorVariantRootSourceRef?.let { ref ->
+                    viewModelScope.launch {
+                        referenceItemsRepository.getMajorVariants(ref).collect { _majorVariants.value = it }
+                    }
+                }
+                item?.minorVariantRootSourceRef?.let { ref ->
+                    viewModelScope.launch {
+                        referenceItemsRepository.getMinorVariants(ref).collect { _minorVariants.value = it }
+                    }
+                }
+                item?.overprintRootSourceRef?.let { ref ->
+                    viewModelScope.launch {
+                        referenceItemsRepository.getOverprintVariants(ref).collect { _overprintVariants.value = it }
+                    }
+                }
             }
         }
         viewModelScope.launch {

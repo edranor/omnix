@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -20,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -54,13 +58,16 @@ fun ReferenceItemDetailsScreen(
 ) {
     val item by viewModel.item.collectAsState()
     val imageBlob by viewModel.imageBlob.collectAsState()
+    val majorVariants by viewModel.majorVariants.collectAsState()
+    val minorVariants by viewModel.minorVariants.collectAsState()
+    val overprintVariants by viewModel.overprintVariants.collectAsState()
 
     LaunchedEffect(itemId) {
         viewModel.loadItem(itemId)
     }
 
     var selectedTabIndex by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Details", "Images", "References", "Variants")
+    val tabs = listOf("Details", "Tags", "Images", "References", "Variants")
 
     Scaffold(
         topBar = {
@@ -97,9 +104,10 @@ fun ReferenceItemDetailsScreen(
                 } else {
                     when (selectedTabIndex) {
                         0 -> DetailsTab(currentItem, imageBlob)
-                        1 -> PlaceholderTab("Images")
-                        2 -> PlaceholderTab("References")
-                        3 -> PlaceholderTab("Variants")
+                        1 -> TagsTab(currentItem)
+                        2 -> PlaceholderTab("Images")
+                        3 -> PlaceholderTab("References")
+                        4 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
                     }
                 }
             }
@@ -263,5 +271,124 @@ private fun PlaceholderTab(title: String) {
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.align(Alignment.Center),
         )
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun TagsTab(item: ReferenceItemModel) {
+    val themesStr = item.details["Themes"]?.jsonPrimitive?.content ?: ""
+    val tags = themesStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+    if (tags.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("No tags available", style = MaterialTheme.typography.bodyLarge)
+        }
+        return
+    }
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(Dimens.paddingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+    ) {
+        Text(
+            text = "THEMES",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+            verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+        ) {
+            tags.forEach { tag ->
+                SuggestionChip(
+                    onClick = { },
+                    label = { Text(tag) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun VariantsTab(
+    item: ReferenceItemModel,
+    majorVariants: List<ReferenceItemModel>,
+    minorVariants: List<ReferenceItemModel>,
+    overprintVariants: List<ReferenceItemModel>,
+) {
+    if (majorVariants.isEmpty() && minorVariants.isEmpty() && overprintVariants.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("No variants available", style = MaterialTheme.typography.bodyLarge)
+        }
+        return
+    }
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(Dimens.paddingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+    ) {
+        if (majorVariants.isNotEmpty()) {
+            VariantSection("Major Variants", majorVariants)
+        }
+        if (minorVariants.isNotEmpty()) {
+            VariantSection("Minor Variants", minorVariants)
+        }
+        if (overprintVariants.isNotEmpty()) {
+            VariantSection("Overprint Variants", overprintVariants)
+        }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun VariantSection(
+    title: String,
+    variants: List<ReferenceItemModel>,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+    ) {
+        Text(
+            text = title.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
+        )
+        variants.forEach { variant ->
+            VariantCard(variant)
+        }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun VariantCard(variant: ReferenceItemModel) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text(text = variant.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(text = variant.catalogCode ?: "Unknown Code", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
