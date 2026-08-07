@@ -34,13 +34,14 @@ fun DataSourceEditor(
     onAttemptDelete: (DataSourceModel) -> Unit,
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
-    onSave: (id: String, name: String, baseUrl: String?) -> Unit,
+    onSave: (id: String, name: String, code: String?, baseUrl: String?) -> Unit,
     onClearError: () -> Unit,
 ) {
     val columns =
         listOf(
             CrudColumn<DataSourceModel>("ID", 1f) { Text(it.id) },
             CrudColumn<DataSourceModel>("Name", 1f) { Text(it.name) },
+            CrudColumn<DataSourceModel>("Code", 1f) { Text(it.code ?: "-") },
             CrudColumn<DataSourceModel>("Base URL", 2f) { Text(it.baseUrl ?: "-") },
         )
 
@@ -55,6 +56,7 @@ fun DataSourceEditor(
             if (isAdding || editingDataSource != null) {
                 var id by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.id ?: "") }
                 var name by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.name ?: "") }
+                var code by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.code ?: "") }
                 var baseUrl by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.baseUrl ?: "") }
 
                 val isValid = id.isNotBlank() && name.isNotBlank()
@@ -84,6 +86,13 @@ fun DataSourceEditor(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
                             OutlinedTextField(
+                                value = code,
+                                onValueChange = { code = it },
+                                label = { Text("Code (optional)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            )
+                            OutlinedTextField(
                                 value = baseUrl,
                                 onValueChange = { baseUrl = it },
                                 label = { Text("Base URL (optional)") },
@@ -94,7 +103,7 @@ fun DataSourceEditor(
                     },
                     confirmButton = {
                         Button(
-                            onClick = { onSave(id, name, baseUrl.takeIf { it.isNotBlank() }) },
+                            onClick = { onSave(id, name, code.takeIf { it.isNotBlank() }, baseUrl.takeIf { it.isNotBlank() }) },
                             enabled = isValid,
                         ) {
                             Text(stringResource(Res.string.save))

@@ -412,10 +412,10 @@ class CatalogLayoutViewModel(
         val currentMap = _columnAlignments.value.toMutableMap()
         val currentAlignment = currentMap[column.id] ?: column.alignment
         val newAlignment =
-            if (currentAlignment == ColumnAlignment.Left) {
-                ColumnAlignment.Center
-            } else {
-                ColumnAlignment.Left
+            when (currentAlignment) {
+                ColumnAlignment.Left -> ColumnAlignment.Center
+                ColumnAlignment.Center -> ColumnAlignment.Right
+                ColumnAlignment.Right -> ColumnAlignment.Left
             }
         currentMap[column.id] = newAlignment
         _columnAlignments.value = currentMap

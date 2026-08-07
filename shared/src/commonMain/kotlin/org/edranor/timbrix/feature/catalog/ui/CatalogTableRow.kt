@@ -29,6 +29,7 @@ import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
 import org.edranor.timbrix.theme.Dimens
+import org.edranor.timbrix.ui.components.CodeWithInfoPopup
 
 /**
  * Represents a configured catalog column, including its layout weight and alignment.
@@ -49,6 +50,10 @@ data class ResolvedCatalogColumn(
  * @param resolvedColumns The list of column configurations to render in this row.
  * @param isMixedCatalog True if the catalog header should display a generic mixed label.
  * @param catalogHeaderOverride Optional override string for the catalog column header.
+ * @param catalogHeaderTooltip Optional tooltip for the catalog column header.
+ * @param isMixedSource True if the source header should display a generic mixed label.
+ * @param sourceHeaderOverride Optional override string for the source column header.
+ * @param sourceHeaderTooltip Optional tooltip for the source column header.
  * @param variantCache Cache containing loaded variants.
  * @param onLoadMajorVariants Callback to load major variants.
  * @param onLoadMinorVariants Callback to load minor variants.
@@ -65,6 +70,10 @@ fun CatalogTableRow(
     resolvedColumns: List<ResolvedCatalogColumn>,
     isMixedCatalog: Boolean = false,
     catalogHeaderOverride: String? = null,
+    catalogHeaderTooltip: String? = null,
+    isMixedSource: Boolean = false,
+    sourceHeaderOverride: String? = null,
+    sourceHeaderTooltip: String? = null,
     variantCache: Map<String, List<ReferenceItemModel>> = emptyMap(),
     onLoadMajorVariants: ((String) -> Unit)? = null,
     onLoadMinorVariants: ((String) -> Unit)? = null,
@@ -133,28 +142,60 @@ fun CatalogTableRow(
 
         for (resolved in resolvedColumns) {
             val column = resolved.column
-            val align = if (resolved.alignment == ColumnAlignment.Center) Alignment.Center else Alignment.CenterStart
+            val align =
+                when (resolved.alignment) {
+                    ColumnAlignment.Center -> Alignment.Center
+                    ColumnAlignment.Right -> Alignment.CenterEnd
+                    else -> Alignment.CenterStart
+                }
             Box(modifier = Modifier.weight(resolved.weight), contentAlignment = align) {
                 if (isHeader) {
-                    val headerText =
+                    val (headerText, tooltipText) =
                         if (column == CatalogColumn.CatalogCode && catalogHeaderOverride != null) {
-                            catalogHeaderOverride
+                            catalogHeaderOverride to catalogHeaderTooltip
+                        } else if (column == CatalogColumn.SourceRef && sourceHeaderOverride != null) {
+                            sourceHeaderOverride to sourceHeaderTooltip
                         } else {
-                            column.title
+                            column.title to null
                         }
 
-                    Text(headerText, style = textStyle, color = color, maxLines = 1)
+                    if (tooltipText != null) {
+                        CodeWithInfoPopup(
+                            text = headerText,
+                            infoText = tooltipText,
+                            style = textStyle,
+                            color = color,
+                        )
+                    } else {
+                        Text(headerText, style = textStyle, color = color, maxLines = 1)
+                    }
                 } else if (item != null) {
                     when (column) {
                         is CatalogColumn.Country -> Text(item.displayCountry ?: "-", style = textStyle, color = color, maxLines = 1)
                         is CatalogColumn.CatalogCode -> {
                             val displayCat =
                                 if (isMixedCatalog && item.defaultCatalogName != null) {
-                                    "${item.defaultCatalogName} ${item.catalogCode ?: "-"}"
+                                    "${item.catalogCode ?: "-"} (${item.defaultCatalogName})"
                                 } else {
                                     item.catalogCode ?: "-"
                                 }
-                            Text(displayCat, style = textStyle, color = color, maxLines = 1)
+                            val tooltipInfo =
+                                if (item.allCatalogs.isNotEmpty()) {
+                                    item.allCatalogs.joinToString("\n") { "${it.name} (${it.code}): ${it.value}" }
+                                } else {
+                                    item.defaultCatalogFullName
+                                }
+
+                            if (tooltipInfo != null) {
+                                CodeWithInfoPopup(
+                                    text = displayCat,
+                                    infoText = tooltipInfo,
+                                    style = textStyle,
+                                    color = color,
+                                )
+                            } else {
+                                Text(displayCat, style = textStyle, color = color, maxLines = 1)
+                            }
                         }
                         is CatalogColumn.Issued ->
                             Text(
@@ -179,7 +220,24 @@ fun CatalogTableRow(
                                 color = color,
                                 maxLines = 1,
                             )
-                        is CatalogColumn.SourceRef -> Text(item.sourceRef ?: "-", style = textStyle, color = color, maxLines = 1)
+                        is CatalogColumn.SourceRef -> {
+                            val sourceDisplay =
+                                if (isMixedSource && item.sourceCode != null) {
+                                    "${item.sourceRef ?: "-"} (${item.sourceCode})"
+                                } else {
+                                    item.sourceRef ?: "-"
+                                }
+                            if (isMixedSource && item.sourceFullName != null && item.sourceCode != null) {
+                                CodeWithInfoPopup(
+                                    text = sourceDisplay,
+                                    infoText = item.sourceFullName,
+                                    style = textStyle,
+                                    color = color,
+                                )
+                            } else {
+                                Text(sourceDisplay, style = textStyle, color = color, maxLines = 1)
+                            }
+                        }
                         is CatalogColumn.Variant -> {
                             VariantBadges(
                                 item = item,

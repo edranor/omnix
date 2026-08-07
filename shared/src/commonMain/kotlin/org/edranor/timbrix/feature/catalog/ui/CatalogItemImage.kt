@@ -53,6 +53,7 @@ fun CatalogItemImage(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
+    alignment: Alignment = Alignment.Center,
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
     var imageResource by remember(item.primaryImage) { mutableStateOf<Any?>(null) }
@@ -108,7 +109,7 @@ fun CatalogItemImage(
         color = containerColor,
         border = border,
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+        Box(contentAlignment = alignment, modifier = Modifier.fillMaxSize()) {
             if (imageResource != null) {
                 if (imageResource is ByteArray) {
                     val bitmap = remember(imageResource) { decodeImageBitmap(imageResource as ByteArray) }
@@ -118,6 +119,7 @@ fun CatalogItemImage(
                             contentDescription = "Item Image",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = contentScale,
+                            alignment = alignment,
                         )
                     }
                 } else {
@@ -126,6 +128,7 @@ fun CatalogItemImage(
                         contentDescription = "Item Image",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = contentScale,
+                        alignment = alignment,
                     )
                 }
             } else {

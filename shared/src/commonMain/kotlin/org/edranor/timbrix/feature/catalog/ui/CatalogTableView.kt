@@ -163,14 +163,41 @@ fun CatalogTableView(
                         val catalogHeader =
                             when {
                                 defaultCatNames.isEmpty() -> "Catalog"
-                                !isMixed -> "Catalog(${defaultCatNames.first()})"
-                                else -> "Catalog(*)"
+                                !isMixed -> "Catalog (${defaultCatNames.first()})"
+                                else -> "Catalog (*)"
+                            }
+
+                        val sourceCodes = groupItems.mapNotNull { it.sourceCode }.distinct()
+                        val isMixedSource = sourceCodes.size > 1
+                        val sourceHeader =
+                            when {
+                                sourceCodes.isEmpty() -> "Source Ref"
+                                !isMixedSource -> "Source Ref (${sourceCodes.first()})"
+                                else -> "Source Ref (*)"
+                            }
+
+                        val catalogHeaderTooltip =
+                            if (!isMixed && defaultCatNames.isNotEmpty()) {
+                                groupItems.firstOrNull { it.defaultCatalogName == defaultCatNames.first() }?.defaultCatalogFullName
+                            } else {
+                                null
+                            }
+
+                        val sourceHeaderTooltip =
+                            if (!isMixedSource && sourceCodes.isNotEmpty()) {
+                                groupItems.firstOrNull { it.sourceCode == sourceCodes.first() }?.sourceFullName
+                            } else {
+                                null
                             }
 
                         CatalogTableRow(
                             isHeader = true,
                             isMixedCatalog = isMixed,
                             catalogHeaderOverride = catalogHeader,
+                            catalogHeaderTooltip = catalogHeaderTooltip,
+                            isMixedSource = isMixedSource,
+                            sourceHeaderOverride = sourceHeader,
+                            sourceHeaderTooltip = sourceHeaderTooltip,
                             resolvedColumns = resolvedColumns,
                             tableShowImages = tableShowImages,
                         )
@@ -180,6 +207,7 @@ fun CatalogTableView(
                             CatalogTableRow(
                                 isHeader = false,
                                 isMixedCatalog = isMixed,
+                                isMixedSource = isMixedSource,
                                 item = item,
                                 resolvedColumns = resolvedColumns,
                                 variantCache = variantCache,

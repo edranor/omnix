@@ -10,5 +10,6 @@ package org.edranor.timbrix.feature.referencedata.domain
 data class DataSourceModel(
     val id: String,
     val name: String,
+    val code: String?,
     val baseUrl: String?,
 )

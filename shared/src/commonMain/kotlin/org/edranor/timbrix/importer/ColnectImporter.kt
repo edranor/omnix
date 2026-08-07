@@ -135,7 +135,7 @@ class ColnectImporter(
         // Wrapping everything in a transaction is CRITICAL for bulk performance
         referenceItemsRepository.transaction {
             categoriesRepository.ensureCategoryExists(categoryId, categoryName)
-            referenceItemsRepository.ensureDataSourceExists("src_colnect", "Colnect", "https://colnect.com")
+            referenceItemsRepository.ensureDataSourceExists("src_colnect", "Colnect", "https://colnect.com", "colnect")
 
             val catalogIdMap = mutableMapOf<String, String>()
             knownCatalogs.forEach { (code, name) ->

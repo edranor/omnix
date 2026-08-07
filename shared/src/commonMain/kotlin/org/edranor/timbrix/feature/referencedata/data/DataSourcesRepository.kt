@@ -33,6 +33,7 @@ class DataSourcesRepository(
                     DataSourceModel(
                         id = source.id,
                         name = source.name,
+                        code = source.code,
                         baseUrl = source.base_url,
                     )
                 }
@@ -44,9 +45,10 @@ class DataSourcesRepository(
     fun addDataSource(
         id: String,
         name: String,
+        code: String?,
         baseUrl: String?,
     ) {
-        queries.insertDataSource(id, name, baseUrl)
+        queries.insertDataSource(id, name, code, baseUrl)
     }
 
     /**
@@ -55,9 +57,10 @@ class DataSourcesRepository(
     fun updateDataSource(
         id: String,
         name: String,
+        code: String?,
         baseUrl: String?,
     ) {
-        queries.updateDataSource(name, baseUrl, id)
+        queries.updateDataSource(name, code, baseUrl, id)
     }
 
     /**

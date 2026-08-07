@@ -31,6 +31,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.theme.Dimens
+import org.edranor.timbrix.ui.components.CodeWithInfoPopup
 
 /**
  * A composable that displays a single catalog item in a card layout.
@@ -155,8 +156,9 @@ fun ReferenceItemCard(
                             Modifier
                                 .size(120.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .padding(end = Dimens.spacingMedium),
+                                .padding(end = Dimens.paddingMedium),
                         contentScale = ContentScale.Fit,
+                        alignment = Alignment.TopCenter,
                     )
                 }
 
@@ -184,20 +186,51 @@ fun ReferenceItemCard(
                             }
                             is CatalogColumn.SourceRef -> {
                                 if (item.sourceRef != null) {
-                                    Text(
-                                        text = "Source Ref: ${item.sourceRef}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                    )
+                                    val sourceInfo = item.sourceCode?.let { " ($it)" } ?: ""
+                                    val displayText = "Source Ref: ${item.sourceRef}$sourceInfo"
+
+                                    if (item.sourceFullName != null) {
+                                        CodeWithInfoPopup(
+                                            text = displayText,
+                                            infoText = item.sourceFullName,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.secondary,
+                                        )
+                                    } else {
+                                        Text(
+                                            text = displayText,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.secondary,
+                                        )
+                                    }
                                 }
                             }
                             is CatalogColumn.CatalogCode -> {
                                 if (item.catalogCode != null) {
-                                    Text(
-                                        text = "Publisher: ${item.catalogCode}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
+                                    val publisherInfo = item.defaultCatalogName?.let { " ($it)" } ?: ""
+                                    val displayText = "Catalog: ${item.catalogCode}$publisherInfo"
+
+                                    val tooltipInfo =
+                                        if (item.allCatalogs.isNotEmpty()) {
+                                            item.allCatalogs.joinToString("\n") { "${it.name} (${it.code}): ${it.value}" }
+                                        } else {
+                                            item.defaultCatalogFullName
+                                        }
+
+                                    if (tooltipInfo != null) {
+                                        CodeWithInfoPopup(
+                                            text = displayText,
+                                            infoText = tooltipInfo,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    } else {
+                                        Text(
+                                            text = displayText,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
                                 }
                             }
                             is CatalogColumn.Issued -> {

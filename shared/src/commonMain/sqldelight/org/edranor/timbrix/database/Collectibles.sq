@@ -20,6 +20,7 @@ CREATE TABLE category_schema (
 CREATE TABLE data_source (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
+    code TEXT,
     base_url TEXT
 );
 
@@ -209,14 +210,14 @@ SELECT COUNT(*) FROM reference_item WHERE category_id = ?;
 -- data_source
 
 insertDataSource:
-INSERT OR REPLACE INTO data_source (id, name, base_url)
-VALUES (?, ?, ?);
+INSERT OR REPLACE INTO data_source (id, name, code, base_url)
+VALUES (?, ?, ?, ?);
 
 getAllDataSources:
 SELECT * FROM data_source ORDER BY name ASC;
 
 updateDataSource:
-UPDATE data_source SET name = ?, base_url = ? WHERE id = ?;
+UPDATE data_source SET name = ?, code = ?, base_url = ? WHERE id = ?;
 
 deleteDataSource:
 DELETE FROM data_source WHERE id = ?;
@@ -339,10 +340,11 @@ FROM reference_item
 LIMIT :limit OFFSET :offset;
 
 getReferenceItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT CASE WHEN storage_type = 'DATABASE_BLOB' THEN 'db://image/' || id ELSE 'local://' || image_path END FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, created_at DESC LIMIT 1), '') AS primary_image_path
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cat.name AS default_catalog_full_name, (SELECT GROUP_CONCAT(p.code || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id) AS all_catalogs_string, ds.code AS source_code, ds.name AS source_full_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT CASE WHEN storage_type = 'DATABASE_BLOB' THEN 'db://image/' || id ELSE 'local://' || image_path END FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, created_at DESC LIMIT 1), '') AS primary_image_path
 FROM reference_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
+LEFT JOIN data_source ds ON ds.id = c.source_id
 LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
 LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
 LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
@@ -356,10 +358,11 @@ SELECT COUNT(*) FROM reference_item
 WHERE (:categoryId IS NULL OR category_id = :categoryId);
 
 searchReferenceItemsPaged:
-SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT CASE WHEN storage_type = 'DATABASE_BLOB' THEN 'db://image/' || id ELSE 'local://' || image_path END FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, created_at DESC LIMIT 1), '') AS primary_image_path
+SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cat.name AS default_catalog_full_name, (SELECT GROUP_CONCAT(p.code || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id) AS all_catalogs_string, ds.code AS source_code, ds.name AS source_full_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT CASE WHEN storage_type = 'DATABASE_BLOB' THEN 'db://image/' || id ELSE 'local://' || image_path END FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, created_at DESC LIMIT 1), '') AS primary_image_path
 FROM reference_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
+LEFT JOIN data_source ds ON ds.id = c.source_id
 LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
 LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
 LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)

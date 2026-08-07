@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DragIndicator
@@ -477,18 +478,28 @@ private fun ColumnSettingsRow(
             }
 
             IconButton(onClick = { onColumnAlignmentToggle(column) }) {
-                if (align == ColumnAlignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.FormatAlignCenter,
-                        contentDescription = "Center Aligned",
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.FormatAlignLeft,
-                        contentDescription = "Left Aligned",
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
+                when (align) {
+                    ColumnAlignment.Center -> {
+                        Icon(
+                            imageVector = Icons.Default.FormatAlignCenter,
+                            contentDescription = "Center Aligned",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    ColumnAlignment.Right -> {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.FormatAlignRight,
+                            contentDescription = "Right Aligned",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    else -> {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.FormatAlignLeft,
+                            contentDescription = "Left Aligned",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         }

@@ -6,6 +6,7 @@ package org.edranor.timbrix.feature.catalog.presentation
 enum class ColumnAlignment {
     Left,
     Center,
+    Right,
 }
 
 /**

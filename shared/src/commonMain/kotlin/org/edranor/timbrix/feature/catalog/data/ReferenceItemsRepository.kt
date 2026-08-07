@@ -225,8 +225,9 @@ class ReferenceItemsRepository(
         id: String,
         name: String,
         baseUrl: String? = null,
+        code: String? = null,
     ) {
-        queries.insertDataSource(id, name, baseUrl)
+        queries.insertDataSource(id, name, code, baseUrl)
     }
 
     /**

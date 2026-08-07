@@ -64,15 +64,16 @@ class DataSourcesViewModel(
     fun saveDataSource(
         id: String,
         name: String,
+        code: String?,
         baseUrl: String?,
     ) {
         viewModelScope.launch {
             try {
                 if (_isAddingDataSource.value) {
-                    repository.addDataSource(id, name, baseUrl)
+                    repository.addDataSource(id, name, code, baseUrl)
                     _isAddingDataSource.value = false
                 } else if (_editingDataSource.value != null) {
-                    repository.updateDataSource(id, name, baseUrl)
+                    repository.updateDataSource(id, name, code, baseUrl)
                     _editingDataSource.value = null
                 }
             } catch (e: Exception) {

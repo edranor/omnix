@@ -5,6 +5,13 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.edranor.timbrix.database.Reference_item
 
+@Serializable
+data class CatalogReference(
+    val code: String,
+    val name: String,
+    val value: String,
+)
+
 /**
  * Domain model representing a Catalog Item.
  * We use `JsonObject` for the sparse details so we don't have to define a rigid schema.
@@ -55,6 +62,10 @@ data class ReferenceItemModel(
     val overprintRootSourceRef: String?,
     val catalogCode: String?,
     val defaultCatalogName: String?,
+    val defaultCatalogFullName: String? = null,
+    val sourceCode: String? = null,
+    val sourceFullName: String? = null,
+    val allCatalogs: List<CatalogReference> = emptyList(),
     val primaryImage: String? = null,
     val images: List<String> = emptyList(),
     val details: JsonObject,
@@ -131,9 +142,12 @@ fun org.edranor.timbrix.database.Reference_item.toDomainModel(): ReferenceItemMo
         majorVariantRootSourceRef = major_variant_root_source_ref,
         minorVariantRootSourceRef = minor_variant_root_source_ref,
         overprintRootSourceRef = overprint_root_source_ref,
-        // Not available in basic fetch
         catalogCode = null,
         defaultCatalogName = null,
+        defaultCatalogFullName = null,
+        sourceCode = null,
+        sourceFullName = null,
+        allCatalogs = emptyList(),
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
 }
@@ -161,6 +175,18 @@ fun org.edranor.timbrix.database.GetReferenceItemsPaged.toDomainModel(): Referen
         overprintRootSourceRef = overprint_root_source_ref,
         catalogCode = catalog_code,
         defaultCatalogName = default_catalog_name,
+        defaultCatalogFullName = default_catalog_full_name,
+        sourceCode = source_code,
+        sourceFullName = source_full_name,
+        allCatalogs =
+            all_catalogs_string?.split("|||")?.mapNotNull {
+                val parts = it.split("::")
+                if (parts.size == 3) {
+                    CatalogReference(code = parts[0], name = parts[1], value = parts[2])
+                } else {
+                    null
+                }
+            } ?: emptyList(),
         primaryImage = primary_image_path,
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
@@ -189,6 +215,18 @@ fun org.edranor.timbrix.database.SearchReferenceItemsPaged.toDomainModel(): Refe
         overprintRootSourceRef = overprint_root_source_ref,
         catalogCode = catalog_code,
         defaultCatalogName = default_catalog_name,
+        defaultCatalogFullName = default_catalog_full_name,
+        sourceCode = source_code,
+        sourceFullName = source_full_name,
+        allCatalogs =
+            all_catalogs_string?.split("|||")?.mapNotNull {
+                val parts = it.split("::")
+                if (parts.size == 3) {
+                    CatalogReference(code = parts[0], name = parts[1], value = parts[2])
+                } else {
+                    null
+                }
+            } ?: emptyList(),
         primaryImage = primary_image_path,
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
