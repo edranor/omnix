@@ -70,6 +70,7 @@ fun ReferenceItemCard(
     onImageDropped: ((ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDelete: (() -> Unit)? = null,
+    onView: (() -> Unit)? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
     val dragModifier =
@@ -143,6 +144,7 @@ fun ReferenceItemCard(
                         item = item,
                         onImageDropped = onImageDropped,
                         onDelete = onDelete,
+                        onView = onView,
                     )
                 }
                 Spacer(modifier = Modifier.height(Dimens.spacingSmall))

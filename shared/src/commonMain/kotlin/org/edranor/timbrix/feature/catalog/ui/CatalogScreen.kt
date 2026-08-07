@@ -53,6 +53,7 @@ import timbrix_kmp.shared.generated.resources.*
 @Composable
 fun CatalogScreen(
     onOpenDrawer: () -> Unit,
+    onViewItem: (String) -> Unit,
     viewModel: CatalogViewModel = koinViewModel(),
     layoutViewModel: CatalogLayoutViewModel = koinViewModel(),
 ) {
@@ -241,6 +242,7 @@ fun CatalogScreen(
                             onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
+                            onViewReferenceItem = { id -> onViewItem(id) },
                         )
                     } else {
                         CatalogCardView(
@@ -254,14 +256,15 @@ fun CatalogScreen(
                             onLoadMajorVariants = viewModel::loadMajorVariants,
                             onLoadMinorVariants = viewModel::loadMinorVariants,
                             onLoadOverprintVariants = viewModel::loadOverprintVariants,
-                            cardColumnSpacing = cardColumnSpacing,
-                            cardMaxHeight = cardMaxHeight,
+                            cardShowImages = cardShowImages,
                             cardTitleFieldCount = cardTitleFieldCount,
                             cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
-                            cardShowImages = cardShowImages,
+                            cardColumnSpacing = cardColumnSpacing,
+                            cardMaxHeight = cardMaxHeight,
                             onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
+                            onViewReferenceItem = { id -> onViewItem(id) },
                             listState = listState,
                         )
                     }

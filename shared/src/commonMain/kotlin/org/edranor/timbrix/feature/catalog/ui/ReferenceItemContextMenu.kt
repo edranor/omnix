@@ -5,9 +5,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -30,7 +30,7 @@ import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 fun ReferenceItemContextMenu(
     item: ReferenceItemModel,
     onImageDropped: ((ByteArray) -> Unit)? = null,
-    onEdit: (() -> Unit)? = null,
+    onView: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -54,18 +54,18 @@ fun ReferenceItemContextMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
-            if (onEdit != null) {
+            if (onView != null) {
                 DropdownMenuItem(
-                    text = { Text("Edit") },
+                    text = { Text("View Details") },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.Edit,
+                            imageVector = Icons.Default.Visibility,
                             contentDescription = null,
                         )
                     },
                     onClick = {
                         expanded = false
-                        onEdit()
+                        onView()
                     },
                 )
             }

@@ -36,10 +36,14 @@ import org.koin.dsl.module
 /**
  * Represents the main navigation destinations within the application.
  */
-enum class AppDestination {
-    CATALOG,
-    REFERENCE_DATA,
-    SETTINGS,
+sealed class AppDestination {
+    data object Catalog : AppDestination()
+
+    data object ReferenceData : AppDestination()
+
+    data object Settings : AppDestination()
+
+    data class ItemDetails(val itemId: String) : AppDestination()
 }
 
 /**
@@ -83,7 +87,7 @@ fun App(
         val koinContent: @Composable () -> Unit = {
             val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
             val scope = rememberCoroutineScope()
-            var currentDestination by remember { mutableStateOf(AppDestination.CATALOG) }
+            var currentDestination by remember { mutableStateOf<AppDestination>(AppDestination.Catalog) }
 
             ModalNavigationDrawer(
                 drawerState = drawerState,
@@ -93,18 +97,18 @@ fun App(
                         HorizontalDivider()
                         NavigationDrawerItem(
                             label = { Text("Catalog") },
-                            selected = currentDestination == AppDestination.CATALOG,
+                            selected = currentDestination == AppDestination.Catalog,
                             onClick = {
-                                currentDestination = AppDestination.CATALOG
+                                currentDestination = AppDestination.Catalog
                                 scope.launch { drawerState.close() }
                             },
                             modifier = Modifier.padding(Dimens.paddingSmall),
                         )
                         NavigationDrawerItem(
                             label = { Text("Reference Data") },
-                            selected = currentDestination == AppDestination.REFERENCE_DATA,
+                            selected = currentDestination == AppDestination.ReferenceData,
                             onClick = {
-                                currentDestination = AppDestination.REFERENCE_DATA
+                                currentDestination = AppDestination.ReferenceData
                                 scope.launch { drawerState.close() }
                             },
                             modifier = Modifier.padding(Dimens.paddingSmall),
@@ -112,9 +116,9 @@ fun App(
                         HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                         NavigationDrawerItem(
                             label = { Text("Settings") },
-                            selected = currentDestination == AppDestination.SETTINGS,
+                            selected = currentDestination == AppDestination.Settings,
                             onClick = {
-                                currentDestination = AppDestination.SETTINGS
+                                currentDestination = AppDestination.Settings
                                 scope.launch { drawerState.close() }
                             },
                             modifier = Modifier.padding(Dimens.paddingSmall),
@@ -131,10 +135,19 @@ fun App(
                     }
                 },
             ) {
-                when (currentDestination) {
-                    AppDestination.CATALOG -> CatalogScreen(onOpenDrawer = { scope.launch { drawerState.open() } })
-                    AppDestination.REFERENCE_DATA -> ReferenceDataScreen(onBack = { currentDestination = AppDestination.CATALOG })
-                    AppDestination.SETTINGS -> SettingsScreen(onBack = { currentDestination = AppDestination.CATALOG })
+                when (val dest = currentDestination) {
+                    is AppDestination.Catalog ->
+                        CatalogScreen(
+                            onOpenDrawer = { scope.launch { drawerState.open() } },
+                            onViewItem = { itemId -> currentDestination = AppDestination.ItemDetails(itemId) },
+                        )
+                    is AppDestination.ReferenceData -> ReferenceDataScreen(onBack = { currentDestination = AppDestination.Catalog })
+                    is AppDestination.Settings -> SettingsScreen(onBack = { currentDestination = AppDestination.Catalog })
+                    is AppDestination.ItemDetails ->
+                        org.edranor.timbrix.feature.catalog.ui.ReferenceItemDetailsScreen(
+                            itemId = dest.itemId,
+                            onBack = { currentDestination = AppDestination.Catalog },
+                        )
                 }
             }
         }

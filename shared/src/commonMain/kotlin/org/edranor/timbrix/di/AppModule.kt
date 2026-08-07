@@ -42,6 +42,7 @@ val appModule =
         factory { DataSourcesViewModel(get()) }
         factory { DenominationsViewModel(get(), get(), get()) }
         factory { SettingsViewModel(get(), get()) }
+        factory { org.edranor.timbrix.feature.catalog.presentation.ItemDetailsViewModel(get()) }
     }
 
 /**
