@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -136,9 +139,9 @@ private fun DetailsTab(
             }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.Top,
         ) {
             val generalInfo =
                 listOf(
@@ -152,19 +155,18 @@ private fun DetailsTab(
                 )
 
             // Top Half: General Info (2 cols) + Image (1 col)
-            Box(modifier = Modifier.weight(2f)) {
-                DetailSection(title = "General Information", items = generalInfo, columns = 2)
+            Box(modifier = Modifier.weight(2f).fillMaxHeight()) {
+                DetailSection(title = "General Information", items = generalInfo, columns = 2, modifier = Modifier.fillMaxHeight())
             }
 
             // Image (Right aligned)
             Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.BottomEnd,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             ) {
                 CatalogItemImage(
                     item = item,
                     onLoadImageBlob = onLoadImageBlob,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
@@ -213,12 +215,13 @@ private fun DetailSection(
     title: String,
     items: List<Pair<String, String?>>,
     columns: Int = 2,
+    modifier: Modifier = Modifier,
 ) {
     val validItems = items.filter { !it.second.isNullOrBlank() }
     if (validItems.isEmpty()) return
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         shape = MaterialTheme.shapes.medium,
