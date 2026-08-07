@@ -18,7 +18,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -170,10 +169,6 @@ private fun DetailsTab(
         }
 
         if (itemSpecifics.isNotEmpty()) {
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = Dimens.paddingMedium),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            )
             DetailSection(title = "Item Specifics", items = itemSpecifics, columns = 3)
         }
     }
@@ -221,15 +216,22 @@ private fun DetailSection(
     val validItems = items.filter { !it.second.isNullOrBlank() }
     if (validItems.isEmpty()) return
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = title.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = Dimens.paddingMedium),
-            letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
-        )
-        DetailGrid(validItems, columns)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge)) {
+            Text(
+                text = title.uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = Dimens.paddingMedium),
+                letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
+            )
+            DetailGrid(validItems, columns)
+        }
     }
 }
 
@@ -287,30 +289,39 @@ private fun TagsTab(item: ReferenceItemModel) {
         return
     }
 
-    Column(
+    Card(
         modifier =
             Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
                 .padding(Dimens.paddingLarge),
-        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = MaterialTheme.shapes.medium,
     ) {
-        Text(
-            text = "THEMES",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
-        )
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-            verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(Dimens.paddingLarge),
+            verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
         ) {
-            tags.forEach { tag ->
-                SuggestionChip(
-                    onClick = { },
-                    label = { Text(tag) },
-                )
+            Text(
+                text = "THEMES",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+            ) {
+                tags.forEach { tag ->
+                    SuggestionChip(
+                        onClick = { },
+                        label = { Text(tag) },
+                    )
+                }
             }
         }
     }
