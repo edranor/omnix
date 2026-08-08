@@ -27,6 +27,15 @@ class ItemDetailsViewModel(
     private val _overprintVariants = MutableStateFlow<List<ReferenceItemModel>>(emptyList())
     val overprintVariants: StateFlow<List<ReferenceItemModel>> = _overprintVariants.asStateFlow()
 
+    private val _allTags = MutableStateFlow<List<String>>(emptyList())
+    val allTags: StateFlow<List<String>> = _allTags.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            referenceItemsRepository.getAllTags().collect { _allTags.value = it }
+        }
+    }
+
     fun loadItem(id: String) {
         viewModelScope.launch {
             referenceItemsRepository.getReferenceItemById(id).collect { item ->

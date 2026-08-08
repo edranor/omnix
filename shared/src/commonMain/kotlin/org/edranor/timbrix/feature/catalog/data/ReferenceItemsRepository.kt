@@ -123,6 +123,32 @@ class ReferenceItemsRepository(
     }
 
     /**
+     * Retrieves all unique tags/themes across all catalog items.
+     */
+    fun getAllTags(): Flow<List<String>> {
+        return queries.getAllReferenceItemDetails(categoryId = null)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list ->
+                val allThemes = mutableSetOf<String>()
+                list.forEach { detailsJsonStr ->
+                    try {
+                        val detailsJson = Json.parseToJsonElement(detailsJsonStr).jsonObject
+                        val themesStr = detailsJson["Themes"]?.let { it as? kotlinx.serialization.json.JsonPrimitive }?.content ?: ""
+                        if (themesStr.isNotBlank()) {
+                            themesStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach {
+                                allThemes.add(it)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        // ignore parse errors
+                    }
+                }
+                allThemes.sorted()
+            }
+    }
+
+    /**
      * Retrieves minor variants of a catalog item based on its root source reference.
      *
      * @param rootSourceRef The source reference of the root item.

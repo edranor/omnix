@@ -65,6 +65,7 @@ fun CatalogItemImage(
     alignment: Alignment = Alignment.Center,
     backgroundColor: Color? = null,
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
+    enableHoverZoom: Boolean = true,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
@@ -74,7 +75,7 @@ fun CatalogItemImage(
 
     val isHovered by interactionSource.collectIsHoveredAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isHovered) 1.5f else 1.0f,
+        targetValue = if (isHovered && enableHoverZoom) 1.5f else 1.0f,
         animationSpec = tween(durationMillis = 300),
     )
 
