@@ -45,6 +45,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
@@ -97,6 +99,62 @@ fun CatalogScreen(
                 viewModel.saveDataset(name, searchQuery)
                 showSaveDatasetDialog = false
             },
+        )
+    }
+
+    var datasetToDelete by remember { mutableStateOf<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel?>(null) }
+    if (datasetToDelete != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { datasetToDelete = null },
+            title = { Text("Delete Dataset") },
+            text = { Text("Are you sure you want to delete '${datasetToDelete?.name}'?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datasetToDelete?.let { viewModel.deleteDataset(it.id) }
+                        datasetToDelete = null
+                    },
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { datasetToDelete = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    var showManageDatasetsDialog by remember { mutableStateOf(false) }
+    if (showManageDatasetsDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showManageDatasetsDialog = false },
+            title = { Text("Manage Datasets") },
+            text = {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
+                ) {
+                    if (savedDatasets.isEmpty()) {
+                        Text("No saved datasets.")
+                    } else {
+                        savedDatasets.forEach { dataset ->
+                            androidx.compose.foundation.layout.Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(dataset.name)
+                                IconButton(onClick = { datasetToDelete = dataset }) {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Delete Dataset"
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showManageDatasetsDialog = false }) { Text("Close") }
+            }
         )
     }
 
@@ -157,12 +215,14 @@ fun CatalogScreen(
             TopAppBar(
                 title = {
                     val activeCat = categories.find { it.id == activeCategoryId }
+                    val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
                     val titleText = activeCat?.name ?: "Catalog"
+                    val displayTitle = if (currentDataset != null) "$titleText - ${currentDataset.name}" else titleText
 
                     Box {
                         TextButton(onClick = { showCategoryDropdown = true }) {
                             Text(
-                                titleText,
+                                displayTitle,
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
@@ -175,12 +235,36 @@ fun CatalogScreen(
                         ) {
                             categories.forEach { cat ->
                                 DropdownMenuItem(
-                                    text = { Text(cat.name) },
+                                    text = { 
+                                        Text(
+                                            text = cat.name,
+                                            fontWeight = if (cat.id == activeCategoryId) androidx.compose.ui.text.font.FontWeight.Bold else null
+                                        ) 
+                                    },
                                     onClick = {
                                         viewModel.setActiveCategory(cat.id)
                                         showCategoryDropdown = false
                                     },
                                 )
+                                if (cat.id == activeCategoryId && savedDatasets.isNotEmpty()) {
+                                    savedDatasets.forEach { dataset ->
+                                        DropdownMenuItem(
+                                            text = { Text("  ↳ ${dataset.name}", style = MaterialTheme.typography.bodyMedium) },
+                                            onClick = {
+                                                viewModel.setSearchQuery(dataset.queryString)
+                                                showCategoryDropdown = false
+                                            }
+                                        )
+                                    }
+                                    androidx.compose.material3.HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = { Text("  Manage Datasets...", style = MaterialTheme.typography.bodyMedium) },
+                                        onClick = {
+                                            showManageDatasetsDialog = true
+                                            showCategoryDropdown = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -312,60 +396,17 @@ fun CatalogScreen(
                                     }
                                 }
 
-                                var showDatasetsMenu by remember { mutableStateOf(false) }
-                                TooltipBox(
-                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-                                    tooltip = { PlainTooltip { Text("Saved Datasets") } },
-                                    state = rememberTooltipState(),
-                                ) {
-                                    Box {
-                                        IconButton(onClick = { showDatasetsMenu = true }) {
+                                if (searchQuery.isNotEmpty()) {
+                                    TooltipBox(
+                                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                        tooltip = { PlainTooltip { Text("Save Query as Dataset") } },
+                                        state = rememberTooltipState(),
+                                    ) {
+                                        IconButton(onClick = { showSaveDatasetDialog = true }) {
                                             androidx.compose.material3.Icon(
                                                 imageVector = Icons.Default.Bookmarks,
-                                                contentDescription = "Saved Datasets",
+                                                contentDescription = "Save Dataset",
                                             )
-                                        }
-                                        DropdownMenu(
-                                            expanded = showDatasetsMenu,
-                                            onDismissRequest = { showDatasetsMenu = false },
-                                        ) {
-                                            if (searchQuery.isNotEmpty()) {
-                                                DropdownMenuItem(
-                                                    text = { Text("Save Current Query...") },
-                                                    onClick = {
-                                                        showDatasetsMenu = false
-                                                        showSaveDatasetDialog = true
-                                                    },
-                                                )
-                                                HorizontalDivider()
-                                            }
-                                            if (savedDatasets.isEmpty()) {
-                                                DropdownMenuItem(
-                                                    text = { Text("No saved datasets") },
-                                                    onClick = {},
-                                                    enabled = false,
-                                                )
-                                            } else {
-                                                savedDatasets.forEach { dataset ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(dataset.name) },
-                                                        onClick = {
-                                                            viewModel.setSearchQuery(dataset.queryString)
-                                                            showDatasetsMenu = false
-                                                        },
-                                                        trailingIcon = {
-                                                            IconButton(onClick = {
-                                                                viewModel.deleteDataset(dataset.id)
-                                                            }) {
-                                                                androidx.compose.material3.Icon(
-                                                                    Icons.Default.Delete,
-                                                                    contentDescription = "Delete",
-                                                                )
-                                                            }
-                                                        },
-                                                    )
-                                                }
-                                            }
                                         }
                                     }
                                 }
