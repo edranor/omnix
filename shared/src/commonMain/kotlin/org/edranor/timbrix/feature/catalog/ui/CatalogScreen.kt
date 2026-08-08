@@ -81,6 +81,9 @@ fun CatalogScreen(
     val totalCount = viewModel.totalItems.collectAsState(initial = 0L).value
     val savedDatasets by viewModel.savedDatasets.collectAsState()
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
     var showAdvancedSearch by remember { mutableStateOf(false) }
     var showSaveDatasetDialog by remember { mutableStateOf(false) }
 
@@ -98,10 +101,13 @@ fun CatalogScreen(
             onDismiss = { showSaveDatasetDialog = false },
             onSaveNew = { name ->
                 viewModel.saveDataset(name, searchQuery)
+                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' saved successfully") }
                 showSaveDatasetDialog = false
             },
             onUpdateExisting = { datasetId ->
                 viewModel.updateDataset(datasetId, searchQuery)
+                val name = savedDatasets.find { it.id == datasetId }?.name ?: "Dataset"
+                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' updated successfully") }
                 showSaveDatasetDialog = false
             }
         )
@@ -116,7 +122,10 @@ fun CatalogScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        datasetToDelete?.let { viewModel.deleteDataset(it.id) }
+                        datasetToDelete?.let { 
+                            viewModel.deleteDataset(it.id)
+                            coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '${it.name}' deleted") }
+                        }
                         datasetToDelete = null
                     },
                 ) { Text("Delete") }
@@ -195,9 +204,6 @@ fun CatalogScreen(
     var panelOnLeft by remember { mutableStateOf(false) }
     var showCategoryDropdown by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(searchQuery.isNotEmpty()) }
-
-    val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
 
     val pageSize = viewModel.pageSize
     val totalPages = if (totalCount == 0L) 1 else ((totalCount + pageSize - 1) / pageSize).toInt()
@@ -421,7 +427,11 @@ fun CatalogScreen(
                 }
 
                 if (items.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                    ) {
                         val message =
                             if (searchQuery.isBlank()) {
                                 "No items in the database yet.\nUse the Importer to add some!"
@@ -431,7 +441,14 @@ fun CatalogScreen(
                         Text(
                             text = message,
                             style = MaterialTheme.typography.titleMedium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(bottom = 16.dp)
                         )
+                        if (searchQuery.isNotBlank()) {
+                            androidx.compose.material3.Button(onClick = { viewModel.setSearchQuery("") }) {
+                                Text("Clear Search Filters")
+                            }
+                        }
                     }
                 } else {
                     val listState = rememberLazyListState()
