@@ -536,25 +536,11 @@ private fun ReferencesTab(item: ReferenceItemModel) {
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
-                    horizontalArrangement = Arrangement.spacedBy(32.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
-                        Text(
-                            text = catRef.name,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = catRef.code,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                     Text(
-                        text = catRef.value,
+                        text = "${catRef.name} (${catRef.code}): ${catRef.value}",
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
