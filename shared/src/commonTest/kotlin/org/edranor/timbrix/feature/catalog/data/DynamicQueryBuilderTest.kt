@@ -6,7 +6,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class DynamicQueryBuilderTest {
-
     @Test
     fun testBuildWhereClauseEmpty() {
         val builder = DynamicQueryBuilder()
@@ -70,9 +69,11 @@ class DynamicQueryBuilderTest {
         val left = QueryExpr.Condition("year", ">=", 1937.0)
         val right = QueryExpr.Condition("color", "=", "Red")
         val ast = QueryExpr.And(left, right)
-        
+
         val sql = builder.buildWhereClause(ast, null)
-        assertTrue(sql.contains("(c.issue_year >= ? AND COALESCE(json_extract(c.details, '$.Color'), json_extract(c.details, '$.Colors')) = ?)"))
+        assertTrue(
+            sql.contains("(c.issue_year >= ? AND COALESCE(json_extract(c.details, '$.Color'), json_extract(c.details, '$.Colors')) = ?)"),
+        )
         assertEquals(1937.0, builder.binds[0])
         assertEquals("Red", builder.binds[1])
     }

@@ -11,7 +11,7 @@ import org.edranor.timbrix.feature.catalog.domain.QueryExpr
 class DynamicQueryBuilder {
     /** The raw SQL string builder containing the `WHERE` clause and placeholders. */
     val sql = StringBuilder()
-    
+
     /** The ordered list of parameters matching the `?` placeholders in the SQL string. */
     val binds = mutableListOf<Any>()
 
@@ -22,7 +22,10 @@ class DynamicQueryBuilder {
      * @param categoryId An optional category constraint. If provided, restricts items to this category.
      * @return The resulting SQL WHERE clause string containing `?` placeholders.
      */
-    fun buildWhereClause(ast: QueryExpr, categoryId: String?): String {
+    fun buildWhereClause(
+        ast: QueryExpr,
+        categoryId: String?,
+    ): String {
         sql.clear()
         binds.clear()
 
@@ -31,11 +34,11 @@ class DynamicQueryBuilder {
             sql.append(" AND c.category_id = ?")
             binds.add(categoryId)
         }
-        
+
         sql.append(" AND (")
         visit(ast)
         sql.append(")")
-        
+
         return sql.toString()
     }
 
@@ -108,7 +111,7 @@ class DynamicQueryBuilder {
         if (lowerField == "format") return "json_extract(c.details, '$.Format')"
         if (lowerField == "series") return "json_extract(c.details, '$.Series')"
         if (lowerField == "emission" || lowerField == "emissions") return "json_extract(c.details, '$.Emission')"
-        
+
         // Common Colnect Detail fields (JSON paths are case-sensitive)
         if (lowerField == "color" || lowerField == "colors") return "COALESCE(json_extract(c.details, '$.Color'), json_extract(c.details, '$.Colors'))"
         if (lowerField == "composition") return "json_extract(c.details, '$.Composition')"

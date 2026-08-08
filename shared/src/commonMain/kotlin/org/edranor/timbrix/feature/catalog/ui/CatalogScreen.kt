@@ -1,31 +1,40 @@
 package org.edranor.timbrix.feature.catalog.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTooltipState
-import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,15 +45,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.ViewList
-import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Delete
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
@@ -86,7 +86,7 @@ fun CatalogScreen(
         AdvancedSearchDialog(
             onDismissRequest = { showAdvancedSearch = false },
             onApplyQuery = { queryStr -> viewModel.setSearchQuery(queryStr) },
-            fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) }
+            fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) },
         )
     }
 
@@ -96,7 +96,7 @@ fun CatalogScreen(
             onSave = { name ->
                 viewModel.saveDataset(name, searchQuery)
                 showSaveDatasetDialog = false
-            }
+            },
         )
     }
 
@@ -191,22 +191,22 @@ fun CatalogScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { 
-                        showSearchBar = !showSearchBar 
+                    IconButton(onClick = {
+                        showSearchBar = !showSearchBar
                         if (showSearchBar) showSettingsPanel = false
                     }) {
                         androidx.compose.material3.Icon(
                             imageVector = Icons.Default.Search,
-                            contentDescription = "Toggle Search Bar"
+                            contentDescription = "Toggle Search Bar",
                         )
                     }
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
                         tooltip = { PlainTooltip { Text("Design Layout") } },
-                        state = rememberTooltipState()
+                        state = rememberTooltipState(),
                     ) {
                         IconButton(
-                            onClick = { 
+                            onClick = {
                                 showSettingsPanel = !showSettingsPanel
                                 if (showSettingsPanel) showSearchBar = false
                             },
@@ -215,14 +215,21 @@ fun CatalogScreen(
                             androidx.compose.material3.Icon(
                                 imageVector = Icons.Default.Palette,
                                 contentDescription = "Design Layout",
-                                tint = if (activeCategoryId != null) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                tint =
+                                    if (activeCategoryId != null) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(
+                                            alpha = 0.38f,
+                                        )
+                                    },
                             )
                         }
                     }
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
                         tooltip = { PlainTooltip { Text(if (isTableView) "Switch to Cards" else "Switch to Table") } },
-                        state = rememberTooltipState()
+                        state = rememberTooltipState(),
                     ) {
                         IconButton(
                             onClick = {
@@ -234,19 +241,28 @@ fun CatalogScreen(
                             androidx.compose.material3.Icon(
                                 imageVector = if (isTableView) Icons.Default.GridView else Icons.Default.ViewList,
                                 contentDescription = if (isTableView) "Switch to Cards" else "Switch to Table",
-                                tint = if (activeCategoryId != null) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                tint =
+                                    if (activeCategoryId != null) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(
+                                            alpha = 0.38f,
+                                        )
+                                    },
                             )
                         }
                     }
                 },
-                modifier = Modifier.background(
-                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    )
-                ),
+                modifier =
+                    Modifier.background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            colors =
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                ),
+                        ),
+                    ),
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -273,12 +289,12 @@ fun CatalogScreen(
                                     TooltipBox(
                                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
                                         tooltip = { PlainTooltip { Text("Clear search") } },
-                                        state = rememberTooltipState()
+                                        state = rememberTooltipState(),
                                     ) {
                                         IconButton(onClick = { viewModel.setSearchQuery("") }) {
                                             androidx.compose.material3.Icon(
                                                 imageVector = Icons.Default.Clear,
-                                                contentDescription = "Clear search"
+                                                contentDescription = "Clear search",
                                             )
                                         }
                                     }
@@ -286,32 +302,32 @@ fun CatalogScreen(
                                 TooltipBox(
                                     positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
                                     tooltip = { PlainTooltip { Text("Search Builder") } },
-                                    state = rememberTooltipState()
+                                    state = rememberTooltipState(),
                                 ) {
                                     IconButton(onClick = { showAdvancedSearch = true }) {
                                         androidx.compose.material3.Icon(
                                             imageVector = Icons.Default.Tune,
-                                            contentDescription = "Search Builder"
+                                            contentDescription = "Search Builder",
                                         )
                                     }
                                 }
-                                
+
                                 var showDatasetsMenu by remember { mutableStateOf(false) }
                                 TooltipBox(
                                     positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
                                     tooltip = { PlainTooltip { Text("Saved Datasets") } },
-                                    state = rememberTooltipState()
+                                    state = rememberTooltipState(),
                                 ) {
                                     Box {
                                         IconButton(onClick = { showDatasetsMenu = true }) {
                                             androidx.compose.material3.Icon(
                                                 imageVector = Icons.Default.Bookmarks,
-                                                contentDescription = "Saved Datasets"
+                                                contentDescription = "Saved Datasets",
                                             )
                                         }
                                         DropdownMenu(
                                             expanded = showDatasetsMenu,
-                                            onDismissRequest = { showDatasetsMenu = false }
+                                            onDismissRequest = { showDatasetsMenu = false },
                                         ) {
                                             if (searchQuery.isNotEmpty()) {
                                                 DropdownMenuItem(
@@ -319,7 +335,7 @@ fun CatalogScreen(
                                                     onClick = {
                                                         showDatasetsMenu = false
                                                         showSaveDatasetDialog = true
-                                                    }
+                                                    },
                                                 )
                                                 HorizontalDivider()
                                             }
@@ -327,7 +343,7 @@ fun CatalogScreen(
                                                 DropdownMenuItem(
                                                     text = { Text("No saved datasets") },
                                                     onClick = {},
-                                                    enabled = false
+                                                    enabled = false,
                                                 )
                                             } else {
                                                 savedDatasets.forEach { dataset ->
@@ -341,9 +357,12 @@ fun CatalogScreen(
                                                             IconButton(onClick = {
                                                                 viewModel.deleteDataset(dataset.id)
                                                             }) {
-                                                                androidx.compose.material3.Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                                                androidx.compose.material3.Icon(
+                                                                    Icons.Default.Delete,
+                                                                    contentDescription = "Delete",
+                                                                )
                                                             }
-                                                        }
+                                                        },
                                                     )
                                                 }
                                             }
@@ -495,7 +514,7 @@ fun CatalogScreen(
 @Composable
 fun SaveDatasetDialog(
     onDismiss: () -> Unit,
-    onSave: (String) -> Unit
+    onSave: (String) -> Unit,
 ) {
     var name by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     androidx.compose.material3.AlertDialog(
@@ -506,18 +525,18 @@ fun SaveDatasetDialog(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text("Dataset Name") },
-                singleLine = true
+                singleLine = true,
             )
         },
         confirmButton = {
             TextButton(
                 onClick = {
                     if (name.isNotBlank()) onSave(name)
-                }
+                },
             ) { Text("Save") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
+        },
     )
 }

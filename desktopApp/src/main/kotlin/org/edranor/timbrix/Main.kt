@@ -77,14 +77,16 @@ private fun handleImport(
     }
 }
 
-private fun createPlatformModule(driver: app.cash.sqldelight.db.SqlDriver, database: org.edranor.timbrix.database.TimbrixDatabase) =
-    org.koin.dsl.module {
-        single<app.cash.sqldelight.db.SqlDriver> { driver }
-        single { database }
-        single<com.russhwolf.settings.Settings> {
-            com.russhwolf.settings.PreferencesSettings(Preferences.userRoot().node("timbrix_settings"))
-        }
+private fun createPlatformModule(
+    driver: app.cash.sqldelight.db.SqlDriver,
+    database: org.edranor.timbrix.database.TimbrixDatabase,
+) = org.koin.dsl.module {
+    single<app.cash.sqldelight.db.SqlDriver> { driver }
+    single { database }
+    single<com.russhwolf.settings.Settings> {
+        com.russhwolf.settings.PreferencesSettings(Preferences.userRoot().node("timbrix_settings"))
     }
+}
 
 private fun saveWindowState(
     prefs: Preferences,

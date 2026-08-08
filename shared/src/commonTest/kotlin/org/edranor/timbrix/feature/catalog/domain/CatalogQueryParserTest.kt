@@ -7,7 +7,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class CatalogQueryParserTest {
-
     @Test
     fun testParseEmptyString() {
         val parser = CatalogQueryParser("   ")
@@ -113,7 +112,7 @@ class CatalogQueryParserTest {
         val right = ast.right as QueryExpr.And
         assertEquals("year", left.field)
         assertEquals(1937.0, left.value)
-        
+
         val rightLeft = right.left as QueryExpr.Condition
         assertEquals("year", rightLeft.field)
         assertEquals(1940.0, rightLeft.value)
@@ -127,11 +126,11 @@ class CatalogQueryParserTest {
         assertIs<QueryExpr.And>(ast)
         val left = ast.left as QueryExpr.Or
         val right = ast.right as QueryExpr.Condition
-        
+
         val leftLeft = left.left as QueryExpr.Condition
         assertEquals("year", leftLeft.field)
         assertEquals(1937.0, leftLeft.value)
-        
+
         assertEquals("color", right.field)
         assertEquals("Red", right.value)
     }

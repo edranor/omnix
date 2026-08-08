@@ -5,13 +5,14 @@ data class SavedDatasetModel(
     val categoryId: String,
     val name: String,
     val queryString: String,
-    val createdAt: String?
+    val createdAt: String?,
 )
 
-fun org.edranor.timbrix.database.Saved_dataset.toDomainModel() = SavedDatasetModel(
-    id = this.id,
-    categoryId = this.category_id,
-    name = this.name,
-    queryString = this.query_string,
-    createdAt = this.created_at
-)
+fun org.edranor.timbrix.database.Saved_dataset.toDomainModel() =
+    SavedDatasetModel(
+        id = this.id,
+        categoryId = this.category_id,
+        name = this.name,
+        queryString = this.query_string,
+        createdAt = this.created_at,
+    )

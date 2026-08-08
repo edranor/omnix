@@ -137,25 +137,33 @@ class CatalogViewModel(
         _currentPage.value = page
     }
 
-    suspend fun getFieldSuggestions(field: String, queryString: String): List<String> {
+    suspend fun getFieldSuggestions(
+        field: String,
+        queryString: String,
+    ): List<String> {
         if (repository == null) return emptyList()
-        val ast = try {
-            if (queryString.isNotBlank()) org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(queryString).parse() else null
-        } catch (e: Exception) {
-            null
-        }
+        val ast =
+            try {
+                if (queryString.isNotBlank()) org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(queryString).parse() else null
+            } catch (e: Exception) {
+                null
+            }
         return repository.getDistinctValues(field, ast, _activeCategoryId.value)
     }
 
-    val savedDatasets: StateFlow<List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>> = _activeCategoryId.flatMapLatest { categoryId ->
-        if (categoryId != null && repository != null) {
-            repository.getSavedDatasets(categoryId)
-        } else {
-            flowOf(emptyList())
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val savedDatasets: StateFlow<List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>> =
+        _activeCategoryId.flatMapLatest { categoryId ->
+            if (categoryId != null && repository != null) {
+                repository.getSavedDatasets(categoryId)
+            } else {
+                flowOf(emptyList())
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun saveDataset(name: String, query: String) {
+    fun saveDataset(
+        name: String,
+        query: String,
+    ) {
         val categoryId = _activeCategoryId.value ?: return
         if (repository == null) return
         viewModelScope.launch {

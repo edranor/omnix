@@ -5,8 +5,11 @@ package org.edranor.timbrix.feature.catalog.domain
  */
 sealed class QueryExpr {
     data class And(val left: QueryExpr, val right: QueryExpr) : QueryExpr()
+
     data class Or(val left: QueryExpr, val right: QueryExpr) : QueryExpr()
+
     data class Condition(val field: String, val operator: String, val value: Any) : QueryExpr()
+
     data class TextSearch(val query: String) : QueryExpr()
 }
 
@@ -14,17 +17,27 @@ sealed class QueryExpr {
  * A simple token type for our query language.
  */
 enum class TokenType {
-    IDENTIFIER, STRING, NUMBER, OPERATOR, AND, OR, IN, LPAREN, RPAREN, COMMA, EOF
+    IDENTIFIER,
+    STRING,
+    NUMBER,
+    OPERATOR,
+    AND,
+    OR,
+    IN,
+    LPAREN,
+    RPAREN,
+    COMMA,
+    EOF,
 }
 
 data class Token(val type: TokenType, val value: String, val start: Int)
 
 /**
  * A recursive descent parser that parses a search string into an Abstract Syntax Tree ([QueryExpr]).
- * 
+ *
  * Supports logical operators (AND, OR), comparison operators (=, !=, >, <, >=, <=, IN),
  * parentheses for grouping, and generic text searches.
- * 
+ *
  * Examples:
  * - "GB 1937" -> Parsed as generic text searches joined by AND.
  * - "country.code = GB AND year >= 1937" -> Parsed into a structured condition tree.
@@ -50,11 +63,27 @@ class CatalogQueryParser(private val input: String) {
 
             val c = input[cursor]
 
-            if (c == '(') { tokens.add(Token(TokenType.LPAREN, "(", cursor)); cursor++; continue }
-            if (c == ')') { tokens.add(Token(TokenType.RPAREN, ")", cursor)); cursor++; continue }
-            if (c == ',') { tokens.add(Token(TokenType.COMMA, ",", cursor)); cursor++; continue }
-            if (c == ':' || c == '=') { tokens.add(Token(TokenType.OPERATOR, c.toString(), cursor)); cursor++; continue }
-            
+            if (c == '(') {
+                tokens.add(Token(TokenType.LPAREN, "(", cursor))
+                cursor++
+                continue
+            }
+            if (c == ')') {
+                tokens.add(Token(TokenType.RPAREN, ")", cursor))
+                cursor++
+                continue
+            }
+            if (c == ',') {
+                tokens.add(Token(TokenType.COMMA, ",", cursor))
+                cursor++
+                continue
+            }
+            if (c == ':' || c == '=') {
+                tokens.add(Token(TokenType.OPERATOR, c.toString(), cursor))
+                cursor++
+                continue
+            }
+
             if (c == '>' || c == '<') {
                 var op = c.toString()
                 cursor++
@@ -85,7 +114,7 @@ class CatalogQueryParser(private val input: String) {
                 cursor++
             }
             val text = input.substring(start, cursor)
-            
+
             if (text.toDoubleOrNull() != null) {
                 tokens.add(Token(TokenType.NUMBER, text, start))
             } else {
@@ -101,12 +130,14 @@ class CatalogQueryParser(private val input: String) {
     }
 
     private fun peek(): Token = if (pos < tokens.size) tokens[pos] else tokens.last()
+
     private fun next(): Token = if (pos < tokens.size) tokens[pos++] else tokens.last()
+
     private fun isEof() = peek().type == TokenType.EOF
 
     /**
      * Executes the parser over the tokenized input and returns the root of the generated AST.
-     * 
+     *
      * If the input is completely empty or invalid such that no expressions are parsed, this returns null.
      * When multiple disjoint expressions are typed (e.g. "year=1937 title=King"), they are implicitly joined with AND.
      *
@@ -120,7 +151,7 @@ class CatalogQueryParser(private val input: String) {
             exprs.add(expr)
         }
         if (exprs.isEmpty()) return null
-        
+
         // Default to AND for multiple unlinked expressions (e.g., "country=GB year=1940")
         var result = exprs[0]
         for (i in 1 until exprs.size) {
@@ -166,17 +197,17 @@ class CatalogQueryParser(private val input: String) {
         if (peek().type == TokenType.IDENTIFIER) {
             val savedPos = pos
             val field = next().value
-            
+
             if (peek().type == TokenType.OPERATOR || peek().type == TokenType.IN) {
                 val opToken = next()
                 val op = if (opToken.type == TokenType.IN) "IN" else opToken.value
-                
+
                 val value = parseValue(op == "IN")
                 if (value != null) {
                     return QueryExpr.Condition(field, op, value)
                 }
             }
-            
+
             // Backtrack if not a valid condition
             pos = savedPos
         }
@@ -198,8 +229,14 @@ class CatalogQueryParser(private val input: String) {
             while (peek().type != TokenType.RPAREN && !isEof()) {
                 val token = peek()
                 when (token.type) {
-                    TokenType.STRING, TokenType.IDENTIFIER -> { list.add(token.value); next() }
-                    TokenType.NUMBER -> { list.add(token.value.toDoubleOrNull() ?: token.value); next() }
+                    TokenType.STRING, TokenType.IDENTIFIER -> {
+                        list.add(token.value)
+                        next()
+                    }
+                    TokenType.NUMBER -> {
+                        list.add(token.value.toDoubleOrNull() ?: token.value)
+                        next()
+                    }
                     else -> next() // skip unknown inside IN clause? or error
                 }
                 if (peek().type == TokenType.COMMA) {
@@ -210,11 +247,12 @@ class CatalogQueryParser(private val input: String) {
             return list
         } else {
             val token = peek()
-            val value: Any = when (token.type) {
-                TokenType.NUMBER -> token.value.toDoubleOrNull() ?: token.value
-                TokenType.STRING, TokenType.IDENTIFIER -> token.value
-                else -> return null
-            }
+            val value: Any =
+                when (token.type) {
+                    TokenType.NUMBER -> token.value.toDoubleOrNull() ?: token.value
+                    TokenType.STRING, TokenType.IDENTIFIER -> token.value
+                    else -> return null
+                }
             next()
             return value
         }
