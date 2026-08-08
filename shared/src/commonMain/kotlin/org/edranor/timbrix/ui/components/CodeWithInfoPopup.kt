@@ -85,7 +85,7 @@ fun CodeWithInfoPopup(
             Icon(
                 imageVector = Icons.Default.Info,
                 contentDescription = "Info",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
                 modifier =
                     Modifier
                         .size(16.dp)

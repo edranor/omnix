@@ -33,7 +33,7 @@ class SettingsViewModelTest {
         TimbrixDatabase.Schema.create(driver)
         database = TimbrixDatabase(driver)
 
-        repository = ReferenceItemsRepository(database, testDispatcher)
+        repository = ReferenceItemsRepository(database, driver, testDispatcher)
         val settings = com.russhwolf.settings.MapSettings()
         settingsRepository = SettingsRepository(settings)
         viewModel = SettingsViewModel(settingsRepository, repository, testDispatcher)

@@ -52,7 +52,7 @@ val appModule =
  */
 val repositoryModule =
     module {
-        factory { ReferenceItemsRepository(get()) }
+        factory { ReferenceItemsRepository(get(), get()) }
         factory { CategoriesRepository(get()) }
         factory { PublishersRepository(get()) }
         factory { CountriesRepository(get()) }

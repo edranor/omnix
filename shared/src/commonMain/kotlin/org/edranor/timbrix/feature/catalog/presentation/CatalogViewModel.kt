@@ -4,11 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
@@ -82,9 +84,17 @@ class CatalogViewModel(
         }.flatMapLatest { (query, page, categoryId) ->
             val offset = page * pageSize
             if (query.isBlank()) {
-                repository?.getReferenceItemsPaged(pageSize, offset, categoryId) ?: flowOf(emptyList())
+                repository?.getReferenceItemsPaged(pageSize, offset, categoryId) ?: flowOf(emptyList<ReferenceItemModel>())
             } else {
-                repository?.searchReferenceItemsPaged(query, pageSize, offset, categoryId) ?: flowOf(emptyList())
+                try {
+                    val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse() ?: throw IllegalArgumentException("Empty parse result")
+                    kotlinx.coroutines.flow.flow {
+                        emit(repository?.searchByAstPaged(ast, pageSize, offset, categoryId) ?: emptyList<ReferenceItemModel>())
+                    }
+                } catch (e: Exception) {
+                    println("Search parse error: ${e.message}, falling back to legacy search.")
+                    repository?.searchReferenceItemsPaged(query, pageSize, offset, categoryId) ?: flowOf(emptyList<ReferenceItemModel>())
+                }
             }
         }
 
@@ -97,7 +107,14 @@ class CatalogViewModel(
             if (query.isBlank()) {
                 repository?.getReferenceItemsCount(categoryId) ?: flowOf(0L)
             } else {
-                repository?.searchReferenceItemsCount(query, categoryId) ?: flowOf(0L)
+                try {
+                    val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse() ?: throw IllegalArgumentException("Empty parse result")
+                    kotlinx.coroutines.flow.flow {
+                        emit(repository?.searchByAstCount(ast, categoryId) ?: 0L)
+                    }
+                } catch (e: Exception) {
+                    repository?.searchReferenceItemsCount(query, categoryId) ?: flowOf(0L)
+                }
             }
         }
 
@@ -118,6 +135,39 @@ class CatalogViewModel(
      */
     fun setPage(page: Int) {
         _currentPage.value = page
+    }
+
+    suspend fun getFieldSuggestions(field: String, queryString: String): List<String> {
+        if (repository == null) return emptyList()
+        val ast = try {
+            if (queryString.isNotBlank()) org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(queryString).parse() else null
+        } catch (e: Exception) {
+            null
+        }
+        return repository.getDistinctValues(field, ast, _activeCategoryId.value)
+    }
+
+    val savedDatasets: StateFlow<List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>> = _activeCategoryId.flatMapLatest { categoryId ->
+        if (categoryId != null && repository != null) {
+            repository.getSavedDatasets(categoryId)
+        } else {
+            flowOf(emptyList())
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun saveDataset(name: String, query: String) {
+        val categoryId = _activeCategoryId.value ?: return
+        if (repository == null) return
+        viewModelScope.launch {
+            repository.saveDataset(categoryId, name, query)
+        }
+    }
+
+    fun deleteDataset(id: String) {
+        if (repository == null) return
+        viewModelScope.launch {
+            repository.deleteDataset(id)
+        }
     }
 
     private val _variantCache = MutableStateFlow<Map<String, List<ReferenceItemModel>>>(emptyMap())

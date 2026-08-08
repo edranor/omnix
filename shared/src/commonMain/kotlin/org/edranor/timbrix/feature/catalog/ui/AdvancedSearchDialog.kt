@@ -1,0 +1,323 @@
+package org.edranor.timbrix.feature.catalog.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
+
+data class SearchCondition(
+    var entity: String = "Item",
+    var attribute: String = "Title",
+    var operator: String = "=",
+    var value: String = "",
+    var logicalOp: String = "AND" // the operator connecting to the next row
+)
+
+@Composable
+fun AdvancedSearchDialog(
+    onDismissRequest: () -> Unit,
+    onApplyQuery: (String) -> Unit,
+    fetchSuggestions: (suspend (String, String) -> List<String>)? = null
+) {
+    var conditions by remember { mutableStateOf(listOf(SearchCondition())) }
+
+    val fieldGroups = mapOf(
+        "Item" to mapOf(
+            "Title" to "title",
+            "Year" to "year",
+            "Issue Date" to "issue_date",
+            "Face Value" to "face_value",
+            "Catalog Code" to "catalog.code"
+        ),
+        "Country" to mapOf(
+            "Name" to "country.name",
+            "Code" to "country.code",
+            "Short Name" to "country.short_name"
+        ),
+        "Source" to mapOf(
+            "Name" to "source.name",
+            "Code" to "source.code"
+        ),
+        "Details" to mapOf(
+            "Color" to "color",
+            "Composition" to "composition",
+            "Format" to "format",
+            "Emission" to "emission",
+            "Watermark" to "watermark",
+            "Printer" to "printer",
+            "Perforation" to "perforation",
+            "Currency" to "currency",
+            "Size" to "size"
+        )
+    )
+
+    val operators = listOf("=", "!=", "<", ">", "<=", ">=", "LIKE", "IN")
+    val logicalOps = listOf("AND", "OR")
+
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.padding(16.dp).widthIn(max = 1000.dp).fillMaxWidth(),
+            shadowElevation = 8.dp
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Search Builder", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = onDismissRequest) {
+                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    }
+                }
+                
+                Spacer(modifier = Modifier.height(16.dp))
+
+                LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                    itemsIndexed(conditions) { index, condition ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Entity
+                            SimpleDropdown(
+                                options = fieldGroups.keys.toList(),
+                                selected = condition.entity,
+                                onSelected = { newEntity ->
+                                    val newAttr = fieldGroups[newEntity]?.keys?.firstOrNull() ?: ""
+                                    conditions = conditions.toMutableList().apply { 
+                                        this[index] = condition.copy(entity = newEntity, attribute = newAttr) 
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            // Attribute
+                            val attrOptions = fieldGroups[condition.entity]?.keys?.toList() ?: emptyList()
+                            SimpleDropdown(
+                                options = attrOptions,
+                                selected = condition.attribute,
+                                onSelected = { newAttr ->
+                                    conditions = conditions.toMutableList().apply { this[index] = condition.copy(attribute = newAttr) }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            // Operator
+                            SimpleDropdown(
+                                options = operators,
+                                selected = condition.operator,
+                                onSelected = { newOp ->
+                                    conditions = conditions.toMutableList().apply { this[index] = condition.copy(operator = newOp) }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            // Value
+                            val field = fieldGroups[condition.entity]?.get(condition.attribute) ?: "title"
+                            val previousConditions = conditions.take(index)
+                            val previousQueryString = previousConditions.joinToString(" ") { cond ->
+                                val f = fieldGroups[cond.entity]?.get(cond.attribute) ?: "title"
+                                val v = if (cond.operator == "IN") "(${cond.value})" else "\"${cond.value}\""
+                                "$f ${cond.operator} $v ${if (cond !== previousConditions.last()) cond.logicalOp else ""}"
+                            }.trim()
+                            
+                            ValueFieldWithSuggestions(
+                                value = condition.value,
+                                onValueChange = { newVal ->
+                                    conditions = conditions.toMutableList().apply { this[index] = condition.copy(value = newVal) }
+                                },
+                                field = field,
+                                previousConditionsStr = previousQueryString,
+                                fetchSuggestions = fetchSuggestions,
+                                placeholder = if (condition.operator == "IN") "(Val1, Val2)" else "Value",
+                                modifier = Modifier.weight(2f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            if (index < conditions.size - 1) {
+                                // Logical Operator to next
+                                SimpleDropdown(
+                                    options = logicalOps,
+                                    selected = condition.logicalOp,
+                                    onSelected = { newLogOp ->
+                                        conditions = conditions.toMutableList().apply { this[index] = condition.copy(logicalOp = newLogOp) }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                            
+                            IconButton(onClick = {
+                                conditions = conditions.toMutableList().apply { removeAt(index) }
+                                // Ensure we have at least one empty condition if deleted all
+                                if (conditions.isEmpty()) {
+                                    conditions = listOf(SearchCondition())
+                                }
+                            }) {
+                                Icon(Icons.Default.Close, contentDescription = "Remove Condition")
+                            }
+                        }
+                    }
+                }
+                
+                Spacer(modifier = Modifier.height(16.dp))
+
+                TextButton(onClick = {
+                    conditions = conditions + SearchCondition()
+                }) {
+                    Icon(Icons.Default.Add, contentDescription = "Add Condition")
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Add Condition")
+                }
+                
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismissRequest) {
+                        Text("Cancel")
+                    }
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Button(onClick = {
+                        // Generate Query String
+                        val queryStr = conditions.filter { it.value.isNotBlank() }.joinToString(" ") { cond ->
+                            val isLikeOrHasSpace = cond.value.contains(" ") || cond.operator == "LIKE"
+                            val isNotIn = cond.operator != "IN"
+                            val valueStr = if (isLikeOrHasSpace && isNotIn) "\"${cond.value}\"" else cond.value
+                            val isLast = conditions.last() == cond
+                            val opPart = if (isLast) "" else cond.logicalOp
+                            val actualField = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
+                            "$actualField ${cond.operator} $valueStr $opPart".trim()
+                        }
+                        onApplyQuery(queryStr.trim())
+                        onDismissRequest()
+                    }) {
+                        Text("Apply Search")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SimpleDropdown(
+    options: List<String>,
+    selected: String,
+    onSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    
+    Box(modifier = modifier) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(8.dp)
+        ) {
+            Text(selected, maxLines = 1)
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        onSelected(option)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ValueFieldWithSuggestions(
+    value: String,
+    onValueChange: (String) -> Unit,
+    field: String,
+    previousConditionsStr: String,
+    fetchSuggestions: (suspend (String, String) -> List<String>)?,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    val coroutineScope = rememberCoroutineScope()
+
+    Box(modifier = modifier) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { 
+                onValueChange(it)
+                expanded = true
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                if (focusState.isFocused) {
+                    coroutineScope.launch {
+                        if (fetchSuggestions != null) {
+                            val results = fetchSuggestions(field, previousConditionsStr)
+                            suggestions = results
+                            if (results.isNotEmpty()) {
+                                expanded = true
+                            }
+                        }
+                    }
+                } else {
+                    // Small delay to allow clicking a dropdown item
+                    coroutineScope.launch {
+                        kotlinx.coroutines.delay(150)
+                        expanded = false
+                    }
+                }
+            },
+            placeholder = { Text(placeholder) }
+        )
+        
+        val filteredSuggestions = suggestions.filter { it.contains(value, ignoreCase = true) }
+        
+        if (expanded && filteredSuggestions.isNotEmpty()) {
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                properties = androidx.compose.ui.window.PopupProperties(focusable = false)
+            ) {
+                filteredSuggestions.take(20).forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option) },
+                        onClick = {
+                            onValueChange(option)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}

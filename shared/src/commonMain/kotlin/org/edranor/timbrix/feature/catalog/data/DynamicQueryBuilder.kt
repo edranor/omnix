@@ -1,0 +1,124 @@
+package org.edranor.timbrix.feature.catalog.data
+
+import org.edranor.timbrix.feature.catalog.domain.QueryExpr
+
+/**
+ * Builder class that translates a parsed [QueryExpr] AST into a parameterized SQL WHERE clause.
+ *
+ * This uses parameterized queries `?` with a mutable [binds] list to ensure the query is
+ * safe against SQL injection, even when handling complex nested logical conditions and text search.
+ */
+class DynamicQueryBuilder {
+    /** The raw SQL string builder containing the `WHERE` clause and placeholders. */
+    val sql = StringBuilder()
+    
+    /** The ordered list of parameters matching the `?` placeholders in the SQL string. */
+    val binds = mutableListOf<Any>()
+
+    /**
+     * Builds a complete WHERE clause based on the given abstract syntax tree (AST).
+     *
+     * @param ast The root [QueryExpr] expression representing the parsed search query.
+     * @param categoryId An optional category constraint. If provided, restricts items to this category.
+     * @return The resulting SQL WHERE clause string containing `?` placeholders.
+     */
+    fun buildWhereClause(ast: QueryExpr, categoryId: String?): String {
+        sql.clear()
+        binds.clear()
+
+        sql.append("WHERE 1=1")
+        if (categoryId != null) {
+            sql.append(" AND c.category_id = ?")
+            binds.add(categoryId)
+        }
+        
+        sql.append(" AND (")
+        visit(ast)
+        sql.append(")")
+        
+        return sql.toString()
+    }
+
+    /**
+     * Recursively traverses the AST, appending the respective SQL chunks and parameter bindings.
+     */
+    private fun visit(expr: QueryExpr) {
+        when (expr) {
+            is QueryExpr.And -> {
+                sql.append("(")
+                visit(expr.left)
+                sql.append(" AND ")
+                visit(expr.right)
+                sql.append(")")
+            }
+            is QueryExpr.Or -> {
+                sql.append("(")
+                visit(expr.left)
+                sql.append(" OR ")
+                visit(expr.right)
+                sql.append(")")
+            }
+            is QueryExpr.Condition -> {
+                val column = mapFieldToColumn(expr.field)
+                if (column == null) {
+                    // Unknown field, always false
+                    sql.append("0")
+                    return
+                }
+
+                if (expr.operator.equals("IN", ignoreCase = true) && expr.value is List<*>) {
+                    sql.append(column).append(" IN (")
+                    val list = expr.value
+                    if (list.isEmpty()) {
+                        sql.append("NULL")
+                    } else {
+                        sql.append(list.joinToString(", ") { "?" })
+                        binds.addAll(list.filterNotNull())
+                    }
+                    sql.append(")")
+                } else {
+                    sql.append(column).append(" ").append(expr.operator).append(" ?")
+                    binds.add(expr.value)
+                }
+            }
+            is QueryExpr.TextSearch -> {
+                sql.append("(c.title LIKE ? OR c.issue_year LIKE ? OR co.name LIKE ? OR icc.code_value LIKE ?)")
+                val searchStr = "%${expr.query}%"
+                binds.add(searchStr)
+                binds.add(searchStr)
+                binds.add(searchStr)
+                binds.add(searchStr)
+            }
+        }
+    }
+
+    fun mapFieldToColumn(field: String): String? {
+        val lowerField = field.lowercase()
+        // Standard columns
+        if (lowerField == "country" || lowerField == "country.name") return "co.name"
+        if (lowerField == "country.code") return "co.code"
+        if (lowerField == "country.short_name" || lowerField == "country.shortname") return "co.short_name"
+        if (lowerField == "year" || lowerField == "issue_year") return "c.issue_year"
+        if (lowerField == "issue_date") return "c.issue_date"
+        if (lowerField == "face_value" || lowerField == "face value") return "c.face_value"
+        if (lowerField == "title") return "c.title"
+        if (lowerField == "catalog.code") return "icc.code_value"
+        if (lowerField == "source.name") return "ds.name"
+        if (lowerField == "source.code") return "ds.code"
+        if (lowerField == "format") return "json_extract(c.details, '$.Format')"
+        if (lowerField == "series") return "json_extract(c.details, '$.Series')"
+        if (lowerField == "emission" || lowerField == "emissions") return "json_extract(c.details, '$.Emission')"
+        
+        // Common Colnect Detail fields (JSON paths are case-sensitive)
+        if (lowerField == "color" || lowerField == "colors") return "COALESCE(json_extract(c.details, '$.Color'), json_extract(c.details, '$.Colors'))"
+        if (lowerField == "composition") return "json_extract(c.details, '$.Composition')"
+        if (lowerField == "printer") return "json_extract(c.details, '$.Printer')"
+        if (lowerField == "watermark") return "json_extract(c.details, '$.Watermark')"
+        if (lowerField == "perforation") return "json_extract(c.details, '$.Perforation')"
+        if (lowerField == "currency") return "json_extract(c.details, '$.Currency')"
+        if (lowerField == "size") return "json_extract(c.details, '$.Size')"
+
+        // Otherwise assume it's a detail field. Uses original case provided by user.
+        return "json_extract(c.details, '$.$field')"
+    }
+}

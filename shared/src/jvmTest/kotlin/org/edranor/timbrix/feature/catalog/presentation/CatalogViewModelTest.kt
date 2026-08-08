@@ -37,7 +37,7 @@ class CatalogViewModelTest {
         TimbrixDatabase.Schema.create(driver)
         database = TimbrixDatabase(driver)
 
-        repository = ReferenceItemsRepository(database, testDispatcher)
+        repository = ReferenceItemsRepository(database, driver, testDispatcher)
         categoriesRepository = CategoriesRepository(database, testDispatcher)
         val settings = com.russhwolf.settings.MapSettings()
         settingsRepository = SettingsRepository(settings)

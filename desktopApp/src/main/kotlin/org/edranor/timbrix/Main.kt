@@ -27,7 +27,7 @@ import java.util.prefs.Preferences
 private const val DEFAULT_WINDOW_WIDTH = 1200f
 private const val DEFAULT_WINDOW_HEIGHT = 800f
 
-private fun initDatabase(): TimbrixDatabase {
+private fun initDatabase(): Pair<app.cash.sqldelight.db.SqlDriver, TimbrixDatabase> {
     val dbFile = File("timbrix.db")
     val isNewDb = !dbFile.exists() || dbFile.length() == 0L
     val driver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
@@ -36,10 +36,11 @@ private fun initDatabase(): TimbrixDatabase {
         TimbrixDatabase.Schema.create(driver)
     }
 
-    return TimbrixDatabase(driver)
+    return Pair(driver, TimbrixDatabase(driver))
 }
 
 private fun handleImport(
+    driver: app.cash.sqldelight.db.SqlDriver,
     database: TimbrixDatabase,
     scope: kotlinx.coroutines.CoroutineScope,
     onImportComplete: (Int) -> Unit,
@@ -58,7 +59,7 @@ private fun handleImport(
                     org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
                     org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
                     org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
-                    org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database),
+                    org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
                 )
             var total = 0
             selectedFiles.forEach { file ->
@@ -76,8 +77,9 @@ private fun handleImport(
     }
 }
 
-private fun createPlatformModule(database: org.edranor.timbrix.database.TimbrixDatabase) =
+private fun createPlatformModule(driver: app.cash.sqldelight.db.SqlDriver, database: org.edranor.timbrix.database.TimbrixDatabase) =
     org.koin.dsl.module {
+        single<app.cash.sqldelight.db.SqlDriver> { driver }
         single { database }
         single<com.russhwolf.settings.Settings> {
             com.russhwolf.settings.PreferencesSettings(Preferences.userRoot().node("timbrix_settings"))
@@ -99,7 +101,7 @@ private fun saveWindowState(
 
 fun main() =
     application {
-        val database = initDatabase()
+        val (driver, database) = initDatabase()
         val prefs = Preferences.userRoot().node("timbrix_window")
 
         val savedWidth = prefs.getFloat("width", DEFAULT_WINDOW_WIDTH)
@@ -121,7 +123,7 @@ fun main() =
                 position = initialPosition,
             )
 
-        val platformModule = createPlatformModule(database)
+        val platformModule = createPlatformModule(driver, database)
 
         Window(
             onCloseRequest = {
@@ -137,7 +139,7 @@ fun main() =
             App(
                 platformModule = platformModule,
                 onImportRequested = {
-                    handleImport(database, scope) { total ->
+                    handleImport(driver, database, scope) { total ->
                         importedCount = total
                     }
                 },

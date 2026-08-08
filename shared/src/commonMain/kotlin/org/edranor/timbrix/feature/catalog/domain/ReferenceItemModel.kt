@@ -396,3 +396,43 @@ fun org.edranor.timbrix.database.GetReferenceItemById.toDomainModel(): Reference
         details = kotlinx.serialization.json.Json.parseToJsonElement(details ?: "{}") as kotlinx.serialization.json.JsonObject,
     )
 }
+
+fun org.edranor.timbrix.database.GetReferenceItemsByIds.toDomainModel(): ReferenceItemModel {
+    return ReferenceItemModel(
+        id = id,
+        categoryId = category_id,
+        countryId = country_id,
+        countryName = country_name,
+        countryShortName = country_short_name,
+        title = title,
+        issueYear = issue_year,
+        issueDate = issue_date,
+        faceValue = face_value,
+        denominationId = denomination_id,
+        denominationName = denomination_name,
+        denominationSymbol = denomination_symbol,
+        denominationDisplayName = denomination_display_name,
+        denominationIsSymbolPrefix = denomination_is_symbol_prefix == 1L,
+        sourceId = source_id,
+        sourceRef = source_ref,
+        majorVariantRootSourceRef = major_variant_root_source_ref,
+        minorVariantRootSourceRef = minor_variant_root_source_ref,
+        overprintRootSourceRef = overprint_root_source_ref,
+        catalogCode = catalog_code,
+        defaultCatalogName = default_catalog_name,
+        defaultCatalogFullName = default_catalog_full_name,
+        sourceCode = source_code,
+        sourceFullName = source_full_name,
+        allCatalogs =
+            all_catalogs_string.split("|||").mapNotNull {
+                val parts = it.split("::")
+                if (parts.size == 3) {
+                    CatalogReference(code = parts[0], name = parts[1], value = parts[2])
+                } else {
+                    null
+                }
+            },
+        primaryImage = primary_image_path,
+        details = kotlinx.serialization.json.Json.parseToJsonElement(details ?: "{}") as kotlinx.serialization.json.JsonObject,
+    )
+}

@@ -28,7 +28,7 @@ fun main() {
             org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
             org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
             org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
-            org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database),
+            org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
         )
 
     // Locate the import-data directory (assuming script runs from project root)

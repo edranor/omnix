@@ -17,7 +17,7 @@ class ColnectImporterTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             TimbrixDatabase.Schema.create(driver)
             val database = TimbrixDatabase(driver)
-            val referenceItemsRepository = ReferenceItemsRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
 
             val importer =
                 ColnectImporter(
@@ -55,7 +55,7 @@ class ColnectImporterTest {
                 org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
                 org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
                 org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
-                org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database),
+                org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
             )
 
         // Test basic HTML stripping

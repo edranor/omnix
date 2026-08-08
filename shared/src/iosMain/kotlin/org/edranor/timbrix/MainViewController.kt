@@ -26,6 +26,7 @@ private val iosDatabase by lazy { TimbrixDatabase(iosDriver) }
 private val koinApp by lazy {
     val iosPlatformModule =
         module {
+            single<app.cash.sqldelight.db.SqlDriver> { iosDriver }
             single { iosDatabase }
             single<com.russhwolf.settings.Settings> {
                 NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults)

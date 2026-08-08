@@ -13,6 +13,8 @@ import kotlinx.serialization.json.jsonObject
 import org.edranor.timbrix.database.TimbrixDatabase
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.catalog.domain.toDomainModel
+import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.db.SqlPreparedStatement
 
 /**
  * Repository for managing catalog items in the database.
@@ -20,6 +22,7 @@ import org.edranor.timbrix.feature.catalog.domain.toDomainModel
  */
 class ReferenceItemsRepository(
     private val database: TimbrixDatabase,
+    private val driver: SqlDriver,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val queries = database.collectiblesQueries
@@ -91,6 +94,160 @@ class ReferenceItemsRepository(
         return queries.getReferenceItemsCount(categoryId)
             .asFlow()
             .mapToOne(dispatcher)
+    }
+
+    suspend fun searchByAstPaged(
+        ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr,
+        limit: Long,
+        offset: Long,
+        categoryId: String? = null,
+    ): List<ReferenceItemModel> = withContext(dispatcher) {
+        val builder = DynamicQueryBuilder()
+        val whereClause = builder.buildWhereClause(ast, categoryId)
+        
+        val sql = """
+            SELECT c.id
+            FROM reference_item c
+            LEFT JOIN country co ON co.id = c.country_id
+            LEFT JOIN category_schema cs ON cs.id = c.category_id
+            LEFT JOIN data_source ds ON ds.id = c.source_id
+            LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+            LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+            $whereClause
+            ORDER BY c.issue_year ASC, c.title ASC
+            LIMIT $limit OFFSET $offset
+        """.trimIndent()
+        
+        val result = driver.executeQuery(
+            identifier = null,
+            sql = sql,
+            mapper = { cursor -> 
+                val ids = mutableListOf<String>()
+                while (cursor.next().value) {
+                    ids.add(cursor.getString(0)!!)
+                }
+                app.cash.sqldelight.db.QueryResult.Value(ids)
+            },
+            parameters = builder.binds.size,
+            binders = {
+                builder.binds.forEachIndexed { index, bind ->
+                    when (bind) {
+                        is String -> bindString(index, bind)
+                        is Long -> bindLong(index, bind)
+                        is Double -> bindDouble(index, bind)
+                        is Int -> bindLong(index, bind.toLong())
+                        is Boolean -> bindLong(index, if (bind) 1L else 0L)
+                        else -> bindString(index, bind.toString())
+                    }
+                }
+            }
+        ).value
+        
+        if (result.isEmpty()) return@withContext emptyList()
+        queries.getReferenceItemsByIds(result).executeAsList().map { it.toDomainModel() }
+    }
+
+    suspend fun searchByAstCount(
+        ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr,
+        categoryId: String? = null,
+    ): Long = withContext(dispatcher) {
+        val builder = DynamicQueryBuilder()
+        val whereClause = builder.buildWhereClause(ast, categoryId)
+        
+        val sql = """
+            SELECT COUNT(c.id)
+            FROM reference_item c
+            LEFT JOIN country co ON co.id = c.country_id
+            LEFT JOIN category_schema cs ON cs.id = c.category_id
+            LEFT JOIN data_source ds ON ds.id = c.source_id
+            LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+            LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+            $whereClause
+        """.trimIndent()
+        
+        driver.executeQuery(
+            identifier = null,
+            sql = sql,
+            mapper = { cursor -> 
+                if (cursor.next().value) {
+                    app.cash.sqldelight.db.QueryResult.Value(cursor.getLong(0) ?: 0L)
+                } else {
+                    app.cash.sqldelight.db.QueryResult.Value(0L)
+                }
+            },
+            parameters = builder.binds.size,
+            binders = {
+                builder.binds.forEachIndexed { index, bind ->
+                    when (bind) {
+                        is String -> bindString(index, bind)
+                        is Long -> bindLong(index, bind)
+                        is Double -> bindDouble(index, bind)
+                        is Int -> bindLong(index, bind.toLong())
+                        is Boolean -> bindLong(index, if (bind) 1L else 0L)
+                        else -> bindString(index, bind.toString())
+                    }
+                }
+            }
+        ).value
+    }
+
+    suspend fun getDistinctValues(
+        field: String,
+        ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr?,
+        categoryId: String? = null
+    ): List<String> = withContext(dispatcher) {
+        val builder = DynamicQueryBuilder()
+        val column = builder.mapFieldToColumn(field) ?: return@withContext emptyList()
+        
+        val whereClause = if (ast != null) {
+            builder.buildWhereClause(ast, categoryId)
+        } else {
+            var clause = "WHERE 1=1"
+            if (categoryId != null) {
+                clause += " AND c.category_id = ?"
+                builder.binds.add(categoryId)
+            }
+            clause
+        }
+        
+        val sql = """
+            SELECT DISTINCT $column
+            FROM reference_item c
+            LEFT JOIN country co ON co.id = c.country_id
+            LEFT JOIN category_schema cs ON cs.id = c.category_id
+            LEFT JOIN data_source ds ON ds.id = c.source_id
+            LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+            LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+            $whereClause AND $column IS NOT NULL AND $column != ''
+            ORDER BY $column ASC
+            LIMIT 100
+        """.trimIndent()
+        
+        val result = mutableListOf<String>()
+        driver.executeQuery(
+            identifier = null,
+            sql = sql,
+            mapper = { cursor ->
+                while (cursor.next().value) {
+                    cursor.getString(0)?.let { result.add(it) }
+                }
+                app.cash.sqldelight.db.QueryResult.Value(Unit)
+            },
+            parameters = builder.binds.size,
+            binders = {
+                builder.binds.forEachIndexed { index, bind ->
+                    when (bind) {
+                        is String -> bindString(index, bind)
+                        is Long -> bindLong(index, bind)
+                        is Double -> bindDouble(index, bind)
+                        is Int -> bindLong(index, bind.toLong())
+                        is Boolean -> bindLong(index, if (bind) 1L else 0L)
+                        else -> bindString(index, bind.toString())
+                    }
+                }
+            }
+        )
+        result
     }
 
     /**
@@ -419,5 +576,26 @@ class ReferenceItemsRepository(
             }
             queries.deleteCountryDenomination(sourceDenominationId)
         }
+    }
+
+    fun getSavedDatasets(categoryId: String): Flow<List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>> {
+        return queries.getSavedDatasetsByCategory(categoryId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    suspend fun saveDataset(categoryId: String, name: String, queryString: String) = withContext(dispatcher) {
+        val id = kotlin.random.Random.nextLong().toString()
+        queries.insertSavedDataset(
+            id = id,
+            category_id = categoryId,
+            name = name,
+            query_string = queryString
+        )
+    }
+
+    suspend fun deleteDataset(id: String) = withContext(dispatcher) {
+        queries.deleteSavedDataset(id)
     }
 }

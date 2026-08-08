@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
         val database = TimbrixDatabase(driver)
         
         val platformModule = module {
+            single<app.cash.sqldelight.db.SqlDriver> { driver }
             single { database }
             single<com.russhwolf.settings.Settings> { 
                 com.russhwolf.settings.SharedPreferencesSettings(

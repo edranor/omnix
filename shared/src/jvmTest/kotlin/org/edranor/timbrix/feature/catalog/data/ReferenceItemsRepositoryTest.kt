@@ -26,7 +26,7 @@ class ReferenceItemsRepositoryTest {
         database = TimbrixDatabase(driver)
 
         val testDispatcher = UnconfinedTestDispatcher()
-        repository = ReferenceItemsRepository(database, testDispatcher)
+        repository = ReferenceItemsRepository(database, driver, testDispatcher)
         categoriesRepository = CategoriesRepository(database, testDispatcher)
     }
 
