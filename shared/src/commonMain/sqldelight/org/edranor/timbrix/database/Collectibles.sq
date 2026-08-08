@@ -517,3 +517,8 @@ VALUES (?, ?, ?, ?);
 deleteSavedDataset:
 DELETE FROM saved_dataset
 WHERE id = ?;
+
+updateSavedDataset:
+UPDATE saved_dataset
+SET query_string = ?
+WHERE id = ?;

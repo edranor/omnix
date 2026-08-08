@@ -610,4 +610,11 @@ class ReferenceItemsRepository(
         withContext(dispatcher) {
             queries.deleteSavedDataset(id)
         }
+
+    suspend fun updateDataset(
+        id: String,
+        newQueryString: String,
+    ) = withContext(dispatcher) {
+        queries.updateSavedDataset(query_string = newQueryString, id = id)
+    }
 }

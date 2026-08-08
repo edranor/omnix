@@ -94,11 +94,16 @@ fun CatalogScreen(
 
     if (showSaveDatasetDialog) {
         SaveDatasetDialog(
+            existingDatasets = savedDatasets,
             onDismiss = { showSaveDatasetDialog = false },
-            onSave = { name ->
+            onSaveNew = { name ->
                 viewModel.saveDataset(name, searchQuery)
                 showSaveDatasetDialog = false
             },
+            onUpdateExisting = { datasetId ->
+                viewModel.updateDataset(datasetId, searchQuery)
+                showSaveDatasetDialog = false
+            }
         )
     }
 
@@ -554,27 +559,74 @@ fun CatalogScreen(
 
 @Composable
 fun SaveDatasetDialog(
+    existingDatasets: List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>,
     onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
+    onSaveNew: (String) -> Unit,
+    onUpdateExisting: (String) -> Unit,
 ) {
-    var name by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var isNew by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+    var newName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var selectedDatasetId by androidx.compose.runtime.remember { 
+        androidx.compose.runtime.mutableStateOf(existingDatasets.firstOrNull()?.id)
+    }
+
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Save Dataset") },
+        title = { Text(if (isNew) "Save Dataset" else "Update Dataset") },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Dataset Name") },
-                singleLine = true,
-            )
+            Column {
+                if (existingDatasets.isNotEmpty()) {
+                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(selected = isNew, onClick = { isNew = true })
+                        Text("Save as New")
+                    }
+                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(selected = !isNew, onClick = { isNew = false })
+                        Text("Overwrite Existing")
+                    }
+                }
+                
+                if (isNew) {
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        label = { Text("Dataset Name") },
+                        singleLine = true,
+                    )
+                } else if (existingDatasets.isNotEmpty()) {
+                    var expanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                    Box {
+                        androidx.compose.material3.OutlinedButton(onClick = { expanded = true }) {
+                            Text(existingDatasets.find { it.id == selectedDatasetId }?.name ?: "Select Dataset")
+                        }
+                        DropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false }
+                        ) {
+                            existingDatasets.forEach { dataset ->
+                                DropdownMenuItem(
+                                    text = { Text(dataset.name) },
+                                    onClick = {
+                                        selectedDatasetId = dataset.id
+                                        expanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (name.isNotBlank()) onSave(name)
+                    if (isNew && newName.isNotBlank()) {
+                        onSaveNew(newName)
+                    } else if (!isNew && selectedDatasetId != null) {
+                        onUpdateExisting(selectedDatasetId!!)
+                    }
                 },
-            ) { Text("Save") }
+            ) { Text(if (isNew) "Save" else "Update") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }

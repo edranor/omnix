@@ -178,6 +178,13 @@ class CatalogViewModel(
         }
     }
 
+    fun updateDataset(id: String, query: String) {
+        if (repository == null) return
+        viewModelScope.launch {
+            repository.updateDataset(id, query)
+        }
+    }
+
     private val _variantCache = MutableStateFlow<Map<String, List<ReferenceItemModel>>>(emptyMap())
 
     /** Cache of loaded variants (major, minor, overprint) mapped by a derived key. */
