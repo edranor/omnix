@@ -287,14 +287,20 @@ fun CatalogScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        showSearchBar = !showSearchBar
-                        if (showSearchBar) showSettingsPanel = false
-                    }) {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Toggle Search Bar",
-                        )
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text("Toggle Search Bar") } },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(onClick = {
+                            showSearchBar = !showSearchBar
+                            if (showSearchBar) showSettingsPanel = false
+                        }) {
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Toggle Search Bar",
+                            )
+                        }
                     }
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
