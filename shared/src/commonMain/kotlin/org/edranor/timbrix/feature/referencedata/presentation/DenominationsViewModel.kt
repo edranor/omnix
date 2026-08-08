@@ -102,6 +102,7 @@ class DenominationsViewModel(
         targetDenominationId: String,
         categoryId: String,
         multiplier: Double,
+        asFraction: Boolean,
     ) {
         viewModelScope.launch {
             try {
@@ -113,6 +114,7 @@ class DenominationsViewModel(
                         importMatchString = source.name,
                         targetDenominationId = targetDenominationId,
                         valueMultiplier = multiplier,
+                        asFraction = asFraction,
                     )
 
                     // 2. Retroactively apply to existing items
@@ -120,6 +122,7 @@ class DenominationsViewModel(
                         sourceDenominationId = source.id,
                         targetDenominationId = targetDenominationId,
                         multiplier = multiplier,
+                        asFraction = asFraction,
                     )
                 }
 

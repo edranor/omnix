@@ -75,6 +75,7 @@ fun DenominationEditor(
         targetId: String,
         categoryId: String,
         multiplier: Double,
+        asFraction: Boolean,
     ) -> Unit,
     onClearError: () -> Unit,
 ) {
@@ -164,6 +165,7 @@ fun DenominationEditor(
                 var targetDenominationId by remember { mutableStateOf<String?>(null) }
                 var categoryId by remember { mutableStateOf<String?>(null) }
                 var multiplierString by remember { mutableStateOf("1.0") }
+                var asFraction by remember { mutableStateOf(false) }
 
                 var targetDropdownExpanded by remember { mutableStateOf(false) }
                 var categoryDropdownExpanded by remember { mutableStateOf(false) }
@@ -244,6 +246,21 @@ fun DenominationEditor(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            ) {
+                                androidx.compose.material3.Checkbox(
+                                    checked = asFraction,
+                                    onCheckedChange = { asFraction = it },
+                                )
+                                Text(
+                                    text = "Format resulting face value as fraction (e.g. ¼)",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(start = Dimens.paddingSmall)
+                                )
+                            }
                         }
                     },
                     confirmButton = {
@@ -256,6 +273,7 @@ fun DenominationEditor(
                                         targetDenominationId!!,
                                         categoryId!!,
                                         parsedMultiplier,
+                                        asFraction,
                                     )
                                 }
                             },

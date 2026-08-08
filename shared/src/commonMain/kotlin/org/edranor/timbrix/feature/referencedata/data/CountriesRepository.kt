@@ -225,6 +225,7 @@ class CountriesRepository(
         importMatchString: String,
         targetDenominationId: String,
         valueMultiplier: Double,
+        asFraction: Boolean,
     ) {
         val newId = "rule_${importMatchString.hashCode().toUInt()}_${targetDenominationId.hashCode().toUInt()}"
         queries.insertDenominationImportRule(
@@ -234,6 +235,7 @@ class CountriesRepository(
             importMatchString,
             targetDenominationId,
             valueMultiplier,
+            if (asFraction) 1L else 0L,
         )
     }
 }

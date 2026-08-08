@@ -54,7 +54,8 @@ CREATE TABLE denomination_import_rule (
     country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
     import_match_string TEXT NOT NULL,
     target_denomination_id TEXT NOT NULL REFERENCES country_denomination(id) ON DELETE CASCADE,
-    value_multiplier REAL NOT NULL
+    value_multiplier REAL NOT NULL,
+    as_fraction INTEGER DEFAULT 0
 );
 
 CREATE TABLE reference_item (
@@ -292,8 +293,8 @@ getDenominationByNameAndCountry:
 SELECT * FROM country_denomination WHERE name = ? AND country_id = ? LIMIT 1;
 
 insertDenominationImportRule:
-INSERT OR REPLACE INTO denomination_import_rule (id, category_id, country_id, import_match_string, target_denomination_id, value_multiplier)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO denomination_import_rule (id, category_id, country_id, import_match_string, target_denomination_id, value_multiplier, as_fraction)
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 getDenominationImportRule:
 SELECT * FROM denomination_import_rule 
@@ -306,8 +307,25 @@ getItemsByDenominationId:
 SELECT * FROM reference_item WHERE denomination_id = ?;
 
 insertReferenceItem:
-INSERT OR REPLACE INTO reference_item (id, category_id, country_id, title, issue_year, issue_date, face_value, denomination_id, source_id, source_ref, major_variant_root_source_ref, minor_variant_root_source_ref, overprint_root_source_ref, details)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO reference_item (id, category_id, country_id, title, issue_year, issue_date, face_value, denomination_id, source_id, source_ref, major_variant_root_source_ref, minor_variant_root_source_ref, overprint_root_source_ref, details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(id) DO UPDATE SET
+    category_id = excluded.category_id,
+    country_id = excluded.country_id,
+    title = excluded.title,
+    issue_year = excluded.issue_year,
+    issue_date = excluded.issue_date,
+    face_value = excluded.face_value,
+    denomination_id = excluded.denomination_id,
+    source_id = excluded.source_id,
+    source_ref = excluded.source_ref,
+    major_variant_root_source_ref = excluded.major_variant_root_source_ref,
+    minor_variant_root_source_ref = excluded.minor_variant_root_source_ref,
+    overprint_root_source_ref = excluded.overprint_root_source_ref,
+    details = excluded.details;
+
+getReferenceItemIdBySource:
+SELECT id FROM reference_item WHERE source_id = ? AND source_ref = ? LIMIT 1;
 
 countReferenceItems:
 SELECT COUNT(*) FROM reference_item_publisher_code WHERE publisher_id = ?;

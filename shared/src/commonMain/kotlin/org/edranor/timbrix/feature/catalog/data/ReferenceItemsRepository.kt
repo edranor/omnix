@@ -287,6 +287,13 @@ class ReferenceItemsRepository(
     }
 
     /**
+     * Retrieves a specific catalog item ID by its source ID and reference.
+     */
+    fun getReferenceItemIdBySource(sourceId: String, sourceRef: String): String? {
+        return queries.getReferenceItemIdBySource(sourceId, sourceRef).executeAsOneOrNull()
+    }
+
+    /**
      * Retrieves all unique tags/themes across all catalog items.
      */
     fun getAllTags(): Flow<List<String>> {
@@ -555,14 +562,24 @@ class ReferenceItemsRepository(
         sourceDenominationId: String,
         targetDenominationId: String,
         multiplier: Double,
+        asFraction: Boolean,
     ) {
         transaction {
             val items = queries.getItemsByDenominationId(sourceDenominationId).executeAsList()
             for (item in items) {
-                val newFaceValue =
-                    item.face_value?.toDoubleOrNull()?.let {
-                        it * multiplier
-                    }?.toString()
+                var newFaceValueStr: String? = null
+                if (item.face_value != null) {
+                    val parsedValue = org.edranor.timbrix.domain.utils.FractionalMath.parseToDouble(item.face_value)
+                    if (parsedValue != null) {
+                        val multiplied = parsedValue * multiplier
+                        newFaceValueStr = if (asFraction) {
+                            org.edranor.timbrix.domain.utils.FractionalMath.formatFraction(multiplied)
+                        } else {
+                            multiplied.toString()
+                        }
+                    }
+                }
+                val newFaceValue = newFaceValueStr ?: item.face_value
 
                 queries.insertReferenceItem(
                     id = item.id,
@@ -581,7 +598,6 @@ class ReferenceItemsRepository(
                     details = item.details,
                 )
             }
-            queries.deleteCountryDenomination(sourceDenominationId)
         }
     }
 

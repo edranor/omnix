@@ -222,10 +222,10 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onSetEditingSymbol = vm::setEditingSymbolDenomination,
                             onSetEditingDenomination = vm::setEditingDenomination,
                             onUpdateDetails = vm::updateDetails,
-                            onCreateMappingRule = { sourceId, targetId, categoryId, multiplier ->
+                            onCreateMappingRule = { sourceId, targetId, categoryId, multiplier, asFraction ->
                                 val source = denominations.find { it.id == sourceId }
                                 if (source != null) {
-                                    vm.applyRule(source, targetId, categoryId, multiplier)
+                                    vm.applyRule(source, targetId, categoryId, multiplier, asFraction)
                                 }
                             },
                             onClearError = vm::clearError,

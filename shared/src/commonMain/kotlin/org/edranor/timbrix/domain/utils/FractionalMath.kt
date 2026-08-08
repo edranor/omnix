@@ -24,9 +24,9 @@ object FractionalMath {
 
         val fractionString =
             when (fractionPart) {
-                25 -> "1/4"
-                50 -> "1/2"
-                75 -> "3/4"
+                25 -> "¼"
+                50 -> "½"
+                75 -> "¾"
                 else -> return value.toString().removeSuffix(".0")
             }
 
