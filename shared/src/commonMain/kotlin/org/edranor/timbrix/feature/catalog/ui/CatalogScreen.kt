@@ -50,7 +50,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser
 import org.edranor.timbrix.feature.catalog.domain.QueryExpr
@@ -402,9 +410,9 @@ fun CatalogScreen(
                                 IconButton(onClick = { searchModeRawText = !searchModeRawText }) {
                                     val icon =
                                         if (searchModeRawText) {
-                                            androidx.compose.material.icons.Icons.Default.ViewAgenda
+                                            Icons.Default.ViewAgenda
                                         } else {
-                                            androidx.compose.material.icons.Icons.Default.Code
+                                            Icons.Default.Code
                                         }
                                     androidx.compose.material3.Icon(
                                         imageVector = icon,
@@ -475,19 +483,12 @@ fun CatalogScreen(
                                     try {
                                         val ast = CatalogQueryParser(searchQuery).parse()
 
-                                        fun flattenAst(ast: QueryExpr?): List<String> {
+                                        fun flattenAst(ast: QueryExpr?): List<Any> {
                                             if (ast == null) return emptyList()
                                             return when (ast) {
                                                 is QueryExpr.And -> flattenAst(ast.left) + flattenAst(ast.right)
                                                 is QueryExpr.Or -> flattenAst(ast.left) + listOf("OR") + flattenAst(ast.right)
-                                                is QueryExpr.Condition ->
-                                                    listOf(
-                                                        "${ast.field} ${ast.operator} ${ast.value}",
-                                                    )
-                                                is org.edranor.timbrix.feature.catalog.domain.QueryExpr.TextSearch ->
-                                                    listOf(
-                                                        "\"${ast.query}\"",
-                                                    )
+                                                else -> listOf(ast)
                                             }
                                         }
                                         flattenAst(ast)
@@ -521,18 +522,59 @@ fun CatalogScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         items(chips.size) { index ->
-                                            val text = chips[index]
-                                            if (text == "OR") {
-                                                Text(
-                                                    "OR",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                )
-                                            } else {
-                                                androidx.compose.material3.AssistChip(
-                                                    onClick = { showAdvancedSearch = true },
-                                                    label = { Text(text) },
-                                                )
+                                            when (val item = chips[index]) {
+                                                "OR" -> {
+                                                    Text(
+                                                        "OR",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                    )
+                                                }
+                                                is QueryExpr.Condition -> {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha=0.3f)),
+                                                    ) {
+                                                        androidx.compose.foundation.layout.Row(
+                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Text(item.field, fontWeight = FontWeight.Bold)
+                                                            Text(" ${item.operator} ", color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha=0.7f))
+                                                            Text(item.value.toString())
+                                                        }
+                                                    }
+                                                }
+                                                is QueryExpr.TextSearch -> {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha=0.3f)),
+                                                    ) {
+                                                        androidx.compose.foundation.layout.Row(
+                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            androidx.compose.material3.Icon(
+                                                                imageVector = Icons.Default.Search,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(16.dp),
+                                                                tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha=0.7f)
+                                                            )
+                                                            Spacer(modifier = Modifier.width(4.dp))
+                                                            Text("\"${item.query}\"")
+                                                        }
+                                                    }
+                                                }
+                                                else -> {
+                                                    androidx.compose.material3.AssistChip(
+                                                        onClick = { showAdvancedSearch = true },
+                                                        label = { Text(item.toString()) },
+                                                    )
+                                                }
                                             }
                                         }
                                     }
