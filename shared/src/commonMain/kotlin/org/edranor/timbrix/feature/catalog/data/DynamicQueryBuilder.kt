@@ -79,6 +79,15 @@ class DynamicQueryBuilder {
                         binds.addAll(list.filterNotNull())
                     }
                     sql.append(")")
+                } else if (expr.operator.equals("STARTSWITH", ignoreCase = true)) {
+                    sql.append(column).append(" LIKE ?")
+                    binds.add("${expr.value}%")
+                } else if (expr.operator.equals("ENDSWITH", ignoreCase = true)) {
+                    sql.append(column).append(" LIKE ?")
+                    binds.add("%${expr.value}")
+                } else if (expr.operator.equals("INCLUDES", ignoreCase = true)) {
+                    sql.append(column).append(" LIKE ?")
+                    binds.add("%${expr.value}%")
                 } else {
                     sql.append(column).append(" ").append(expr.operator).append(" ?")
                     binds.add(expr.value)

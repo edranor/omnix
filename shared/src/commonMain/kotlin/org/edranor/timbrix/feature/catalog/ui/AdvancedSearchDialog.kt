@@ -70,12 +70,13 @@ fun AdvancedSearchDialog(
                 ),
         )
 
-    val operators = listOf("=", "!=", "<", ">", "<=", ">=", "LIKE", "IN")
+    val operators = listOf("=", "!=", "<", ">", "<=", ">=", "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "IN")
     val logicalOps = listOf("AND", "OR")
 
     val currentQueryStr = remember(conditions) {
         conditions.filter { it.value.isNotBlank() }.joinToString(" ") { cond ->
-            val isLikeOrHasSpace = cond.value.contains(" ") || cond.operator == "LIKE"
+            val isStringOp = cond.operator in listOf("LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES")
+            val isLikeOrHasSpace = cond.value.contains(" ") || isStringOp
             val isNotIn = cond.operator != "IN"
             val valueStr = if (isLikeOrHasSpace && isNotIn) "\"${cond.value}\"" else cond.value
             val isLast = conditions.last() == cond

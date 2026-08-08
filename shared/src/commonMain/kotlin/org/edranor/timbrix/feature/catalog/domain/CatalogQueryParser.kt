@@ -122,6 +122,7 @@ class CatalogQueryParser(private val input: String) {
                     "AND" -> tokens.add(Token(TokenType.AND, text, start))
                     "OR" -> tokens.add(Token(TokenType.OR, text, start))
                     "IN" -> tokens.add(Token(TokenType.IN, text, start))
+                    "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES" -> tokens.add(Token(TokenType.OPERATOR, text.uppercase(), start))
                     else -> tokens.add(Token(TokenType.IDENTIFIER, text, start))
                 }
             }
