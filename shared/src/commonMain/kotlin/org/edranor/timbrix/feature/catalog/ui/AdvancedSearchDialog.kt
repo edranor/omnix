@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -212,12 +213,28 @@ fun AdvancedSearchDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                TextButton(onClick = {
-                    conditions = conditions + SearchCondition()
-                }) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Condition")
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add Condition")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = {
+                        conditions = conditions + SearchCondition()
+                    }) {
+                        Icon(Icons.Default.Add, contentDescription = "Add Condition")
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Add Condition")
+                    }
+
+                    if (conditions.size > 1 || conditions.first().value.isNotBlank()) {
+                        TextButton(onClick = {
+                            conditions = listOf(SearchCondition())
+                        }) {
+                            Icon(Icons.Default.Clear, contentDescription = "Clear All")
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Clear All")
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))
