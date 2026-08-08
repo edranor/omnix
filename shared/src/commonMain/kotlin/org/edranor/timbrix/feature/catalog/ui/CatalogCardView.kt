@@ -40,6 +40,7 @@ fun CatalogCardView(
     currentPage: Int,
     totalPages: Int,
     visibleColumns: List<CatalogColumn>,
+    columnAbbreviations: Map<String, String> = emptyMap(),
     onNextPage: () -> Unit,
     onPrevPage: () -> Unit,
     variantCache: Map<String, List<ReferenceItemModel>>,
@@ -84,6 +85,7 @@ fun CatalogCardView(
                 ReferenceItemCard(
                     item = item,
                     visibleColumns = visibleColumns,
+                    columnAbbreviations = columnAbbreviations,
                     variantCache = variantCache,
                     onLoadMajorVariants = onLoadMajorVariants,
                     onLoadMinorVariants = onLoadMinorVariants,

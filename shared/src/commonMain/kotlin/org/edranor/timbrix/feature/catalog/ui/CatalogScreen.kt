@@ -67,6 +67,8 @@ fun CatalogScreen(
     val allColumns by layoutViewModel.allColumns.collectAsState()
     val columnAlignments by layoutViewModel.columnAlignments.collectAsState()
     val columnWeights by layoutViewModel.columnWeights.collectAsState()
+    val tableColumnAbbreviations by layoutViewModel.tableColumnAbbreviations.collectAsState()
+    val cardColumnAbbreviations by layoutViewModel.cardColumnAbbreviations.collectAsState()
     val cardColumnSpacing by layoutViewModel.cardColumnSpacing.collectAsState()
     val cardMaxHeight by layoutViewModel.cardMaxHeight.collectAsState()
     val cardTitleFieldCount by layoutViewModel.cardTitleFieldCount.collectAsState()
@@ -96,6 +98,7 @@ fun CatalogScreen(
     val totalPages = if (totalItems == 0L) 1 else ((totalItems + pageSize - 1) / pageSize).toInt()
 
     val currentVisibleColumns = if (isTableView) tableVisibleColumns else cardVisibleColumns
+    val currentAbbreviations = if (isTableView) tableColumnAbbreviations else cardColumnAbbreviations
 
     Scaffold(
         snackbarHost = {
@@ -229,6 +232,7 @@ fun CatalogScreen(
                             visibleColumns = tableVisibleColumns,
                             columnAlignments = columnAlignments,
                             columnWeights = columnWeights,
+                            columnAbbreviations = tableColumnAbbreviations,
                             listState = listState,
                             onNextPage = onNextPage,
                             onPrevPage = onPrevPage,
@@ -250,6 +254,7 @@ fun CatalogScreen(
                             currentPage = currentPage,
                             totalPages = totalPages,
                             visibleColumns = cardVisibleColumns,
+                            columnAbbreviations = cardColumnAbbreviations,
                             onNextPage = onNextPage,
                             onPrevPage = onPrevPage,
                             variantCache = variantCache,
@@ -281,6 +286,7 @@ fun CatalogScreen(
                                 availableColumns = allColumns,
                                 columnAlignments = columnAlignments,
                                 columnWeights = columnWeights,
+                                columnAbbreviations = currentAbbreviations,
                                 showAdvancedSettings = isTableView,
                                 cardColumnSpacing = cardColumnSpacing,
                                 cardMaxHeight = cardMaxHeight,
@@ -297,6 +303,7 @@ fun CatalogScreen(
                                 onToggle = layoutViewModel::toggleColumn,
                                 onAlignmentToggle = layoutViewModel::toggleColumnAlignment,
                                 onWeightChange = layoutViewModel::setColumnWeight,
+                                onAbbreviationChange = layoutViewModel::setColumnAbbreviation,
                                 onReorder = layoutViewModel::reorderColumn,
                                 onToggleSide = { panelOnLeft = !panelOnLeft },
                                 onClose = { showSettingsPanel = false },

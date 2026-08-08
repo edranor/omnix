@@ -68,6 +68,7 @@ data class ColumnSettingsState(
     val availableColumns: List<CatalogColumn>,
     val columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
     val columnWeights: Map<String, Float> = emptyMap(),
+    val columnAbbreviations: Map<String, String> = emptyMap(),
     val showAdvancedSettings: Boolean = true,
     val cardColumnSpacing: Float = 32f,
     val cardMaxHeight: Float = 120f,
@@ -84,6 +85,7 @@ data class ColumnSettingsEvents(
     val onToggle: (CatalogColumn) -> Unit,
     val onAlignmentToggle: (CatalogColumn) -> Unit,
     val onWeightChange: (CatalogColumn, Float) -> Unit,
+    val onAbbreviationChange: (CatalogColumn, String) -> Unit = { _, _ -> },
     val onReorder: (from: Int, to: Int) -> Unit,
     val onToggleSide: () -> Unit,
     val onClose: () -> Unit,
@@ -341,6 +343,7 @@ fun ColumnSettingsPanel(
 
                                 val weight = state.columnWeights[column.id] ?: column.weight
                                 val align = state.columnAlignments[column.id] ?: column.alignment
+                                val abbreviation = state.columnAbbreviations[column.id]
 
                                 ColumnSettingsRow(
                                     column = column,
@@ -349,6 +352,7 @@ fun ColumnSettingsPanel(
                                     isRepeatedInBody = isRepeatedInBody,
                                     weight = weight,
                                     align = align,
+                                    abbreviation = abbreviation,
                                     isDragging = isDragging,
                                     showAdvancedSettings = state.showAdvancedSettings,
                                     dragHandleModifier = Modifier.draggableHandle(),
@@ -362,6 +366,7 @@ fun ColumnSettingsPanel(
                                     },
                                     onColumnWeightChange = events.onWeightChange,
                                     onColumnAlignmentToggle = events.onAlignmentToggle,
+                                    onAbbreviationChange = events.onAbbreviationChange,
                                 )
                             }
                         }
@@ -391,6 +396,7 @@ fun ColumnSettingsPanel(
  * @param isRepeatedInBody Whether the column is repeated in the body even if it is a title field.
  * @param weight The current weight of the column (for table layouts).
  * @param align The current alignment of the column (for table layouts).
+ * @param abbreviation The current abbreviation text.
  * @param isDragging Whether this row is currently being dragged for reordering.
  * @param showAdvancedSettings Whether to show advanced table settings (alignment, weight).
  * @param dragHandleModifier The modifier to apply to the drag handle icon.
@@ -398,6 +404,7 @@ fun ColumnSettingsPanel(
  * @param onToggleRepeatInBody Callback invoked when the repeat-in-body setting is toggled.
  * @param onColumnWeightChange Callback invoked when the column's weight is changed.
  * @param onColumnAlignmentToggle Callback invoked when the column's alignment is toggled.
+ * @param onAbbreviationChange Callback invoked when the abbreviation is changed.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -408,6 +415,7 @@ private fun ColumnSettingsRow(
     isRepeatedInBody: Boolean,
     weight: Float,
     align: ColumnAlignment,
+    abbreviation: String?,
     isDragging: Boolean,
     showAdvancedSettings: Boolean,
     dragHandleModifier: Modifier,
@@ -415,17 +423,13 @@ private fun ColumnSettingsRow(
     onToggleRepeatInBody: (CatalogColumn) -> Unit,
     onColumnWeightChange: (CatalogColumn, Float) -> Unit,
     onColumnAlignmentToggle: (CatalogColumn) -> Unit,
+    onAbbreviationChange: (CatalogColumn, String) -> Unit,
 ) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                .toggleable(
-                    value = isChecked,
-                    role = Role.Checkbox,
-                    onValueChange = { onColumnToggle(column) },
-                )
                 .padding(vertical = Dimens.paddingSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -435,22 +439,62 @@ private fun ColumnSettingsRow(
             modifier = dragHandleModifier.padding(end = Dimens.paddingSmall),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Checkbox(
-            checked = isChecked,
-            onCheckedChange = null,
-        )
-        Text(
-            text = column.title,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (isChecked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
+
+        Row(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .toggleable(
+                        value = isChecked,
+                        role = Role.Checkbox,
+                        onValueChange = { onColumnToggle(column) },
+                    ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = isChecked,
+                onCheckedChange = null,
+            )
+            Text(
+                text = column.title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (isChecked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f).padding(start = Dimens.paddingExtraSmall, end = Dimens.paddingSmall),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+
+        if (isChecked) {
+            androidx.compose.foundation.text.BasicTextField(
+                value = abbreviation ?: "",
+                onValueChange = { onAbbreviationChange(column, it) },
+                textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                singleLine = true,
+                modifier =
+                    Modifier
+                        .width(60.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                        .padding(horizontal = Dimens.paddingExtraSmall, vertical = 4.dp),
+                decorationBox = { innerTextField ->
+                    if (abbreviation.isNullOrEmpty()) {
+                        Text(
+                            text = "Label",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            maxLines = 1,
+                        )
+                    }
+                    innerTextField()
+                },
+            )
+        }
 
         if (isTitleField && isChecked) {
             TooltipIconButton(
                 text = stringResource(Res.string.repeat_field_in_body_layout),
                 onClick = { onToggleRepeatInBody(column) },
-                modifier = Modifier.padding(end = Dimens.paddingSmall),
+                modifier = Modifier.padding(end = Dimens.paddingSmall, start = Dimens.paddingSmall),
             ) {
                 Icon(
                     imageVector = Icons.Default.ContentCopy,
@@ -468,14 +512,15 @@ private fun ColumnSettingsRow(
         }
 
         if (showAdvancedSettings && isChecked) {
-            if (isChecked) {
-                androidx.compose.material3.Slider(
-                    value = weight,
-                    onValueChange = { onColumnWeightChange(column, it) },
-                    valueRange = 0.2f..3.0f,
-                    modifier = Modifier.width(Dimens.alignmentBoxWidth).height(Dimens.sliderHeight).padding(end = Dimens.paddingSmall),
-                )
-            }
+            androidx.compose.material3.Slider(
+                value = weight,
+                onValueChange = { onColumnWeightChange(column, it) },
+                valueRange = 0.2f..3.0f,
+                modifier =
+                    Modifier.width(
+                        Dimens.alignmentBoxWidth,
+                    ).height(Dimens.sliderHeight).padding(start = Dimens.paddingSmall, end = Dimens.paddingSmall),
+            )
 
             IconButton(onClick = { onColumnAlignmentToggle(column) }) {
                 when (align) {

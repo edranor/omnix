@@ -45,6 +45,8 @@ class CatalogLayoutViewModel(
         private const val SETTING_CARD_VISIBLE_COLUMNS = "card_visible_columns"
         private const val SETTING_COLUMN_ALIGNMENTS = "column_alignments"
         private const val SETTING_COLUMN_WEIGHTS = "column_weights"
+        private const val SETTING_TABLE_COLUMN_ABBREVIATIONS = "table_column_abbreviations"
+        private const val SETTING_CARD_COLUMN_ABBREVIATIONS = "card_column_abbreviations"
         private const val SETTING_CARD_COLUMN_SPACING = "card_column_spacing"
         private const val SETTING_CARD_MAX_HEIGHT = "card_max_height"
         private const val SETTING_CARD_TITLE_FIELDS = "card_title_fields"
@@ -131,6 +133,12 @@ class CatalogLayoutViewModel(
 
     /** State representing the relative layout weights for each column, mapped by column ID. */
     val columnWeights: StateFlow<Map<String, Float>> = _columnWeights.asStateFlow()
+
+    private val _tableColumnAbbreviations = MutableStateFlow<Map<String, String>>(emptyMap())
+    val tableColumnAbbreviations: StateFlow<Map<String, String>> = _tableColumnAbbreviations.asStateFlow()
+
+    private val _cardColumnAbbreviations = MutableStateFlow<Map<String, String>>(emptyMap())
+    val cardColumnAbbreviations: StateFlow<Map<String, String>> = _cardColumnAbbreviations.asStateFlow()
 
     /**
      * Sets the active category ID and reloads the specific settings for this category.
@@ -247,6 +255,30 @@ class CatalogLayoutViewModel(
                 _columnWeights.value = map
             } else {
                 _columnWeights.value = emptyMap()
+            }
+
+            val savedTableAbbreviations = settingsRepository?.getSetting(getSettingKey(SETTING_TABLE_COLUMN_ABBREVIATIONS))
+            if (!savedTableAbbreviations.isNullOrBlank()) {
+                val map =
+                    savedTableAbbreviations.split(",").mapNotNull { part ->
+                        val split = part.split(":")
+                        if (split.size >= 2) split[0] to split.drop(1).joinToString(":") else null
+                    }.toMap()
+                _tableColumnAbbreviations.value = map
+            } else {
+                _tableColumnAbbreviations.value = emptyMap()
+            }
+
+            val savedCardAbbreviations = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_COLUMN_ABBREVIATIONS))
+            if (!savedCardAbbreviations.isNullOrBlank()) {
+                val map =
+                    savedCardAbbreviations.split(",").mapNotNull { part ->
+                        val split = part.split(":")
+                        if (split.size >= 2) split[0] to split.drop(1).joinToString(":") else null
+                    }.toMap()
+                _cardColumnAbbreviations.value = map
+            } else {
+                _cardColumnAbbreviations.value = emptyMap()
             }
 
             val savedSpacing = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_COLUMN_SPACING))
@@ -422,6 +454,41 @@ class CatalogLayoutViewModel(
 
         val serialized = currentMap.entries.joinToString(",") { "${it.key}:${it.value.name}" }
         settingsRepository?.upsertSetting(getSettingKey(SETTING_COLUMN_ALIGNMENTS), serialized)
+    }
+
+    /**
+     * Sets a custom abbreviation for the specified column in the current layout mode.
+     *
+     * @param column The column to update.
+     * @param abbr The new abbreviation (or empty to remove).
+     */
+    fun setColumnAbbreviation(
+        column: CatalogColumn,
+        abbr: String,
+    ) {
+        if (_isTableView.value) {
+            val currentMap = _tableColumnAbbreviations.value.toMutableMap()
+            if (abbr.isEmpty()) {
+                currentMap.remove(column.id)
+            } else {
+                currentMap[column.id] = abbr
+            }
+            _tableColumnAbbreviations.value = currentMap
+
+            val serialized = currentMap.entries.joinToString(",") { "${it.key}:${it.value}" }
+            settingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_COLUMN_ABBREVIATIONS), serialized)
+        } else {
+            val currentMap = _cardColumnAbbreviations.value.toMutableMap()
+            if (abbr.isEmpty()) {
+                currentMap.remove(column.id)
+            } else {
+                currentMap[column.id] = abbr
+            }
+            _cardColumnAbbreviations.value = currentMap
+
+            val serialized = currentMap.entries.joinToString(",") { "${it.key}:${it.value}" }
+            settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_COLUMN_ABBREVIATIONS), serialized)
+        }
     }
 
     /**

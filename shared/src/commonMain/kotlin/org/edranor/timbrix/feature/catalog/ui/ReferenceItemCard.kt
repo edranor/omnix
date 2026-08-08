@@ -59,6 +59,7 @@ import org.edranor.timbrix.ui.components.CodeWithInfoPopup
 fun ReferenceItemCard(
     item: ReferenceItemModel,
     visibleColumns: List<CatalogColumn>,
+    columnAbbreviations: Map<String, String> = emptyMap(),
     modifier: Modifier = Modifier,
     variantCache: Map<String, List<ReferenceItemModel>>,
     onLoadMajorVariants: ((String) -> Unit)? = null,
@@ -189,14 +190,14 @@ fun ReferenceItemCard(
                             is CatalogColumn.Variant -> {} // Rendered in header
                             is CatalogColumn.Title -> {
                                 Text(
-                                    text = "Title: ${item.title}",
+                                    text = "${columnAbbreviations[column.id] ?: column.displayTitle}: ${item.title}",
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                             is CatalogColumn.Country -> {
                                 if (item.displayCountry != null) {
                                     Text(
-                                        text = "Country: ${item.displayCountry}",
+                                        text = "${columnAbbreviations[column.id] ?: column.displayTitle}: ${item.displayCountry}",
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
                                 }
@@ -204,7 +205,8 @@ fun ReferenceItemCard(
                             is CatalogColumn.SourceRef -> {
                                 if (item.sourceRef != null) {
                                     val sourceInfo = item.sourceCode?.let { " ($it)" } ?: ""
-                                    val displayText = "Source Ref: ${item.sourceRef}$sourceInfo"
+                                    val prefix = columnAbbreviations[column.id] ?: column.displayTitle
+                                    val displayText = "$prefix: ${item.sourceRef}$sourceInfo"
 
                                     if (item.sourceFullName != null) {
                                         CodeWithInfoPopup(
@@ -225,7 +227,8 @@ fun ReferenceItemCard(
                             is CatalogColumn.CatalogCode -> {
                                 if (item.catalogCode != null) {
                                     val publisherInfo = item.defaultCatalogName?.let { " ($it)" } ?: ""
-                                    val displayText = "Catalog: ${item.catalogCode}$publisherInfo"
+                                    val prefix = columnAbbreviations[column.id] ?: column.displayTitle
+                                    val displayText = "$prefix: ${item.catalogCode}$publisherInfo"
 
                                     val tooltipInfo =
                                         if (item.allCatalogs.isNotEmpty()) {
@@ -252,20 +255,21 @@ fun ReferenceItemCard(
                             }
                             is CatalogColumn.Issued -> {
                                 Text(
-                                    text = "Issued: ${item.issueDate ?: "Unknown"}",
+                                    text = "${columnAbbreviations[column.id] ?: column.displayTitle}: ${item.issueDate ?: "Unknown"}",
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                             is CatalogColumn.IssueYear -> {
+                                val prefix = columnAbbreviations[column.id] ?: column.displayTitle
                                 Text(
-                                    text = "Year: ${item.issueYear?.toString() ?: "Unknown"}",
+                                    text = "$prefix: ${item.issueYear?.toString() ?: "Unknown"}",
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                             is CatalogColumn.FaceValue -> {
                                 if (item.faceValue != null) {
                                     Text(
-                                        text = "Face Value: ${item.displayFaceValue}",
+                                        text = "${columnAbbreviations[column.id] ?: column.displayTitle}: ${item.displayFaceValue}",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -274,7 +278,7 @@ fun ReferenceItemCard(
                             is CatalogColumn.Denomination -> {
                                 if (item.displayDenominationName != null) {
                                     Text(
-                                        text = "Denomination: ${item.displayDenominationName}",
+                                        text = "${columnAbbreviations[column.id] ?: column.displayTitle}: ${item.displayDenominationName}",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -284,7 +288,7 @@ fun ReferenceItemCard(
                                 val rawValue = item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
                                 if (!rawValue.isNullOrBlank()) {
                                     Text(
-                                        text = "${column.title}: $rawValue",
+                                        text = "${columnAbbreviations[column.id] ?: column.displayTitle}: $rawValue",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

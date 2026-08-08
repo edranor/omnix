@@ -40,6 +40,7 @@ data class ResolvedCatalogColumn(
     val column: CatalogColumn,
     val weight: Float,
     val alignment: ColumnAlignment,
+    val customAbbreviation: String? = null,
 )
 
 /**
@@ -172,7 +173,7 @@ fun CatalogTableRow(
                         } else if (column == CatalogColumn.SourceRef && sourceHeaderOverride != null) {
                             sourceHeaderOverride to sourceHeaderTooltip
                         } else {
-                            column.title to null
+                            (resolved.customAbbreviation ?: column.displayTitle) to null
                         }
 
                     if (tooltipText != null) {

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.PaginationControls
 
@@ -47,6 +48,7 @@ fun CatalogTableView(
     visibleColumns: List<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn>,
     columnAlignments: Map<String, org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment>,
     columnWeights: Map<String, Float>,
+    columnAbbreviations: Map<String, String> = emptyMap(),
     listState: LazyListState = rememberLazyListState(),
     onNextPage: () -> Unit,
     onPrevPage: () -> Unit,
@@ -66,12 +68,13 @@ fun CatalogTableView(
     val bodyColumns = visibleColumns.filter { it !in titleColumns || tableRepeatedTitleColumnIds.contains(it.id) }
 
     val resolvedColumns =
-        androidx.compose.runtime.remember(bodyColumns, columnWeights, columnAlignments) {
+        androidx.compose.runtime.remember(bodyColumns, columnWeights, columnAlignments, columnAbbreviations) {
             bodyColumns.map { column ->
                 ResolvedCatalogColumn(
                     column = column,
                     weight = columnWeights[column.id] ?: column.weight,
                     alignment = columnAlignments[column.id] ?: column.alignment,
+                    customAbbreviation = columnAbbreviations[column.id],
                 )
             }
         }
@@ -162,20 +165,24 @@ fun CatalogTableView(
                     Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
                         val defaultCatNames = groupItems.mapNotNull { it.defaultCatalogName }.distinct()
                         val isMixed = defaultCatNames.size > 1
+                        val catalogColumn = resolvedColumns.find { it.column == CatalogColumn.CatalogCode }
+                        val catalogBaseName = catalogColumn?.customAbbreviation ?: catalogColumn?.column?.displayTitle ?: "Catalog"
                         val catalogHeader =
                             when {
-                                defaultCatNames.isEmpty() -> "Catalog"
-                                !isMixed -> "Catalog (${defaultCatNames.first()})"
-                                else -> "Catalog (*)"
+                                defaultCatNames.isEmpty() -> catalogBaseName
+                                !isMixed -> "$catalogBaseName (${defaultCatNames.first()})"
+                                else -> "$catalogBaseName (*)"
                             }
 
                         val sourceCodes = groupItems.mapNotNull { it.sourceCode }.distinct()
                         val isMixedSource = sourceCodes.size > 1
+                        val sourceColumn = resolvedColumns.find { it.column == CatalogColumn.SourceRef }
+                        val sourceBaseName = sourceColumn?.customAbbreviation ?: sourceColumn?.column?.displayTitle ?: "Source Ref"
                         val sourceHeader =
                             when {
-                                sourceCodes.isEmpty() -> "Source Ref"
-                                !isMixedSource -> "Source Ref (${sourceCodes.first()})"
-                                else -> "Source Ref (*)"
+                                sourceCodes.isEmpty() -> sourceBaseName
+                                !isMixedSource -> "$sourceBaseName (${sourceCodes.first()})"
+                                else -> "$sourceBaseName (*)"
                             }
 
                         val catalogHeaderTooltip =

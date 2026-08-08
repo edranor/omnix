@@ -24,7 +24,11 @@ sealed class CatalogColumn(
     val title: String,
     val weight: Float,
     val alignment: ColumnAlignment = ColumnAlignment.Left,
+    val abbreviation: String? = null,
 ) {
+    val displayTitle: String
+        get() = abbreviation ?: title
+
     data object Country : CatalogColumn("fix_country", "Country", 1.5f)
 
     data object CatalogCode : CatalogColumn("fix_catalog", "Catalog", 1.5f)
@@ -37,7 +41,7 @@ sealed class CatalogColumn(
 
     data object Variant : CatalogColumn("fix_variant", "Variant", 1.0f)
 
-    data object FaceValue : CatalogColumn("fix_face_value", "FV", 0.8f)
+    data object FaceValue : CatalogColumn("fix_face_value", "Face Value", 0.8f)
 
     data object Denomination : CatalogColumn("fix_denomination", "Denomination", 0.8f)
 
@@ -46,7 +50,10 @@ sealed class CatalogColumn(
     /**
      * Future-proofing for JSON-based dynamic columns.
      */
-    data class DynamicDetail(val jsonKey: String) : CatalogColumn("dyn_$jsonKey", jsonKey, 1.0f)
+    data class DynamicDetail(
+        val jsonKey: String,
+        val abbr: String? = null,
+    ) : CatalogColumn("dyn_$jsonKey", jsonKey, 1.0f, abbreviation = abbr)
 
     companion object {
         /** The default set of columns to display. */
