@@ -16,6 +16,7 @@ import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
+import kotlinx.coroutines.flow.firstOrNull
 
 /**
  * ViewModel managing the state and data loading for the catalog presentation.
@@ -117,6 +118,20 @@ class CatalogViewModel(
                 }
             }
         }
+
+    suspend fun getMatchCount(query: String): Long {
+        val categoryId = _activeCategoryId.value
+        val repo = repository ?: return 0L
+        if (query.isBlank()) {
+            return repo.getReferenceItemsCount(categoryId).firstOrNull() ?: 0L
+        }
+        return try {
+            val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse() ?: throw IllegalArgumentException("Empty parse result")
+            repo.searchByAstCount(ast, categoryId)
+        } catch (e: Exception) {
+            repo.searchReferenceItemsCount(query, categoryId).firstOrNull() ?: 0L
+        }
+    }
 
     /**
      * Updates the search query and resets the pagination to the first page.

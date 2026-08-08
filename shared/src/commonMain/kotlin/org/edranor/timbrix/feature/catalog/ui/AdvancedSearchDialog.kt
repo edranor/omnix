@@ -31,6 +31,7 @@ fun AdvancedSearchDialog(
     onDismissRequest: () -> Unit,
     onApplyQuery: (String) -> Unit,
     fetchSuggestions: (suspend (String, String) -> List<String>)? = null,
+    fetchMatchCount: (suspend (String) -> Long)? = null,
 ) {
     var conditions by remember { mutableStateOf(listOf(SearchCondition())) }
 
@@ -71,6 +72,27 @@ fun AdvancedSearchDialog(
 
     val operators = listOf("=", "!=", "<", ">", "<=", ">=", "LIKE", "IN")
     val logicalOps = listOf("AND", "OR")
+
+    val currentQueryStr = remember(conditions) {
+        conditions.filter { it.value.isNotBlank() }.joinToString(" ") { cond ->
+            val isLikeOrHasSpace = cond.value.contains(" ") || cond.operator == "LIKE"
+            val isNotIn = cond.operator != "IN"
+            val valueStr = if (isLikeOrHasSpace && isNotIn) "\"${cond.value}\"" else cond.value
+            val isLast = conditions.last() == cond
+            val opPart = if (isLast) "" else cond.logicalOp
+            val actualField = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
+            "$actualField ${cond.operator} $valueStr $opPart".trim()
+        }.trim()
+    }
+
+    var matchCount by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(currentQueryStr) {
+        if (currentQueryStr.isNotBlank() && fetchMatchCount != null) {
+            matchCount = fetchMatchCount(currentQueryStr)
+        } else {
+            matchCount = null
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -200,28 +222,29 @@ fun AdvancedSearchDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismissRequest) {
-                        Text("Cancel")
+                    if (matchCount != null) {
+                        Text(
+                            text = if (matchCount == -1L) "Invalid Query" else "$matchCount items matched",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (matchCount == -1L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.width(1.dp))
                     }
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Button(onClick = {
-                        // Generate Query String
-                        val queryStr =
-                            conditions.filter { it.value.isNotBlank() }.joinToString(" ") { cond ->
-                                val isLikeOrHasSpace = cond.value.contains(" ") || cond.operator == "LIKE"
-                                val isNotIn = cond.operator != "IN"
-                                val valueStr = if (isLikeOrHasSpace && isNotIn) "\"${cond.value}\"" else cond.value
-                                val isLast = conditions.last() == cond
-                                val opPart = if (isLast) "" else cond.logicalOp
-                                val actualField = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
-                                "$actualField ${cond.operator} $valueStr $opPart".trim()
-                            }
-                        onApplyQuery(queryStr.trim())
-                        onDismissRequest()
-                    }) {
-                        Text("Apply Search")
+                    Row {
+                        TextButton(onClick = onDismissRequest) {
+                            Text("Cancel")
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Button(onClick = {
+                            onApplyQuery(currentQueryStr)
+                            onDismissRequest()
+                        }) {
+                            Text("Apply Search")
+                        }
                     }
                 }
             }

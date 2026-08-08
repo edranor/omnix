@@ -92,6 +92,7 @@ fun CatalogScreen(
             onDismissRequest = { showAdvancedSearch = false },
             onApplyQuery = { queryStr -> viewModel.setSearchQuery(queryStr) },
             fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) },
+            fetchMatchCount = { query -> viewModel.getMatchCount(query) }
         )
     }
 
