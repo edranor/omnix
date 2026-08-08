@@ -103,6 +103,7 @@ fun CatalogScreen(
 
     if (showAdvancedSearch) {
         AdvancedSearchDialog(
+            initialQuery = searchQuery,
             onDismissRequest = { showAdvancedSearch = false },
             onApplyQuery = { queryStr -> viewModel.setSearchQuery(queryStr) },
             fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) },
@@ -543,7 +544,14 @@ fun CatalogScreen(
                                                         ) {
                                                             Text(item.field, fontWeight = FontWeight.Bold)
                                                             Text(" ${item.operator} ", color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha=0.7f))
-                                                            Text(item.value.toString())
+                                                            val displayValue = if (item.value is Double && item.value as Double % 1.0 == 0.0) {
+                                                                (item.value as Double).toLong().toString()
+                                                            } else if (item.value is Float && item.value as Float % 1.0f == 0.0f) {
+                                                                (item.value as Float).toLong().toString()
+                                                            } else {
+                                                                item.value.toString()
+                                                            }
+                                                            Text(displayValue)
                                                         }
                                                     }
                                                 }

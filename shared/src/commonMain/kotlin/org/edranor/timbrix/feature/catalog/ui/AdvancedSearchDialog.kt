@@ -29,13 +29,12 @@ data class SearchCondition(
 
 @Composable
 fun AdvancedSearchDialog(
+    initialQuery: String = "",
     onDismissRequest: () -> Unit,
     onApplyQuery: (String) -> Unit,
     fetchSuggestions: (suspend (String, String) -> List<String>)? = null,
     fetchMatchCount: (suspend (String) -> Long)? = null,
 ) {
-    var conditions by remember { mutableStateOf(listOf(SearchCondition())) }
-
     val fieldGroups =
         mapOf(
             "Item" to
@@ -73,6 +72,53 @@ fun AdvancedSearchDialog(
 
     val operators = listOf("=", "!=", "<", ">", "<=", ">=", "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "IN")
     val logicalOps = listOf("AND", "OR")
+
+    val initialConditions = remember(initialQuery) {
+        if (initialQuery.isBlank()) {
+            listOf(SearchCondition())
+        } else {
+            try {
+                val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(initialQuery).parse() ?: return@remember listOf(SearchCondition())
+                fun flattenToConditions(expr: org.edranor.timbrix.feature.catalog.domain.QueryExpr, logOp: String = ""): List<SearchCondition> {
+                    return when (expr) {
+                        is org.edranor.timbrix.feature.catalog.domain.QueryExpr.And -> flattenToConditions(expr.left, "AND") + flattenToConditions(expr.right, logOp)
+                        is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Or -> flattenToConditions(expr.left, "OR") + flattenToConditions(expr.right, logOp)
+                        is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Condition -> {
+                            var foundEntity = "Item"
+                            var foundAttr = "Title"
+                            for ((entity, attrs) in fieldGroups) {
+                                for ((attr, field) in attrs) {
+                                    if (field == expr.field) {
+                                        foundEntity = entity
+                                        foundAttr = attr
+                                        break
+                                    }
+                                }
+                            }
+                            val displayValue = if (expr.value is Double && expr.value % 1.0 == 0.0) {
+                                expr.value.toLong().toString()
+                            } else if (expr.value is Float && expr.value % 1.0f == 0.0f) {
+                                expr.value.toLong().toString()
+                            } else {
+                                expr.value.toString()
+                            }
+                            listOf(SearchCondition(entity = foundEntity, attribute = foundAttr, operator = expr.operator, value = displayValue, logicalOp = logOp.ifEmpty { "AND" }))
+                        }
+                        is org.edranor.timbrix.feature.catalog.domain.QueryExpr.TextSearch -> {
+                            listOf(SearchCondition(entity = "Item", attribute = "Title", operator = "INCLUDES", value = expr.query, logicalOp = logOp.ifEmpty { "AND" }))
+                        }
+                    }
+                }
+                
+                val parsed = flattenToConditions(ast)
+                if (parsed.isNotEmpty()) parsed else listOf(SearchCondition())
+            } catch (e: Exception) {
+                listOf(SearchCondition())
+            }
+        }
+    }
+
+    var conditions by remember(initialConditions) { mutableStateOf(initialConditions) }
 
     val currentQueryStr =
         remember(conditions) {
