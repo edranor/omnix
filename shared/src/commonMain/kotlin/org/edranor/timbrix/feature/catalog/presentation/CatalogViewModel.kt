@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -16,7 +17,6 @@ import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
-import kotlinx.coroutines.flow.firstOrNull
 
 /**
  * ViewModel managing the state and data loading for the catalog presentation.
@@ -193,7 +193,10 @@ class CatalogViewModel(
         }
     }
 
-    fun updateDataset(id: String, query: String) {
+    fun updateDataset(
+        id: String,
+        query: String,
+    ) {
         if (repository == null) return
         viewModelScope.launch {
             repository.updateDataset(id, query)

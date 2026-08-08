@@ -73,18 +73,19 @@ fun AdvancedSearchDialog(
     val operators = listOf("=", "!=", "<", ">", "<=", ">=", "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "IN")
     val logicalOps = listOf("AND", "OR")
 
-    val currentQueryStr = remember(conditions) {
-        conditions.filter { it.value.isNotBlank() }.joinToString(" ") { cond ->
-            val isStringOp = cond.operator in listOf("LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES")
-            val isLikeOrHasSpace = cond.value.contains(" ") || isStringOp
-            val isNotIn = cond.operator != "IN"
-            val valueStr = if (isLikeOrHasSpace && isNotIn) "\"${cond.value}\"" else cond.value
-            val isLast = conditions.last() == cond
-            val opPart = if (isLast) "" else cond.logicalOp
-            val actualField = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
-            "$actualField ${cond.operator} $valueStr $opPart".trim()
-        }.trim()
-    }
+    val currentQueryStr =
+        remember(conditions) {
+            conditions.filter { it.value.isNotBlank() }.joinToString(" ") { cond ->
+                val isStringOp = cond.operator in listOf("LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES")
+                val isLikeOrHasSpace = cond.value.contains(" ") || isStringOp
+                val isNotIn = cond.operator != "IN"
+                val valueStr = if (isLikeOrHasSpace && isNotIn) "\"${cond.value}\"" else cond.value
+                val isLast = conditions.last() == cond
+                val opPart = if (isLast) "" else cond.logicalOp
+                val actualField = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
+                "$actualField ${cond.operator} $valueStr $opPart".trim()
+            }.trim()
+        }
 
     var matchCount by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(currentQueryStr) {
@@ -230,7 +231,7 @@ fun AdvancedSearchDialog(
                         Text(
                             text = if (matchCount == -1L) "Invalid Query" else "$matchCount items matched",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (matchCount == -1L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (matchCount == -1L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
                         Spacer(modifier = Modifier.width(1.dp))

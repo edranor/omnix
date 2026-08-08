@@ -1,20 +1,25 @@
 package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -46,13 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
+import org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser
+import org.edranor.timbrix.feature.catalog.domain.QueryExpr
 import org.edranor.timbrix.feature.catalog.presentation.CatalogLayoutViewModel
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.ViewAgenda
 import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.jetbrains.compose.resources.stringResource
@@ -96,7 +98,7 @@ fun CatalogScreen(
             onDismissRequest = { showAdvancedSearch = false },
             onApplyQuery = { queryStr -> viewModel.setSearchQuery(queryStr) },
             fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) },
-            fetchMatchCount = { query -> viewModel.getMatchCount(query) }
+            fetchMatchCount = { query -> viewModel.getMatchCount(query) },
         )
     }
 
@@ -114,7 +116,7 @@ fun CatalogScreen(
                 val name = savedDatasets.find { it.id == datasetId }?.name ?: "Dataset"
                 coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' updated successfully") }
                 showSaveDatasetDialog = false
-            }
+            },
         )
     }
 
@@ -127,7 +129,7 @@ fun CatalogScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        datasetToDelete?.let { 
+                        datasetToDelete?.let {
                             viewModel.deleteDataset(it.id)
                             coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '${it.name}' deleted") }
                         }
@@ -148,7 +150,7 @@ fun CatalogScreen(
             title = { Text("Manage Datasets") },
             text = {
                 androidx.compose.foundation.layout.Column(
-                    modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 ) {
                     if (savedDatasets.isEmpty()) {
                         Text("No saved datasets.")
@@ -157,13 +159,13 @@ fun CatalogScreen(
                             androidx.compose.foundation.layout.Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(dataset.name)
                                 IconButton(onClick = { datasetToDelete = dataset }) {
                                     androidx.compose.material3.Icon(
                                         imageVector = Icons.Default.Delete,
-                                        contentDescription = "Delete Dataset"
+                                        contentDescription = "Delete Dataset",
                                     )
                                 }
                             }
@@ -173,7 +175,7 @@ fun CatalogScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showManageDatasetsDialog = false }) { Text("Close") }
-            }
+            },
         )
     }
 
@@ -252,11 +254,11 @@ fun CatalogScreen(
                         ) {
                             categories.forEach { cat ->
                                 DropdownMenuItem(
-                                    text = { 
+                                    text = {
                                         Text(
                                             text = cat.name,
-                                            fontWeight = if (cat.id == activeCategoryId) androidx.compose.ui.text.font.FontWeight.Bold else null
-                                        ) 
+                                            fontWeight = if (cat.id == activeCategoryId) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                                        )
                                     },
                                     onClick = {
                                         viewModel.setActiveCategory(cat.id)
@@ -270,7 +272,7 @@ fun CatalogScreen(
                                             onClick = {
                                                 viewModel.setSearchQuery(dataset.queryString)
                                                 showCategoryDropdown = false
-                                            }
+                                            },
                                         )
                                     }
                                     androidx.compose.material3.HorizontalDivider()
@@ -279,7 +281,7 @@ fun CatalogScreen(
                                         onClick = {
                                             showManageDatasetsDialog = true
                                             showCategoryDropdown = false
-                                        }
+                                        },
                                     )
                                 }
                             }
@@ -388,12 +390,24 @@ fun CatalogScreen(
                         androidx.compose.foundation.layout.Row {
                             TooltipBox(
                                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-                                tooltip = { PlainTooltip { Text(if (searchModeRawText) "Switch to Visual Search" else "Switch to Raw Query") } },
+                                tooltip = {
+                                    PlainTooltip {
+                                        Text(
+                                            if (searchModeRawText) "Switch to Visual Search" else "Switch to Raw Query",
+                                        )
+                                    }
+                                },
                                 state = rememberTooltipState(),
                             ) {
                                 IconButton(onClick = { searchModeRawText = !searchModeRawText }) {
+                                    val icon =
+                                        if (searchModeRawText) {
+                                            androidx.compose.material.icons.Icons.Default.ViewAgenda
+                                        } else {
+                                            androidx.compose.material.icons.Icons.Default.Code
+                                        }
                                     androidx.compose.material3.Icon(
-                                        imageVector = if (searchModeRawText) androidx.compose.material.icons.Icons.Default.ViewAgenda else androidx.compose.material.icons.Icons.Default.Code,
+                                        imageVector = icon,
                                         contentDescription = "Toggle Search Mode",
                                     )
                                 }
@@ -453,49 +467,67 @@ fun CatalogScreen(
                             trailingIcon = trailingIcons,
                         )
                     } else {
-                        val chips = remember(searchQuery) {
-                            if (searchQuery.isBlank()) emptyList() else {
-                                try {
-                                    val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(searchQuery).parse()
-                                    fun flattenAst(ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr?): List<String> {
-                                        if (ast == null) return emptyList()
-                                        return when (ast) {
-                                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.And -> flattenAst(ast.left) + flattenAst(ast.right)
-                                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Or -> flattenAst(ast.left) + listOf("OR") + flattenAst(ast.right)
-                                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Condition -> listOf("${ast.field} ${ast.operator} ${ast.value}")
-                                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.TextSearch -> listOf("\"${ast.query}\"")
+                        val chips =
+                            remember(searchQuery) {
+                                if (searchQuery.isBlank()) {
+                                    emptyList()
+                                } else {
+                                    try {
+                                        val ast = CatalogQueryParser(searchQuery).parse()
+
+                                        fun flattenAst(ast: QueryExpr?): List<String> {
+                                            if (ast == null) return emptyList()
+                                            return when (ast) {
+                                                is QueryExpr.And -> flattenAst(ast.left) + flattenAst(ast.right)
+                                                is QueryExpr.Or -> flattenAst(ast.left) + listOf("OR") + flattenAst(ast.right)
+                                                is QueryExpr.Condition ->
+                                                    listOf(
+                                                        "${ast.field} ${ast.operator} ${ast.value}",
+                                                    )
+                                                is org.edranor.timbrix.feature.catalog.domain.QueryExpr.TextSearch ->
+                                                    listOf(
+                                                        "\"${ast.query}\"",
+                                                    )
+                                            }
                                         }
+                                        flattenAst(ast)
+                                    } catch (e: Exception) {
+                                        listOf(searchQuery)
                                     }
-                                    flattenAst(ast)
-                                } catch (e: Exception) {
-                                    listOf(searchQuery)
                                 }
                             }
-                        }
-                        
+
                         OutlinedTextField(
                             value = "",
                             onValueChange = {},
-                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium).clickable { showAdvancedSearch = true },
+                            modifier =
+                                Modifier.fillMaxWidth().padding(
+                                    bottom = Dimens.paddingMedium,
+                                ).clickable { showAdvancedSearch = true },
                             readOnly = true,
                             enabled = false,
-                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                                disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
+                            colors =
+                                androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                    disabledBorderColor = MaterialTheme.colorScheme.outline,
+                                    disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                                    disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
                             placeholder = {
                                 if (chips.isEmpty()) {
                                     Text(stringResource(Res.string.search_by_title_or_year))
                                 } else {
                                     androidx.compose.foundation.lazy.LazyRow(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         items(chips.size) { index ->
                                             val text = chips[index]
                                             if (text == "OR") {
-                                                Text("OR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                                Text(
+                                                    "OR",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
                                             } else {
                                                 androidx.compose.material3.AssistChip(
                                                     onClick = { showAdvancedSearch = true },
@@ -515,7 +547,7 @@ fun CatalogScreen(
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                     ) {
                         val message =
                             if (searchQuery.isBlank()) {
@@ -527,7 +559,7 @@ fun CatalogScreen(
                             text = message,
                             style = MaterialTheme.typography.titleMedium,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.padding(bottom = 16.dp)
+                            modifier = Modifier.padding(bottom = 16.dp),
                         )
                         if (searchQuery.isNotBlank()) {
                             androidx.compose.material3.Button(onClick = { viewModel.setSearchQuery("") }) {
@@ -668,7 +700,7 @@ fun SaveDatasetDialog(
 ) {
     var isNew by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
     var newName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
-    var selectedDatasetId by androidx.compose.runtime.remember { 
+    var selectedDatasetId by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf(existingDatasets.firstOrNull()?.id)
     }
 
@@ -687,7 +719,7 @@ fun SaveDatasetDialog(
                         Text("Overwrite Existing")
                     }
                 }
-                
+
                 if (isNew) {
                     OutlinedTextField(
                         value = newName,
@@ -703,7 +735,7 @@ fun SaveDatasetDialog(
                         }
                         DropdownMenu(
                             expanded = expanded,
-                            onDismissRequest = { expanded = false }
+                            onDismissRequest = { expanded = false },
                         ) {
                             existingDatasets.forEach { dataset ->
                                 DropdownMenuItem(
@@ -711,7 +743,7 @@ fun SaveDatasetDialog(
                                     onClick = {
                                         selectedDatasetId = dataset.id
                                         expanded = false
-                                    }
+                                    },
                                 )
                             }
                         }
