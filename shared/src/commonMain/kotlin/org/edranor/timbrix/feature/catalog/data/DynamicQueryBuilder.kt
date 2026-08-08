@@ -88,6 +88,10 @@ class DynamicQueryBuilder {
                 } else if (expr.operator.equals("INCLUDES", ignoreCase = true)) {
                     sql.append(column).append(" LIKE ?")
                     binds.add("%${expr.value}%")
+                } else if (expr.operator.equals("LIKE", ignoreCase = true)) {
+                    sql.append(column).append(" LIKE ?")
+                    val likeValue = expr.value.toString().replace("*", "%").replace("?", "_")
+                    binds.add(likeValue)
                 } else {
                     sql.append(column).append(" ").append(expr.operator).append(" ?")
                     binds.add(expr.value)
