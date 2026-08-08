@@ -49,6 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.presentation.CatalogLayoutViewModel
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ViewAgenda
 import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.jetbrains.compose.resources.stringResource
@@ -205,6 +209,7 @@ fun CatalogScreen(
     var panelOnLeft by remember { mutableStateOf(false) }
     var showCategoryDropdown by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(searchQuery.isNotEmpty()) }
+    var searchModeRawText by remember { mutableStateOf(false) }
 
     val pageSize = viewModel.pageSize
     val totalPages = if (totalCount == 0L) 1 else ((totalCount + pageSize - 1) / pageSize).toInt()
@@ -379,58 +384,131 @@ fun CatalogScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 androidx.compose.animation.AnimatedVisibility(visible = showSearchBar) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { viewModel.setSearchQuery(it) },
-                        modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
-                        placeholder = { Text(stringResource(Res.string.search_by_title_or_year)) },
-                        singleLine = true,
-                        trailingIcon = {
-                            androidx.compose.foundation.layout.Row {
-                                if (searchQuery.isNotEmpty()) {
-                                    TooltipBox(
-                                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-                                        tooltip = { PlainTooltip { Text("Clear search") } },
-                                        state = rememberTooltipState(),
-                                    ) {
-                                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                                            androidx.compose.material3.Icon(
-                                                imageVector = Icons.Default.Clear,
-                                                contentDescription = "Clear search",
-                                            )
-                                        }
-                                    }
+                    val trailingIcons: @Composable () -> Unit = {
+                        androidx.compose.foundation.layout.Row {
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                tooltip = { PlainTooltip { Text(if (searchModeRawText) "Switch to Visual Search" else "Switch to Raw Query") } },
+                                state = rememberTooltipState(),
+                            ) {
+                                IconButton(onClick = { searchModeRawText = !searchModeRawText }) {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = if (searchModeRawText) androidx.compose.material.icons.Icons.Default.ViewAgenda else androidx.compose.material.icons.Icons.Default.Code,
+                                        contentDescription = "Toggle Search Mode",
+                                    )
                                 }
+                            }
+
+                            if (searchQuery.isNotEmpty()) {
                                 TooltipBox(
                                     positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-                                    tooltip = { PlainTooltip { Text("Search Builder") } },
+                                    tooltip = { PlainTooltip { Text("Clear search") } },
                                     state = rememberTooltipState(),
                                 ) {
-                                    IconButton(onClick = { showAdvancedSearch = true }) {
+                                    IconButton(onClick = { viewModel.setSearchQuery("") }) {
                                         androidx.compose.material3.Icon(
-                                            imageVector = Icons.Default.Tune,
-                                            contentDescription = "Search Builder",
+                                            imageVector = Icons.Default.Clear,
+                                            contentDescription = "Clear search",
                                         )
                                     }
                                 }
+                            }
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                tooltip = { PlainTooltip { Text("Search Builder") } },
+                                state = rememberTooltipState(),
+                            ) {
+                                IconButton(onClick = { showAdvancedSearch = true }) {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = "Search Builder",
+                                    )
+                                }
+                            }
 
-                                if (searchQuery.isNotEmpty()) {
-                                    TooltipBox(
-                                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-                                        tooltip = { PlainTooltip { Text("Save Query as Dataset") } },
-                                        state = rememberTooltipState(),
-                                    ) {
-                                        IconButton(onClick = { showSaveDatasetDialog = true }) {
-                                            androidx.compose.material3.Icon(
-                                                imageVector = Icons.Default.Bookmarks,
-                                                contentDescription = "Save Dataset",
-                                            )
-                                        }
+                            if (searchQuery.isNotEmpty()) {
+                                TooltipBox(
+                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                    tooltip = { PlainTooltip { Text("Save Query as Dataset") } },
+                                    state = rememberTooltipState(),
+                                ) {
+                                    IconButton(onClick = { showSaveDatasetDialog = true }) {
+                                        androidx.compose.material3.Icon(
+                                            imageVector = Icons.Default.Bookmarks,
+                                            contentDescription = "Save Dataset",
+                                        )
                                     }
                                 }
                             }
-                        },
-                    )
+                        }
+                    }
+
+                    if (searchModeRawText) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { viewModel.setSearchQuery(it) },
+                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+                            placeholder = { Text(stringResource(Res.string.search_by_title_or_year)) },
+                            singleLine = true,
+                            trailingIcon = trailingIcons,
+                        )
+                    } else {
+                        val chips = remember(searchQuery) {
+                            if (searchQuery.isBlank()) emptyList() else {
+                                try {
+                                    val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(searchQuery).parse()
+                                    fun flattenAst(ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr?): List<String> {
+                                        if (ast == null) return emptyList()
+                                        return when (ast) {
+                                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.And -> flattenAst(ast.left) + flattenAst(ast.right)
+                                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Or -> flattenAst(ast.left) + listOf("OR") + flattenAst(ast.right)
+                                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Condition -> listOf("${ast.field} ${ast.operator} ${ast.value}")
+                                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.TextSearch -> listOf("\"${ast.query}\"")
+                                        }
+                                    }
+                                    flattenAst(ast)
+                                } catch (e: Exception) {
+                                    listOf(searchQuery)
+                                }
+                            }
+                        }
+                        
+                        OutlinedTextField(
+                            value = "",
+                            onValueChange = {},
+                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium).clickable { showAdvancedSearch = true },
+                            readOnly = true,
+                            enabled = false,
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                disabledBorderColor = MaterialTheme.colorScheme.outline,
+                                disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                            placeholder = {
+                                if (chips.isEmpty()) {
+                                    Text(stringResource(Res.string.search_by_title_or_year))
+                                } else {
+                                    androidx.compose.foundation.lazy.LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        items(chips.size) { index ->
+                                            val text = chips[index]
+                                            if (text == "OR") {
+                                                Text("OR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                            } else {
+                                                androidx.compose.material3.AssistChip(
+                                                    onClick = { showAdvancedSearch = true },
+                                                    label = { Text(text) },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            trailingIcon = trailingIcons,
+                        )
+                    }
                 }
 
                 if (items.isEmpty()) {
