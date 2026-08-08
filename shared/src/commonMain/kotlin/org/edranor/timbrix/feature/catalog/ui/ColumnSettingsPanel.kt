@@ -73,14 +73,17 @@ data class ColumnSettingsState(
     val columnAbbreviations: Map<String, String> = emptyMap(),
     val showAdvancedSettings: Boolean = true,
     val cardColumnSpacing: Float = 32f,
+    val cardImageSpacing: Float = 16f,
+    val cardImageSize: Float = 120f,
     val cardMaxHeight: Float = 120f,
     val cardTitleFieldCount: Int = 1,
+    val cardTitleFontSize: Float = 16f,
+    val cardTitleSpacing: Float = 8f,
     val cardRepeatedTitleColumnIds: Set<String> = emptySet(),
     val tableTitleFieldCount: Int = 0,
     val tableRepeatedTitleColumnIds: Set<String> = emptySet(),
     val showUnmappedFields: Boolean = false,
     val cardShowImages: Boolean = true,
-    val tableShowImages: Boolean = true,
 )
 
 data class ColumnSettingsEvents(
@@ -89,17 +92,20 @@ data class ColumnSettingsEvents(
     val onWeightChange: (CatalogColumn, Float) -> Unit,
     val onAbbreviationChange: (CatalogColumn, String) -> Unit = { _, _ -> },
     val onReorder: (from: Int, to: Int) -> Unit,
-    val onToggleSide: () -> Unit,
-    val onClose: () -> Unit,
+    val onToggleSide: () -> Unit = {},
+    val onClose: () -> Unit = {},
     val onCardColumnSpacingChange: (Float) -> Unit = {},
+    val onCardImageSpacingChange: (Float) -> Unit = {},
+    val onCardImageSizeChange: (Float) -> Unit = {},
     val onCardMaxHeightChange: (Float) -> Unit = {},
     val onCardTitleFieldCountChange: (Int) -> Unit = {},
+    val onCardTitleFontSizeChange: (Float) -> Unit = {},
+    val onCardTitleSpacingChange: (Float) -> Unit = {},
     val onToggleCardRepeatTitleColumn: (CatalogColumn) -> Unit = {},
     val onTableTitleFieldCountChange: (Int) -> Unit = {},
     val onToggleTableRepeatTitleColumn: (CatalogColumn) -> Unit = {},
     val onToggleUnmappedFields: (Boolean) -> Unit = {},
     val onToggleCardShowImages: () -> Unit = {},
-    val onToggleTableShowImages: () -> Unit = {},
     val onSaveAsDefault: () -> Unit = {},
 )
 
@@ -142,7 +148,19 @@ fun ColumnSettingsPanel(
             val lazyListState = rememberLazyListState()
             val reorderableState =
                 rememberReorderableLazyListState(lazyListState) { from, to ->
-                    events.onReorder(from.index, to.index)
+                    val isCardLayout = !state.showAdvancedSettings
+                    val displayColumns =
+                        state.availableColumns.filter { col ->
+                            !isCardLayout || col != CatalogColumn.Image
+                        }
+                    val fromCol = displayColumns.getOrNull(from.index)
+                    val toCol = displayColumns.getOrNull(to.index)
+                    if (fromCol != null && toCol != null) {
+                        events.onReorder(
+                            state.availableColumns.indexOf(fromCol),
+                            state.availableColumns.indexOf(toCol),
+                        )
+                    }
                 }
 
             if (!state.showAdvancedSettings) {
@@ -180,6 +198,26 @@ fun ColumnSettingsPanel(
 
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
 
+                        Text("Title Font Size: ${state.cardTitleFontSize.toInt()} sp", style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.Slider(
+                            value = state.cardTitleFontSize,
+                            onValueChange = events.onCardTitleFontSizeChange,
+                            valueRange = 10f..40f,
+                            modifier = Modifier.height(Dimens.sliderHeight),
+                        )
+
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+                        Text("Title Spacing: ${state.cardTitleSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.Slider(
+                            value = state.cardTitleSpacing,
+                            onValueChange = events.onCardTitleSpacingChange,
+                            valueRange = 0f..40f,
+                            modifier = Modifier.height(Dimens.sliderHeight),
+                        )
+
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
                         Text("Max Wrap Height: ${state.cardMaxHeight.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
                         androidx.compose.material3.Slider(
                             value = state.cardMaxHeight,
@@ -198,8 +236,6 @@ fun ColumnSettingsPanel(
                             modifier = Modifier.height(Dimens.sliderHeight),
                         )
 
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -209,6 +245,28 @@ fun ColumnSettingsPanel(
                             androidx.compose.material3.Switch(
                                 checked = state.cardShowImages,
                                 onCheckedChange = { events.onToggleCardShowImages() },
+                            )
+                        }
+
+                        if (state.cardShowImages) {
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                            Text("Image Spacing: ${state.cardImageSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.cardImageSpacing,
+                                onValueChange = events.onCardImageSpacingChange,
+                                valueRange = 0f..120f,
+                                modifier = Modifier.height(Dimens.sliderHeight),
+                            )
+
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                            Text("Image Size: ${state.cardImageSize.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.cardImageSize,
+                                onValueChange = events.onCardImageSizeChange,
+                                valueRange = 40f..300f,
+                                modifier = Modifier.height(Dimens.sliderHeight),
                             )
                         }
                     }
@@ -248,18 +306,6 @@ fun ColumnSettingsPanel(
                         )
 
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth().clickable { events.onToggleTableShowImages() },
-                        ) {
-                            Text("Show Images", style = MaterialTheme.typography.bodyMedium)
-                            androidx.compose.material3.Switch(
-                                checked = state.tableShowImages,
-                                onCheckedChange = { events.onToggleTableShowImages() },
-                            )
-                        }
                     }
                 }
                 HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
@@ -320,21 +366,40 @@ fun ColumnSettingsPanel(
                     }
                     HorizontalDivider(modifier = Modifier.padding(bottom = Dimens.paddingSmall))
 
+                    val isCardLayout = !state.showAdvancedSettings
+                    val displayColumns =
+                        state.availableColumns.filter { col ->
+                            !isCardLayout || col != org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Image
+                        }
+
                     LazyColumn(
                         state = lazyListState,
                         modifier = Modifier.weight(1f),
                     ) {
-                        itemsIndexed(state.availableColumns, key = { _, col -> col.id }) { index, column ->
+                        itemsIndexed(displayColumns, key = { _, col -> col.id }) { index, column ->
                             ReorderableItem(reorderableState, key = column.id) { isDragging ->
                                 val isChecked = state.visibleColumns.contains(column)
 
                                 // We need to find the visible index to determine if it's a title field
-                                val visibleIndex = state.visibleColumns.indexOf(column)
-                                val isTitleField =
+                                val titleEligibleColumns =
                                     if (state.showAdvancedSettings) {
-                                        visibleIndex in 0 until state.tableTitleFieldCount
+                                        state.visibleColumns.filter { it !is CatalogColumn.Variant }
                                     } else {
-                                        visibleIndex in 0 until state.cardTitleFieldCount
+                                        state.visibleColumns.filter {
+                                            it !is CatalogColumn.Variant && it !is CatalogColumn.Image
+                                        }
+                                    }
+                                val titleEligibleIndex = titleEligibleColumns.indexOf(column)
+
+                                val isTitleField =
+                                    if (titleEligibleIndex >= 0) {
+                                        if (state.showAdvancedSettings) {
+                                            titleEligibleIndex < state.tableTitleFieldCount
+                                        } else {
+                                            titleEligibleIndex < state.cardTitleFieldCount
+                                        }
+                                    } else {
+                                        false
                                     }
                                 val isRepeatedInBody =
                                     if (state.showAdvancedSettings) {

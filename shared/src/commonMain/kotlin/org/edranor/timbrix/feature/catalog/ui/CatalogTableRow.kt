@@ -61,13 +61,13 @@ data class ResolvedCatalogColumn(
  * @param onLoadMajorVariants Callback to load major variants.
  * @param onLoadMinorVariants Callback to load minor variants.
  * @param onLoadOverprintVariants Callback to load overprint variants.
- * @param tableShowImages Indicates whether images should be rendered in the table row.
+ * @param dragModifier The modifier to apply to the row to enable drag-and-drop reordering.
  * @param onImageDropped Callback invoked when an image file is dropped onto the row's image.
  * @param onLoadImageBlob Callback to fetch image blob data from the local database or storage.
  */
 @OptIn(ExperimentalFoundationApi::class)
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
+@Suppress("FunctionName", "ktlint:standard:function-naming")
 fun CatalogTableRow(
     isHeader: Boolean = false,
     item: ReferenceItemModel? = null,
@@ -82,7 +82,6 @@ fun CatalogTableRow(
     onLoadMajorVariants: ((String) -> Unit)? = null,
     onLoadMinorVariants: ((String) -> Unit)? = null,
     onLoadOverprintVariants: ((String) -> Unit)? = null,
-    tableShowImages: Boolean = true,
     onImageDropped: ((ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDelete: (() -> Unit)? = null,
@@ -91,7 +90,7 @@ fun CatalogTableRow(
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
 
-    val verticalPadding = if (tableShowImages) Dimens.paddingSmall else Dimens.paddingExtraSmall
+    val verticalPadding = Dimens.paddingSmall
 
     var isDraggingOver by remember { mutableStateOf(false) }
     val dragModifier =
@@ -138,25 +137,6 @@ fun CatalogTableRow(
                 .then(clickModifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (tableShowImages) {
-            if (isHeader) {
-                Spacer(modifier = Modifier.padding(end = Dimens.paddingLarge).width(60.dp))
-            } else if (item != null) {
-                CatalogItemImage(
-                    item = item,
-                    onImageDropped = onImageDropped,
-                    onLoadImageBlob = onLoadImageBlob,
-                    modifier =
-                        Modifier
-                            .padding(end = Dimens.paddingLarge)
-                            .width(60.dp)
-                            .height(60.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                    contentScale = ContentScale.Fit,
-                )
-            }
-        }
-
         for (resolved in resolvedColumns) {
             val column = resolved.column
             val align =
@@ -188,6 +168,20 @@ fun CatalogTableRow(
                     }
                 } else if (item != null) {
                     when (column) {
+                        is CatalogColumn.Image -> {
+                            CatalogItemImage(
+                                item = item,
+                                onImageDropped = onImageDropped,
+                                onLoadImageBlob = onLoadImageBlob,
+                                modifier =
+                                    Modifier
+                                        .padding(vertical = Dimens.paddingExtraSmall)
+                                        .width(60.dp)
+                                        .height(60.dp)
+                                        .clip(RoundedCornerShape(4.dp)),
+                                contentScale = ContentScale.Fit,
+                            )
+                        }
                         is CatalogColumn.Country -> Text(item.displayCountry ?: "-", style = textStyle, color = color, maxLines = 1)
                         is CatalogColumn.CatalogCode -> {
                             val displayCat =

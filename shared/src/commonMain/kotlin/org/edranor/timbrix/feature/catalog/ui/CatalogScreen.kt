@@ -70,14 +70,17 @@ fun CatalogScreen(
     val tableColumnAbbreviations by layoutViewModel.tableColumnAbbreviations.collectAsState()
     val cardColumnAbbreviations by layoutViewModel.cardColumnAbbreviations.collectAsState()
     val cardColumnSpacing by layoutViewModel.cardColumnSpacing.collectAsState()
+    val cardImageSpacing by layoutViewModel.cardImageSpacing.collectAsState()
+    val cardImageSize by layoutViewModel.cardImageSize.collectAsState()
     val cardMaxHeight by layoutViewModel.cardMaxHeight.collectAsState()
     val cardTitleFieldCount by layoutViewModel.cardTitleFieldCount.collectAsState()
+    val cardTitleFontSize by layoutViewModel.cardTitleFontSize.collectAsState()
+    val cardTitleSpacing by layoutViewModel.cardTitleSpacing.collectAsState()
     val cardRepeatedTitleColumnIds by layoutViewModel.cardRepeatedTitleColumnIds.collectAsState()
     val tableTitleFieldCount by layoutViewModel.tableTitleFieldCount.collectAsState()
     val tableRepeatedTitleColumnIds by layoutViewModel.tableRepeatedTitleColumnIds.collectAsState()
     val showUnmappedFields by layoutViewModel.showUnmappedFields.collectAsState()
     val cardShowImages by layoutViewModel.cardShowImages.collectAsState()
-    val tableShowImages by layoutViewModel.tableShowImages.collectAsState()
     val variantCache by viewModel.variantCache.collectAsState()
 
     val categories by viewModel.categories.collectAsState()
@@ -242,7 +245,6 @@ fun CatalogScreen(
                             onLoadOverprintVariants = viewModel::loadOverprintVariants,
                             tableTitleFieldCount = tableTitleFieldCount,
                             tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
-                            tableShowImages = tableShowImages,
                             onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
@@ -263,8 +265,12 @@ fun CatalogScreen(
                             onLoadOverprintVariants = viewModel::loadOverprintVariants,
                             cardShowImages = cardShowImages,
                             cardTitleFieldCount = cardTitleFieldCount,
+                            cardTitleFontSize = cardTitleFontSize,
+                            cardTitleSpacing = cardTitleSpacing,
                             cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
                             cardColumnSpacing = cardColumnSpacing,
+                            cardImageSpacing = cardImageSpacing,
+                            cardImageSize = cardImageSize,
                             cardMaxHeight = cardMaxHeight,
                             onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
@@ -289,14 +295,17 @@ fun CatalogScreen(
                                 columnAbbreviations = currentAbbreviations,
                                 showAdvancedSettings = isTableView,
                                 cardColumnSpacing = cardColumnSpacing,
+                                cardImageSpacing = cardImageSpacing,
+                                cardImageSize = cardImageSize,
                                 cardMaxHeight = cardMaxHeight,
                                 cardTitleFieldCount = cardTitleFieldCount,
+                                cardTitleFontSize = cardTitleFontSize,
+                                cardTitleSpacing = cardTitleSpacing,
                                 cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
                                 tableTitleFieldCount = tableTitleFieldCount,
                                 tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
                                 showUnmappedFields = showUnmappedFields,
                                 cardShowImages = cardShowImages,
-                                tableShowImages = tableShowImages,
                             ),
                         events =
                             ColumnSettingsEvents(
@@ -308,14 +317,17 @@ fun CatalogScreen(
                                 onToggleSide = { panelOnLeft = !panelOnLeft },
                                 onClose = { showSettingsPanel = false },
                                 onCardColumnSpacingChange = layoutViewModel::setCardColumnSpacing,
+                                onCardImageSpacingChange = layoutViewModel::setCardImageSpacing,
+                                onCardImageSizeChange = layoutViewModel::setCardImageSize,
                                 onCardMaxHeightChange = layoutViewModel::setCardMaxHeight,
                                 onCardTitleFieldCountChange = layoutViewModel::setCardTitleFieldCount,
+                                onCardTitleFontSizeChange = layoutViewModel::setCardTitleFontSize,
+                                onCardTitleSpacingChange = layoutViewModel::setCardTitleSpacing,
                                 onToggleCardRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
                                 onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
                                 onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
                                 onToggleUnmappedFields = layoutViewModel::setShowUnmappedFields,
                                 onToggleCardShowImages = layoutViewModel::toggleCardShowImages,
-                                onToggleTableShowImages = layoutViewModel::toggleTableShowImages,
                                 onSaveAsDefault = {
                                     layoutViewModel.saveCurrentLayoutAsDefault {
                                         coroutineScope.launch {

@@ -55,7 +55,10 @@ class CatalogLayoutViewModel(
         private const val SETTING_TABLE_REPEATED_TITLE_COLUMNS = "table_repeated_title_cols"
         private const val SETTING_SHOW_UNMAPPED_FIELDS = "show_unmapped_fields"
         private const val SETTING_CARD_SHOW_IMAGES = "card_show_images"
-        private const val SETTING_TABLE_SHOW_IMAGES = "table_show_images"
+        private const val SETTING_CARD_IMAGE_SPACING = "card_image_spacing"
+        private const val SETTING_CARD_IMAGE_SIZE = "card_image_size"
+        private const val SETTING_CARD_TITLE_FONT_SIZE = "card_title_font_size"
+        private const val SETTING_CARD_TITLE_SPACING = "card_title_spacing"
     }
 
     private fun getSettingKey(baseKey: String): String {
@@ -80,8 +83,18 @@ class CatalogLayoutViewModel(
 
     private val _cardColumnSpacing = MutableStateFlow(32f)
 
-    /** State representing the spacing between columns in the card view. */
+    /** State representing the spacing between columns in the card layout. */
     val cardColumnSpacing: StateFlow<Float> = _cardColumnSpacing.asStateFlow()
+
+    private val _cardImageSpacing = MutableStateFlow(16f)
+
+    /** State representing the spacing between the image and the first column in the card layout. */
+    val cardImageSpacing: StateFlow<Float> = _cardImageSpacing.asStateFlow()
+
+    private val _cardImageSize = MutableStateFlow(120f)
+
+    /** State representing the size of the image in the card layout. */
+    val cardImageSize: StateFlow<Float> = _cardImageSize.asStateFlow()
 
     private val _cardMaxHeight = MutableStateFlow(120f)
 
@@ -90,8 +103,18 @@ class CatalogLayoutViewModel(
 
     private val _cardTitleFieldCount = MutableStateFlow(1)
 
-    /** State representing the number of fields to display as a title in the card view. */
+    /** State representing the number of fields to extract for the title area in the card layout. */
     val cardTitleFieldCount: StateFlow<Int> = _cardTitleFieldCount.asStateFlow()
+
+    private val _cardTitleFontSize = MutableStateFlow(16f)
+
+    /** State representing the font size of the title in the card layout. */
+    val cardTitleFontSize: StateFlow<Float> = _cardTitleFontSize.asStateFlow()
+
+    private val _cardTitleSpacing = MutableStateFlow(8f)
+
+    /** State representing the spacing between the title and the body in the card layout. */
+    val cardTitleSpacing: StateFlow<Float> = _cardTitleSpacing.asStateFlow()
 
     private val _cardRepeatedTitleColumnIds = MutableStateFlow<Set<String>>(emptySet())
 
@@ -112,11 +135,6 @@ class CatalogLayoutViewModel(
 
     /** State representing whether images should be displayed in the card view. */
     val cardShowImages: StateFlow<Boolean> = _cardShowImages.asStateFlow()
-
-    private val _tableShowImages = MutableStateFlow(true)
-
-    /** State representing whether images should be displayed in the table view. */
-    val tableShowImages: StateFlow<Boolean> = _tableShowImages.asStateFlow()
 
     private val _allColumns = MutableStateFlow(CatalogColumn.availableStaticColumns)
 
@@ -173,17 +191,26 @@ class CatalogLayoutViewModel(
                 // Ignore parse errors
             }
 
-            val schemaAvailableCols =
+            var schemaAvailableCols =
                 (schemaAvailable ?: schemaDefaultTable ?: CatalogColumn.availableStaticColumns.map { it.id }).mapNotNull { id ->
                     CatalogColumn.availableStaticColumns.find { it.id == id }
                         ?: if (id.startsWith("dyn_")) CatalogColumn.DynamicDetail(id.removePrefix("dyn_")) else null
                 }
+            if (!schemaAvailableCols.contains(CatalogColumn.Image)) {
+                schemaAvailableCols = listOf(CatalogColumn.Image) + schemaAvailableCols
+            }
 
-            val schemaDefaultCols =
+            var schemaDefaultCols =
                 (schemaDefaultTable ?: CatalogColumn.defaultColumns.map { it.id }).mapNotNull { id ->
                     CatalogColumn.availableStaticColumns.find { it.id == id }
                         ?: if (id.startsWith("dyn_")) CatalogColumn.DynamicDetail(id.removePrefix("dyn_")) else null
                 }
+            if (!schemaDefaultCols.contains(CatalogColumn.Image)) {
+                schemaDefaultCols = listOf(CatalogColumn.Image) + schemaDefaultCols
+            }
+
+            val migrationKey = getSettingKey("image_col_migrated_v2")
+            val hasMigratedImageCol = settingsRepository?.getSetting(migrationKey) == "true"
 
             val allSaved = settingsRepository?.getSetting(getSettingKey(SETTING_ALL_COLUMNS))
             if (!allSaved.isNullOrBlank()) {
@@ -229,6 +256,46 @@ class CatalogLayoutViewModel(
                 }
             } else {
                 _cardVisibleColumns.value = schemaDefaultCols
+            }
+
+            if (!hasMigratedImageCol) {
+                if (!_allColumns.value.contains(CatalogColumn.Image)) {
+                    _allColumns.value = listOf(CatalogColumn.Image) + _allColumns.value
+                } else {
+                    val allList = _allColumns.value.toMutableList()
+                    allList.remove(CatalogColumn.Image)
+                    allList.add(0, CatalogColumn.Image)
+                    _allColumns.value = allList
+                }
+
+                if (!_tableVisibleColumns.value.contains(CatalogColumn.Image)) {
+                    _tableVisibleColumns.value = listOf(CatalogColumn.Image) + _tableVisibleColumns.value
+                } else {
+                    val tblList = _tableVisibleColumns.value.toMutableList()
+                    tblList.remove(CatalogColumn.Image)
+                    tblList.add(0, CatalogColumn.Image)
+                    _tableVisibleColumns.value = tblList
+                }
+
+                if (!_cardVisibleColumns.value.contains(CatalogColumn.Image)) {
+                    _cardVisibleColumns.value = listOf(CatalogColumn.Image) + _cardVisibleColumns.value
+                } else {
+                    val cardList = _cardVisibleColumns.value.toMutableList()
+                    cardList.remove(CatalogColumn.Image)
+                    cardList.add(0, CatalogColumn.Image)
+                    _cardVisibleColumns.value = cardList
+                }
+
+                settingsRepository?.upsertSetting(getSettingKey(SETTING_ALL_COLUMNS), _allColumns.value.joinToString(",") { it.id })
+                settingsRepository?.upsertSetting(
+                    getSettingKey(SETTING_VISIBLE_COLUMNS),
+                    _tableVisibleColumns.value.joinToString(",") { it.id },
+                )
+                settingsRepository?.upsertSetting(
+                    getSettingKey(SETTING_CARD_VISIBLE_COLUMNS),
+                    _cardVisibleColumns.value.joinToString(",") { it.id },
+                )
+                settingsRepository?.upsertSetting(migrationKey, "true")
             }
 
             val savedAlignments = settingsRepository?.getSetting(getSettingKey(SETTING_COLUMN_ALIGNMENTS))
@@ -288,6 +355,20 @@ class CatalogLayoutViewModel(
                 _cardColumnSpacing.value = 32f
             }
 
+            val savedImageSpacing = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_IMAGE_SPACING))
+            if (savedImageSpacing != null && savedImageSpacing.isNotBlank()) {
+                savedImageSpacing.toFloatOrNull()?.let { _cardImageSpacing.value = it }
+            } else {
+                _cardImageSpacing.value = 16f
+            }
+
+            val savedImageSize = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_IMAGE_SIZE))
+            if (savedImageSize != null && savedImageSize.isNotBlank()) {
+                savedImageSize.toFloatOrNull()?.let { _cardImageSize.value = it }
+            } else {
+                _cardImageSize.value = 120f
+            }
+
             val savedHeight = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_MAX_HEIGHT))
             if (savedHeight != null && savedHeight.isNotBlank()) {
                 savedHeight.toFloatOrNull()?.let { _cardMaxHeight.value = it }
@@ -295,11 +376,25 @@ class CatalogLayoutViewModel(
                 _cardMaxHeight.value = 120f
             }
 
-            val savedTitleCount = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_TITLE_FIELDS))
-            if (savedTitleCount != null && savedTitleCount.isNotBlank()) {
-                savedTitleCount.toIntOrNull()?.let { _cardTitleFieldCount.value = it }
+            val savedTitleFieldCount = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_TITLE_FIELDS))
+            if (savedTitleFieldCount != null && savedTitleFieldCount.isNotBlank()) {
+                savedTitleFieldCount.toIntOrNull()?.let { _cardTitleFieldCount.value = it }
             } else {
                 _cardTitleFieldCount.value = 1
+            }
+
+            val savedTitleFontSize = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_TITLE_FONT_SIZE))
+            if (savedTitleFontSize != null && savedTitleFontSize.isNotBlank()) {
+                savedTitleFontSize.toFloatOrNull()?.let { _cardTitleFontSize.value = it }
+            } else {
+                _cardTitleFontSize.value = 16f
+            }
+
+            val savedTitleSpacing = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_TITLE_SPACING))
+            if (savedTitleSpacing != null && savedTitleSpacing.isNotBlank()) {
+                savedTitleSpacing.toFloatOrNull()?.let { _cardTitleSpacing.value = it }
+            } else {
+                _cardTitleSpacing.value = 8f
             }
 
             val savedRepeatedCols = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_REPEATED_TITLE_COLUMNS))
@@ -328,13 +423,6 @@ class CatalogLayoutViewModel(
                 _cardShowImages.value = savedCardShowImages.toBoolean()
             } else {
                 _cardShowImages.value = true
-            }
-
-            val savedTableShowImages = settingsRepository?.getSetting(getSettingKey(SETTING_TABLE_SHOW_IMAGES))
-            if (savedTableShowImages != null && savedTableShowImages.isNotBlank()) {
-                _tableShowImages.value = savedTableShowImages.toBoolean()
-            } else {
-                _tableShowImages.value = true
             }
 
             repository?.let { repo ->
@@ -520,6 +608,26 @@ class CatalogLayoutViewModel(
     }
 
     /**
+     * Sets the spacing between the image and the first column in the card view.
+     *
+     * @param spacing The new spacing value.
+     */
+    fun setCardImageSpacing(spacing: Float) {
+        _cardImageSpacing.value = spacing
+        settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_IMAGE_SPACING), spacing.toString())
+    }
+
+    /**
+     * Sets the size of the image in the card view.
+     *
+     * @param size The new size value.
+     */
+    fun setCardImageSize(size: Float) {
+        _cardImageSize.value = size
+        settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_IMAGE_SIZE), size.toString())
+    }
+
+    /**
      * Sets the maximum height for cards in the card view.
      *
      * @param height The new maximum height.
@@ -530,13 +638,33 @@ class CatalogLayoutViewModel(
     }
 
     /**
-     * Sets the number of fields to display in the card title.
+     * Sets the number of fields to extract for the title area in the card view.
      *
-     * @param count The number of title fields.
+     * @param count The new title field count.
      */
     fun setCardTitleFieldCount(count: Int) {
         _cardTitleFieldCount.value = count
         settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_TITLE_FIELDS), count.toString())
+    }
+
+    /**
+     * Sets the font size of the title in the card view.
+     *
+     * @param size The new title font size.
+     */
+    fun setCardTitleFontSize(size: Float) {
+        _cardTitleFontSize.value = size
+        settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_TITLE_FONT_SIZE), size.toString())
+    }
+
+    /**
+     * Sets the spacing between the title and the body in the card view.
+     *
+     * @param spacing The new title spacing.
+     */
+    fun setCardTitleSpacing(spacing: Float) {
+        _cardTitleSpacing.value = spacing
+        settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_TITLE_SPACING), spacing.toString())
     }
 
     /**
@@ -575,17 +703,6 @@ class CatalogLayoutViewModel(
         _cardShowImages.value = newValue
         viewModelScope.launch {
             settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_SHOW_IMAGES), newValue.toString())
-        }
-    }
-
-    /**
-     * Toggles whether images are shown in the table view.
-     */
-    fun toggleTableShowImages() {
-        val newValue = !_tableShowImages.value
-        _tableShowImages.value = newValue
-        viewModelScope.launch {
-            settingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_SHOW_IMAGES), newValue.toString())
         }
     }
 

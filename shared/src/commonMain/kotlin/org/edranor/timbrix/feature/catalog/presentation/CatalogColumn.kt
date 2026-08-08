@@ -47,6 +47,8 @@ sealed class CatalogColumn(
 
     data object SourceRef : CatalogColumn("fix_source_ref", "Source Ref", 1.0f)
 
+    data object Image : CatalogColumn("fix_image", "Image", 1.0f, ColumnAlignment.Center)
+
     /**
      * Future-proofing for JSON-based dynamic columns.
      */
@@ -59,6 +61,7 @@ sealed class CatalogColumn(
         /** The default set of columns to display. */
         val defaultColumns: List<CatalogColumn> =
             listOf(
+                Image,
                 Country,
                 CatalogCode,
                 Issued,
@@ -72,6 +75,7 @@ sealed class CatalogColumn(
         /** All available static columns that the user can choose from. */
         val availableStaticColumns: List<CatalogColumn> =
             listOf(
+                Image,
                 Country,
                 CatalogCode,
                 Issued,

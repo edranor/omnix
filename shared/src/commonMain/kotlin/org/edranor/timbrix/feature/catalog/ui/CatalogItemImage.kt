@@ -1,7 +1,13 @@
 package org.edranor.timbrix.feature.catalog.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,11 +30,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import org.edranor.timbrix.core.utils.decodeImageBitmap
@@ -56,10 +64,19 @@ fun CatalogItemImage(
     contentScale: ContentScale = ContentScale.Fit,
     alignment: Alignment = Alignment.Center,
     backgroundColor: Color? = null,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
     var imageResource by remember(item.primaryImage) { mutableStateOf<Any?>(null) }
     var isDraggingOver by remember { mutableStateOf(false) }
+    var showLightbox by remember { mutableStateOf(false) }
+
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isHovered) 1.5f else 1.0f,
+        animationSpec = tween(durationMillis = 300),
+    )
 
     LaunchedEffect(item.primaryImage) {
         if (item.primaryImage?.startsWith("db://image/") == true) {
@@ -107,13 +124,23 @@ fun CatalogItemImage(
             null
         }
 
+    val dragAndHoverModifier =
+        dragModifier.hoverable(interactionSource = interactionSource).clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+        ) {
+            if (imageResource != null) {
+                showLightbox = true
+            }
+        }
+
     Surface(
-        modifier = modifier.then(dragModifier),
+        modifier = modifier.then(dragAndHoverModifier).zIndex(if (isHovered) 1f else 0f).scale(scale),
         shape = RoundedCornerShape(6.dp),
         color = containerColor,
         border = border,
     ) {
-        Box(contentAlignment = alignment, modifier = Modifier.fillMaxSize()) {
+        Box(contentAlignment = alignment, modifier = Modifier.fillMaxSize().padding(contentPadding)) {
             if (imageResource != null) {
                 if (imageResource is ByteArray) {
                     val bitmap = remember(imageResource) { decodeImageBitmap(imageResource as ByteArray) }
@@ -165,6 +192,48 @@ fun CatalogItemImage(
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showLightbox) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showLightbox = false }) {
+            Box(
+                modifier =
+                    Modifier.fillMaxSize().clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { showLightbox = false },
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color.Black.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(16.dp).fillMaxSize(),
+                ) {
+                    Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                        if (imageResource != null) {
+                            if (imageResource is ByteArray) {
+                                val bitmap = remember(imageResource) { decodeImageBitmap(imageResource as ByteArray) }
+                                if (bitmap != null) {
+                                    Image(
+                                        bitmap = bitmap,
+                                        contentDescription = "Zoomed Image",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Fit,
+                                    )
+                                }
+                            } else {
+                                KamelImage(
+                                    resource = asyncPainterResource(data = imageResource!!),
+                                    contentDescription = "Zoomed Image",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit,
+                                )
+                            }
+                        }
                     }
                 }
             }

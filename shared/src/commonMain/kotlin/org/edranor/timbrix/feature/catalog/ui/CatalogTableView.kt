@@ -58,7 +58,6 @@ fun CatalogTableView(
     onLoadOverprintVariants: (String) -> Unit,
     tableTitleFieldCount: Int = 0,
     tableRepeatedTitleColumnIds: Set<String> = emptySet(),
-    tableShowImages: Boolean = true,
     onImageDropped: ((String, ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDeleteReferenceItem: ((String) -> Unit)? = null,
@@ -208,7 +207,6 @@ fun CatalogTableView(
                             sourceHeaderOverride = sourceHeader,
                             sourceHeaderTooltip = sourceHeaderTooltip,
                             resolvedColumns = resolvedColumns,
-                            tableShowImages = tableShowImages,
                         )
                         HorizontalDivider(modifier = Modifier.padding(top = Dimens.paddingSmall))
 
@@ -223,7 +221,6 @@ fun CatalogTableView(
                                 onLoadMajorVariants = onLoadMajorVariants,
                                 onLoadMinorVariants = onLoadMinorVariants,
                                 onLoadOverprintVariants = onLoadOverprintVariants,
-                                tableShowImages = tableShowImages,
                                 onImageDropped = onImageDropped?.let { callback -> { bytes -> callback(item.id, bytes) } },
                                 onLoadImageBlob = onLoadImageBlob,
                                 onDelete = onDeleteReferenceItem?.let { callback -> { callback(item.id) } },

@@ -28,8 +28,12 @@ import org.edranor.timbrix.ui.components.PaginationControls
  * @param onLoadMinorVariants Callback to load minor variants for a given root ID.
  * @param onLoadOverprintVariants Callback to load overprint variants for a given root ID.
  * @param cardColumnSpacing The spacing between columns within the card layout.
+ * @param cardImageSpacing The spacing between the image and the first column.
+ * @param cardImageSize The size of the image in the card layout.
  * @param cardMaxHeight The maximum height a card is allowed to grow.
  * @param cardTitleFieldCount The number of fields to display in the title area.
+ * @param cardTitleFontSize The font size of the title text.
+ * @param cardTitleSpacing The spacing between the title and the body in the card layout.
  * @param cardRepeatedTitleColumnIds The set of column IDs from the title that should also be repeated in the card body.
  * @param listState The state object to be used to control or observe the list's state.
  */
@@ -48,8 +52,12 @@ fun CatalogCardView(
     onLoadMinorVariants: (String) -> Unit,
     onLoadOverprintVariants: (String) -> Unit,
     cardColumnSpacing: Float,
+    cardImageSpacing: Float,
+    cardImageSize: Float,
     cardMaxHeight: Float,
     cardTitleFieldCount: Int,
+    cardTitleFontSize: Float,
+    cardTitleSpacing: Float,
     cardRepeatedTitleColumnIds: Set<String>,
     cardShowImages: Boolean = true,
     onImageDropped: ((String, ByteArray) -> Unit)? = null,
@@ -91,8 +99,12 @@ fun CatalogCardView(
                     onLoadMinorVariants = onLoadMinorVariants,
                     onLoadOverprintVariants = onLoadOverprintVariants,
                     columnSpacing = cardColumnSpacing,
+                    imageSpacing = cardImageSpacing,
+                    imageSize = cardImageSize,
                     maxHeight = cardMaxHeight,
                     titleFieldCount = cardTitleFieldCount,
+                    titleFontSize = cardTitleFontSize,
+                    titleSpacing = cardTitleSpacing,
                     repeatedTitleColumnIds = cardRepeatedTitleColumnIds,
                     cardShowImages = cardShowImages,
                     onImageDropped = onImageDropped?.let { { bytes -> it(item.id, bytes) } },
