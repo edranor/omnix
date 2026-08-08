@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
@@ -205,7 +204,6 @@ fun CatalogScreen(
     var panelOnLeft by remember { mutableStateOf(false) }
     var showCategoryDropdown by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(searchQuery.isNotEmpty()) }
-    var showViewOptionsMenu by remember { mutableStateOf(false) }
 
     val pageSize = viewModel.pageSize
     val totalPages = if (totalCount == 0L) 1 else ((totalCount + pageSize - 1) / pageSize).toInt()
@@ -297,52 +295,55 @@ fun CatalogScreen(
                             contentDescription = "Toggle Search Bar",
                         )
                     }
-                    Box {
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text("Design Layout") } },
+                        state = rememberTooltipState(),
+                    ) {
                         IconButton(
-                            onClick = { showViewOptionsMenu = true },
+                            onClick = {
+                                showSettingsPanel = !showSettingsPanel
+                                if (showSettingsPanel) showSearchBar = false
+                            },
                             enabled = activeCategoryId != null,
                         ) {
                             androidx.compose.material3.Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "View Options",
-                                tint = if (activeCategoryId != null) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                }
+                                imageVector = Icons.Default.Palette,
+                                contentDescription = "Design Layout",
+                                tint =
+                                    if (activeCategoryId != null) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(
+                                            alpha = 0.38f,
+                                        )
+                                    },
                             )
                         }
-                        DropdownMenu(
-                            expanded = showViewOptionsMenu,
-                            onDismissRequest = { showViewOptionsMenu = false }
+                    }
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text(if (isTableView) "Switch to Cards" else "Switch to Table") } },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(
+                            onClick = {
+                                layoutViewModel.setTableView(!isTableView)
+                                showSettingsPanel = false
+                            },
+                            enabled = activeCategoryId != null,
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(if (isTableView) "Switch to Cards" else "Switch to Table") },
-                                leadingIcon = {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = if (isTableView) Icons.Default.GridView else Icons.Default.ViewList,
-                                        contentDescription = null
-                                    )
-                                },
-                                onClick = {
-                                    layoutViewModel.setTableView(!isTableView)
-                                    showSettingsPanel = false
-                                    showViewOptionsMenu = false
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Design Layout") },
-                                leadingIcon = {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = Icons.Default.Palette,
-                                        contentDescription = null
-                                    )
-                                },
-                                onClick = {
-                                    showSettingsPanel = !showSettingsPanel
-                                    if (showSettingsPanel) showSearchBar = false
-                                    showViewOptionsMenu = false
-                                }
+                            androidx.compose.material3.Icon(
+                                imageVector = if (isTableView) Icons.Default.GridView else Icons.Default.ViewList,
+                                contentDescription = if (isTableView) "Switch to Cards" else "Switch to Table",
+                                tint =
+                                    if (activeCategoryId != null) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(
+                                            alpha = 0.38f,
+                                        )
+                                    },
                             )
                         }
                     }
