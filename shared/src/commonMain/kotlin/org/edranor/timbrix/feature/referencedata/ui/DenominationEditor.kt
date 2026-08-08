@@ -258,7 +258,7 @@ fun DenominationEditor(
                                 Text(
                                     text = "Format resulting face value as fraction (e.g. ¼)",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.padding(start = Dimens.paddingSmall)
+                                    modifier = Modifier.padding(start = Dimens.paddingSmall),
                                 )
                             }
                         }

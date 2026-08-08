@@ -169,11 +169,12 @@ class ColnectImporter(
                             val parsedValue = org.edranor.timbrix.domain.utils.FractionalMath.parseToDouble(finalFaceValue)
                             if (parsedValue != null) {
                                 val newVal = parsedValue * rule.value_multiplier
-                                finalFaceValue = if (rule.as_fraction == 1L) {
-                                    org.edranor.timbrix.domain.utils.FractionalMath.formatFraction(newVal)
-                                } else {
-                                    newVal.toString()
-                                }
+                                finalFaceValue =
+                                    if (rule.as_fraction == 1L) {
+                                        org.edranor.timbrix.domain.utils.FractionalMath.formatFraction(newVal)
+                                    } else {
+                                        newVal.toString()
+                                    }
                             }
                         }
                     } else {
@@ -206,9 +207,10 @@ class ColnectImporter(
                         }
                     }
 
-                val existingId = colnectId?.let {
-                    referenceItemsRepository.getReferenceItemIdBySource("src_colnect", it)
-                }
+                val existingId =
+                    colnectId?.let {
+                        referenceItemsRepository.getReferenceItemIdBySource("src_colnect", it)
+                    }
                 val modelId = existingId ?: Uuid.random().toString()
 
                 val model =

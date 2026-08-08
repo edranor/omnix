@@ -289,7 +289,10 @@ class ReferenceItemsRepository(
     /**
      * Retrieves a specific catalog item ID by its source ID and reference.
      */
-    fun getReferenceItemIdBySource(sourceId: String, sourceRef: String): String? {
+    fun getReferenceItemIdBySource(
+        sourceId: String,
+        sourceRef: String,
+    ): String? {
         return queries.getReferenceItemIdBySource(sourceId, sourceRef).executeAsOneOrNull()
     }
 
@@ -572,11 +575,12 @@ class ReferenceItemsRepository(
                     val parsedValue = org.edranor.timbrix.domain.utils.FractionalMath.parseToDouble(item.face_value)
                     if (parsedValue != null) {
                         val multiplied = parsedValue * multiplier
-                        newFaceValueStr = if (asFraction) {
-                            org.edranor.timbrix.domain.utils.FractionalMath.formatFraction(multiplied)
-                        } else {
-                            multiplied.toString()
-                        }
+                        newFaceValueStr =
+                            if (asFraction) {
+                                org.edranor.timbrix.domain.utils.FractionalMath.formatFraction(multiplied)
+                            } else {
+                                multiplied.toString()
+                            }
                     }
                 }
                 val newFaceValue = newFaceValueStr ?: item.face_value
