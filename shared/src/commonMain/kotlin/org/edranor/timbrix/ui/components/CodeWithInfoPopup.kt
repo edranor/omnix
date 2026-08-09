@@ -13,7 +13,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RichTooltip
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -59,7 +59,7 @@ fun CodeWithInfoPopup(
                 positioning = TooltipAnchorPosition.Above,
             ),
         tooltip = {
-            RichTooltip(modifier = Modifier.widthIn(max = 600.dp)) {
+            PlainTooltip(modifier = Modifier.widthIn(max = 600.dp)) {
                 Text(
                     text = infoText,
                     style = MaterialTheme.typography.labelMedium,
@@ -72,19 +72,21 @@ fun CodeWithInfoPopup(
         state = tooltipState,
         modifier = modifier
     ) {
+        val interactionSource = remember { MutableInteractionSource() }
+        
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                interactionSource = interactionSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
             ) {
                 scope.launch { tooltipState.show() }
             }
         ) {
             Text(
                 text = text,
-                style = style,
-                color = color,
+                style = if (!showIcon) style.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline) else style,
+                color = if (!showIcon) MaterialTheme.colorScheme.primary else color,
                 maxLines = 1,
             )
             
