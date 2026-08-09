@@ -32,6 +32,16 @@ import org.edranor.timbrix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
@@ -46,12 +56,26 @@ fun SettingsScreen(
     val showMigrationCompleteDialog by viewModel.showMigrationCompleteDialog.collectAsState()
 
     if (showMigrationCompleteDialog) {
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+        }
         AlertDialog(
             onDismissRequest = { viewModel.dismissMigrationCompleteDialog() },
             title = { Text("Success") },
             text = { Text("Formatting rules applied.") },
             confirmButton = {
-                TextButton(onClick = { viewModel.dismissMigrationCompleteDialog() }) {
+                TextButton(
+                    onClick = { viewModel.dismissMigrationCompleteDialog() },
+                    modifier = Modifier
+                        .focusRequester(focusRequester)
+                        .onKeyEvent {
+                            if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
+                                viewModel.dismissMigrationCompleteDialog()
+                                true
+                            } else false
+                        }
+                ) {
                     Text("OK")
                 }
             },

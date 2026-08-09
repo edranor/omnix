@@ -399,30 +399,20 @@ fun main() =
                 // Show a popup when import finishes
                 val count = importedCount
                 if (count != null) {
-                    AlertDialog(
-                        onDismissRequest = { importedCount = null },
-                        title = { Text("Import Complete") },
-                        text = { Text("Successfully imported $count items into your collection.") },
-                        confirmButton = {
-                            TextButton(onClick = { importedCount = null }) {
-                                Text("OK")
-                            }
-                        },
+                    InfoDialog(
+                        title = "Import Complete",
+                        text = "Successfully imported $count items into your collection.",
+                        onDismiss = { importedCount = null }
                     )
                 }
 
                 // Show a popup when backup finishes
                 val path = backupPath
                 if (path != null) {
-                    AlertDialog(
-                        onDismissRequest = { backupPath = null },
-                        title = { Text("Backup Complete") },
-                        text = { Text("Database has been successfully backed up to:\n\n$path") },
-                        confirmButton = {
-                            TextButton(onClick = { backupPath = null }) {
-                                Text("OK")
-                            }
-                        },
+                    InfoDialog(
+                        title = "Backup Complete",
+                        text = "Database has been successfully backed up to:\n\n$path",
+                        onDismiss = { backupPath = null }
                     )
                 }
 
@@ -475,48 +465,29 @@ fun main() =
 
                 val pathExp = exportedPath
                 if (pathExp != null) {
-                    AlertDialog(
-                        onDismissRequest = { exportedPath = null },
-                        title = { Text("Export Complete") },
-                        text = { Text("CSV has been successfully exported to:\n\n$pathExp") },
-                        confirmButton = {
-                            TextButton(onClick = { exportedPath = null }) { Text("OK") }
-                        },
+                    InfoDialog(
+                        title = "Export Complete",
+                        text = "CSV has been successfully exported to:\n\n$pathExp",
+                        onDismiss = { exportedPath = null }
                     )
                 }
             }
 
             // Show a popup when restore finishes
             if (restoreComplete) {
-                AlertDialog(
-                    onDismissRequest = { restoreComplete = false },
-                    title = { Text("Restore Complete") },
-                    text = {
-                        Text(
-                            "Database has been restored successfully.",
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { restoreComplete = false }) {
-                            Text("OK")
-                        }
-                    },
+                InfoDialog(
+                    title = "Restore Complete",
+                    text = "Database has been restored successfully.",
+                    onDismiss = { restoreComplete = false }
                 )
             }
 
             val switched = databaseSwitched
             if (switched != null) {
-                AlertDialog(
-                    onDismissRequest = { databaseSwitched = null },
-                    title = { Text("Database Switched") },
-                    text = {
-                        Text("Active database is now $switched.")
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { databaseSwitched = null }) {
-                            Text("OK")
-                        }
-                    },
+                InfoDialog(
+                    title = "Database Switched",
+                    text = "Active database is now $switched.",
+                    onDismiss = { databaseSwitched = null }
                 )
             }
         }
@@ -686,5 +657,37 @@ private fun SelectFileDialog(
                 Text("Cancel")
             }
         },
+    )
+}
+
+@Composable
+fun InfoDialog(
+    title: String,
+    text: String,
+    onDismiss: () -> Unit
+) {
+    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .focusRequester(focusRequester)
+                    .onKeyEvent {
+                        if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
+                            onDismiss()
+                            true
+                        } else false
+                    }
+            ) {
+                Text("OK")
+            }
+        }
     )
 }
