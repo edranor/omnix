@@ -163,6 +163,14 @@ class CatalogLayoutViewModel(
      *
      * @param categoryId The new category ID to set.
      */
+    init {
+        viewModelScope.launch {
+            org.edranor.timbrix.data.repository.DatabaseSettingsEventBus.importEvents.collect {
+                loadSettingsForCategory()
+            }
+        }
+    }
+
     fun setActiveCategory(categoryId: String?) {
         if (activeCategoryId.value != categoryId) {
             activeCategoryId.value = categoryId

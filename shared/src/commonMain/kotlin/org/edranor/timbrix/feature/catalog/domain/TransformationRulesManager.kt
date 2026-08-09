@@ -1,5 +1,6 @@
 package org.edranor.timbrix.feature.catalog.domain
 
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.edranor.timbrix.data.repository.DatabaseSettingsRepository
@@ -14,6 +15,17 @@ class TransformationRulesManager(private val databaseSettingsRepository: Databas
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    fun getRulesFlow(): kotlinx.coroutines.flow.Flow<List<TransformationRule>> {
+        return databaseSettingsRepository.getSettingFlow(settingKey, "[]")
+            .map { jsonString ->
+                try {
+                    Json.decodeFromString<List<TransformationRule>>(jsonString ?: "[]")
+                } catch (e: Exception) {
+                    emptyList()
+                }
+            }
     }
 
     fun saveRules(rules: List<TransformationRule>) {

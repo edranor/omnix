@@ -25,8 +25,9 @@ class TransformationRulesViewModel(
     categoriesRepository: CategoriesRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
 ) : ViewModel() {
-    private val _rules = MutableStateFlow<List<TransformationRule>>(emptyList())
-    val rules: StateFlow<List<TransformationRule>> = _rules.asStateFlow()
+    val rules: StateFlow<List<TransformationRule>> =
+        rulesManager.getRulesFlow()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val dataSources: StateFlow<List<DataSourceModel>> =
         dataSourcesRepository.getAllDataSources()
@@ -39,13 +40,7 @@ class TransformationRulesViewModel(
     private val _isApplying = MutableStateFlow(false)
     val isApplying: StateFlow<Boolean> = _isApplying.asStateFlow()
 
-    init {
-        loadRules()
-    }
-
-    private fun loadRules() {
-        _rules.value = rulesManager.getRules()
-    }
+    // init removed as it's not needed
 
     fun addRule(
         targetField: String,
@@ -69,8 +64,7 @@ class TransformationRulesViewModel(
                 categoryName = categoryName?.takeIf { it.isNotBlank() },
             )
 
-        val updated = _rules.value + newRule
-        _rules.value = updated
+        val updated = rules.value + newRule
         rulesManager.saveRules(updated)
         reapplyRules(updated)
     }
@@ -89,7 +83,7 @@ class TransformationRulesViewModel(
                 .filter { it.isNotBlank() }
 
         val updated =
-            _rules.value.map {
+            rules.value.map {
                 if (it.id == id) {
                     it.copy(
                         targetField = targetField,
@@ -102,14 +96,12 @@ class TransformationRulesViewModel(
                     it
                 }
             }
-        _rules.value = updated
         rulesManager.saveRules(updated)
         reapplyRules(updated)
     }
 
     fun deleteRule(id: String) {
-        val updated = _rules.value.filter { it.id != id }
-        _rules.value = updated
+        val updated = rules.value.filter { it.id != id }
         rulesManager.saveRules(updated)
         reapplyRules(updated)
     }

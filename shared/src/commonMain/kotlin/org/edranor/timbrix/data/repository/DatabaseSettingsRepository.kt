@@ -1,6 +1,7 @@
 package org.edranor.timbrix.data.repository
 
 import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -30,6 +31,13 @@ class DatabaseSettingsRepository(private val database: TimbrixDatabase) {
      */
     fun getAllSettings(): Map<String, String> {
         return database.collectiblesQueries.getAllSystemSettings().executeAsList().associate { it.key to it.value_ }
+    }
+
+    fun getAllSettingsFlow(): Flow<Map<String, String>> {
+        return database.collectiblesQueries.getAllSystemSettings()
+            .asFlow()
+            .mapToList(Dispatchers.IO)
+            .map { list -> list.associate { it.key to it.value_ } }
     }
 
     /**

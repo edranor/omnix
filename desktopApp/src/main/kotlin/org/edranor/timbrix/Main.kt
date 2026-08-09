@@ -520,6 +520,7 @@ fun main() =
                                 importedSettings.forEach { (key, value) ->
                                     databaseSettingsRepo.upsertSetting(key, value)
                                 }
+                                org.edranor.timbrix.data.repository.DatabaseSettingsEventBus.notifySettingsImported()
                                 settingsToImport = null
                             }
                         },
