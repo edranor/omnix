@@ -188,9 +188,9 @@ fun CatalogTableRow(
                         is CatalogColumn.CatalogCode -> {
                             val displayCat =
                                 if (isMixedCatalog && item.defaultCatalogName != null) {
-                                    "${item.catalogCode ?: "-"} (${item.defaultCatalogName})"
+                                    "${item.catalogCode ?: "n/a"} (${item.defaultCatalogName})"
                                 } else {
-                                    item.catalogCode ?: "-"
+                                    item.catalogCode ?: "n/a"
                                 }
                             val tooltipInfo =
                                 if (item.allCatalogs.isNotEmpty()) {

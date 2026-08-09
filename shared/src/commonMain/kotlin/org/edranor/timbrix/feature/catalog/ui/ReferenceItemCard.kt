@@ -217,7 +217,7 @@ fun ReferenceItemCard(
                                     val displayCat = item.catalogCode?.let {
                                         val publisherInfo = item.defaultCatalogName?.let { name -> " ($name)" } ?: ""
                                         "$it$publisherInfo"
-                                    } ?: "-"
+                                    } ?: item.defaultCatalogName?.let { name -> "$name n/a" } ?: "n/a"
                                     
                                     val tooltipInfo =
                                         if (item.allCatalogs.isNotEmpty()) {
