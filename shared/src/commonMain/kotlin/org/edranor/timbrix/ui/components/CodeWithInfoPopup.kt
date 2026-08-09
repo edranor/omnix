@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -59,16 +58,19 @@ fun CodeWithInfoPopup(
                 positioning = TooltipAnchorPosition.Above,
             ),
         tooltip = {
-            PlainTooltip(
-                modifier = Modifier
-                    .padding(bottom = 10.dp) // Pushes the tooltip further up away from the finger
-                    .widthIn(max = 600.dp)
+            androidx.compose.material3.Surface(
+                modifier = Modifier.padding(bottom = 10.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+                color = MaterialTheme.colorScheme.inverseSurface,
+                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                shadowElevation = 4.dp
             ) {
                 Text(
                     text = infoText,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(4.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    softWrap = false,
                 )
             }
         },
