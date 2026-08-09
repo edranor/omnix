@@ -163,11 +163,8 @@ fun App(
                                 label = { Text("Import CSV...") },
                                 selected = false,
                                 onClick = {
-                                    scope.launch {
-                                        drawerState.close()
-                                        if (!onImportRequested()) {
-                                            drawerState.open()
-                                        }
+                                    if (!onImportRequested()) {
+                                        // do nothing, import requested
                                     }
                                 },
                                 modifier =
@@ -182,10 +179,7 @@ fun App(
                                 label = { Text("Export CSV...") },
                                 selected = false,
                                 onClick = {
-                                    scope.launch {
-                                        drawerState.close()
-                                        showExportDialog = true
-                                    }
+                                    showExportDialog = true
                                 },
                                 modifier =
                                     Modifier.padding(
@@ -200,7 +194,6 @@ fun App(
                                     label = { Text("Delete CSV File...") },
                                     selected = false,
                                     onClick = {
-                                        scope.launch { drawerState.close() }
                                         onDeleteCsvRequested()
                                     },
                                     modifier =
@@ -232,10 +225,7 @@ fun App(
                                 label = { Text("Backup Database...") },
                                 selected = false,
                                 onClick = {
-                                    scope.launch {
-                                        drawerState.close()
-                                        onBackupRequested()
-                                    }
+                                    onBackupRequested()
                                 },
                                 modifier =
                                     Modifier.padding(
@@ -249,10 +239,7 @@ fun App(
                                 label = { Text("Restore Database...") },
                                 selected = false,
                                 onClick = {
-                                    scope.launch {
-                                        drawerState.close()
-                                        onRestoreRequested()
-                                    }
+                                    onRestoreRequested()
                                 },
                                 modifier =
                                     Modifier.padding(
@@ -267,7 +254,6 @@ fun App(
                                     label = { Text("Switch Database...") },
                                     selected = false,
                                     onClick = {
-                                        scope.launch { drawerState.close() }
                                         onSwitchDatabaseRequested()
                                     },
                                     modifier =
@@ -284,7 +270,6 @@ fun App(
                                     label = { Text("Delete Database...") },
                                     selected = false,
                                     onClick = {
-                                        scope.launch { drawerState.close() }
                                         onDeleteDatabaseRequested()
                                     },
                                     modifier =
