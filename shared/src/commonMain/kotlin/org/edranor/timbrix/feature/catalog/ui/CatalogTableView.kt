@@ -4,10 +4,12 @@ package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -123,89 +125,95 @@ fun CatalogTableView(
         }
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-    ) {
+    Column(modifier = Modifier.fillMaxSize()) {
         if (currentPage > 0) {
-            item {
-                PaginationControls(
-                    currentPage = currentPage,
-                    totalPages = totalPages,
-                    onNext = onNextPage,
-                    onPrev = onPrevPage,
-                )
-            }
+            PaginationControls(
+                currentPage = currentPage,
+                totalPages = totalPages,
+                onNext = onNextPage,
+                onPrev = onPrevPage,
+            )
         }
 
-        groupedItems.forEach { (titleText, groupItems) ->
-            if (titleText != null) {
-                item(key = "title_$titleText") {
-                    androidx.compose.material3.Text(
-                        text = titleText,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = Dimens.paddingSmall, top = Dimens.paddingMedium, bottom = Dimens.paddingSmall),
-                    )
-                }
-            }
+        Card(
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+            elevation = CardDefaults.cardElevation(Dimens.cardElevation),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
+                val defaultCatNames = items.mapNotNull { it.defaultCatalogName }.distinct()
+                val isMixed = defaultCatNames.size > 1
+                val catalogColumn = resolvedColumns.find { it.column == CatalogColumn.CatalogCode }
+                val catalogBaseName = catalogColumn?.customAbbreviation ?: catalogColumn?.column?.displayTitle ?: "Catalog"
+                val catalogHeader =
+                    when {
+                        defaultCatNames.isEmpty() -> catalogBaseName
+                        !isMixed -> "$catalogBaseName (${defaultCatNames.first()})"
+                        else -> "$catalogBaseName (*)"
+                    }
 
-            item {
-                Card(
-                    modifier = Modifier.fillMaxSize().padding(bottom = Dimens.paddingMedium),
-                    elevation = CardDefaults.cardElevation(Dimens.cardElevation),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                val sourceCodes = items.mapNotNull { it.sourceCode }.distinct()
+                val isMixedSource = sourceCodes.size > 1
+                val sourceColumn = resolvedColumns.find { it.column == CatalogColumn.SourceRef }
+                val sourceBaseName = sourceColumn?.customAbbreviation ?: sourceColumn?.column?.displayTitle ?: "Source Ref"
+                val sourceHeader =
+                    when {
+                        sourceCodes.isEmpty() -> sourceBaseName
+                        !isMixedSource -> "$sourceBaseName (${sourceCodes.first()})"
+                        else -> "$sourceBaseName (*)"
+                    }
+
+                val catalogHeaderTooltip =
+                    if (!isMixed && defaultCatNames.isNotEmpty()) {
+                        items.firstOrNull { it.defaultCatalogName == defaultCatNames.first() }?.defaultCatalogFullName
+                    } else {
+                        null
+                    }
+
+                val sourceHeaderTooltip =
+                    if (!isMixedSource && sourceCodes.isNotEmpty()) {
+                        items.firstOrNull { it.sourceCode == sourceCodes.first() }?.sourceFullName
+                    } else {
+                        null
+                    }
+
+                CatalogTableRow(
+                    isHeader = true,
+                    isMixedCatalog = isMixed,
+                    catalogHeaderOverride = catalogHeader,
+                    catalogHeaderTooltip = catalogHeaderTooltip,
+                    isMixedSource = isMixedSource,
+                    sourceHeaderOverride = sourceHeader,
+                    sourceHeaderTooltip = sourceHeaderTooltip,
+                    resolvedColumns = resolvedColumns,
+                )
+                HorizontalDivider(modifier = Modifier.padding(top = Dimens.paddingSmall))
+
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(top = Dimens.paddingSmall),
                 ) {
-                    Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
-                        val defaultCatNames = groupItems.mapNotNull { it.defaultCatalogName }.distinct()
-                        val isMixed = defaultCatNames.size > 1
-                        val catalogColumn = resolvedColumns.find { it.column == CatalogColumn.CatalogCode }
-                        val catalogBaseName = catalogColumn?.customAbbreviation ?: catalogColumn?.column?.displayTitle ?: "Catalog"
-                        val catalogHeader =
-                            when {
-                                defaultCatNames.isEmpty() -> catalogBaseName
-                                !isMixed -> "$catalogBaseName (${defaultCatNames.first()})"
-                                else -> "$catalogBaseName (*)"
+                    groupedItems.forEachIndexed { groupIndex, (titleText, groupItems) ->
+                        if (titleText != null) {
+                            item(key = "title_${titleText}_$groupIndex") {
+                                androidx.compose.material3.Text(
+                                    text = titleText,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier =
+                                        Modifier.padding(
+                                            start = Dimens.paddingSmall,
+                                            top = Dimens.paddingMedium,
+                                            bottom = Dimens.paddingSmall,
+                                        ),
+                                )
                             }
+                        }
 
-                        val sourceCodes = groupItems.mapNotNull { it.sourceCode }.distinct()
-                        val isMixedSource = sourceCodes.size > 1
-                        val sourceColumn = resolvedColumns.find { it.column == CatalogColumn.SourceRef }
-                        val sourceBaseName = sourceColumn?.customAbbreviation ?: sourceColumn?.column?.displayTitle ?: "Source Ref"
-                        val sourceHeader =
-                            when {
-                                sourceCodes.isEmpty() -> sourceBaseName
-                                !isMixedSource -> "$sourceBaseName (${sourceCodes.first()})"
-                                else -> "$sourceBaseName (*)"
-                            }
-
-                        val catalogHeaderTooltip =
-                            if (!isMixed && defaultCatNames.isNotEmpty()) {
-                                groupItems.firstOrNull { it.defaultCatalogName == defaultCatNames.first() }?.defaultCatalogFullName
-                            } else {
-                                null
-                            }
-
-                        val sourceHeaderTooltip =
-                            if (!isMixedSource && sourceCodes.isNotEmpty()) {
-                                groupItems.firstOrNull { it.sourceCode == sourceCodes.first() }?.sourceFullName
-                            } else {
-                                null
-                            }
-
-                        CatalogTableRow(
-                            isHeader = true,
-                            isMixedCatalog = isMixed,
-                            catalogHeaderOverride = catalogHeader,
-                            catalogHeaderTooltip = catalogHeaderTooltip,
-                            isMixedSource = isMixedSource,
-                            sourceHeaderOverride = sourceHeader,
-                            sourceHeaderTooltip = sourceHeaderTooltip,
-                            resolvedColumns = resolvedColumns,
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(top = Dimens.paddingSmall))
-
-                        groupItems.forEachIndexed { index, item ->
+                        itemsIndexed(
+                            items = groupItems,
+                            key = { _, item -> item.id },
+                        ) { index, item ->
                             CatalogTableRow(
                                 isHeader = false,
                                 isMixedCatalog = isMixed,
@@ -221,7 +229,7 @@ fun CatalogTableView(
                                 onDelete = onDeleteReferenceItem?.let { callback -> { callback(item.id) } },
                                 onView = onViewReferenceItem?.let { callback -> { callback(item.id) } },
                             )
-                            if (index < groupItems.lastIndex) {
+                            if (index < groupItems.lastIndex || groupIndex < groupedItems.lastIndex) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                             }
                         }
@@ -231,14 +239,12 @@ fun CatalogTableView(
         }
 
         if (currentPage < totalPages - 1) {
-            item {
-                PaginationControls(
-                    currentPage = currentPage,
-                    totalPages = totalPages,
-                    onNext = onNextPage,
-                    onPrev = onPrevPage,
-                )
-            }
+            PaginationControls(
+                currentPage = currentPage,
+                totalPages = totalPages,
+                onNext = onNextPage,
+                onPrev = onPrevPage,
+            )
         }
     }
 }
