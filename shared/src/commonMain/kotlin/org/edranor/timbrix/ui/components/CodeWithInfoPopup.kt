@@ -61,7 +61,7 @@ fun CodeWithInfoPopup(
         tooltip = {
             PlainTooltip(
                 modifier = Modifier
-                    .padding(bottom = 24.dp) // Pushes the tooltip further up away from the finger
+                    .padding(bottom = 10.dp) // Pushes the tooltip further up away from the finger
                     .widthIn(max = 600.dp)
             ) {
                 Text(
