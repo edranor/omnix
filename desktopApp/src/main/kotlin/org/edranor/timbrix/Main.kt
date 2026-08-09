@@ -504,6 +504,7 @@ private fun SwitchDatabaseDialog(
     var isCreatingNew by remember { mutableStateOf(false) }
     var newDbName by remember { mutableStateOf("") }
     var dbToDelete by remember { mutableStateOf<String?>(null) }
+    var confirmDbName by remember { mutableStateOf("") }
 
     Dialog(onCloseRequest = onDismiss, title = "Switch Database") {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -532,7 +533,10 @@ private fun SwitchDatabaseDialog(
                                     modifier = Modifier.weight(1f),
                                 )
                                 if (db != currentDatabase) {
-                                    androidx.compose.material.TextButton(onClick = { dbToDelete = db }) {
+                                    androidx.compose.material.TextButton(onClick = { 
+                                        dbToDelete = db 
+                                        confirmDbName = ""
+                                    }) {
                                         androidx.compose.material.Text(
                                             "Delete",
                                             color = androidx.compose.ui.graphics.Color.Red,
@@ -548,13 +552,27 @@ private fun SwitchDatabaseDialog(
                     AlertDialog(
                         onDismissRequest = { dbToDelete = null },
                         title = { Text("Delete Database") },
-                        text = { Text("Are you sure you want to delete '$dbToDelete'? This cannot be undone.") },
+                        text = {
+                            Column {
+                                Text("Are you sure you want to delete '$dbToDelete'? This cannot be undone.")
+                                Spacer(modifier = Modifier.padding(8.dp))
+                                Text("Please type '$dbToDelete' to confirm.")
+                                Spacer(modifier = Modifier.padding(4.dp))
+                                TextField(
+                                    value = confirmDbName,
+                                    onValueChange = { confirmDbName = it },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        },
                         confirmButton = {
                             Button(
                                 onClick = {
                                     dbToDelete?.let { onDatabaseDeleted(it) }
                                     dbToDelete = null
                                 },
+                                enabled = confirmDbName == dbToDelete,
                                 colors =
                                     androidx.compose.material.ButtonDefaults.buttonColors(
                                         backgroundColor = androidx.compose.ui.graphics.Color.Red,
