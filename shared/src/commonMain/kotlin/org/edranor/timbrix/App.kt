@@ -68,6 +68,7 @@ fun App(
     onRestoreRequested: () -> Unit = {},
     onExportCsvRequested: (String, String) -> Unit = { _, _ -> },
     onSwitchDatabaseRequested: (() -> Unit)? = null,
+    onDeleteDatabaseRequested: (() -> Unit)? = null,
     onSelectDirectory: ((current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     /**
      * Pre-built Koin instance to use instead of starting a new one inside the composable.
@@ -170,6 +171,17 @@ fun App(
                                 onClick = {
                                     scope.launch { drawerState.close() }
                                     onSwitchDatabaseRequested()
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
+                        }
+                        if (onDeleteDatabaseRequested != null) {
+                            NavigationDrawerItem(
+                                label = { Text("Delete Database...") },
+                                selected = false,
+                                onClick = {
+                                    scope.launch { drawerState.close() }
+                                    onDeleteDatabaseRequested()
                                 },
                                 modifier = Modifier.padding(Dimens.paddingSmall),
                             )

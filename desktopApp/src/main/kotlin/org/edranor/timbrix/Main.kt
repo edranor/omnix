@@ -342,6 +342,7 @@ fun main() =
                 var backupPath by remember { mutableStateOf<String?>(null) }
                 var exportedPath by remember { mutableStateOf<String?>(null) }
                 var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
+                var showDeleteDatabaseDialog by remember { mutableStateOf(false) }
                 var dbFilesRefreshTrigger by remember { mutableStateOf(0) }
                 var showImportDialog by remember { mutableStateOf(false) }
 
@@ -387,6 +388,9 @@ fun main() =
                         },
                         onSwitchDatabaseRequested = {
                             showSwitchDatabaseDialog = true
+                        },
+                        onDeleteDatabaseRequested = {
+                            showDeleteDatabaseDialog = true
                         },
                         onSelectDirectory = { current, onSelected ->
                             javax.swing.SwingUtilities.invokeLater {
@@ -435,14 +439,29 @@ fun main() =
                             org.koin.core.context.stopKoin()
                             databaseRestartTrigger++
                             databaseSwitched = selectedDb
-                        },
+                        }
+                    )
+                }
+
+                if (showDeleteDatabaseDialog) {
+                    val dbDir = getDatabaseWorkspaceDir(appSettingsPrefs)
+                    val currentDb = appSettingsPrefs.get("active_database_name", "timbrix.db")
+                    val files =
+                        remember(dbFilesRefreshTrigger) {
+                            File(dbDir).listFiles { f -> f.extension == "db" }?.map { it.name } ?: emptyList()
+                        }
+
+                    DeleteDatabaseDialog(
+                        availableDatabases = files,
+                        currentDatabase = currentDb,
+                        onDismiss = { showDeleteDatabaseDialog = false },
                         onDatabaseDeleted = { dbToDelete ->
                             val file = File(dbDir, dbToDelete)
                             if (file.exists()) {
                                 file.delete()
                                 dbFilesRefreshTrigger++
                             }
-                        },
+                        }
                     )
                 }
 
@@ -498,13 +517,10 @@ private fun SwitchDatabaseDialog(
     availableDatabases: List<String>,
     currentDatabase: String,
     onDismiss: () -> Unit,
-    onDatabaseSelected: (String) -> Unit,
-    onDatabaseDeleted: (String) -> Unit,
+    onDatabaseSelected: (String) -> Unit
 ) {
     var isCreatingNew by remember { mutableStateOf(false) }
     var newDbName by remember { mutableStateOf("") }
-    var dbToDelete by remember { mutableStateOf<String?>(null) }
-    var confirmDbName by remember { mutableStateOf("") }
 
     Dialog(onCloseRequest = onDismiss, title = "Switch Database") {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -532,60 +548,11 @@ private fun SwitchDatabaseDialog(
                                     fontWeight = if (db == currentDatabase) FontWeight.Bold else null,
                                     modifier = Modifier.weight(1f),
                                 )
-                                if (db != currentDatabase) {
-                                    androidx.compose.material.TextButton(onClick = { 
-                                        dbToDelete = db 
-                                        confirmDbName = ""
-                                    }) {
-                                        androidx.compose.material.Text(
-                                            "Delete",
-                                            color = androidx.compose.ui.graphics.Color.Red,
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
                 }
 
-                if (dbToDelete != null) {
-                    AlertDialog(
-                        onDismissRequest = { dbToDelete = null },
-                        title = { Text("Delete Database") },
-                        text = {
-                            Column {
-                                Text("Are you sure you want to delete '$dbToDelete'? This cannot be undone.")
-                                Spacer(modifier = Modifier.padding(8.dp))
-                                Text("Please type '$dbToDelete' to confirm.")
-                                Spacer(modifier = Modifier.padding(4.dp))
-                                TextField(
-                                    value = confirmDbName,
-                                    onValueChange = { confirmDbName = it },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        },
-                        confirmButton = {
-                            Button(
-                                onClick = {
-                                    dbToDelete?.let { onDatabaseDeleted(it) }
-                                    dbToDelete = null
-                                },
-                                enabled = confirmDbName == dbToDelete,
-                                colors =
-                                    androidx.compose.material.ButtonDefaults.buttonColors(
-                                        backgroundColor = androidx.compose.ui.graphics.Color.Red,
-                                    ),
-                            ) {
-                                Text("Delete", color = androidx.compose.ui.graphics.Color.White)
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { dbToDelete = null }) { Text("Cancel") }
-                        },
-                    )
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -708,4 +675,102 @@ fun InfoDialog(
             }
         }
     )
+}
+
+@Composable
+private fun DeleteDatabaseDialog(
+    availableDatabases: List<String>,
+    currentDatabase: String,
+    onDismiss: () -> Unit,
+    onDatabaseDeleted: (String) -> Unit,
+) {
+    var dbToDelete by remember { mutableStateOf<String?>(null) }
+    var confirmDbName by remember { mutableStateOf("") }
+
+    Dialog(onCloseRequest = onDismiss, title = "Delete Database") {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Select a database to delete:", style = MaterialTheme.typography.h6)
+            Spacer(modifier = Modifier.padding(8.dp))
+            LazyColumn(modifier = Modifier.weight(1f)) {
+                items(availableDatabases.size) { index ->
+                    val db = availableDatabases[index]
+                    Card(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                        elevation = 2.dp,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = db + if (db == currentDatabase) " (Current)" else "",
+                                fontWeight = if (db == currentDatabase) FontWeight.Bold else null,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (db != currentDatabase) {
+                                androidx.compose.material.TextButton(onClick = { 
+                                    dbToDelete = db 
+                                    confirmDbName = ""
+                                }) {
+                                    androidx.compose.material.Text(
+                                        "Delete",
+                                        color = androidx.compose.ui.graphics.Color.Red,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (dbToDelete != null) {
+                AlertDialog(
+                    onDismissRequest = { dbToDelete = null },
+                    title = { Text("Delete Database") },
+                    text = {
+                        Column {
+                            Text("Are you sure you want to delete '$dbToDelete'? This cannot be undone.")
+                            Spacer(modifier = Modifier.padding(8.dp))
+                            Text("Please type '$dbToDelete' to confirm.")
+                            Spacer(modifier = Modifier.padding(4.dp))
+                            TextField(
+                                value = confirmDbName,
+                                onValueChange = { confirmDbName = it },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                dbToDelete?.let { onDatabaseDeleted(it) }
+                                dbToDelete = null
+                            },
+                            enabled = confirmDbName == dbToDelete,
+                            colors =
+                                androidx.compose.material.ButtonDefaults.buttonColors(
+                                    backgroundColor = androidx.compose.ui.graphics.Color.Red,
+                                ),
+                        ) {
+                            Text("Delete", color = androidx.compose.ui.graphics.Color.White)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { dbToDelete = null }) { Text("Cancel") }
+                    },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        }
+    }
 }
