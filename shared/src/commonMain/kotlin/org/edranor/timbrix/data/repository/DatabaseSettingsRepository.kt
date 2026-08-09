@@ -45,7 +45,7 @@ class DatabaseSettingsRepository(private val database: TimbrixDatabase) {
             )
 
         // We migrate any setting that isn't explicitly a local key.
-        legacySettings.keys.forEach { key ->
+        legacySettings.keys.toList().forEach { key ->
             if (key !in localKeys && !key.startsWith("window_")) {
                 val value = legacySettings.getSetting(key)
                 if (value.isNotEmpty()) {
