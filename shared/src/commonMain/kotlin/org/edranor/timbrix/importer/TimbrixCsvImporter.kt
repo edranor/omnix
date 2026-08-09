@@ -1,5 +1,6 @@
 package org.edranor.timbrix.importer
 
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.edranor.timbrix.feature.catalog.data.PublishersRepository
@@ -7,6 +8,7 @@ import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
+import org.edranor.timbrix.feature.referencedata.domain.CountryModel
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -55,24 +57,36 @@ class TimbrixCsvImporter(
                 val sourceRef = rowData["Id"] ?: Uuid.random().toString()
                 val title = rowData["Title"] ?: "Unknown"
                 val countryName = rowData["Country"] ?: ""
-                val countryCode = rowData["Country Code"]?.takeIf { it.isNotBlank() }
-                val countryShortName = rowData["Country Short Name"]?.takeIf { it.isNotBlank() }
+                val timbrixCountryJson = rowData["timbrix_country"]?.takeIf { it.isNotBlank() }
+
+                var countryCode: String? = null
+                var countryShortName: String? = null
+                var parsedCountryId: String? = null
+
+                if (timbrixCountryJson != null) {
+                    try {
+                        val countryModel = Json.decodeFromString<CountryModel>(timbrixCountryJson)
+                        countryCode = countryModel.code
+                        countryShortName = countryModel.shortName
+                        parsedCountryId = countryModel.id
+                    } catch (e: Exception) {
+                        println("Failed to parse timbrix_country: $e")
+                    }
+                }
+
                 val yearStr = rowData["Year"] ?: ""
-                val year = yearStr.toLongOrNull()
-                val issueDate = rowData["Issue Date"]?.takeIf { it.isNotBlank() }
-                val faceValue = rowData["Face Value"]?.takeIf { it.isNotBlank() }
                 val rawCatalogCodes = rowData["Catalog Codes"]?.takeIf { it.isNotBlank() } ?: ""
 
                 val countryId =
                     if (countryName.isNotBlank()) {
-                        countriesRepository.getOrCreateCountry(countryName, countryCode, countryShortName)
+                        countriesRepository.getOrCreateCountry(countryName, countryCode, countryShortName, parsedCountryId)
                     } else {
                         null
                     }
 
                 val detailsMap =
                     rowData.filterKeys {
-                        it != "Id" && it != "Title" && it != "Country" && it != "Country Code" && it != "Country Short Name" && it != "Year" &&
+                        it != "Id" && it != "Title" && it != "Country" && it != "timbrix_country" && it != "Year" &&
                             it != "Issue Date" && it != "Face Value" && it != "Catalog Codes"
                     }.filterValues { it.isNotBlank() }
 
@@ -93,9 +107,9 @@ class TimbrixCsvImporter(
                         countryName = countryName,
                         countryShortName = countryShortName ?: countryName,
                         title = title,
-                        issueYear = year,
-                        issueDate = issueDate,
-                        faceValue = faceValue,
+                        issueYear = yearStr.toLongOrNull(),
+                        issueDate = rowData["Issue Date"]?.takeIf { it.isNotBlank() },
+                        faceValue = rowData["Face Value"]?.takeIf { it.isNotBlank() },
                         denominationId = null,
                         denominationName = null,
                         denominationSymbol = null,

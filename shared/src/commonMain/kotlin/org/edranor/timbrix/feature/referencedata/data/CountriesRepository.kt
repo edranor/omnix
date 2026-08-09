@@ -31,6 +31,7 @@ class CountriesRepository(
         name: String,
         code: String? = null,
         shortName: String? = null,
+        id: String? = null,
     ): String {
         val existing = queries.getCountryByName(name).executeAsOneOrNull()
         if (existing != null) {
@@ -42,7 +43,7 @@ class CountriesRepository(
             return existing.id
         }
 
-        val newId = "co_${name.hashCode().toUInt()}"
+        val newId = id ?: "co_${name.hashCode().toUInt()}"
         queries.insertCountry(newId, name, code, shortName)
         return newId
     }

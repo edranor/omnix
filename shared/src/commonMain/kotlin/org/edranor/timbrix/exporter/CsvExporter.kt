@@ -1,6 +1,8 @@
 package org.edranor.timbrix.exporter
 
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
@@ -19,7 +21,7 @@ class CsvExporter(
         val allKeys = items.flatMap { it.details.keys }.distinct().sorted()
 
         val header =
-            mutableListOf("Id", "Title", "Country", "Country Code", "Country Short Name", "Year", "Issue Date", "Face Value", "Catalog Codes")
+            mutableListOf("Id", "Title", "Country", "timbrix_country", "Year", "Issue Date", "Face Value", "Catalog Codes")
         header.addAll(allKeys)
 
         val sb = StringBuilder()
@@ -46,8 +48,7 @@ class CsvExporter(
 
             val country = countryMap[item.countryId]
             row.add(country?.name ?: "")
-            row.add(country?.code ?: "")
-            row.add(country?.shortName ?: "")
+            row.add(country?.let { Json.encodeToString(it) } ?: "")
             row.add(item.issueYear?.toString() ?: "")
             row.add(item.issueDate ?: "")
             row.add(item.faceValue ?: "")
