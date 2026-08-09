@@ -188,8 +188,9 @@ fun SettingsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.OutlinedTextField(
                                 value = defaultBackupLocation.ifEmpty { "Default (Documents)" },
-                                onValueChange = {},
-                                readOnly = true,
+                                onValueChange = { newValue ->
+                                    viewModel.updateDefaultBackupLocation(newValue)
+                                },
                                 modifier = Modifier.weight(1f),
                             )
                             Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
