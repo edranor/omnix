@@ -1,6 +1,7 @@
 package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,8 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
@@ -105,6 +108,7 @@ private fun VariantBadgeWithTooltip(
     onLoadVariants: () -> Unit,
 ) {
     val tooltipState = rememberTooltipState()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(tooltipState.isVisible) {
         if (tooltipState.isVisible && variants == null) {
@@ -160,7 +164,14 @@ private fun VariantBadgeWithTooltip(
         },
         state = tooltipState,
     ) {
-        BadgeLabel(text, backgroundColor, textColor)
+        BadgeLabel(
+            text = text, 
+            backgroundColor = backgroundColor, 
+            textColor = textColor,
+            modifier = Modifier.clickable {
+                scope.launch { tooltipState.show() }
+            }
+        )
     }
 }
 
@@ -170,10 +181,11 @@ private fun BadgeLabel(
     text: String,
     backgroundColor: Color,
     textColor: Color,
+    modifier: Modifier = Modifier,
 ) {
     Box(
         modifier =
-            Modifier
+            modifier
                 .background(backgroundColor, RoundedCornerShape(Dimens.paddingExtraSmall))
                 .padding(horizontal = Dimens.badgePaddingHorizontal, vertical = Dimens.badgePaddingVertical),
     ) {
