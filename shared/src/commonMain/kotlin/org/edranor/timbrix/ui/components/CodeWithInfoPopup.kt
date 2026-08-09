@@ -63,8 +63,8 @@ fun CodeWithInfoPopup(
             androidx.compose.material3.Surface(
                 modifier = Modifier.offset(y = org.edranor.timbrix.theme.Dimens.tooltipOffset),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
-                color = MaterialTheme.colorScheme.inverseSurface,
-                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 shadowElevation = 4.dp
             ) {
                 Text(

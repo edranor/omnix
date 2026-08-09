@@ -127,8 +127,8 @@ private fun VariantBadgeWithTooltip(
             androidx.compose.material3.Surface(
                 modifier = Modifier.offset(y = Dimens.tooltipOffset),
                 shape = RoundedCornerShape(Dimens.paddingExtraSmall),
-                color = MaterialTheme.colorScheme.inverseSurface,
-                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 shadowElevation = Dimens.cardElevation
             ) {
                 Box(modifier = Modifier.padding(Dimens.paddingSmall)) {
