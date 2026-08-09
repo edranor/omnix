@@ -1,5 +1,6 @@
-package org.edranor.timbrix.feature.catalog.ui
+@file:Suppress("FunctionName", "ktlint:standard:function-naming")
 
+package org.edranor.timbrix.feature.catalog.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -24,7 +25,8 @@ data class SearchCondition(
     var attribute: String = "Title",
     var operator: String = "=",
     var value: String = "",
-    var logicalOp: String = "AND", // the operator connecting to the next row
+    // the operator connecting to the next row
+    var logicalOp: String = "AND",
 )
 
 @Composable
@@ -79,15 +81,19 @@ fun AdvancedSearchDialog(
                 listOf(SearchCondition())
             } else {
                 try {
-                    val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(initialQuery).parse() ?: return@remember listOf(SearchCondition())
+                    val ast =
+                        org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(initialQuery).parse()
+                            ?: return@remember listOf(SearchCondition())
 
                     fun flattenToConditions(
                         expr: org.edranor.timbrix.feature.catalog.domain.QueryExpr,
                         logOp: String = "",
                     ): List<SearchCondition> {
                         return when (expr) {
-                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.And -> flattenToConditions(expr.left, "AND") + flattenToConditions(expr.right, logOp)
-                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Or -> flattenToConditions(expr.left, "OR") + flattenToConditions(expr.right, logOp)
+                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.And ->
+                                flattenToConditions(expr.left, "AND") + flattenToConditions(expr.right, logOp)
+                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Or ->
+                                flattenToConditions(expr.left, "OR") + flattenToConditions(expr.right, logOp)
                             is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Condition -> {
                                 var foundEntity = "Item"
                                 var foundAttr = "Title"

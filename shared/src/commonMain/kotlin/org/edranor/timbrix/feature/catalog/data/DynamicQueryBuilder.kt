@@ -126,7 +126,10 @@ class DynamicQueryBuilder {
         if (lowerField == "emission" || lowerField == "emissions") return "json_extract(c.details, '$.Emission')"
 
         // Common Colnect Detail fields (JSON paths are case-sensitive)
-        if (lowerField == "color" || lowerField == "colors") return "COALESCE(json_extract(c.details, '$.Color'), json_extract(c.details, '$.Colors'))"
+        if (lowerField == "color" || lowerField == "colors") {
+            return "COALESCE(json_extract(c.details, '$.Color'), " +
+                "json_extract(c.details, '$.Colors'))"
+        }
         if (lowerField == "composition") return "json_extract(c.details, '$.Composition')"
         if (lowerField == "printer") return "json_extract(c.details, '$.Printer')"
         if (lowerField == "watermark") return "json_extract(c.details, '$.Watermark')"

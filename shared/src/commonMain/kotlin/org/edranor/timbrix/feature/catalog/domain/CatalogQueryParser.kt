@@ -110,7 +110,11 @@ class CatalogQueryParser(private val input: String) {
 
             // Identifiers / Numbers / Keywords
             val start = cursor
-            while (cursor < input.length && !input[cursor].isWhitespace() && input[cursor] !in listOf('(', ')', ',', ':', '=', '>', '<', '"', '\'')) {
+            while (
+                cursor < input.length &&
+                !input[cursor].isWhitespace() &&
+                input[cursor] !in listOf('(', ')', ',', ':', '=', '>', '<', '"', '\'')
+            ) {
                 cursor++
             }
             val text = input.substring(start, cursor)

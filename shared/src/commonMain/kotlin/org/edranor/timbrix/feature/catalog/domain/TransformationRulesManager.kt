@@ -5,10 +5,10 @@ import kotlinx.serialization.json.Json
 import org.edranor.timbrix.data.repository.SettingsRepository
 
 class TransformationRulesManager(private val settingsRepository: SettingsRepository) {
-    private val SETTING_KEY = "global_transformation_rules"
+    private val settingKey = "global_transformation_rules"
 
     fun getRules(): List<TransformationRule> {
-        val jsonString = settingsRepository.getSetting(SETTING_KEY, "[]")
+        val jsonString = settingsRepository.getSetting(settingKey, "[]")
         return try {
             Json.decodeFromString(jsonString)
         } catch (e: Exception) {
@@ -18,6 +18,6 @@ class TransformationRulesManager(private val settingsRepository: SettingsReposit
 
     fun saveRules(rules: List<TransformationRule>) {
         val jsonString = Json.encodeToString(rules)
-        settingsRepository.upsertSetting(SETTING_KEY, jsonString)
+        settingsRepository.upsertSetting(settingKey, jsonString)
     }
 }

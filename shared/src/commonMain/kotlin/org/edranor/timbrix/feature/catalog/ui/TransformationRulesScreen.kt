@@ -1,5 +1,6 @@
-package org.edranor.timbrix.feature.catalog.ui
+@file:Suppress("FunctionName", "ktlint:standard:function-naming")
 
+package org.edranor.timbrix.feature.catalog.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -351,7 +352,12 @@ private fun RuleEditorDialog(
                                     IconButton(
                                         onClick = {
                                             if (currentRequiredField.isNotBlank() && !requiredList.contains(currentRequiredField.trim())) {
-                                                requiredFields = if (requiredFields.isBlank()) currentRequiredField.trim() else "$requiredFields, ${currentRequiredField.trim()}"
+                                                requiredFields =
+                                                    if (requiredFields.isBlank()) {
+                                                        currentRequiredField.trim()
+                                                    } else {
+                                                        "$requiredFields, ${currentRequiredField.trim()}"
+                                                    }
                                                 currentRequiredField = ""
                                             }
                                         },

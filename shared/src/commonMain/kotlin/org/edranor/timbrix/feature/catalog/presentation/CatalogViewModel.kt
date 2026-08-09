@@ -89,7 +89,9 @@ class CatalogViewModel(
                 repository?.getReferenceItemsPaged(pageSize, offset, categoryId) ?: flowOf(emptyList<ReferenceItemModel>())
             } else {
                 try {
-                    val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse() ?: throw IllegalArgumentException("Empty parse result")
+                    val ast =
+                        org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse()
+                            ?: throw IllegalArgumentException("Empty parse result")
                     kotlinx.coroutines.flow.flow {
                         emit(repository?.searchByAstPaged(ast, pageSize, offset, categoryId) ?: emptyList<ReferenceItemModel>())
                     }
@@ -110,7 +112,9 @@ class CatalogViewModel(
                 repository?.getReferenceItemsCount(categoryId) ?: flowOf(0L)
             } else {
                 try {
-                    val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse() ?: throw IllegalArgumentException("Empty parse result")
+                    val ast =
+                        org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse()
+                            ?: throw IllegalArgumentException("Empty parse result")
                     kotlinx.coroutines.flow.flow {
                         emit(repository?.searchByAstCount(ast, categoryId) ?: 0L)
                     }
@@ -127,7 +131,9 @@ class CatalogViewModel(
             return repo.getReferenceItemsCount(categoryId).firstOrNull() ?: 0L
         }
         return try {
-            val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse() ?: throw IllegalArgumentException("Empty parse result")
+            val ast =
+                org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse()
+                    ?: throw IllegalArgumentException("Empty parse result")
             repo.searchByAstCount(ast, categoryId)
         } catch (e: Exception) {
             repo.searchReferenceItemsCount(query, categoryId).firstOrNull() ?: 0L
@@ -234,7 +240,9 @@ class CatalogViewModel(
                 repository?.getReferenceItemsPaged(limit, 0, catId)?.firstOrNull() ?: emptyList()
             } else {
                 try {
-                    val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse() ?: throw IllegalArgumentException("Empty parse result")
+                    val ast =
+                        org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse()
+                            ?: throw IllegalArgumentException("Empty parse result")
                     repository?.searchByAstPaged(ast, limit, 0, catId) ?: emptyList()
                 } catch (e: Exception) {
                     repository?.searchReferenceItemsPaged(query, limit, 0, catId)?.firstOrNull() ?: emptyList()
