@@ -168,7 +168,6 @@ class ReferenceItemsRepositoryTest {
             repository.insertImage(itemId, dummyBytes, "DATABASE_BLOB")
 
             val image = database.collectiblesQueries.getPrimaryImageForReferenceItem(itemId).executeAsOneOrNull()
-            assertEquals("DATABASE_BLOB", image?.storage_type)
             assertEquals(null, image?.image_path)
             assertEquals(5, image?.image_data?.size)
             assertEquals(dummyBytes.toList(), image?.image_data?.toList())

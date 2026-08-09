@@ -269,7 +269,12 @@ fun CatalogScreen(
                                     text = {
                                         Text(
                                             text = cat.name,
-                                            fontWeight = if (cat.id == activeCategoryId) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                                            fontWeight =
+                                                if (cat.id == activeCategoryId) {
+                                                    androidx.compose.ui.text.font.FontWeight.Bold
+                                                } else {
+                                                    null
+                                                },
                                         )
                                     },
                                     onClick = {
@@ -803,6 +808,7 @@ fun CatalogScreen(
     }
 }
 
+@Suppress("ktlint:standard:function-naming", "FunctionName")
 @Composable
 fun SaveDatasetDialog(
     existingDatasets: List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>,

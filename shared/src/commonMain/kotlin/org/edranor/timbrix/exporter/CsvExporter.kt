@@ -1,22 +1,22 @@
 package org.edranor.timbrix.exporter
 
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonPrimitive
-import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.catalog.data.PublishersRepository
 import org.edranor.timbrix.feature.catalog.domain.PublisherModel
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
 import org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository
-import kotlinx.serialization.Serializable
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 
 @Serializable
 data class ExportCategoryModel(
     val category: CategoryModel,
-    val defaultCatalog: PublisherModel?
+    val defaultCatalog: PublisherModel?,
 )
 
 class CsvExporter(
@@ -95,9 +95,10 @@ class CsvExporter(
                 row.add(item.details[key]?.jsonPrimitive?.content ?: "")
             }
 
-            val exportCategory = category?.let { 
-                ExportCategoryModel(it, it.defaultCatalogId?.let { id -> publisherMap[id] }) 
-            }
+            val exportCategory =
+                category?.let {
+                    ExportCategoryModel(it, it.defaultCatalogId?.let { id -> publisherMap[id] })
+                }
             row.add(exportCategory?.let { Json.encodeToString(it) } ?: "")
             row.add(country?.let { Json.encodeToString(it) } ?: "")
             row.add(denomination?.let { Json.encodeToString(it) } ?: "")

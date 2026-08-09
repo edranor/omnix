@@ -1,3 +1,5 @@
+@file:Suppress("LongMethod", "CyclomaticComplexMethod", "TooManyFunctions", "MaxLineLength", "FunctionNaming")
+
 package org.edranor.timbrix
 
 import androidx.compose.foundation.clickable
