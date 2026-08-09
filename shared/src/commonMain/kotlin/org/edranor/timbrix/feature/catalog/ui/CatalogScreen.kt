@@ -84,6 +84,7 @@ import timbrix_kmp.shared.generated.resources.*
 fun CatalogScreen(
     onOpenDrawer: () -> Unit,
     onViewItem: (String) -> Unit,
+    onImportRequested: () -> Unit,
     viewModel: CatalogViewModel = koinViewModel(),
     layoutViewModel: CatalogLayoutViewModel = koinViewModel(),
 ) {
@@ -610,19 +611,30 @@ fun CatalogScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                     ) {
-                        val message =
-                            if (searchQuery.isBlank()) {
-                                "No items in the database yet.\nUse the Importer to add some!"
-                            } else {
-                                "No matching items found."
+                        if (searchQuery.isBlank()) {
+                            Text(
+                                text = "No items in the database yet.",
+                                style = MaterialTheme.typography.titleLarge,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.padding(bottom = Dimens.paddingMedium),
+                            )
+                            androidx.compose.material3.Button(
+                                onClick = onImportRequested,
+                                modifier = Modifier.padding(bottom = 16.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    horizontal = 24.dp,
+                                    vertical = 12.dp
+                                )
+                            ) {
+                                Text("Import your first Colnect CSV", style = MaterialTheme.typography.titleMedium)
                             }
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.titleMedium,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.padding(bottom = 16.dp),
-                        )
-                        if (searchQuery.isNotBlank()) {
+                        } else {
+                            Text(
+                                text = "No matching items found.",
+                                style = MaterialTheme.typography.titleMedium,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.padding(bottom = 16.dp),
+                            )
                             androidx.compose.material3.Button(onClick = { viewModel.setSearchQuery("") }) {
                                 Text("Clear Search Filters")
                             }

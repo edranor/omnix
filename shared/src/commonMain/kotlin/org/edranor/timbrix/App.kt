@@ -151,6 +151,9 @@ fun App(
                         CatalogScreen(
                             onOpenDrawer = { scope.launch { drawerState.open() } },
                             onViewItem = { itemId -> currentDestination = AppDestination.ItemDetails(itemId) },
+                            onImportRequested = {
+                                scope.launch { onImportRequested() }
+                            }
                         )
                     is AppDestination.ReferenceData -> ReferenceDataScreen(
                         onBack = {
