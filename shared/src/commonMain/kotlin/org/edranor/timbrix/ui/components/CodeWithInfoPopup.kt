@@ -60,7 +60,7 @@ fun CodeWithInfoPopup(
             ),
         tooltip = {
             androidx.compose.material3.Surface(
-                modifier = Modifier.padding(bottom = 10.dp),
+                modifier = Modifier.padding(bottom = org.edranor.timbrix.theme.Dimens.tooltipFingerClearance),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,

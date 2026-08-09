@@ -122,7 +122,9 @@ private fun VariantBadgeWithTooltip(
                 positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
             ),
         tooltip = {
-            PlainTooltip {
+            PlainTooltip(
+                modifier = Modifier.padding(bottom = Dimens.tooltipFingerClearance)
+            ) {
                 if (variants == null) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
