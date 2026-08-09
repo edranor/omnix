@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length", "MaxLineLength")
+
 package org.edranor.timbrix.exporter
 
 import kotlinx.coroutines.flow.first
@@ -13,12 +15,23 @@ import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
 import org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 
+/**
+ * Represents the category metadata serialized in the CSV export headers.
+ * This metadata allows Timbrix to correctly recreate or map the category
+ * when importing the CSV into another database.
+ */
 @Serializable
 data class ExportCategoryModel(
     val category: CategoryModel,
     val defaultCatalog: PublisherModel?,
 )
 
+/**
+ * Handles exporting a list of [ReferenceItemModel]s to a Timbrix-formatted CSV string.
+ * The exported CSV includes a header section with database version, source, and category
+ * metadata (JSON-encoded) to ensure seamless imports. Dynamic reference data (Countries,
+ * Sources, Denominations) are exported alongside the items' details.
+ */
 class CsvExporter(
     private val categoriesRepository: CategoriesRepository,
     private val countriesRepository: CountriesRepository,

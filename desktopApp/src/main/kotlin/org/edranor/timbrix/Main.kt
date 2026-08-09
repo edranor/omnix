@@ -2,44 +2,16 @@
 
 package org.edranor.timbrix
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.Button
-import androidx.compose.material.Card
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.TextField
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
@@ -51,7 +23,17 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.database.TimbrixDatabase
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
+import org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository
 import org.edranor.timbrix.importer.ColnectImporter
+import org.edranor.timbrix.importer.TimbrixCsvImporter
+import org.edranor.timbrix.ui.DeleteDatabaseDialog
+import org.edranor.timbrix.ui.SelectFileDialog
+import org.edranor.timbrix.ui.SwitchDatabaseDialog
+import org.edranor.timbrix.ui.components.InfoDialog
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
@@ -62,18 +44,27 @@ import javax.swing.JFileChooser
 
 private const val DEFAULT_WINDOW_WIDTH = 1200f
 private const val DEFAULT_WINDOW_HEIGHT = 800f
+const val DEFAULT_DATABASE_NAME = "timbrix.db"
 
+/**
+ * Retrieves the workspace directory for the databases based on user preferences.
+ * Defaults to the 'Documents/Timbrix/Databases' folder in the user's home directory.
+ */
 private fun getDatabaseWorkspaceDir(prefs: Preferences): String {
     val configured = prefs.get("database_workspace_dir", "")
     if (configured.isNotEmpty()) return configured
     return System.getProperty("user.home") + File.separator + "Documents" + File.separator + "Timbrix" + File.separator + "Databases"
 }
 
+/**
+ * Initializes the SQLite driver and returns it along with the [TimbrixDatabase] instance.
+ * It will create the database file and directory if they don't exist, and migrate the schema.
+ */
 private fun initDatabase(prefs: Preferences): Pair<app.cash.sqldelight.db.SqlDriver, TimbrixDatabase> {
     val dbDir = getDatabaseWorkspaceDir(prefs)
     File(dbDir).mkdirs()
 
-    val dbName = prefs.get("active_database_name", "timbrix.db")
+    val dbName = prefs.get("active_database_name", DEFAULT_DATABASE_NAME)
     val dbFile = File(dbDir, dbName)
 
     // Legacy migration: if they have a timbrix.db in the working directory, and the new one doesn't exist
@@ -345,6 +336,8 @@ fun main() =
                 var exportedPath by remember { mutableStateOf<String?>(null) }
                 var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
                 var showDeleteDatabaseDialog by remember { mutableStateOf(false) }
+                var showDeleteCsvDialog by remember { mutableStateOf(false) }
+                var csvFilesRefreshTrigger by remember { mutableStateOf(0) }
                 var dbFilesRefreshTrigger by remember { mutableStateOf(0) }
                 var showImportDialog by remember { mutableStateOf(false) }
 
@@ -394,6 +387,9 @@ fun main() =
                         onDeleteDatabaseRequested = {
                             showDeleteDatabaseDialog = true
                         },
+                        onDeleteCsvRequested = {
+                            showDeleteCsvDialog = true
+                        },
                         onSelectDirectory = { current, onSelected ->
                             javax.swing.SwingUtilities.invokeLater {
                                 handleDirectorySelection(current, onSelected)
@@ -408,7 +404,7 @@ fun main() =
                     InfoDialog(
                         title = "Import Complete",
                         text = "Successfully imported $count items into your collection.",
-                        onDismiss = { importedCount = null }
+                        onDismiss = { importedCount = null },
                     )
                 }
 
@@ -418,7 +414,7 @@ fun main() =
                     InfoDialog(
                         title = "Backup Complete",
                         text = "Database has been successfully backed up to:\n\n$path",
-                        onDismiss = { backupPath = null }
+                        onDismiss = { backupPath = null },
                     )
                 }
 
@@ -441,7 +437,7 @@ fun main() =
                             org.koin.core.context.stopKoin()
                             databaseRestartTrigger++
                             databaseSwitched = selectedDb
-                        }
+                        },
                     )
                 }
 
@@ -457,13 +453,34 @@ fun main() =
                         availableDatabases = files,
                         currentDatabase = currentDb,
                         onDismiss = { showDeleteDatabaseDialog = false },
-                        onDatabaseDeleted = { dbToDelete ->
-                            val file = File(dbDir, dbToDelete)
-                            if (file.exists()) {
-                                file.delete()
+                        onDatabaseDeleted = { db ->
+                            val dbFile = File(dbDir, db)
+                            if (dbFile.exists()) {
+                                dbFile.delete()
                                 dbFilesRefreshTrigger++
                             }
+                            showDeleteDatabaseDialog = false
+                        },
+                    )
+                }
+
+                if (showDeleteCsvDialog) {
+                    val transferDir = getTransferLocation(appSettingsPrefs)
+                    val files =
+                        remember(csvFilesRefreshTrigger) {
+                            File(transferDir).listFiles { f -> f.extension == "csv" }?.map { it.name } ?: emptyList()
                         }
+
+                    org.edranor.timbrix.ui.DeleteCsvDialog(
+                        availableCsvs = files,
+                        onDismiss = { showDeleteCsvDialog = false },
+                        onCsvDeleted = { csv ->
+                            val csvFile = File(transferDir, csv)
+                            if (csvFile.exists()) {
+                                csvFile.delete()
+                                csvFilesRefreshTrigger++
+                            }
+                        },
                     )
                 }
 
@@ -489,7 +506,7 @@ fun main() =
                     InfoDialog(
                         title = "Export Complete",
                         text = "CSV has been successfully exported to:\n\n$pathExp",
-                        onDismiss = { exportedPath = null }
+                        onDismiss = { exportedPath = null },
                     )
                 }
             }
@@ -499,7 +516,7 @@ fun main() =
                 InfoDialog(
                     title = "Restore Complete",
                     text = "Database has been restored successfully.",
-                    onDismiss = { restoreComplete = false }
+                    onDismiss = { restoreComplete = false },
                 )
             }
 
@@ -508,298 +525,8 @@ fun main() =
                 InfoDialog(
                     title = "Database Switched",
                     text = "Active database is now $switched.",
-                    onDismiss = { databaseSwitched = null }
+                    onDismiss = { databaseSwitched = null },
                 )
             }
         }
     }
-
-@Composable
-private fun SwitchDatabaseDialog(
-    availableDatabases: List<String>,
-    currentDatabase: String,
-    onDismiss: () -> Unit,
-    onDatabaseSelected: (String) -> Unit
-) {
-    var isCreatingNew by remember { mutableStateOf(false) }
-    var newDbName by remember { mutableStateOf("") }
-
-    Dialog(onCloseRequest = onDismiss, title = "Switch Database") {
-        Column(modifier = Modifier.padding(16.dp)) {
-            if (!isCreatingNew) {
-                Text("Select a database to open:", style = MaterialTheme.typography.h6)
-                Spacer(modifier = Modifier.padding(8.dp))
-                LazyColumn(modifier = Modifier.weight(1f)) {
-                    items(availableDatabases.size) { index ->
-                        val db = availableDatabases[index]
-                        Card(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .clickable { onDatabaseSelected(db) },
-                            elevation = 2.dp,
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val dbText = buildString {
-                                    append(db)
-                                    if (db == "timbrix.db") append(" (Default)")
-                                    if (db == currentDatabase) append(" (Current)")
-                                }
-                                Text(
-                                    text = dbText,
-                                    fontWeight = if (db == currentDatabase || db == "timbrix.db") FontWeight.Bold else null,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Button(onClick = { isCreatingNew = true }) { Text("New Database") }
-                }
-            } else {
-                val focusRequester = remember { FocusRequester() }
-                LaunchedEffect(Unit) {
-                    focusRequester.requestFocus()
-                }
-
-                Text("Create New Database", style = MaterialTheme.typography.h6)
-                Spacer(modifier = Modifier.padding(8.dp))
-                TextField(
-                    value = newDbName,
-                    onValueChange = { newDbName = it },
-                    label = { Text("Database Name") },
-                    singleLine = true,
-                    modifier =
-                        Modifier.fillMaxWidth().focusRequester(focusRequester).onKeyEvent {
-                            if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
-                                val finalName = if (newDbName.endsWith(".db")) newDbName else "$newDbName.db"
-                                if (finalName.isNotBlank()) {
-                                    onDatabaseSelected(finalName)
-                                }
-                                true
-                            } else {
-                                false
-                            }
-                        },
-                )
-                Spacer(modifier = Modifier.padding(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    TextButton(onClick = { isCreatingNew = false }) { Text("Back") }
-                    Button(
-                        onClick = {
-                            val finalName = if (newDbName.endsWith(".db")) newDbName else "$newDbName.db"
-                            if (finalName.isNotBlank()) {
-                                onDatabaseSelected(finalName)
-                            }
-                        },
-                        enabled = newDbName.isNotBlank(),
-                    ) { Text("Create & Switch") }
-                }
-            }
-        }
-    }
-}
-
-@Suppress("ktlint:standard:function-naming", "FunctionName")
-@Composable
-private fun SelectFileDialog(
-    title: String,
-    availableFiles: List<String>,
-    onDismiss: () -> Unit,
-    onFileSelected: (String) -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            if (availableFiles.isEmpty()) {
-                Text("No files found.")
-            } else {
-                androidx.compose.foundation.lazy.LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
-                ) {
-                    items(availableFiles.size) { index ->
-                        val file = availableFiles[index]
-                        TextButton(
-                            onClick = { onFileSelected(file) },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(file)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
-}
-
-@Composable
-fun InfoDialog(
-    title: String,
-    text: String,
-    onDismiss: () -> Unit
-) {
-    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .focusRequester(focusRequester)
-                    .onKeyEvent {
-                        if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
-                            onDismiss()
-                            true
-                        } else false
-                    }
-            ) {
-                Text("OK")
-            }
-        }
-    )
-}
-
-@Composable
-private fun DeleteDatabaseDialog(
-    availableDatabases: List<String>,
-    currentDatabase: String,
-    onDismiss: () -> Unit,
-    onDatabaseDeleted: (String) -> Unit,
-) {
-    var dbToDelete by remember { mutableStateOf<String?>(null) }
-    var confirmDbName by remember { mutableStateOf("") }
-
-    Dialog(onCloseRequest = onDismiss, title = "Delete Database") {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("Select a database to delete:", style = MaterialTheme.typography.h6)
-            Spacer(modifier = Modifier.padding(8.dp))
-            LazyColumn(modifier = Modifier.weight(1f)) {
-                items(availableDatabases.size) { index ->
-                    val db = availableDatabases[index]
-                    Card(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                        elevation = 2.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val dbText = buildString {
-                                append(db)
-                                if (db == "timbrix.db") append(" (Default)")
-                                if (db == currentDatabase) append(" (Current)")
-                            }
-                            Text(
-                                text = dbText,
-                                fontWeight = if (db == currentDatabase || db == "timbrix.db") FontWeight.Bold else null,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (db != currentDatabase && db != "timbrix.db") {
-                                androidx.compose.material.TextButton(onClick = { 
-                                    dbToDelete = db 
-                                    confirmDbName = ""
-                                }) {
-                                    androidx.compose.material.Text(
-                                        "Delete",
-                                        color = androidx.compose.ui.graphics.Color.Red,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (dbToDelete != null) {
-                val focusRequester = remember { FocusRequester() }
-                LaunchedEffect(dbToDelete) {
-                    focusRequester.requestFocus()
-                }
-                AlertDialog(
-                    onDismissRequest = { dbToDelete = null },
-                    title = { Text("Delete Database") },
-                    text = {
-                        Column {
-                            Text("Are you sure you want to delete '$dbToDelete'? This cannot be undone.")
-                            Spacer(modifier = Modifier.padding(8.dp))
-                            Text("Please type '$dbToDelete' to confirm.")
-                            Spacer(modifier = Modifier.padding(4.dp))
-                            TextField(
-                                value = confirmDbName,
-                                onValueChange = { confirmDbName = it },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(focusRequester)
-                                    .onKeyEvent {
-                                        if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
-                                            if (confirmDbName == dbToDelete) {
-                                                dbToDelete?.let { db -> onDatabaseDeleted(db) }
-                                                dbToDelete = null
-                                            }
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    }
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                dbToDelete?.let { onDatabaseDeleted(it) }
-                                dbToDelete = null
-                            },
-                            enabled = confirmDbName == dbToDelete,
-                            colors =
-                                androidx.compose.material.ButtonDefaults.buttonColors(
-                                    backgroundColor = androidx.compose.ui.graphics.Color.Red,
-                                ),
-                        ) {
-                            Text("Delete", color = androidx.compose.ui.graphics.Color.White)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { dbToDelete = null }) { Text("Cancel") }
-                    },
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onDismiss) { Text("Close") }
-            }
-        }
-    }
-}

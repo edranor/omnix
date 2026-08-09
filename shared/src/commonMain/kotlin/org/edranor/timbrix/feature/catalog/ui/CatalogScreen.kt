@@ -345,7 +345,22 @@ fun CatalogScreen(
                                     val csvContent = viewModel.exportCsv()
                                     if (csvContent != null) {
                                         val catName = viewModel.categories.value.find { it.id == activeCategoryId }?.name ?: "export"
-                                        onExportCsvRequested(csvContent, "timbrix_${catName.lowercase()}.csv")
+                                        val timestamp = org.edranor.timbrix.core.utils.getFormattedTimestamp()
+
+                                        val currentDataset =
+                                            savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
+                                        val fileName =
+                                            if (currentDataset != null) {
+                                                val sanitizedDatasetName =
+                                                    currentDataset.name.replace(
+                                                        " ",
+                                                        "__",
+                                                    ).replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                                                "timbrix_${catName.lowercase()}_${sanitizedDatasetName}_$timestamp.csv"
+                                            } else {
+                                                "timbrix_${catName.lowercase()}_$timestamp.csv"
+                                            }
+                                        onExportCsvRequested(csvContent, fileName)
                                     }
                                 }
                             },

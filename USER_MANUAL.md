@@ -1,0 +1,85 @@
+# Timbrix User Manual
+
+Welcome to **Timbrix** — a modern, flexible, and cross-platform application for managing collectibles (stamps, coins, banknotes, and more). Timbrix allows you to store, organize, and export your entire collection securely using standard SQLite databases.
+
+This manual will guide you through the core features of the application.
+
+---
+
+## Table of Contents
+1. [Databases (Workspaces)](#databases-workspaces)
+2. [Reference Data](#reference-data)
+3. [Catalog & Items](#catalog--items)
+4. [CSV Export & Import](#csv-export--import)
+5. [Transformation Rules](#transformation-rules)
+6. [Settings](#settings)
+
+---
+
+## Databases (Workspaces)
+
+Timbrix allows you to create multiple isolated environments for your collections, known as **Databases**. Each database is stored locally as an independent SQLite `.db` file on your device.
+
+- **Create Database**: Click the **New Database** button, enter a name (press *Enter* to save), and Timbrix will generate a fresh environment.
+- **Switch Database**: You can seamlessly switch between different databases at any time. When opening the app, it automatically reconnects to the last used database.
+- **Delete Database**: From the database selection screen, you can permanently delete a database to free up space. (Note: Deleting a database permanently removes all data within it).
+
+---
+
+## Reference Data
+
+To maintain a clean and standardized catalog, Timbrix uses **Reference Data**. Reference Data acts as building blocks for your collection items. You can manage Reference Data in their respective tabs.
+
+- **Categories**: Define what types of items you are collecting (e.g., Stamps, Coins). Categories are incredibly powerful because they support custom **UI Schemas** and **Validation Schemas**. This allows you to define custom dynamic fields specifically for that category. You can also assign a **Global Default Catalog** (e.g., Michel, Scott) for the category.
+- **Countries**: Define the countries or territories of origin for your items. Countries can also store their own default catalog overrides.
+- **Denominations**: Define currencies and values (e.g., Cents, Francs, Pence).
+- **Conditions**: Standardize item conditions (e.g., Mint Never Hinged, Used, Fine).
+- **Data Sources**: Record where you acquired the data or items.
+- **Catalogs/Publishers**: Keep track of official reference catalogs (e.g., Michel, Yvert et Tellier).
+
+*Tip: When creating or editing Reference Data, the first input field is focused automatically. You can quickly save changes by pressing the **Enter** key!*
+
+---
+
+## Catalog & Items
+
+The **Catalog** is where you store your actual collection. 
+
+- **Dynamic Fields**: Because categories define their own UI Schemas, a Stamp might show fields like "Watermark" or "Perforation", whereas a Coin might show "Weight" and "Diameter".
+- **Catalog Codes**: Items can be linked to official publisher catalogs (e.g., Scott: #456, Michel: #123).
+
+You can easily navigate through your catalog using the intuitive DataGrid, sorting and filtering items based on their properties.
+
+---
+
+## CSV Export & Import
+
+Timbrix natively supports powerful CSV functionalities for backups, external editing, and migrations.
+
+### Exporting
+When you export a category to a CSV, Timbrix writes all standard properties (Id, Title, Country, Year, Face Value, etc.) along with all dynamic details defined by your UI schemas.
+- **Metadata**: Timbrix seamlessly embeds its own JSON serialization representations of your Reference Data right into the CSV (e.g., `timbrix_category`, `timbrix_country`). These columns are grouped at the very end of the row so they don't clutter your view when editing in Excel. 
+
+### Importing
+- **Timbrix CSVs**: When you import a native Timbrix CSV, the app intelligently scans the metadata tags (such as `Version:1.0` and `DbSchemaVersion`) and rebuilds the exact database structure. If your categories, countries, or default catalogs don't exist in the current database, Timbrix will recreate them perfectly from the embedded JSON columns.
+- **Colnect CSVs**: If you have exported data from Colnect, you can import that CSV directly. Timbrix will detect that it is not a native file and use the `ColnectImporter` to try and map the fields accordingly.
+
+---
+
+## Transformation Rules
+
+When importing items from external systems (like Colnect), data formats might differ from your standardized Reference Data. **Transformation Rules** let you automate data cleanup.
+
+You can create rules to automatically transform or map incoming data (e.g., translating country names from "UK" to "United Kingdom") so that your catalog remains pristine.
+
+---
+
+## Settings
+
+The **Settings** menu lets you configure application-wide preferences. 
+- **Auto-save**: Customize how frequently Timbrix saves your workspace state.
+- **Theme**: Customize the visual appearance of your application.
+
+---
+
+*Thank you for using Timbrix!*

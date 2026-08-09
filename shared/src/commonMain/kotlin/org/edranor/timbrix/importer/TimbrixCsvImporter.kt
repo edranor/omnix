@@ -16,6 +16,12 @@ import org.edranor.timbrix.feature.referencedata.domain.DenominationModel
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
+/**
+ * Handles importing Timbrix-formatted CSV files.
+ * Validates the metadata headers, resolves or inserts dynamic reference data (Countries,
+ * Sources, Denominations), and imports the items.
+ * Supports both standard and dynamic JSON properties exported by [org.edranor.timbrix.exporter.CsvExporter].
+ */
 class TimbrixCsvImporter(
     private val categoriesRepository: CategoriesRepository,
     private val countriesRepository: CountriesRepository,

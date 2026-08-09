@@ -1,0 +1,372 @@
+@file:Suppress("ktlint:standard:function-naming", "FunctionName", "LongMethod", "MaxLineLength")
+
+package org.edranor.timbrix.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.AlertDialog
+import androidx.compose.material.Button
+import androidx.compose.material.Card
+import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Text
+import androidx.compose.material.TextButton
+import androidx.compose.material.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindow
+import org.edranor.timbrix.DEFAULT_DATABASE_NAME
+
+@Composable
+fun SwitchDatabaseDialog(
+    availableDatabases: List<String>,
+    currentDatabase: String,
+    onDismiss: () -> Unit,
+    onDatabaseSelected: (String) -> Unit,
+) {
+    var isCreatingNew by remember { mutableStateOf(false) }
+    var newDbName by remember { mutableStateOf("") }
+
+    DialogWindow(onCloseRequest = onDismiss, title = "Switch Database") {
+        Column(modifier = Modifier.padding(16.dp)) {
+            if (!isCreatingNew) {
+                Text("Select a database to open:", style = MaterialTheme.typography.h6)
+                Spacer(modifier = Modifier.padding(8.dp))
+                LazyColumn(modifier = Modifier.weight(1f)) {
+                    items(availableDatabases.size) { index ->
+                        val db = availableDatabases[index]
+                        Card(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clickable { onDatabaseSelected(db) },
+                            elevation = 2.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val dbText =
+                                    buildString {
+                                        append(db)
+                                        if (db == DEFAULT_DATABASE_NAME) append(" (Default)")
+                                        if (db == currentDatabase) append(" (Current)")
+                                    }
+                                Text(
+                                    text = dbText,
+                                    fontWeight = if (db == currentDatabase || db == DEFAULT_DATABASE_NAME) FontWeight.Bold else null,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    Button(onClick = { isCreatingNew = true }) { Text("New Database") }
+                }
+            } else {
+                val focusRequester = remember { FocusRequester() }
+                LaunchedEffect(Unit) {
+                    focusRequester.requestFocus()
+                }
+
+                Text("Create New Database", style = MaterialTheme.typography.h6)
+                Spacer(modifier = Modifier.padding(8.dp))
+                TextField(
+                    value = newDbName,
+                    onValueChange = { newDbName = it },
+                    label = { Text("Database Name") },
+                    singleLine = true,
+                    modifier =
+                        Modifier.fillMaxWidth().focusRequester(focusRequester).onKeyEvent {
+                            if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
+                                val finalName = if (newDbName.endsWith(".db")) newDbName else "$newDbName.db"
+                                if (finalName.isNotBlank()) {
+                                    onDatabaseSelected(finalName)
+                                }
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                )
+                Spacer(modifier = Modifier.padding(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    TextButton(onClick = { isCreatingNew = false }) { Text("Back") }
+                    Button(
+                        onClick = {
+                            val finalName = if (newDbName.endsWith(".db")) newDbName else "$newDbName.db"
+                            if (finalName.isNotBlank()) {
+                                onDatabaseSelected(finalName)
+                            }
+                        },
+                        enabled = newDbName.isNotBlank(),
+                    ) { Text("Create & Switch") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SelectFileDialog(
+    title: String,
+    availableFiles: List<String>,
+    onDismiss: () -> Unit,
+    onFileSelected: (String) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            if (availableFiles.isEmpty()) {
+                Text("No files found.")
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
+                ) {
+                    items(availableFiles.size) { index ->
+                        val file = availableFiles[index]
+                        TextButton(
+                            onClick = { onFileSelected(file) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(file)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
+@Composable
+fun DeleteDatabaseDialog(
+    availableDatabases: List<String>,
+    currentDatabase: String,
+    onDismiss: () -> Unit,
+    onDatabaseDeleted: (String) -> Unit,
+) {
+    var dbToDelete by remember { mutableStateOf<String?>(null) }
+    var confirmDbName by remember { mutableStateOf("") }
+
+    DialogWindow(onCloseRequest = onDismiss, title = "Delete Database") {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Select a database to delete:", style = MaterialTheme.typography.h6)
+            Spacer(modifier = Modifier.padding(8.dp))
+            LazyColumn(modifier = Modifier.weight(1f)) {
+                items(availableDatabases.size) { index ->
+                    val db = availableDatabases[index]
+                    Card(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                        elevation = 2.dp,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val dbText =
+                                buildString {
+                                    append(db)
+                                    if (db == DEFAULT_DATABASE_NAME) append(" (Default)")
+                                    if (db == currentDatabase) append(" (Current)")
+                                }
+                            Text(
+                                text = dbText,
+                                fontWeight = if (db == currentDatabase || db == DEFAULT_DATABASE_NAME) FontWeight.Bold else null,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (db != currentDatabase && db != DEFAULT_DATABASE_NAME) {
+                                androidx.compose.material.TextButton(onClick = {
+                                    dbToDelete = db
+                                    confirmDbName = ""
+                                }) {
+                                    androidx.compose.material.Text(
+                                        "Delete",
+                                        color = androidx.compose.ui.graphics.Color.Red,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (dbToDelete != null) {
+                val focusRequester = remember { FocusRequester() }
+                LaunchedEffect(dbToDelete) {
+                    focusRequester.requestFocus()
+                }
+                AlertDialog(
+                    onDismissRequest = { dbToDelete = null },
+                    title = { Text("Delete Database") },
+                    text = {
+                        Column {
+                            Text("Are you sure you want to delete '$dbToDelete'? This cannot be undone.")
+                            Spacer(modifier = Modifier.padding(8.dp))
+                            Text("Please type '$dbToDelete' to confirm.")
+                            Spacer(modifier = Modifier.padding(4.dp))
+                            TextField(
+                                value = confirmDbName,
+                                onValueChange = { confirmDbName = it },
+                                singleLine = true,
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(focusRequester)
+                                        .onKeyEvent {
+                                            if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
+                                                if (confirmDbName == dbToDelete) {
+                                                    dbToDelete?.let { db -> onDatabaseDeleted(db) }
+                                                    dbToDelete = null
+                                                }
+                                                true
+                                            } else {
+                                                false
+                                            }
+                                        },
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                dbToDelete?.let { onDatabaseDeleted(it) }
+                                dbToDelete = null
+                            },
+                            enabled = confirmDbName == dbToDelete,
+                            colors =
+                                androidx.compose.material.ButtonDefaults.buttonColors(
+                                    backgroundColor = androidx.compose.ui.graphics.Color.Red,
+                                ),
+                        ) {
+                            Text("Delete", color = androidx.compose.ui.graphics.Color.White)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { dbToDelete = null }) { Text("Cancel") }
+                    },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        }
+    }
+}
+
+@Composable
+fun DeleteCsvDialog(
+    availableCsvs: List<String>,
+    onDismiss: () -> Unit,
+    onCsvDeleted: (String) -> Unit,
+) {
+    var csvToDelete by remember { mutableStateOf<String?>(null) }
+    DialogWindow(onCloseRequest = onDismiss, title = "Manage CSV Files") {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Select a CSV file to delete:", style = MaterialTheme.typography.h6)
+            Spacer(modifier = Modifier.padding(8.dp))
+            if (availableCsvs.isEmpty()) {
+                Text("No CSV files found.", modifier = Modifier.weight(1f))
+            } else {
+                LazyColumn(modifier = Modifier.weight(1f)) {
+                    items(availableCsvs.size) { index ->
+                        val csv = availableCsvs[index]
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            elevation = 2.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(text = csv, modifier = Modifier.weight(1f))
+                                androidx.compose.material.TextButton(onClick = {
+                                    csvToDelete = csv
+                                }) {
+                                    androidx.compose.material.Text("Delete", color = androidx.compose.ui.graphics.Color.Red)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (csvToDelete != null) {
+                AlertDialog(
+                    onDismissRequest = { csvToDelete = null },
+                    title = { Text("Delete CSV") },
+                    text = {
+                        Text("Are you sure you want to delete '$csvToDelete'? This cannot be undone.")
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                onCsvDeleted(csvToDelete!!)
+                                csvToDelete = null
+                            },
+                            colors =
+                                androidx.compose.material.ButtonDefaults.buttonColors(
+                                    backgroundColor = androidx.compose.ui.graphics.Color.Red,
+                                    contentColor = androidx.compose.ui.graphics.Color.White,
+                                ),
+                        ) {
+                            Text("Delete")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { csvToDelete = null }) { Text("Cancel") }
+                    },
+                )
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        }
+    }
+}

@@ -4,3 +4,4 @@ ktlint_standard_no-wildcard-imports = disabled
 
 [**/build/generated/**]
 ktlint_standard = disabled
+ktlint_standard_max-line-length = disabled

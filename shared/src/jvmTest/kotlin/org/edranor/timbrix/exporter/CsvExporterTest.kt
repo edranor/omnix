@@ -1,0 +1,77 @@
+package org.edranor.timbrix.exporter
+
+import app.cash.sqldelight.db.SqlDriver
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.edranor.timbrix.database.TimbrixDatabase
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
+import org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class CsvExporterTest {
+    private lateinit var database: TimbrixDatabase
+    private lateinit var driver: SqlDriver
+    private lateinit var exporter: CsvExporter
+    private lateinit var categoriesRepository: CategoriesRepository
+
+    @BeforeTest
+    fun setup() {
+        driver = app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver(app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver.IN_MEMORY)
+        TimbrixDatabase.Schema.create(driver)
+        database = TimbrixDatabase(driver)
+
+        categoriesRepository = CategoriesRepository(database)
+        exporter =
+            CsvExporter(
+                categoriesRepository,
+                CountriesRepository(database),
+                DataSourcesRepository(database),
+                PublishersRepository(database),
+            )
+    }
+
+    @Test
+    fun testExportCsv() =
+        runTest {
+            categoriesRepository.ensureCategoryExists("stamps", "Stamps")
+            val item =
+                ReferenceItemModel(
+                    id = "test_item_1",
+                    categoryId = "stamps",
+                    countryId = null,
+                    countryName = "Test Country",
+                    countryShortName = "TC",
+                    title = "Test Stamp",
+                    issueYear = 2024,
+                    issueDate = "2024-01-01",
+                    faceValue = "100",
+                    denominationId = null,
+                    denominationName = null,
+                    denominationSymbol = null,
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    sourceId = "src_timbrix",
+                    sourceRef = "ref1",
+                    majorVariantRootSourceRef = null,
+                    minorVariantRootSourceRef = null,
+                    overprintRootSourceRef = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details = buildJsonObject { put("Color", "Red") },
+                )
+
+            val csv = exporter.exportCsv(listOf(item), "stamps")
+
+            assertTrue(csv.contains("Source:Timbrix"))
+            assertTrue(csv.contains("Category:Stamps"))
+            assertTrue(csv.contains("Test Stamp"))
+            assertTrue(csv.contains("2024"))
+            assertTrue(csv.contains("Red"))
+        }
+}
