@@ -32,25 +32,39 @@ class TimbrixCsvImporter(
             return ImportResult(0, listOf("Invalid Timbrix CSV format: missing Source header"))
         }
 
-        val categoryLine = lines[1]
-        if (!categoryLine.startsWith("Category:")) {
-            return ImportResult(0, listOf("Invalid Timbrix CSV format: missing Category header"))
+        var categoryName = "Unknown"
+        var version = "1.0"
+        var headerIndex = 1
+
+        while (headerIndex < lines.size) {
+            val line = lines[headerIndex].trim()
+            if (line.startsWith("Category:")) {
+                categoryName = line.substringAfter("Category:").trim()
+            } else if (line.startsWith("Version:")) {
+                version = line.substringAfter("Version:").trim()
+            } else if (line.startsWith("Id,") || line.startsWith("\"Id\"")) {
+                break
+            }
+            headerIndex++
         }
 
-        val categoryName = categoryLine.substringAfter("Category:").trim()
+        if (headerIndex >= lines.size) {
+            return ImportResult(0, listOf("Invalid Timbrix CSV format: missing CSV headers"))
+        }
+
         val categoryId = categoryName.lowercase().replace(" ", "_")
         categoriesRepository.ensureCategoryExists(categoryId, categoryName)
 
         referenceItemsRepository.ensureDataSourceExists("src_timbrix", "Timbrix Native", "timbrix", "timbrix")
 
-        val headerLine = lines[2]
+        val headerLine = lines[headerIndex]
         val headers = parseCsvLine(headerLine)
 
         var importedCount = 0
         val errors = mutableListOf<String>()
 
         referenceItemsRepository.transaction {
-            for (i in 3 until lines.size) {
+            for (i in (headerIndex + 1) until lines.size) {
                 val row = parseCsvLine(lines[i])
                 if (row.size != headers.size) {
                     errors.add("Line $i: Column count mismatch")

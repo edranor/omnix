@@ -28,6 +28,7 @@ class CsvExporter(
 
         val sb = StringBuilder()
         sb.appendLine("Source:Timbrix")
+        sb.appendLine("Version:1.0")
         sb.appendLine("Category:$categoryName")
 
         // Escape CSV value
