@@ -39,6 +39,7 @@ import kotlin.math.roundToInt
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun SettingsScreen(
     onBack: () -> Unit,
+    onManageRules: () -> Unit = {},
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
     val storageType by viewModel.storageType.collectAsState()
@@ -180,6 +181,16 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    
+                    Button(
+                        onClick = onManageRules,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary
+                        )
+                    ) {
+                        Text("Manage Transformation Rules")
+                    }
                     
                     Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
 

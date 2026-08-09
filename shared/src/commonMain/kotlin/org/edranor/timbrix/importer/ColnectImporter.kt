@@ -61,12 +61,14 @@ class ColnectImporter(
      *
      * @param rawContent The raw CSV content string.
      * @param fileName The name of the file being imported (used for category fallback).
+     * @param rules The list of transformation rules to apply to the data.
      * @return An [ImportResult] containing the success count and any error messages.
      */
     @OptIn(ExperimentalUuidApi::class)
-    fun importCsv(
+    suspend fun importCsv(
         rawContent: String,
         fileName: String,
+        rules: List<org.edranor.timbrix.feature.catalog.domain.TransformationRule> = emptyList(),
     ): ImportResult {
         val errors = mutableListOf<String>()
         val cleanContent = rawContent.replace("\uFEFF", "")
@@ -211,7 +213,8 @@ class ColnectImporter(
                 val finalDetailsJson = CalculatedFieldTransformer.applyRules(
                     sourceId = "src_colnect",
                     categoryName = categoryName,
-                    details = detailsJson
+                    details = detailsJson,
+                    rules = rules
                 )
 
                 val existingId =

@@ -48,13 +48,15 @@ fun main() {
 
     println("Found ${csvFiles.size} CSV files. Beginning import...")
 
-    csvFiles.forEach { file ->
-        println("Importing ${file.name}...")
-        val result = importer.importCsv(file.readText(), file.name)
-        if (result.errors.isNotEmpty()) {
-            result.errors.forEach { println(" - $it") }
+    kotlinx.coroutines.runBlocking {
+        csvFiles.forEach { file ->
+            println("Importing ${file.name}...")
+            val result = importer.importCsv(file.readText(), file.name)
+            if (result.errors.isNotEmpty()) {
+                result.errors.forEach { println(" - $it") }
+            }
+            println("Successfully imported ${result.importedCount} items from ${file.name}")
         }
-        println("Successfully imported ${result.importedCount} items from ${file.name}")
     }
 
     println("Done! You can now run the Desktop App to see your items.")

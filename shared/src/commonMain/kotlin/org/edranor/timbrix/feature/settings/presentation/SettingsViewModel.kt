@@ -13,6 +13,8 @@ import org.edranor.timbrix.core.utils.writeImageFile
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 
+import org.edranor.timbrix.feature.catalog.domain.TransformationRulesManager
+
 /**
  * ViewModel managing application settings, specifically image storage preferences
  * and migration between storage types (Database Blob vs Local File).
@@ -23,6 +25,7 @@ import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val repository: ReferenceItemsRepository,
+    private val rulesManager: TransformationRulesManager,
     private val dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val _storageType = MutableStateFlow(settingsRepository.getSetting("image_storage_type", "DATABASE_BLOB"))
@@ -135,7 +138,8 @@ class SettingsViewModel(
             _isMigrating.value = true
             _migrationProgress.value = 0f
             try {
-                repository.reapplyFormattingRules()
+                val rules = rulesManager.getRules()
+                repository.reapplyFormattingRules(rules)
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {

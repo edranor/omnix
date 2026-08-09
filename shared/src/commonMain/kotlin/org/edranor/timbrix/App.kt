@@ -44,7 +44,7 @@ sealed class AppDestination {
     data object ReferenceData : AppDestination()
 
     data object Settings : AppDestination()
-
+    data object TransformationRules : AppDestination()
     data class ItemDetails(val itemId: String) : AppDestination()
 }
 
@@ -148,7 +148,11 @@ fun App(
                             onViewItem = { itemId -> currentDestination = AppDestination.ItemDetails(itemId) },
                         )
                     is AppDestination.ReferenceData -> ReferenceDataScreen(onBack = { currentDestination = AppDestination.Catalog })
-                    is AppDestination.Settings -> SettingsScreen(onBack = { currentDestination = AppDestination.Catalog })
+                    is AppDestination.Settings -> SettingsScreen(
+                        onBack = { currentDestination = AppDestination.Catalog },
+                        onManageRules = { currentDestination = AppDestination.TransformationRules }
+                    )
+                    is AppDestination.TransformationRules -> org.edranor.timbrix.feature.catalog.ui.TransformationRulesScreen(onBack = { currentDestination = AppDestination.Settings })
                     is AppDestination.ItemDetails ->
                         org.edranor.timbrix.feature.catalog.ui.ReferenceItemDetailsScreen(
                             itemId = dest.itemId,

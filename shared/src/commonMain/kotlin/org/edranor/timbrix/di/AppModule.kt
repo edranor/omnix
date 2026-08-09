@@ -16,6 +16,8 @@ import org.edranor.timbrix.feature.referencedata.presentation.CountriesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.DenominationsViewModel
 import org.edranor.timbrix.feature.settings.presentation.SettingsViewModel
+import org.edranor.timbrix.feature.catalog.presentation.TransformationRulesViewModel
+import org.edranor.timbrix.feature.catalog.domain.TransformationRulesManager
 import org.koin.dsl.module
 
 /**
@@ -41,8 +43,9 @@ val appModule =
         // DataSourcesViewModel and DenominationsViewModel take non-nullable params — use get()
         factory { DataSourcesViewModel(get()) }
         factory { DenominationsViewModel(get(), get(), get()) }
-        factory { SettingsViewModel(get(), get()) }
+        factory { SettingsViewModel(get(), get(), get()) }
         factory { org.edranor.timbrix.feature.catalog.presentation.ItemDetailsViewModel(get()) }
+        factory { TransformationRulesViewModel(get()) }
     }
 
 /**
@@ -59,4 +62,5 @@ val repositoryModule =
         factory { DataSourcesRepository(get()) }
         single { SettingsRepository(get()) }
         factory { ConditionsRepository(get()) }
+        single { TransformationRulesManager(get()) }
     }

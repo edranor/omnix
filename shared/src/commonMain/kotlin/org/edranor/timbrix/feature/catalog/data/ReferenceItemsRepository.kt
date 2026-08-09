@@ -460,7 +460,7 @@ class ReferenceItemsRepository(
     /**
      * Iterates through all reference items and applies data transformation rules (e.g. calculated fields).
      */
-    suspend fun reapplyFormattingRules() = withContext(dispatcher) {
+    suspend fun reapplyFormattingRules(rules: List<org.edranor.timbrix.feature.catalog.domain.TransformationRule> = emptyList()) = withContext(dispatcher) {
         queries.transaction {
             var offset = 0L
             val limit = 500L
@@ -471,12 +471,11 @@ class ReferenceItemsRepository(
                 for (dbItem in dbItems) {
                     val model = dbItem.toDomainModel()
                     
-                    // The category string is not strictly required for the generic transformer right now,
-                    // but we could query it if we expand the transformer rules.
                     val updatedDetails = org.edranor.timbrix.feature.catalog.domain.CalculatedFieldTransformer.applyRules(
                         sourceId = model.sourceId,
                         categoryName = null, 
-                        details = model.details
+                        details = model.details,
+                        rules = rules
                     )
                     
                     // Check if anything actually changed
