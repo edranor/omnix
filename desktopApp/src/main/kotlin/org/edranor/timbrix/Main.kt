@@ -79,6 +79,26 @@ private fun handleImport(
     return false
 }
 
+private fun handleBackup(): Boolean {
+    val dialog = FileDialog(null as Frame?, "Save Database Backup", FileDialog.SAVE)
+    dialog.file = "timbrix_backup.db"
+    dialog.isVisible = true
+
+    val selectedDir = dialog.directory
+    val selectedFile = dialog.file
+
+    if (selectedDir != null && selectedFile != null) {
+        val destFile = File(selectedDir, selectedFile)
+        val sourceFile = File("timbrix.db")
+        if (sourceFile.exists()) {
+            sourceFile.copyTo(destFile, overwrite = true)
+            println("Database backed up to ${destFile.absolutePath}")
+            return true
+        }
+    }
+    return false
+}
+
 private fun createPlatformModule(
     driver: app.cash.sqldelight.db.SqlDriver,
     database: org.edranor.timbrix.database.TimbrixDatabase,
@@ -139,12 +159,18 @@ fun main() =
         ) {
             val scope = rememberCoroutineScope()
             var importedCount by remember { mutableStateOf<Int?>(null) }
+            var backupComplete by remember { mutableStateOf(false) }
 
             App(
                 platformModule = platformModule,
                 onImportRequested = {
                     handleImport(driver, database, scope) { total ->
                         importedCount = total
+                    }
+                },
+                onBackupRequested = {
+                    if (handleBackup()) {
+                        backupComplete = true
                     }
                 },
             )
@@ -157,6 +183,20 @@ fun main() =
                     text = { Text("Successfully imported $count items into your collection.") },
                     confirmButton = {
                         TextButton(onClick = { importedCount = null }) {
+                            Text("OK")
+                        }
+                    },
+                )
+            }
+
+            // Show a popup when backup finishes
+            if (backupComplete) {
+                AlertDialog(
+                    onDismissRequest = { backupComplete = false },
+                    title = { Text("Backup Complete") },
+                    text = { Text("Database has been successfully backed up.") },
+                    confirmButton = {
+                        TextButton(onClick = { backupComplete = false }) {
                             Text("OK")
                         }
                     },
