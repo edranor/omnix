@@ -81,6 +81,8 @@ private fun handleImport(
 
 private fun handleBackup(): Boolean {
     val dialog = FileDialog(null as Frame?, "Save Database Backup", FileDialog.SAVE)
+    val defaultDir = System.getProperty("user.home") + File.separator + "Documents"
+    dialog.directory = defaultDir
     dialog.file = "timbrix_backup.db"
     dialog.isVisible = true
 
@@ -101,6 +103,8 @@ private fun handleBackup(): Boolean {
 
 private fun handleRestore(): Boolean {
     val dialog = FileDialog(null as Frame?, "Restore Database Backup", FileDialog.LOAD)
+    val defaultDir = System.getProperty("user.home") + File.separator + "Documents"
+    dialog.directory = defaultDir
     dialog.file = "*.db"
     dialog.isVisible = true
 
