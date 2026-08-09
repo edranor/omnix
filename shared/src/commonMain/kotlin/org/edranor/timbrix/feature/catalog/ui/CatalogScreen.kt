@@ -275,6 +275,13 @@ fun CatalogScreen(
                                     },
                                 )
                                 if (cat.id == activeCategoryId && savedDatasets.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text("  ↳ All items", style = MaterialTheme.typography.bodyMedium) },
+                                        onClick = {
+                                            viewModel.setSearchQuery("")
+                                            showCategoryDropdown = false
+                                        },
+                                    )
                                     savedDatasets.forEach { dataset ->
                                         DropdownMenuItem(
                                             text = { Text("  ↳ ${dataset.name}", style = MaterialTheme.typography.bodyMedium) },
