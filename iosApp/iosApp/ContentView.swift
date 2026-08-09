@@ -2,12 +2,72 @@ import UIKit
 import SwiftUI
 import Shared
 import UniformTypeIdentifiers
+import Foundation
+
+struct CSVDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.commaSeparatedText, .plainText] }
+
+    var text: String
+
+    init(initialText: String = "") {
+        text = initialText
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        if let data = configuration.file.regularFileContents,
+           let string = String(data: data, encoding: .utf8) {
+            text = string
+        } else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        let data = text.data(using: .utf8)!
+        return .init(regularFileWithContents: data)
+    }
+}
+
+struct DatabaseDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.database, .data] }
+    var fileURL: URL
+
+    init(url: URL) {
+        self.fileURL = url
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        throw CocoaError(.fileReadUnsupportedScheme)
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        let data = try Data(contentsOf: fileURL)
+        return .init(regularFileWithContents: data)
+    }
+}
 
 struct ComposeView: UIViewControllerRepresentable {
     var onImportRequested: () -> Void
+    var onExportCsvRequested: (String, String) -> Void
+    var onBackupRequested: () -> Void
+    var onRestoreRequested: () -> Void
 
     func makeUIViewController(context: Self.Context) -> UIViewController {
-        MainViewControllerKt.MainViewController(onImportRequested: onImportRequested)
+        MainViewControllerKt.MainViewController(
+            onImportRequested: {
+                self.onImportRequested()
+                return KotlinBoolean(value: true)
+            },
+            onExportCsvRequested: { content, fileName in
+                self.onExportCsvRequested(content, fileName)
+            },
+            onBackupRequested: {
+                self.onBackupRequested()
+            },
+            onRestoreRequested: {
+                self.onRestoreRequested()
+            }
+        )
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Self.Context) {}
@@ -15,36 +75,145 @@ struct ComposeView: UIViewControllerRepresentable {
 
 struct ContentView: View {
     @State private var showFileImporter = false
+    @State private var showFileExporter = false
+    @State private var exportDocument = CSVDocument(initialText: "")
+    @State private var exportFileName = "export.csv"
+    
+    @State private var showBackupExporter = false
+    @State private var backupFileName = "timbrix_backup.db"
+    @State private var showRestoreImporter = false
 
     var body: some View {
         ComposeView(
             onImportRequested: {
                 showFileImporter = true
+            },
+            onExportCsvRequested: { content, fileName in
+                exportDocument = CSVDocument(initialText: content)
+                exportFileName = fileName
+                // Workaround for SwiftUI bug: delay presenting the sheet so the State update settles
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    showFileExporter = true
+                }
+            },
+            onBackupRequested: {
+                let formatter = DateFormatter()
+                formatter.dateFormat = "yyyyMMdd.HHmmssSSS"
+                let timestamp = formatter.string(from: Date())
+                backupFileName = "timbrix_backup_\(timestamp).db"
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    showBackupExporter = true
+                }
+            },
+            onRestoreRequested: {
+                showRestoreImporter = true
             }
         )
         .ignoresSafeArea()
-        .fileImporter(
-            isPresented: $showFileImporter,
-            allowedContentTypes: [UTType.commaSeparatedText, UTType.plainText],
-            allowsMultipleSelection: true
-        ) { result in
-            switch result {
-            case .success(let urls):
-                for url in urls {
-                    guard url.startAccessingSecurityScopedResource() else { continue }
-                    defer { url.stopAccessingSecurityScopedResource() }
-                    
-                    do {
-                        let content = try String(contentsOf: url)
-                        let fileName = url.lastPathComponent
-                        print("Successfully read \(fileName) (length: \(content.count))")
-                        MainViewControllerKt.processImportedCsv(fileName: fileName, content: content)
-                    } catch {
-                        print("Error reading file: \(error.localizedDescription)")
+        .background {
+            Color.clear
+                .fileImporter(
+                    isPresented: $showFileImporter,
+                    allowedContentTypes: [UTType.commaSeparatedText, UTType.plainText],
+                    allowsMultipleSelection: true
+                ) { result in
+                    switch result {
+                    case .success(let urls):
+                        for url in urls {
+                            guard url.startAccessingSecurityScopedResource() else { continue }
+                            defer { url.stopAccessingSecurityScopedResource() }
+                            
+                            do {
+                                let content = try String(contentsOf: url)
+                                let fileName = url.lastPathComponent
+                                print("Successfully read \(fileName) (length: \(content.count))")
+                                MainViewControllerKt.processImportedCsv(fileName: fileName, content: content)
+                            } catch {
+                                print("Error reading file: \(error.localizedDescription)")
+                            }
+                        }
+                    case .failure(let error):
+                        print("File import failed: \(error.localizedDescription)")
                     }
                 }
-            case .failure(let error):
-                print("File import failed: \(error.localizedDescription)")
+                .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
+        }
+        .background {
+            Color.clear
+                .fileExporter(
+                    isPresented: $showFileExporter,
+                    document: exportDocument,
+                    contentType: .commaSeparatedText,
+                    defaultFilename: exportFileName
+                ) { result in
+                    switch result {
+                    case .success(let url):
+                        print("Exported successfully to \(url)")
+                    case .failure(let error):
+                        print("Export failed: \(error.localizedDescription)")
+                    }
+                }
+                .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
+        }
+        .background {
+            Color.clear
+                .fileExporter(
+                    isPresented: $showBackupExporter,
+                    document: DatabaseDocument(url: URL(fileURLWithPath: MainViewControllerKt.getDatabasePath())),
+                    contentType: .database,
+                    defaultFilename: backupFileName
+                ) { result in
+                    switch result {
+                    case .success(let url):
+                        print("Backed up successfully to \(url)")
+                    case .failure(let error):
+                        print("Backup failed: \(error.localizedDescription)")
+                    }
+                }
+                .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
+        }
+        .background {
+            Color.clear
+                .fileImporter(
+                    isPresented: $showRestoreImporter,
+                    allowedContentTypes: [.database, .data],
+                    allowsMultipleSelection: false
+                ) { result in
+                    switch result {
+                    case .success(let urls):
+                        if let url = urls.first {
+                            guard url.startAccessingSecurityScopedResource() else { return }
+                            defer { url.stopAccessingSecurityScopedResource() }
+                            
+                            do {
+                                let data = try Data(contentsOf: url)
+                                let dbURL = URL(fileURLWithPath: MainViewControllerKt.getDatabasePath())
+                                try data.write(to: dbURL, options: .atomic)
+                                print("Restored successfully. Please restart the app.")
+                                
+                                // Let the user know they must restart the app
+                                let alert = UIAlertController(title: "Restore Complete", message: "Database restored successfully. Please completely close and restart the app to see the changes.", preferredStyle: .alert)
+                                alert.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
+                                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+                                   let rootViewController = windowScene.windows.first(where: { $0.isKeyWindow })?.rootViewController {
+                                    rootViewController.present(alert, animated: true, completion: nil)
+                                }
+                            } catch {
+                                print("Error restoring database: \(error.localizedDescription)")
+                            }
+                        }
+                    case .failure(let error):
+                        print("Restore failed: \(error.localizedDescription)")
+                    }
+                }
+                .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
+        }
+        .onAppear {
+            if let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+                let dummyFileURL = documentsURL.appendingPathComponent("WelcomeToTimbrix.txt")
+                if !FileManager.default.fileExists(atPath: dummyFileURL.path) {
+                    try? "This folder is used to store your database backups and exported CSV files from Timbrix.".write(to: dummyFileURL, atomically: true, encoding: .utf8)
+                }
             }
         }
     }

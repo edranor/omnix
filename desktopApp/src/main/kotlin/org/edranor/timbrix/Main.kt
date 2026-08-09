@@ -106,18 +106,18 @@ private fun initDatabase(prefs: Preferences): Pair<app.cash.sqldelight.db.SqlDri
     if (currentVer == 0L) {
         if (tablesCount == 0L) {
             // Brand new database
-            TimbrixDatabase.Schema.create(driver)
+            TimbrixDatabase.Schema.create(driver).value
         } else {
             // Legacy database with tables but no user_version set.
             // Assume it is version 1. Migrate it if schemaVer > 1.
             val legacyVer = 1L
             if (legacyVer < schemaVer) {
-                TimbrixDatabase.Schema.migrate(driver, legacyVer, schemaVer)
+                TimbrixDatabase.Schema.migrate(driver, legacyVer, schemaVer).value
             }
         }
         driver.execute(null, "PRAGMA user_version = $schemaVer", 0)
     } else if (currentVer < schemaVer) {
-        TimbrixDatabase.Schema.migrate(driver, currentVer, schemaVer)
+        TimbrixDatabase.Schema.migrate(driver, currentVer, schemaVer).value
         driver.execute(null, "PRAGMA user_version = $schemaVer", 0)
     }
 

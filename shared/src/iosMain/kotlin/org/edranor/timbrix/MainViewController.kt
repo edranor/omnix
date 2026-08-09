@@ -39,12 +39,32 @@ private val koinApp by lazy {
 }
 
 @Suppress("FunctionName", "FunctionNaming")
-fun MainViewController(onImportRequested: () -> Boolean = { false }) =
-    ComposeUIViewController {
-        // Pass the pre-built Koin instance. App() will wrap content in KoinContext instead
-        // of KoinApplication, so Koin is never started from inside the composable.
-        App(koin = koinApp.koin, onImportRequested = onImportRequested)
-    }
+fun MainViewController(
+    onImportRequested: () -> Boolean = { false },
+    onExportCsvRequested: (String, String) -> Unit = { _, _ -> },
+    onBackupRequested: () -> Unit = {},
+    onRestoreRequested: () -> Unit = {},
+) = ComposeUIViewController {
+    App(
+        koin = koinApp.koin,
+        onImportRequested = onImportRequested,
+        onExportCsvRequested = onExportCsvRequested,
+        onBackupRequested = onBackupRequested,
+        onRestoreRequested = onRestoreRequested,
+    )
+}
+
+fun getDatabasePath(): String {
+    // NativeSqliteDriver creates the db in NSDocumentDirectory or ApplicationSupport depending on version.
+    // It's safer to just return the path directly from the platform.
+    val fileManager = platform.Foundation.NSFileManager.defaultManager
+    val appSupport =
+        fileManager.URLsForDirectory(
+            platform.Foundation.NSApplicationSupportDirectory,
+            platform.Foundation.NSUserDomainMask,
+        ).first() as platform.Foundation.NSURL
+    return appSupport.path!! + "/databases/timbrix.db"
+}
 
 fun processImportedCsv(
     fileName: String,
