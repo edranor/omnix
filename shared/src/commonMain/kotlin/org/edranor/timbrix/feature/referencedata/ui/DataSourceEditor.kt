@@ -9,11 +9,19 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import org.edranor.timbrix.feature.referencedata.domain.DataSourceModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CrudColumn
@@ -62,6 +70,11 @@ fun DataSourceEditor(
                 val isValid = id.isNotBlank() && name.isNotBlank()
                 val isEditing = editingDataSource != null
 
+                val focusRequester = remember { FocusRequester() }
+                LaunchedEffect(Unit) {
+                    focusRequester.requestFocus()
+                }
+
                 AlertDialog(
                     onDismissRequest = {
                         onSetAdding(false)
@@ -76,7 +89,11 @@ fun DataSourceEditor(
                                 label = { Text("ID (e.g. src_custom)") },
                                 singleLine = true,
                                 enabled = !isEditing,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = Dimens.paddingSmall)
+                                        .focusRequester(focusRequester),
                             )
                             OutlinedTextField(
                                 value = name,
@@ -97,7 +114,17 @@ fun DataSourceEditor(
                                 onValueChange = { baseUrl = it },
                                 label = { Text("Base URL (optional)") },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier =
+                                    Modifier.fillMaxWidth().onKeyEvent {
+                                        if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
+                                            if (isValid) {
+                                                onSave(id, name, code.takeIf { it.isNotBlank() }, baseUrl.takeIf { it.isNotBlank() })
+                                            }
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    },
                             )
                         }
                     },

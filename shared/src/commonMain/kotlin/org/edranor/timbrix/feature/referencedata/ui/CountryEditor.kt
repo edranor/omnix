@@ -13,12 +13,20 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import org.edranor.timbrix.feature.catalog.domain.PublisherModel
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 import org.edranor.timbrix.feature.referencedata.domain.CountryModel
@@ -99,6 +107,11 @@ fun CountryEditor(
                     mutableStateOf(countryDefaultCatalogs)
                 }
 
+                val focusRequester = remember { FocusRequester() }
+                LaunchedEffect(Unit) {
+                    focusRequester.requestFocus()
+                }
+
                 AlertDialog(
                     onDismissRequest = {
                         onSetAdding(false)
@@ -112,7 +125,11 @@ fun CountryEditor(
                                 onValueChange = { name = it },
                                 label = { Text(stringResource(Res.string.full_name_e_g_united_kingdom)) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = Dimens.paddingSmall)
+                                        .focusRequester(focusRequester),
                             )
                             OutlinedTextField(
                                 value = code,
@@ -126,7 +143,15 @@ fun CountryEditor(
                                 onValueChange = { shortName = it },
                                 label = { Text(stringResource(Res.string.short_name_e_g_uk)) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                modifier =
+                                    Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall).onKeyEvent {
+                                        if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
+                                            onSave(name, code, shortName, defaultCatalogs)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    },
                             )
 
                             categories.forEach { category ->

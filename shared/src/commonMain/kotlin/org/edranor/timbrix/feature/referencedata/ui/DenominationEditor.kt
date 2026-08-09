@@ -18,12 +18,20 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 import org.edranor.timbrix.feature.referencedata.domain.CountryModel
 import org.edranor.timbrix.feature.referencedata.domain.DenominationModel
@@ -113,6 +121,11 @@ fun DenominationEditor(
                 var symbol by remember { mutableStateOf(editingSymbolDenomination.symbol ?: "") }
                 var displayName by remember { mutableStateOf(editingSymbolDenomination.displayName ?: "") }
                 var isSymbolPrefix by remember { mutableStateOf(editingSymbolDenomination.isSymbolPrefix) }
+
+                val focusRequester = remember { FocusRequester() }
+                LaunchedEffect(Unit) {
+                    focusRequester.requestFocus()
+                }
                 AlertDialog(
                     onDismissRequest = { onSetEditingSymbol(null) },
                     title = { Text("Edit Details for '${editingSymbolDenomination.name}'") },
@@ -123,14 +136,31 @@ fun DenominationEditor(
                                 onValueChange = { displayName = it },
                                 label = { Text(stringResource(Res.string.display_name_e_g_farthing)) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = Dimens.paddingSmall)
+                                        .focusRequester(focusRequester),
                             )
                             OutlinedTextField(
                                 value = symbol,
                                 onValueChange = { symbol = it },
                                 label = { Text("Symbol (e.g. £, $, d)") },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                modifier =
+                                    Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall).onKeyEvent {
+                                        if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
+                                            onUpdateDetails(
+                                                editingSymbolDenomination.id,
+                                                symbol.takeIf { s -> s.isNotBlank() },
+                                                displayName.takeIf { s -> s.isNotBlank() },
+                                                isSymbolPrefix,
+                                            )
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    },
                             )
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                 androidx.compose.material3.Checkbox(

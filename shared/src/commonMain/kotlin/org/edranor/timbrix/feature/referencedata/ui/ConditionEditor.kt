@@ -9,11 +9,19 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import org.edranor.timbrix.feature.referencedata.domain.ConditionModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CrudColumn
@@ -74,6 +82,11 @@ fun ConditionEditor(
                 var code by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.code ?: "") }
                 var description by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.description ?: "") }
 
+                val focusRequester = remember { FocusRequester() }
+                LaunchedEffect(Unit) {
+                    focusRequester.requestFocus()
+                }
+
                 AlertDialog(
                     onDismissRequest = {
                         onSetAdding(false)
@@ -87,14 +100,26 @@ fun ConditionEditor(
                                 onValueChange = { code = it },
                                 label = { Text(stringResource(Res.string.code_e_g_mnh)) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = Dimens.paddingSmall)
+                                        .focusRequester(focusRequester),
                             )
                             OutlinedTextField(
                                 value = description,
                                 onValueChange = { description = it },
                                 label = { Text(stringResource(Res.string.description_e_g_mint_never_hin)) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier =
+                                    Modifier.fillMaxWidth().onKeyEvent {
+                                        if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
+                                            onSave(code, description)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    },
                             )
                         }
                     },

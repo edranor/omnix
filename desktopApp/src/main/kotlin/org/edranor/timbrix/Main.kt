@@ -19,6 +19,7 @@ import androidx.compose.material.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -596,6 +604,11 @@ private fun SwitchDatabaseDialog(
                     Button(onClick = { isCreatingNew = true }) { Text("New Database") }
                 }
             } else {
+                val focusRequester = remember { FocusRequester() }
+                LaunchedEffect(Unit) {
+                    focusRequester.requestFocus()
+                }
+
                 Text("Create New Database", style = MaterialTheme.typography.h6)
                 Spacer(modifier = Modifier.padding(8.dp))
                 TextField(
@@ -603,7 +616,18 @@ private fun SwitchDatabaseDialog(
                     onValueChange = { newDbName = it },
                     label = { Text("Database Name") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier.fillMaxWidth().focusRequester(focusRequester).onKeyEvent {
+                            if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
+                                val finalName = if (newDbName.endsWith(".db")) newDbName else "$newDbName.db"
+                                if (finalName.isNotBlank()) {
+                                    onDatabaseSelected(finalName)
+                                }
+                                true
+                            } else {
+                                false
+                            }
+                        },
                 )
                 Spacer(modifier = Modifier.padding(8.dp))
                 Row(
