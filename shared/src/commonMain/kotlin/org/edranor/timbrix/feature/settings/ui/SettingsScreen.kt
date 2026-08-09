@@ -163,7 +163,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Backup Settings Card (only show if onSelectDirectory is provided, i.e. Desktop)
+            // Location Settings (only show if onSelectDirectory is provided, i.e. Desktop)
             if (onSelectDirectory != null) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -174,20 +174,52 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                     ) {
                         Text(
-                            text = "Backup Settings",
+                            text = "Location Settings",
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = "Default location to save database backups.",
+                            text = "Default locations for databases and backups.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
 
-                        val defaultBackupLocation by viewModel.defaultBackupLocation.collectAsState()
+                        Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
 
+                        Text(
+                            text = "Database Location",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        val defaultDatabaseLocation by viewModel.defaultDatabaseLocation.collectAsState()
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.OutlinedTextField(
-                                value = defaultBackupLocation.ifEmpty { "Default (Documents)" },
+                                value = defaultDatabaseLocation.ifEmpty { "Default (Documents/Timbrix/Databases)" },
+                                onValueChange = { newValue ->
+                                    viewModel.updateDefaultDatabaseLocation(newValue)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
+                            Button(
+                                onClick = {
+                                    onSelectDirectory(defaultDatabaseLocation) { newPath ->
+                                        viewModel.updateDefaultDatabaseLocation(newPath)
+                                    }
+                                },
+                            ) {
+                                Text("Browse...")
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
+
+                        Text(
+                            text = "Backup Location",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        val defaultBackupLocation by viewModel.defaultBackupLocation.collectAsState()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.OutlinedTextField(
+                                value = defaultBackupLocation.ifEmpty { "Default (Documents/Timbrix/Backups)" },
                                 onValueChange = { newValue ->
                                     viewModel.updateDefaultBackupLocation(newValue)
                                 },

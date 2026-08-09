@@ -122,7 +122,13 @@ private fun handleImport(
 
 private fun getBackupLocation(prefs: Preferences): String {
     val configured = prefs.get("default_backup_location", "")
-    val location = if (configured.isNotEmpty()) configured else System.getProperty("user.home") + File.separator + "Documents"
+    val location =
+        if (configured.isNotEmpty()) {
+            configured
+        } else {
+            System.getProperty("user.home") + File.separator + "Documents" +
+                File.separator + "Timbrix" + File.separator + "Backups"
+        }
     val file = File(location)
     if (!file.exists()) {
         file.mkdirs()

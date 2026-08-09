@@ -43,6 +43,12 @@ class SettingsViewModel(
         settingsRepository.updateDefaultBackupLocation(path)
     }
 
+    val defaultDatabaseLocation: StateFlow<String> = settingsRepository.defaultDatabaseLocation
+
+    fun updateDefaultDatabaseLocation(path: String) {
+        settingsRepository.updateDefaultDatabaseLocation(path)
+    }
+
     /**
      * Dismisses the migration complete dialog.
      */

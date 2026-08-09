@@ -22,6 +22,14 @@ class SettingsRepository(private val settings: Settings) {
         _defaultBackupLocation.value = path
     }
 
+    private val _defaultDatabaseLocation = MutableStateFlow(getSetting("database_workspace_dir", ""))
+    val defaultDatabaseLocation: StateFlow<String> = _defaultDatabaseLocation.asStateFlow()
+
+    fun updateDefaultDatabaseLocation(path: String) {
+        upsertSetting("database_workspace_dir", path)
+        _defaultDatabaseLocation.value = path
+    }
+
     fun getSetting(
         key: String,
         defaultValue: String = "",
