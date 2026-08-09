@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipBox
@@ -186,15 +187,19 @@ private fun BadgeLabel(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier =
-            modifier
+        modifier = modifier.minimumInteractiveComponentSize(),
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
                 .background(backgroundColor, RoundedCornerShape(Dimens.paddingExtraSmall))
                 .padding(horizontal = Dimens.badgePaddingHorizontal, vertical = Dimens.badgePaddingVertical),
-    ) {
+        ) {
         Text(
             text = text,
             color = textColor,
             style = MaterialTheme.typography.labelSmall,
         )
     }
+}
 }
