@@ -41,6 +41,7 @@ class TimbrixCsvImporter(
         var categoryName = "Unknown"
         var version = "1.0"
         var headerIndex = 1
+        var settingsMap: Map<String, String>? = null
 
         while (headerIndex < lines.size) {
             val line = lines[headerIndex].trim()
@@ -48,6 +49,13 @@ class TimbrixCsvImporter(
                 categoryName = line.substringAfter("Category:").trim()
             } else if (line.startsWith("Version:")) {
                 version = line.substringAfter("Version:").trim()
+            } else if (line.startsWith("SystemSettings:")) {
+                try {
+                    val settingsJson = line.substringAfter("SystemSettings:").trim()
+                    settingsMap = Json.decodeFromString<Map<String, String>>(settingsJson)
+                } catch (e: Exception) {
+                    println("Warning: Could not parse SystemSettings in CSV header: ${e.message}")
+                }
             } else if (line.startsWith("Id,") || line.startsWith("\"Id\"")) {
                 break
             }
@@ -224,7 +232,7 @@ class TimbrixCsvImporter(
             }
         }
 
-        return ImportResult(importedCount, errors)
+        return ImportResult(importedCount, errors, settingsMap)
     }
 
     private fun parseCsvLine(line: String): List<String> {

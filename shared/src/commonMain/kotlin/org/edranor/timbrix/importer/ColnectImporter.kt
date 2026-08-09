@@ -21,6 +21,7 @@ import kotlin.uuid.Uuid
 data class ImportResult(
     val importedCount: Int,
     val errors: List<String>,
+    val settingsToImport: Map<String, String>? = null,
 )
 
 /**

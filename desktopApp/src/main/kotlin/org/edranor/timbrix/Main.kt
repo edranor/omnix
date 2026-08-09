@@ -129,10 +129,10 @@ private fun handleImport(
     database: TimbrixDatabase,
     scope: kotlinx.coroutines.CoroutineScope,
     importFilePath: String,
-    onImportComplete: (Int) -> Unit,
+    onImportComplete: (org.edranor.timbrix.importer.ImportResult) -> Unit,
 ) {
     scope.launch(Dispatchers.IO) {
-        var total = 0
+        var importResult = org.edranor.timbrix.importer.ImportResult(0, emptyList())
         val file = File(importFilePath)
         if (file.exists()) {
             val content = file.readText()
@@ -145,8 +145,7 @@ private fun handleImport(
                         org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
                         org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository(database),
                     )
-                val result = importer.importCsv(content)
-                total = result.importedCount
+                importResult = importer.importCsv(content)
             } else {
                 val importer =
                     ColnectImporter(
@@ -155,11 +154,10 @@ private fun handleImport(
                         org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
                         org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
                     )
-                val result = importer.importCsv(content, file.name)
-                total = result.importedCount
+                importResult = importer.importCsv(content, file.name)
             }
         }
-        onImportComplete(total)
+        onImportComplete(importResult)
     }
 }
 
@@ -332,6 +330,11 @@ fun main() =
                 val platformModule = remember(databaseRestartTrigger) { createPlatformModule(driver, database) }
                 val scope = rememberCoroutineScope()
                 var importedCount by remember { mutableStateOf<Int?>(null) }
+                var settingsToImport by remember { mutableStateOf<Map<String, String>?>(null) }
+                val databaseSettingsRepo =
+                    remember(databaseRestartTrigger) {
+                        org.edranor.timbrix.data.repository.DatabaseSettingsRepository(database)
+                    }
                 var backupPath by remember { mutableStateOf<String?>(null) }
                 var exportedPath by remember { mutableStateOf<String?>(null) }
                 var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
@@ -494,10 +497,33 @@ fun main() =
                         onFileSelected = { selectedFile ->
                             showImportDialog = false
                             val filePath = File(transferDir, selectedFile).absolutePath
-                            handleImport(driver, database, scope, filePath) { total ->
-                                importedCount = total
+                            handleImport(driver, database, scope, filePath) { result ->
+                                importedCount = result.importedCount
+                                val s = result.settingsToImport
+                                if (s != null && s.isNotEmpty()) {
+                                    settingsToImport = s
+                                }
                             }
                         },
+                    )
+                }
+
+                val importedSettings = settingsToImport
+                if (importedSettings != null) {
+                    org.edranor.timbrix.ui.components.ConfirmationDialog(
+                        title = "Import Custom Settings?",
+                        text = "This file contains custom layouts and rules. Would you like to import them too?",
+                        confirmText = "Import Settings",
+                        cancelText = "Skip",
+                        onConfirm = {
+                            scope.launch(Dispatchers.IO) {
+                                importedSettings.forEach { (key, value) ->
+                                    databaseSettingsRepo.upsertSetting(key, value)
+                                }
+                                settingsToImport = null
+                            }
+                        },
+                        onDismiss = { settingsToImport = null },
                     )
                 }
 
