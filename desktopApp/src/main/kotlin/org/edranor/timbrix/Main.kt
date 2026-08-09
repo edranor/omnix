@@ -1,5 +1,17 @@
 package org.edranor.timbrix
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.AlertDialog
+import androidx.compose.material.Button
+import androidx.compose.material.Card
+import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.TextField
@@ -10,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -354,53 +367,53 @@ private fun SwitchDatabaseDialog(
     var newDbName by remember { mutableStateOf("") }
 
     Dialog(onCloseRequest = onDismiss, title = "Switch Database") {
-        androidx.compose.foundation.layout.Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             if (!isCreatingNew) {
-                Text("Select a database to open:", style = androidx.compose.material.MaterialTheme.typography.h6)
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(8.dp))
-                androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.weight(1f)) {
+                Text("Select a database to open:", style = MaterialTheme.typography.h6)
+                Spacer(modifier = Modifier.padding(8.dp))
+                LazyColumn(modifier = Modifier.weight(1f)) {
                     items(availableDatabases.size) { index ->
                         val db = availableDatabases[index]
-                        androidx.compose.material.Card(
+                        Card(
                             modifier =
                                 Modifier
-                                    .androidx.compose.foundation.layout.fillMaxWidth()
+                                    .fillMaxWidth()
                                     .padding(vertical = 4.dp)
-                                    .androidx.compose.foundation.clickable { onDatabaseSelected(db) },
+                                    .clickable { onDatabaseSelected(db) },
                             elevation = 2.dp,
                         ) {
                             Text(
                                 text = db + if (db == currentDatabase) " (Current)" else "",
                                 modifier = Modifier.padding(16.dp),
-                                fontWeight = if (db == currentDatabase) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                                fontWeight = if (db == currentDatabase) FontWeight.Bold else null,
                             )
                         }
                     }
                 }
-                androidx.compose.foundation.layout.Row(
-                    modifier = Modifier.androidx.compose.foundation.layout.fillMaxWidth(),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
-                    androidx.compose.material.Button(onClick = { isCreatingNew = true }) { Text("New Database") }
+                    Button(onClick = { isCreatingNew = true }) { Text("New Database") }
                 }
             } else {
-                Text("Create New Database", style = androidx.compose.material.MaterialTheme.typography.h6)
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(8.dp))
+                Text("Create New Database", style = MaterialTheme.typography.h6)
+                Spacer(modifier = Modifier.padding(8.dp))
                 TextField(
                     value = newDbName,
                     onValueChange = { newDbName = it },
                     label = { Text("Database Name") },
                     singleLine = true,
-                    modifier = Modifier.androidx.compose.foundation.layout.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(8.dp))
-                androidx.compose.foundation.layout.Row(
-                    modifier = Modifier.androidx.compose.foundation.layout.fillMaxWidth(),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                Spacer(modifier = Modifier.padding(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     TextButton(onClick = { isCreatingNew = false }) { Text("Back") }
-                    androidx.compose.material.Button(
+                    Button(
                         onClick = {
                             val finalName = if (newDbName.endsWith(".db")) newDbName else "$newDbName.db"
                             if (finalName.isNotBlank()) {
