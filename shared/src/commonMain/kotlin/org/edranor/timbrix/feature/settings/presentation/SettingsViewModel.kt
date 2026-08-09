@@ -125,4 +125,25 @@ class SettingsViewModel(
             }
         }
     }
+
+    /**
+     * Reapplies formatting rules to all items in the database.
+     * This iterates through items and updates calculated JSON fields (like Size).
+     */
+    fun reapplyFormattingRules() {
+        viewModelScope.launch(dispatcher) {
+            _isMigrating.value = true
+            _migrationProgress.value = 0f
+            try {
+                repository.reapplyFormattingRules()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                _isMigrating.value = false
+                _migrationProgress.value = 1f
+                // We'll reuse the migration complete dialog for now
+                _showMigrationCompleteDialog.value = true
+            }
+        }
+    }
 }

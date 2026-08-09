@@ -161,6 +161,37 @@ fun SettingsScreen(
                     }
                 }
             }
+            
+            // Data Transformation Card
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(Dimens.cardElevation),
+            ) {
+                Column(
+                    modifier = Modifier.padding(Dimens.paddingMedium),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                ) {
+                    Text(
+                        text = "Data Formatting",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = "Retroactively re-calculate computed fields (like Size) for all items in the database based on current import rules.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    
+                    Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
+
+                    Button(
+                        onClick = { viewModel.reapplyFormattingRules() },
+                        enabled = !isMigrating,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Re-apply Formatting Rules")
+                    }
+                }
+            }
         }
     }
 }

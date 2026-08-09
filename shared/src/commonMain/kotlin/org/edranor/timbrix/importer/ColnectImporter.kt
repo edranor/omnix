@@ -3,6 +3,7 @@ package org.edranor.timbrix.importer
 // import removed
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import org.edranor.timbrix.feature.catalog.domain.CalculatedFieldTransformer
 import org.edranor.timbrix.feature.catalog.data.PublishersRepository
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
@@ -206,6 +207,12 @@ class ColnectImporter(
                             }
                         }
                     }
+                
+                val finalDetailsJson = CalculatedFieldTransformer.applyRules(
+                    sourceId = "src_colnect",
+                    categoryName = categoryName,
+                    details = detailsJson
+                )
 
                 val existingId =
                     colnectId?.let {
@@ -236,7 +243,7 @@ class ColnectImporter(
                         overprintRootSourceRef = overprintRoot,
                         catalogCode = null,
                         defaultCatalogName = null,
-                        details = detailsJson,
+                        details = finalDetailsJson,
                     )
 
                 try {

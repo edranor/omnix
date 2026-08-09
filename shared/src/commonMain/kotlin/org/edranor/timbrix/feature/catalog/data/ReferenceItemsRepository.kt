@@ -449,6 +449,62 @@ class ReferenceItemsRepository(
     }
 
     /**
+     * Deletes a category from the database.
+     *
+     * @param id The unique identifier of the category to delete.
+     */
+    fun deleteCategory(id: String) {
+        queries.deleteCategory(id)
+    }
+
+    /**
+     * Iterates through all reference items and applies data transformation rules (e.g. calculated fields).
+     */
+    suspend fun reapplyFormattingRules() = withContext(dispatcher) {
+        queries.transaction {
+            var offset = 0L
+            val limit = 500L
+            while (true) {
+                val dbItems = queries.getAllReferenceItems(limit, offset).executeAsList()
+                if (dbItems.isEmpty()) break
+
+                for (dbItem in dbItems) {
+                    val model = dbItem.toDomainModel()
+                    
+                    // The category string is not strictly required for the generic transformer right now,
+                    // but we could query it if we expand the transformer rules.
+                    val updatedDetails = org.edranor.timbrix.feature.catalog.domain.CalculatedFieldTransformer.applyRules(
+                        sourceId = model.sourceId,
+                        categoryName = null, 
+                        details = model.details
+                    )
+                    
+                    // Check if anything actually changed
+                    if (updatedDetails.toString() != model.details.toString()) {
+                        queries.insertReferenceItem(
+                            id = model.id,
+                            category_id = model.categoryId,
+                            country_id = model.countryId,
+                            title = model.title,
+                            issue_year = model.issueYear,
+                            issue_date = model.issueDate,
+                            face_value = model.faceValue,
+                            denomination_id = model.denominationId,
+                            source_id = model.sourceId,
+                            source_ref = model.sourceRef,
+                            major_variant_root_source_ref = model.majorVariantRootSourceRef,
+                            minor_variant_root_source_ref = model.minorVariantRootSourceRef,
+                            overprint_root_source_ref = model.overprintRootSourceRef,
+                            details = updatedDetails.toString()
+                        )
+                    }
+                }
+                offset += limit
+            }
+        }
+    }
+
+    /**
      * Inserts a new catalog item into the database.
      *
      * @param item The [ReferenceItemModel] representing the item to insert.
