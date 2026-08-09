@@ -52,16 +52,27 @@ You can easily navigate through your catalog using the intuitive DataGrid, sorti
 
 ---
 
-## CSV Export & Import
+## Data Transfer & Security (Import/Export vs Backup/Restore)
 
-Timbrix natively supports powerful CSV functionalities for backups, external editing, and migrations.
+Timbrix handles your data through two distinct paradigms: **Backup/Restore** and **CSV Import/Export**. Understanding the difference is key to keeping your data safe and shareable.
 
-### Exporting
+### 1. Backup / Restore (Security & Snapshots)
+- **Purpose**: To secure your entire database against loss or corruption.
+- **What it includes**: Everything. A backup is a 1:1 clone of your SQLite `.db` file. It includes all catalog reference data, all system settings, and **all of your personal, user-related inventory data** (e.g., quantities owned, purchase prices, private notes, wishlists).
+- **Use case**: Moving your entire collection state safely from an old computer to a new computer, or saving a snapshot before making bulk changes.
+
+### 2. CSV Import / Export (Sharing & Curation)
+- **Purpose**: To transfer *catalog* data and *layouts* between machines or with other collectors, **without leaking your personal inventory**.
+- **What it includes**: The catalog definitions (items, categories, countries), and importantly, your **System Settings** (like custom column layouts and transformation rules). It explicitly *excludes* private inventory data.
+- **Use case**: You've created a beautifully curated catalog for a specific set of stamps with custom data columns, and you want to share that catalog structure with a friend.
+
+#### Exporting to CSV
 When you export a category to a CSV, Timbrix writes all standard properties (Id, Title, Country, Year, Face Value, etc.) along with all dynamic details defined by your UI schemas.
+- **System Settings**: Your custom rules and table layouts are automatically embedded as a JSON string in the CSV header. (Tip: You can even export an *empty* dataset just to share your custom settings with someone else!)
 - **Metadata**: Timbrix seamlessly embeds its own JSON serialization representations of your Reference Data right into the CSV (e.g., `timbrix_category`, `timbrix_country`). These columns are grouped at the very end of the row so they don't clutter your view when editing in Excel. 
 
-### Importing
-- **Timbrix CSVs**: When you import a native Timbrix CSV, the app intelligently scans the metadata tags (such as `Version:1.0` and `DbSchemaVersion`) and rebuilds the exact database structure. If your categories, countries, or default catalogs don't exist in the current database, Timbrix will recreate them perfectly from the embedded JSON columns.
+#### Importing from CSV
+- **Timbrix CSVs**: When you import a native Timbrix CSV, the app intelligently scans the metadata tags (such as `Version:1.0` and `DbSchemaVersion`) and rebuilds the exact database structure. If your categories, countries, or default catalogs don't exist in the current database, Timbrix will recreate them perfectly from the embedded JSON columns. You will also be prompted to optionally import any custom **System Settings** found in the file.
 - **Colnect CSVs**: If you have exported data from Colnect, you can import that CSV directly. Timbrix will detect that it is not a native file and use the `ColnectImporter` to try and map the fields accordingly.
 
 ---
