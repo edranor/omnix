@@ -57,11 +57,13 @@ You can easily navigate through your catalog using the intuitive DataGrid, sorti
 Timbrix handles your data through two distinct paradigms: **Backup/Restore** and **CSV Import/Export**. Understanding the difference is key to keeping your data safe and shareable.
 
 ### 1. Backup / Restore (Security & Snapshots)
+- **Destructive/Overwrite**: Restoring from a backup will **completely replace and destroy** your current database.
 - **Purpose**: To secure your entire database against loss or corruption.
 - **What it includes**: Everything. A backup is a 1:1 clone of your SQLite `.db` file. It includes all catalog reference data, all system settings, and **all of your personal, user-related inventory data** (e.g., quantities owned, purchase prices, private notes, wishlists).
 - **Use case**: Moving your entire collection state safely from an old computer to a new computer, or saving a snapshot before making bulk changes.
 
 ### 2. CSV Import / Export (Sharing & Curation)
+- **Non-Destructive/Merge**: Importing a CSV will safely **merge** with your existing database—adding new rows and updating existing ones without destroying unrelated data.
 - **Purpose**: To transfer *catalog* data and *layouts* between machines or with other collectors, **without leaking your personal inventory**.
 - **What it includes**: The catalog definitions (items, categories, countries), and importantly, your **System Settings** (like custom column layouts and transformation rules). It explicitly *excludes* private inventory data.
 - **Use case**: You've created a beautifully curated catalog for a specific set of stamps with custom data columns, and you want to share that catalog structure with a friend.
