@@ -59,13 +59,16 @@ fun CodeWithInfoPopup(
                 positioning = TooltipAnchorPosition.Above,
             ),
         tooltip = {
-            PlainTooltip(modifier = Modifier.widthIn(max = 600.dp)) {
+            PlainTooltip(
+                modifier = Modifier
+                    .padding(bottom = 24.dp) // Pushes the tooltip further up away from the finger
+                    .widthIn(max = 600.dp)
+            ) {
                 Text(
                     text = infoText,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(4.dp),
-                    softWrap = false,
                 )
             }
         },
@@ -85,7 +88,7 @@ fun CodeWithInfoPopup(
         ) {
             Text(
                 text = text,
-                style = if (!showIcon) style.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline) else style,
+                style = style,
                 color = if (!showIcon) MaterialTheme.colorScheme.primary else color,
                 maxLines = 1,
             )
