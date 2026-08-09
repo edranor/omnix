@@ -16,6 +16,8 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +32,9 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -253,31 +258,48 @@ fun main() =
                 var backupPath by remember { mutableStateOf<String?>(null) }
                 var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
 
-                App(
-                    platformModule = platformModule,
-                    onImportRequested = {
-                        handleImport(driver, database, scope) { total ->
-                            importedCount = total
+                val viewModelStore = remember(databaseRestartTrigger) { ViewModelStore() }
+                val viewModelStoreOwner =
+                    remember(databaseRestartTrigger) {
+                        object : ViewModelStoreOwner {
+                            override val viewModelStore = viewModelStore
                         }
-                    },
-                    onBackupRequested = {
-                        backupPath = handleBackup(appSettingsPrefs)
-                    },
-                    onRestoreRequested = {
-                        if (handleRestore(appSettingsPrefs)) {
-                            driver.close()
-                            org.koin.core.context.stopKoin()
-                            databaseRestartTrigger++
-                            restoreComplete = true
-                        }
-                    },
-                    onSwitchDatabaseRequested = {
-                        showSwitchDatabaseDialog = true
-                    },
-                    onSelectDirectory = { current, onSelected ->
-                        handleDirectorySelection(current, onSelected)
-                    },
-                )
+                    }
+                DisposableEffect(databaseRestartTrigger) {
+                    onDispose {
+                        viewModelStore.clear()
+                    }
+                }
+
+                CompositionLocalProvider(
+                    LocalViewModelStoreOwner provides viewModelStoreOwner,
+                ) {
+                    App(
+                        platformModule = platformModule,
+                        onImportRequested = {
+                            handleImport(driver, database, scope) { total ->
+                                importedCount = total
+                            }
+                        },
+                        onBackupRequested = {
+                            backupPath = handleBackup(appSettingsPrefs)
+                        },
+                        onRestoreRequested = {
+                            if (handleRestore(appSettingsPrefs)) {
+                                driver.close()
+                                org.koin.core.context.stopKoin()
+                                databaseRestartTrigger++
+                                restoreComplete = true
+                            }
+                        },
+                        onSwitchDatabaseRequested = {
+                            showSwitchDatabaseDialog = true
+                        },
+                        onSelectDirectory = { current, onSelected ->
+                            handleDirectorySelection(current, onSelected)
+                        },
+                    )
+                }
 
                 // Show a popup when import finishes
                 val count = importedCount
