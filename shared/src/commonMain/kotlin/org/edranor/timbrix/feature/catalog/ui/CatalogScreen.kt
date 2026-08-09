@@ -726,9 +726,9 @@ fun CatalogScreen(
                                 onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
                                 onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
                                 onDiscoverDynamicFields = {
-                                    layoutViewModel.discoverDynamicFields { newFieldsCount ->
+                                    layoutViewModel.discoverDynamicFields { totalFields, newFieldsCount ->
                                         coroutineScope.launch {
-                                            snackbarHostState.showSnackbar("Discovered $newFieldsCount new dynamic fields")
+                                            snackbarHostState.showSnackbar("Found $totalFields dynamic fields, $newFieldsCount new.")
                                         }
                                     }
                                 },

@@ -429,7 +429,7 @@ class CatalogLayoutViewModel(
     /**
      * Discovers dynamic fields from the database and adds them to the available columns list.
      */
-    fun discoverDynamicFields(onComplete: (Int) -> Unit = {}) {
+    fun discoverDynamicFields(onComplete: (total: Int, new: Int) -> Unit = { _, _ -> }) {
         repository?.let { repo ->
             viewModelScope.launch {
                 _isDiscoveringFields.value = true
@@ -444,7 +444,7 @@ class CatalogLayoutViewModel(
                     _allColumns.value = currentAll + unseenStatic + unseenDynamic
                 }
                 _isDiscoveringFields.value = false
-                onComplete(unseenDynamic.size)
+                onComplete(dynamicKeys.size, unseenDynamic.size)
             }
         }
     }
