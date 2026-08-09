@@ -324,6 +324,7 @@ private fun CardField(
                 style = MaterialTheme.typography.bodyMedium,
                 color = color,
                 modifier = Modifier.widthIn(max = 140.dp),
+                showIcon = false,
             )
         } else {
             Text(

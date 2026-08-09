@@ -203,6 +203,7 @@ fun CatalogTableRow(
                                     infoText = tooltipInfo,
                                     style = textStyle,
                                     color = color,
+                                    showIcon = false,
                                 )
                             } else {
                                 Text(displayCat, style = textStyle, color = color, maxLines = 1)
@@ -244,6 +245,7 @@ fun CatalogTableRow(
                                     infoText = item.sourceFullName,
                                     style = textStyle,
                                     color = color,
+                                    showIcon = false,
                                 )
                             } else {
                                 Text(sourceDisplay, style = textStyle, color = color, maxLines = 1)

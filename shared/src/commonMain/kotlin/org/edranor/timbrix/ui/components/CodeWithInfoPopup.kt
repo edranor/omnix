@@ -48,57 +48,55 @@ fun CodeWithInfoPopup(
     style: TextStyle = MaterialTheme.typography.bodyMedium,
     color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
     modifier: Modifier = Modifier,
+    showIcon: Boolean = true,
 ) {
     val tooltipState = rememberTooltipState()
     val scope = rememberCoroutineScope()
 
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
+    TooltipBox(
+        positionProvider =
+            TooltipDefaults.rememberTooltipPositionProvider(
+                positioning = TooltipAnchorPosition.Above,
+            ),
+        tooltip = {
+            PlainTooltip(modifier = Modifier.widthIn(max = 600.dp)) {
+                Text(
+                    text = infoText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(4.dp),
+                    softWrap = false,
+                )
+            }
+        },
+        state = tooltipState,
+        modifier = modifier
     ) {
-        Text(
-            text = text,
-            style = style,
-            color = color,
-            maxLines = 1,
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-
-        TooltipBox(
-            positionProvider =
-                TooltipDefaults.rememberTooltipPositionProvider(
-                    positioning = TooltipAnchorPosition.Above,
-                ),
-            tooltip = {
-                PlainTooltip(modifier = Modifier.widthIn(max = 600.dp)) {
-                    Text(
-                        text = infoText,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(4.dp),
-                        softWrap = false,
-                    )
-                }
-            },
-            state = tooltipState,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                scope.launch { tooltipState.show() }
+            }
         ) {
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = "Info",
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                modifier =
-                    Modifier
-                        .size(16.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            // Silent tap, no ripple
-                            indication = null,
-                        ) {
-                            scope.launch {
-                                tooltipState.show()
-                            }
-                        },
+            Text(
+                text = text,
+                style = style,
+                color = color,
+                maxLines = 1,
             )
+            
+            if (showIcon) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = "Info",
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }
