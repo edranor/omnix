@@ -66,11 +66,6 @@ class CatalogLayoutViewModel(
         return if (cat != null) "${baseKey}_$cat" else baseKey
     }
 
-    private val _showUnmappedFields = MutableStateFlow(false)
-
-    /** State representing whether to show all unmapped dynamic database fields. */
-    val showUnmappedFields: StateFlow<Boolean> = _showUnmappedFields.asStateFlow()
-
     private val _tableVisibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
 
     /** State representing the list of visible columns in the table view. */
@@ -172,12 +167,7 @@ class CatalogLayoutViewModel(
 
     private fun loadSettingsForCategory() {
         try {
-            val savedUnmapped = settingsRepository?.getSetting(getSettingKey(SETTING_SHOW_UNMAPPED_FIELDS))
-            if (savedUnmapped != null && savedUnmapped.isNotBlank()) {
-                _showUnmappedFields.value = savedUnmapped.toBoolean()
-            } else {
-                _showUnmappedFields.value = false
-            }
+
 
             val category = activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it) }
             val uiSchemaStr = category?.uiSchema ?: "{}"
@@ -425,22 +415,7 @@ class CatalogLayoutViewModel(
                 _cardShowImages.value = true
             }
 
-            repository?.let { repo ->
-                viewModelScope.launch {
-                    if (_showUnmappedFields.value) {
-                        val dynamicKeys = repo.getDistinctDetailKeys(activeCategoryId.value)
-                        val newDynamicColumns = dynamicKeys.map { CatalogColumn.DynamicDetail(it) }
 
-                        val currentAll = _allColumns.value
-                        val unseenStatic = CatalogColumn.availableStaticColumns.filterNot { currentAll.contains(it) }
-                        val unseenDynamic = newDynamicColumns.filterNot { currentAll.contains(it) }
-
-                        if (unseenStatic.isNotEmpty() || unseenDynamic.isNotEmpty()) {
-                            _allColumns.value = currentAll + unseenStatic + unseenDynamic
-                        }
-                    }
-                }
-            }
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -449,12 +424,23 @@ class CatalogLayoutViewModel(
     }
 
     /**
-     * Toggles whether to show unmapped dynamic fields.
+     * Discovers dynamic fields from the database and adds them to the available columns list.
      */
-    fun setShowUnmappedFields(show: Boolean) {
-        _showUnmappedFields.value = show
-        settingsRepository?.upsertSetting(getSettingKey(SETTING_SHOW_UNMAPPED_FIELDS), show.toString())
-        loadSettingsForCategory()
+    fun discoverDynamicFields() {
+        repository?.let { repo ->
+            viewModelScope.launch {
+                val dynamicKeys = repo.getDistinctDetailKeys(activeCategoryId.value)
+                val newDynamicColumns = dynamicKeys.map { CatalogColumn.DynamicDetail(it) }
+
+                val currentAll = _allColumns.value
+                val unseenDynamic = newDynamicColumns.filterNot { currentAll.contains(it) }
+                val unseenStatic = CatalogColumn.availableStaticColumns.filterNot { currentAll.contains(it) }
+
+                if (unseenDynamic.isNotEmpty() || unseenStatic.isNotEmpty()) {
+                    _allColumns.value = currentAll + unseenStatic + unseenDynamic
+                }
+            }
+        }
     }
 
     /**

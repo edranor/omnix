@@ -82,7 +82,6 @@ data class ColumnSettingsState(
     val cardRepeatedTitleColumnIds: Set<String> = emptySet(),
     val tableTitleFieldCount: Int = 0,
     val tableRepeatedTitleColumnIds: Set<String> = emptySet(),
-    val showUnmappedFields: Boolean = false,
     val cardShowImages: Boolean = true,
 )
 
@@ -104,7 +103,7 @@ data class ColumnSettingsEvents(
     val onToggleCardRepeatTitleColumn: (CatalogColumn) -> Unit = {},
     val onTableTitleFieldCountChange: (Int) -> Unit = {},
     val onToggleTableRepeatTitleColumn: (CatalogColumn) -> Unit = {},
-    val onToggleUnmappedFields: (Boolean) -> Unit = {},
+    val onDiscoverDynamicFields: () -> Unit = {},
     val onToggleCardShowImages: () -> Unit = {},
     val onSaveAsDefault: () -> Unit = {},
 )
@@ -345,24 +344,11 @@ fun ColumnSettingsPanel(
                         modifier = Modifier.padding(bottom = Dimens.paddingSmall),
                     )
 
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { events.onToggleUnmappedFields(!state.showUnmappedFields) }
-                                .padding(vertical = Dimens.paddingSmall),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    androidx.compose.material3.Button(
+                        onClick = events.onDiscoverDynamicFields,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall)
                     ) {
-                        Text(
-                            text = "Discover dynamic fields",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        androidx.compose.material3.Switch(
-                            checked = state.showUnmappedFields,
-                            onCheckedChange = events.onToggleUnmappedFields,
-                        )
+                        Text("Discover dynamic fields")
                     }
                     HorizontalDivider(modifier = Modifier.padding(bottom = Dimens.paddingSmall))
 
