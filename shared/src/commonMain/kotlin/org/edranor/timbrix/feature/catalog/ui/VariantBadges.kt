@@ -122,10 +122,11 @@ private fun VariantBadgeWithTooltip(
         positionProvider =
             TooltipDefaults.rememberTooltipPositionProvider(
                 positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                spacingBetweenTooltipAndAnchor = -Dimens.tooltipOffset
             ),
         tooltip = {
             androidx.compose.material3.Surface(
-                modifier = Modifier.offset(y = Dimens.tooltipOffset),
+                modifier = Modifier,
                 shape = RoundedCornerShape(Dimens.paddingExtraSmall),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,

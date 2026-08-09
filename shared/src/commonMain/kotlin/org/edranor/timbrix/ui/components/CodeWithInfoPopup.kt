@@ -53,15 +53,17 @@ fun CodeWithInfoPopup(
 ) {
     val tooltipState = rememberTooltipState()
     val scope = rememberCoroutineScope()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val spacingPx = with(density) { org.edranor.timbrix.theme.Dimens.tooltipOffset.roundToPx() }
 
     TooltipBox(
         positionProvider =
-            TooltipDefaults.rememberTooltipPositionProvider(
-                positioning = TooltipAnchorPosition.Above,
-            ),
+            androidx.compose.runtime.remember(spacingPx) {
+                RightTooltipPositionProvider(spacing = spacingPx)
+            },
         tooltip = {
             androidx.compose.material3.Surface(
-                modifier = Modifier.offset(y = org.edranor.timbrix.theme.Dimens.tooltipOffset),
+                modifier = Modifier,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
