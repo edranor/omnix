@@ -5,6 +5,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/**
+ * Repository for managing local, device-specific settings that should NOT travel with
+ * the database. This includes properties like window size, default paths (backup, transfer),
+ * and local font scales.
+ *
+ * Contrast with [DatabaseSettingsRepository] which holds data-driven settings.
+ */
 class SettingsRepository(private val settings: Settings) {
     private val _fontScaleMultiplier = MutableStateFlow(getSetting("font_scale_multiplier", "1.0").toFloatOrNull() ?: 1.0f)
     val fontScaleMultiplier: StateFlow<Float> = _fontScaleMultiplier.asStateFlow()

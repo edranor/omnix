@@ -41,7 +41,7 @@ The database is logically divided into four distinct layers to enforce separatio
 1. **Catalog Layer:** The abstract definitions and rules. This represents the global, immutable knowledge base (e.g., `catalog_item`, `country`, `category_schema`).
 2. **Inventory Layer:** The user's actual, physical collections. This tracks ownership, condition, purchase price, and location (`physical_item`, `container`).
 3. **Presentation Layer:** The Album Engine. This manages the physical layouts for printing or viewing specific layouts (`printable_album`, `printable_page`, `page_placement`).
-4. **Settings Layer:** Key-Value storage for dynamic app configurations and UI preferences (`app_settings`).
+4. **Settings Layer:** Key-Value storage for dynamic app configurations, data-driven rules (like transformation rules), and UI preferences that should travel with the user's data (`system_settings`). Local, device-specific settings (like window bounds) remain outside the database in a standard properties file to form a Hybrid Settings Architecture.
 
 ## Summary
 The Timbrix database deliberately trades some traditional strict relational normalization (like absolute referential integrity and strict column definitions) for the flexibility required to build an offline-capable, incrementally synced app dealing with highly heterogeneous data types.
