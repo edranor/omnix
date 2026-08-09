@@ -65,6 +65,7 @@ fun App(
     platformModule: org.koin.core.module.Module = module { },
     onImportRequested: () -> Boolean = { false },
     onBackupRequested: () -> Unit = {},
+    onRestoreRequested: () -> Unit = {},
     /**
      * Pre-built Koin instance to use instead of starting a new one inside the composable.
      * Required on iOS to prevent Koin initialization exceptions from crossing the
@@ -144,6 +145,17 @@ fun App(
                                 scope.launch {
                                     drawerState.close()
                                     onBackupRequested()
+                                }
+                            },
+                            modifier = Modifier.padding(Dimens.paddingSmall),
+                        )
+                        NavigationDrawerItem(
+                            label = { Text("Restore Database...") },
+                            selected = false,
+                            onClick = {
+                                scope.launch {
+                                    drawerState.close()
+                                    onRestoreRequested()
                                 }
                             },
                             modifier = Modifier.padding(Dimens.paddingSmall),

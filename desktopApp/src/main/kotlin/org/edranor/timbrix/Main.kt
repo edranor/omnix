@@ -99,6 +99,26 @@ private fun handleBackup(): Boolean {
     return false
 }
 
+private fun handleRestore(): Boolean {
+    val dialog = FileDialog(null as Frame?, "Restore Database Backup", FileDialog.LOAD)
+    dialog.file = "*.db"
+    dialog.isVisible = true
+
+    val selectedDir = dialog.directory
+    val selectedFile = dialog.file
+
+    if (selectedDir != null && selectedFile != null) {
+        val sourceFile = File(selectedDir, selectedFile)
+        val destFile = File("timbrix.db")
+        if (sourceFile.exists()) {
+            sourceFile.copyTo(destFile, overwrite = true)
+            println("Database restored from ${sourceFile.absolutePath}")
+            return true
+        }
+    }
+    return false
+}
+
 private fun createPlatformModule(
     driver: app.cash.sqldelight.db.SqlDriver,
     database: org.edranor.timbrix.database.TimbrixDatabase,
@@ -160,6 +180,7 @@ fun main() =
             val scope = rememberCoroutineScope()
             var importedCount by remember { mutableStateOf<Int?>(null) }
             var backupComplete by remember { mutableStateOf(false) }
+            var restoreComplete by remember { mutableStateOf(false) }
 
             App(
                 platformModule = platformModule,
@@ -171,6 +192,11 @@ fun main() =
                 onBackupRequested = {
                     if (handleBackup()) {
                         backupComplete = true
+                    }
+                },
+                onRestoreRequested = {
+                    if (handleRestore()) {
+                        restoreComplete = true
                     }
                 },
             )
@@ -197,6 +223,24 @@ fun main() =
                     text = { Text("Database has been successfully backed up.") },
                     confirmButton = {
                         TextButton(onClick = { backupComplete = false }) {
+                            Text("OK")
+                        }
+                    },
+                )
+            }
+
+            // Show a popup when restore finishes
+            if (restoreComplete) {
+                AlertDialog(
+                    onDismissRequest = { restoreComplete = false },
+                    title = { Text("Restore Complete") },
+                    text = {
+                        Text(
+                            "Database has been restored successfully.\n\nPlease restart the application to load the restored data.",
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { restoreComplete = false }) {
                             Text("OK")
                         }
                     },
