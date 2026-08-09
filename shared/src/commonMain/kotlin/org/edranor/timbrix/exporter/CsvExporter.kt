@@ -37,6 +37,7 @@ class CsvExporter(
     private val countriesRepository: CountriesRepository,
     private val dataSourcesRepository: DataSourcesRepository,
     private val publishersRepository: PublishersRepository,
+    private val databaseSettingsRepository: org.edranor.timbrix.data.repository.DatabaseSettingsRepository,
 ) {
     suspend fun exportCsv(
         items: List<ReferenceItemModel>,
@@ -56,6 +57,12 @@ class CsvExporter(
         sb.appendLine("Version:1.0")
         sb.appendLine("DbSchemaVersion:${org.edranor.timbrix.database.TimbrixDatabase.Schema.version}")
         sb.appendLine("Category:$categoryName")
+
+        val settingsMap = databaseSettingsRepository.getAllSettings()
+        if (settingsMap.isNotEmpty()) {
+            val settingsJson = Json.encodeToString(settingsMap)
+            sb.appendLine("SystemSettings:$settingsJson")
+        }
 
         // Escape CSV value
         fun escape(value: String): String {

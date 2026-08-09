@@ -26,6 +26,13 @@ class DatabaseSettingsRepository(private val database: TimbrixDatabase) {
     }
 
     /**
+     * Retrieves all settings from the database as a Map.
+     */
+    fun getAllSettings(): Map<String, String> {
+        return database.collectiblesQueries.getAllSystemSettings().executeAsList().associate { it.key to it.value_ }
+    }
+
+    /**
      * Retrieves a setting from the database as a reactive Flow.
      */
     fun getSettingFlow(

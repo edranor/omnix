@@ -33,6 +33,7 @@ class CsvExporterTest {
                 CountriesRepository(database),
                 DataSourcesRepository(database),
                 PublishersRepository(database),
+                org.edranor.timbrix.data.repository.DatabaseSettingsRepository(database),
             )
     }
 
