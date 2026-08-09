@@ -92,28 +92,22 @@ private fun getBackupLocation(prefs: Preferences): String {
     return location
 }
 
-private fun handleBackup(prefs: Preferences): Boolean {
-    val dialog = FileDialog(null as Frame?, "Save Database Backup", FileDialog.SAVE)
-    dialog.directory = getBackupLocation(prefs)
-
+private fun handleBackup(prefs: Preferences): String? {
+    val backupDir = getBackupLocation(prefs)
     val formatter = DateTimeFormatter.ofPattern("yyyyMMdd.HHmmssSSS")
     val timestamp = LocalDateTime.now().format(formatter)
-    dialog.file = "timbrix_backup_$timestamp.db"
-    dialog.isVisible = true
+    val fileName = "timbrix_backup_$timestamp.db"
 
-    val selectedDir = dialog.directory
-    val selectedFile = dialog.file
+    val destFile = File(backupDir, fileName)
+    val sourceFile = File("timbrix.db")
 
-    if (selectedDir != null && selectedFile != null) {
-        val destFile = File(selectedDir, selectedFile)
-        val sourceFile = File("timbrix.db")
-        if (sourceFile.exists()) {
-            sourceFile.copyTo(destFile, overwrite = true)
-            println("Database backed up to ${destFile.absolutePath}")
-            return true
-        }
+    if (sourceFile.exists()) {
+        sourceFile.copyTo(destFile, overwrite = true)
+        println("Database backed up to ${destFile.absolutePath}")
+        return destFile.absolutePath
     }
-    return false
+
+    return null
 }
 
 private fun handleRestore(prefs: Preferences): Boolean {
@@ -212,7 +206,7 @@ fun main() =
         ) {
             val scope = rememberCoroutineScope()
             var importedCount by remember { mutableStateOf<Int?>(null) }
-            var backupComplete by remember { mutableStateOf(false) }
+            var backupPath by remember { mutableStateOf<String?>(null) }
             var restoreComplete by remember { mutableStateOf(false) }
 
             val appSettingsPrefs = Preferences.userRoot().node("timbrix_settings")
@@ -225,9 +219,7 @@ fun main() =
                     }
                 },
                 onBackupRequested = {
-                    if (handleBackup(appSettingsPrefs)) {
-                        backupComplete = true
-                    }
+                    backupPath = handleBackup(appSettingsPrefs)
                 },
                 onRestoreRequested = {
                     if (handleRestore(appSettingsPrefs)) {
@@ -254,13 +246,13 @@ fun main() =
             }
 
             // Show a popup when backup finishes
-            if (backupComplete) {
+            backupPath?.let { path ->
                 AlertDialog(
-                    onDismissRequest = { backupComplete = false },
+                    onDismissRequest = { backupPath = null },
                     title = { Text("Backup Complete") },
-                    text = { Text("Database has been successfully backed up.") },
+                    text = { Text("Database has been successfully backed up to:\n\n$path") },
                     confirmButton = {
-                        TextButton(onClick = { backupComplete = false }) {
+                        TextButton(onClick = { backupPath = null }) {
                             Text("OK")
                         }
                     },
