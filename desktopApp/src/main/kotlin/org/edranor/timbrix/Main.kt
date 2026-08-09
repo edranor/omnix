@@ -543,9 +543,14 @@ private fun SwitchDatabaseDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                val dbText = buildString {
+                                    append(db)
+                                    if (db == "timbrix.db") append(" (Default)")
+                                    if (db == currentDatabase) append(" (Current)")
+                                }
                                 Text(
-                                    text = db + if (db == currentDatabase) " (Current)" else "",
-                                    fontWeight = if (db == currentDatabase) FontWeight.Bold else null,
+                                    text = dbText,
+                                    fontWeight = if (db == currentDatabase || db == "timbrix.db") FontWeight.Bold else null,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -706,12 +711,17 @@ private fun DeleteDatabaseDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val dbText = buildString {
+                                append(db)
+                                if (db == "timbrix.db") append(" (Default)")
+                                if (db == currentDatabase) append(" (Current)")
+                            }
                             Text(
-                                text = db + if (db == currentDatabase) " (Current)" else "",
-                                fontWeight = if (db == currentDatabase) FontWeight.Bold else null,
+                                text = dbText,
+                                fontWeight = if (db == currentDatabase || db == "timbrix.db") FontWeight.Bold else null,
                                 modifier = Modifier.weight(1f),
                             )
-                            if (db != currentDatabase) {
+                            if (db != currentDatabase && db != "timbrix.db") {
                                 androidx.compose.material.TextButton(onClick = { 
                                     dbToDelete = db 
                                     confirmDbName = ""
