@@ -137,7 +137,7 @@ fun SettingsScreen(
                         Text("A", style = MaterialTheme.typography.titleLarge)
                     }
                     Text(
-                        text = "Current Scale: ${((fontScale * 10).toInt()) / 10f}x", 
+                        text = "Current Scale: ${((fontScale * 10).kotlin.math.roundToInt()) / 10f}x", 
                         style = MaterialTheme.typography.bodySmall, 
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
