@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -124,7 +125,7 @@ private fun VariantBadgeWithTooltip(
             ),
         tooltip = {
             PlainTooltip(
-                modifier = Modifier.padding(bottom = Dimens.tooltipFingerClearance)
+                modifier = Modifier.offset(y = Dimens.tooltipOffset)
             ) {
                 if (variants == null) {
                     Row(

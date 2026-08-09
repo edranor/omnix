@@ -32,5 +32,5 @@ object Dimens {
     val badgePaddingHorizontal = 6.dp
     val badgePaddingVertical = 2.dp
 
-    val tooltipFingerClearance = 0.dp
+    val tooltipOffset = 10.dp
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,7 +61,7 @@ fun CodeWithInfoPopup(
             ),
         tooltip = {
             androidx.compose.material3.Surface(
-                modifier = Modifier.padding(bottom = org.edranor.timbrix.theme.Dimens.tooltipFingerClearance),
+                modifier = Modifier.offset(y = org.edranor.timbrix.theme.Dimens.tooltipOffset),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
