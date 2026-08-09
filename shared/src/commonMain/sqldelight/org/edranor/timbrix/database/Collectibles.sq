@@ -194,6 +194,10 @@ insertCategory:
 INSERT OR IGNORE INTO category_schema (id, name, ui_schema, validation_schema, default_publisher_id)
 VALUES (?, ?, ?, ?, ?);
 
+upsertCategory:
+INSERT OR REPLACE INTO category_schema (id, name, ui_schema, validation_schema, default_publisher_id)
+VALUES (?, ?, ?, ?, ?);
+
 getAllCategories:
 SELECT * FROM category_schema ORDER BY name ASC
 LIMIT :limit OFFSET :offset;
@@ -330,7 +334,11 @@ countReferenceItems:
 SELECT COUNT(*) FROM reference_item_publisher_code WHERE publisher_id = ?;
 
 insertPublisher:
-INSERT INTO publisher (id, code, name)
+INSERT OR IGNORE INTO publisher (id, code, name)
+VALUES (?, ?, ?);
+
+upsertPublisher:
+INSERT OR REPLACE INTO publisher (id, code, name)
 VALUES (?, ?, ?);
 
 getPublisherByCode:

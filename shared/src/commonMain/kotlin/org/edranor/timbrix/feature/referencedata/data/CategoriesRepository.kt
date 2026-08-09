@@ -39,7 +39,7 @@ class CategoriesRepository(
     }
 
     fun upsertCategory(category: org.edranor.timbrix.feature.referencedata.domain.CategoryModel) {
-        queries.insertCategory(
+        queries.upsertCategory(
             category.id,
             category.name,
             category.uiSchema,

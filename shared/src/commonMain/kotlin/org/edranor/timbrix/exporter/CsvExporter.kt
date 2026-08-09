@@ -5,14 +5,25 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
+import org.edranor.timbrix.feature.catalog.domain.PublisherModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
 import org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository
+import kotlinx.serialization.Serializable
+import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
+
+@Serializable
+data class ExportCategoryModel(
+    val category: CategoryModel,
+    val defaultCatalog: PublisherModel?
+)
 
 class CsvExporter(
     private val categoriesRepository: CategoriesRepository,
     private val countriesRepository: CountriesRepository,
     private val dataSourcesRepository: DataSourcesRepository,
+    private val publishersRepository: PublishersRepository,
 ) {
     suspend fun exportCsv(
         items: List<ReferenceItemModel>,
@@ -23,8 +34,9 @@ class CsvExporter(
         val allKeys = items.flatMap { it.details.keys }.distinct().sorted()
 
         val header =
-            mutableListOf("Id", "Title", "Category", "Country", "Denomination", "Source", "Year", "Issue Date", "Face Value", "Catalog Codes", "timbrix_category", "timbrix_country", "timbrix_denomination", "timbrix_source")
+            mutableListOf("Id", "Title", "Category", "Country", "Denomination", "Source", "Year", "Issue Date", "Face Value", "Catalog Codes")
         header.addAll(allKeys)
+        header.addAll(listOf("timbrix_category", "timbrix_country", "timbrix_denomination", "timbrix_source"))
 
         val sb = StringBuilder()
         sb.appendLine("Source:Timbrix")
@@ -53,6 +65,9 @@ class CsvExporter(
         val dataSources = dataSourcesRepository.getAllDataSources().first()
         val dataSourceMap = dataSources.associateBy { it.id }
 
+        val publishers = publishersRepository.getAllPublishers().first()
+        val publisherMap = publishers.associateBy { it.id }
+
         for (item in items) {
             val row = mutableListOf<String>()
             row.add(item.id)
@@ -75,14 +90,17 @@ class CsvExporter(
             row.add(item.faceValue ?: "")
             row.add(item.allCatalogs.joinToString(", ") { "${it.code}:${it.value}" })
 
-            row.add(category?.let { Json.encodeToString(it) } ?: "")
-            row.add(country?.let { Json.encodeToString(it) } ?: "")
-            row.add(denomination?.let { Json.encodeToString(it) } ?: "")
-            row.add(source?.let { Json.encodeToString(it) } ?: "")
-
             for (key in allKeys) {
                 row.add(item.details[key]?.jsonPrimitive?.content ?: "")
             }
+
+            val exportCategory = category?.let { 
+                ExportCategoryModel(it, it.defaultCatalogId?.let { id -> publisherMap[id] }) 
+            }
+            row.add(exportCategory?.let { Json.encodeToString(it) } ?: "")
+            row.add(country?.let { Json.encodeToString(it) } ?: "")
+            row.add(denomination?.let { Json.encodeToString(it) } ?: "")
+            row.add(source?.let { Json.encodeToString(it) } ?: "")
 
             sb.appendLine(row.joinToString(",") { escape(it) })
         }

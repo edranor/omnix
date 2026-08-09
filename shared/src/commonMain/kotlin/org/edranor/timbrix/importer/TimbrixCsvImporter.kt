@@ -99,7 +99,17 @@ class TimbrixCsvImporter(
                 var categoryIdToUse = categoryId
                 if (timbrixCategoryJson != null) {
                     try {
-                        val categoryModel = Json.decodeFromString<CategoryModel>(timbrixCategoryJson)
+                        val exportCategory = try {
+                            Json.decodeFromString<org.edranor.timbrix.exporter.ExportCategoryModel>(timbrixCategoryJson)
+                        } catch (e: Exception) {
+                            null
+                        }
+
+                        val categoryModel = exportCategory?.category ?: Json.decodeFromString<CategoryModel>(timbrixCategoryJson)
+                        
+                        exportCategory?.defaultCatalog?.let { pub ->
+                            publishersRepository.upsertPublisher(pub)
+                        }
                         categoriesRepository.upsertCategory(categoryModel)
                         categoryIdToUse = categoryModel.id
                     } catch (e: Exception) {

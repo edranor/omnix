@@ -71,6 +71,10 @@ class PublishersRepository(
         queries.insertPublisher(newId, code, name)
     }
 
+    fun upsertPublisher(publisher: PublisherModel) {
+        queries.upsertPublisher(publisher.id, publisher.code, publisher.name)
+    }
+
     /**
      * Updates an existing catalog in the database.
      *
