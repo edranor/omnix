@@ -15,6 +15,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.putJsonArray
+import org.edranor.timbrix.data.repository.DatabaseSettingsRepository
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
@@ -29,6 +30,7 @@ import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
  */
 class CatalogLayoutViewModel(
     private val settingsRepository: SettingsRepository?,
+    private val databaseSettingsRepository: DatabaseSettingsRepository?,
     private val repository: ReferenceItemsRepository?,
     private val categoriesRepository: CategoriesRepository?,
 ) : ViewModel() {
@@ -203,7 +205,7 @@ class CatalogLayoutViewModel(
             val migrationKey = getSettingKey("image_col_migrated_v2")
             val hasMigratedImageCol = settingsRepository?.getSetting(migrationKey) == "true"
 
-            val allSaved = settingsRepository?.getSetting(getSettingKey(SETTING_ALL_COLUMNS))
+            val allSaved = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_ALL_COLUMNS))
             if (!allSaved.isNullOrBlank()) {
                 val ids = allSaved.split(",")
                 val loadedAll =
@@ -217,7 +219,7 @@ class CatalogLayoutViewModel(
                 _allColumns.value = schemaAvailableCols
             }
 
-            val savedTable = settingsRepository?.getSetting(getSettingKey(SETTING_VISIBLE_COLUMNS))
+            val savedTable = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_VISIBLE_COLUMNS))
             if (!savedTable.isNullOrBlank()) {
                 val ids = savedTable.split(",")
                 val loadedColumns =
@@ -233,7 +235,7 @@ class CatalogLayoutViewModel(
                 _tableVisibleColumns.value = schemaDefaultCols
             }
 
-            val savedCard = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_VISIBLE_COLUMNS))
+            val savedCard = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_CARD_VISIBLE_COLUMNS))
             if (!savedCard.isNullOrBlank()) {
                 val ids = savedCard.split(",")
                 val loadedColumns =
@@ -277,7 +279,7 @@ class CatalogLayoutViewModel(
                     _cardVisibleColumns.value = cardList
                 }
 
-                settingsRepository?.upsertSetting(getSettingKey(SETTING_ALL_COLUMNS), _allColumns.value.joinToString(",") { it.id })
+                databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_ALL_COLUMNS), _allColumns.value.joinToString(",") { it.id })
                 settingsRepository?.upsertSetting(
                     getSettingKey(SETTING_VISIBLE_COLUMNS),
                     _tableVisibleColumns.value.joinToString(",") { it.id },
@@ -315,7 +317,7 @@ class CatalogLayoutViewModel(
                 _columnWeights.value = emptyMap()
             }
 
-            val savedTableAbbreviations = settingsRepository?.getSetting(getSettingKey(SETTING_TABLE_COLUMN_ABBREVIATIONS))
+            val savedTableAbbreviations = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_TABLE_COLUMN_ABBREVIATIONS))
             if (!savedTableAbbreviations.isNullOrBlank()) {
                 val map =
                     savedTableAbbreviations.split(",").mapNotNull { part ->
@@ -327,7 +329,7 @@ class CatalogLayoutViewModel(
                 _tableColumnAbbreviations.value = emptyMap()
             }
 
-            val savedCardAbbreviations = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_COLUMN_ABBREVIATIONS))
+            val savedCardAbbreviations = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_CARD_COLUMN_ABBREVIATIONS))
             if (!savedCardAbbreviations.isNullOrBlank()) {
                 val map =
                     savedCardAbbreviations.split(",").mapNotNull { part ->
@@ -367,7 +369,7 @@ class CatalogLayoutViewModel(
                 _cardMaxHeight.value = 120f
             }
 
-            val savedTitleFieldCount = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_TITLE_FIELDS))
+            val savedTitleFieldCount = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_CARD_TITLE_FIELDS))
             if (savedTitleFieldCount != null && savedTitleFieldCount.isNotBlank()) {
                 savedTitleFieldCount.toIntOrNull()?.let { _cardTitleFieldCount.value = it }
             } else {
@@ -388,28 +390,28 @@ class CatalogLayoutViewModel(
                 _cardTitleSpacing.value = 8f
             }
 
-            val savedRepeatedCols = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_REPEATED_TITLE_COLUMNS))
+            val savedRepeatedCols = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_CARD_REPEATED_TITLE_COLUMNS))
             if (savedRepeatedCols != null && savedRepeatedCols.isNotBlank()) {
                 _cardRepeatedTitleColumnIds.value = savedRepeatedCols.split(",").filter { it.isNotBlank() }.toSet()
             } else {
                 _cardRepeatedTitleColumnIds.value = emptySet()
             }
 
-            val savedTableTitleCount = settingsRepository?.getSetting(getSettingKey(SETTING_TABLE_TITLE_FIELDS))
+            val savedTableTitleCount = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_TABLE_TITLE_FIELDS))
             if (savedTableTitleCount != null && savedTableTitleCount.isNotBlank()) {
                 savedTableTitleCount.toIntOrNull()?.let { _tableTitleFieldCount.value = it }
             } else {
                 _tableTitleFieldCount.value = 0
             }
 
-            val savedTableRepeatedCols = settingsRepository?.getSetting(getSettingKey(SETTING_TABLE_REPEATED_TITLE_COLUMNS))
+            val savedTableRepeatedCols = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_TABLE_REPEATED_TITLE_COLUMNS))
             if (savedTableRepeatedCols != null && savedTableRepeatedCols.isNotBlank()) {
                 _tableRepeatedTitleColumnIds.value = savedTableRepeatedCols.split(",").filter { it.isNotBlank() }.toSet()
             } else {
                 _tableRepeatedTitleColumnIds.value = emptySet()
             }
 
-            val savedCardShowImages = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_SHOW_IMAGES))
+            val savedCardShowImages = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_CARD_SHOW_IMAGES))
             if (savedCardShowImages != null && savedCardShowImages.isNotBlank()) {
                 _cardShowImages.value = savedCardShowImages.toBoolean()
             } else {
@@ -478,7 +480,7 @@ class CatalogLayoutViewModel(
             } + updated.filterIsInstance<CatalogColumn.DynamicDetail>().filterNot { it in _allColumns.value }
         flow.value = ordered
 
-        settingsRepository?.upsertSetting(getSettingKey(settingKey), ordered.joinToString(",") { it.id })
+        databaseSettingsRepository?.upsertSetting(getSettingKey(settingKey), ordered.joinToString(",") { it.id })
     }
 
     /**
@@ -507,8 +509,8 @@ class CatalogLayoutViewModel(
             } + flow.value.filterIsInstance<CatalogColumn.DynamicDetail>().filterNot { it in list }
         flow.value = orderedVisible
 
-        settingsRepository?.upsertSetting(getSettingKey(SETTING_ALL_COLUMNS), list.joinToString(",") { it.id })
-        settingsRepository?.upsertSetting(getSettingKey(settingKey), orderedVisible.joinToString(",") { it.id })
+        databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_ALL_COLUMNS), list.joinToString(",") { it.id })
+        databaseSettingsRepository?.upsertSetting(getSettingKey(settingKey), orderedVisible.joinToString(",") { it.id })
     }
 
     /**
@@ -552,7 +554,7 @@ class CatalogLayoutViewModel(
             _tableColumnAbbreviations.value = currentMap
 
             val serialized = currentMap.entries.joinToString(",") { "${it.key}:${it.value}" }
-            settingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_COLUMN_ABBREVIATIONS), serialized)
+            databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_COLUMN_ABBREVIATIONS), serialized)
         } else {
             val currentMap = _cardColumnAbbreviations.value.toMutableMap()
             if (abbr.isEmpty()) {
@@ -563,7 +565,7 @@ class CatalogLayoutViewModel(
             _cardColumnAbbreviations.value = currentMap
 
             val serialized = currentMap.entries.joinToString(",") { "${it.key}:${it.value}" }
-            settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_COLUMN_ABBREVIATIONS), serialized)
+            databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_COLUMN_ABBREVIATIONS), serialized)
         }
     }
 
@@ -632,7 +634,7 @@ class CatalogLayoutViewModel(
      */
     fun setCardTitleFieldCount(count: Int) {
         _cardTitleFieldCount.value = count
-        settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_TITLE_FIELDS), count.toString())
+        databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_TITLE_FIELDS), count.toString())
     }
 
     /**
@@ -668,7 +670,7 @@ class CatalogLayoutViewModel(
             current.add(column.id)
         }
         _cardRepeatedTitleColumnIds.value = current
-        settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_REPEATED_TITLE_COLUMNS), current.joinToString(","))
+        databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_REPEATED_TITLE_COLUMNS), current.joinToString(","))
     }
 
     /**
@@ -679,7 +681,7 @@ class CatalogLayoutViewModel(
     fun setTableTitleFieldCount(count: Int) {
         _tableTitleFieldCount.value = count
         viewModelScope.launch {
-            settingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_TITLE_FIELDS), count.toString())
+            databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_TITLE_FIELDS), count.toString())
         }
     }
 
@@ -690,7 +692,7 @@ class CatalogLayoutViewModel(
         val newValue = !_cardShowImages.value
         _cardShowImages.value = newValue
         viewModelScope.launch {
-            settingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_SHOW_IMAGES), newValue.toString())
+            databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_SHOW_IMAGES), newValue.toString())
         }
     }
 
@@ -707,7 +709,7 @@ class CatalogLayoutViewModel(
             current.add(column.id)
         }
         _tableRepeatedTitleColumnIds.value = current
-        settingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_REPEATED_TITLE_COLUMNS), current.joinToString(","))
+        databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_REPEATED_TITLE_COLUMNS), current.joinToString(","))
     }
 
     /**

@@ -1,5 +1,6 @@
 package org.edranor.timbrix.di
 
+import org.edranor.timbrix.data.repository.DatabaseSettingsRepository
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.feature.catalog.data.PublishersRepository
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
@@ -35,7 +36,7 @@ import org.koin.dsl.module
 val appModule =
     module {
         factory { org.edranor.timbrix.exporter.CsvExporter(get(), get(), get(), get()) }
-        factory { CatalogLayoutViewModel(getOrNull(), getOrNull(), getOrNull()) }
+        factory { CatalogLayoutViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
         factory { CatalogViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
         factory { PublishersViewModel(getOrNull()) }
         factory { CategoriesViewModel(getOrNull(), getOrNull()) }
@@ -62,6 +63,7 @@ val repositoryModule =
         factory { CountriesRepository(get()) }
         factory { DataSourcesRepository(get()) }
         single { SettingsRepository(get()) }
+        single { DatabaseSettingsRepository(get()) }
         factory { ConditionsRepository(get()) }
         single { TransformationRulesManager(get()) }
     }

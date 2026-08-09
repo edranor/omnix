@@ -2,13 +2,13 @@ package org.edranor.timbrix.feature.catalog.domain
 
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.edranor.timbrix.data.repository.SettingsRepository
+import org.edranor.timbrix.data.repository.DatabaseSettingsRepository
 
-class TransformationRulesManager(private val settingsRepository: SettingsRepository) {
+class TransformationRulesManager(private val databaseSettingsRepository: DatabaseSettingsRepository) {
     private val settingKey = "global_transformation_rules"
 
     fun getRules(): List<TransformationRule> {
-        val jsonString = settingsRepository.getSetting(settingKey, "[]")
+        val jsonString = databaseSettingsRepository.getSetting(settingKey, "[]") ?: "[]"
         return try {
             Json.decodeFromString(jsonString)
         } catch (e: Exception) {
@@ -18,6 +18,6 @@ class TransformationRulesManager(private val settingsRepository: SettingsReposit
 
     fun saveRules(rules: List<TransformationRule>) {
         val jsonString = Json.encodeToString(rules)
-        settingsRepository.upsertSetting(settingKey, jsonString)
+        databaseSettingsRepository.upsertSetting(settingKey, jsonString)
     }
 }

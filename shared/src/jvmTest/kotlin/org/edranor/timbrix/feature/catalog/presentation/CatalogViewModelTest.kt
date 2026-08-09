@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.edranor.timbrix.data.repository.DatabaseSettingsRepository
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.database.TimbrixDatabase
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
@@ -23,6 +24,7 @@ class CatalogViewModelTest {
     private lateinit var repository: ReferenceItemsRepository
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var settingsRepository: SettingsRepository
+    private lateinit var databaseSettingsRepository: DatabaseSettingsRepository
 
     @Before
     fun setup() {
@@ -37,6 +39,7 @@ class CatalogViewModelTest {
         categoriesRepository = CategoriesRepository(database, testDispatcher)
         val settings = com.russhwolf.settings.MapSettings()
         settingsRepository = SettingsRepository(settings)
+        databaseSettingsRepository = DatabaseSettingsRepository(database)
     }
 
     @After
@@ -47,7 +50,7 @@ class CatalogViewModelTest {
     @Test
     fun testToggleColumn() =
         runTest {
-            val layoutViewModel = CatalogLayoutViewModel(settingsRepository, repository, categoriesRepository)
+            val layoutViewModel = CatalogLayoutViewModel(settingsRepository, databaseSettingsRepository, repository, categoriesRepository)
             val columnToToggleOff = CatalogColumn.availableStaticColumns.first()
 
             // Toggle off
@@ -68,7 +71,7 @@ class CatalogViewModelTest {
             settingsRepository.upsertSetting("column_weights", "issueYear:NOT_A_NUMBER")
 
             // Init ViewModel should swallow the errors using toFloatOrNull/runCatching and not crash
-            val layoutViewModel = CatalogLayoutViewModel(settingsRepository, repository, categoriesRepository)
+            val layoutViewModel = CatalogLayoutViewModel(settingsRepository, databaseSettingsRepository, repository, categoriesRepository)
 
             // Value should gracefully fallback to empty map
             assertTrue(layoutViewModel.columnAlignments.value.isEmpty())

@@ -551,3 +551,20 @@ updateSavedDataset:
 UPDATE saved_dataset
 SET query_string = ?
 WHERE id = ?;
+
+CREATE TABLE system_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+getSystemSetting:
+SELECT value FROM system_settings WHERE key = ?;
+
+upsertSystemSetting:
+INSERT OR REPLACE INTO system_settings (key, value) VALUES (?, ?);
+
+deleteSystemSetting:
+DELETE FROM system_settings WHERE key = ?;
+
+getAllSystemSettings:
+SELECT * FROM system_settings;

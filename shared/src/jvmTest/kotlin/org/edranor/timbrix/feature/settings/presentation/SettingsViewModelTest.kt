@@ -6,6 +6,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.edranor.timbrix.data.repository.DatabaseSettingsRepository
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.database.TimbrixDatabase
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
@@ -17,6 +18,7 @@ class SettingsViewModelTest {
     private lateinit var database: TimbrixDatabase
     private lateinit var repository: ReferenceItemsRepository
     private lateinit var settingsRepository: SettingsRepository
+    private lateinit var databaseSettingsRepository: DatabaseSettingsRepository
     private lateinit var viewModel: SettingsViewModel
 
     @Before
@@ -31,7 +33,8 @@ class SettingsViewModelTest {
         repository = ReferenceItemsRepository(database, driver, testDispatcher)
         val settings = com.russhwolf.settings.MapSettings()
         settingsRepository = SettingsRepository(settings)
-        val rulesManager = org.edranor.timbrix.feature.catalog.domain.TransformationRulesManager(settingsRepository)
+        databaseSettingsRepository = DatabaseSettingsRepository(database)
+        val rulesManager = org.edranor.timbrix.feature.catalog.domain.TransformationRulesManager(databaseSettingsRepository)
         viewModel = SettingsViewModel(settingsRepository, repository, rulesManager, testDispatcher)
     }
 
