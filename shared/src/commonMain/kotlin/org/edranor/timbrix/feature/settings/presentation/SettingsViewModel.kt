@@ -37,6 +37,12 @@ class SettingsViewModel(
         settingsRepository.updateFontScaleMultiplier(scale)
     }
 
+    val defaultBackupLocation: StateFlow<String> = settingsRepository.defaultBackupLocation
+
+    fun updateDefaultBackupLocation(path: String) {
+        settingsRepository.updateDefaultBackupLocation(path)
+    }
+
     /**
      * Dismisses the migration complete dialog.
      */

@@ -38,6 +38,7 @@ import kotlin.math.roundToInt
 fun SettingsScreen(
     onBack: () -> Unit,
     onManageRules: () -> Unit = {},
+    onSelectDirectory: ((current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
     val isMigrating by viewModel.isMigrating.collectAsState()
@@ -158,6 +159,50 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Re-apply Formatting Rules")
+                    }
+                }
+            }
+
+            // Backup Settings Card (only show if onSelectDirectory is provided, i.e. Desktop)
+            if (onSelectDirectory != null) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    elevation = CardDefaults.cardElevation(Dimens.cardElevation),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(Dimens.paddingMedium),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                    ) {
+                        Text(
+                            text = "Backup Settings",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "Default location to save database backups.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        val defaultBackupLocation by viewModel.defaultBackupLocation.collectAsState()
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.OutlinedTextField(
+                                value = defaultBackupLocation.ifEmpty { "Default (Documents)" },
+                                onValueChange = {},
+                                readOnly = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
+                            Button(
+                                onClick = {
+                                    onSelectDirectory(defaultBackupLocation) { newPath ->
+                                        viewModel.updateDefaultBackupLocation(newPath)
+                                    }
+                                },
+                            ) {
+                                Text("Browse...")
+                            }
+                        }
                     }
                 }
             }

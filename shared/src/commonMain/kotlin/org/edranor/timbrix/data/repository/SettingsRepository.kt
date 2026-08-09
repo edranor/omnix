@@ -14,6 +14,14 @@ class SettingsRepository(private val settings: Settings) {
         _fontScaleMultiplier.value = scale
     }
 
+    private val _defaultBackupLocation = MutableStateFlow(getSetting("default_backup_location", ""))
+    val defaultBackupLocation: StateFlow<String> = _defaultBackupLocation.asStateFlow()
+
+    fun updateDefaultBackupLocation(path: String) {
+        upsertSetting("default_backup_location", path)
+        _defaultBackupLocation.value = path
+    }
+
     fun getSetting(
         key: String,
         defaultValue: String = "",

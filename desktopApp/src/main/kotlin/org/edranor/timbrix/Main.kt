@@ -22,7 +22,10 @@ import org.edranor.timbrix.importer.ColnectImporter
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.prefs.Preferences
+import javax.swing.JFileChooser
 
 private const val DEFAULT_WINDOW_WIDTH = 1200f
 private const val DEFAULT_WINDOW_HEIGHT = 800f
@@ -79,11 +82,19 @@ private fun handleImport(
     return false
 }
 
-private fun handleBackup(): Boolean {
+private fun getBackupLocation(prefs: Preferences): String {
+    val configured = prefs.get("default_backup_location", "")
+    if (configured.isNotEmpty()) return configured
+    return System.getProperty("user.home") + File.separator + "Documents"
+}
+
+private fun handleBackup(prefs: Preferences): Boolean {
     val dialog = FileDialog(null as Frame?, "Save Database Backup", FileDialog.SAVE)
-    val defaultDir = System.getProperty("user.home") + File.separator + "Documents"
-    dialog.directory = defaultDir
-    dialog.file = "timbrix_backup.db"
+    dialog.directory = getBackupLocation(prefs)
+
+    val formatter = DateTimeFormatter.ofPattern("yyyyMMdd.HHmmssSSS")
+    val timestamp = LocalDateTime.now().format(formatter)
+    dialog.file = "timbrix_backup_$timestamp.db"
     dialog.isVisible = true
 
     val selectedDir = dialog.directory
@@ -101,10 +112,9 @@ private fun handleBackup(): Boolean {
     return false
 }
 
-private fun handleRestore(): Boolean {
+private fun handleRestore(prefs: Preferences): Boolean {
     val dialog = FileDialog(null as Frame?, "Restore Database Backup", FileDialog.LOAD)
-    val defaultDir = System.getProperty("user.home") + File.separator + "Documents"
-    dialog.directory = defaultDir
+    dialog.directory = getBackupLocation(prefs)
     dialog.file = "*.db"
     dialog.isVisible = true
 
@@ -121,6 +131,21 @@ private fun handleRestore(): Boolean {
         }
     }
     return false
+}
+
+private fun handleDirectorySelection(
+    currentDir: String,
+    onSelected: (String) -> Unit,
+) {
+    val fileChooser =
+        JFileChooser(currentDir).apply {
+            fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+            dialogTitle = "Select Default Backup Location"
+        }
+    val result = fileChooser.showOpenDialog(null)
+    if (result == JFileChooser.APPROVE_OPTION) {
+        onSelected(fileChooser.selectedFile.absolutePath)
+    }
 }
 
 private fun createPlatformModule(
@@ -186,6 +211,8 @@ fun main() =
             var backupComplete by remember { mutableStateOf(false) }
             var restoreComplete by remember { mutableStateOf(false) }
 
+            val appSettingsPrefs = Preferences.userRoot().node("timbrix_settings")
+
             App(
                 platformModule = platformModule,
                 onImportRequested = {
@@ -194,14 +221,17 @@ fun main() =
                     }
                 },
                 onBackupRequested = {
-                    if (handleBackup()) {
+                    if (handleBackup(appSettingsPrefs)) {
                         backupComplete = true
                     }
                 },
                 onRestoreRequested = {
-                    if (handleRestore()) {
+                    if (handleRestore(appSettingsPrefs)) {
                         restoreComplete = true
                     }
+                },
+                onSelectDirectory = { current, onSelected ->
+                    handleDirectorySelection(current, onSelected)
                 },
             )
 

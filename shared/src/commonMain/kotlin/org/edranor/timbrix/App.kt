@@ -66,6 +66,7 @@ fun App(
     onImportRequested: () -> Boolean = { false },
     onBackupRequested: () -> Unit = {},
     onRestoreRequested: () -> Unit = {},
+    onSelectDirectory: ((current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     /**
      * Pre-built Koin instance to use instead of starting a new one inside the composable.
      * Required on iOS to prevent Koin initialization exceptions from crossing the
@@ -196,6 +197,7 @@ fun App(
                                 scope.launch { drawerState.open() }
                             },
                             onManageRules = { currentDestination = AppDestination.TransformationRules },
+                            onSelectDirectory = onSelectDirectory,
                         )
                     is AppDestination.TransformationRules ->
                         org.edranor.timbrix.feature.catalog.ui.TransformationRulesScreen(onBack = {
