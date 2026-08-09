@@ -121,20 +121,21 @@ fun App(
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                         NavigationDrawerItem(
-                            label = { Text("Settings") },
-                            selected = currentDestination == AppDestination.Settings,
-                            onClick = {
-                                currentDestination = AppDestination.Settings
-                                scope.launch { drawerState.close() }
-                            },
-                            modifier = Modifier.padding(Dimens.paddingSmall),
-                        )
-                        NavigationDrawerItem(
                             label = { Text("Import Data...") },
                             selected = false,
                             onClick = {
                                 scope.launch { drawerState.close() }
                                 onImportRequested()
+                            },
+                            modifier = Modifier.padding(Dimens.paddingSmall),
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                        NavigationDrawerItem(
+                            label = { Text("Settings") },
+                            selected = currentDestination == AppDestination.Settings,
+                            onClick = {
+                                currentDestination = AppDestination.Settings
+                                scope.launch { drawerState.close() }
                             },
                             modifier = Modifier.padding(Dimens.paddingSmall),
                         )
