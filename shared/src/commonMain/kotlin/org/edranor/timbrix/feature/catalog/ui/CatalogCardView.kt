@@ -70,11 +70,6 @@ fun CatalogCardView(
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f),
-            flingBehavior =
-                androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(
-                    lazyListState = listState,
-                    snapPosition = androidx.compose.foundation.gestures.snapping.SnapPosition.Start,
-                ),
         ) {
             if (currentPage > 0) {
                 item {
