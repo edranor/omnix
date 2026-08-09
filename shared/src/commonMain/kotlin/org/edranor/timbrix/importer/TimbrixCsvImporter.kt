@@ -55,6 +55,8 @@ class TimbrixCsvImporter(
                 val sourceRef = rowData["Id"] ?: Uuid.random().toString()
                 val title = rowData["Title"] ?: "Unknown"
                 val countryName = rowData["Country"] ?: ""
+                val countryCode = rowData["Country Code"]?.takeIf { it.isNotBlank() }
+                val countryShortName = rowData["Country Short Name"]?.takeIf { it.isNotBlank() }
                 val yearStr = rowData["Year"] ?: ""
                 val year = yearStr.toLongOrNull()
                 val issueDate = rowData["Issue Date"]?.takeIf { it.isNotBlank() }
@@ -63,14 +65,14 @@ class TimbrixCsvImporter(
 
                 val countryId =
                     if (countryName.isNotBlank()) {
-                        countriesRepository.getOrCreateCountry(countryName)
+                        countriesRepository.getOrCreateCountry(countryName, countryCode, countryShortName)
                     } else {
                         null
                     }
 
                 val detailsMap =
                     rowData.filterKeys {
-                        it != "Id" && it != "Title" && it != "Country" && it != "Year" &&
+                        it != "Id" && it != "Title" && it != "Country" && it != "Country Code" && it != "Country Short Name" && it != "Year" &&
                             it != "Issue Date" && it != "Face Value" && it != "Catalog Codes"
                     }.filterValues { it.isNotBlank() }
 
@@ -89,7 +91,7 @@ class TimbrixCsvImporter(
                         categoryId = categoryId,
                         countryId = countryId,
                         countryName = countryName,
-                        countryShortName = countryName,
+                        countryShortName = countryShortName ?: countryName,
                         title = title,
                         issueYear = year,
                         issueDate = issueDate,

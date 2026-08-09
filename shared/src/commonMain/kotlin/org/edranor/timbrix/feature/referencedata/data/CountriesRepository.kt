@@ -27,14 +27,23 @@ class CountriesRepository(
      * @param name The name of the country.
      * @return The string ID of the retrieved or newly created country.
      */
-    fun getOrCreateCountry(name: String): String {
+    fun getOrCreateCountry(
+        name: String,
+        code: String? = null,
+        shortName: String? = null,
+    ): String {
         val existing = queries.getCountryByName(name).executeAsOneOrNull()
         if (existing != null) {
+            if ((existing.code == null && code != null) || (existing.short_name == null && shortName != null)) {
+                val newCode = existing.code ?: code
+                val newShortName = existing.short_name ?: shortName
+                queries.updateCountry(name, newCode, newShortName, existing.id)
+            }
             return existing.id
         }
 
         val newId = "co_${name.hashCode().toUInt()}"
-        queries.insertCountry(newId, name, null, null)
+        queries.insertCountry(newId, name, code, shortName)
         return newId
     }
 

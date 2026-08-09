@@ -18,7 +18,8 @@ class CsvExporter(
 
         val allKeys = items.flatMap { it.details.keys }.distinct().sorted()
 
-        val header = mutableListOf("Id", "Title", "Country", "Year", "Issue Date", "Face Value", "Catalog Codes")
+        val header =
+            mutableListOf("Id", "Title", "Country", "Country Code", "Country Short Name", "Year", "Issue Date", "Face Value", "Catalog Codes")
         header.addAll(allKeys)
 
         val sb = StringBuilder()
@@ -43,8 +44,10 @@ class CsvExporter(
             row.add(item.id)
             row.add(item.title)
 
-            val countryName = countryMap[item.countryId]?.name ?: ""
-            row.add(countryName)
+            val country = countryMap[item.countryId]
+            row.add(country?.name ?: "")
+            row.add(country?.code ?: "")
+            row.add(country?.shortName ?: "")
             row.add(item.issueYear?.toString() ?: "")
             row.add(item.issueDate ?: "")
             row.add(item.faceValue ?: "")
