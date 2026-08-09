@@ -212,7 +212,7 @@ private fun saveWindowState(
 fun main() =
     application {
         val appSettingsPrefs = Preferences.userRoot().node("timbrix_settings")
-        val (driver, database) = initDatabase(appSettingsPrefs)
+        var databaseRestartTrigger by remember { mutableStateOf(0) }
         val prefs = Preferences.userRoot().node("timbrix_window")
 
         val savedWidth = prefs.getFloat("width", DEFAULT_WINDOW_WIDTH)
@@ -234,8 +234,6 @@ fun main() =
                 position = initialPosition,
             )
 
-        val platformModule = createPlatformModule(driver, database)
-
         Window(
             onCloseRequest = {
                 saveWindowState(prefs, windowState)
@@ -244,64 +242,92 @@ fun main() =
             state = windowState,
             title = "Timbrix Collectibles",
         ) {
-            val scope = rememberCoroutineScope()
-            var importedCount by remember { mutableStateOf<Int?>(null) }
-            var backupPath by remember { mutableStateOf<String?>(null) }
             var restoreComplete by remember { mutableStateOf(false) }
-            var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
             var databaseSwitched by remember { mutableStateOf<String?>(null) }
 
-            App(
-                platformModule = platformModule,
-                onImportRequested = {
-                    handleImport(driver, database, scope) { total ->
-                        importedCount = total
-                    }
-                },
-                onBackupRequested = {
-                    backupPath = handleBackup(appSettingsPrefs)
-                },
-                onRestoreRequested = {
-                    if (handleRestore(appSettingsPrefs)) {
-                        restoreComplete = true
-                    }
-                },
-                onSwitchDatabaseRequested = {
-                    showSwitchDatabaseDialog = true
-                },
-                onSelectDirectory = { current, onSelected ->
-                    handleDirectorySelection(current, onSelected)
-                },
-            )
+            androidx.compose.runtime.key(databaseRestartTrigger) {
+                val (driver, database) = remember(databaseRestartTrigger) { initDatabase(appSettingsPrefs) }
+                val platformModule = remember(databaseRestartTrigger) { createPlatformModule(driver, database) }
+                val scope = rememberCoroutineScope()
+                var importedCount by remember { mutableStateOf<Int?>(null) }
+                var backupPath by remember { mutableStateOf<String?>(null) }
+                var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
 
-            // Show a popup when import finishes
-            val count = importedCount
-            if (count != null) {
-                AlertDialog(
-                    onDismissRequest = { importedCount = null },
-                    title = { Text("Import Complete") },
-                    text = { Text("Successfully imported $count items into your collection.") },
-                    confirmButton = {
-                        TextButton(onClick = { importedCount = null }) {
-                            Text("OK")
+                App(
+                    platformModule = platformModule,
+                    onImportRequested = {
+                        handleImport(driver, database, scope) { total ->
+                            importedCount = total
                         }
                     },
-                )
-            }
-
-            // Show a popup when backup finishes
-            val path = backupPath
-            if (path != null) {
-                AlertDialog(
-                    onDismissRequest = { backupPath = null },
-                    title = { Text("Backup Complete") },
-                    text = { Text("Database has been successfully backed up to:\n\n$path") },
-                    confirmButton = {
-                        TextButton(onClick = { backupPath = null }) {
-                            Text("OK")
+                    onBackupRequested = {
+                        backupPath = handleBackup(appSettingsPrefs)
+                    },
+                    onRestoreRequested = {
+                        if (handleRestore(appSettingsPrefs)) {
+                            driver.close()
+                            org.koin.core.context.stopKoin()
+                            databaseRestartTrigger++
+                            restoreComplete = true
                         }
                     },
+                    onSwitchDatabaseRequested = {
+                        showSwitchDatabaseDialog = true
+                    },
+                    onSelectDirectory = { current, onSelected ->
+                        handleDirectorySelection(current, onSelected)
+                    },
                 )
+
+                // Show a popup when import finishes
+                val count = importedCount
+                if (count != null) {
+                    AlertDialog(
+                        onDismissRequest = { importedCount = null },
+                        title = { Text("Import Complete") },
+                        text = { Text("Successfully imported $count items into your collection.") },
+                        confirmButton = {
+                            TextButton(onClick = { importedCount = null }) {
+                                Text("OK")
+                            }
+                        },
+                    )
+                }
+
+                // Show a popup when backup finishes
+                val path = backupPath
+                if (path != null) {
+                    AlertDialog(
+                        onDismissRequest = { backupPath = null },
+                        title = { Text("Backup Complete") },
+                        text = { Text("Database has been successfully backed up to:\n\n$path") },
+                        confirmButton = {
+                            TextButton(onClick = { backupPath = null }) {
+                                Text("OK")
+                            }
+                        },
+                    )
+                }
+
+                if (showSwitchDatabaseDialog) {
+                    val dbDir = getDatabaseWorkspaceDir(appSettingsPrefs)
+                    val currentDb = appSettingsPrefs.get("active_database_name", "timbrix.db")
+                    val files = File(dbDir).listFiles { f -> f.extension == "db" }?.map { it.name } ?: emptyList()
+
+                    SwitchDatabaseDialog(
+                        availableDatabases = files,
+                        currentDatabase = currentDb,
+                        onDismiss = { showSwitchDatabaseDialog = false },
+                        onDatabaseSelected = { selectedDb ->
+                            appSettingsPrefs.put("active_database_name", selectedDb)
+                            showSwitchDatabaseDialog = false
+                            driver.close()
+                            org.koin.core.context.stopKoin()
+                            databaseRestartTrigger++
+                            databaseSwitched = selectedDb
+                        },
+                    )
+                }
             }
 
             // Show a popup when restore finishes
@@ -311,7 +337,7 @@ fun main() =
                     title = { Text("Restore Complete") },
                     text = {
                         Text(
-                            "Database has been restored successfully.\n\nPlease restart the application to load the restored data.",
+                            "Database has been restored successfully.",
                         )
                     },
                     confirmButton = {
@@ -322,34 +348,18 @@ fun main() =
                 )
             }
 
-            if (databaseSwitched != null) {
+            val switched = databaseSwitched
+            if (switched != null) {
                 AlertDialog(
-                    onDismissRequest = {},
+                    onDismissRequest = { databaseSwitched = null },
                     title = { Text("Database Switched") },
                     text = {
-                        Text("Active database is now $databaseSwitched.\n\nPlease restart the application to load the new database.")
+                        Text("Active database is now $switched.")
                     },
                     confirmButton = {
-                        TextButton(onClick = { exitApplication() }) {
-                            Text("Quit Now")
+                        TextButton(onClick = { databaseSwitched = null }) {
+                            Text("OK")
                         }
-                    },
-                )
-            }
-
-            if (showSwitchDatabaseDialog) {
-                val dbDir = getDatabaseWorkspaceDir(appSettingsPrefs)
-                val currentDb = appSettingsPrefs.get("active_database_name", "timbrix.db")
-                val files = File(dbDir).listFiles { f -> f.extension == "db" }?.map { it.name } ?: emptyList()
-
-                SwitchDatabaseDialog(
-                    availableDatabases = files,
-                    currentDatabase = currentDb,
-                    onDismiss = { showSwitchDatabaseDialog = false },
-                    onDatabaseSelected = { selectedDb ->
-                        appSettingsPrefs.put("active_database_name", selectedDb)
-                        showSwitchDatabaseDialog = false
-                        databaseSwitched = selectedDb
                     },
                 )
             }
