@@ -214,22 +214,24 @@ fun ReferenceItemCard(
                                     }
                                 }
                                 is CatalogColumn.CatalogCode -> {
-                                    item.catalogCode?.let { catalogCode ->
-                                        val publisherInfo = item.defaultCatalogName?.let { " ($it)" } ?: ""
-                                        val tooltipInfo =
-                                            if (item.allCatalogs.isNotEmpty()) {
-                                                item.allCatalogs.joinToString("\n") { "${it.name} (${it.code}): ${it.value}" }
-                                            } else {
-                                                item.defaultCatalogFullName
-                                            }
+                                    val displayCat = item.catalogCode?.let {
+                                        val publisherInfo = item.defaultCatalogName?.let { name -> " ($name)" } ?: ""
+                                        "$it$publisherInfo"
+                                    } ?: "-"
+                                    
+                                    val tooltipInfo =
+                                        if (item.allCatalogs.isNotEmpty()) {
+                                            item.allCatalogs.joinToString("\n") { "${it.name} (${it.code}): ${it.value}" }
+                                        } else {
+                                            item.defaultCatalogFullName
+                                        }
 
-                                        CardField(
-                                            label = prefix,
-                                            value = "$catalogCode$publisherInfo",
-                                            infoText = tooltipInfo,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
+                                    CardField(
+                                        label = prefix,
+                                        value = displayCat,
+                                        infoText = tooltipInfo,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
                                 }
                                 is CatalogColumn.Issued -> {
                                     CardField(label = prefix, value = item.issueDate ?: "Unknown")
