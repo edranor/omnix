@@ -262,7 +262,8 @@ fun main() =
             )
 
             // Show a popup when import finishes
-            importedCount?.let { count ->
+            val count = importedCount
+            if (count != null) {
                 AlertDialog(
                     onDismissRequest = { importedCount = null },
                     title = { Text("Import Complete") },
@@ -276,7 +277,8 @@ fun main() =
             }
 
             // Show a popup when backup finishes
-            backupPath?.let { path ->
+            val path = backupPath
+            if (path != null) {
                 AlertDialog(
                     onDismissRequest = { backupPath = null },
                     title = { Text("Backup Complete") },
