@@ -283,26 +283,35 @@ fun main() =
                     App(
                         platformModule = platformModule,
                         onImportRequested = {
-                            handleImport(driver, database, scope) { total ->
-                                importedCount = total
+                            javax.swing.SwingUtilities.invokeLater {
+                                handleImport(driver, database, scope) { total ->
+                                    importedCount = total
+                                }
                             }
+                            true
                         },
                         onBackupRequested = {
-                            backupPath = handleBackup(appSettingsPrefs)
+                            javax.swing.SwingUtilities.invokeLater {
+                                backupPath = handleBackup(appSettingsPrefs)
+                            }
                         },
                         onRestoreRequested = {
-                            if (handleRestore(appSettingsPrefs)) {
-                                driver.close()
-                                org.koin.core.context.stopKoin()
-                                databaseRestartTrigger++
-                                restoreComplete = true
+                            javax.swing.SwingUtilities.invokeLater {
+                                if (handleRestore(appSettingsPrefs)) {
+                                    driver.close()
+                                    org.koin.core.context.stopKoin()
+                                    databaseRestartTrigger++
+                                    restoreComplete = true
+                                }
                             }
                         },
                         onSwitchDatabaseRequested = {
                             showSwitchDatabaseDialog = true
                         },
                         onSelectDirectory = { current, onSelected ->
-                            handleDirectorySelection(current, onSelected)
+                            javax.swing.SwingUtilities.invokeLater {
+                                handleDirectorySelection(current, onSelected)
+                            }
                         },
                     )
                 }
