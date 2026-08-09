@@ -309,7 +309,7 @@ private fun CardField(
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.Top,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.width(230.dp)
     ) {
         Text(
             text = "$label:",
