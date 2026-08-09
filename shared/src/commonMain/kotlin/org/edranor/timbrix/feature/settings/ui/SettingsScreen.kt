@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import org.edranor.timbrix.feature.settings.presentation.SettingsViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,7 +138,7 @@ fun SettingsScreen(
                         Text("A", style = MaterialTheme.typography.titleLarge)
                     }
                     Text(
-                        text = "Current Scale: ${((fontScale * 10).kotlin.math.roundToInt()) / 10f}x", 
+                        text = "Current Scale: ${((fontScale * 10).roundToInt()) / 10f}x", 
                         style = MaterialTheme.typography.bodySmall, 
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
