@@ -44,7 +44,7 @@ private fun handleImport(
     database: TimbrixDatabase,
     scope: kotlinx.coroutines.CoroutineScope,
     onImportComplete: (Int) -> Unit,
-) {
+): Boolean {
     val dialog = FileDialog(null as Frame?, "Select Colnect CSV Files", FileDialog.LOAD)
     dialog.isMultipleMode = true
     dialog.file = "*.csv"
@@ -74,7 +74,9 @@ private fun handleImport(
             println("UI Import Complete! Total: $total")
             onImportComplete(total)
         }
+        return true
     }
+    return false
 }
 
 private fun createPlatformModule(

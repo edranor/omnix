@@ -61,7 +61,7 @@ sealed class AppDestination {
 @Composable
 fun App(
     platformModule: org.koin.core.module.Module = module { },
-    onImportRequested: () -> Unit = {},
+    onImportRequested: () -> Boolean = { false },
     /**
      * Pre-built Koin instance to use instead of starting a new one inside the composable.
      * Required on iOS to prevent Koin initialization exceptions from crossing the
@@ -124,8 +124,12 @@ fun App(
                             label = { Text("Import Data...") },
                             selected = false,
                             onClick = {
-                                scope.launch { drawerState.close() }
-                                onImportRequested()
+                                scope.launch {
+                                    drawerState.close()
+                                    if (!onImportRequested()) {
+                                        drawerState.open()
+                                    }
+                                }
                             },
                             modifier = Modifier.padding(Dimens.paddingSmall),
                         )
@@ -148,9 +152,17 @@ fun App(
                             onOpenDrawer = { scope.launch { drawerState.open() } },
                             onViewItem = { itemId -> currentDestination = AppDestination.ItemDetails(itemId) },
                         )
-                    is AppDestination.ReferenceData -> ReferenceDataScreen(onBack = { currentDestination = AppDestination.Catalog })
+                    is AppDestination.ReferenceData -> ReferenceDataScreen(
+                        onBack = {
+                            currentDestination = AppDestination.Catalog
+                            scope.launch { drawerState.open() }
+                        }
+                    )
                     is AppDestination.Settings -> SettingsScreen(
-                        onBack = { currentDestination = AppDestination.Catalog },
+                        onBack = {
+                            currentDestination = AppDestination.Catalog
+                            scope.launch { drawerState.open() }
+                        },
                         onManageRules = { currentDestination = AppDestination.TransformationRules }
                     )
                     is AppDestination.TransformationRules -> org.edranor.timbrix.feature.catalog.ui.TransformationRulesScreen(onBack = { currentDestination = AppDestination.Settings })
