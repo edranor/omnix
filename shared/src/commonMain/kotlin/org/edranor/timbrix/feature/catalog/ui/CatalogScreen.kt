@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.ViewList
@@ -85,6 +86,7 @@ fun CatalogScreen(
     onOpenDrawer: () -> Unit,
     onViewItem: (String) -> Unit,
     onImportRequested: () -> Unit,
+    onExportCsvRequested: (String, String) -> Unit,
     viewModel: CatalogViewModel = koinViewModel(),
     layoutViewModel: CatalogLayoutViewModel = koinViewModel(),
 ) {
@@ -323,6 +325,36 @@ fun CatalogScreen(
                             androidx.compose.material3.Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = "Toggle Search Bar",
+                            )
+                        }
+                    }
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text("Export to CSV") } },
+                        state = rememberTooltipState(),
+                    ) {
+                        val scope = rememberCoroutineScope()
+                        IconButton(
+                            onClick = {
+                                scope.launch {
+                                    val csvContent = viewModel.exportCsv()
+                                    if (csvContent != null) {
+                                        val catName = viewModel.categories.value.find { it.id == activeCategoryId }?.name ?: "export"
+                                        onExportCsvRequested(csvContent, "timbrix_${catName.lowercase()}.csv")
+                                    }
+                                }
+                            },
+                            enabled = activeCategoryId != null,
+                        ) {
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Export to CSV",
+                                tint =
+                                    if (activeCategoryId != null) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    },
                             )
                         }
                     }

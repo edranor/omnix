@@ -154,6 +154,24 @@ private fun getBackupLocation(prefs: Preferences): String {
     return location
 }
 
+private fun handleExport(
+    content: String,
+    defaultName: String,
+) {
+    val dialog = FileDialog(null as Frame?, "Export CSV", FileDialog.SAVE)
+    dialog.file = defaultName
+    dialog.isVisible = true
+
+    val selectedDir = dialog.directory
+    val selectedFile = dialog.file
+
+    if (selectedDir != null && selectedFile != null) {
+        val destFile = File(selectedDir, selectedFile)
+        destFile.writeText(content)
+        println("Exported CSV to ${destFile.absolutePath}")
+    }
+}
+
 private fun handleBackup(prefs: Preferences): String? {
     val backupDir = getBackupLocation(prefs)
     val formatter = DateTimeFormatter.ofPattern("yyyyMMdd.HHmmssSSS")
@@ -321,6 +339,11 @@ fun main() =
                                     databaseRestartTrigger++
                                     restoreComplete = true
                                 }
+                            }
+                        },
+                        onExportCsvRequested = { content, defaultName ->
+                            javax.swing.SwingUtilities.invokeLater {
+                                handleExport(content, defaultName)
                             }
                         },
                         onSwitchDatabaseRequested = {

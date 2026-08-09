@@ -66,6 +66,7 @@ fun App(
     onImportRequested: () -> Boolean = { false },
     onBackupRequested: () -> Unit = {},
     onRestoreRequested: () -> Unit = {},
+    onExportCsvRequested: (String, String) -> Unit = { _, _ -> },
     onSwitchDatabaseRequested: (() -> Unit)? = null,
     onSelectDirectory: ((current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     /**
@@ -194,6 +195,7 @@ fun App(
                             onImportRequested = {
                                 scope.launch { onImportRequested() }
                             },
+                            onExportCsvRequested = onExportCsvRequested,
                         )
                     is AppDestination.ReferenceData ->
                         ReferenceDataScreen(
