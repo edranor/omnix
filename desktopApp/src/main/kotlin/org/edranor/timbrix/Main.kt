@@ -333,6 +333,7 @@ fun main() =
                 var backupPath by remember { mutableStateOf<String?>(null) }
                 var exportedPath by remember { mutableStateOf<String?>(null) }
                 var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
+                var dbFilesRefreshTrigger by remember { mutableStateOf(0) }
                 var showImportDialog by remember { mutableStateOf(false) }
 
                 val viewModelStore = remember(databaseRestartTrigger) { ViewModelStore() }
@@ -419,7 +420,10 @@ fun main() =
                 if (showSwitchDatabaseDialog) {
                     val dbDir = getDatabaseWorkspaceDir(appSettingsPrefs)
                     val currentDb = appSettingsPrefs.get("active_database_name", "timbrix.db")
-                    val files = File(dbDir).listFiles { f -> f.extension == "db" }?.map { it.name } ?: emptyList()
+                    val files =
+                        remember(dbFilesRefreshTrigger) {
+                            File(dbDir).listFiles { f -> f.extension == "db" }?.map { it.name } ?: emptyList()
+                        }
 
                     SwitchDatabaseDialog(
                         availableDatabases = files,
@@ -437,9 +441,7 @@ fun main() =
                             val file = File(dbDir, dbToDelete)
                             if (file.exists()) {
                                 file.delete()
-                                // Note: we rely on recomposition or closing the dialog to refresh.
-                                // Actually we can just close the dialog and reopen or just close it.
-                                showSwitchDatabaseDialog = false
+                                dbFilesRefreshTrigger++
                             }
                         },
                     )
