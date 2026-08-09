@@ -16,12 +16,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.launch
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 
 @OptIn(ExperimentalUuidApi::class)
 class TransformationRulesViewModel(
     private val rulesManager: TransformationRulesManager,
     dataSourcesRepository: DataSourcesRepository,
-    categoriesRepository: CategoriesRepository
+    categoriesRepository: CategoriesRepository,
+    private val referenceItemsRepository: ReferenceItemsRepository
 ) : ViewModel() {
 
     private val _rules = MutableStateFlow<List<TransformationRule>>(emptyList())
@@ -32,6 +35,9 @@ class TransformationRulesViewModel(
 
     val categories: StateFlow<List<CategoryModel>> = categoriesRepository.getAllCategories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _isApplying = MutableStateFlow(false)
+    val isApplying: StateFlow<Boolean> = _isApplying.asStateFlow()
 
     init {
         loadRules()
@@ -64,6 +70,7 @@ class TransformationRulesViewModel(
         val updated = _rules.value + newRule
         _rules.value = updated
         rulesManager.saveRules(updated)
+        reapplyRules(updated)
     }
 
     fun updateRule(
@@ -91,11 +98,21 @@ class TransformationRulesViewModel(
         }
         _rules.value = updated
         rulesManager.saveRules(updated)
+        reapplyRules(updated)
     }
 
     fun deleteRule(id: String) {
         val updated = _rules.value.filter { it.id != id }
         _rules.value = updated
         rulesManager.saveRules(updated)
+        reapplyRules(updated)
+    }
+
+    private fun reapplyRules(rules: List<TransformationRule>) {
+        viewModelScope.launch {
+            _isApplying.value = true
+            referenceItemsRepository.reapplyFormattingRules(rules)
+            _isApplying.value = false
+        }
     }
 }

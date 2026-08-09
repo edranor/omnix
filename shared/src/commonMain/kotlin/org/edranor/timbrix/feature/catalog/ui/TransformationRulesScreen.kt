@@ -94,24 +94,30 @@ fun TransformationRulesScreen(
             )
         }
     ) { paddingValues ->
-        if (rules.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(paddingValues),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text("No dynamic rules configured.", style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
-                Button(onClick = { 
-                    editingRule = null
-                    showEditDialog = true
-                }) {
-                    Text("Add Rule")
-                }
+        val isApplying by viewModel.isApplying.collectAsState()
+        
+        Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            if (isApplying) {
+                androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(paddingValues),
+            if (rules.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text("No dynamic rules configured.", style = MaterialTheme.typography.bodyLarge)
+                    Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
+                    Button(onClick = { 
+                        editingRule = null
+                        showEditDialog = true
+                    }) {
+                        Text("Add Rule")
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.paddingMedium),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)
             ) {
@@ -124,6 +130,7 @@ fun TransformationRulesScreen(
                         },
                         onDelete = { viewModel.deleteRule(rule.id) }
                     )
+                }
                 }
             }
         }
