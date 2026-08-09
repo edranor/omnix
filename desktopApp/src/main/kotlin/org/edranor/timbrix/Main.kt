@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
@@ -432,6 +433,15 @@ fun main() =
                             databaseRestartTrigger++
                             databaseSwitched = selectedDb
                         },
+                        onDatabaseDeleted = { dbToDelete ->
+                            val file = File(dbDir, dbToDelete)
+                            if (file.exists()) {
+                                file.delete()
+                                // Note: we rely on recomposition or closing the dialog to refresh.
+                                // Actually we can just close the dialog and reopen or just close it.
+                                showSwitchDatabaseDialog = false
+                            }
+                        },
                     )
                 }
 
@@ -507,9 +517,11 @@ private fun SwitchDatabaseDialog(
     currentDatabase: String,
     onDismiss: () -> Unit,
     onDatabaseSelected: (String) -> Unit,
+    onDatabaseDeleted: (String) -> Unit,
 ) {
     var isCreatingNew by remember { mutableStateOf(false) }
     var newDbName by remember { mutableStateOf("") }
+    var dbToDelete by remember { mutableStateOf<String?>(null) }
 
     Dialog(onCloseRequest = onDismiss, title = "Switch Database") {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -527,13 +539,52 @@ private fun SwitchDatabaseDialog(
                                     .clickable { onDatabaseSelected(db) },
                             elevation = 2.dp,
                         ) {
-                            Text(
-                                text = db + if (db == currentDatabase) " (Current)" else "",
-                                modifier = Modifier.padding(16.dp),
-                                fontWeight = if (db == currentDatabase) FontWeight.Bold else null,
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = db + if (db == currentDatabase) " (Current)" else "",
+                                    fontWeight = if (db == currentDatabase) FontWeight.Bold else null,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (db != currentDatabase) {
+                                    androidx.compose.material.TextButton(onClick = { dbToDelete = db }) {
+                                        androidx.compose.material.Text(
+                                            "Delete",
+                                            color = androidx.compose.ui.graphics.Color.Red,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
+                }
+
+                if (dbToDelete != null) {
+                    AlertDialog(
+                        onDismissRequest = { dbToDelete = null },
+                        title = { Text("Delete Database") },
+                        text = { Text("Are you sure you want to delete '$dbToDelete'? This cannot be undone.") },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    dbToDelete?.let { onDatabaseDeleted(it) }
+                                    dbToDelete = null
+                                },
+                                colors =
+                                    androidx.compose.material.ButtonDefaults.buttonColors(
+                                        backgroundColor = androidx.compose.ui.graphics.Color.Red,
+                                    ),
+                            ) {
+                                Text("Delete", color = androidx.compose.ui.graphics.Color.White)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { dbToDelete = null }) { Text("Cancel") }
+                        },
+                    )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
