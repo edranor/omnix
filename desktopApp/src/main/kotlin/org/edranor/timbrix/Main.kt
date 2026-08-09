@@ -738,6 +738,10 @@ private fun DeleteDatabaseDialog(
             }
 
             if (dbToDelete != null) {
+                val focusRequester = remember { FocusRequester() }
+                LaunchedEffect(dbToDelete) {
+                    focusRequester.requestFocus()
+                }
                 AlertDialog(
                     onDismissRequest = { dbToDelete = null },
                     title = { Text("Delete Database") },
@@ -751,7 +755,20 @@ private fun DeleteDatabaseDialog(
                                 value = confirmDbName,
                                 onValueChange = { confirmDbName = it },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(focusRequester)
+                                    .onKeyEvent {
+                                        if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
+                                            if (confirmDbName == dbToDelete) {
+                                                dbToDelete?.let { db -> onDatabaseDeleted(db) }
+                                                dbToDelete = null
+                                            }
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
                             )
                         }
                     },
