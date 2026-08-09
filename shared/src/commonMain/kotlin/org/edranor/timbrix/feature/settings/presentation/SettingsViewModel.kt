@@ -37,6 +37,12 @@ class SettingsViewModel(
     private val _showMigrationCompleteDialog = MutableStateFlow(false)
     val showMigrationCompleteDialog: StateFlow<Boolean> = _showMigrationCompleteDialog.asStateFlow()
 
+    val fontScaleMultiplier: StateFlow<Float> = settingsRepository.fontScaleMultiplier
+
+    fun updateFontScaleMultiplier(scale: Float) {
+        settingsRepository.updateFontScaleMultiplier(scale)
+    }
+
     /**
      * Dismisses the migration complete dialog.
      */

@@ -25,9 +25,11 @@ import org.edranor.timbrix.di.repositoryModule
 import org.edranor.timbrix.feature.catalog.ui.CatalogScreen
 import org.edranor.timbrix.feature.referencedata.ui.ReferenceDataScreen
 import org.edranor.timbrix.feature.settings.ui.SettingsScreen
+import androidx.compose.runtime.collectAsState
 import org.edranor.timbrix.theme.DarkColors
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.theme.LightColors
+import org.edranor.timbrix.theme.scaled
 import org.koin.compose.KoinApplication
 import org.koin.compose.KoinContext
 import org.koin.core.Koin
@@ -80,11 +82,15 @@ fun App(
             )
         }
 
-    MaterialTheme(colorScheme = colors) {
-        // iOS passes a pre-built Koin instance (koin != null) so initialization
-        // happens outside the composable, safely away from the ObjC boundary.
-        // Android/Desktop start Koin here via KoinApplication as normal.
-        val koinContent: @Composable () -> Unit = {
+    val koinContent: @Composable () -> Unit = {
+        val settingsRepository = org.koin.compose.koinInject<org.edranor.timbrix.data.repository.SettingsRepository>()
+        val fontScale by settingsRepository.fontScaleMultiplier.collectAsState()
+        
+        val scaledTypography = remember(fontScale) {
+            androidx.compose.material3.Typography().scaled(fontScale)
+        }
+
+        MaterialTheme(colorScheme = colors, typography = scaledTypography) {
             val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
             val scope = rememberCoroutineScope()
             var currentDestination by remember { mutableStateOf<AppDestination>(AppDestination.Catalog) }
@@ -151,16 +157,16 @@ fun App(
                 }
             }
         }
+    }
 
-        if (koin != null) {
-            KoinContext(koin, content = koinContent)
-        } else {
-            KoinApplication(
-                application = {
-                    modules(appModule, repositoryModule, platformModule)
-                },
-                content = koinContent,
-            )
-        }
+    if (koin != null) {
+        KoinContext(koin, content = koinContent)
+    } else {
+        KoinApplication(
+            application = {
+                modules(appModule, repositoryModule, platformModule)
+            },
+            content = koinContent,
+        )
     }
 }

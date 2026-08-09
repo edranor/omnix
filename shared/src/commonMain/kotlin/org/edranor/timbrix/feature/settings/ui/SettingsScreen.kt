@@ -118,6 +118,32 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
 
+                    Text(
+                        text = "Font Scale",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = Dimens.paddingSmall)
+                    )
+                    
+                    val fontScale by viewModel.fontScaleMultiplier.collectAsState()
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("A", style = MaterialTheme.typography.bodySmall)
+                        androidx.compose.material3.Slider(
+                            value = fontScale,
+                            onValueChange = { viewModel.updateFontScaleMultiplier(it) },
+                            valueRange = 0.8f..1.5f,
+                            steps = 6,
+                            modifier = Modifier.weight(1f).padding(horizontal = Dimens.paddingMedium)
+                        )
+                        Text("A", style = MaterialTheme.typography.titleLarge)
+                    }
+                    Text(
+                        text = "Current Scale: ${((fontScale * 10).toInt()) / 10f}x", 
+                        style = MaterialTheme.typography.bodySmall, 
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
+
                     Button(
                         onClick = { viewModel.migrateImages(storageType) },
                         enabled = !isMigrating,

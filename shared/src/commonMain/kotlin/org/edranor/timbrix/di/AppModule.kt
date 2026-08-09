@@ -57,6 +57,6 @@ val repositoryModule =
         factory { PublishersRepository(get()) }
         factory { CountriesRepository(get()) }
         factory { DataSourcesRepository(get()) }
-        factory { SettingsRepository(get()) }
+        single { SettingsRepository(get()) }
         factory { ConditionsRepository(get()) }
     }
