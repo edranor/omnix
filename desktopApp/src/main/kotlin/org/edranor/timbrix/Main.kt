@@ -150,6 +150,7 @@ private fun handleImport(
                         org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
                         org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
                         org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                        org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository(database),
                     )
                 val result = importer.importCsv(content)
                 total = result.importedCount
