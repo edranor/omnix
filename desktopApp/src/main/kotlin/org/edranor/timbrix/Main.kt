@@ -70,11 +70,29 @@ private fun initDatabase(prefs: Preferences): Pair<app.cash.sqldelight.db.SqlDri
         legacyFile.copyTo(dbFile)
     }
 
-    val isNewDb = !dbFile.exists() || dbFile.length() == 0L
     val driver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
 
-    if (isNewDb) {
+    val currentVer =
+        driver.executeQuery(
+            identifier = null,
+            sql = "PRAGMA user_version;",
+            mapper = { cursor ->
+                app.cash.sqldelight.db.QueryResult.Value(
+                    if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L,
+                )
+            },
+            parameters = 0,
+            binders = null,
+        ).value
+
+    val schemaVer = TimbrixDatabase.Schema.version
+
+    if (currentVer == 0L) {
         TimbrixDatabase.Schema.create(driver)
+        driver.execute(null, "PRAGMA user_version = $schemaVer", 0)
+    } else if (currentVer < schemaVer) {
+        TimbrixDatabase.Schema.migrate(driver, currentVer, schemaVer)
+        driver.execute(null, "PRAGMA user_version = $schemaVer", 0)
     }
 
     return Pair(driver, TimbrixDatabase(driver))
