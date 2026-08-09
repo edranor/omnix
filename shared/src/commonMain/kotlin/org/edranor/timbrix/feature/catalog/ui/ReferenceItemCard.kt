@@ -309,6 +309,7 @@ private fun CardField(
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.Top,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Text(
             text = "$label:",
@@ -325,7 +326,7 @@ private fun CardField(
                 infoText = infoText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = color,
-                modifier = Modifier.widthIn(max = 140.dp),
+                modifier = Modifier.weight(1f),
                 showIcon = false,
             )
         } else {
@@ -333,7 +334,7 @@ private fun CardField(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium,
                 color = color,
-                modifier = Modifier.widthIn(max = 140.dp),
+                modifier = Modifier.weight(1f),
             )
         }
     }

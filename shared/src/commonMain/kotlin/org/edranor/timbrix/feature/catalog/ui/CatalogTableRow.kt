@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -162,6 +163,7 @@ fun CatalogTableRow(
                             infoText = tooltipText,
                             style = textStyle,
                             color = color,
+                            modifier = Modifier.minimumInteractiveComponentSize(),
                         )
                     } else {
                         Text(headerText, style = textStyle, color = color, maxLines = 1)
@@ -204,6 +206,7 @@ fun CatalogTableRow(
                                     style = textStyle,
                                     color = color,
                                     showIcon = false,
+                                    modifier = Modifier.minimumInteractiveComponentSize(),
                                 )
                             } else {
                                 Text(displayCat, style = textStyle, color = color, maxLines = 1)
@@ -246,6 +249,7 @@ fun CatalogTableRow(
                                     style = textStyle,
                                     color = color,
                                     showIcon = false,
+                                    modifier = Modifier.minimumInteractiveComponentSize(),
                                 )
                             } else {
                                 Text(sourceDisplay, style = textStyle, color = color, maxLines = 1)
@@ -258,6 +262,7 @@ fun CatalogTableRow(
                                 onLoadMajorVariants = onLoadMajorVariants,
                                 onLoadMinorVariants = onLoadMinorVariants,
                                 onLoadOverprintVariants = onLoadOverprintVariants,
+                                modifier = Modifier.minimumInteractiveComponentSize(),
                             )
                         }
                         is CatalogColumn.DynamicDetail -> {
