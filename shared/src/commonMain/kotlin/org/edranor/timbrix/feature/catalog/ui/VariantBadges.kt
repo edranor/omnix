@@ -124,10 +124,15 @@ private fun VariantBadgeWithTooltip(
                 positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
             ),
         tooltip = {
-            PlainTooltip(
-                modifier = Modifier.offset(y = Dimens.tooltipOffset)
+            androidx.compose.material3.Surface(
+                modifier = Modifier.offset(y = Dimens.tooltipOffset),
+                shape = RoundedCornerShape(Dimens.paddingExtraSmall),
+                color = MaterialTheme.colorScheme.inverseSurface,
+                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                shadowElevation = Dimens.cardElevation
             ) {
-                if (variants == null) {
+                Box(modifier = Modifier.padding(Dimens.paddingSmall)) {
+                    if (variants == null) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -160,9 +165,11 @@ private fun VariantBadgeWithTooltip(
                             Text(
                                 text = listOf("-", refCode, variant.title, "($details)").filter { it.isNotBlank() }.joinToString(" "),
                                 style = MaterialTheme.typography.bodySmall,
+                                softWrap = false
                             )
                         }
                     }
+                }
                 }
             }
         },
