@@ -621,10 +621,11 @@ fun CatalogScreen(
                             androidx.compose.material3.Button(
                                 onClick = onImportRequested,
                                 modifier = Modifier.padding(bottom = 16.dp),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                    horizontal = 24.dp,
-                                    vertical = 12.dp
-                                )
+                                contentPadding =
+                                    androidx.compose.foundation.layout.PaddingValues(
+                                        horizontal = 24.dp,
+                                        vertical = 12.dp,
+                                    ),
                             ) {
                                 Text("Import your first Colnect CSV", style = MaterialTheme.typography.titleMedium)
                             }

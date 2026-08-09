@@ -3,9 +3,11 @@ package org.edranor.timbrix.di
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.feature.catalog.data.PublishersRepository
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.timbrix.feature.catalog.domain.TransformationRulesManager
 import org.edranor.timbrix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.timbrix.feature.catalog.presentation.PublishersViewModel
+import org.edranor.timbrix.feature.catalog.presentation.TransformationRulesViewModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.ConditionsRepository
 import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
@@ -16,8 +18,6 @@ import org.edranor.timbrix.feature.referencedata.presentation.CountriesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.DenominationsViewModel
 import org.edranor.timbrix.feature.settings.presentation.SettingsViewModel
-import org.edranor.timbrix.feature.catalog.presentation.TransformationRulesViewModel
-import org.edranor.timbrix.feature.catalog.domain.TransformationRulesManager
 import org.koin.dsl.module
 
 /**

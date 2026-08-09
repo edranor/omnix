@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -36,24 +36,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import org.edranor.timbrix.feature.catalog.domain.TransformationRule
 import org.edranor.timbrix.feature.catalog.presentation.TransformationRulesViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransformationRulesScreen(
     onBack: () -> Unit,
-    viewModel: TransformationRulesViewModel = koinViewModel()
+    viewModel: TransformationRulesViewModel = koinViewModel(),
 ) {
     val rules by viewModel.rules.collectAsState()
-    
+
     var showEditDialog by remember { mutableStateOf(false) }
     var editingRule by remember { mutableStateOf<TransformationRule?>(null) }
-    
+
     val dataSources by viewModel.dataSources.collectAsState()
     val categories by viewModel.categories.collectAsState()
 
@@ -70,7 +69,7 @@ fun TransformationRulesScreen(
                     viewModel.updateRule(editingRule!!.id, target, expr, req, src, cat)
                 }
                 showEditDialog = false
-            }
+            },
         )
     }
 
@@ -84,18 +83,18 @@ fun TransformationRulesScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { 
+                    IconButton(onClick = {
                         editingRule = null
                         showEditDialog = true
                     }) {
                         Icon(imageVector = Icons.Default.Add, contentDescription = "Add Rule")
                     }
-                }
+                },
             )
-        }
+        },
     ) { paddingValues ->
         val isApplying by viewModel.isApplying.collectAsState()
-        
+
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             if (isApplying) {
                 androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -104,11 +103,11 @@ fun TransformationRulesScreen(
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     Text("No dynamic rules configured.", style = MaterialTheme.typography.bodyLarge)
                     Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
-                    Button(onClick = { 
+                    Button(onClick = {
                         editingRule = null
                         showEditDialog = true
                     }) {
@@ -118,19 +117,19 @@ fun TransformationRulesScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)
-            ) {
-                items(rules) { rule ->
-                    RuleCard(
-                        rule = rule,
-                        onEdit = { 
-                            editingRule = rule
-                            showEditDialog = true
-                        },
-                        onDelete = { viewModel.deleteRule(rule.id) }
-                    )
-                }
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.paddingMedium),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    items(rules) { rule ->
+                        RuleCard(
+                            rule = rule,
+                            onEdit = {
+                                editingRule = rule
+                                showEditDialog = true
+                            },
+                            onDelete = { viewModel.deleteRule(rule.id) },
+                        )
+                    }
                 }
             }
         }
@@ -141,17 +140,17 @@ fun TransformationRulesScreen(
 private fun RuleCard(
     rule: TransformationRule,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(Dimens.cardElevation)
+        elevation = CardDefaults.cardElevation(Dimens.cardElevation),
     ) {
         Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(rule.targetField, style = MaterialTheme.typography.titleMedium)
                 Row {
@@ -168,10 +167,11 @@ private fun RuleCard(
                 Text("Requires: ${rule.requiredFields.joinToString()}", style = MaterialTheme.typography.bodySmall)
             }
             if (!rule.sourceId.isNullOrBlank() || !rule.categoryName.isNullOrBlank()) {
-                val conditions = listOfNotNull(
-                    rule.sourceId?.let { "Source=$it" },
-                    rule.categoryName?.let { "Category=$it" }
-                ).joinToString(" AND ")
+                val conditions =
+                    listOfNotNull(
+                        rule.sourceId?.let { "Source=$it" },
+                        rule.categoryName?.let { "Category=$it" },
+                    ).joinToString(" AND ")
                 Text("Applies to: $conditions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
             }
         }
@@ -185,7 +185,7 @@ private fun RuleEditorDialog(
     dataSources: List<org.edranor.timbrix.feature.referencedata.domain.DataSourceModel>,
     categories: List<org.edranor.timbrix.feature.referencedata.domain.CategoryModel>,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String?, String?) -> Unit
+    onSave: (String, String, String, String?, String?) -> Unit,
 ) {
     var targetField by remember { mutableStateOf(rule?.targetField ?: "") }
     var expression by remember { mutableStateOf(rule?.expression ?: "") }
@@ -206,13 +206,13 @@ private fun RuleEditorDialog(
                     onValueChange = { targetField = it },
                     label = { Text("Target Field (e.g. Size)") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
 
                 // Source Dropdown
                 androidx.compose.material3.ExposedDropdownMenuBox(
                     expanded = sourceExpanded,
-                    onExpandedChange = { sourceExpanded = it }
+                    onExpandedChange = { sourceExpanded = it },
                 ) {
                     OutlinedTextField(
                         value = dataSources.find { it.id == sourceId }?.name ?: sourceId,
@@ -221,29 +221,35 @@ private fun RuleEditorDialog(
                         label = { Text("Source ID (Optional)") },
                         trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = sourceExpanded) },
                         colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
                     )
                     ExposedDropdownMenu(
                         expanded = sourceExpanded,
-                        onDismissRequest = { sourceExpanded = false }
+                        onDismissRequest = { sourceExpanded = false },
                     ) {
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text("Any Source") },
-                            onClick = { sourceId = ""; sourceExpanded = false }
+                            onClick = {
+                                sourceId = ""
+                                sourceExpanded = false
+                            },
                         )
                         dataSources.forEach { src ->
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(src.name) },
-                                onClick = { sourceId = src.id; sourceExpanded = false }
+                                onClick = {
+                                    sourceId = src.id
+                                    sourceExpanded = false
+                                },
                             )
                         }
                     }
                 }
-                
+
                 // Category Dropdown
                 androidx.compose.material3.ExposedDropdownMenuBox(
                     expanded = categoryExpanded,
-                    onExpandedChange = { categoryExpanded = it }
+                    onExpandedChange = { categoryExpanded = it },
                 ) {
                     OutlinedTextField(
                         value = categoryName,
@@ -252,20 +258,26 @@ private fun RuleEditorDialog(
                         label = { Text("Category (Optional)") },
                         trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
                         colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
                     )
                     ExposedDropdownMenu(
                         expanded = categoryExpanded,
-                        onDismissRequest = { categoryExpanded = false }
+                        onDismissRequest = { categoryExpanded = false },
                     ) {
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text("Any Category") },
-                            onClick = { categoryName = ""; categoryExpanded = false }
+                            onClick = {
+                                categoryName = ""
+                                categoryExpanded = false
+                            },
                         )
                         categories.forEach { cat ->
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(cat.name) },
-                                onClick = { categoryName = cat.name; categoryExpanded = false }
+                                onClick = {
+                                    categoryName = cat.name
+                                    categoryExpanded = false
+                                },
                             )
                         }
                     }
@@ -276,34 +288,35 @@ private fun RuleEditorDialog(
                     onValueChange = { expression = it },
                     label = { Text("Expression (e.g. \${Width}x\${Height}mm)") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
 
                 // Required Fields as Pills
-                val availableFields = remember(expression) {
-                    val regex = Regex("\\$\\{([^}]+)\\}")
-                    regex.findAll(expression).map { it.groupValues[1] }.toList().distinct()
-                }
-                
+                val availableFields =
+                    remember(expression) {
+                        val regex = Regex("\\$\\{([^}]+)\\}")
+                        regex.findAll(expression).map { it.groupValues[1] }.toList().distinct()
+                    }
+
                 var currentRequiredField by remember { mutableStateOf("") }
                 var requiredExpanded by remember { mutableStateOf(false) }
-                
+
                 val requiredList = requiredFields.split(",").map { it.trim() }.filter { it.isNotBlank() }
-                
+
                 Column {
                     Text("Required Fields:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.padding(Dimens.paddingSmall / 2))
-                    
+
                     if (requiredList.isNotEmpty()) {
                         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
                         androidx.compose.foundation.layout.FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                         ) {
                             requiredList.forEach { field ->
                                 androidx.compose.material3.InputChip(
                                     selected = true,
-                                    onClick = { 
+                                    onClick = {
                                         requiredFields = requiredList.filter { it != field }.joinToString(", ")
                                     },
                                     label = { Text(field) },
@@ -311,26 +324,26 @@ private fun RuleEditorDialog(
                                         Icon(
                                             Icons.Default.Delete,
                                             contentDescription = "Remove",
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(18.dp),
                                         )
-                                    }
+                                    },
                                 )
                             }
                         }
                         Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
                     }
-                    
+
                     val filteredAvailable = availableFields.filter { !requiredList.contains(it) }
-                    
+
                     androidx.compose.material3.ExposedDropdownMenuBox(
                         expanded = requiredExpanded && filteredAvailable.isNotEmpty(),
-                        onExpandedChange = { requiredExpanded = it }
+                        onExpandedChange = { requiredExpanded = it },
                     ) {
                         OutlinedTextField(
                             value = currentRequiredField,
                             onValueChange = { currentRequiredField = it },
                             label = { Text("Add Required Field...") },
-                            trailingIcon = { 
+                            trailingIcon = {
                                 Row {
                                     if (filteredAvailable.isNotEmpty()) {
                                         androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = requiredExpanded)
@@ -341,7 +354,7 @@ private fun RuleEditorDialog(
                                                 requiredFields = if (requiredFields.isBlank()) currentRequiredField.trim() else "$requiredFields, ${currentRequiredField.trim()}"
                                                 currentRequiredField = ""
                                             }
-                                        }
+                                        },
                                     ) {
                                         Icon(Icons.Default.Add, contentDescription = "Add")
                                     }
@@ -349,22 +362,22 @@ private fun RuleEditorDialog(
                             },
                             colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                             singleLine = true,
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
                         )
-                        
+
                         if (filteredAvailable.isNotEmpty()) {
                             ExposedDropdownMenu(
                                 expanded = requiredExpanded,
-                                onDismissRequest = { requiredExpanded = false }
+                                onDismissRequest = { requiredExpanded = false },
                             ) {
                                 filteredAvailable.forEach { field ->
                                     androidx.compose.material3.DropdownMenuItem(
                                         text = { Text(field) },
-                                        onClick = { 
+                                        onClick = {
                                             requiredFields = if (requiredFields.isBlank()) field else "$requiredFields, $field"
                                             currentRequiredField = ""
-                                            requiredExpanded = false 
-                                        }
+                                            requiredExpanded = false
+                                        },
                                     )
                                 }
                             }
@@ -376,7 +389,7 @@ private fun RuleEditorDialog(
         confirmButton = {
             TextButton(
                 onClick = { onSave(targetField, expression, requiredFields, sourceId, categoryName) },
-                enabled = targetField.isNotBlank() && expression.isNotBlank()
+                enabled = targetField.isNotBlank() && expression.isNotBlank(),
             ) {
                 Text("Save")
             }
@@ -385,6 +398,6 @@ private fun RuleEditorDialog(
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
-        }
+        },
     )
 }

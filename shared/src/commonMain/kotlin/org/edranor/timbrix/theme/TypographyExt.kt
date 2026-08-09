@@ -5,11 +5,12 @@ import androidx.compose.ui.text.TextStyle
 
 fun Typography.scaled(scale: Float): Typography {
     if (scale == 1.0f) return this
-    
-    fun TextStyle.scale(): TextStyle = this.copy(
-        fontSize = this.fontSize * scale,
-        lineHeight = this.lineHeight * scale
-    )
+
+    fun TextStyle.scale(): TextStyle =
+        this.copy(
+            fontSize = this.fontSize * scale,
+            lineHeight = this.lineHeight * scale,
+        )
 
     return Typography(
         displayLarge = displayLarge.scale(),
@@ -26,6 +27,6 @@ fun Typography.scaled(scale: Float): Typography {
         bodySmall = bodySmall.scale(),
         labelLarge = labelLarge.scale(),
         labelMedium = labelMedium.scale(),
-        labelSmall = labelSmall.scale()
+        labelSmall = labelSmall.scale(),
     )
 }

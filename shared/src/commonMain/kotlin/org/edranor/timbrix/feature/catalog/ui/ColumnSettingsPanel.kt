@@ -348,13 +348,13 @@ fun ColumnSettingsPanel(
                     androidx.compose.material3.Button(
                         onClick = events.onDiscoverDynamicFields,
                         enabled = !state.isDiscoveringFields,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall)
+                        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
                     ) {
                         if (state.isDiscoveringFields) {
                             androidx.compose.material3.CircularProgressIndicator(
                                 modifier = Modifier.size(16.dp),
                                 color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp
+                                strokeWidth = 2.dp,
                             )
                             androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
                             Text("Discovering...")

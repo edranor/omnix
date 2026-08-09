@@ -6,14 +6,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -21,9 +19,9 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.theme.Dimens
 
@@ -121,7 +119,7 @@ private fun VariantBadgeWithTooltip(
         positionProvider =
             TooltipDefaults.rememberTooltipPositionProvider(
                 positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                spacingBetweenTooltipAndAnchor = -Dimens.tooltipOffset
+                spacingBetweenTooltipAndAnchor = -Dimens.tooltipOffset,
             ),
         tooltip = {
             androidx.compose.material3.Surface(
@@ -129,59 +127,60 @@ private fun VariantBadgeWithTooltip(
                 shape = RoundedCornerShape(Dimens.paddingExtraSmall),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                shadowElevation = Dimens.cardElevation
+                shadowElevation = Dimens.cardElevation,
             ) {
                 Box(modifier = Modifier.padding(Dimens.paddingSmall)) {
                     if (variants == null) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(Dimens.badgeSize),
-                            color = androidx.compose.material3.LocalContentColor.current,
-                            strokeWidth = Dimens.borderThicknessThick,
-                        )
-                        Text("Loading $variantType variants...")
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
-                        Text(
-                            text = "$variantType Variants",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        variants.forEach { variant ->
-                            val refCode =
-                                variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it]" }
-                                    ?: variant.sourceRef?.let { "[${variant.sourceCode ?: "?"}: $it]" }
-                                    ?: ""
-                            val details =
-                                buildList {
-                                    add(variant.displayFaceValue)
-                                    variant.color?.let { add(it) }
-                                    add(variant.issueYear?.toString() ?: "?")
-                                }.joinToString(" | ")
-
-                            Text(
-                                text = listOf("-", refCode, variant.title, "($details)").filter { it.isNotBlank() }.joinToString(" "),
-                                style = MaterialTheme.typography.bodySmall,
-                                softWrap = false
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(Dimens.badgeSize),
+                                color = androidx.compose.material3.LocalContentColor.current,
+                                strokeWidth = Dimens.borderThicknessThick,
                             )
+                            Text("Loading $variantType variants...")
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                            Text(
+                                text = "$variantType Variants",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            variants.forEach { variant ->
+                                val refCode =
+                                    variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it]" }
+                                        ?: variant.sourceRef?.let { "[${variant.sourceCode ?: "?"}: $it]" }
+                                        ?: ""
+                                val details =
+                                    buildList {
+                                        add(variant.displayFaceValue)
+                                        variant.color?.let { add(it) }
+                                        add(variant.issueYear?.toString() ?: "?")
+                                    }.joinToString(" | ")
+
+                                Text(
+                                    text = listOf("-", refCode, variant.title, "($details)").filter { it.isNotBlank() }.joinToString(" "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
-                }
                 }
             }
         },
         state = tooltipState,
     ) {
         BadgeLabel(
-            text = text, 
-            backgroundColor = backgroundColor, 
+            text = text,
+            backgroundColor = backgroundColor,
             textColor = textColor,
-            modifier = Modifier.clickable {
-                scope.launch { tooltipState.show() }
-            }
+            modifier =
+                Modifier.clickable {
+                    scope.launch { tooltipState.show() }
+                },
         )
     }
 }
@@ -196,18 +195,19 @@ private fun BadgeLabel(
 ) {
     Box(
         modifier = modifier,
-        contentAlignment = androidx.compose.ui.Alignment.Center
+        contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
         Box(
-            modifier = Modifier
-                .background(backgroundColor, RoundedCornerShape(Dimens.paddingExtraSmall))
-                .padding(horizontal = Dimens.badgePaddingHorizontal, vertical = Dimens.badgePaddingVertical),
+            modifier =
+                Modifier
+                    .background(backgroundColor, RoundedCornerShape(Dimens.paddingExtraSmall))
+                    .padding(horizontal = Dimens.badgePaddingHorizontal, vertical = Dimens.badgePaddingVertical),
         ) {
-        Text(
-            text = text,
-            color = textColor,
-            style = MaterialTheme.typography.labelSmall,
-        )
+            Text(
+                text = text,
+                color = textColor,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
     }
-}
 }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -19,7 +18,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,7 +40,6 @@ fun SettingsScreen(
     onManageRules: () -> Unit = {},
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
-    val storageType by viewModel.storageType.collectAsState()
     val isMigrating by viewModel.isMigrating.collectAsState()
     val migrationProgress by viewModel.migrationProgress.collectAsState()
     val showMigrationCompleteDialog by viewModel.showMigrationCompleteDialog.collectAsState()
@@ -50,8 +47,8 @@ fun SettingsScreen(
     if (showMigrationCompleteDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissMigrationCompleteDialog() },
-            title = { Text("Migration Complete") },
-            text = { Text("All images have been successfully migrated to $storageType.") },
+            title = { Text("Success") },
+            text = { Text("Formatting rules applied.") },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissMigrationCompleteDialog() }) {
                     Text("OK")
@@ -89,43 +86,11 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                 ) {
                     Text(
-                        text = "Image Storage Preference",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text =
-                            "Choose how catalog images are stored. Database Blobs are best for mobile syncing, " +
-                                "while File storage saves database size.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = storageType == "DATABASE_BLOB",
-                            onClick = { viewModel.updateStorageType("DATABASE_BLOB") },
-                        )
-                        Spacer(modifier = Modifier.width(Dimens.spacingSmall))
-                        Text("Internal Database (BLOB)")
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = storageType == "FILE",
-                            onClick = { viewModel.updateStorageType("FILE") },
-                        )
-                        Spacer(modifier = Modifier.width(Dimens.spacingSmall))
-                        Text("Local File System")
-                    }
-
-                    Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
-
-                    Text(
                         text = "Font Scale",
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = Dimens.paddingSmall)
+                        modifier = Modifier.padding(top = Dimens.paddingSmall),
                     )
-                    
+
                     val fontScale by viewModel.fontScaleMultiplier.collectAsState()
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text("A", style = MaterialTheme.typography.bodySmall)
@@ -134,25 +99,17 @@ fun SettingsScreen(
                             onValueChange = { viewModel.updateFontScaleMultiplier(it) },
                             valueRange = 0.8f..1.5f,
                             steps = 6,
-                            modifier = Modifier.weight(1f).padding(horizontal = Dimens.paddingMedium)
+                            modifier = Modifier.weight(1f).padding(horizontal = Dimens.paddingMedium),
                         )
                         Text("A", style = MaterialTheme.typography.titleLarge)
                     }
                     Text(
-                        text = "Current Scale: ${((fontScale * 10).roundToInt()) / 10f}x", 
-                        style = MaterialTheme.typography.bodySmall, 
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Current Scale: ${((fontScale * 10).roundToInt()) / 10f}x",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
                     Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
-
-                    Button(
-                        onClick = { viewModel.migrateImages(storageType) },
-                        enabled = !isMigrating,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(if (isMigrating) "Migrating..." else "Migrate Images to $storageType")
-                    }
 
                     if (isMigrating || migrationProgress > 0f) {
                         LinearProgressIndicator(
@@ -162,7 +119,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            
+
             // Data Transformation Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -181,17 +138,18 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    
+
                     Button(
                         onClick = onManageRules,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondary
-                        )
+                        colors =
+                            androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondary,
+                            ),
                     ) {
                         Text("Manage Transformation Rules")
                     }
-                    
+
                     Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
 
                     Button(

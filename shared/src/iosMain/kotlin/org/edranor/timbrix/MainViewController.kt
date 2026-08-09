@@ -3,6 +3,7 @@ package org.edranor.timbrix
 import androidx.compose.ui.window.ComposeUIViewController
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import com.russhwolf.settings.NSUserDefaultsSettings
+import kotlinx.coroutines.launch
 import org.edranor.timbrix.database.TimbrixDatabase
 import org.edranor.timbrix.di.appModule
 import org.edranor.timbrix.di.repositoryModule
@@ -38,7 +39,7 @@ private val koinApp by lazy {
 }
 
 @Suppress("FunctionName", "FunctionNaming")
-fun MainViewController(onImportRequested: () -> Unit = {}) =
+fun MainViewController(onImportRequested: () -> Boolean = { false }) =
     ComposeUIViewController {
         // Pass the pre-built Koin instance. App() will wrap content in KoinContext instead
         // of KoinApplication, so Koin is never started from inside the composable.
@@ -57,9 +58,11 @@ fun processImportedCsv(
             koin.get(),
             koin.get(),
         )
-    val result = importer.importCsv(content, fileName)
-    println("Imported ${result.importedCount} items from $fileName. Errors: ${result.errors.size}")
-    if (result.errors.isNotEmpty()) {
-        println("First error: ${result.errors.first()}")
+    kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+        val result = importer.importCsv(content, fileName)
+        println("Imported ${result.importedCount} items from $fileName. Errors: ${result.errors.size}")
+        if (result.errors.isNotEmpty()) {
+            println("First error: ${result.errors.first()}")
+        }
     }
 }

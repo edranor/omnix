@@ -260,25 +260,10 @@ class CatalogViewModel(
         println("[CatalogViewModel] saveImage itemId=$itemId, dataSize=${imageData.size}")
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
             try {
-                val storageType = settingsRepository?.getSetting("image_storage_type", "DATABASE_BLOB") ?: "DATABASE_BLOB"
-                println("[CatalogViewModel] storageType=$storageType")
-                if (storageType == "FILE") {
-                    val newId = org.edranor.timbrix.core.utils.generateUuidString()
-                    org.edranor.timbrix.core.utils.writeImageFile(newId, imageData)
-                    repository?.insertImage(
-                        itemId = itemId,
-                        imageData = null,
-                        storageType = "FILE",
-                        imagePath = newId,
-                        imageId = newId,
-                    )
-                } else {
-                    repository?.insertImage(
-                        itemId = itemId,
-                        imageData = imageData,
-                        storageType = "DATABASE_BLOB",
-                    )
-                }
+                repository?.insertImage(
+                    itemId = itemId,
+                    imageData = imageData,
+                )
                 println("[CatalogViewModel] insertImage succeeded! Refreshing list (refreshTrigger was ${refreshTrigger.value})...")
                 refreshTrigger.value += 1
             } catch (e: Exception) {

@@ -9,5 +9,5 @@ data class TransformationRule(
     val expression: String,
     val requiredFields: List<String> = emptyList(),
     val sourceId: String? = null,
-    val categoryName: String? = null
+    val categoryName: String? = null,
 )

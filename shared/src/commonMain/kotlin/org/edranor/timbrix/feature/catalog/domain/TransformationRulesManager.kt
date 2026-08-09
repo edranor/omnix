@@ -5,7 +5,6 @@ import kotlinx.serialization.json.Json
 import org.edranor.timbrix.data.repository.SettingsRepository
 
 class TransformationRulesManager(private val settingsRepository: SettingsRepository) {
-    
     private val SETTING_KEY = "global_transformation_rules"
 
     fun getRules(): List<TransformationRule> {

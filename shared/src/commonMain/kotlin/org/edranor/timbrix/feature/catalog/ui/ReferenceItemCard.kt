@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -214,11 +213,12 @@ fun ReferenceItemCard(
                                     }
                                 }
                                 is CatalogColumn.CatalogCode -> {
-                                    val displayCat = item.catalogCode?.let {
-                                        val publisherInfo = item.defaultCatalogName?.let { name -> " ($name)" } ?: ""
-                                        "$it$publisherInfo"
-                                    } ?: item.defaultCatalogName?.let { name -> "$name n/a" } ?: "n/a"
-                                    
+                                    val displayCat =
+                                        item.catalogCode?.let {
+                                            val publisherInfo = item.defaultCatalogName?.let { name -> " ($name)" } ?: ""
+                                            "$it$publisherInfo"
+                                        } ?: item.defaultCatalogName?.let { name -> "$name n/a" } ?: "n/a"
+
                                     val tooltipInfo =
                                         if (item.allCatalogs.isNotEmpty()) {
                                             item.allCatalogs.joinToString("\n") { "${it.name} (${it.code}): ${it.value}" }
@@ -309,7 +309,7 @@ private fun CardField(
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.Top,
-        modifier = Modifier.width(230.dp)
+        modifier = Modifier.width(230.dp),
     ) {
         Text(
             text = "$label:",

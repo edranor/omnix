@@ -12,6 +12,7 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,7 +26,6 @@ import org.edranor.timbrix.di.repositoryModule
 import org.edranor.timbrix.feature.catalog.ui.CatalogScreen
 import org.edranor.timbrix.feature.referencedata.ui.ReferenceDataScreen
 import org.edranor.timbrix.feature.settings.ui.SettingsScreen
-import androidx.compose.runtime.collectAsState
 import org.edranor.timbrix.theme.DarkColors
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.theme.LightColors
@@ -44,7 +44,9 @@ sealed class AppDestination {
     data object ReferenceData : AppDestination()
 
     data object Settings : AppDestination()
+
     data object TransformationRules : AppDestination()
+
     data class ItemDetails(val itemId: String) : AppDestination()
 }
 
@@ -85,10 +87,11 @@ fun App(
     val koinContent: @Composable () -> Unit = {
         val settingsRepository = org.koin.compose.koinInject<org.edranor.timbrix.data.repository.SettingsRepository>()
         val fontScale by settingsRepository.fontScaleMultiplier.collectAsState()
-        
-        val scaledTypography = remember(fontScale) {
-            androidx.compose.material3.Typography().scaled(fontScale)
-        }
+
+        val scaledTypography =
+            remember(fontScale) {
+                androidx.compose.material3.Typography().scaled(fontScale)
+            }
 
         MaterialTheme(colorScheme = colors, typography = scaledTypography) {
             val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -153,22 +156,27 @@ fun App(
                             onViewItem = { itemId -> currentDestination = AppDestination.ItemDetails(itemId) },
                             onImportRequested = {
                                 scope.launch { onImportRequested() }
-                            }
+                            },
                         )
-                    is AppDestination.ReferenceData -> ReferenceDataScreen(
-                        onBack = {
-                            currentDestination = AppDestination.Catalog
-                            scope.launch { drawerState.open() }
-                        }
-                    )
-                    is AppDestination.Settings -> SettingsScreen(
-                        onBack = {
-                            currentDestination = AppDestination.Catalog
-                            scope.launch { drawerState.open() }
-                        },
-                        onManageRules = { currentDestination = AppDestination.TransformationRules }
-                    )
-                    is AppDestination.TransformationRules -> org.edranor.timbrix.feature.catalog.ui.TransformationRulesScreen(onBack = { currentDestination = AppDestination.Settings })
+                    is AppDestination.ReferenceData ->
+                        ReferenceDataScreen(
+                            onBack = {
+                                currentDestination = AppDestination.Catalog
+                                scope.launch { drawerState.open() }
+                            },
+                        )
+                    is AppDestination.Settings ->
+                        SettingsScreen(
+                            onBack = {
+                                currentDestination = AppDestination.Catalog
+                                scope.launch { drawerState.open() }
+                            },
+                            onManageRules = { currentDestination = AppDestination.TransformationRules },
+                        )
+                    is AppDestination.TransformationRules ->
+                        org.edranor.timbrix.feature.catalog.ui.TransformationRulesScreen(onBack = {
+                            currentDestination = AppDestination.Settings
+                        })
                     is AppDestination.ItemDetails ->
                         org.edranor.timbrix.feature.catalog.ui.ReferenceItemDetailsScreen(
                             itemId = dest.itemId,

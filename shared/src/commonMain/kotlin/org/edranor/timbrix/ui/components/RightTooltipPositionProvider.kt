@@ -8,13 +8,13 @@ import androidx.compose.ui.window.PopupPositionProvider
 import kotlin.math.max
 
 class RightTooltipPositionProvider(
-    private val spacing: Int = 0
+    private val spacing: Int = 0,
 ) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
-        popupContentSize: IntSize
+        popupContentSize: IntSize,
     ): IntOffset {
         var x = anchorBounds.right + spacing
         if (x + popupContentSize.width > windowSize.width) {

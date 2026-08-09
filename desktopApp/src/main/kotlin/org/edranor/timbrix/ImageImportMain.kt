@@ -77,18 +77,13 @@ private fun processImageFile(
                 val itemId = cursor.getString(0)!!
                 val imageId = java.util.UUID.randomUUID().toString()
 
-                val ext = file.extension
-                val appDir = java.io.File(System.getProperty("user.home"), ".timbrix/images")
-                appDir.mkdirs()
-                val targetFile = java.io.File(appDir, "$imageId.$ext")
-                file.copyTo(targetFile, overwrite = true)
+                val fileBytes = file.readBytes()
 
                 database.collectiblesQueries.insertReferenceItemImage(
                     id = imageId,
                     reference_item_id = itemId,
-                    storage_type = "LOCAL_FILE",
-                    image_path = "$imageId.$ext",
-                    image_data = null,
+                    image_path = file.name,
+                    image_data = fileBytes,
                     is_primary = 1,
                 )
                 println("Linked ${file.name} to item ID: $itemId")

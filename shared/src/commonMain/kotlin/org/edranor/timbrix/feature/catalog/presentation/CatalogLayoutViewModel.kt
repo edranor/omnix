@@ -170,8 +170,6 @@ class CatalogLayoutViewModel(
 
     private fun loadSettingsForCategory() {
         try {
-
-
             val category = activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it) }
             val uiSchemaStr = category?.uiSchema ?: "{}"
             var schemaAvailable: List<String>? = null
@@ -417,8 +415,6 @@ class CatalogLayoutViewModel(
             } else {
                 _cardShowImages.value = true
             }
-
-
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
         } catch (e: Exception) {
