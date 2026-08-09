@@ -33,6 +33,31 @@ class DatabaseSettingsRepository(private val database: TimbrixDatabase) {
         database.collectiblesQueries.upsertSystemSetting(key, value)
     }
 
+    fun migrateLegacySettings(legacySettings: SettingsRepository) {
+        if (getSetting("db_migration_complete") == "true") return
+
+        val localKeys =
+            setOf(
+                "font_scale_multiplier",
+                "default_backup_location",
+                "default_transfer_location",
+                "database_workspace_dir",
+            )
+
+        // We migrate any setting that isn't explicitly a local key.
+        legacySettings.keys.forEach { key ->
+            if (key !in localKeys && !key.startsWith("window_")) {
+                val value = legacySettings.getSetting(key)
+                if (value.isNotEmpty()) {
+                    upsertSetting(key, value)
+                    legacySettings.removeSetting(key)
+                }
+            }
+        }
+
+        upsertSetting("db_migration_complete", "true")
+    }
+
     fun deleteSetting(key: String) {
         database.collectiblesQueries.deleteSystemSetting(key)
     }

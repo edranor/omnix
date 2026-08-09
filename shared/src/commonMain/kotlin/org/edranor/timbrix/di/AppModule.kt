@@ -63,7 +63,11 @@ val repositoryModule =
         factory { CountriesRepository(get()) }
         factory { DataSourcesRepository(get()) }
         single { SettingsRepository(get()) }
-        single { DatabaseSettingsRepository(get()) }
+        single {
+            val dbRepo = DatabaseSettingsRepository(get())
+            dbRepo.migrateLegacySettings(get())
+            dbRepo
+        }
         factory { ConditionsRepository(get()) }
         single { TransformationRulesManager(get()) }
     }

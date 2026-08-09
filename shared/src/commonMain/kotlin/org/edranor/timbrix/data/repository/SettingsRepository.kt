@@ -38,11 +38,17 @@ class SettingsRepository(private val settings: Settings) {
         _defaultDatabaseLocation.value = path
     }
 
+    val keys: Set<String> get() = settings.keys
+
     fun getSetting(
         key: String,
         defaultValue: String = "",
     ): String {
         return settings.getString(key, defaultValue)
+    }
+
+    fun removeSetting(key: String) {
+        settings.remove(key)
     }
 
     fun upsertSetting(
