@@ -1,15 +1,18 @@
 package org.edranor.timbrix
 
-import androidx.compose.material.AlertDialog
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
+import androidx.compose.material.TextField
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
@@ -30,8 +33,25 @@ import javax.swing.JFileChooser
 private const val DEFAULT_WINDOW_WIDTH = 1200f
 private const val DEFAULT_WINDOW_HEIGHT = 800f
 
-private fun initDatabase(): Pair<app.cash.sqldelight.db.SqlDriver, TimbrixDatabase> {
-    val dbFile = File("timbrix.db")
+private fun getDatabaseWorkspaceDir(prefs: Preferences): String {
+    val configured = prefs.get("database_workspace_dir", "")
+    if (configured.isNotEmpty()) return configured
+    return System.getProperty("user.home") + File.separator + "Documents" + File.separator + "Timbrix" + File.separator + "Databases"
+}
+
+private fun initDatabase(prefs: Preferences): Pair<app.cash.sqldelight.db.SqlDriver, TimbrixDatabase> {
+    val dbDir = getDatabaseWorkspaceDir(prefs)
+    File(dbDir).mkdirs()
+
+    val dbName = prefs.get("active_database_name", "timbrix.db")
+    val dbFile = File(dbDir, dbName)
+
+    // Legacy migration: if they have a timbrix.db in the working directory, and the new one doesn't exist
+    val legacyFile = File("timbrix.db")
+    if (dbName == "timbrix.db" && !dbFile.exists() && legacyFile.exists()) {
+        legacyFile.copyTo(dbFile)
+    }
+
     val isNewDb = !dbFile.exists() || dbFile.length() == 0L
     val driver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
 
@@ -96,10 +116,14 @@ private fun handleBackup(prefs: Preferences): String? {
     val backupDir = getBackupLocation(prefs)
     val formatter = DateTimeFormatter.ofPattern("yyyyMMdd.HHmmssSSS")
     val timestamp = LocalDateTime.now().format(formatter)
-    val fileName = "timbrix_backup_$timestamp.db"
+
+    val dbDir = getDatabaseWorkspaceDir(prefs)
+    val dbName = prefs.get("active_database_name", "timbrix.db")
+    val nameWithoutExt = dbName.removeSuffix(".db")
+    val fileName = "${nameWithoutExt}_backup_$timestamp.db"
 
     val destFile = File(backupDir, fileName)
-    val sourceFile = File("timbrix.db")
+    val sourceFile = File(dbDir, dbName)
 
     if (sourceFile.exists()) {
         sourceFile.copyTo(destFile, overwrite = true)
@@ -121,7 +145,9 @@ private fun handleRestore(prefs: Preferences): Boolean {
 
     if (selectedDir != null && selectedFile != null) {
         val sourceFile = File(selectedDir, selectedFile)
-        val destFile = File("timbrix.db")
+        val dbDir = getDatabaseWorkspaceDir(prefs)
+        val dbName = prefs.get("active_database_name", "timbrix.db")
+        val destFile = File(dbDir, dbName)
         if (sourceFile.exists()) {
             sourceFile.copyTo(destFile, overwrite = true)
             println("Database restored from ${sourceFile.absolutePath}")
@@ -172,7 +198,8 @@ private fun saveWindowState(
 
 fun main() =
     application {
-        val (driver, database) = initDatabase()
+        val appSettingsPrefs = Preferences.userRoot().node("timbrix_settings")
+        val (driver, database) = initDatabase(appSettingsPrefs)
         val prefs = Preferences.userRoot().node("timbrix_window")
 
         val savedWidth = prefs.getFloat("width", DEFAULT_WINDOW_WIDTH)
@@ -208,8 +235,8 @@ fun main() =
             var importedCount by remember { mutableStateOf<Int?>(null) }
             var backupPath by remember { mutableStateOf<String?>(null) }
             var restoreComplete by remember { mutableStateOf(false) }
-
-            val appSettingsPrefs = Preferences.userRoot().node("timbrix_settings")
+            var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
+            var databaseSwitched by remember { mutableStateOf<String?>(null) }
 
             App(
                 platformModule = platformModule,
@@ -225,6 +252,9 @@ fun main() =
                     if (handleRestore(appSettingsPrefs)) {
                         restoreComplete = true
                     }
+                },
+                onSwitchDatabaseRequested = {
+                    showSwitchDatabaseDialog = true
                 },
                 onSelectDirectory = { current, onSelected ->
                     handleDirectorySelection(current, onSelected)
@@ -276,5 +306,109 @@ fun main() =
                     },
                 )
             }
+
+            if (databaseSwitched != null) {
+                AlertDialog(
+                    onDismissRequest = {},
+                    title = { Text("Database Switched") },
+                    text = {
+                        Text("Active database is now $databaseSwitched.\n\nPlease restart the application to load the new database.")
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { exitApplication() }) {
+                            Text("Quit Now")
+                        }
+                    },
+                )
+            }
+
+            if (showSwitchDatabaseDialog) {
+                val dbDir = getDatabaseWorkspaceDir(appSettingsPrefs)
+                val currentDb = appSettingsPrefs.get("active_database_name", "timbrix.db")
+                val files = File(dbDir).listFiles { f -> f.extension == "db" }?.map { it.name } ?: emptyList()
+
+                SwitchDatabaseDialog(
+                    availableDatabases = files,
+                    currentDatabase = currentDb,
+                    onDismiss = { showSwitchDatabaseDialog = false },
+                    onDatabaseSelected = { selectedDb ->
+                        appSettingsPrefs.put("active_database_name", selectedDb)
+                        showSwitchDatabaseDialog = false
+                        databaseSwitched = selectedDb
+                    },
+                )
+            }
         }
     }
+
+@Composable
+private fun SwitchDatabaseDialog(
+    availableDatabases: List<String>,
+    currentDatabase: String,
+    onDismiss: () -> Unit,
+    onDatabaseSelected: (String) -> Unit,
+) {
+    var isCreatingNew by remember { mutableStateOf(false) }
+    var newDbName by remember { mutableStateOf("") }
+
+    Dialog(onCloseRequest = onDismiss, title = "Switch Database") {
+        androidx.compose.foundation.layout.Column(modifier = Modifier.padding(16.dp)) {
+            if (!isCreatingNew) {
+                Text("Select a database to open:", style = androidx.compose.material.MaterialTheme.typography.h6)
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(8.dp))
+                androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.weight(1f)) {
+                    items(availableDatabases.size) { index ->
+                        val db = availableDatabases[index]
+                        androidx.compose.material.Card(
+                            modifier =
+                                Modifier
+                                    .androidx.compose.foundation.layout.fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .androidx.compose.foundation.clickable { onDatabaseSelected(db) },
+                            elevation = 2.dp,
+                        ) {
+                            Text(
+                                text = db + if (db == currentDatabase) " (Current)" else "",
+                                modifier = Modifier.padding(16.dp),
+                                fontWeight = if (db == currentDatabase) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                            )
+                        }
+                    }
+                }
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.androidx.compose.foundation.layout.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                ) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    androidx.compose.material.Button(onClick = { isCreatingNew = true }) { Text("New Database") }
+                }
+            } else {
+                Text("Create New Database", style = androidx.compose.material.MaterialTheme.typography.h6)
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(8.dp))
+                TextField(
+                    value = newDbName,
+                    onValueChange = { newDbName = it },
+                    label = { Text("Database Name") },
+                    singleLine = true,
+                    modifier = Modifier.androidx.compose.foundation.layout.fillMaxWidth(),
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(8.dp))
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.androidx.compose.foundation.layout.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                ) {
+                    TextButton(onClick = { isCreatingNew = false }) { Text("Back") }
+                    androidx.compose.material.Button(
+                        onClick = {
+                            val finalName = if (newDbName.endsWith(".db")) newDbName else "$newDbName.db"
+                            if (finalName.isNotBlank()) {
+                                onDatabaseSelected(finalName)
+                            }
+                        },
+                        enabled = newDbName.isNotBlank(),
+                    ) { Text("Create & Switch") }
+                }
+            }
+        }
+    }
+}

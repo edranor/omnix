@@ -66,6 +66,7 @@ fun App(
     onImportRequested: () -> Boolean = { false },
     onBackupRequested: () -> Unit = {},
     onRestoreRequested: () -> Unit = {},
+    onSwitchDatabaseRequested: (() -> Unit)? = null,
     onSelectDirectory: ((current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     /**
      * Pre-built Koin instance to use instead of starting a new one inside the composable.
@@ -161,6 +162,17 @@ fun App(
                             },
                             modifier = Modifier.padding(Dimens.paddingSmall),
                         )
+                        if (onSwitchDatabaseRequested != null) {
+                            NavigationDrawerItem(
+                                label = { Text("Switch Database...") },
+                                selected = false,
+                                onClick = {
+                                    scope.launch { drawerState.close() }
+                                    onSwitchDatabaseRequested()
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
+                        }
                         HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                         NavigationDrawerItem(
                             label = { Text("Settings") },
