@@ -82,6 +82,7 @@ data class ColumnSettingsState(
     val cardRepeatedTitleColumnIds: Set<String> = emptySet(),
     val tableTitleFieldCount: Int = 0,
     val tableRepeatedTitleColumnIds: Set<String> = emptySet(),
+    val isDiscoveringFields: Boolean = false,
     val cardShowImages: Boolean = true,
 )
 
@@ -346,9 +347,20 @@ fun ColumnSettingsPanel(
 
                     androidx.compose.material3.Button(
                         onClick = events.onDiscoverDynamicFields,
+                        enabled = !state.isDiscoveringFields,
                         modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall)
                     ) {
-                        Text("Discover dynamic fields")
+                        if (state.isDiscoveringFields) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp
+                            )
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
+                            Text("Discovering...")
+                        } else {
+                            Text("Discover dynamic fields")
+                        }
                     }
                     HorizontalDivider(modifier = Modifier.padding(bottom = Dimens.paddingSmall))
 

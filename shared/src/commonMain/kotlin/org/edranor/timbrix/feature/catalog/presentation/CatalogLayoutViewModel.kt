@@ -66,6 +66,9 @@ class CatalogLayoutViewModel(
         return if (cat != null) "${baseKey}_$cat" else baseKey
     }
 
+    private val _isDiscoveringFields = MutableStateFlow(false)
+    val isDiscoveringFields: StateFlow<Boolean> = _isDiscoveringFields.asStateFlow()
+
     private val _tableVisibleColumns = MutableStateFlow(CatalogColumn.defaultColumns)
 
     /** State representing the list of visible columns in the table view. */
@@ -426,9 +429,10 @@ class CatalogLayoutViewModel(
     /**
      * Discovers dynamic fields from the database and adds them to the available columns list.
      */
-    fun discoverDynamicFields() {
+    fun discoverDynamicFields(onComplete: (Int) -> Unit = {}) {
         repository?.let { repo ->
             viewModelScope.launch {
+                _isDiscoveringFields.value = true
                 val dynamicKeys = repo.getDistinctDetailKeys(activeCategoryId.value)
                 val newDynamicColumns = dynamicKeys.map { CatalogColumn.DynamicDetail(it) }
 
@@ -439,6 +443,8 @@ class CatalogLayoutViewModel(
                 if (unseenDynamic.isNotEmpty() || unseenStatic.isNotEmpty()) {
                     _allColumns.value = currentAll + unseenStatic + unseenDynamic
                 }
+                _isDiscoveringFields.value = false
+                onComplete(unseenDynamic.size)
             }
         }
     }

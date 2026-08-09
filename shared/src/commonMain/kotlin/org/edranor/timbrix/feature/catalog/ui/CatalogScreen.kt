@@ -204,6 +204,7 @@ fun CatalogScreen(
     val cardRepeatedTitleColumnIds by layoutViewModel.cardRepeatedTitleColumnIds.collectAsState()
     val tableTitleFieldCount by layoutViewModel.tableTitleFieldCount.collectAsState()
     val tableRepeatedTitleColumnIds by layoutViewModel.tableRepeatedTitleColumnIds.collectAsState()
+    val isDiscoveringFields by layoutViewModel.isDiscoveringFields.collectAsState()
 
     val cardShowImages by layoutViewModel.cardShowImages.collectAsState()
     val variantCache by viewModel.variantCache.collectAsState()
@@ -702,7 +703,7 @@ fun CatalogScreen(
                                 cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
                                 tableTitleFieldCount = tableTitleFieldCount,
                                 tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
-
+                                isDiscoveringFields = isDiscoveringFields,
                                 cardShowImages = cardShowImages,
                             ),
                         events =
@@ -724,7 +725,13 @@ fun CatalogScreen(
                                 onToggleCardRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
                                 onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
                                 onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
-                                onDiscoverDynamicFields = layoutViewModel::discoverDynamicFields,
+                                onDiscoverDynamicFields = {
+                                    layoutViewModel.discoverDynamicFields { newFieldsCount ->
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar("Discovered $newFieldsCount new dynamic fields")
+                                        }
+                                    }
+                                },
                                 onToggleCardShowImages = layoutViewModel::toggleCardShowImages,
                                 onSaveAsDefault = {
                                     layoutViewModel.saveCurrentLayoutAsDefault {
