@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.AlertDialog
@@ -125,40 +126,37 @@ private fun handleImport(
     driver: app.cash.sqldelight.db.SqlDriver,
     database: TimbrixDatabase,
     scope: kotlinx.coroutines.CoroutineScope,
+    importFilePath: String,
     onImportComplete: (Int) -> Unit,
-): Boolean {
-    val dialog = FileDialog(null as Frame?, "Select Colnect CSV Files", FileDialog.LOAD)
-    dialog.isMultipleMode = true
-    dialog.file = "*.csv"
-    dialog.isVisible = true
-
-    val selectedFiles = dialog.files
-
-    if (selectedFiles.isNotEmpty()) {
-        scope.launch(Dispatchers.IO) {
-            val importer =
-                ColnectImporter(
-                    org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
-                    org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
-                    org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
-                    org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
-                )
-            var total = 0
-            selectedFiles.forEach { file ->
-                println("Importing ${file.name} from UI...")
-                val result = importer.importCsv(file.readText(), file.name)
-                total += result.importedCount
-                if (result.errors.isNotEmpty()) {
-                    println("Errors for ${file.name}:")
-                    result.errors.forEach { println(" - $it") }
-                }
+) {
+    scope.launch(Dispatchers.IO) {
+        var total = 0
+        val file = File(importFilePath)
+        if (file.exists()) {
+            val content = file.readText()
+            if (content.startsWith("Source:Timbrix")) {
+                val importer =
+                    org.edranor.timbrix.importer.TimbrixCsvImporter(
+                        org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
+                        org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+                        org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                    )
+                val result = importer.importCsv(content)
+                total = result.importedCount
+            } else {
+                val importer =
+                    ColnectImporter(
+                        org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
+                        org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
+                        org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+                        org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                    )
+                val result = importer.importCsv(content, file.name)
+                total = result.importedCount
             }
-            println("UI Import Complete! Total: $total")
-            onImportComplete(total)
         }
-        return true
+        onImportComplete(total)
     }
-    return false
 }
 
 private fun getBackupLocation(prefs: Preferences): String {
@@ -177,22 +175,32 @@ private fun getBackupLocation(prefs: Preferences): String {
     return location
 }
 
+private fun getTransferLocation(prefs: Preferences): String {
+    val configured = prefs.get("default_transfer_location", "")
+    val location =
+        if (configured.isNotEmpty()) {
+            configured
+        } else {
+            System.getProperty("user.home") + File.separator + "Documents" +
+                File.separator + "Timbrix" + File.separator + "Transfers"
+        }
+    val file = File(location)
+    if (!file.exists()) {
+        file.mkdirs()
+    }
+    return location
+}
+
 private fun handleExport(
     content: String,
     defaultName: String,
-) {
-    val dialog = FileDialog(null as Frame?, "Export CSV", FileDialog.SAVE)
-    dialog.file = defaultName
-    dialog.isVisible = true
-
-    val selectedDir = dialog.directory
-    val selectedFile = dialog.file
-
-    if (selectedDir != null && selectedFile != null) {
-        val destFile = File(selectedDir, selectedFile)
-        destFile.writeText(content)
-        println("Exported CSV to ${destFile.absolutePath}")
-    }
+    prefs: Preferences,
+): String {
+    val transferDir = getTransferLocation(prefs)
+    val destFile = File(transferDir, defaultName)
+    destFile.writeText(content)
+    println("Exported CSV to ${destFile.absolutePath}")
+    return destFile.absolutePath
 }
 
 private fun handleBackup(prefs: Preferences): String? {
@@ -321,7 +329,9 @@ fun main() =
                 val scope = rememberCoroutineScope()
                 var importedCount by remember { mutableStateOf<Int?>(null) }
                 var backupPath by remember { mutableStateOf<String?>(null) }
+                var exportedPath by remember { mutableStateOf<String?>(null) }
                 var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
+                var showImportDialog by remember { mutableStateOf(false) }
 
                 val viewModelStore = remember(databaseRestartTrigger) { ViewModelStore() }
                 val viewModelStoreOwner =
@@ -342,11 +352,7 @@ fun main() =
                     App(
                         platformModule = platformModule,
                         onImportRequested = {
-                            javax.swing.SwingUtilities.invokeLater {
-                                handleImport(driver, database, scope) { total ->
-                                    importedCount = total
-                                }
-                            }
+                            showImportDialog = true
                             true
                         },
                         onBackupRequested = {
@@ -365,9 +371,7 @@ fun main() =
                             }
                         },
                         onExportCsvRequested = { content, defaultName ->
-                            javax.swing.SwingUtilities.invokeLater {
-                                handleExport(content, defaultName)
-                            }
+                            exportedPath = handleExport(content, defaultName, appSettingsPrefs)
                         },
                         onSwitchDatabaseRequested = {
                             showSwitchDatabaseDialog = true
@@ -426,6 +430,35 @@ fun main() =
                             org.koin.core.context.stopKoin()
                             databaseRestartTrigger++
                             databaseSwitched = selectedDb
+                        },
+                    )
+                }
+
+                if (showImportDialog) {
+                    val transferDir = getTransferLocation(appSettingsPrefs)
+                    val files = File(transferDir).listFiles { f -> f.extension == "csv" }?.map { it.name } ?: emptyList()
+                    SelectFileDialog(
+                        title = "Select CSV File to Import",
+                        availableFiles = files,
+                        onDismiss = { showImportDialog = false },
+                        onFileSelected = { selectedFile ->
+                            showImportDialog = false
+                            val filePath = File(transferDir, selectedFile).absolutePath
+                            handleImport(driver, database, scope, filePath) { total ->
+                                importedCount = total
+                            }
+                        },
+                    )
+                }
+
+                val pathExp = exportedPath
+                if (pathExp != null) {
+                    AlertDialog(
+                        onDismissRequest = { exportedPath = null },
+                        title = { Text("Export Complete") },
+                        text = { Text("CSV has been successfully exported to:\n\n$pathExp") },
+                        confirmButton = {
+                            TextButton(onClick = { exportedPath = null }) { Text("OK") }
                         },
                     )
                 }
@@ -537,4 +570,42 @@ private fun SwitchDatabaseDialog(
             }
         }
     }
+}
+
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+@Composable
+private fun SelectFileDialog(
+    title: String,
+    availableFiles: List<String>,
+    onDismiss: () -> Unit,
+    onFileSelected: (String) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            if (availableFiles.isEmpty()) {
+                Text("No files found.")
+            } else {
+                androidx.compose.foundation.lazy.LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
+                ) {
+                    items(availableFiles.size) { index ->
+                        val file = availableFiles[index]
+                        TextButton(
+                            onClick = { onFileSelected(file) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(file)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
 }

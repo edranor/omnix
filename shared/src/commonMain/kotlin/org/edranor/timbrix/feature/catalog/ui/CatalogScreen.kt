@@ -659,7 +659,7 @@ fun CatalogScreen(
                                         vertical = 12.dp,
                                     ),
                             ) {
-                                Text("Import your first Colnect CSV", style = MaterialTheme.typography.titleMedium)
+                                Text("Import your first CSV", style = MaterialTheme.typography.titleMedium)
                             }
                         } else {
                             Text(

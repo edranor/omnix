@@ -236,6 +236,33 @@ fun SettingsScreen(
                                 Text("Browse...")
                             }
                         }
+
+                        Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
+
+                        Text(
+                            text = "Transfer Location (Import/Export)",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        val defaultTransferLocation by viewModel.defaultTransferLocation.collectAsState()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.OutlinedTextField(
+                                value = defaultTransferLocation.ifEmpty { "Default (Documents/Timbrix/Transfers)" },
+                                onValueChange = { newValue ->
+                                    viewModel.updateDefaultTransferLocation(newValue)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
+                            Button(
+                                onClick = {
+                                    onSelectDirectory(defaultTransferLocation) { newPath ->
+                                        viewModel.updateDefaultTransferLocation(newPath)
+                                    }
+                                },
+                            ) {
+                                Text("Browse...")
+                            }
+                        }
                     }
                 }
             }
