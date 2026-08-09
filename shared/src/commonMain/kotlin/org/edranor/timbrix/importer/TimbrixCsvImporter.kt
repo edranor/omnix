@@ -8,7 +8,11 @@ import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
+import org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository
+import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 import org.edranor.timbrix.feature.referencedata.domain.CountryModel
+import org.edranor.timbrix.feature.referencedata.domain.DataSourceModel
+import org.edranor.timbrix.feature.referencedata.domain.DenominationModel
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -17,6 +21,7 @@ class TimbrixCsvImporter(
     private val countriesRepository: CountriesRepository,
     private val publishersRepository: PublishersRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
+    private val dataSourcesRepository: DataSourcesRepository,
 ) {
     @OptIn(ExperimentalUuidApi::class)
     suspend fun importCsv(csvContent: String): ImportResult {
@@ -58,6 +63,9 @@ class TimbrixCsvImporter(
                 val title = rowData["Title"] ?: "Unknown"
                 val countryName = rowData["Country"] ?: ""
                 val timbrixCountryJson = rowData["timbrix_country"]?.takeIf { it.isNotBlank() }
+                val timbrixCategoryJson = rowData["timbrix_category"]?.takeIf { it.isNotBlank() }
+                val timbrixDenominationJson = rowData["timbrix_denomination"]?.takeIf { it.isNotBlank() }
+                val timbrixSourceJson = rowData["timbrix_source"]?.takeIf { it.isNotBlank() }
 
                 var countryCode: String? = null
                 var countryShortName: String? = null
@@ -74,6 +82,42 @@ class TimbrixCsvImporter(
                     }
                 }
 
+                var categoryIdToUse = categoryId
+                if (timbrixCategoryJson != null) {
+                    try {
+                        val categoryModel = Json.decodeFromString<CategoryModel>(timbrixCategoryJson)
+                        categoriesRepository.upsertCategory(categoryModel)
+                        categoryIdToUse = categoryModel.id
+                    } catch (e: Exception) {
+                        println("Failed to parse timbrix_category: $e")
+                    }
+                }
+
+                var denominationModel: DenominationModel? = null
+                if (timbrixDenominationJson != null) {
+                    try {
+                        denominationModel = Json.decodeFromString<DenominationModel>(timbrixDenominationJson)
+                        countriesRepository.upsertDenomination(denominationModel)
+                    } catch (e: Exception) {
+                        println("Failed to parse timbrix_denomination: $e")
+                    }
+                }
+
+                var dataSourceModel: DataSourceModel? = null
+                if (timbrixSourceJson != null) {
+                    try {
+                        dataSourceModel = Json.decodeFromString<DataSourceModel>(timbrixSourceJson)
+                        dataSourcesRepository.addDataSource(
+                            id = dataSourceModel.id,
+                            name = dataSourceModel.name,
+                            code = dataSourceModel.code,
+                            baseUrl = dataSourceModel.baseUrl,
+                        )
+                    } catch (e: Exception) {
+                        println("Failed to parse timbrix_source: $e")
+                    }
+                }
+
                 val yearStr = rowData["Year"] ?: ""
                 val rawCatalogCodes = rowData["Catalog Codes"]?.takeIf { it.isNotBlank() } ?: ""
 
@@ -86,8 +130,9 @@ class TimbrixCsvImporter(
 
                 val detailsMap =
                     rowData.filterKeys {
-                        it != "Id" && it != "Title" && it != "Country" && it != "timbrix_country" && it != "Year" &&
-                            it != "Issue Date" && it != "Face Value" && it != "Catalog Codes"
+                        it != "Id" && it != "Title" && it != "Category" && it != "Country" && it != "Denomination" && it != "Source" &&
+                            it != "timbrix_category" && it != "timbrix_country" && it != "timbrix_denomination" && it != "timbrix_source" &&
+                            it != "Year" && it != "Issue Date" && it != "Face Value" && it != "Catalog Codes"
                     }.filterValues { it.isNotBlank() }
 
                 val detailsJson =
@@ -102,7 +147,7 @@ class TimbrixCsvImporter(
                 val itemModel =
                     ReferenceItemModel(
                         id = existingId ?: Uuid.random().toString(),
-                        categoryId = categoryId,
+                        categoryId = categoryIdToUse,
                         countryId = countryId,
                         countryName = countryName,
                         countryShortName = countryShortName ?: countryName,
@@ -110,12 +155,12 @@ class TimbrixCsvImporter(
                         issueYear = yearStr.toLongOrNull(),
                         issueDate = rowData["Issue Date"]?.takeIf { it.isNotBlank() },
                         faceValue = rowData["Face Value"]?.takeIf { it.isNotBlank() },
-                        denominationId = null,
-                        denominationName = null,
-                        denominationSymbol = null,
-                        denominationDisplayName = null,
-                        denominationIsSymbolPrefix = false,
-                        sourceId = "src_timbrix",
+                        denominationId = denominationModel?.id,
+                        denominationName = denominationModel?.name ?: rowData["Denomination"]?.takeIf { it.isNotBlank() },
+                        denominationSymbol = denominationModel?.symbol,
+                        denominationDisplayName = denominationModel?.displayName,
+                        denominationIsSymbolPrefix = denominationModel?.isSymbolPrefix ?: false,
+                        sourceId = dataSourceModel?.id ?: "src_timbrix",
                         sourceRef = sourceRef,
                         majorVariantRootSourceRef = null,
                         minorVariantRootSourceRef = null,

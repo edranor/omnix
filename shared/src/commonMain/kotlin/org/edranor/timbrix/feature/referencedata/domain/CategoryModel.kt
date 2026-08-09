@@ -1,7 +1,9 @@
 package org.edranor.timbrix.feature.referencedata.domain
 
+import kotlinx.serialization.Serializable
 import org.edranor.timbrix.database.Category_schema
 
+@Serializable
 data class CategoryModel(
     val id: String,
     val name: String,

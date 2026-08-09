@@ -248,4 +248,15 @@ class CountriesRepository(
             if (asFraction) 1L else 0L,
         )
     }
+
+    fun upsertDenomination(denomination: org.edranor.timbrix.feature.referencedata.domain.DenominationModel) {
+        queries.insertCountryDenomination(
+            denomination.id,
+            denomination.countryId,
+            denomination.name,
+            denomination.symbol,
+            denomination.displayName,
+            if (denomination.isSymbolPrefix) 1L else 0L,
+        )
+    }
 }

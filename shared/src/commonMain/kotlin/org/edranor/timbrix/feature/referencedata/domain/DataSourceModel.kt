@@ -1,5 +1,7 @@
 package org.edranor.timbrix.feature.referencedata.domain
 
+import kotlinx.serialization.Serializable
+
 /**
  * Domain model representing an external data source.
  *
@@ -7,6 +9,7 @@ package org.edranor.timbrix.feature.referencedata.domain
  * @property name The human-readable name of the data source.
  * @property baseUrl The base URL for the data source, if applicable.
  */
+@Serializable
 data class DataSourceModel(
     val id: String,
     val name: String,

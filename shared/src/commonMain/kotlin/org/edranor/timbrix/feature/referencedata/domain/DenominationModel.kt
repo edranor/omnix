@@ -1,5 +1,8 @@
 package org.edranor.timbrix.feature.referencedata.domain
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class DenominationModel(
     val id: String,
     val countryId: String,

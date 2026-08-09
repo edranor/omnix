@@ -38,6 +38,16 @@ class CategoriesRepository(
         queries.insertCategory(id, name, defaultUiSchema, "{}", defaultCatalogId)
     }
 
+    fun upsertCategory(category: org.edranor.timbrix.feature.referencedata.domain.CategoryModel) {
+        queries.insertCategory(
+            category.id,
+            category.name,
+            category.uiSchema,
+            category.validationSchema,
+            category.defaultCatalogId,
+        )
+    }
+
     /**
      * Retrieves a paginated flow of all categories.
      *
