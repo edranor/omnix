@@ -139,6 +139,7 @@ private fun handleImport(
                     org.edranor.timbrix.importer.TimbrixCsvImporter(
                         org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
                         org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+                        org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
                         org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
                     )
                 val result = importer.importCsv(content)

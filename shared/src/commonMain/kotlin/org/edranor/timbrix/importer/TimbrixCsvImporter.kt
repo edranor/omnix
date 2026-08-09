@@ -1,0 +1,163 @@
+package org.edranor.timbrix.importer
+
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+class TimbrixCsvImporter(
+    private val categoriesRepository: CategoriesRepository,
+    private val countriesRepository: CountriesRepository,
+    private val publishersRepository: PublishersRepository,
+    private val referenceItemsRepository: ReferenceItemsRepository,
+) {
+    @OptIn(ExperimentalUuidApi::class)
+    suspend fun importCsv(csvContent: String): ImportResult {
+        val lines = csvContent.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.size < 3) return ImportResult(0, listOf("Invalid Timbrix CSV format: insufficient lines"))
+
+        if (!lines[0].startsWith("Source:Timbrix")) {
+            return ImportResult(0, listOf("Invalid Timbrix CSV format: missing Source header"))
+        }
+
+        val categoryLine = lines[1]
+        if (!categoryLine.startsWith("Category:")) {
+            return ImportResult(0, listOf("Invalid Timbrix CSV format: missing Category header"))
+        }
+
+        val categoryName = categoryLine.substringAfter("Category:").trim()
+        val categoryId = categoryName.lowercase().replace(" ", "_")
+        categoriesRepository.ensureCategoryExists(categoryId, categoryName)
+
+        referenceItemsRepository.ensureDataSourceExists("src_timbrix", "Timbrix Native", "timbrix", "timbrix")
+
+        val headerLine = lines[2]
+        val headers = parseCsvLine(headerLine)
+
+        var importedCount = 0
+        val errors = mutableListOf<String>()
+
+        referenceItemsRepository.transaction {
+            for (i in 3 until lines.size) {
+                val row = parseCsvLine(lines[i])
+                if (row.size != headers.size) {
+                    errors.add("Line $i: Column count mismatch")
+                    continue
+                }
+
+                val rowData = headers.zip(row).toMap()
+
+                val sourceRef = rowData["Id"] ?: Uuid.random().toString()
+                val title = rowData["Title"] ?: "Unknown"
+                val countryName = rowData["Country"] ?: ""
+                val yearStr = rowData["Year"] ?: ""
+                val year = yearStr.toLongOrNull()
+                val issueDate = rowData["Issue Date"]?.takeIf { it.isNotBlank() }
+                val faceValue = rowData["Face Value"]?.takeIf { it.isNotBlank() }
+                val rawCatalogCodes = rowData["Catalog Codes"]?.takeIf { it.isNotBlank() } ?: ""
+
+                val countryId =
+                    if (countryName.isNotBlank()) {
+                        countriesRepository.getOrCreateCountry(countryName)
+                    } else {
+                        null
+                    }
+
+                val detailsMap =
+                    rowData.filterKeys {
+                        it != "Id" && it != "Title" && it != "Country" && it != "Year" &&
+                            it != "Issue Date" && it != "Face Value" && it != "Catalog Codes"
+                    }.filterValues { it.isNotBlank() }
+
+                val detailsJson =
+                    buildJsonObject {
+                        for ((k, v) in detailsMap) {
+                            put(k, v)
+                        }
+                    }
+
+                val existingId = referenceItemsRepository.getReferenceItemIdBySource("src_timbrix", sourceRef)
+
+                val itemModel =
+                    ReferenceItemModel(
+                        id = existingId ?: Uuid.random().toString(),
+                        categoryId = categoryId,
+                        countryId = countryId,
+                        countryName = countryName,
+                        countryShortName = countryName,
+                        title = title,
+                        issueYear = year,
+                        issueDate = issueDate,
+                        faceValue = faceValue,
+                        denominationId = null,
+                        denominationName = null,
+                        denominationSymbol = null,
+                        denominationDisplayName = null,
+                        denominationIsSymbolPrefix = false,
+                        sourceId = "src_timbrix",
+                        sourceRef = sourceRef,
+                        majorVariantRootSourceRef = null,
+                        minorVariantRootSourceRef = null,
+                        overprintRootSourceRef = null,
+                        catalogCode = null,
+                        defaultCatalogName = null,
+                        details = detailsJson,
+                    )
+
+                try {
+                    referenceItemsRepository.insertReferenceItem(itemModel)
+
+                    if (rawCatalogCodes.isNotBlank()) {
+                        for (codePair in rawCatalogCodes.split(",")) {
+                            val parts = codePair.split(":")
+                            if (parts.size != 2) continue
+
+                            val catCodeId = parts[0].trim()
+                            val catCodeVal = parts[1].trim()
+
+                            val catId = publishersRepository.getOrCreatePublisher(catCodeId, catCodeId)
+                            referenceItemsRepository.insertPublisherCode(itemModel.id, catId, catCodeVal)
+                        }
+                    }
+
+                    importedCount++
+                } catch (e: Exception) {
+                    errors.add("Failed to insert item '$title': ${e.message}")
+                }
+            }
+        }
+
+        return ImportResult(importedCount, errors)
+    }
+
+    private fun parseCsvLine(line: String): List<String> {
+        val result = mutableListOf<String>()
+        var current = StringBuilder()
+        var inQuotes = false
+        var i = 0
+        while (i < line.length) {
+            val char = line[i]
+            if (char == '\"') {
+                if (inQuotes && i + 1 < line.length && line[i + 1] == '\"') {
+                    current.append('\"')
+                    i++
+                } else {
+                    inQuotes = !inQuotes
+                }
+            } else if (char == ',' && !inQuotes) {
+                result.add(current.toString())
+                current = StringBuilder()
+            } else {
+                current.append(char)
+            }
+            i++
+        }
+        result.add(current.toString())
+        return result
+    }
+}

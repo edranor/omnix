@@ -1,0 +1,35 @@
+--- desktopApp/src/main/kotlin/org/edranor/timbrix/Main.kt
++++ desktopApp/src/main/kotlin/org/edranor/timbrix/Main.kt
+@@ -128,40 +128,42 @@
+-    val dialog = FileDialog(null as Frame?, "Select Colnect CSV Files", FileDialog.LOAD)
+-    dialog.isMultipleMode = true
+-    dialog.file = "*.csv"
+-    dialog.isVisible = true
+-
+-    val selectedFiles = dialog.files
+-
+-    if (selectedFiles.isNotEmpty()) {
+-        scope.launch(Dispatchers.IO) {
+-            val importer =
+-                ColnectImporter(
+-                    org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
+-                    org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
+-                    org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+-                    org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+-                )
+-            var total = 0
+-            selectedFiles.forEach { file ->
+-                println("Importing ${file.name} from UI...")
+-                val result = importer.importCsv(file.readText(), file.name)
+-                total += result.importedCount
+-                if (result.errors.isNotEmpty()) {
+-                    println("Errors for ${file.name}:")
+-                    result.errors.forEach { println(" - $it") }
+-                }
+-            }
+-            println("UI Import Complete! Total: $total")
+-            onImportComplete(total)
+-        }
+-        return true
+-    }
+-    return false
