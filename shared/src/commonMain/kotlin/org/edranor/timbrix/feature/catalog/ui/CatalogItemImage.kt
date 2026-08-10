@@ -106,16 +106,16 @@ fun CatalogItemImage(
         }
 
     val containerColor =
-        backgroundColor ?: if (isDraggingOver) {
+        if (isDraggingOver) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)
         } else if (imageResource == null) {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
         } else {
-            MaterialTheme.colorScheme.surfaceVariant
+            backgroundColor ?: MaterialTheme.colorScheme.surfaceVariant
         }
 
     val border =
-        if (backgroundColor != null) {
+        if (backgroundColor != null && imageResource != null) {
             null // Don't draw border if background is overridden (usually means it's inside a panel)
         } else if (isDraggingOver) {
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
