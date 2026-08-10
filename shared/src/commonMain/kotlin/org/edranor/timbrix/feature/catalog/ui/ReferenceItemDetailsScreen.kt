@@ -71,7 +71,7 @@ fun ReferenceItemDetailsScreen(
     }
 
     var selectedTabIndex by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Details", "Tags", "Images", "References", "Variants")
+    val tabs = listOf("Details", "Tags", "Images", "Variants")
 
     Scaffold(
         topBar = {
@@ -110,8 +110,7 @@ fun ReferenceItemDetailsScreen(
                         0 -> DetailsTab(currentItem, viewModel::loadImageBlob)
                         1 -> TagsTab(currentItem, allTags)
                         2 -> ImagesTab(currentItem, viewModel::loadImageBlob)
-                        3 -> ReferencesTab(currentItem)
-                        4 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
+                        3 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
                     }
                 }
             }
@@ -250,6 +249,14 @@ private fun DetailsTab(
 
         if (itemSpecifics.isNotEmpty()) {
             DetailSection(title = "Item Specifics", items = itemSpecifics, columns = 3)
+        }
+
+        if (item.allCatalogs.isNotEmpty()) {
+            DetailSection(
+                title = "Catalog References",
+                items = item.allCatalogs.map { "${it.name} (${it.code})" to it.value },
+                columns = 2,
+            )
         }
     }
 }
@@ -507,31 +514,6 @@ private fun ImagesTab(
                 }
             }
         }
-    }
-}
-
-@Composable
-@Suppress("ktlint:standard:function-naming", "FunctionName")
-private fun ReferencesTab(item: ReferenceItemModel) {
-    if (item.allCatalogs.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No catalog references available", style = MaterialTheme.typography.bodyLarge)
-        }
-        return
-    }
-
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(Dimens.paddingLarge),
-    ) {
-        DetailSection(
-            title = "Catalog References",
-            items = item.allCatalogs.map { "${it.name} (${it.code})" to it.value },
-            columns = 2,
-        )
     }
 }
 
