@@ -49,46 +49,43 @@ fun VariantBadges(
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall), modifier = modifier) {
         if (item.majorVariantRootSourceRef != null && onLoadMajorVariants != null) {
+            val isBase = item.sourceRef == item.majorVariantRootSourceRef
             VariantBadgeWithTooltip(
-                text = "Maj",
+                text = if (isBase) "Maj (Base)" else "Maj",
                 backgroundColor = MaterialTheme.colorScheme.primaryContainer,
                 textColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 variantType = "Major",
                 variants = variantCache["major_${item.majorVariantRootSourceRef}"],
+                currentItemId = item.id,
+                rootSourceRef = item.majorVariantRootSourceRef,
                 onLoadVariants = { onLoadMajorVariants(item.majorVariantRootSourceRef) },
             )
         }
 
-        // If it's a root of a minor variant group, or a minor variant itself
         if (item.minorVariantRootSourceRef != null && onLoadMinorVariants != null) {
-            if (item.sourceRef == item.minorVariantRootSourceRef) {
-                VariantBadgeWithTooltip(
-                    text = "Base",
-                    backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    textColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    variantType = "Minor (Base)",
-                    variants = variantCache["minor_${item.minorVariantRootSourceRef}"],
-                    onLoadVariants = { onLoadMinorVariants(item.minorVariantRootSourceRef) },
-                )
-            } else {
-                VariantBadgeWithTooltip(
-                    text = "Min",
-                    backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
-                    textColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    variantType = "Minor",
-                    variants = variantCache["minor_${item.minorVariantRootSourceRef}"],
-                    onLoadVariants = { onLoadMinorVariants(item.minorVariantRootSourceRef) },
-                )
-            }
+            val isBase = item.sourceRef == item.minorVariantRootSourceRef
+            VariantBadgeWithTooltip(
+                text = if (isBase) "Min (Base)" else "Min",
+                backgroundColor = if (isBase) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                textColor = if (isBase) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                variantType = "Minor",
+                variants = variantCache["minor_${item.minorVariantRootSourceRef}"],
+                currentItemId = item.id,
+                rootSourceRef = item.minorVariantRootSourceRef,
+                onLoadVariants = { onLoadMinorVariants(item.minorVariantRootSourceRef) },
+            )
         }
 
         if (item.overprintRootSourceRef != null && onLoadOverprintVariants != null) {
+            val isBase = item.sourceRef == item.overprintRootSourceRef
             VariantBadgeWithTooltip(
-                text = "Ovp",
+                text = if (isBase) "Ovp (Base)" else "Ovp",
                 backgroundColor = MaterialTheme.colorScheme.errorContainer,
                 textColor = MaterialTheme.colorScheme.onErrorContainer,
                 variantType = "Overprint",
                 variants = variantCache["overprint_${item.overprintRootSourceRef}"],
+                currentItemId = item.id,
+                rootSourceRef = item.overprintRootSourceRef,
                 onLoadVariants = { onLoadOverprintVariants(item.overprintRootSourceRef) },
             )
         }
@@ -104,6 +101,8 @@ private fun VariantBadgeWithTooltip(
     textColor: Color,
     variantType: String,
     variants: List<ReferenceItemModel>?,
+    currentItemId: String,
+    rootSourceRef: String?,
     onLoadVariants: () -> Unit,
 ) {
     val tooltipState = rememberTooltipState()
@@ -143,28 +142,72 @@ private fun VariantBadgeWithTooltip(
                             Text("Loading $variantType variants...")
                         }
                     } else {
+                        val isOnlySelf = variants.size <= 1
                         Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
                             Text(
-                                text = "$variantType Variants",
+                                text = "$variantType Variant Group",
                                 style = MaterialTheme.typography.titleSmall,
                             )
-                            variants.forEach { variant ->
-                                val refCode =
-                                    variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it]" }
-                                        ?: variant.sourceRef?.let { "[${variant.sourceCode ?: "?"}: $it]" }
-                                        ?: ""
-                                val details =
-                                    buildList {
-                                        add(variant.displayFaceValue)
-                                        variant.color?.let { add(it) }
-                                        add(variant.issueYear?.toString() ?: "?")
-                                    }.joinToString(" | ")
-
+                            if (isOnlySelf) {
                                 Text(
-                                    text = listOf("-", refCode, variant.title, "($details)").filter { it.isNotBlank() }.joinToString(" "),
+                                    text = "No other variants loaded",
                                     style = MaterialTheme.typography.bodySmall,
-                                    softWrap = false,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 )
+                            } else {
+                                val baseItem = variants.find { it.sourceRef != null && it.sourceRef == rootSourceRef }
+                                val children = variants.filter { it.id != baseItem?.id }
+
+                                val renderItem = @androidx.compose.runtime.Composable { variant: ReferenceItemModel, isChild: Boolean ->
+                                    val refCode =
+                                        variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it]" }
+                                            ?: variant.sourceRef?.let { "[${variant.sourceCode ?: "?"}: $it]" }
+                                            ?: ""
+
+                                    val maxTitleLen = 35
+                                    val shortTitle =
+                                        if (variant.title.length > maxTitleLen) {
+                                            variant.title.take(maxTitleLen).trim() + "..."
+                                        } else {
+                                            variant.title
+                                        }
+
+                                    val details =
+                                        buildList {
+                                            add(variant.displayFaceValue)
+                                            variant.color?.let { add(it) }
+                                            add(variant.issueYear?.toString() ?: "?")
+                                        }.joinToString(" | ")
+
+                                    val indent = if (isChild) "   └─ " else ""
+                                    val fontWeight =
+                                        if (variant.id == currentItemId) androidx.compose.ui.text.font.FontWeight.Bold else null
+                                    val color =
+                                        if (variant.id == currentItemId) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            androidx.compose.material3.LocalContentColor.current
+                                        }
+
+                                    Text(
+                                        text =
+                                            indent +
+                                                listOf(refCode, shortTitle, "($details)")
+                                                    .filter { it.isNotBlank() }
+                                                    .joinToString(" "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = fontWeight,
+                                        color = color,
+                                        softWrap = false,
+                                    )
+                                }
+
+                                if (baseItem != null) {
+                                    renderItem(baseItem, false)
+                                }
+                                children.forEach { variant ->
+                                    renderItem(variant, baseItem != null)
+                                }
                             }
                         }
                     }

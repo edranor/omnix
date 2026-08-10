@@ -556,15 +556,21 @@ private fun VariantsTab(
     minorVariants: List<ReferenceItemModel>,
     overprintVariants: List<ReferenceItemModel>,
 ) {
-    if (majorVariants.isEmpty() && minorVariants.isEmpty() && overprintVariants.isEmpty()) {
+    if (majorVariants.size <= 1 && minorVariants.size <= 1 && overprintVariants.size <= 1) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No variants available", style = MaterialTheme.typography.bodyLarge)
+            Text("No other variants loaded", style = MaterialTheme.typography.bodyLarge)
         }
         return
     }
 
     var selectedFilter by remember { mutableStateOf("All") }
-    val filters = listOf("All", "Major", "Minor", "Overprint")
+    val filters =
+        buildList {
+            add("All")
+            if (majorVariants.size > 1) add("Major")
+            if (minorVariants.size > 1) add("Minor")
+            if (overprintVariants.size > 1) add("Overprint")
+        }
 
     Column(
         modifier =
@@ -591,14 +597,14 @@ private fun VariantsTab(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
         ) {
-            if (majorVariants.isNotEmpty() && (selectedFilter == "All" || selectedFilter == "Major")) {
-                VariantSection("Major Variants", majorVariants)
+            if (majorVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Major")) {
+                VariantSection("Major Variant Group", majorVariants, item.majorVariantRootSourceRef, item.id)
             }
-            if (minorVariants.isNotEmpty() && (selectedFilter == "All" || selectedFilter == "Minor")) {
-                VariantSection("Minor Variants", minorVariants)
+            if (minorVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Minor")) {
+                VariantSection("Minor Variant Group", minorVariants, item.minorVariantRootSourceRef, item.id)
             }
-            if (overprintVariants.isNotEmpty() && (selectedFilter == "All" || selectedFilter == "Overprint")) {
-                VariantSection("Overprint Variants", overprintVariants)
+            if (overprintVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Overprint")) {
+                VariantSection("Overprint Variant Group", overprintVariants, item.overprintRootSourceRef, item.id)
             }
         }
     }
@@ -609,19 +615,39 @@ private fun VariantsTab(
 private fun VariantSection(
     title: String,
     variants: List<ReferenceItemModel>,
+    rootSourceRef: String?,
+    currentItemId: String,
 ) {
-    Column(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = MaterialTheme.shapes.medium,
     ) {
-        Text(
-            text = title.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
-        )
-        variants.forEach { variant ->
-            VariantCard(variant)
+        Column(modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge)) {
+            Text(
+                text = title.uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = Dimens.paddingMedium),
+                letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
+            )
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+            ) {
+                val baseItem = variants.find { it.sourceRef != null && it.sourceRef == rootSourceRef }
+                val children = variants.filter { it.id != baseItem?.id }
+
+                if (baseItem != null) {
+                    VariantRow(baseItem, rootSourceRef, baseItem.id == currentItemId, isChild = false)
+                }
+
+                children.forEachIndexed { index, variant ->
+                    VariantRow(variant, rootSourceRef, variant.id == currentItemId, isChild = baseItem != null)
+                }
+            }
         }
     }
 }
@@ -629,27 +655,38 @@ private fun VariantSection(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
-private fun VariantCard(variant: ReferenceItemModel) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+private fun VariantRow(
+    variant: ReferenceItemModel,
+    rootSourceRef: String?,
+    isCurrentItem: Boolean,
+    isChild: Boolean,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
     ) {
+        if (isChild) {
+            Text(
+                text = "└─ ",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.padding(end = Dimens.paddingSmall),
+            )
+        }
+
         Column(
-            modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(text = variant.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = variant.catalogCode ?: "Unknown Code",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+            val catalogCodeStr = variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it] " } ?: ""
+            val currentStr = if (isCurrentItem) " (Current)" else ""
+            val titleText = catalogCodeStr + variant.title + currentStr
+
+            Text(
+                text = titleText,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (isCurrentItem) FontWeight.Bold else FontWeight.SemiBold,
+                color = if (isCurrentItem) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current,
+            )
 
             val details =
                 buildList {
