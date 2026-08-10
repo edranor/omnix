@@ -48,8 +48,7 @@ The **Catalog** is where you store your actual collection.
 - **Dynamic Fields**: Because categories define their own UI Schemas, a Stamp might show fields like "Watermark" or "Perforation", whereas a Coin might show "Weight" and "Diameter".
 - **Catalog Codes**: Items can be linked to official publisher catalogs (e.g., Scott: #456, Michel: #123).
 
-You can easily navigate through your catalog using the intuitive DataGrid, sorting and filtering items based on their properties.
-
+You can easily navigate through your catalog using the intuitive list and table views, sorting and filtering items based on their properties. A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts and centralized pagination controls.
 ---
 
 ## Data Transfer & Security (Import/Export vs Backup/Restore)
