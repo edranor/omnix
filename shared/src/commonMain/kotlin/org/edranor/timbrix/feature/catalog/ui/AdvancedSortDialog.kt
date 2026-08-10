@@ -1,0 +1,264 @@
+@file:Suppress("FunctionName", "ktlint:standard:function-naming")
+
+package org.edranor.timbrix.feature.catalog.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+
+data class SortCondition(
+    val entity: String = "Item",
+    val attribute: String = "Title",
+    val isAscending: Boolean = true,
+    val id: Long = kotlin.random.Random.nextLong(),
+)
+
+@Composable
+fun AdvancedSortDialog(
+    initialSortQuery: String = "",
+    onDismissRequest: () -> Unit,
+    onApplySort: (String) -> Unit,
+    dynamicDetailFields: List<String> = emptyList(),
+) {
+    val fieldGroups =
+        remember(dynamicDetailFields) {
+            val detailsMap =
+                (
+                    listOf(
+                        "Series", "Themes", "Color", "Composition", "Format", "Shape",
+                        "Emission", "Watermark", "Printer", "Perforation", "Paper",
+                        "Gum", "Orientation", "Weight", "Edge", "Currency", "Size",
+                    ) + dynamicDetailFields
+                ).distinct().sorted().associateWith { it }
+
+            mapOf(
+                "Item" to
+                    mapOf(
+                        "Title" to "title",
+                        "Year" to "year",
+                        "Issue Date" to "issue_date",
+                        "Face Value" to "face_value",
+                        "Catalog Code" to "catalog.code",
+                    ),
+                "Country" to
+                    mapOf(
+                        "Name" to "country.name",
+                        "Code" to "country.code",
+                        "Short Name" to "country.short_name",
+                    ),
+                "Source" to
+                    mapOf(
+                        "Name" to "source.name",
+                        "Code" to "source.code",
+                        "Source Ref" to "source.ref",
+                    ),
+                "Details" to detailsMap,
+            )
+        }
+
+    val directions = listOf("Ascending" to true, "Descending" to false)
+
+    val initialConditions =
+        remember(initialSortQuery) {
+            if (initialSortQuery.isBlank()) {
+                listOf(SortCondition())
+            } else {
+                val parsed = org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(initialSortQuery).parse()
+                if (parsed.isEmpty()) {
+                    listOf(SortCondition())
+                } else {
+                    parsed.map { sortExpr ->
+                        var foundEntity = "Item"
+                        var foundAttr = sortExpr.field
+                        for ((entity, attrs) in fieldGroups) {
+                            for ((attr, field) in attrs) {
+                                if (field.equals(sortExpr.field, ignoreCase = true)) {
+                                    foundEntity = entity
+                                    foundAttr = attr
+                                    break
+                                }
+                            }
+                        }
+                        SortCondition(
+                            entity = foundEntity,
+                            attribute = foundAttr,
+                            isAscending = sortExpr.isAscending,
+                        )
+                    }
+                }
+            }
+        }
+
+    var conditions by remember(initialConditions) { mutableStateOf(initialConditions) }
+
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.padding(16.dp).widthIn(max = 1000.dp).fillMaxWidth(),
+            shadowElevation = 8.dp,
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Sort Builder", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = onDismissRequest) {
+                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                val lazyListState = rememberLazyListState()
+                val reorderableState =
+                    rememberReorderableLazyListState(lazyListState) { from, to ->
+                        conditions =
+                            conditions.toMutableList().apply {
+                                add(to.index, removeAt(from.index))
+                            }
+                    }
+
+                LazyColumn(state = lazyListState, modifier = Modifier.weight(1f, fill = false)) {
+                    itemsIndexed(conditions, key = { _, condition -> condition.id }) { index, condition ->
+                        ReorderableItem(reorderableState, key = condition.id) { isDragging ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IconButton(
+                                    onClick = {},
+                                    modifier = Modifier.draggableHandle(),
+                                ) {
+                                    Icon(Icons.Default.DragIndicator, contentDescription = "Reorder")
+                                }
+                                Spacer(modifier = Modifier.width(4.dp))
+                                // Entity
+                                SimpleDropdown(
+                                    options = fieldGroups.keys.toList(),
+                                    selected = condition.entity,
+                                    onSelected = { newEntity ->
+                                        val newAttr = fieldGroups[newEntity]?.keys?.firstOrNull() ?: ""
+                                        conditions =
+                                            conditions.toMutableList().apply {
+                                                this[index] = condition.copy(entity = newEntity, attribute = newAttr)
+                                            }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                // Attribute
+                                val attrOptions = fieldGroups[condition.entity]?.keys?.toList() ?: emptyList()
+                                SimpleDropdown(
+                                    options = attrOptions,
+                                    selected = condition.attribute,
+                                    onSelected = { newAttr ->
+                                        conditions = conditions.toMutableList().apply { this[index] = condition.copy(attribute = newAttr) }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                // Direction
+                                val selectedDirLabel = if (condition.isAscending) "Ascending" else "Descending"
+                                SimpleDropdown(
+                                    options = directions.map { it.first },
+                                    selected = selectedDirLabel,
+                                    onSelected = { newDirLabel ->
+                                        val newIsAscending = directions.find { it.first == newDirLabel }?.second ?: true
+                                        conditions =
+                                            conditions.toMutableList().apply {
+                                                this[index] = condition.copy(isAscending = newIsAscending)
+                                            }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                IconButton(onClick = {
+                                    conditions = conditions.toMutableList().apply { removeAt(index) }
+                                    if (conditions.isEmpty()) {
+                                        conditions = listOf(SortCondition())
+                                    }
+                                }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Remove Condition")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = {
+                        conditions = conditions + SortCondition()
+                    }) {
+                        Icon(Icons.Default.Add, contentDescription = "Add Condition")
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Add Condition")
+                    }
+
+                    if (conditions.size > 1) {
+                        TextButton(onClick = {
+                            conditions = listOf(SortCondition())
+                        }) {
+                            Icon(Icons.Default.Clear, contentDescription = "Clear All")
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Clear All")
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onDismissRequest) {
+                        Text("Cancel")
+                    }
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Button(onClick = {
+                        val queryStr =
+                            conditions.filter { it.attribute.isNotBlank() }.joinToString(", ") { cond ->
+                                val actualField = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
+                                val dir = if (cond.isAscending) "ASC" else "DESC"
+                                "$actualField $dir"
+                            }
+                        onApplySort(queryStr)
+                        onDismissRequest()
+                    }) {
+                        Text("Apply Sort")
+                    }
+                }
+            }
+        }
+    }
+}

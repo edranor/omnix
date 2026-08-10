@@ -36,41 +36,43 @@ fun AdvancedSearchDialog(
     onApplyQuery: (String) -> Unit,
     fetchSuggestions: (suspend (String, String) -> List<String>)? = null,
     fetchMatchCount: (suspend (String) -> Long)? = null,
+    dynamicDetailFields: List<String> = emptyList(),
 ) {
     val fieldGroups =
-        mapOf(
-            "Item" to
-                mapOf(
-                    "Title" to "title",
-                    "Year" to "year",
-                    "Issue Date" to "issue_date",
-                    "Face Value" to "face_value",
-                    "Catalog Code" to "catalog.code",
-                ),
-            "Country" to
-                mapOf(
-                    "Name" to "country.name",
-                    "Code" to "country.code",
-                    "Short Name" to "country.short_name",
-                ),
-            "Source" to
-                mapOf(
-                    "Name" to "source.name",
-                    "Code" to "source.code",
-                ),
-            "Details" to
-                mapOf(
-                    "Color" to "color",
-                    "Composition" to "composition",
-                    "Format" to "format",
-                    "Emission" to "emission",
-                    "Watermark" to "watermark",
-                    "Printer" to "printer",
-                    "Perforation" to "perforation",
-                    "Currency" to "currency",
-                    "Size" to "size",
-                ),
-        )
+        remember(dynamicDetailFields) {
+            val detailsMap =
+                (
+                    listOf(
+                        "Series", "Themes", "Color", "Composition", "Format", "Shape",
+                        "Emission", "Watermark", "Printer", "Perforation", "Paper",
+                        "Gum", "Orientation", "Weight", "Edge", "Currency", "Size",
+                    ) + dynamicDetailFields
+                ).distinct().sorted().associateWith { it.lowercase() }
+
+            mapOf(
+                "Item" to
+                    mapOf(
+                        "Title" to "title",
+                        "Year" to "year",
+                        "Issue Date" to "issue_date",
+                        "Face Value" to "face_value",
+                        "Catalog Code" to "catalog.code",
+                    ),
+                "Country" to
+                    mapOf(
+                        "Name" to "country.name",
+                        "Code" to "country.code",
+                        "Short Name" to "country.short_name",
+                    ),
+                "Source" to
+                    mapOf(
+                        "Name" to "source.name",
+                        "Code" to "source.code",
+                        "Source Ref" to "source.ref",
+                    ),
+                "Details" to detailsMap,
+            )
+        }
 
     val operators = listOf("=", "!=", "<", ">", "<=", ">=", "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "IN")
     val logicalOps = listOf("AND", "OR")

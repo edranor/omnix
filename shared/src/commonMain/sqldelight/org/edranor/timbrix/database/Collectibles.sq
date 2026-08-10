@@ -530,6 +530,7 @@ CREATE TABLE saved_dataset (
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     query_string TEXT NOT NULL,
+    sort_query TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -540,8 +541,8 @@ WHERE category_id = ?
 ORDER BY name ASC;
 
 insertSavedDataset:
-INSERT INTO saved_dataset (id, category_id, name, query_string)
-VALUES (?, ?, ?, ?);
+INSERT INTO saved_dataset (id, category_id, name, query_string, sort_query)
+VALUES (?, ?, ?, ?, ?);
 
 deleteSavedDataset:
 DELETE FROM saved_dataset
@@ -549,7 +550,7 @@ WHERE id = ?;
 
 updateSavedDataset:
 UPDATE saved_dataset
-SET query_string = ?
+SET query_string = ?, sort_query = ?
 WHERE id = ?;
 
 CREATE TABLE system_settings (

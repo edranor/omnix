@@ -3,15 +3,7 @@ package org.edranor.timbrix.feature.catalog.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +17,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.ViewList
@@ -91,7 +84,6 @@ fun CatalogScreen(
     viewModel: CatalogViewModel = koinViewModel(),
     layoutViewModel: CatalogLayoutViewModel = koinViewModel(),
 ) {
-    val isTableView by layoutViewModel.isTableView.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val currentPage by viewModel.currentPage.collectAsState()
     val items by viewModel.items.collectAsState(initial = emptyList())
@@ -106,6 +98,14 @@ fun CatalogScreen(
     var showAdvancedSearch by remember { mutableStateOf(false) }
     var showSaveDatasetDialog by remember { mutableStateOf(false) }
 
+    val allColumns by layoutViewModel.allColumns.collectAsState()
+    val dynamicDetails =
+        remember(allColumns) {
+            allColumns.filterIsInstance<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail>()
+                .map { it.jsonKey }
+                .sorted()
+        }
+
     if (showAdvancedSearch) {
         AdvancedSearchDialog(
             initialQuery = searchQuery,
@@ -113,20 +113,34 @@ fun CatalogScreen(
             onApplyQuery = { queryStr -> viewModel.setSearchQuery(queryStr) },
             fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) },
             fetchMatchCount = { query -> viewModel.getMatchCount(query) },
+            dynamicDetailFields = dynamicDetails,
+        )
+    }
+
+    val sortQuery by viewModel.sortQuery.collectAsState()
+    var showAdvancedSort by remember { mutableStateOf(false) }
+
+    if (showAdvancedSort) {
+        AdvancedSortDialog(
+            initialSortQuery = sortQuery,
+            onDismissRequest = { showAdvancedSort = false },
+            onApplySort = { queryStr -> viewModel.setSortQuery(queryStr) },
+            dynamicDetailFields = dynamicDetails,
         )
     }
 
     if (showSaveDatasetDialog) {
         SaveDatasetDialog(
             existingDatasets = savedDatasets,
+            hasActiveSort = sortQuery.isNotBlank(),
             onDismiss = { showSaveDatasetDialog = false },
-            onSaveNew = { name ->
-                viewModel.saveDataset(name, searchQuery)
+            onSaveNew = { name, includeSort ->
+                viewModel.saveDataset(name, searchQuery, if (includeSort) sortQuery else null)
                 coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' saved successfully") }
                 showSaveDatasetDialog = false
             },
-            onUpdateExisting = { datasetId ->
-                viewModel.updateDataset(datasetId, searchQuery)
+            onUpdateExisting = { datasetId, includeSort ->
+                viewModel.updateDataset(datasetId, searchQuery, if (includeSort) sortQuery else null)
                 val name = savedDatasets.find { it.id == datasetId }?.name ?: "Dataset"
                 coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' updated successfully") }
                 showSaveDatasetDialog = false
@@ -193,9 +207,9 @@ fun CatalogScreen(
         )
     }
 
+    val isTableView by layoutViewModel.isTableView.collectAsState()
     val tableVisibleColumns by layoutViewModel.tableVisibleColumns.collectAsState()
     val cardVisibleColumns by layoutViewModel.cardVisibleColumns.collectAsState()
-    val allColumns by layoutViewModel.allColumns.collectAsState()
     val columnAlignments by layoutViewModel.columnAlignments.collectAsState()
     val columnWeights by layoutViewModel.columnWeights.collectAsState()
     val tableColumnAbbreviations by layoutViewModel.tableColumnAbbreviations.collectAsState()
@@ -213,6 +227,7 @@ fun CatalogScreen(
     val isDiscoveringFields by layoutViewModel.isDiscoveringFields.collectAsState()
 
     val cardShowImages by layoutViewModel.cardShowImages.collectAsState()
+
     val variantCache by viewModel.variantCache.collectAsState()
 
     val categories by viewModel.categories.collectAsState()
@@ -225,8 +240,16 @@ fun CatalogScreen(
     var showSettingsPanel by remember { mutableStateOf(false) }
     var panelOnLeft by remember { mutableStateOf(false) }
     var showCategoryDropdown by remember { mutableStateOf(false) }
-    var showSearchBar by remember { mutableStateOf(searchQuery.isNotEmpty()) }
     var searchModeRawText by remember { mutableStateOf(false) }
+    var showSearchBar by remember { mutableStateOf(searchQuery.isNotEmpty()) }
+    var sortModeRawText by remember { mutableStateOf(false) }
+    var showSortBar by remember { mutableStateOf(sortQuery.isNotBlank()) }
+
+    LaunchedEffect(sortQuery) {
+        if (sortQuery.isNotBlank()) {
+            showSortBar = true
+        }
+    }
 
     val pageSize = viewModel.pageSize
     val totalPages = if (totalCount == 0L) 1 else ((totalCount + pageSize - 1) / pageSize).toInt()
@@ -365,6 +388,11 @@ fun CatalogScreen(
                                             text = { Text("  ↳ ${dataset.name}", style = MaterialTheme.typography.bodyMedium) },
                                             onClick = {
                                                 viewModel.setSearchQuery(dataset.queryString)
+                                                if (dataset.sortQuery != null) {
+                                                    viewModel.setSortQuery(dataset.sortQuery)
+                                                } else {
+                                                    viewModel.setSortQuery("")
+                                                }
                                                 showCategoryDropdown = false
                                             },
                                         )
@@ -388,6 +416,34 @@ fun CatalogScreen(
                     }
                 },
                 actions = {
+                    if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Save Dataset") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = { showSaveDatasetDialog = true }) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = Icons.Default.Bookmarks,
+                                    contentDescription = "Save Dataset",
+                                )
+                            }
+                        }
+                    }
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text("Toggle Sort Bar") } },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(onClick = {
+                            showSortBar = !showSortBar
+                        }) {
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Default.Sort,
+                                contentDescription = "Toggle Sort Bar",
+                            )
+                        }
+                    }
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
                         tooltip = { PlainTooltip { Text("Toggle Search Bar") } },
@@ -395,7 +451,6 @@ fun CatalogScreen(
                     ) {
                         IconButton(onClick = {
                             showSearchBar = !showSearchBar
-                            if (showSearchBar) showSettingsPanel = false
                         }) {
                             androidx.compose.material3.Icon(
                                 imageVector = Icons.Default.Search,
@@ -456,7 +511,10 @@ fun CatalogScreen(
                         IconButton(
                             onClick = {
                                 showSettingsPanel = !showSettingsPanel
-                                if (showSettingsPanel) showSearchBar = false
+                                if (showSettingsPanel) {
+                                    showSearchBar = false
+                                    showSortBar = false
+                                }
                             },
                             enabled = activeCategoryId != null,
                         ) {
@@ -576,21 +634,6 @@ fun CatalogScreen(
                                         imageVector = Icons.Default.Tune,
                                         contentDescription = "Search Builder",
                                     )
-                                }
-                            }
-
-                            if (searchQuery.isNotEmpty()) {
-                                TooltipBox(
-                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-                                    tooltip = { PlainTooltip { Text("Save Query as Dataset") } },
-                                    state = rememberTooltipState(),
-                                ) {
-                                    IconButton(onClick = { showSaveDatasetDialog = true }) {
-                                        androidx.compose.material3.Icon(
-                                            imageVector = Icons.Default.Bookmarks,
-                                            contentDescription = "Save Dataset",
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -723,6 +766,137 @@ fun CatalogScreen(
                                 }
                             },
                             trailingIcon = trailingIcons,
+                        )
+                    }
+                }
+
+                androidx.compose.animation.AnimatedVisibility(visible = showSortBar) {
+                    val sortTrailingIcons: @Composable () -> Unit = {
+                        androidx.compose.foundation.layout.Row {
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                tooltip = {
+                                    PlainTooltip {
+                                        Text(
+                                            if (sortModeRawText) "Switch to Visual Sort" else "Switch to Raw Query",
+                                        )
+                                    }
+                                },
+                                state = rememberTooltipState(),
+                            ) {
+                                IconButton(onClick = { sortModeRawText = !sortModeRawText }) {
+                                    val icon =
+                                        if (sortModeRawText) {
+                                            Icons.Default.ViewAgenda
+                                        } else {
+                                            Icons.Default.Code
+                                        }
+                                    androidx.compose.material3.Icon(
+                                        imageVector = icon,
+                                        contentDescription = "Toggle Sort Mode",
+                                    )
+                                }
+                            }
+
+                            if (sortQuery.isNotEmpty()) {
+                                TooltipBox(
+                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                    tooltip = { PlainTooltip { Text("Clear sort") } },
+                                    state = rememberTooltipState(),
+                                ) {
+                                    IconButton(onClick = { viewModel.setSortQuery("") }) {
+                                        androidx.compose.material3.Icon(
+                                            imageVector = Icons.Default.Clear,
+                                            contentDescription = "Clear sort",
+                                        )
+                                    }
+                                }
+                            }
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                tooltip = { PlainTooltip { Text("Sort Builder") } },
+                                state = rememberTooltipState(),
+                            ) {
+                                IconButton(onClick = { showAdvancedSort = true }) {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = "Sort Builder",
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (sortModeRawText) {
+                        OutlinedTextField(
+                            value = sortQuery,
+                            onValueChange = { viewModel.setSortQuery(it) },
+                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+                            placeholder = { Text("Sort by field (e.g. Title ASC, Year DESC)") },
+                            singleLine = true,
+                            trailingIcon = sortTrailingIcons,
+                        )
+                    } else {
+                        val sortChips =
+                            remember(sortQuery) {
+                                if (sortQuery.isBlank()) {
+                                    emptyList()
+                                } else {
+                                    try {
+                                        org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(sortQuery).parse()
+                                    } catch (e: Exception) {
+                                        emptyList()
+                                    }
+                                }
+                            }
+
+                        OutlinedTextField(
+                            value = "",
+                            onValueChange = {},
+                            modifier =
+                                Modifier.fillMaxWidth().padding(
+                                    bottom = Dimens.paddingMedium,
+                                ).clickable { showAdvancedSort = true },
+                            readOnly = true,
+                            enabled = false,
+                            colors =
+                                androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                    disabledBorderColor = MaterialTheme.colorScheme.outline,
+                                    disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                                    disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            placeholder = {
+                                if (sortChips.isEmpty()) {
+                                    Text("Sort by field (e.g. Title ASC, Year DESC)")
+                                } else {
+                                    androidx.compose.foundation.lazy.LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        items(sortChips.size) { index ->
+                                            val item = sortChips[index]
+                                            Surface(
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)),
+                                            ) {
+                                                androidx.compose.foundation.layout.Row(
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    Text(item.field, fontWeight = FontWeight.Bold)
+                                                    Text(
+                                                        " ${if (item.isAscending) "ASC" else "DESC"} ",
+                                                        color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.7f),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            trailingIcon = sortTrailingIcons,
                         )
                     }
                 }
@@ -897,15 +1071,17 @@ fun CatalogScreen(
 @Composable
 fun SaveDatasetDialog(
     existingDatasets: List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>,
+    hasActiveSort: Boolean,
     onDismiss: () -> Unit,
-    onSaveNew: (String) -> Unit,
-    onUpdateExisting: (String) -> Unit,
+    onSaveNew: (String, Boolean) -> Unit,
+    onUpdateExisting: (String, Boolean) -> Unit,
 ) {
     var isNew by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
     var newName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var selectedDatasetId by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf(existingDatasets.firstOrNull()?.id)
     }
+    var includeSort by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(hasActiveSort) }
 
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
@@ -952,15 +1128,27 @@ fun SaveDatasetDialog(
                         }
                     }
                 }
+
+                if (hasActiveSort) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(
+                            checked = includeSort,
+                            onCheckedChange = { includeSort = it },
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Save current sort order")
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
                     if (isNew && newName.isNotBlank()) {
-                        onSaveNew(newName)
+                        onSaveNew(newName, includeSort)
                     } else if (!isNew && selectedDatasetId != null) {
-                        onUpdateExisting(selectedDatasetId!!)
+                        onUpdateExisting(selectedDatasetId!!, includeSort)
                     }
                 },
             ) { Text(if (isNew) "Save" else "Update") }

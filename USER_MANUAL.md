@@ -48,7 +48,11 @@ The **Catalog** is where you store your actual collection.
 - **Dynamic Fields**: Because categories define their own UI Schemas, a Stamp might show fields like "Watermark" or "Perforation", whereas a Coin might show "Weight" and "Diameter".
 - **Catalog Codes**: Items can be linked to official publisher catalogs (e.g., Scott: #456, Michel: #123).
 
-You can easily navigate through your catalog using the intuitive list and table views, sorting and filtering items based on their properties. A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts and centralized pagination controls.
+You can easily navigate through your catalog using the intuitive list and table views, sorting and filtering items based on their properties.
+- **Advanced Sort Builder**: Create complex, multi-field sorting rules with the visual Sort Builder. It automatically handles both standard properties and dynamic custom fields.
+- **Datasets**: Save your current Search and Sort queries as a "Dataset" so you can instantly return to a specific view of your collection later. 
+
+A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts and centralized pagination controls.
 ---
 
 ## Data Transfer & Security (Import/Export vs Backup/Restore)
@@ -80,9 +84,9 @@ When you export a category to a CSV, Timbrix writes all standard properties (Id,
 
 ## Transformation Rules
 
-When importing items from external systems (like Colnect), data formats might differ from your standardized Reference Data. **Transformation Rules** let you automate data cleanup.
+When importing items from external systems (like Colnect), the incoming data might be split across multiple fields that you want combined. **Transformation Rules** let you automate the creation of calculated fields based on string templates.
 
-You can create rules to automatically transform or map incoming data (e.g., translating country names from "UK" to "United Kingdom") so that your catalog remains pristine.
+You can create rules to automatically concatenate or calculate new fields from existing ones (e.g., combining a "Width" field and a "Height" field into a single "Size" field using the format `${Width}x${Height}mm`).
 
 ---
 

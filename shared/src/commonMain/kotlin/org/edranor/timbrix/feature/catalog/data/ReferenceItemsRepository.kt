@@ -96,14 +96,46 @@ class ReferenceItemsRepository(
     }
 
     suspend fun searchByAstPaged(
-        ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr,
+        ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr?,
         limit: Long,
         offset: Long,
         categoryId: String? = null,
+        sortAst: List<org.edranor.timbrix.feature.catalog.domain.SortExpr> = emptyList(),
     ): List<ReferenceItemModel> =
         withContext(dispatcher) {
             val builder = DynamicQueryBuilder()
-            val whereClause = builder.buildWhereClause(ast, categoryId)
+
+            val whereClause =
+                if (ast != null) {
+                    builder.buildWhereClause(ast, categoryId)
+                } else {
+                    var clause = "WHERE 1=1"
+                    if (categoryId != null) {
+                        clause += " AND c.category_id = ?"
+                        builder.binds.add(categoryId)
+                    }
+                    clause
+                }
+
+            val orderByClause =
+                if (sortAst.isNotEmpty()) {
+                    val columns =
+                        sortAst.mapNotNull { sortExpr ->
+                            val col = builder.mapFieldToColumn(sortExpr.field)
+                            if (col != null) {
+                                "$col ${if (sortExpr.isAscending) "ASC" else "DESC"}"
+                            } else {
+                                null
+                            }
+                        }
+                    if (columns.isNotEmpty()) {
+                        "ORDER BY ${columns.joinToString(", ")}"
+                    } else {
+                        "ORDER BY c.issue_year ASC, c.title ASC"
+                    }
+                } else {
+                    "ORDER BY c.issue_year ASC, c.title ASC"
+                }
 
             val sql =
                 """
@@ -115,7 +147,7 @@ class ReferenceItemsRepository(
                 LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
                 LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
                 $whereClause
-                ORDER BY c.issue_year ASC, c.title ASC
+                $orderByClause
                 LIMIT $limit OFFSET $offset
                 """.trimIndent()
 
@@ -146,7 +178,9 @@ class ReferenceItemsRepository(
                 ).value
 
             if (result.isEmpty()) return@withContext emptyList()
-            queries.getReferenceItemsByIds(result).executeAsList().map { it.toDomainModel() }
+            val items = queries.getReferenceItemsByIds(result).executeAsList().map { it.toDomainModel() }
+            val itemMap = items.associateBy { it.id }
+            result.mapNotNull { itemMap[it] }
         }
 
     suspend fun searchByAstCount(
@@ -669,6 +703,7 @@ class ReferenceItemsRepository(
         categoryId: String,
         name: String,
         queryString: String,
+        sortQuery: String?,
     ) = withContext(dispatcher) {
         val id = kotlin.random.Random.nextLong().toString()
         queries.insertSavedDataset(
@@ -676,6 +711,7 @@ class ReferenceItemsRepository(
             category_id = categoryId,
             name = name,
             query_string = queryString,
+            sort_query = sortQuery,
         )
     }
 
@@ -687,7 +723,8 @@ class ReferenceItemsRepository(
     suspend fun updateDataset(
         id: String,
         newQueryString: String,
+        newSortQuery: String?,
     ) = withContext(dispatcher) {
-        queries.updateSavedDataset(query_string = newQueryString, id = id)
+        queries.updateSavedDataset(query_string = newQueryString, sort_query = newSortQuery, id = id)
     }
 }

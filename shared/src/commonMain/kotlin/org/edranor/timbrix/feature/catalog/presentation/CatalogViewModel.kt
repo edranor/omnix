@@ -78,26 +78,43 @@ class CatalogViewModel(
 
     private val refreshTrigger = MutableStateFlow(0)
 
+    private val _sortQuery = MutableStateFlow("")
+    val sortQuery: StateFlow<String> = _sortQuery.asStateFlow()
+
+    fun setSortQuery(query: String) {
+        _sortQuery.value = query
+        _currentPage.value = 0
+    }
+
     /** Paged stream of catalog items based on current search query, page, and active category. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val items =
-        combine(_searchQuery, _currentPage, _activeCategoryId, refreshTrigger) { query, page, categoryId, _ ->
-            Triple(query, page, categoryId)
-        }.flatMapLatest { (query, page, categoryId) ->
-            val offset = page * pageSize
-            if (query.isBlank()) {
-                repository?.getReferenceItemsPaged(pageSize, offset, categoryId) ?: flowOf(emptyList<ReferenceItemModel>())
+        combine(_searchQuery, _currentPage, _activeCategoryId, _sortQuery, refreshTrigger) { query, page, categoryId, sortQuery, _ ->
+            org.edranor.timbrix.feature.catalog.domain.SortQueryState(query, page, categoryId, sortQuery)
+        }.flatMapLatest { state ->
+            val offset = state.page * pageSize
+            val sortAst = org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(state.sortQuery).parse()
+
+            if (state.query.isBlank()) {
+                kotlinx.coroutines.flow.flow {
+                    emit(repository?.searchByAstPaged(null, pageSize, offset, state.categoryId, sortAst) ?: emptyList<ReferenceItemModel>())
+                }
             } else {
                 try {
                     val ast =
-                        org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse()
+                        org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(state.query).parse()
                             ?: throw IllegalArgumentException("Empty parse result")
                     kotlinx.coroutines.flow.flow {
-                        emit(repository?.searchByAstPaged(ast, pageSize, offset, categoryId) ?: emptyList<ReferenceItemModel>())
+                        emit(
+                            repository?.searchByAstPaged(
+                                ast, pageSize, offset, state.categoryId, sortAst,
+                            ) ?: emptyList<ReferenceItemModel>(),
+                        )
                     }
                 } catch (e: Exception) {
                     println("Search parse error: ${e.message}, falling back to legacy search.")
-                    repository?.searchReferenceItemsPaged(query, pageSize, offset, categoryId) ?: flowOf(emptyList<ReferenceItemModel>())
+                    repository?.searchReferenceItemsPaged(state.query, pageSize, offset, state.categoryId)
+                        ?: kotlinx.coroutines.flow.flowOf(emptyList<ReferenceItemModel>())
                 }
             }
         }
@@ -195,11 +212,12 @@ class CatalogViewModel(
     fun saveDataset(
         name: String,
         query: String,
+        sortQuery: String? = null,
     ) {
         val categoryId = _activeCategoryId.value ?: return
         if (repository == null) return
         viewModelScope.launch {
-            repository.saveDataset(categoryId, name, query)
+            repository.saveDataset(categoryId, name, query, sortQuery)
         }
     }
 
@@ -213,10 +231,11 @@ class CatalogViewModel(
     fun updateDataset(
         id: String,
         query: String,
+        sortQuery: String? = null,
     ) {
         if (repository == null) return
         viewModelScope.launch {
-            repository.updateDataset(id, query)
+            repository.updateDataset(id, query, sortQuery)
         }
     }
 
@@ -242,18 +261,20 @@ class CatalogViewModel(
     suspend fun exportCsv(): String? {
         val catId = activeCategoryId.value ?: return null
         val query = searchQuery.value
+        val sortQueryStr = sortQuery.value
         val limit = Long.MAX_VALUE
+        val sortAst = org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(sortQueryStr).parse()
 
         // Fetch ALL items matching the current query (ignoring pagination)
         val allItems =
             if (query.isBlank()) {
-                repository?.getReferenceItemsPaged(limit, 0, catId)?.firstOrNull() ?: emptyList()
+                repository?.searchByAstPaged(null, limit, 0, catId, sortAst) ?: emptyList()
             } else {
                 try {
                     val ast =
                         org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse()
                             ?: throw IllegalArgumentException("Empty parse result")
-                    repository?.searchByAstPaged(ast, limit, 0, catId) ?: emptyList()
+                    repository?.searchByAstPaged(ast, limit, 0, catId, sortAst) ?: emptyList()
                 } catch (e: Exception) {
                     repository?.searchReferenceItemsPaged(query, limit, 0, catId)?.firstOrNull() ?: emptyList()
                 }

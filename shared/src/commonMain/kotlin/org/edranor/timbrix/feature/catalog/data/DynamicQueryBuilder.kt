@@ -121,6 +121,7 @@ class DynamicQueryBuilder {
         if (lowerField == "catalog.code") return "icc.code_value"
         if (lowerField == "source.name") return "ds.name"
         if (lowerField == "source.code") return "ds.code"
+        if (lowerField == "source.ref") return "c.source_ref"
         if (lowerField == "format") return "json_extract(c.details, '$.Format')"
         if (lowerField == "series") return "json_extract(c.details, '$.Series')"
         if (lowerField == "emission" || lowerField == "emissions") return "json_extract(c.details, '$.Emission')"
