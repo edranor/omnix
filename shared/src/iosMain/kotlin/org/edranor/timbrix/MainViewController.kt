@@ -66,6 +66,22 @@ fun getDatabasePath(): String {
     return appSupport.path!! + "/databases/timbrix.db"
 }
 
+fun checkpointDatabase() {
+    try {
+        iosDriver.execute(null, "PRAGMA wal_checkpoint(TRUNCATE);", 0)
+    } catch (e: Exception) {
+        println("Error during WAL checkpoint: ${e.message}")
+    }
+}
+
+fun closeDatabase() {
+    try {
+        iosDriver.close()
+    } catch (e: Exception) {
+        println("Error closing database: ${e.message}")
+    }
+}
+
 fun processImportedCsv(
     fileName: String,
     content: String,

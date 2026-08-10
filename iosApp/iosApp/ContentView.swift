@@ -97,6 +97,7 @@ struct ContentView: View {
                 }
             },
             onBackupRequested: {
+                MainViewControllerKt.checkpointDatabase()
                 let formatter = DateFormatter()
                 formatter.dateFormat = "yyyyMMdd.HHmmssSSS"
                 let timestamp = formatter.string(from: Date())
@@ -110,104 +111,127 @@ struct ContentView: View {
             }
         )
         .ignoresSafeArea()
-        .background {
-            Color.clear
-                .fileImporter(
-                    isPresented: $showFileImporter,
-                    allowedContentTypes: [UTType.commaSeparatedText, UTType.plainText],
-                    allowsMultipleSelection: true
-                ) { result in
-                    switch result {
-                    case .success(let urls):
-                        for url in urls {
-                            guard url.startAccessingSecurityScopedResource() else { continue }
-                            defer { url.stopAccessingSecurityScopedResource() }
-                            
-                            do {
-                                let content = try String(contentsOf: url)
-                                let fileName = url.lastPathComponent
-                                print("Successfully read \(fileName) (length: \(content.count))")
-                                MainViewControllerKt.processImportedCsv(fileName: fileName, content: content)
-                            } catch {
-                                print("Error reading file: \(error.localizedDescription)")
+        .fileImporter(
+            isPresented: $showFileImporter,
+            allowedContentTypes: [UTType.commaSeparatedText, UTType.plainText],
+            allowsMultipleSelection: true
+        ) { result in
+            switch result {
+            case .success(let urls):
+                for url in urls {
+                    guard url.startAccessingSecurityScopedResource() else { continue }
+                    defer { url.stopAccessingSecurityScopedResource() }
+                    
+                    do {
+                        let content = try String(contentsOf: url)
+                        let fileName = url.lastPathComponent
+                        print("Successfully read \(fileName) (length: \(content.count))")
+                        MainViewControllerKt.processImportedCsv(fileName: fileName, content: content)
+                    } catch {
+                        print("Error reading file: \(error.localizedDescription)")
+                    }
+                }
+            case .failure(let error):
+                print("File import failed: \(error.localizedDescription)")
+            }
+        }
+        .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
+        .fileExporter(
+            isPresented: $showFileExporter,
+            document: exportDocument,
+            contentType: .commaSeparatedText,
+            defaultFilename: exportFileName
+        ) { result in
+            switch result {
+            case .success(let url):
+                print("Exported successfully to \(url)")
+            case .failure(let error):
+                print("Export failed: \(error.localizedDescription)")
+            }
+        }
+        .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
+        .fileExporter(
+            isPresented: $showBackupExporter,
+            document: DatabaseDocument(url: URL(fileURLWithPath: MainViewControllerKt.getDatabasePath())),
+            contentType: .database,
+            defaultFilename: backupFileName
+        ) { result in
+            switch result {
+            case .success(let url):
+                print("Backed up successfully to \(url)")
+            case .failure(let error):
+                print("Backup failed: \(error.localizedDescription)")
+            }
+        }
+        .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
+        .fileImporter(
+            isPresented: $showRestoreImporter,
+            allowedContentTypes: [.database, .data],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                if let url = urls.first {
+                    let secured = url.startAccessingSecurityScopedResource()
+                    
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        defer {
+                            if secured {
+                                url.stopAccessingSecurityScopedResource()
                             }
                         }
-                    case .failure(let error):
-                        print("File import failed: \(error.localizedDescription)")
-                    }
-                }
-                .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
-        }
-        .background {
-            Color.clear
-                .fileExporter(
-                    isPresented: $showFileExporter,
-                    document: exportDocument,
-                    contentType: .commaSeparatedText,
-                    defaultFilename: exportFileName
-                ) { result in
-                    switch result {
-                    case .success(let url):
-                        print("Exported successfully to \(url)")
-                    case .failure(let error):
-                        print("Export failed: \(error.localizedDescription)")
-                    }
-                }
-                .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
-        }
-        .background {
-            Color.clear
-                .fileExporter(
-                    isPresented: $showBackupExporter,
-                    document: DatabaseDocument(url: URL(fileURLWithPath: MainViewControllerKt.getDatabasePath())),
-                    contentType: .database,
-                    defaultFilename: backupFileName
-                ) { result in
-                    switch result {
-                    case .success(let url):
-                        print("Backed up successfully to \(url)")
-                    case .failure(let error):
-                        print("Backup failed: \(error.localizedDescription)")
-                    }
-                }
-                .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
-        }
-        .background {
-            Color.clear
-                .fileImporter(
-                    isPresented: $showRestoreImporter,
-                    allowedContentTypes: [.database, .data],
-                    allowsMultipleSelection: false
-                ) { result in
-                    switch result {
-                    case .success(let urls):
-                        if let url = urls.first {
-                            guard url.startAccessingSecurityScopedResource() else { return }
-                            defer { url.stopAccessingSecurityScopedResource() }
-                            
+                        
+                        var coordinatorError: NSError?
+                        NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinatorError) { readURL in
                             do {
-                                let data = try Data(contentsOf: url)
+                                // 1. Read the data FIRST using the coordinated URL
+                                let data = try Data(contentsOf: readURL)
+                                
+                                // 2. Tell SQLite to close its connection
+                                MainViewControllerKt.closeDatabase()
+                                
                                 let dbURL = URL(fileURLWithPath: MainViewControllerKt.getDatabasePath())
+                                let walURL = URL(fileURLWithPath: dbURL.path + "-wal")
+                                let shmURL = URL(fileURLWithPath: dbURL.path + "-shm")
+                                
+                                // 3. Remove existing database and WAL files safely
+                                if FileManager.default.fileExists(atPath: dbURL.path) { try? FileManager.default.removeItem(at: dbURL) }
+                                if FileManager.default.fileExists(atPath: walURL.path) { try? FileManager.default.removeItem(at: walURL) }
+                                if FileManager.default.fileExists(atPath: shmURL.path) { try? FileManager.default.removeItem(at: shmURL) }
+                                
+                                // 4. Write the new database file
                                 try data.write(to: dbURL, options: .atomic)
+                                
+                                // 5. Ensure the copied file has read-write permissions (0o644)
+                                let attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o644]
+                                try? FileManager.default.setAttributes(attributes, ofItemAtPath: dbURL.path)
+                                
                                 print("Restored successfully. Please restart the app.")
                                 
                                 // Let the user know they must restart the app
-                                let alert = UIAlertController(title: "Restore Complete", message: "Database restored successfully. Please completely close and restart the app to see the changes.", preferredStyle: .alert)
-                                alert.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
-                                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-                                   let rootViewController = windowScene.windows.first(where: { $0.isKeyWindow })?.rootViewController {
-                                    rootViewController.present(alert, animated: true, completion: nil)
+                                DispatchQueue.main.async {
+                                    let alert = UIAlertController(title: "Restore Complete", message: "Database restored successfully. Please completely close and restart the app to see the changes.", preferredStyle: .alert)
+                                    alert.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
+                                    if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+                                       let rootViewController = windowScene.windows.first(where: { $0.isKeyWindow })?.rootViewController {
+                                        rootViewController.present(alert, animated: true, completion: nil)
+                                    }
                                 }
                             } catch {
                                 print("Error restoring database: \(error.localizedDescription)")
                             }
                         }
-                    case .failure(let error):
-                        print("Restore failed: \(error.localizedDescription)")
+                        
+                        if let error = coordinatorError {
+                            print("Restore failed due to coordinator error: \(error.localizedDescription)")
+                        }
                     }
                 }
-                .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
+            case .failure(let error):
+                print("Restore failed: \(error.localizedDescription)")
+            }
         }
+        .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
         .onAppear {
             if let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
                 let dummyFileURL = documentsURL.appendingPathComponent("WelcomeToTimbrix.txt")
