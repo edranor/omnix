@@ -526,25 +526,12 @@ private fun ReferencesTab(item: ReferenceItemModel) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(Dimens.paddingLarge),
-        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
     ) {
-        item.allCatalogs.forEach { catRef ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "${catRef.name} (${catRef.code}): ${catRef.value}",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-            }
-        }
+        DetailSection(
+            title = "Catalog References",
+            items = item.allCatalogs.map { "${it.name} (${it.code})" to it.value },
+            columns = 2,
+        )
     }
 }
 
