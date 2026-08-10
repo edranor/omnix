@@ -36,8 +36,9 @@ import org.koin.dsl.module
 val appModule =
     module {
         factory { org.edranor.timbrix.exporter.CsvExporter(get(), get(), get(), get(), get()) }
+        factory { org.edranor.timbrix.exporter.JsonExporter(get(), get(), get(), get(), get(), get()) }
         factory { CatalogLayoutViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
-        factory { CatalogViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
+        factory { CatalogViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
         factory { PublishersViewModel(getOrNull()) }
         factory { CategoriesViewModel(getOrNull(), getOrNull()) }
         factory { ConditionsViewModel(getOrNull()) }

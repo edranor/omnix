@@ -331,22 +331,22 @@ fun DeleteDatabaseDialog(
 }
 
 @Composable
-fun DeleteCsvDialog(
-    availableCsvs: List<String>,
+fun DeleteDataFileDialog(
+    availableFiles: List<String>,
     onDismiss: () -> Unit,
-    onCsvDeleted: (String) -> Unit,
+    onFileDeleted: (String) -> Unit,
 ) {
-    var csvToDelete by remember { mutableStateOf<String?>(null) }
-    DialogWindow(onCloseRequest = onDismiss, title = "Manage CSV Files") {
+    var fileToDelete by remember { mutableStateOf<String?>(null) }
+    DialogWindow(onCloseRequest = onDismiss, title = "Manage Data Files") {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Select a CSV file to delete:", style = MaterialTheme.typography.h6)
+            Text("Select a data file to delete:", style = MaterialTheme.typography.h6)
             Spacer(modifier = Modifier.padding(8.dp))
-            if (availableCsvs.isEmpty()) {
-                Text("No CSV files found.", modifier = Modifier.weight(1f))
+            if (availableFiles.isEmpty()) {
+                Text("No data files found.", modifier = Modifier.weight(1f))
             } else {
                 LazyColumn(modifier = Modifier.weight(1f)) {
-                    items(availableCsvs.size) { index ->
-                        val csv = availableCsvs[index]
+                    items(availableFiles.size) { index ->
+                        val file = availableFiles[index]
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             elevation = 2.dp,
@@ -356,9 +356,9 @@ fun DeleteCsvDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(text = csv, modifier = Modifier.weight(1f))
+                                Text(text = file, modifier = Modifier.weight(1f))
                                 androidx.compose.material.TextButton(onClick = {
-                                    csvToDelete = csv
+                                    fileToDelete = file
                                 }) {
                                     androidx.compose.material.Text("Delete", color = androidx.compose.ui.graphics.Color.Red)
                                 }
@@ -368,18 +368,18 @@ fun DeleteCsvDialog(
                 }
             }
 
-            if (csvToDelete != null) {
+            if (fileToDelete != null) {
                 AlertDialog(
-                    onDismissRequest = { csvToDelete = null },
-                    title = { Text("Delete CSV") },
+                    onDismissRequest = { fileToDelete = null },
+                    title = { Text("Delete Data File") },
                     text = {
-                        Text("Are you sure you want to delete '$csvToDelete'? This cannot be undone.")
+                        Text("Are you sure you want to delete '$fileToDelete'? This cannot be undone.")
                     },
                     confirmButton = {
                         Button(
                             onClick = {
-                                onCsvDeleted(csvToDelete!!)
-                                csvToDelete = null
+                                fileToDelete?.let { onFileDeleted(it) }
+                                fileToDelete = null
                             },
                             colors =
                                 androidx.compose.material.ButtonDefaults.buttonColors(
@@ -391,7 +391,7 @@ fun DeleteCsvDialog(
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { csvToDelete = null }) { Text("Cancel") }
+                        TextButton(onClick = { fileToDelete = null }) { Text("Cancel") }
                     },
                 )
             }

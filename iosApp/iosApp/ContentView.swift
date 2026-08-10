@@ -4,8 +4,8 @@ import Shared
 import UniformTypeIdentifiers
 import Foundation
 
-struct CSVDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.commaSeparatedText, .plainText] }
+struct ExportDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.commaSeparatedText, .plainText, .json] }
 
     var text: String
 
@@ -48,7 +48,7 @@ struct DatabaseDocument: FileDocument {
 
 struct ComposeView: UIViewControllerRepresentable {
     var onImportRequested: () -> Void
-    var onExportCsvRequested: (String, String) -> Void
+    var onExportRequested: (String, String) -> Void
     var onBackupRequested: () -> Void
     var onRestoreRequested: () -> Void
 
@@ -58,8 +58,8 @@ struct ComposeView: UIViewControllerRepresentable {
                 self.onImportRequested()
                 return KotlinBoolean(value: true)
             },
-            onExportCsvRequested: { content, fileName in
-                self.onExportCsvRequested(content, fileName)
+            onExportRequested: { content, fileName in
+                self.onExportRequested(content, fileName)
             },
             onBackupRequested: {
                 self.onBackupRequested()
@@ -76,7 +76,7 @@ struct ComposeView: UIViewControllerRepresentable {
 struct ContentView: View {
     @State private var showFileImporter = false
     @State private var showFileExporter = false
-    @State private var exportDocument = CSVDocument(initialText: "")
+    @State private var exportDocument = ExportDocument(initialText: "")
     @State private var exportFileName = "export.csv"
     
     @State private var showBackupExporter = false
@@ -88,8 +88,8 @@ struct ContentView: View {
             onImportRequested: {
                 showFileImporter = true
             },
-            onExportCsvRequested: { content, fileName in
-                exportDocument = CSVDocument(initialText: content)
+            onExportRequested: { content, fileName in
+                exportDocument = ExportDocument(initialText: content)
                 exportFileName = fileName
                 // Workaround for SwiftUI bug: delay presenting the sheet so the State update settles
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {

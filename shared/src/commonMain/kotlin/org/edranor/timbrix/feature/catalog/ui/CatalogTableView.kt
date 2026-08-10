@@ -92,6 +92,17 @@ fun CatalogTableView(
                     is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.IssueYear -> item.issueYear?.toString()
                     is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.FaceValue -> item.displayFaceValue
                     is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Denomination -> item.displayDenominationName
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Category ->
+                        item.categoryId?.removePrefix(
+                            "cat_",
+                        )?.replaceFirstChar {
+                            if (it.isLowerCase()) it.titlecase() else it.toString()
+                        }
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DataSource -> item.sourceFullName ?: item.sourceId
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Publisher -> item.defaultCatalogFullName ?: item.defaultCatalogName
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MajorVariant -> item.majorVariantRootSourceRef
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MinorVariant -> item.minorVariantRootSourceRef
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Overprint -> item.overprintRootSourceRef
                     is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail -> {
                         item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
                     }

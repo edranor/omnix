@@ -49,6 +49,18 @@ sealed class CatalogColumn(
 
     data object Image : CatalogColumn("fix_image", "Image", 1.0f, ColumnAlignment.Center)
 
+    data object DataSource : CatalogColumn("fix_data_source", "Data Source", 1.0f)
+
+    data object Publisher : CatalogColumn("fix_publisher", "Publisher", 1.0f)
+
+    data object Category : CatalogColumn("fix_category", "Category", 1.0f)
+
+    data object MajorVariant : CatalogColumn("fix_major_variant", "Major Variant", 1.0f)
+
+    data object MinorVariant : CatalogColumn("fix_minor_variant", "Minor Variant", 1.0f)
+
+    data object Overprint : CatalogColumn("fix_overprint", "Overprint", 1.0f)
+
     /**
      * Future-proofing for JSON-based dynamic columns.
      */
@@ -85,6 +97,12 @@ sealed class CatalogColumn(
                 FaceValue,
                 Denomination,
                 SourceRef,
+                DataSource,
+                Publisher,
+                Category,
+                MajorVariant,
+                MinorVariant,
+                Overprint,
             )
     }
 }

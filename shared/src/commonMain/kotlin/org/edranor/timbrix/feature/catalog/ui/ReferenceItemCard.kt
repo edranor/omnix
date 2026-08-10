@@ -208,9 +208,32 @@ fun ReferenceItemCard(
                                             label = prefix,
                                             value = "$sourceRef$sourceInfo",
                                             infoText = item.sourceFullName,
-                                            color = MaterialTheme.colorScheme.secondary,
                                         )
                                     }
+                                }
+                                is CatalogColumn.Category -> {
+                                    val catStr =
+                                        item.categoryId?.removePrefix(
+                                            "cat_",
+                                        )?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                                    if (!catStr.isNullOrBlank()) CardField(prefix, catStr)
+                                }
+                                is CatalogColumn.DataSource -> {
+                                    val dsStr = item.sourceFullName ?: item.sourceId
+                                    if (!dsStr.isNullOrBlank()) CardField(prefix, dsStr)
+                                }
+                                is CatalogColumn.Publisher -> {
+                                    val pubStr = item.defaultCatalogFullName ?: item.defaultCatalogName
+                                    if (!pubStr.isNullOrBlank()) CardField(prefix, pubStr)
+                                }
+                                is CatalogColumn.MajorVariant -> {
+                                    if (!item.majorVariantRootSourceRef.isNullOrBlank()) CardField(prefix, item.majorVariantRootSourceRef)
+                                }
+                                is CatalogColumn.MinorVariant -> {
+                                    if (!item.minorVariantRootSourceRef.isNullOrBlank()) CardField(prefix, item.minorVariantRootSourceRef)
+                                }
+                                is CatalogColumn.Overprint -> {
+                                    if (!item.overprintRootSourceRef.isNullOrBlank()) CardField(prefix, item.overprintRootSourceRef)
                                 }
                                 is CatalogColumn.CatalogCode -> {
                                     val displayCat =

@@ -16,6 +16,14 @@ class SettingsRepository(private val settings: Settings) {
     private val _fontScaleMultiplier = MutableStateFlow(getSetting("font_scale_multiplier", "1.0").toFloatOrNull() ?: 1.0f)
     val fontScaleMultiplier: StateFlow<Float> = _fontScaleMultiplier.asStateFlow()
 
+    private val _activeDatabaseName = MutableStateFlow(getSetting("active_database_name", "timbrix.db"))
+    val activeDatabaseName: StateFlow<String> = _activeDatabaseName.asStateFlow()
+
+    fun updateActiveDatabaseName(name: String) {
+        upsertSetting("active_database_name", name)
+        _activeDatabaseName.value = name
+    }
+
     fun updateFontScaleMultiplier(scale: Float) {
         upsertSetting("font_scale_multiplier", scale.toString())
         _fontScaleMultiplier.value = scale

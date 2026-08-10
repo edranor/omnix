@@ -99,6 +99,7 @@ fun CatalogScreen(
     var showSaveDatasetDialog by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(false) }
     var showSortBar by remember { mutableStateOf(false) }
+    var showBulkDeleteDialog by remember { mutableStateOf(false) }
 
     val allColumns by layoutViewModel.allColumns.collectAsState()
     val dynamicDetails =
@@ -211,6 +212,26 @@ fun CatalogScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showManageDatasetsDialog = false }) { Text("Close") }
+            },
+        )
+    }
+
+    if (showBulkDeleteDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showBulkDeleteDialog = false },
+            title = { Text("Delete Items") },
+            text = { Text("Are you sure you want to delete all $totalCount matching items? This cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteAllMatchingItems()
+                        showBulkDeleteDialog = false
+                        coroutineScope.launch { snackbarHostState.showSnackbar("Deleted $totalCount items") }
+                    },
+                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkDeleteDialog = false }) { Text("Cancel") }
             },
         )
     }
@@ -426,6 +447,21 @@ fun CatalogScreen(
                                 androidx.compose.material3.Icon(
                                     imageVector = Icons.Default.Bookmarks,
                                     contentDescription = "Save Dataset",
+                                )
+                            }
+                        }
+                    }
+                    if (totalCount > 0) {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Bulk Delete") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = { showBulkDeleteDialog = true }) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Bulk Delete",
+                                    tint = MaterialTheme.colorScheme.error,
                                 )
                             }
                         }

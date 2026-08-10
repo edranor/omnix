@@ -302,8 +302,8 @@ fun main() =
                 var exportedPath by remember { mutableStateOf<String?>(null) }
                 var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
                 var showDeleteDatabaseDialog by remember { mutableStateOf(false) }
-                var showDeleteCsvDialog by remember { mutableStateOf(false) }
-                var csvFilesRefreshTrigger by remember { mutableStateOf(0) }
+                var showDeleteDataFileDialog by remember { mutableStateOf(false) }
+                var fileRefreshTrigger by remember { mutableStateOf(0) }
                 var dbFilesRefreshTrigger by remember { mutableStateOf(0) }
                 var showImportDialog by remember { mutableStateOf(false) }
 
@@ -344,7 +344,7 @@ fun main() =
                                 }
                             }
                         },
-                        onExportCsvRequested = { content, defaultName ->
+                        onExportRequested = { content, defaultName ->
                             exportedPath = handleExport(content, defaultName, appSettingsPrefs)
                         },
                         onSwitchDatabaseRequested = {
@@ -353,8 +353,12 @@ fun main() =
                         onDeleteDatabaseRequested = {
                             showDeleteDatabaseDialog = true
                         },
-                        onDeleteCsvRequested = {
-                            showDeleteCsvDialog = true
+                        onDeleteDataFileRequested = {
+                            showDeleteDataFileDialog = true
+                        },
+                        onExitRequested = {
+                            saveWindowState(prefs, windowState)
+                            exitApplication()
                         },
                         onSelectDirectory = { current, onSelected ->
                             javax.swing.SwingUtilities.invokeLater {
@@ -387,6 +391,16 @@ fun main() =
                     )
                 }
 
+                // Show a popup when export finishes
+                val ePath = exportedPath
+                if (ePath != null) {
+                    InfoDialog(
+                        title = "Export Complete",
+                        text = "Data has been successfully exported to:\n\n$ePath",
+                        onDismiss = { exportedPath = null },
+                    )
+                }
+
                 if (showSwitchDatabaseDialog) {
                     val dbDir = getDatabaseWorkspaceDir(appSettingsPrefs)
                     val currentDb = appSettingsPrefs.get("active_database_name", "timbrix.db")
@@ -401,6 +415,7 @@ fun main() =
                         onDismiss = { showSwitchDatabaseDialog = false },
                         onDatabaseSelected = { selectedDb ->
                             appSettingsPrefs.put("active_database_name", selectedDb)
+                            appSettingsPrefs.flush()
                             showSwitchDatabaseDialog = false
                             driver.close()
                             org.koin.core.context.stopKoin()
@@ -433,21 +448,23 @@ fun main() =
                     )
                 }
 
-                if (showDeleteCsvDialog) {
+                if (showDeleteDataFileDialog) {
                     val transferDir = getTransferLocation(appSettingsPrefs)
                     val files =
-                        remember(csvFilesRefreshTrigger) {
-                            File(transferDir).listFiles { f -> f.extension == "csv" }?.map { it.name } ?: emptyList()
+                        remember(fileRefreshTrigger) {
+                            File(transferDir).listFiles { f ->
+                                f.extension == "csv" || f.extension == "json"
+                            }?.map { it.name } ?: emptyList()
                         }
 
-                    org.edranor.timbrix.ui.DeleteCsvDialog(
-                        availableCsvs = files,
-                        onDismiss = { showDeleteCsvDialog = false },
-                        onCsvDeleted = { csv ->
-                            val csvFile = File(transferDir, csv)
-                            if (csvFile.exists()) {
-                                csvFile.delete()
-                                csvFilesRefreshTrigger++
+                    org.edranor.timbrix.ui.DeleteDataFileDialog(
+                        availableFiles = files,
+                        onDismiss = { showDeleteDataFileDialog = false },
+                        onFileDeleted = { file ->
+                            val targetFile = File(transferDir, file)
+                            if (targetFile.exists()) {
+                                targetFile.delete()
+                                fileRefreshTrigger++
                             }
                         },
                     )
@@ -455,9 +472,12 @@ fun main() =
 
                 if (showImportDialog) {
                     val transferDir = getTransferLocation(appSettingsPrefs)
-                    val files = File(transferDir).listFiles { f -> f.extension == "csv" }?.map { it.name } ?: emptyList()
+                    val files =
+                        File(transferDir).listFiles { f ->
+                            f.extension == "csv" || f.extension == "json"
+                        }?.map { it.name } ?: emptyList()
                     SelectFileDialog(
-                        title = "Select CSV File to Import",
+                        title = "Select Data File to Import",
                         availableFiles = files,
                         onDismiss = { showImportDialog = false },
                         onFileSelected = { selectedFiles ->
@@ -472,7 +492,17 @@ fun main() =
                                     var result: org.edranor.timbrix.importer.ImportResult? = null
                                     if (file.exists()) {
                                         val content = file.readText()
-                                        if (content.startsWith("Source:Timbrix")) {
+                                        if (file.extension == "json") {
+                                            val importer =
+                                                org.edranor.timbrix.importer.TimbrixJsonImporter(
+                                                    org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
+                                                    org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+                                                    org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
+                                                    org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                                                    org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository(database),
+                                                )
+                                            result = importer.importJson(content)
+                                        } else if (content.startsWith("Source:Timbrix")) {
                                             val importer =
                                                 org.edranor.timbrix.importer.TimbrixCsvImporter(
                                                     org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),

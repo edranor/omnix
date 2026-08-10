@@ -41,14 +41,14 @@ private val koinApp by lazy {
 @Suppress("FunctionName", "FunctionNaming")
 fun MainViewController(
     onImportRequested: () -> Boolean = { false },
-    onExportCsvRequested: (String, String) -> Unit = { _, _ -> },
+    onExportRequested: (String, String) -> Unit = { _, _ -> },
     onBackupRequested: () -> Unit = {},
     onRestoreRequested: () -> Unit = {},
 ) = ComposeUIViewController {
     App(
         koin = koinApp.koin,
         onImportRequested = onImportRequested,
-        onExportCsvRequested = onExportCsvRequested,
+        onExportRequested = onExportRequested,
         onBackupRequested = onBackupRequested,
         onRestoreRequested = onRestoreRequested,
     )

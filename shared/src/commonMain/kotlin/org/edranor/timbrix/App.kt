@@ -1,9 +1,11 @@
 package org.edranor.timbrix
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.DrawerValue
@@ -71,10 +73,11 @@ fun App(
     onImportRequested: () -> Boolean = { false },
     onBackupRequested: () -> Unit = {},
     onRestoreRequested: () -> Unit = {},
-    onExportCsvRequested: (String, String) -> Unit = { _, _ -> },
+    onExportRequested: (String, String) -> Unit = { _, _ -> },
     onSwitchDatabaseRequested: (() -> Unit)? = null,
     onDeleteDatabaseRequested: (() -> Unit)? = null,
-    onDeleteCsvRequested: (() -> Unit)? = null,
+    onDeleteDataFileRequested: (() -> Unit)? = null,
+    onExitRequested: (() -> Unit)? = null,
     onSelectDirectory: ((current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     /**
      * Pre-built Koin instance to use instead of starting a new one inside the composable.
@@ -116,7 +119,7 @@ fun App(
                 org.edranor.timbrix.feature.catalog.ui.ExportDialog(
                     viewModel = catalogViewModel,
                     onDismiss = { showExportDialog = false },
-                    onExportCsvRequested = onExportCsvRequested,
+                    onExportRequested = onExportRequested,
                 )
             }
 
@@ -124,7 +127,16 @@ fun App(
                 drawerState = drawerState,
                 drawerContent = {
                     ModalDrawerSheet(modifier = Modifier.width(Dimens.menuWidth)) {
-                        Text("Timbrix Menu", modifier = Modifier.padding(Dimens.paddingMedium), style = MaterialTheme.typography.titleLarge)
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            Text("Timbrix Menu", style = MaterialTheme.typography.titleLarge)
+                            androidx.compose.material3.IconButton(onClick = { scope.launch { drawerState.close() } }) {
+                                Icon(androidx.compose.material.icons.Icons.Default.Close, contentDescription = "Close Menu")
+                            }
+                        }
                         HorizontalDivider()
                         NavigationDrawerItem(
                             label = { Text("Catalog") },
@@ -147,7 +159,7 @@ fun App(
                         HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                         var csvMenuExpanded by remember { mutableStateOf(false) }
                         NavigationDrawerItem(
-                            label = { Text("Import/Export CSV") },
+                            label = { Text("Import/Export Data") },
                             selected = false,
                             onClick = { csvMenuExpanded = !csvMenuExpanded },
                             modifier = Modifier.padding(Dimens.paddingSmall),
@@ -160,7 +172,7 @@ fun App(
                         )
                         if (csvMenuExpanded) {
                             NavigationDrawerItem(
-                                label = { Text("Import CSV...") },
+                                label = { Text("Import Data...") },
                                 selected = false,
                                 onClick = {
                                     if (!onImportRequested()) {
@@ -176,7 +188,7 @@ fun App(
                                     ),
                             )
                             NavigationDrawerItem(
-                                label = { Text("Export CSV...") },
+                                label = { Text("Export Data...") },
                                 selected = false,
                                 onClick = {
                                     showExportDialog = true
@@ -189,12 +201,12 @@ fun App(
                                         bottom = Dimens.paddingSmall,
                                     ),
                             )
-                            if (onDeleteCsvRequested != null) {
+                            if (onDeleteDataFileRequested != null) {
                                 NavigationDrawerItem(
-                                    label = { Text("Delete CSV File...") },
+                                    label = { Text("Delete Data File...") },
                                     selected = false,
                                     onClick = {
-                                        onDeleteCsvRequested()
+                                        onDeleteDataFileRequested()
                                     },
                                     modifier =
                                         Modifier.padding(
@@ -292,6 +304,18 @@ fun App(
                             },
                             modifier = Modifier.padding(Dimens.paddingSmall),
                         )
+                        if (onExitRequested != null) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                            NavigationDrawerItem(
+                                label = { Text("Exit Timbrix") },
+                                selected = false,
+                                onClick = {
+                                    scope.launch { drawerState.close() }
+                                    onExitRequested()
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
+                        }
                     }
                 },
             ) {
@@ -303,7 +327,7 @@ fun App(
                             onImportRequested = {
                                 scope.launch { onImportRequested() }
                             },
-                            onExportCsvRequested = onExportCsvRequested,
+                            onExportCsvRequested = onExportRequested,
                         )
                     is AppDestination.ReferenceData ->
                         ReferenceDataScreen(

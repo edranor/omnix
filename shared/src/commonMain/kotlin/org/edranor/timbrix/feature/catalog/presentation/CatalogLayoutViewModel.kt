@@ -49,6 +49,7 @@ class CatalogLayoutViewModel(
         private const val SETTING_COLUMN_WEIGHTS = "column_weights"
         private const val SETTING_TABLE_COLUMN_ABBREVIATIONS = "table_column_abbreviations"
         private const val SETTING_CARD_COLUMN_ABBREVIATIONS = "card_column_abbreviations"
+        private const val SETTING_DETAIL_COLUMN_ABBREVIATIONS = "detail_column_abbreviations"
         private const val SETTING_CARD_COLUMN_SPACING = "card_column_spacing"
         private const val SETTING_CARD_MAX_HEIGHT = "card_max_height"
         private const val SETTING_CARD_TITLE_FIELDS = "card_title_fields"
@@ -61,6 +62,10 @@ class CatalogLayoutViewModel(
         private const val SETTING_CARD_IMAGE_SIZE = "card_image_size"
         private const val SETTING_CARD_TITLE_FONT_SIZE = "card_title_font_size"
         private const val SETTING_CARD_TITLE_SPACING = "card_title_spacing"
+
+        private const val SETTING_DETAIL_GENERAL_FIELDS = "detail_general_fields"
+        private const val SETTING_DETAIL_SPECIFICS_FIELDS = "detail_specifics_fields"
+        private const val SETTING_DETAIL_HIDDEN_FIELDS = "detail_hidden_fields"
     }
 
     private fun getSettingKey(baseKey: String): String {
@@ -141,6 +146,15 @@ class CatalogLayoutViewModel(
     /** State representing all available columns, including dynamically discovered ones. */
     val allColumns: StateFlow<List<CatalogColumn>> = _allColumns.asStateFlow()
 
+    private val _detailGeneralFields = MutableStateFlow<List<String>>(emptyList())
+    val detailGeneralFields: StateFlow<List<String>> = _detailGeneralFields.asStateFlow()
+
+    private val _detailSpecificsFields = MutableStateFlow<List<String>>(emptyList())
+    val detailSpecificsFields: StateFlow<List<String>> = _detailSpecificsFields.asStateFlow()
+
+    private val _detailHiddenFields = MutableStateFlow<List<String>>(emptyList())
+    val detailHiddenFields: StateFlow<List<String>> = _detailHiddenFields.asStateFlow()
+
     private val _columnAlignments =
         MutableStateFlow<Map<String, ColumnAlignment>>(emptyMap())
 
@@ -157,6 +171,9 @@ class CatalogLayoutViewModel(
 
     private val _cardColumnAbbreviations = MutableStateFlow<Map<String, String>>(emptyMap())
     val cardColumnAbbreviations: StateFlow<Map<String, String>> = _cardColumnAbbreviations.asStateFlow()
+
+    private val _detailColumnAbbreviations = MutableStateFlow<Map<String, String>>(emptyMap())
+    val detailColumnAbbreviations: StateFlow<Map<String, String>> = _detailColumnAbbreviations.asStateFlow()
 
     /**
      * Sets the active category ID and reloads the specific settings for this category.
@@ -299,6 +316,52 @@ class CatalogLayoutViewModel(
                 settingsRepository?.upsertSetting(migrationKey, "true")
             }
 
+            val savedGeneral = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_DETAIL_GENERAL_FIELDS))
+            val savedSpecifics = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_DETAIL_SPECIFICS_FIELDS))
+            val savedHidden = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_DETAIL_HIDDEN_FIELDS))
+
+            if (savedGeneral != null && savedSpecifics != null && savedHidden != null) {
+                _detailGeneralFields.value = if (savedGeneral.isBlank()) emptyList() else savedGeneral.split(",")
+                _detailSpecificsFields.value = if (savedSpecifics.isBlank()) emptyList() else savedSpecifics.split(",")
+                _detailHiddenFields.value = if (savedHidden.isBlank()) emptyList() else savedHidden.split(",")
+            } else {
+                val defaultGeneral =
+                    listOf(
+                        CatalogColumn.Country.id,
+                        CatalogColumn.Title.id,
+                        CatalogColumn.SourceRef.id,
+                        CatalogColumn.DataSource.id,
+                        CatalogColumn.CatalogCode.id,
+                        CatalogColumn.Publisher.id,
+                        CatalogColumn.Category.id,
+                        CatalogColumn.Issued.id,
+                        CatalogColumn.FaceValue.id,
+                        CatalogColumn.Denomination.id,
+                        CatalogColumn.MajorVariant.id,
+                        CatalogColumn.MinorVariant.id,
+                        CatalogColumn.Overprint.id,
+                    )
+                _detailGeneralFields.value = _allColumns.value.map { it.id }.filter { it in defaultGeneral }
+                _detailHiddenFields.value = _allColumns.value.map { it.id }.filter { it.startsWith("dyn_Ord ") || it.startsWith("dyn_Zst") }
+                _detailSpecificsFields.value =
+                    _allColumns.value.map {
+                        it.id
+                    }.filter { it !in _detailGeneralFields.value && it !in _detailHiddenFields.value && it != CatalogColumn.Image.id }
+
+                databaseSettingsRepository?.upsertSetting(
+                    getSettingKey(SETTING_DETAIL_GENERAL_FIELDS),
+                    _detailGeneralFields.value.joinToString(","),
+                )
+                databaseSettingsRepository?.upsertSetting(
+                    getSettingKey(SETTING_DETAIL_SPECIFICS_FIELDS),
+                    _detailSpecificsFields.value.joinToString(","),
+                )
+                databaseSettingsRepository?.upsertSetting(
+                    getSettingKey(SETTING_DETAIL_HIDDEN_FIELDS),
+                    _detailHiddenFields.value.joinToString(","),
+                )
+            }
+
             val savedAlignments = settingsRepository?.getSetting(getSettingKey(SETTING_COLUMN_ALIGNMENTS))
             if (!savedAlignments.isNullOrBlank()) {
                 val map =
@@ -341,12 +404,24 @@ class CatalogLayoutViewModel(
             if (!savedCardAbbreviations.isNullOrBlank()) {
                 val map =
                     savedCardAbbreviations.split(",").mapNotNull { part ->
-                        val split = part.split(":")
-                        if (split.size >= 2) split[0] to split.drop(1).joinToString(":") else null
+                        val parts = part.split(":")
+                        if (parts.size == 2) parts[0] to parts[1] else null
                     }.toMap()
                 _cardColumnAbbreviations.value = map
             } else {
                 _cardColumnAbbreviations.value = emptyMap()
+            }
+
+            val savedDetailAbbreviations = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_DETAIL_COLUMN_ABBREVIATIONS))
+            if (!savedDetailAbbreviations.isNullOrBlank()) {
+                val map =
+                    savedDetailAbbreviations.split(",").mapNotNull { part ->
+                        val parts = part.split(":")
+                        if (parts.size == 2) parts[0] to parts[1] else null
+                    }.toMap()
+                _detailColumnAbbreviations.value = map
+            } else {
+                _detailColumnAbbreviations.value = emptyMap()
             }
 
             val savedSpacing = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_COLUMN_SPACING))
@@ -521,6 +596,31 @@ class CatalogLayoutViewModel(
         databaseSettingsRepository?.upsertSetting(getSettingKey(settingKey), orderedVisible.joinToString(",") { it.id })
     }
 
+    fun updateDetailFields(
+        general: List<String>,
+        specifics: List<String>,
+        hidden: List<String>,
+    ) {
+        _detailGeneralFields.value = general
+        _detailSpecificsFields.value = specifics
+        _detailHiddenFields.value = hidden
+    }
+
+    fun saveDetailFieldsAsDefault() {
+        databaseSettingsRepository?.upsertSetting(
+            getSettingKey(SETTING_DETAIL_GENERAL_FIELDS),
+            _detailGeneralFields.value.joinToString(","),
+        )
+        databaseSettingsRepository?.upsertSetting(
+            getSettingKey(SETTING_DETAIL_SPECIFICS_FIELDS),
+            _detailSpecificsFields.value.joinToString(","),
+        )
+        databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_DETAIL_HIDDEN_FIELDS), _detailHiddenFields.value.joinToString(","))
+
+        val serialized = _detailColumnAbbreviations.value.entries.joinToString(",") { "${it.key}:${it.value}" }
+        databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_DETAIL_COLUMN_ABBREVIATIONS), serialized)
+    }
+
     /**
      * Toggles the horizontal alignment of the specified column between Left and Center.
      *
@@ -575,6 +675,20 @@ class CatalogLayoutViewModel(
             val serialized = currentMap.entries.joinToString(",") { "${it.key}:${it.value}" }
             databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_CARD_COLUMN_ABBREVIATIONS), serialized)
         }
+    }
+
+    fun setDetailColumnAbbreviation(
+        columnId: String,
+        abbr: String,
+    ) {
+        if (activeCategoryId.value == null) return
+        val currentMap = _detailColumnAbbreviations.value.toMutableMap()
+        if (abbr.isBlank()) {
+            currentMap.remove(columnId)
+        } else {
+            currentMap[columnId] = abbr
+        }
+        _detailColumnAbbreviations.value = currentMap
     }
 
     /**

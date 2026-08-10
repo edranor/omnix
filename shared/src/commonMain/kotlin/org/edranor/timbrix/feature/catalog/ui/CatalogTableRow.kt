@@ -255,6 +255,30 @@ fun CatalogTableRow(
                                 Text(sourceDisplay, style = textStyle, color = color, maxLines = 1)
                             }
                         }
+                        is CatalogColumn.Category -> {
+                            val catStr =
+                                item.categoryId?.removePrefix(
+                                    "cat_",
+                                )?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                            Text(catStr ?: "-", style = textStyle, color = color, maxLines = 1)
+                        }
+                        is CatalogColumn.DataSource -> {
+                            val dsStr = item.sourceFullName ?: item.sourceId
+                            Text(dsStr ?: "-", style = textStyle, color = color, maxLines = 1)
+                        }
+                        is CatalogColumn.Publisher -> {
+                            val pubStr = item.defaultCatalogFullName ?: item.defaultCatalogName
+                            Text(pubStr ?: "-", style = textStyle, color = color, maxLines = 1)
+                        }
+                        is CatalogColumn.MajorVariant -> {
+                            Text(item.majorVariantRootSourceRef ?: "-", style = textStyle, color = color, maxLines = 1)
+                        }
+                        is CatalogColumn.MinorVariant -> {
+                            Text(item.minorVariantRootSourceRef ?: "-", style = textStyle, color = color, maxLines = 1)
+                        }
+                        is CatalogColumn.Overprint -> {
+                            Text(item.overprintRootSourceRef ?: "-", style = textStyle, color = color, maxLines = 1)
+                        }
                         is CatalogColumn.Variant -> {
                             VariantBadges(
                                 item = item,

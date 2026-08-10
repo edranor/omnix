@@ -1,0 +1,124 @@
+package org.edranor.timbrix.importer
+
+import kotlinx.serialization.json.Json
+import org.edranor.timbrix.exporter.TimbrixExportData
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
+import org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
+
+/**
+ * Handles importing Timbrix-formatted JSON files.
+ * Validates the data, resolves or inserts dynamic reference data (Countries,
+ * Sources, Denominations), and imports the items.
+ */
+class TimbrixJsonImporter(
+    private val categoriesRepository: CategoriesRepository,
+    private val countriesRepository: CountriesRepository,
+    private val publishersRepository: PublishersRepository,
+    private val referenceItemsRepository: ReferenceItemsRepository,
+    private val dataSourcesRepository: DataSourcesRepository,
+) {
+    @OptIn(ExperimentalEncodingApi::class)
+    suspend fun importJson(jsonContent: String): ImportResult {
+        val exportData =
+            try {
+                Json { ignoreUnknownKeys = true }.decodeFromString<TimbrixExportData>(jsonContent)
+            } catch (e: Exception) {
+                println("IMPORT ERROR: ${e.message}")
+                e.printStackTrace()
+                return ImportResult(0, listOf("Invalid Timbrix JSON format: ${e.message}"))
+            }
+
+        if (exportData.source != "Timbrix") {
+            return ImportResult(0, listOf("Invalid Timbrix JSON format: missing or incorrect Source"))
+        }
+
+        val categoryId = exportData.categoryName.lowercase().replace(" ", "_")
+        categoriesRepository.ensureCategoryExists(categoryId, exportData.categoryName)
+
+        referenceItemsRepository.ensureDataSourceExists("src_timbrix", "Timbrix Native", "timbrix", "timbrix")
+
+        var importedCount = 0
+        val errors = mutableListOf<String>()
+
+        referenceItemsRepository.transaction {
+            for (exportItem in exportData.items) {
+                try {
+                    var categoryIdToUse = categoryId
+                    exportItem.exportCategory?.let { exportCategory ->
+                        val categoryModel = exportCategory.category
+                        exportCategory.defaultCatalog?.let { pub ->
+                            publishersRepository.upsertPublisher(pub)
+                        }
+                        categoriesRepository.upsertCategory(categoryModel)
+                        categoryIdToUse = categoryModel.id
+                    }
+
+                    var countryIdToUse: String? = null
+                    exportItem.country?.let { countryModel ->
+                        countryIdToUse =
+                            countriesRepository.getOrCreateCountry(
+                                countryModel.name,
+                                countryModel.code,
+                                countryModel.shortName,
+                                countryModel.id,
+                            )
+                    }
+
+                    exportItem.denomination?.let { denominationModel ->
+                        countriesRepository.upsertDenomination(denominationModel)
+                    }
+
+                    var sourceIdToUse = "src_timbrix"
+                    exportItem.source?.let { dataSourceModel ->
+                        dataSourcesRepository.addDataSource(
+                            id = dataSourceModel.id,
+                            name = dataSourceModel.name,
+                            code = dataSourceModel.code,
+                            baseUrl = dataSourceModel.baseUrl,
+                        )
+                        sourceIdToUse = dataSourceModel.id
+                    }
+
+                    val existingId = referenceItemsRepository.getReferenceItemIdBySource("src_timbrix", exportItem.item.sourceRef ?: "")
+
+                    val itemToInsert =
+                        exportItem.item.copy(
+                            id = existingId ?: exportItem.item.id,
+                            categoryId = categoryIdToUse,
+                            countryId = countryIdToUse,
+                            sourceId = sourceIdToUse,
+                        )
+
+                    referenceItemsRepository.insertReferenceItem(itemToInsert)
+
+                    for (catalog in exportItem.item.allCatalogs) {
+                        val catId = publishersRepository.getOrCreatePublisher(catalog.code, catalog.name)
+                        referenceItemsRepository.insertPublisherCode(itemToInsert.id, catId, catalog.value)
+                    }
+
+                    exportItem.images?.forEach { img ->
+                        val bytes = Base64.decode(img.base64Data)
+                        referenceItemsRepository.insertImage(
+                            itemId = itemToInsert.id,
+                            imageData = bytes,
+                            imageId = img.id, // optional: keep the same ID or generate new
+                            isPrimary = img.isPrimary,
+                        )
+                    }
+
+                    importedCount++
+                } catch (e: Exception) {
+                    println("Failed to insert item '${exportItem.item.title}': ${e.message}")
+                    errors.add("Failed to insert item '${exportItem.item.title}': ${e.message}")
+                }
+            }
+        }
+
+        return ImportResult(importedCount, errors, exportData.systemSettings)
+    }
+}

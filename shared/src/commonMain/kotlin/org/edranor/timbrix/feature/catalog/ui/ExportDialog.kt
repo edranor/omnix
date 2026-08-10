@@ -1,13 +1,19 @@
 package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.core.utils.getFormattedTimestamp
 import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
+
+enum class ExportFormat { CSV, JSON }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("FunctionName")
@@ -15,7 +21,7 @@ import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
 fun ExportDialog(
     viewModel: CatalogViewModel,
     onDismiss: () -> Unit,
-    onExportCsvRequested: (String, String) -> Unit,
+    onExportRequested: (String, String) -> Unit,
 ) {
     val categories by viewModel.categories.collectAsState()
     val savedDatasets by viewModel.savedDatasets.collectAsState()
@@ -23,12 +29,9 @@ fun ExportDialog(
 
     var selectedCategoryId by remember(activeCategoryId) { mutableStateOf(activeCategoryId) }
     var selectedDatasetId by remember { mutableStateOf<String?>(null) } // null means "All"
+    var selectedFormat by remember { mutableStateOf(ExportFormat.CSV) }
+    var includeImages by remember { mutableStateOf(true) }
 
-    // When category changes, we should technically update saved datasets for THAT category.
-    // However, CatalogViewModel automatically fetches savedDatasets based on activeCategoryId.
-    // So if the user wants to export a different category's dataset, they should switch to it first,
-    // OR we temporarily change activeCategoryId. Let's just use the current activeCategoryId for simplicity.
-    // Since the user asked for an export option to select a dataset (or All) for the CURRENT category.
     val category = categories.find { it.id == activeCategoryId }
     val catName = category?.name ?: "export"
 
@@ -86,6 +89,73 @@ fun ExportDialog(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(24.dp))
+                Text("Format:")
+                Column(Modifier.selectableGroup()) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .selectable(
+                                selected = (selectedFormat == ExportFormat.CSV),
+                                onClick = { selectedFormat = ExportFormat.CSV },
+                                role = Role.RadioButton,
+                            )
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = (selectedFormat == ExportFormat.CSV),
+                            onClick = null,
+                        )
+                        Text(
+                            text = "CSV (Viewable in Spreadsheets)",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 16.dp),
+                        )
+                    }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .selectable(
+                                selected = (selectedFormat == ExportFormat.JSON),
+                                onClick = { selectedFormat = ExportFormat.JSON },
+                                role = Role.RadioButton,
+                            )
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = (selectedFormat == ExportFormat.JSON),
+                            onClick = null,
+                        )
+                        Text(
+                            text = "JSON (Robust Backup / Developer)",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 16.dp),
+                        )
+                    }
+                }
+
+                if (selectedFormat == ExportFormat.JSON) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = includeImages,
+                            onCheckedChange = { includeImages = it },
+                        )
+                        Text(
+                            text = "Include images (may increase file size)",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
@@ -93,7 +163,6 @@ fun ExportDialog(
                 onClick = {
                     isExporting = true
                     scope.launch {
-                        // temporarily set search query if a dataset is selected
                         val originalQuery = viewModel.searchQuery.value
                         val dataset = savedDatasets.find { it.id == selectedDatasetId }
                         if (dataset != null) {
@@ -102,21 +171,26 @@ fun ExportDialog(
                             viewModel.setSearchQuery("")
                         }
 
-                        val csvContent = viewModel.exportCsv()
+                        val content =
+                            if (selectedFormat == ExportFormat.JSON) {
+                                viewModel.exportJson(includeImages)
+                            } else {
+                                viewModel.exportCsv()
+                            }
 
-                        // Restore original query
                         viewModel.setSearchQuery(originalQuery)
 
-                        if (csvContent != null) {
+                        if (content != null) {
                             val timestamp = getFormattedTimestamp()
+                            val extension = if (selectedFormat == ExportFormat.JSON) "json" else "csv"
                             val fileName =
                                 if (dataset != null) {
                                     val sanitizedDatasetName = dataset.name.replace(" ", "__").replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                                    "timbrix_${catName.lowercase()}_${sanitizedDatasetName}_$timestamp.csv"
+                                    "timbrix_${catName.lowercase()}_${sanitizedDatasetName}_$timestamp.$extension"
                                 } else {
-                                    "timbrix_${catName.lowercase()}_$timestamp.csv"
+                                    "timbrix_${catName.lowercase()}_$timestamp.$extension"
                                 }
-                            onExportCsvRequested(csvContent, fileName)
+                            onExportRequested(content, fileName)
                         }
                         isExporting = false
                         onDismiss()

@@ -483,6 +483,17 @@ class ReferenceItemsRepository(
     }
 
     /**
+     * Deletes multiple reference items in a single transaction.
+     */
+    fun deleteReferenceItems(ids: List<String>) {
+        queries.transaction {
+            ids.forEach { id ->
+                queries.deleteReferenceItem(id)
+            }
+        }
+    }
+
+    /**
      * Deletes a category from the database.
      *
      * @param id The unique identifier of the category to delete.
@@ -608,6 +619,7 @@ class ReferenceItemsRepository(
         imageData: ByteArray?,
         imagePath: String? = null,
         imageId: String? = null,
+        isPrimary: Boolean = true,
     ): String {
         val newId = imageId ?: org.edranor.timbrix.core.utils.generateUuidString()
         queries.insertReferenceItemImage(
@@ -615,7 +627,7 @@ class ReferenceItemsRepository(
             reference_item_id = itemId,
             image_path = imagePath,
             image_data = imageData,
-            is_primary = 1,
+            is_primary = if (isPrimary) 1 else 0,
         )
         return newId
     }

@@ -1,0 +1,81 @@
+package org.edranor.timbrix.exporter
+
+import app.cash.sqldelight.db.SqlDriver
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.edranor.timbrix.database.TimbrixDatabase
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.edranor.timbrix.feature.referencedata.data.CountriesRepository
+import org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class JsonExporterTest {
+    private lateinit var database: TimbrixDatabase
+    private lateinit var driver: SqlDriver
+    private lateinit var exporter: JsonExporter
+    private lateinit var categoriesRepository: CategoriesRepository
+
+    @BeforeTest
+    fun setup() {
+        driver = app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver(app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver.IN_MEMORY)
+        TimbrixDatabase.Schema.create(driver)
+        database = TimbrixDatabase(driver)
+
+        categoriesRepository = CategoriesRepository(database)
+        exporter =
+            JsonExporter(
+                categoriesRepository,
+                CountriesRepository(database),
+                DataSourcesRepository(database),
+                PublishersRepository(database),
+                org.edranor.timbrix.data.repository.DatabaseSettingsRepository(database),
+                org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+            )
+    }
+
+    @Test
+    fun testExportJson() =
+        runTest {
+            categoriesRepository.ensureCategoryExists("stamps", "Stamps")
+            val item =
+                ReferenceItemModel(
+                    id = "test_item_1",
+                    categoryId = "stamps",
+                    countryId = null,
+                    countryName = "Test Country",
+                    countryShortName = "TC",
+                    title = "Test Stamp",
+                    issueYear = 2024,
+                    issueDate = "2023-01-01",
+                    issueDateNum = 20230101L,
+                    faceValue = "1",
+                    faceValueNum = 1.0,
+                    denominationId = "d1",
+                    denominationName = null,
+                    denominationSymbol = null,
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    sourceId = "src_timbrix",
+                    sourceRef = "ref1",
+                    majorVariantRootSourceRef = null,
+                    minorVariantRootSourceRef = null,
+                    overprintRootSourceRef = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details = buildJsonObject { put("Color", "Red") },
+                )
+
+            val json = exporter.exportJson(listOf(item), "stamps")
+
+            assertTrue(json.contains("\"source\": \"Timbrix\""))
+            assertTrue(json.contains("\"categoryName\": \"Stamps\""))
+            assertTrue(json.contains("\"title\": \"Test Stamp\""))
+            assertTrue(json.contains("\"issueYear\": 2024"))
+            assertTrue(json.contains("\"Color\": \"Red\""))
+        }
+}
