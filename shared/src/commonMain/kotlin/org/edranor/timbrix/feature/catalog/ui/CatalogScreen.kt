@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -95,6 +96,8 @@ fun CatalogScreen(
     val currentPage by viewModel.currentPage.collectAsState()
     val items by viewModel.items.collectAsState(initial = emptyList())
     val totalCount = viewModel.totalItems.collectAsState(initial = 0L).value
+    val databaseTotalItems by viewModel.databaseTotalItems.collectAsState()
+    val activeDatabaseName = viewModel.activeDatabaseName
     val savedDatasets by viewModel.savedDatasets.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -240,6 +243,73 @@ fun CatalogScreen(
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     shape = MaterialTheme.shapes.medium,
                 )
+            }
+        },
+        bottomBar = {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                shadowElevation = 4.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(horizontal = Dimens.paddingMedium),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
+                    val activeCat = categories.find { it.id == activeCategoryId }
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        val leftText =
+                            buildString {
+                                append("Data: $activeDatabaseName")
+                                if (activeCat != null) {
+                                    append(" | ${activeCat.name}")
+                                }
+                                if (currentDataset != null) {
+                                    append(" | ${currentDataset.name}")
+                                }
+                            }
+                        Text(
+                            text = leftText,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        if (totalPages > 1) {
+                            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = { if (currentPage > 0) viewModel.setPage(currentPage - 1) },
+                                    enabled = currentPage > 0,
+                                ) {
+                                    Text(stringResource(Res.string.previous))
+                                }
+                                Text(
+                                    text = "Page ${currentPage + 1} of $totalPages",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(horizontal = Dimens.paddingMedium),
+                                )
+                                TextButton(
+                                    onClick = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) },
+                                    enabled = currentPage < totalPages - 1,
+                                ) {
+                                    Text(stringResource(Res.string.next))
+                                }
+                            }
+                        }
+                    }
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        Text(
+                            text =
+                                if (searchQuery.isNotBlank() || currentDataset != null) {
+                                    "Dataset: $totalCount  Total: $databaseTotalItems"
+                                } else {
+                                    "Total: $databaseTotalItems"
+                                },
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
             }
         },
         topBar = {

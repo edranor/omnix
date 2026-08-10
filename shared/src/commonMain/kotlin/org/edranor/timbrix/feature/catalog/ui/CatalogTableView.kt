@@ -22,7 +22,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.theme.Dimens
-import org.edranor.timbrix.ui.components.PaginationControls
 
 /**
  * A composable that displays a paginated list of catalog items in a tabular format.
@@ -126,17 +125,8 @@ fun CatalogTableView(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        if (currentPage > 0) {
-            PaginationControls(
-                currentPage = currentPage,
-                totalPages = totalPages,
-                onNext = onNextPage,
-                onPrev = onPrevPage,
-            )
-        }
-
         Card(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             elevation = CardDefaults.cardElevation(Dimens.cardElevation),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
@@ -236,15 +226,6 @@ fun CatalogTableView(
                     }
                 }
             }
-        }
-
-        if (currentPage < totalPages - 1) {
-            PaginationControls(
-                currentPage = currentPage,
-                totalPages = totalPages,
-                onNext = onNextPage,
-                onPrev = onPrevPage,
-            )
         }
     }
 }

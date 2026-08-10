@@ -182,6 +182,16 @@ class CatalogViewModel(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val activeDatabaseName: String =
+        (settingsRepository?.getSetting("active_database_name", "timbrix.db") ?: "timbrix.db").removeSuffix(
+            ".db",
+        )
+
+    val databaseTotalItems: StateFlow<Long> =
+        repository?.getReferenceItemsCount(null)
+            ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
+            ?: MutableStateFlow(0L)
+
     fun saveDataset(
         name: String,
         query: String,

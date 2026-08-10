@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
-import org.edranor.timbrix.ui.components.PaginationControls
 
 /**
  * A composable that displays a paginated list of catalog items in a card format.
@@ -71,16 +70,6 @@ fun CatalogCardView(
             state = listState,
             modifier = Modifier.weight(1f),
         ) {
-            if (currentPage > 0) {
-                item {
-                    PaginationControls(
-                        currentPage = currentPage,
-                        totalPages = totalPages,
-                        onNext = onNextPage,
-                        onPrev = onPrevPage,
-                    )
-                }
-            }
             items(
                 items = items,
                 key = { it.id },
@@ -107,16 +96,6 @@ fun CatalogCardView(
                     onDelete = onDeleteReferenceItem?.let { { it(item.id) } },
                     onView = onViewReferenceItem?.let { { it(item.id) } },
                 )
-            }
-            if (currentPage < totalPages - 1) {
-                item {
-                    PaginationControls(
-                        currentPage = currentPage,
-                        totalPages = totalPages,
-                        onNext = onNextPage,
-                        onPrev = onPrevPage,
-                    )
-                }
             }
         }
     }
