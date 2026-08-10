@@ -36,7 +36,7 @@ class CatalogSortParser(private val input: String) {
                 }
             }
 
-            val field = fieldTokens.joinToString(" ")
+            val field = fieldTokens.joinToString(" ").replace("`", "")
             expressions.add(SortExpr(field, isAscending))
         }
         return expressions

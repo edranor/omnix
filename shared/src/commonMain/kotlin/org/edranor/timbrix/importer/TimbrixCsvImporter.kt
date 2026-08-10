@@ -193,7 +193,16 @@ class TimbrixCsvImporter(
                         title = title,
                         issueYear = yearStr.toLongOrNull(),
                         issueDate = rowData["Issue Date"]?.takeIf { it.isNotBlank() },
+                        issueDateNum = org.edranor.timbrix.feature.catalog.domain.parseDateToNum(rowData["Issue Date"]),
                         faceValue = rowData["Face Value"]?.takeIf { it.isNotBlank() },
+                        faceValueNum =
+                            rowData["Face Value"]?.takeIf {
+                                it.isNotBlank()
+                            }?.let {
+                                org.edranor.timbrix.domain.utils.FractionalMath.parseToDouble(
+                                    it,
+                                )
+                            }?.times(denominationModel?.baseMultiplier ?: 1.0),
                         denominationId = denominationModel?.id,
                         denominationName = denominationModel?.name ?: rowData["Denomination"]?.takeIf { it.isNotBlank() },
                         denominationSymbol = denominationModel?.symbol,

@@ -45,7 +45,8 @@ CREATE TABLE country_denomination (
     name TEXT NOT NULL,
     symbol TEXT,
     display_name TEXT,
-    is_symbol_prefix INTEGER DEFAULT 0
+    is_symbol_prefix INTEGER DEFAULT 0,
+    base_multiplier REAL NOT NULL DEFAULT 1.0
 );
 
 CREATE TABLE denomination_import_rule (
@@ -65,7 +66,9 @@ CREATE TABLE reference_item (
     title TEXT NOT NULL,
     issue_year INTEGER,
     issue_date TEXT,
+    issue_date_num INTEGER,
     face_value TEXT,
+    face_value_num REAL,
     denomination_id TEXT REFERENCES country_denomination(id) ON DELETE SET NULL,
     
     source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
@@ -283,8 +286,8 @@ deleteCountryDefaultPublisher:
 DELETE FROM country_default_publisher WHERE country_id = ? AND category_id = ?;
 
 insertCountryDenomination:
-INSERT OR REPLACE INTO country_denomination (id, country_id, name, symbol, display_name, is_symbol_prefix)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO country_denomination (id, country_id, name, symbol, display_name, is_symbol_prefix, base_multiplier)
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 getCountryDenominations:
 SELECT * FROM country_denomination WHERE country_id = :countryId ORDER BY name ASC;
@@ -293,11 +296,15 @@ getAllDenominations:
 SELECT * FROM country_denomination ORDER BY name ASC
 LIMIT :limit OFFSET :offset;
 
-updateCountryDenominationDetails:
-UPDATE country_denomination SET symbol = ?, display_name = ?, is_symbol_prefix = ? WHERE id = ?;
+updateCountryDenomination:
+UPDATE country_denomination SET symbol = ?, display_name = ?, is_symbol_prefix = ?, base_multiplier = ? WHERE id = ?;
 
 getDenominationByNameAndCountry:
 SELECT * FROM country_denomination WHERE name = ? AND country_id = ? LIMIT 1;
+
+getDenominationById:
+SELECT * FROM country_denomination WHERE id = ? LIMIT 1;
+
 
 insertDenominationImportRule:
 INSERT OR REPLACE INTO denomination_import_rule (id, category_id, country_id, import_match_string, target_denomination_id, value_multiplier, as_fraction)
@@ -314,15 +321,17 @@ getItemsByDenominationId:
 SELECT * FROM reference_item WHERE denomination_id = ?;
 
 insertReferenceItem:
-INSERT INTO reference_item (id, category_id, country_id, title, issue_year, issue_date, face_value, denomination_id, source_id, source_ref, major_variant_root_source_ref, minor_variant_root_source_ref, overprint_root_source_ref, details)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO reference_item (id, category_id, country_id, title, issue_year, issue_date, issue_date_num, face_value, face_value_num, denomination_id, source_id, source_ref, major_variant_root_source_ref, minor_variant_root_source_ref, overprint_root_source_ref, details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     category_id = excluded.category_id,
     country_id = excluded.country_id,
     title = excluded.title,
     issue_year = excluded.issue_year,
     issue_date = excluded.issue_date,
+    issue_date_num = excluded.issue_date_num,
     face_value = excluded.face_value,
+    face_value_num = excluded.face_value_num,
     denomination_id = excluded.denomination_id,
     source_id = excluded.source_id,
     source_ref = excluded.source_ref,

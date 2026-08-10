@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
@@ -144,8 +145,10 @@ fun SelectFileDialog(
     title: String,
     availableFiles: List<String>,
     onDismiss: () -> Unit,
-    onFileSelected: (String) -> Unit,
+    onFileSelected: (List<String>) -> Unit,
 ) {
+    var selectedFiles by remember { mutableStateOf(setOf<String>()) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -158,10 +161,31 @@ fun SelectFileDialog(
                 ) {
                     items(availableFiles.size) { index ->
                         val file = availableFiles[index]
-                        TextButton(
-                            onClick = { onFileSelected(file) },
-                            modifier = Modifier.fillMaxWidth(),
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (selectedFiles.contains(file)) {
+                                            selectedFiles = selectedFiles - file
+                                        } else {
+                                            selectedFiles = selectedFiles + file
+                                        }
+                                    }
+                                    .padding(vertical = 4.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            androidx.compose.material.Checkbox(
+                                checked = selectedFiles.contains(file),
+                                onCheckedChange = { checked ->
+                                    if (checked) {
+                                        selectedFiles = selectedFiles + file
+                                    } else {
+                                        selectedFiles = selectedFiles - file
+                                    }
+                                },
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(file)
                         }
                     }
@@ -169,6 +193,14 @@ fun SelectFileDialog(
             }
         },
         confirmButton = {
+            TextButton(
+                onClick = { onFileSelected(selectedFiles.toList()) },
+                enabled = selectedFiles.isNotEmpty(),
+            ) {
+                Text("Import")
+            }
+        },
+        dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }

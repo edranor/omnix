@@ -92,6 +92,8 @@ class DynamicQueryBuilder {
                     sql.append(column).append(" LIKE ?")
                     val likeValue = expr.value.toString().replace("*", "%").replace("?", "_")
                     binds.add(likeValue)
+                } else if (expr.operator.equals("IS NULL", ignoreCase = true) || expr.operator.equals("IS NOT NULL", ignoreCase = true)) {
+                    sql.append(column).append(" ").append(expr.operator.uppercase())
                 } else {
                     sql.append(column).append(" ").append(expr.operator).append(" ?")
                     binds.add(expr.value)
@@ -115,8 +117,8 @@ class DynamicQueryBuilder {
         if (lowerField == "country.code") return "co.code"
         if (lowerField == "country.short_name" || lowerField == "country.shortname") return "co.short_name"
         if (lowerField == "year" || lowerField == "issue_year") return "c.issue_year"
-        if (lowerField == "issue_date") return "c.issue_date"
-        if (lowerField == "face_value" || lowerField == "face value") return "c.face_value"
+        if (lowerField == "date" || lowerField == "issue_date" || lowerField == "issuedate") return "c.issue_date_num"
+        if (lowerField == "face_value" || lowerField == "face value") return "c.face_value_num"
         if (lowerField == "title") return "c.title"
         if (lowerField == "catalog.code") return "icc.code_value"
         if (lowerField == "source.name") return "ds.name"

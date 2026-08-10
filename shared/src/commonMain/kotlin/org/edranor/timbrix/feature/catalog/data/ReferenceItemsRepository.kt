@@ -514,8 +514,12 @@ class ReferenceItemsRepository(
                                 rules = rules,
                             )
 
+                        val newIssueDateNum =
+                            model.issueDateNum
+                                ?: org.edranor.timbrix.feature.catalog.domain.parseDateToNum(model.issueDate)
+
                         // Check if anything actually changed
-                        if (updatedDetails.toString() != model.details.toString()) {
+                        if (updatedDetails.toString() != model.details.toString() || newIssueDateNum != model.issueDateNum) {
                             queries.insertReferenceItem(
                                 id = model.id,
                                 category_id = model.categoryId,
@@ -523,7 +527,9 @@ class ReferenceItemsRepository(
                                 title = model.title,
                                 issue_year = model.issueYear,
                                 issue_date = model.issueDate,
+                                issue_date_num = newIssueDateNum,
                                 face_value = model.faceValue,
+                                face_value_num = model.faceValueNum,
                                 denomination_id = model.denominationId,
                                 source_id = model.sourceId,
                                 source_ref = model.sourceRef,
@@ -552,7 +558,9 @@ class ReferenceItemsRepository(
             title = item.title,
             issue_year = item.issueYear,
             issue_date = item.issueDate,
+            issue_date_num = item.issueDateNum,
             face_value = item.faceValue,
+            face_value_num = item.faceValueNum,
             denomination_id = item.denominationId,
             source_id = item.sourceId,
             source_ref = item.sourceRef,
@@ -658,10 +666,12 @@ class ReferenceItemsRepository(
             val items = queries.getItemsByDenominationId(sourceDenominationId).executeAsList()
             for (item in items) {
                 var newFaceValueStr: String? = null
+                var newFaceValueNum: Double? = null
                 if (item.face_value != null) {
                     val parsedValue = org.edranor.timbrix.domain.utils.FractionalMath.parseToDouble(item.face_value)
                     if (parsedValue != null) {
                         val multiplied = parsedValue * multiplier
+                        newFaceValueNum = multiplied
                         newFaceValueStr =
                             if (asFraction) {
                                 org.edranor.timbrix.domain.utils.FractionalMath.formatFraction(multiplied)
@@ -671,6 +681,7 @@ class ReferenceItemsRepository(
                     }
                 }
                 val newFaceValue = newFaceValueStr ?: item.face_value
+                val finalFaceValueNum = newFaceValueNum ?: item.face_value_num
 
                 queries.insertReferenceItem(
                     id = item.id,
@@ -679,7 +690,9 @@ class ReferenceItemsRepository(
                     title = item.title,
                     issue_year = item.issue_year,
                     issue_date = item.issue_date,
-                    face_value = newFaceValue ?: item.face_value,
+                    issue_date_num = item.issue_date_num,
+                    face_value = newFaceValue,
+                    face_value_num = finalFaceValueNum,
                     denomination_id = targetDenominationId,
                     source_id = item.source_id,
                     source_ref = item.source_ref,

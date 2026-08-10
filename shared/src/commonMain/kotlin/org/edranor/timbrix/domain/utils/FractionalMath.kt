@@ -9,12 +9,60 @@ object FractionalMath {
         if (doubleVal != null) return doubleVal
 
         // Try unicode fractions
-        return when (clean) {
-            "¼" -> 0.25
-            "½" -> 0.5
-            "¾" -> 0.75
-            else -> null
+        val unicodeFractions =
+            mapOf(
+                "¼" to 0.25,
+                "½" to 0.5,
+                "¾" to 0.75,
+                "⅓" to 0.333333,
+                "⅔" to 0.666667,
+                "⅕" to 0.2,
+                "⅖" to 0.4,
+                "⅗" to 0.6,
+                "⅘" to 0.8,
+                "⅙" to 0.166667,
+                "⅚" to 0.833333,
+                "⅛" to 0.125,
+                "⅜" to 0.375,
+                "⅝" to 0.625,
+                "⅞" to 0.875,
+            )
+
+        // Try direct unicode fraction match
+        unicodeFractions[clean]?.let { return it }
+
+        // Try mixed fractions like "1 ½" or "1 1/2"
+        val parts = clean.trim().split(Regex("\\s+"))
+        if (parts.size == 2) {
+            val whole = parts[0].toDoubleOrNull()
+            if (whole != null) {
+                // Check if second part is a unicode fraction
+                val frac = unicodeFractions[parts[1]]
+                if (frac != null) return whole + frac
+
+                // Check if second part is "a/b"
+                val slashParts = parts[1].split("/")
+                if (slashParts.size == 2) {
+                    val num = slashParts[0].toDoubleOrNull()
+                    val den = slashParts[1].toDoubleOrNull()
+                    if (num != null && den != null && den != 0.0) {
+                        return whole + (num / den)
+                    }
+                }
+            }
         }
+
+        // Try strict fraction like "1/2"
+        val slashParts = clean.split("/")
+        if (slashParts.size == 2) {
+            val num = slashParts[0].toDoubleOrNull()
+            val den = slashParts[1].toDoubleOrNull()
+            if (num != null && den != null && den != 0.0) {
+                return num / den
+            }
+        }
+
+        return null
     }
 
     fun formatFraction(value: Double): String {

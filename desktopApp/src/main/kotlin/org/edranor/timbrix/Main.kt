@@ -124,43 +124,6 @@ private fun initDatabase(prefs: Preferences): Pair<app.cash.sqldelight.db.SqlDri
     return Pair(driver, TimbrixDatabase(driver))
 }
 
-private fun handleImport(
-    driver: app.cash.sqldelight.db.SqlDriver,
-    database: TimbrixDatabase,
-    scope: kotlinx.coroutines.CoroutineScope,
-    importFilePath: String,
-    onImportComplete: (org.edranor.timbrix.importer.ImportResult) -> Unit,
-) {
-    scope.launch(Dispatchers.IO) {
-        var importResult = org.edranor.timbrix.importer.ImportResult(0, emptyList())
-        val file = File(importFilePath)
-        if (file.exists()) {
-            val content = file.readText()
-            if (content.startsWith("Source:Timbrix")) {
-                val importer =
-                    org.edranor.timbrix.importer.TimbrixCsvImporter(
-                        org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
-                        org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
-                        org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
-                        org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
-                        org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository(database),
-                    )
-                importResult = importer.importCsv(content)
-            } else {
-                val importer =
-                    ColnectImporter(
-                        org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
-                        org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
-                        org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
-                        org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
-                    )
-                importResult = importer.importCsv(content, file.name)
-            }
-        }
-        onImportComplete(importResult)
-    }
-}
-
 private fun getBackupLocation(prefs: Preferences): String {
     val configured = prefs.get("default_backup_location", "")
     val location =
@@ -407,7 +370,10 @@ fun main() =
                     InfoDialog(
                         title = "Import Complete",
                         text = "Successfully imported $count items into your collection.",
-                        onDismiss = { importedCount = null },
+                        onDismiss = {
+                            importedCount = null
+                            showImportDialog = true // Return to select after import complete
+                        },
                     )
                 }
 
@@ -494,14 +460,50 @@ fun main() =
                         title = "Select CSV File to Import",
                         availableFiles = files,
                         onDismiss = { showImportDialog = false },
-                        onFileSelected = { selectedFile ->
+                        onFileSelected = { selectedFiles ->
                             showImportDialog = false
-                            val filePath = File(transferDir, selectedFile).absolutePath
-                            handleImport(driver, database, scope, filePath) { result ->
-                                importedCount = result.importedCount
-                                val s = result.settingsToImport
-                                if (s != null && s.isNotEmpty()) {
-                                    settingsToImport = s
+                            scope.launch(Dispatchers.IO) {
+                                var totalImported = 0
+                                val combinedSettings = mutableMapOf<String, String>()
+
+                                for (selectedFile in selectedFiles) {
+                                    val filePath = File(transferDir, selectedFile).absolutePath
+                                    val file = File(filePath)
+                                    var result: org.edranor.timbrix.importer.ImportResult? = null
+                                    if (file.exists()) {
+                                        val content = file.readText()
+                                        if (content.startsWith("Source:Timbrix")) {
+                                            val importer =
+                                                org.edranor.timbrix.importer.TimbrixCsvImporter(
+                                                    org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
+                                                    org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+                                                    org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
+                                                    org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                                                    org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository(database),
+                                                )
+                                            result = importer.importCsv(content)
+                                        } else {
+                                            val importer =
+                                                ColnectImporter(
+                                                    org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
+                                                    org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
+                                                    org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+                                                    org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                                                )
+                                            result = importer.importCsv(content, file.name)
+                                        }
+                                    }
+                                    if (result != null) {
+                                        totalImported += result.importedCount
+                                        result.settingsToImport?.let { combinedSettings.putAll(it) }
+                                    }
+                                }
+
+                                javax.swing.SwingUtilities.invokeLater {
+                                    importedCount = totalImported
+                                    if (combinedSettings.isNotEmpty()) {
+                                        settingsToImport = combinedSettings
+                                    }
                                 }
                             }
                         },

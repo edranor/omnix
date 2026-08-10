@@ -248,7 +248,8 @@ fun AdvancedSortDialog(
                     Button(onClick = {
                         val queryStr =
                             conditions.filter { it.attribute.isNotBlank() }.joinToString(", ") { cond ->
-                                val actualField = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
+                                val rawField = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
+                                val actualField = if (rawField.contains(" ")) "`$rawField`" else rawField
                                 val dir = if (cond.isAscending) "ASC" else "DESC"
                                 "$actualField $dir"
                             }

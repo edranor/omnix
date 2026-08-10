@@ -186,6 +186,14 @@ class ColnectImporter(
                     }
                 }
 
+                val baseMultiplier = finalDenominationId?.let { countriesRepository.getDenominationById(it)?.baseMultiplier } ?: 1.0
+                val finalFaceValueNum =
+                    finalFaceValue?.let {
+                        org.edranor.timbrix.domain.utils.FractionalMath.parseToDouble(
+                            it,
+                        )
+                    }?.times(baseMultiplier)
+
                 val issueYear = Regex("\\d{4}").find(issuedOn)?.value?.toLongOrNull()
                 val colnectId = link.substringAfterLast("/").takeIf { it.isNotBlank() }
 
@@ -235,7 +243,9 @@ class ColnectImporter(
                         title = name,
                         issueYear = issueYear,
                         issueDate = issuedOn,
+                        issueDateNum = org.edranor.timbrix.feature.catalog.domain.parseDateToNum(issuedOn),
                         faceValue = finalFaceValue,
+                        faceValueNum = finalFaceValueNum,
                         denominationId = finalDenominationId,
                         denominationName = null,
                         denominationSymbol = null,

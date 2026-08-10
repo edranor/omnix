@@ -47,7 +47,7 @@ fun AdvancedSearchDialog(
                         "Emission", "Watermark", "Printer", "Perforation", "Paper",
                         "Gum", "Orientation", "Weight", "Edge", "Currency", "Size",
                     ) + dynamicDetailFields
-                ).distinct().sorted().associateWith { it.lowercase() }
+                ).distinct().sorted().associateWith { it }
 
             mapOf(
                 "Item" to
@@ -74,7 +74,7 @@ fun AdvancedSearchDialog(
             )
         }
 
-    val operators = listOf("=", "!=", "<", ">", "<=", ">=", "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "IN")
+    val operators = listOf("=", "!=", "<", ">", "<=", ">=", "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "IN", "IS NULL", "IS NOT NULL")
     val logicalOps = listOf("AND", "OR")
 
     val initialConditions =
@@ -158,15 +158,23 @@ fun AdvancedSearchDialog(
 
     val currentQueryStr =
         remember(conditions) {
-            conditions.filter { it.value.isNotBlank() }.joinToString(" ") { cond ->
-                val isStringOp = cond.operator in listOf("LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES")
-                val isLikeOrHasSpace = cond.value.contains(" ") || isStringOp
-                val isNotIn = cond.operator != "IN"
-                val valueStr = if (isLikeOrHasSpace && isNotIn) "\"${cond.value}\"" else cond.value
+            conditions.filter { it.value.isNotBlank() || it.operator == "IS NULL" || it.operator == "IS NOT NULL" }.joinToString(
+                " ",
+            ) { cond ->
+                val rawField = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
+                val actualField = if (rawField.contains(" ")) "`$rawField`" else rawField
                 val isLast = conditions.last() == cond
                 val opPart = if (isLast) "" else cond.logicalOp
-                val actualField = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
-                "$actualField ${cond.operator} $valueStr $opPart".trim()
+
+                if (cond.operator == "IS NULL" || cond.operator == "IS NOT NULL") {
+                    "$actualField ${cond.operator} $opPart".trim()
+                } else {
+                    val isStringOp = cond.operator in listOf("LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES")
+                    val isLikeOrHasSpace = cond.value.contains(" ") || isStringOp
+                    val isNotIn = cond.operator != "IN"
+                    val valueStr = if (isLikeOrHasSpace && isNotIn) "\"${cond.value}\"" else cond.value
+                    "$actualField ${cond.operator} $valueStr $opPart".trim()
+                }
             }.trim()
         }
 
@@ -248,22 +256,33 @@ fun AdvancedSearchDialog(
                             val previousConditions = conditions.take(index)
                             val previousQueryString =
                                 previousConditions.joinToString(" ") { cond ->
-                                    val f = fieldGroups[cond.entity]?.get(cond.attribute) ?: "title"
+                                    val rawField = fieldGroups[cond.entity]?.get(cond.attribute) ?: "title"
+                                    val field = if (rawField.contains(" ")) "`$rawField`" else rawField
                                     val v = if (cond.operator == "IN") "(${cond.value})" else "\"${cond.value}\""
-                                    "$f ${cond.operator} $v ${if (cond !== previousConditions.last()) cond.logicalOp else ""}"
+                                    val conditionStr =
+                                        if (cond.operator == "IS NULL" || cond.operator == "IS NOT NULL") {
+                                            "$field ${cond.operator}"
+                                        } else {
+                                            "$field ${cond.operator} $v"
+                                        }
+                                    "$conditionStr ${if (cond !== previousConditions.last()) cond.logicalOp else ""}"
                                 }.trim()
 
-                            ValueFieldWithSuggestions(
-                                value = condition.value,
-                                onValueChange = { newVal ->
-                                    conditions = conditions.toMutableList().apply { this[index] = condition.copy(value = newVal) }
-                                },
-                                field = field,
-                                previousConditionsStr = previousQueryString,
-                                fetchSuggestions = fetchSuggestions,
-                                placeholder = if (condition.operator == "IN") "(Val1, Val2)" else "Value",
-                                modifier = Modifier.weight(2f),
-                            )
+                            if (condition.operator == "IS NULL" || condition.operator == "IS NOT NULL") {
+                                Spacer(modifier = Modifier.weight(2f))
+                            } else {
+                                ValueFieldWithSuggestions(
+                                    value = condition.value,
+                                    onValueChange = { newVal ->
+                                        conditions = conditions.toMutableList().apply { this[index] = condition.copy(value = newVal) }
+                                    },
+                                    field = field,
+                                    previousConditionsStr = previousQueryString,
+                                    fetchSuggestions = fetchSuggestions,
+                                    placeholder = if (condition.operator == "IN") "(Val1, Val2)" else "Value",
+                                    modifier = Modifier.weight(2f),
+                                )
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
 
                             if (index < conditions.size - 1) {

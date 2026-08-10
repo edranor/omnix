@@ -23,6 +23,20 @@ class CatalogSortParserTest {
     }
 
     @Test
+    fun parseIsNotNullQuery() {
+        val parser = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser("title IS NOT NULL")
+        val result = parser.parse()
+        println(result)
+    }
+
+    @Test
+    fun parseIsNullQuery() {
+        val parser = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser("country.name IS NOT NULL AND year > 1990")
+        val result = parser.parse()
+        println(result)
+    }
+
+    @Test
     fun parseFieldWithSpaceAndDirection() {
         val parser = CatalogSortParser("ord sg DESC")
         val result = parser.parse()

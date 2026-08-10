@@ -75,11 +75,12 @@ class DenominationsViewModel(
         symbol: String?,
         displayName: String?,
         isSymbolPrefix: Boolean,
+        baseMultiplier: Double,
     ) {
         viewModelScope.launch {
             try {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    countriesRepository.updateDenominationDetails(denominationId, symbol, displayName, isSymbolPrefix)
+                    countriesRepository.updateDenominationDetails(denominationId, symbol, displayName, isSymbolPrefix, baseMultiplier)
                 }
                 _editingSymbolDenomination.value = null
             } catch (e: Exception) {

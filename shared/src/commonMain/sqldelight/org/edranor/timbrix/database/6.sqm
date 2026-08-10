@@ -1,0 +1,1 @@
+ALTER TABLE reference_item ADD COLUMN issue_date_num INTEGER;

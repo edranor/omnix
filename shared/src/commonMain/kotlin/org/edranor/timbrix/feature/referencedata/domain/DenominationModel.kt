@@ -10,6 +10,7 @@ data class DenominationModel(
     val symbol: String?,
     val displayName: String?,
     val isSymbolPrefix: Boolean,
+    val baseMultiplier: Double,
 )
 
 fun org.edranor.timbrix.database.Country_denomination.toDomainModel() =
@@ -20,4 +21,5 @@ fun org.edranor.timbrix.database.Country_denomination.toDomainModel() =
         symbol = symbol,
         displayName = display_name,
         isSymbolPrefix = is_symbol_prefix == 1L,
+        baseMultiplier = base_multiplier,
     )

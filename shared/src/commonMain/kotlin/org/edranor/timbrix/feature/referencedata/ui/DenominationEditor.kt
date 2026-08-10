@@ -77,6 +77,7 @@ fun DenominationEditor(
         symbol: String?,
         displayName: String?,
         isSymbolPrefix: Boolean,
+        baseMultiplier: Double,
     ) -> Unit,
     onCreateMappingRule: (
         originalId: String,
@@ -121,6 +122,7 @@ fun DenominationEditor(
                 var symbol by remember { mutableStateOf(editingSymbolDenomination.symbol ?: "") }
                 var displayName by remember { mutableStateOf(editingSymbolDenomination.displayName ?: "") }
                 var isSymbolPrefix by remember { mutableStateOf(editingSymbolDenomination.isSymbolPrefix) }
+                var baseMultiplierStr by remember { mutableStateOf(editingSymbolDenomination.baseMultiplier.toString()) }
 
                 val focusRequester = remember { FocusRequester() }
                 LaunchedEffect(Unit) {
@@ -147,14 +149,23 @@ fun DenominationEditor(
                                 onValueChange = { symbol = it },
                                 label = { Text("Symbol (e.g. £, $, d)") },
                                 singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            )
+                            OutlinedTextField(
+                                value = baseMultiplierStr,
+                                onValueChange = { baseMultiplierStr = it },
+                                label = { Text("Base Multiplier (e.g. 12 for Shilling)") },
+                                singleLine = true,
                                 modifier =
                                     Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall).onKeyEvent {
                                         if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
+                                            val mult = baseMultiplierStr.toDoubleOrNull() ?: 1.0
                                             onUpdateDetails(
                                                 editingSymbolDenomination.id,
                                                 symbol.takeIf { s -> s.isNotBlank() },
                                                 displayName.takeIf { s -> s.isNotBlank() },
                                                 isSymbolPrefix,
+                                                mult,
                                             )
                                             true
                                         } else {
@@ -178,6 +189,7 @@ fun DenominationEditor(
                                 symbol.takeIf { it.isNotBlank() },
                                 displayName.takeIf { it.isNotBlank() },
                                 isSymbolPrefix,
+                                baseMultiplierStr.toDoubleOrNull() ?: 1.0,
                             )
                         }) { Text(stringResource(Res.string.save)) }
                     },

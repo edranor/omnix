@@ -1,9 +1,6 @@
-import com.russhwolf.settings.PreferencesSettings
-import java.util.prefs.Preferences
+import org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser
 
 fun main() {
-    val prefs = Preferences.userRoot().node("timbrix_settings")
-    prefs.put("test_key", "test_value")
-    val settings = PreferencesSettings(prefs)
-    println("Keys: ${settings.keys}")
+    val parser = CatalogQueryParser("title IS NOT NULL")
+    println(parser.parse())
 }

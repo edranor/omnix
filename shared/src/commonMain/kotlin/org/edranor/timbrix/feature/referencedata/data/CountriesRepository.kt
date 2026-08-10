@@ -166,8 +166,12 @@ class CountriesRepository(
         if (existing != null) return existing.id
 
         val newId = "den_${countryId}_${name.hashCode().toUInt()}"
-        queries.insertCountryDenomination(newId, countryId, name, symbol, null, 0L)
+        queries.insertCountryDenomination(newId, countryId, name, symbol, null, 0L, 1.0)
         return newId
+    }
+
+    fun getDenominationById(id: String): org.edranor.timbrix.feature.referencedata.domain.DenominationModel? {
+        return queries.getDenominationById(id).executeAsOneOrNull()?.toDomainModel()
     }
 
     /**
@@ -216,8 +220,9 @@ class CountriesRepository(
         symbol: String?,
         displayName: String?,
         isSymbolPrefix: Boolean,
+        baseMultiplier: Double,
     ) {
-        queries.updateCountryDenominationDetails(symbol, displayName, if (isSymbolPrefix) 1L else 0L, id)
+        queries.updateCountryDenomination(symbol, displayName, if (isSymbolPrefix) 1L else 0L, baseMultiplier, id)
     }
 
     /**
@@ -257,6 +262,7 @@ class CountriesRepository(
             denomination.symbol,
             denomination.displayName,
             if (denomination.isSymbolPrefix) 1L else 0L,
+            denomination.baseMultiplier,
         )
     }
 }

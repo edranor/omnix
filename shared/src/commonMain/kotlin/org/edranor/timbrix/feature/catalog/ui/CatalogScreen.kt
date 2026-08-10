@@ -97,6 +97,8 @@ fun CatalogScreen(
 
     var showAdvancedSearch by remember { mutableStateOf(false) }
     var showSaveDatasetDialog by remember { mutableStateOf(false) }
+    var showSearchBar by remember { mutableStateOf(false) }
+    var showSortBar by remember { mutableStateOf(false) }
 
     val allColumns by layoutViewModel.allColumns.collectAsState()
     val dynamicDetails =
@@ -110,7 +112,10 @@ fun CatalogScreen(
         AdvancedSearchDialog(
             initialQuery = searchQuery,
             onDismissRequest = { showAdvancedSearch = false },
-            onApplyQuery = { queryStr -> viewModel.setSearchQuery(queryStr) },
+            onApplyQuery = { queryStr ->
+                viewModel.setSearchQuery(queryStr)
+                showSearchBar = true
+            },
             fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) },
             fetchMatchCount = { query -> viewModel.getMatchCount(query) },
             dynamicDetailFields = dynamicDetails,
@@ -124,7 +129,10 @@ fun CatalogScreen(
         AdvancedSortDialog(
             initialSortQuery = sortQuery,
             onDismissRequest = { showAdvancedSort = false },
-            onApplySort = { queryStr -> viewModel.setSortQuery(queryStr) },
+            onApplySort = { queryStr ->
+                viewModel.setSortQuery(queryStr)
+                showSortBar = true
+            },
             dynamicDetailFields = dynamicDetails,
         )
     }
@@ -241,15 +249,7 @@ fun CatalogScreen(
     var panelOnLeft by remember { mutableStateOf(false) }
     var showCategoryDropdown by remember { mutableStateOf(false) }
     var searchModeRawText by remember { mutableStateOf(false) }
-    var showSearchBar by remember { mutableStateOf(searchQuery.isNotEmpty()) }
     var sortModeRawText by remember { mutableStateOf(false) }
-    var showSortBar by remember { mutableStateOf(sortQuery.isNotBlank()) }
-
-    LaunchedEffect(sortQuery) {
-        if (sortQuery.isNotBlank()) {
-            showSortBar = true
-        }
-    }
 
     val pageSize = viewModel.pageSize
     val totalPages = if (totalCount == 0L) 1 else ((totalCount + pageSize - 1) / pageSize).toInt()

@@ -108,6 +108,18 @@ class CatalogQueryParser(private val input: String) {
                 continue
             }
 
+            if (c == '`') {
+                cursor++
+                val start = cursor
+                while (cursor < input.length && input[cursor] != '`') {
+                    cursor++
+                }
+                val str = input.substring(start, cursor)
+                if (cursor < input.length) cursor++ // skip closing backtick
+                tokens.add(Token(TokenType.IDENTIFIER, str, start - 1))
+                continue
+            }
+
             // Identifiers / Numbers / Keywords
             val start = cursor
             while (
@@ -127,6 +139,38 @@ class CatalogQueryParser(private val input: String) {
                     "OR" -> tokens.add(Token(TokenType.OR, text, start))
                     "IN" -> tokens.add(Token(TokenType.IN, text, start))
                     "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES" -> tokens.add(Token(TokenType.OPERATOR, text.uppercase(), start))
+                    "IS" -> {
+                        val savedCursor = cursor
+                        while (cursor < input.length && input[cursor].isWhitespace()) cursor++
+                        val nextStart = cursor
+                        while (cursor < input.length && !input[cursor].isWhitespace() &&
+                            input[cursor] !in listOf('(', ')', ',', ':', '=', '>', '<', '"', '\'')
+                        ) {
+                            cursor++
+                        }
+                        val nextText = input.substring(nextStart, cursor).uppercase()
+                        if (nextText == "NULL") {
+                            tokens.add(Token(TokenType.OPERATOR, "IS NULL", start))
+                        } else if (nextText == "NOT") {
+                            while (cursor < input.length && input[cursor].isWhitespace()) cursor++
+                            val thirdStart = cursor
+                            while (cursor < input.length && !input[cursor].isWhitespace() &&
+                                input[cursor] !in listOf('(', ')', ',', ':', '=', '>', '<', '"', '\'')
+                            ) {
+                                cursor++
+                            }
+                            val thirdText = input.substring(thirdStart, cursor).uppercase()
+                            if (thirdText == "NULL") {
+                                tokens.add(Token(TokenType.OPERATOR, "IS NOT NULL", start))
+                            } else {
+                                cursor = savedCursor
+                                tokens.add(Token(TokenType.IDENTIFIER, text, start))
+                            }
+                        } else {
+                            cursor = savedCursor
+                            tokens.add(Token(TokenType.IDENTIFIER, text, start))
+                        }
+                    }
                     else -> tokens.add(Token(TokenType.IDENTIFIER, text, start))
                 }
             }
@@ -206,6 +250,10 @@ class CatalogQueryParser(private val input: String) {
             if (peek().type == TokenType.OPERATOR || peek().type == TokenType.IN) {
                 val opToken = next()
                 val op = if (opToken.type == TokenType.IN) "IN" else opToken.value
+
+                if (op == "IS NULL" || op == "IS NOT NULL") {
+                    return QueryExpr.Condition(field, op, "")
+                }
 
                 val value = parseValue(op == "IN")
                 if (value != null) {
