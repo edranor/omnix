@@ -254,8 +254,9 @@ private fun DetailsTab(
         if (item.allCatalogs.isNotEmpty()) {
             DetailSection(
                 title = "Catalog References",
-                items = item.allCatalogs.map { "${it.name} (${it.code})" to it.value },
-                columns = 2,
+                items = item.allCatalogs.sortedBy { it.name }.map { "${it.name} (${it.code})" to it.value },
+                columns = 3,
+                arrangeVertically = true,
             )
         }
     }
@@ -266,6 +267,7 @@ private fun DetailsTab(
 private fun DetailGrid(
     items: List<Pair<String, String?>>,
     columns: Int = 2,
+    arrangeVertically: Boolean = false,
 ) {
     val validItems = items.filter { !it.second.isNullOrBlank() }
     if (validItems.isEmpty()) return
@@ -274,7 +276,17 @@ private fun DetailGrid(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
     ) {
-        val rows = validItems.chunked(columns)
+        val rows =
+            if (arrangeVertically) {
+                val numRows = (validItems.size + columns - 1) / columns
+                (0 until numRows).map { r ->
+                    (0 until columns).mapNotNull { c ->
+                        validItems.getOrNull(c * numRows + r)
+                    }
+                }
+            } else {
+                validItems.chunked(columns)
+            }
         rows.forEach { rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -299,6 +311,7 @@ private fun DetailSection(
     title: String,
     items: List<Pair<String, String?>>,
     columns: Int = 2,
+    arrangeVertically: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val validItems = items.filter { !it.second.isNullOrBlank() }
@@ -320,7 +333,7 @@ private fun DetailSection(
             )
 
             if (validItems.isNotEmpty()) {
-                DetailGrid(validItems, columns)
+                DetailGrid(validItems, columns, arrangeVertically)
             }
         }
     }
