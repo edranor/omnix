@@ -13,17 +13,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,9 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
+import kotlinx.coroutines.launch
 import org.edranor.timbrix.core.utils.decodeImageBitmap
 import org.edranor.timbrix.core.utils.getAppImagesDirectory
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
@@ -212,19 +212,22 @@ fun CatalogItemImage(
     }
 
     if (showLightbox) {
-        val allImages = remember(item.primaryImage, item.images) {
-            buildList {
-                item.primaryImage?.let { add(it) }
-                addAll(item.images)
-            }.distinct()
-        }
-        val initialPage = remember(allImages, imagePath) {
-            allImages.indexOf(imagePath).coerceAtLeast(0)
-        }
-        val pagerState = androidx.compose.foundation.pager.rememberPagerState(
-            initialPage = initialPage,
-            pageCount = { allImages.size.coerceAtLeast(1) }
-        )
+        val allImages =
+            remember(item.primaryImage, item.images) {
+                buildList {
+                    item.primaryImage?.let { add(it) }
+                    addAll(item.images)
+                }.distinct()
+            }
+        val initialPage =
+            remember(allImages, imagePath) {
+                allImages.indexOf(imagePath).coerceAtLeast(0)
+            }
+        val pagerState =
+            androidx.compose.foundation.pager.rememberPagerState(
+                initialPage = initialPage,
+                pageCount = { allImages.size.coerceAtLeast(1) },
+            )
 
         val closeLightbox = {
             onLightboxDismissed?.invoke(pagerState.currentPage)
@@ -233,17 +236,20 @@ fun CatalogItemImage(
 
         androidx.compose.ui.window.Dialog(onDismissRequest = closeLightbox) {
             Box(
-                modifier = Modifier.fillMaxSize().clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { closeLightbox() },
+                modifier =
+                    Modifier.fillMaxSize().clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { closeLightbox() },
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = Color.Black.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(32.dp).fillMaxWidth().wrapContentHeight()
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }, // Consume clicks
+                    modifier =
+                        Modifier.padding(32.dp).fillMaxWidth().wrapContentHeight()
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
+                    // Consume clicks
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         if (allImages.isEmpty()) {
@@ -254,22 +260,28 @@ fun CatalogItemImage(
                             Box(modifier = Modifier.fillMaxWidth()) {
                                 androidx.compose.foundation.pager.HorizontalPager(
                                     state = pagerState,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) { page ->
-                                    Box(modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp).padding(horizontal = 64.dp, vertical = 48.dp), contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier =
+                                            Modifier.fillMaxWidth().heightIn(
+                                                max = 500.dp,
+                                            ).padding(horizontal = 64.dp, vertical = 48.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
                                         SingleLightboxImage(allImages[page], onLoadImageBlob)
                                     }
                                 }
-                                
+
                                 val coroutineScope = rememberCoroutineScope()
-                                
+
                                 IconButton(
                                     onClick = closeLightbox,
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
                                 ) {
                                     Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
                                 }
-                                
+
                                 if (allImages.size > 1) {
                                     if (pagerState.currentPage > 0) {
                                         IconButton(
@@ -278,12 +290,17 @@ fun CatalogItemImage(
                                                     pagerState.animateScrollToPage(pagerState.currentPage - 1)
                                                 }
                                             },
-                                            modifier = Modifier.align(Alignment.CenterStart).padding(4.dp)
+                                            modifier = Modifier.align(Alignment.CenterStart).padding(4.dp),
                                         ) {
-                                            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(36.dp))
+                                            Icon(
+                                                Icons.Default.ChevronLeft,
+                                                contentDescription = "Previous",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(36.dp),
+                                            )
                                         }
                                     }
-                                    
+
                                     if (pagerState.currentPage < allImages.size - 1) {
                                         IconButton(
                                             onClick = {
@@ -291,19 +308,24 @@ fun CatalogItemImage(
                                                     pagerState.animateScrollToPage(pagerState.currentPage + 1)
                                                 }
                                             },
-                                            modifier = Modifier.align(Alignment.CenterEnd).padding(4.dp)
+                                            modifier = Modifier.align(Alignment.CenterEnd).padding(4.dp),
                                         ) {
-                                            Icon(Icons.Default.ChevronRight, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(36.dp))
+                                            Icon(
+                                                Icons.Default.ChevronRight,
+                                                contentDescription = "Next",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(36.dp),
+                                            )
                                         }
                                     }
                                 }
                             }
-                            
+
                             if (allImages.size > 1) {
                                 Text(
                                     text = "${pagerState.currentPage + 1} of ${allImages.size}",
                                     color = Color.White,
-                                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp)
+                                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp),
                                 )
                             }
                         }
@@ -317,7 +339,7 @@ fun CatalogItemImage(
 @Composable
 private fun SingleLightboxImage(
     imagePath: String,
-    onLoadImageBlob: (suspend (String) -> ByteArray?)?
+    onLoadImageBlob: (suspend (String) -> ByteArray?)?,
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
     var imageResource by remember(imagePath) { mutableStateOf<Any?>(null) }

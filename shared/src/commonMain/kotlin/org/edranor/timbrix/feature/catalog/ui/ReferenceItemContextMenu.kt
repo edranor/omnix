@@ -6,10 +6,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -72,7 +72,7 @@ fun ReferenceItemContextMenu(
                     },
                 )
             }
-            
+
             if (onEdit != null) {
                 DropdownMenuItem(
                     text = { Text("Edit Details") },
@@ -122,7 +122,9 @@ fun ReferenceItemContextMenu(
             }
 
             if (onDelete != null) {
-                androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = org.edranor.timbrix.theme.Dimens.paddingSmall))
+                androidx.compose.material3.HorizontalDivider(
+                    modifier = Modifier.padding(vertical = org.edranor.timbrix.theme.Dimens.paddingSmall),
+                )
                 DropdownMenuItem(
                     text = { Text("Delete") },
                     leadingIcon = {

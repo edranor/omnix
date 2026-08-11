@@ -98,6 +98,20 @@ fun CategoryEditor(
                 var defaultCatalogId by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.defaultCatalogId) }
                 var dropdownExpanded by remember { mutableStateOf(false) }
                 var jsonError by remember { mutableStateOf<String?>(null) }
+                var showSchemaEditor by remember { mutableStateOf(false) }
+
+                if (showSchemaEditor) {
+                    SchemaEditorDialog(
+                        initialUiSchema = uiSchema,
+                        initialValidationSchema = validationSchema,
+                        onDismiss = { showSchemaEditor = false },
+                        onSave = { newUi, newVal ->
+                            uiSchema = newUi
+                            validationSchema = newVal
+                            showSchemaEditor = false
+                        },
+                    )
+                }
 
                 AlertDialog(
                     onDismissRequest = {
@@ -114,20 +128,12 @@ fun CategoryEditor(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
-                            OutlinedTextField(
-                                value = uiSchema,
-                                onValueChange = { uiSchema = it },
-                                label = { Text(stringResource(Res.string.ui_schema_json)) },
-                                singleLine = false,
+                            Button(
+                                onClick = { showSchemaEditor = true },
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
-                            )
-                            OutlinedTextField(
-                                value = validationSchema,
-                                onValueChange = { validationSchema = it },
-                                label = { Text(stringResource(Res.string.validation_schema_json)) },
-                                singleLine = false,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
-                            )
+                            ) {
+                                Text("Manage Schema")
+                            }
 
                             Box {
                                 val selectedCode = catalogs.find { it.id == defaultCatalogId }?.code ?: "None"

@@ -8,27 +8,22 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,9 +53,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.timbrix.feature.catalog.domain.ValidationRule
 import org.edranor.timbrix.feature.catalog.presentation.ItemDetailsViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
@@ -177,9 +173,10 @@ fun ReferenceItemDetailsScreen(
         }
 
         if (showEditDialog && item != null) {
-            val availableDynamicKeys = allColumns
-                .filterIsInstance<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail>()
-                .map { it.jsonKey }
+            val availableDynamicKeys =
+                allColumns
+                    .filterIsInstance<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail>()
+                    .map { it.jsonKey }
             val validationRules by viewModel.validationRules.collectAsState()
             val publishers by viewModel.publishers.collectAsState()
             EditItemDialog(
@@ -320,68 +317,81 @@ private fun DetailsTab(
                         modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
                         contentAlignment = Alignment.Center,
                     ) {
-                    val allImages = buildList {
-                        item.primaryImage?.let { add(it) }
-                        addAll(item.images)
-                    }.distinct()
+                        val allImages =
+                            buildList {
+                                item.primaryImage?.let { add(it) }
+                                addAll(item.images)
+                            }.distinct()
 
-                    if (allImages.isEmpty()) {
-                        CatalogItemImage(
-                            item = item,
-                            onLoadImageBlob = onLoadImageBlob,
-                            modifier = Modifier.fillMaxSize(),
-                            backgroundColor = null,
-                            enableHoverZoom = false,
-                        )
-                    } else {
-                        val pagerState = rememberPagerState(pageCount = { allImages.size })
-                        val coroutineScope = rememberCoroutineScope()
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            HorizontalPager(
-                                state = pagerState,
-                                modifier = Modifier.fillMaxSize()
-                            ) { page ->
-                                CatalogItemImage(
-                                    item = item,
-                                    imagePath = allImages[page],
-                                    onLoadImageBlob = onLoadImageBlob,
+                        if (allImages.isEmpty()) {
+                            CatalogItemImage(
+                                item = item,
+                                onLoadImageBlob = onLoadImageBlob,
+                                modifier = Modifier.fillMaxSize(),
+                                backgroundColor = null,
+                                enableHoverZoom = false,
+                            )
+                        } else {
+                            val pagerState = rememberPagerState(pageCount = { allImages.size })
+                            val coroutineScope = rememberCoroutineScope()
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                HorizontalPager(
+                                    state = pagerState,
                                     modifier = Modifier.fillMaxSize(),
-                                    backgroundColor = Color.Black,
-                                    contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
-                                    enableHoverZoom = false,
-                                    onLightboxDismissed = { newPage ->
-                                        coroutineScope.launch {
-                                            pagerState.scrollToPage(newPage)
+                                ) { page ->
+                                    CatalogItemImage(
+                                        item = item,
+                                        imagePath = allImages[page],
+                                        onLoadImageBlob = onLoadImageBlob,
+                                        modifier = Modifier.fillMaxSize(),
+                                        backgroundColor = Color.Black,
+                                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
+                                        enableHoverZoom = false,
+                                        onLightboxDismissed = { newPage ->
+                                            coroutineScope.launch {
+                                                pagerState.scrollToPage(newPage)
+                                            }
+                                        },
+                                    )
+                                }
+
+                                if (allImages.size > 1) {
+                                    if (pagerState.currentPage > 0) {
+                                        IconButton(
+                                            onClick = {
+                                                coroutineScope.launch {
+                                                    pagerState.animateScrollToPage(
+                                                        pagerState.currentPage - 1,
+                                                    )
+                                                }
+                                            },
+                                            modifier = Modifier.align(Alignment.CenterStart),
+                                        ) {
+                                            Icon(Icons.Default.ChevronLeft, "Previous", tint = Color.White)
                                         }
-                                    },
-                                )
-                            }
-                            
-                            if (allImages.size > 1) {
-                                if (pagerState.currentPage > 0) {
-                                    IconButton(
-                                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
-                                        modifier = Modifier.align(Alignment.CenterStart)
-                                    ) {
-                                        Icon(Icons.Default.ChevronLeft, "Previous", tint = Color.White)
                                     }
-                                }
-                                if (pagerState.currentPage < allImages.size - 1) {
-                                    IconButton(
-                                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
-                                        modifier = Modifier.align(Alignment.CenterEnd)
-                                    ) {
-                                        Icon(Icons.Default.ChevronRight, "Next", tint = Color.White)
+                                    if (pagerState.currentPage < allImages.size - 1) {
+                                        IconButton(
+                                            onClick = {
+                                                coroutineScope.launch {
+                                                    pagerState.animateScrollToPage(
+                                                        pagerState.currentPage + 1,
+                                                    )
+                                                }
+                                            },
+                                            modifier = Modifier.align(Alignment.CenterEnd),
+                                        ) {
+                                            Icon(Icons.Default.ChevronRight, "Next", tint = Color.White)
+                                        }
                                     }
+                                    Text(
+                                        text = "${pagerState.currentPage + 1} of ${allImages.size}",
+                                        color = Color.White,
+                                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+                                    )
                                 }
-                                Text(
-                                    text = "${pagerState.currentPage + 1} of ${allImages.size}",
-                                    color = Color.White,
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
-                                )
                             }
                         }
-                    }
                     }
                 }
             }
@@ -843,42 +853,46 @@ private fun VariantRow(
 }
 
 @Composable
-private fun IntrinsicMeasurementBarrier(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun IntrinsicMeasurementBarrier(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     androidx.compose.ui.layout.Layout(
         modifier = modifier,
         content = content,
-        measurePolicy = object : androidx.compose.ui.layout.MeasurePolicy {
-            override fun androidx.compose.ui.layout.MeasureScope.measure(
-                measurables: List<androidx.compose.ui.layout.Measurable>,
-                constraints: androidx.compose.ui.unit.Constraints
-            ): androidx.compose.ui.layout.MeasureResult {
-                val placeables = measurables.map { it.measure(constraints) }
-                val width = placeables.maxOfOrNull { it.width } ?: 0
-                val height = placeables.maxOfOrNull { it.height } ?: 0
-                return layout(width, height) {
-                    placeables.forEach { it.placeRelative(0, 0) }
+        measurePolicy =
+            object : androidx.compose.ui.layout.MeasurePolicy {
+                override fun androidx.compose.ui.layout.MeasureScope.measure(
+                    measurables: List<androidx.compose.ui.layout.Measurable>,
+                    constraints: androidx.compose.ui.unit.Constraints,
+                ): androidx.compose.ui.layout.MeasureResult {
+                    val placeables = measurables.map { it.measure(constraints) }
+                    val width = placeables.maxOfOrNull { it.width } ?: 0
+                    val height = placeables.maxOfOrNull { it.height } ?: 0
+                    return layout(width, height) {
+                        placeables.forEach { it.placeRelative(0, 0) }
+                    }
                 }
-            }
 
-            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicHeight(
-                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
-                width: Int
-            ): Int = 0
+                override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicHeight(
+                    measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
+                    width: Int,
+                ): Int = 0
 
-            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicHeight(
-                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
-                width: Int
-            ): Int = 0
+                override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicHeight(
+                    measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
+                    width: Int,
+                ): Int = 0
 
-            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicWidth(
-                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
-                height: Int
-            ): Int = 0
+                override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicWidth(
+                    measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
+                    height: Int,
+                ): Int = 0
 
-            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicWidth(
-                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
-                height: Int
-            ): Int = 0
-        }
+                override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicWidth(
+                    measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
+                    height: Int,
+                ): Int = 0
+            },
     )
 }

@@ -623,9 +623,10 @@ class ReferenceItemsRepository(
         }
     }
 
-    suspend fun getAllPublishers(): List<org.edranor.timbrix.database.Publisher> = withContext(Dispatchers.Default) {
-        queries.getAllPublishers(-1, 0).executeAsList()
-    }
+    suspend fun getAllPublishers(): List<org.edranor.timbrix.database.Publisher> =
+        withContext(Dispatchers.Default) {
+            queries.getAllPublishers(-1, 0).executeAsList()
+        }
 
     suspend fun getAllReferenceItemImages(): List<org.edranor.timbrix.database.Reference_item_image> {
         return withContext(dispatcher) {
@@ -665,12 +666,15 @@ class ReferenceItemsRepository(
             image_path = imagePath,
             image_data = imageData,
             is_primary = if (isPrimary) 1 else 0,
-            sort_order = sortOrder
+            sort_order = sortOrder,
         )
         return newId
     }
 
-    fun updateImageSortOrder(imageId: String, sortOrder: Long) {
+    fun updateImageSortOrder(
+        imageId: String,
+        sortOrder: Long,
+    ) {
         queries.updateImageSortOrder(sortOrder, imageId)
     }
 
@@ -801,11 +805,15 @@ class ReferenceItemsRepository(
             .mapToList(dispatcher)
     }
 
-    suspend fun deleteReferenceItemImage(id: String) = withContext(dispatcher) {
-        queries.deleteReferenceItemImage(id)
-    }
+    suspend fun deleteReferenceItemImage(id: String) =
+        withContext(dispatcher) {
+            queries.deleteReferenceItemImage(id)
+        }
 
-    suspend fun setReferenceItemImagePrimary(referenceItemId: String, imageId: String) = withContext(dispatcher) {
+    suspend fun setReferenceItemImagePrimary(
+        referenceItemId: String,
+        imageId: String,
+    ) = withContext(dispatcher) {
         queries.transaction {
             queries.clearReferenceItemPrimaryImages(referenceItemId)
             queries.setReferenceItemImagePrimary(imageId)

@@ -294,7 +294,7 @@ fun main() =
                 kotlinx.coroutines.delay(50)
                 window.setSize(currentWidth, currentHeight)
             }
-            
+
             var restoreComplete by remember { mutableStateOf(false) }
             var databaseSwitched by remember { mutableStateOf<String?>(null) }
 

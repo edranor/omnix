@@ -129,240 +129,240 @@ fun App(
                 color = MaterialTheme.colorScheme.background,
             ) {
                 ModalNavigationDrawer(
-                drawerState = drawerState,
-                modifier = Modifier.fillMaxSize(),
-                drawerContent = {
-                    ModalDrawerSheet(modifier = Modifier.width(Dimens.menuWidth)) {
-                        androidx.compose.foundation.layout.Row(
-                            modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        ) {
-                            Text("Timbrix Menu", style = MaterialTheme.typography.titleLarge)
-                            androidx.compose.material3.IconButton(onClick = { scope.launch { drawerState.close() } }) {
-                                Icon(androidx.compose.material.icons.Icons.Default.Close, contentDescription = "Close Menu")
+                    drawerState = drawerState,
+                    modifier = Modifier.fillMaxSize(),
+                    drawerContent = {
+                        ModalDrawerSheet(modifier = Modifier.width(Dimens.menuWidth)) {
+                            androidx.compose.foundation.layout.Row(
+                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            ) {
+                                Text("Timbrix Menu", style = MaterialTheme.typography.titleLarge)
+                                androidx.compose.material3.IconButton(onClick = { scope.launch { drawerState.close() } }) {
+                                    Icon(androidx.compose.material.icons.Icons.Default.Close, contentDescription = "Close Menu")
+                                }
                             }
-                        }
-                        HorizontalDivider()
-                        NavigationDrawerItem(
-                            label = { Text("Catalog") },
-                            selected = currentDestination == AppDestination.Catalog,
-                            onClick = {
-                                currentDestination = AppDestination.Catalog
-                                scope.launch { drawerState.close() }
-                            },
-                            modifier = Modifier.padding(Dimens.paddingSmall),
-                        )
-                        NavigationDrawerItem(
-                            label = { Text("Reference Data") },
-                            selected = currentDestination == AppDestination.ReferenceData,
-                            onClick = {
-                                currentDestination = AppDestination.ReferenceData
-                                scope.launch { drawerState.close() }
-                            },
-                            modifier = Modifier.padding(Dimens.paddingSmall),
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-                        var csvMenuExpanded by remember { mutableStateOf(false) }
-                        NavigationDrawerItem(
-                            label = { Text("Import/Export Data") },
-                            selected = false,
-                            onClick = { csvMenuExpanded = !csvMenuExpanded },
-                            modifier = Modifier.padding(Dimens.paddingSmall),
-                            badge = {
-                                Icon(
-                                    imageVector = if (csvMenuExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = null,
-                                )
-                            },
-                        )
-                        if (csvMenuExpanded) {
+                            HorizontalDivider()
                             NavigationDrawerItem(
-                                label = { Text("Import Data...") },
-                                selected = false,
+                                label = { Text("Catalog") },
+                                selected = currentDestination == AppDestination.Catalog,
                                 onClick = {
-                                    if (!onImportRequested()) {
-                                        // do nothing, import requested
-                                    }
-                                },
-                                modifier =
-                                    Modifier.padding(
-                                        start = 32.dp,
-                                        end = Dimens.paddingSmall,
-                                        top = Dimens.paddingSmall,
-                                        bottom = Dimens.paddingSmall,
-                                    ),
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Export Data...") },
-                                selected = false,
-                                onClick = {
-                                    showExportDialog = true
-                                },
-                                modifier =
-                                    Modifier.padding(
-                                        start = 32.dp,
-                                        end = Dimens.paddingSmall,
-                                        top = Dimens.paddingSmall,
-                                        bottom = Dimens.paddingSmall,
-                                    ),
-                            )
-                            if (onDeleteDataFileRequested != null) {
-                                NavigationDrawerItem(
-                                    label = { Text("Delete Data File...") },
-                                    selected = false,
-                                    onClick = {
-                                        onDeleteDataFileRequested()
-                                    },
-                                    modifier =
-                                        Modifier.padding(
-                                            start = 32.dp,
-                                            end = Dimens.paddingSmall,
-                                            top = Dimens.paddingSmall,
-                                            bottom = Dimens.paddingSmall,
-                                        ),
-                                )
-                            }
-                        }
-
-                        var databaseMenuExpanded by remember { mutableStateOf(false) }
-                        NavigationDrawerItem(
-                            label = { Text("Database") },
-                            selected = false,
-                            onClick = { databaseMenuExpanded = !databaseMenuExpanded },
-                            modifier = Modifier.padding(Dimens.paddingSmall),
-                            badge = {
-                                Icon(
-                                    imageVector = if (databaseMenuExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = null,
-                                )
-                            },
-                        )
-                        if (databaseMenuExpanded) {
-                            NavigationDrawerItem(
-                                label = { Text("Backup Database...") },
-                                selected = false,
-                                onClick = {
-                                    onBackupRequested()
-                                },
-                                modifier =
-                                    Modifier.padding(
-                                        start = 32.dp,
-                                        end = Dimens.paddingSmall,
-                                        top = Dimens.paddingSmall,
-                                        bottom = Dimens.paddingSmall,
-                                    ),
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Restore Database...") },
-                                selected = false,
-                                onClick = {
-                                    onRestoreRequested()
-                                },
-                                modifier =
-                                    Modifier.padding(
-                                        start = 32.dp,
-                                        end = Dimens.paddingSmall,
-                                        top = Dimens.paddingSmall,
-                                        bottom = Dimens.paddingSmall,
-                                    ),
-                            )
-                            if (onSwitchDatabaseRequested != null) {
-                                NavigationDrawerItem(
-                                    label = { Text("Switch Database...") },
-                                    selected = false,
-                                    onClick = {
-                                        onSwitchDatabaseRequested()
-                                    },
-                                    modifier =
-                                        Modifier.padding(
-                                            start = 32.dp,
-                                            end = Dimens.paddingSmall,
-                                            top = Dimens.paddingSmall,
-                                            bottom = Dimens.paddingSmall,
-                                        ),
-                                )
-                            }
-                            if (onDeleteDatabaseRequested != null) {
-                                NavigationDrawerItem(
-                                    label = { Text("Delete Database...") },
-                                    selected = false,
-                                    onClick = {
-                                        onDeleteDatabaseRequested()
-                                    },
-                                    modifier =
-                                        Modifier.padding(
-                                            start = 32.dp,
-                                            end = Dimens.paddingSmall,
-                                            top = Dimens.paddingSmall,
-                                            bottom = Dimens.paddingSmall,
-                                        ),
-                                )
-                            }
-                        }
-                        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-                        NavigationDrawerItem(
-                            label = { Text("Settings") },
-                            selected = currentDestination == AppDestination.Settings,
-                            onClick = {
-                                currentDestination = AppDestination.Settings
-                                scope.launch { drawerState.close() }
-                            },
-                            modifier = Modifier.padding(Dimens.paddingSmall),
-                        )
-                        if (onExitRequested != null) {
-                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-                            NavigationDrawerItem(
-                                label = { Text("Exit Timbrix") },
-                                selected = false,
-                                onClick = {
+                                    currentDestination = AppDestination.Catalog
                                     scope.launch { drawerState.close() }
-                                    onExitRequested()
                                 },
                                 modifier = Modifier.padding(Dimens.paddingSmall),
                             )
+                            NavigationDrawerItem(
+                                label = { Text("Reference Data") },
+                                selected = currentDestination == AppDestination.ReferenceData,
+                                onClick = {
+                                    currentDestination = AppDestination.ReferenceData
+                                    scope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                            var csvMenuExpanded by remember { mutableStateOf(false) }
+                            NavigationDrawerItem(
+                                label = { Text("Import/Export Data") },
+                                selected = false,
+                                onClick = { csvMenuExpanded = !csvMenuExpanded },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                                badge = {
+                                    Icon(
+                                        imageVector = if (csvMenuExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = null,
+                                    )
+                                },
+                            )
+                            if (csvMenuExpanded) {
+                                NavigationDrawerItem(
+                                    label = { Text("Import Data...") },
+                                    selected = false,
+                                    onClick = {
+                                        if (!onImportRequested()) {
+                                            // do nothing, import requested
+                                        }
+                                    },
+                                    modifier =
+                                        Modifier.padding(
+                                            start = 32.dp,
+                                            end = Dimens.paddingSmall,
+                                            top = Dimens.paddingSmall,
+                                            bottom = Dimens.paddingSmall,
+                                        ),
+                                )
+                                NavigationDrawerItem(
+                                    label = { Text("Export Data...") },
+                                    selected = false,
+                                    onClick = {
+                                        showExportDialog = true
+                                    },
+                                    modifier =
+                                        Modifier.padding(
+                                            start = 32.dp,
+                                            end = Dimens.paddingSmall,
+                                            top = Dimens.paddingSmall,
+                                            bottom = Dimens.paddingSmall,
+                                        ),
+                                )
+                                if (onDeleteDataFileRequested != null) {
+                                    NavigationDrawerItem(
+                                        label = { Text("Delete Data File...") },
+                                        selected = false,
+                                        onClick = {
+                                            onDeleteDataFileRequested()
+                                        },
+                                        modifier =
+                                            Modifier.padding(
+                                                start = 32.dp,
+                                                end = Dimens.paddingSmall,
+                                                top = Dimens.paddingSmall,
+                                                bottom = Dimens.paddingSmall,
+                                            ),
+                                    )
+                                }
+                            }
+
+                            var databaseMenuExpanded by remember { mutableStateOf(false) }
+                            NavigationDrawerItem(
+                                label = { Text("Database") },
+                                selected = false,
+                                onClick = { databaseMenuExpanded = !databaseMenuExpanded },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                                badge = {
+                                    Icon(
+                                        imageVector = if (databaseMenuExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = null,
+                                    )
+                                },
+                            )
+                            if (databaseMenuExpanded) {
+                                NavigationDrawerItem(
+                                    label = { Text("Backup Database...") },
+                                    selected = false,
+                                    onClick = {
+                                        onBackupRequested()
+                                    },
+                                    modifier =
+                                        Modifier.padding(
+                                            start = 32.dp,
+                                            end = Dimens.paddingSmall,
+                                            top = Dimens.paddingSmall,
+                                            bottom = Dimens.paddingSmall,
+                                        ),
+                                )
+                                NavigationDrawerItem(
+                                    label = { Text("Restore Database...") },
+                                    selected = false,
+                                    onClick = {
+                                        onRestoreRequested()
+                                    },
+                                    modifier =
+                                        Modifier.padding(
+                                            start = 32.dp,
+                                            end = Dimens.paddingSmall,
+                                            top = Dimens.paddingSmall,
+                                            bottom = Dimens.paddingSmall,
+                                        ),
+                                )
+                                if (onSwitchDatabaseRequested != null) {
+                                    NavigationDrawerItem(
+                                        label = { Text("Switch Database...") },
+                                        selected = false,
+                                        onClick = {
+                                            onSwitchDatabaseRequested()
+                                        },
+                                        modifier =
+                                            Modifier.padding(
+                                                start = 32.dp,
+                                                end = Dimens.paddingSmall,
+                                                top = Dimens.paddingSmall,
+                                                bottom = Dimens.paddingSmall,
+                                            ),
+                                    )
+                                }
+                                if (onDeleteDatabaseRequested != null) {
+                                    NavigationDrawerItem(
+                                        label = { Text("Delete Database...") },
+                                        selected = false,
+                                        onClick = {
+                                            onDeleteDatabaseRequested()
+                                        },
+                                        modifier =
+                                            Modifier.padding(
+                                                start = 32.dp,
+                                                end = Dimens.paddingSmall,
+                                                top = Dimens.paddingSmall,
+                                                bottom = Dimens.paddingSmall,
+                                            ),
+                                    )
+                                }
+                            }
+                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                            NavigationDrawerItem(
+                                label = { Text("Settings") },
+                                selected = currentDestination == AppDestination.Settings,
+                                onClick = {
+                                    currentDestination = AppDestination.Settings
+                                    scope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
+                            if (onExitRequested != null) {
+                                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                                NavigationDrawerItem(
+                                    label = { Text("Exit Timbrix") },
+                                    selected = false,
+                                    onClick = {
+                                        scope.launch { drawerState.close() }
+                                        onExitRequested()
+                                    },
+                                    modifier = Modifier.padding(Dimens.paddingSmall),
+                                )
+                            }
                         }
+                    },
+                ) {
+                    when (val dest = currentDestination) {
+                        is AppDestination.Catalog ->
+                            CatalogScreen(
+                                onOpenDrawer = { scope.launch { drawerState.open() } },
+                                onViewItem = { itemId, edit -> currentDestination = AppDestination.ItemDetails(itemId, edit) },
+                                onImportRequested = {
+                                    scope.launch { onImportRequested() }
+                                },
+                                onExportCsvRequested = onExportRequested,
+                            )
+                        is AppDestination.ReferenceData ->
+                            ReferenceDataScreen(
+                                onBack = {
+                                    currentDestination = AppDestination.Catalog
+                                    scope.launch { drawerState.open() }
+                                },
+                            )
+                        is AppDestination.Settings ->
+                            SettingsScreen(
+                                onBack = {
+                                    currentDestination = AppDestination.Catalog
+                                    scope.launch { drawerState.open() }
+                                },
+                                onManageRules = { currentDestination = AppDestination.TransformationRules },
+                                onSelectDirectory = onSelectDirectory,
+                            )
+                        is AppDestination.TransformationRules ->
+                            org.edranor.timbrix.feature.catalog.ui.TransformationRulesScreen(onBack = {
+                                currentDestination = AppDestination.Settings
+                            })
+                        is AppDestination.ItemDetails ->
+                            org.edranor.timbrix.feature.catalog.ui.ReferenceItemDetailsScreen(
+                                itemId = dest.itemId,
+                                startInEditMode = dest.startInEditMode,
+                                onBack = { currentDestination = AppDestination.Catalog },
+                            )
                     }
-                },
-            ) {
-                when (val dest = currentDestination) {
-                    is AppDestination.Catalog ->
-                        CatalogScreen(
-                            onOpenDrawer = { scope.launch { drawerState.open() } },
-                            onViewItem = { itemId, edit -> currentDestination = AppDestination.ItemDetails(itemId, edit) },
-                            onImportRequested = {
-                                scope.launch { onImportRequested() }
-                            },
-                            onExportCsvRequested = onExportRequested,
-                        )
-                    is AppDestination.ReferenceData ->
-                        ReferenceDataScreen(
-                            onBack = {
-                                currentDestination = AppDestination.Catalog
-                                scope.launch { drawerState.open() }
-                            },
-                        )
-                    is AppDestination.Settings ->
-                        SettingsScreen(
-                            onBack = {
-                                currentDestination = AppDestination.Catalog
-                                scope.launch { drawerState.open() }
-                            },
-                            onManageRules = { currentDestination = AppDestination.TransformationRules },
-                            onSelectDirectory = onSelectDirectory,
-                        )
-                    is AppDestination.TransformationRules ->
-                        org.edranor.timbrix.feature.catalog.ui.TransformationRulesScreen(onBack = {
-                            currentDestination = AppDestination.Settings
-                        })
-                    is AppDestination.ItemDetails ->
-                        org.edranor.timbrix.feature.catalog.ui.ReferenceItemDetailsScreen(
-                            itemId = dest.itemId,
-                            startInEditMode = dest.startInEditMode,
-                            onBack = { currentDestination = AppDestination.Catalog },
-                        )
                 }
-            }
             }
         }
     }

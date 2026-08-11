@@ -8,13 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
-
-import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
-/**
- * ViewModel responsible for loading a [ReferenceItemModel] and its related entities (variants, images, tags).
- * It also handles updating the item via [ReferenceItemsRepository] and image management via [ReferenceItemImageRepository].
- */
 import org.edranor.timbrix.feature.catalog.domain.ValidationRule
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 
 class ItemDetailsViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository,
@@ -61,7 +56,7 @@ class ItemDetailsViewModel(
         viewModelScope.launch {
             referenceItemsRepository.getReferenceItemById(id).collect { item ->
                 _item.value = item
-                
+
                 if (item?.categoryId != null) {
                     val category = categoriesRepository?.getCategoryById(item.categoryId)
                     val schemaStr = category?.validationSchema
@@ -74,7 +69,7 @@ class ItemDetailsViewModel(
                         }
                     }
                 }
-                
+
                 item?.majorVariantRootSourceRef?.let { ref ->
                     viewModelScope.launch {
                         referenceItemsRepository.getMajorVariants(ref).collect { _majorVariants.value = it }
@@ -117,11 +112,14 @@ class ItemDetailsViewModel(
 
         val updatedDetails =
             kotlinx.serialization.json.buildJsonObject {
-                val existingUserAddedKeys = currentItem.details["_user_added_keys"]?.let {
-                    if (it is kotlinx.serialization.json.JsonArray) {
-                        it.map { el -> if (el is kotlinx.serialization.json.JsonPrimitive) el.content else el.toString() }.toSet()
-                    } else emptySet()
-                } ?: emptySet()
+                val existingUserAddedKeys =
+                    currentItem.details["_user_added_keys"]?.let {
+                        if (it is kotlinx.serialization.json.JsonArray) {
+                            it.map { el -> if (el is kotlinx.serialization.json.JsonPrimitive) el.content else el.toString() }.toSet()
+                        } else {
+                            emptySet()
+                        }
+                    } ?: emptySet()
 
                 val newlyAddedKeys = updatedDetailsMap.keys.filter { !currentItem.details.containsKey(it) }
                 val allUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
@@ -143,10 +141,13 @@ class ItemDetailsViewModel(
                 }
 
                 if (finalUserAddedKeys.isNotEmpty()) {
-                    put("_user_added_keys", kotlinx.serialization.json.JsonArray(finalUserAddedKeys.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+                    put(
+                        "_user_added_keys",
+                        kotlinx.serialization.json.JsonArray(finalUserAddedKeys.map { kotlinx.serialization.json.JsonPrimitive(it) }),
+                    )
                 }
             }
-            
+
         val issueYear = issueDate?.take(4)?.toLongOrNull()
         val issueDateNum = issueDate?.let { org.edranor.timbrix.feature.catalog.domain.parseDateToNum(it) }
 
@@ -209,10 +210,10 @@ class ItemDetailsViewModel(
                 val images = _itemImages.value
                 val maxSort = if (images.isNotEmpty()) images.maxOf { it.sort_order } else 0L
                 referenceItemsRepository.insertImage(
-                    itemId = currentItem.id, 
+                    itemId = currentItem.id,
                     imageData = imageData,
                     isPrimary = images.isEmpty(),
-                    sortOrder = maxSort + 1
+                    sortOrder = maxSort + 1,
                 )
                 loadItem(currentItem.id)
             } catch (e: Exception) {
