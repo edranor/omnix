@@ -363,7 +363,7 @@ fun SchemaEditorDialog(
                                                     )
                                                     fields = newFields
                                                 },
-                                                label = "Ignore (Import/Export)",
+                                                label = "Ignore",
                                                 tooltip = "Hide field in UI. Used only for imports and exports.",
                                             )
                                             Spacer(modifier = Modifier.width(Dimens.paddingMedium))
