@@ -10,6 +10,10 @@ import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+/**
+ * ViewModel responsible for loading a [ReferenceItemModel] and its related entities (variants, images, tags).
+ * It also handles updating the item via [ReferenceItemsRepository] and image management via [ReferenceItemImageRepository].
+ */
 import org.edranor.timbrix.feature.catalog.domain.ValidationRule
 
 class ItemDetailsViewModel(

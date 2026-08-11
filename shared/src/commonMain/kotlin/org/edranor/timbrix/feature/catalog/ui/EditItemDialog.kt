@@ -54,6 +54,11 @@ fun EditItemDialog(
     val userAddedKeys = remember {
         item.details["_user_added_keys"]?.let {
             if (it is JsonArray) {
+/**
+ * A comprehensive dialog for editing a [ReferenceItemModel].
+ * Contains tabs for modifying Details (dynamic fields with validation), Images, Catalogs, Tags, and viewing Variants.
+ * Ensures that modifications adhere to the category-specific [ValidationRule]s before allowing a save.
+ */
                 it.map { el -> if (el is JsonPrimitive) el.content else el.toString() }.toSet()
             } else emptySet()
         } ?: emptySet()

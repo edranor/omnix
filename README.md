@@ -1,35 +1,28 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Desktop (JVM).
+# Timbrix
 
-* [/iosApp](./iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+Timbrix is a cross-platform (Android, Desktop, iOS) application for managing collections (stamps, coins, banknotes).
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+## Features
+- **Isolated Workspaces**: Create separate SQLite databases for different collections.
+- **Reference Data**: Centrally manage categories, countries, condition grades, and catalogs.
+- **Dynamic Schemas**: Each category defines its own dynamic fields and validation rules.
+- **Catalog Management**: View your collection with an advanced Sort Builder, Text Search, and hierarchical Variant tracking.
+- **Editing Items**: Comprehensive edit screens with automatic schema validation, image reordering, and tag management.
+- **Data Transfer**: Import and export native JSON snapshots with embedded images, or CSV files for spreadsheet curation.
+
+## Project Structure
+* [/iosApp](./iosApp/iosApp) contains the iOS application entry point.
+* [/shared](./shared/src) is for shared business logic and Compose Multiplatform UI code.
+  - [commonMain](./shared/src/commonMain/kotlin) is for code common to all targets.
+  - [iosMain](./shared/src/iosMain/kotlin) contains iOS specific implementations.
+  - [jvmMain](./shared/src/jvmMain/kotlin) contains Desktop (JVM) specific implementations.
 
 ### Running the apps
-
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
-
 - Android app: `./gradlew :androidApp:assembleDebug`
-- Desktop app:
-  - Hot reload: `./gradlew :desktopApp:hotRun --auto`
-  - Standard run: `./gradlew :desktopApp:run`
-- iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
+- Desktop app: `./gradlew :desktopApp:run`
+- iOS app: open the `/iosApp` directory in Xcode.
 
 ### Running tests
-
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
-
 - Android tests: `./gradlew :shared:testAndroidHostTest`
 - Desktop tests: `./gradlew :shared:jvmTest`
 - iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
-
----
-
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…

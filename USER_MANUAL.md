@@ -53,6 +53,16 @@ You can easily navigate through your catalog using the intuitive list and table 
 - **Datasets**: Save your current Search and Sort queries as a "Dataset" so you can instantly return to a specific view of your collection later. 
 
 A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts and centralized pagination controls.
+
+### Viewing and Editing Items
+Clicking on an item in the catalog will open the **Item Details Screen**, providing a comprehensive view of the item across several tabs:
+- **Details**: Displays standard and dynamic properties based on the category's UI schema.
+- **Images**: View and manage images associated with the item.
+- **Tags**: Assign and remove custom tags to organize your collection.
+- **Variants**: Explore related items (major, minor, and overprint variants). When a variant group's base item is missing from your database, Timbrix will explicitly indicate that the root item could not be found to help explain flat hierarchies.
+
+You can edit an item by clicking the Edit (pencil) icon from the Item Details Screen. The **Edit Item Dialog** allows you to seamlessly modify item properties, upload or delete images, manage catalog references, and organize tags. It features built-in validation based on the category schema to ensure data integrity.
+
 ---
 
 ## Data Transfer & Security (Import/Export vs Backup/Restore)
