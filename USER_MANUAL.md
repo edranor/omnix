@@ -11,7 +11,7 @@ This manual will guide you through the core features of the application.
 2. [Reference Data](#reference-data)
 3. [Catalog & Items](#catalog--items)
 4. [Data Export & Import (JSON & CSV)](#data-export--import-json--csv)
-5. [Transformation Rules](#transformation-rules)
+5. [Dynamic Data Mapping: Category Schema vs. Transformation Rules](#5-dynamic-data-mapping-category-schema-vs-transformation-rules)
 6. [Settings](#settings)
 
 ---
@@ -99,11 +99,55 @@ When you export a category to a CSV, Timbrix writes all standard properties alon
 
 ---
 
-## Transformation Rules
+## 5. Dynamic Data Mapping: Category Schema vs. Transformation Rules
 
-When importing items from external systems (like Colnect), the incoming data might be split across multiple fields that you want combined. **Transformation Rules** let you automate the creation of calculated fields based on string templates.
+Timbrix is built to be extremely flexible. Because collectibles range wildly in their properties (a Stamp has a Watermark, a Coin has a Weight, a Banknote has a Signature), Timbrix does not hardcode these properties into the database. 
 
-You can create rules to automatically concatenate or calculate new fields from existing ones (e.g., combining a "Width" field and a "Height" field into a single "Size" field using the format `${Width}x${Height}mm`).
+Instead, Timbrix provides two distinct but complementary systems to handle this: **Category Schema** (for defining how data is displayed) and **Transformation Rules** (for mapping and standardizing raw imported data).
+
+### Category Schema & Derived Fields
+The **Category Schema** dictates *how* item details should be presented in the user interface. You manage this in the **Reference Data > Categories** screen by clicking the "Edit Schema" (JSON) icon. 
+
+The schema allows you to group fields logically, define what component type they should use (e.g., text, tag, number), and control where they appear in the UI.
+
+**Derived Fields (Templates)**
+The Category Schema is evaluated *every time an item is loaded in the UI*. This makes it incredibly powerful for creating **Derived Fields**—fields that don't actually exist in the database, but are dynamically constructed on the fly from other existing properties using templates.
+
+*Example Use Case:* 
+You want to display a unified "Size" field, but your database only stores "Width" and "Height".
+In your Category Schema, you can create a derived field template:
+`"{Width} x {Height} {Units|mm}"`
+
+When an item is loaded, Timbrix will instantly calculate this string. Notice the `|mm` syntax! This is a smart fallback: if the item does not have a "Units" property, it will automatically inject "mm". If the item has a "Units" property (e.g. "cm"), it will use that instead.
+
+**When to use Category Schema (Derived Fields):**
+- When you want to combine or format data *just for display purposes* without altering the underlying database.
+- When you want the changes to instantly apply retroactively to every item in the category.
+
+### Data Transformation Rules
+While the Category Schema dictates the display, **Transformation Rules** modify the raw data *at the time of import*. You can access this via **Settings > Manage Rules**.
+
+When you import an item from an external system (like Colnect), the incoming data is often messy or doesn't match your preferred naming conventions. Transformation Rules let you automate the cleansing and creation of calculated fields *before* they are permanently saved into the Timbrix database.
+
+Unlike the Category Schema, Transformation Rules are physically run on the data during ingestion, and the resulting mapped data is permanently written into the item's JSON details.
+
+*Example Use Case:*
+When importing from Colnect, the data might arrive with strange property names or missing defaults. You can define a Transformation Rule where:
+- **Target Field**: `Units`
+- **Expression**: `${Units|mm}`
+- **Source ID**: `src_colnect`
+
+Because this rule is configured specifically for `src_colnect`, whenever you import Colnect data, Timbrix evaluates the rule. If the raw data lacks a "Units" field, it injects "mm" permanently into the item's database record. 
+
+**When to use Transformation Rules:**
+- When you want to permanently map, clean, or standardize data coming from a specific external Data Source.
+- When you want to calculate a value once during import rather than dynamically calculating it every time the UI loads.
+
+### How they Differ (Summary)
+| Feature | When is it applied? | Is data saved to DB? | Best used for... |
+|---------|---------------------|----------------------|------------------|
+| **Category Schema** | Dynamically, on UI load | No | Formatting display fields, grouping UI components, instant retroactive changes. |
+| **Transformation Rules** | Once, during Data Import | Yes | Data mapping, source-specific fallbacks, cleaning up messy external properties. |
 
 ---
 

@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.serialization.SerializationException
@@ -61,21 +62,18 @@ fun CategoryEditor(
     onCancelDelete: () -> Unit,
     onSave: (
         name: String,
-        uiSchema: String,
-        validationSchema: String,
+        schemaDefinition: String,
         defaultCatalogId: String?,
+        reapplySchema: Boolean,
     ) -> Unit,
+    onInferSchema: suspend (categoryId: String, currentSchema: String) -> String,
     onClearError: () -> Unit,
 ) {
     val columns =
         listOf(
             CrudColumn<CategoryModel>("Name", 2f) { Text(it.name) },
-            CrudColumn<CategoryModel>("UI Schema", 1f) {
-                val text = if (it.uiSchema.isNullOrBlank() || it.uiSchema == "{}") "{}" else "{...}"
-                Text(text)
-            },
-            CrudColumn<CategoryModel>("Val Schema", 1f) {
-                val text = if (it.validationSchema.isNullOrBlank() || it.validationSchema == "{}") "{}" else "{...}"
+            CrudColumn<CategoryModel>("Schema", 1f) {
+                val text = if (it.schemaDefinition.isBlank() || it.schemaDefinition == "[]") "[]" else "[...]"
                 Text(text)
             },
             CrudColumn<CategoryModel>("Def Catalog", 1f) {
@@ -93,23 +91,27 @@ fun CategoryEditor(
         dialogContent = {
             if (isAdding || editingCategory != null) {
                 var name by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.name ?: "") }
-                var uiSchema by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.uiSchema ?: "") }
-                var validationSchema by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.validationSchema ?: "") }
+                var schemaDefinition by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.schemaDefinition ?: "[]") }
                 var defaultCatalogId by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.defaultCatalogId) }
                 var dropdownExpanded by remember { mutableStateOf(false) }
                 var jsonError by remember { mutableStateOf<String?>(null) }
                 var showSchemaEditor by remember { mutableStateOf(false) }
+                var reapplySchema by remember { mutableStateOf(false) }
 
                 if (showSchemaEditor) {
                     SchemaEditorDialog(
-                        initialUiSchema = uiSchema,
-                        initialValidationSchema = validationSchema,
+                        initialSchema = schemaDefinition,
                         onDismiss = { showSchemaEditor = false },
-                        onSave = { newUi, newVal ->
-                            uiSchema = newUi
-                            validationSchema = newVal
+                        onSave = { newSchema ->
+                            schemaDefinition = newSchema
                             showSchemaEditor = false
                         },
+                        onDiscoverFields =
+                            if (!isAdding && editingCategory != null) {
+                                { currentSchema -> onInferSchema(editingCategory.id, currentSchema) }
+                            } else {
+                                null
+                            },
                     )
                 }
 
@@ -128,6 +130,8 @@ fun CategoryEditor(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
+                            val coroutineScope = rememberCoroutineScope()
+
                             Button(
                                 onClick = { showSchemaEditor = true },
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
@@ -162,6 +166,12 @@ fun CategoryEditor(
                                     }
                                 }
                             }
+                            if (!isAdding) {
+                                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    androidx.compose.material3.Checkbox(checked = reapplySchema, onCheckedChange = { reapplySchema = it })
+                                    Text("Re-apply schema to all items")
+                                }
+                            }
                             if (jsonError != null) {
                                 Text(
                                     text = jsonError!!,
@@ -176,13 +186,10 @@ fun CategoryEditor(
                             onClick = {
                                 jsonError = null
                                 try {
-                                    if (uiSchema.isNotBlank() && uiSchema != "{}") {
-                                        Json.parseToJsonElement(uiSchema)
+                                    if (schemaDefinition.isNotBlank() && schemaDefinition != "[]") {
+                                        Json.parseToJsonElement(schemaDefinition)
                                     }
-                                    if (validationSchema.isNotBlank() && validationSchema != "{}") {
-                                        Json.parseToJsonElement(validationSchema)
-                                    }
-                                    onSave(name, uiSchema, validationSchema, defaultCatalogId)
+                                    onSave(name, schemaDefinition, defaultCatalogId, reapplySchema)
                                 } catch (e: SerializationException) {
                                     jsonError = "Invalid JSON: ${e.message}"
                                 }

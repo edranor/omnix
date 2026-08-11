@@ -79,6 +79,7 @@ fun ReferenceItemDetailsScreen(
     val minorVariants by viewModel.minorVariants.collectAsState()
     val overprintVariants by viewModel.overprintVariants.collectAsState()
     val allTags by viewModel.allTags.collectAsState()
+    val tagsFieldName by viewModel.tagsFieldName.collectAsState()
     val allColumns by layoutViewModel.allColumns.collectAsState()
 
     LaunchedEffect(itemId) {
@@ -141,7 +142,7 @@ fun ReferenceItemDetailsScreen(
                                     layoutViewModel.detailColumnAbbreviations.collectAsState().value,
                                 )
                             1 -> ImagesTab(currentItem, viewModel::loadImageBlob)
-                            2 -> TagsTab(currentItem, allTags, viewModel::toggleTag)
+                            2 -> TagsTab(currentItem, allTags, viewModel::toggleTag, tagsFieldName)
                             3 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
                         }
                     }
@@ -178,12 +179,14 @@ fun ReferenceItemDetailsScreen(
                     .filterIsInstance<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail>()
                     .map { it.jsonKey }
             val validationRules by viewModel.validationRules.collectAsState()
+            val autocompleteValues by viewModel.autocompleteValues.collectAsState()
             val publishers by viewModel.publishers.collectAsState()
             EditItemDialog(
                 item = item!!,
                 itemImages = itemImages,
                 availableDynamicKeys = availableDynamicKeys,
                 validationRules = validationRules,
+                autocompleteValues = autocompleteValues,
                 allTags = allTags,
                 publishers = publishers,
                 onDismiss = {
@@ -541,9 +544,10 @@ private fun TagsTab(
     item: ReferenceItemModel,
     allTags: List<String>,
     onToggleTag: (String, Boolean) -> Unit,
+    tagsFieldName: String,
 ) {
     val assignedThemesStr =
-        item.details["Themes"]?.let {
+        item.details[tagsFieldName]?.let {
             if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString().replace("\"", "")
         } ?: ""
     val assignedTags = assignedThemesStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()

@@ -10,11 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.putJsonArray
 import org.edranor.timbrix.data.repository.DatabaseSettingsRepository
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
@@ -198,13 +194,22 @@ class CatalogLayoutViewModel(
     private fun loadSettingsForCategory() {
         try {
             val category = activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it) }
-            val uiSchemaStr = category?.uiSchema ?: "{}"
+            val schemaStr = category?.schemaDefinition ?: "[]"
             var schemaAvailable: List<String>? = null
             var schemaDefaultTable: List<String>? = null
             try {
-                val json = Json.parseToJsonElement(uiSchemaStr).jsonObject
-                schemaAvailable = json["available_columns"]?.jsonArray?.map { it.jsonPrimitive.content }
-                schemaDefaultTable = json["default_table_columns"]?.jsonArray?.map { it.jsonPrimitive.content }
+                val jsonArray = Json.parseToJsonElement(schemaStr).jsonArray
+                val fields =
+                    Json {
+                        ignoreUnknownKeys = true
+                    }.decodeFromJsonElement(
+                        kotlinx.serialization.builtins.ListSerializer(
+                            org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer(),
+                        ),
+                        jsonArray,
+                    )
+                schemaAvailable = fields.filter { !it.visibility.ignored }.map { "dyn_" + it.name }
+                schemaDefaultTable = fields.filter { it.visibility.in_lists && !it.visibility.ignored }.map { "dyn_" + it.name }
             } catch (e: Exception) {
                 // Ignore parse errors
             }
@@ -237,6 +242,8 @@ class CatalogLayoutViewModel(
                     ids.mapNotNull { id ->
                         CatalogColumn.availableStaticColumns.find { it.id == id }
                             ?: if (id.startsWith("dyn_")) CatalogColumn.DynamicDetail(id.removePrefix("dyn_")) else null
+                    }.filter { col ->
+                        col !is CatalogColumn.DynamicDetail || schemaAvailableCols.contains(col)
                     }
                 val missing = schemaAvailableCols - loadedAll.toSet()
                 _allColumns.value = loadedAll + missing
@@ -321,9 +328,15 @@ class CatalogLayoutViewModel(
             val savedHidden = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_DETAIL_HIDDEN_FIELDS))
 
             if (savedGeneral != null && savedSpecifics != null && savedHidden != null) {
-                _detailGeneralFields.value = if (savedGeneral.isBlank()) emptyList() else savedGeneral.split(",")
-                _detailSpecificsFields.value = if (savedSpecifics.isBlank()) emptyList() else savedSpecifics.split(",")
-                _detailHiddenFields.value = if (savedHidden.isBlank()) emptyList() else savedHidden.split(",")
+                val allColumnIds = _allColumns.value.map { it.id }.toSet()
+                _detailGeneralFields.value = if (savedGeneral.isBlank()) emptyList() else savedGeneral.split(",").filter { it in allColumnIds }
+                _detailHiddenFields.value = if (savedHidden.isBlank()) emptyList() else savedHidden.split(",").filter { it in allColumnIds }
+
+                val loadedSpecifics = if (savedSpecifics.isBlank()) emptyList() else savedSpecifics.split(",").filter { it in allColumnIds }
+                val existingIds = _detailGeneralFields.value.toSet() + loadedSpecifics.toSet() + _detailHiddenFields.value.toSet()
+                val missingIds = allColumnIds - existingIds - CatalogColumn.Image.id
+
+                _detailSpecificsFields.value = loadedSpecifics + missingIds
             } else {
                 val defaultGeneral =
                     listOf(
@@ -843,56 +856,41 @@ class CatalogLayoutViewModel(
         viewModelScope.launch(Dispatchers.Default) {
             val category = categoriesRepository?.getCategoryById(catId) ?: return@launch
 
-            // Build the new UI schema
-            val newSchema =
-                buildJsonObject {
-                    // If there's an existing schema, copy its keys first (except the ones we're replacing)
-                    val existingObj =
-                        try {
-                            if (!category.uiSchema.isNullOrBlank() && category.uiSchema != "{}") {
-                                Json.parseToJsonElement(category.uiSchema).jsonObject
-                            } else {
-                                null
-                            }
-                        } catch (e: Exception) {
-                            null
-                        }
+            val schemaStr = category.schemaDefinition.takeIf { it.isNotBlank() } ?: "[]"
+            val fields =
+                try {
+                    val jsonArray = Json.parseToJsonElement(schemaStr).jsonArray
+                    Json {
+                        ignoreUnknownKeys = true
+                    }.decodeFromJsonElement(
+                        kotlinx.serialization.builtins.ListSerializer(
+                            org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer(),
+                        ),
+                        jsonArray,
+                    )
+                } catch (e: Exception) {
+                    emptyList()
+                }
 
-                    existingObj?.forEach { (key, element) ->
-                        val excludedKeys =
-                            listOf(
-                                "default_table_columns",
-                                "default_card_columns",
-                                "card_repeated_title_columns",
-                                "available_columns",
-                            )
-                        if (key !in excludedKeys) {
-                            put(key, element)
-                        }
-                    }
-
-                    putJsonArray("default_table_columns") {
-                        _tableVisibleColumns.value.forEach { add(it.id) }
-                    }
-                    putJsonArray("default_card_columns") {
-                        _cardVisibleColumns.value.forEach { add(it.id) }
-                    }
-                    putJsonArray("card_repeated_title_columns") {
-                        _cardRepeatedTitleColumnIds.value.forEach { add(it) }
-                    }
-                    putJsonArray("table_repeated_title_columns") {
-                        _tableRepeatedTitleColumnIds.value.forEach { add(it) }
-                    }
-                    putJsonArray("available_columns") {
-                        _allColumns.value.forEach { add(it.id) }
-                    }
+            val newFields =
+                fields.map { field ->
+                    val dynId = "dyn_${field.name}"
+                    val inLists = _allColumns.value.any { it.id == dynId }
+                    field.copy(
+                        visibility = field.visibility.copy(in_lists = inLists),
+                    )
                 }
 
             categoriesRepository.updateCategory(
                 id = category.id,
                 name = category.name,
-                uiSchema = newSchema.toString(),
-                validationSchema = category.validationSchema,
+                schemaDefinition =
+                    kotlinx.serialization.json.Json.encodeToString(
+                        kotlinx.serialization.builtins.ListSerializer(
+                            org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer(),
+                        ),
+                        newFields,
+                    ),
                 defaultCatalogId = category.defaultCatalogId,
             )
 

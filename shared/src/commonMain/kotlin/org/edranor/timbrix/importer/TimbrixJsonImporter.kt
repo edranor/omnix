@@ -44,6 +44,7 @@ class TimbrixJsonImporter(
 
         var importedCount = 0
         val errors = mutableListOf<String>()
+        val schemaCache = mutableMapOf<String, List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>()
 
         referenceItemsRepository.transaction {
             for (exportItem in exportData.items) {
@@ -84,6 +85,29 @@ class TimbrixJsonImporter(
                         sourceIdToUse = dataSourceModel.id
                     }
 
+                    val schema =
+                        schemaCache.getOrPut(categoryIdToUse) {
+                            val cat = categoriesRepository.getCategoryById(categoryIdToUse)
+                            val schemaStr = cat?.schemaDefinition
+                            if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
+                                try {
+                                    Json { ignoreUnknownKeys = true }.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(
+                                        schemaStr,
+                                    )
+                                } catch (e: Exception) {
+                                    emptyList()
+                                }
+                            } else {
+                                emptyList()
+                            }
+                        }
+
+                    val finalDetailsJson =
+                        org.edranor.timbrix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
+                            exportItem.item.details,
+                            schema,
+                        )
+
                     val existingId = referenceItemsRepository.getReferenceItemIdBySource("src_timbrix", exportItem.item.sourceRef ?: "")
 
                     val itemToInsert =
@@ -92,6 +116,7 @@ class TimbrixJsonImporter(
                             categoryId = categoryIdToUse,
                             countryId = countryIdToUse,
                             sourceId = sourceIdToUse,
+                            details = finalDetailsJson,
                         )
 
                     referenceItemsRepository.insertReferenceItem(itemToInsert)

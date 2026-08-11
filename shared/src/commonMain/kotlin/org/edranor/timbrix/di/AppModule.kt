@@ -40,7 +40,7 @@ val appModule =
         factory { CatalogLayoutViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
         factory { CatalogViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
         factory { PublishersViewModel(getOrNull()) }
-        factory { CategoriesViewModel(getOrNull(), getOrNull()) }
+        factory { CategoriesViewModel(getOrNull(), getOrNull(), getOrNull()) }
         factory { ConditionsViewModel(getOrNull()) }
         factory { CountriesViewModel(getOrNull(), getOrNull(), getOrNull()) }
         // DataSourcesViewModel and DenominationsViewModel take non-nullable params — use get()

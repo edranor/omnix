@@ -49,13 +49,18 @@ object CalculatedFieldTransformer {
                         }
                     if (missingRequired) continue
 
-                    // Evaluate expression (e.g. ${Width}x${Height}mm)
+                    // Evaluate expression (e.g. ${Width}x${Height}mm or ${Units|mm})
                     var result = rule.expression
                     val regex = Regex("\\$\\{([^}]+)\\}")
                     result =
                         regex.replace(result) { matchResult ->
-                            val fieldName = matchResult.groupValues[1]
-                            details[fieldName]?.toString()?.replace("\"", "") ?: ""
+                            val tokenStr = matchResult.groupValues[1]
+                            val parts = tokenStr.split("|", limit = 2)
+                            val fieldName = parts[0]
+                            val fallback = if (parts.size > 1) parts[1] else ""
+
+                            val value = details[fieldName]?.toString()?.replace("\"", "") ?: ""
+                            if (value.isBlank()) fallback else value
                         }
 
                     if (result.isNotBlank()) {

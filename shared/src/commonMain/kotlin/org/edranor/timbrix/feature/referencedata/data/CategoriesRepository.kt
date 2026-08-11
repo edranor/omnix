@@ -32,18 +32,71 @@ class CategoriesRepository(
         name: String,
         defaultCatalogId: String? = null,
     ) {
-        val defaultUiSchema =
-            """{"default_table_columns":["fix_country","fix_catalog","fix_issued",""" +
-                """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_source_ref"]}"""
-        queries.insertCategory(id, name, defaultUiSchema, "{}", defaultCatalogId)
+        val defaultSchema =
+            """
+            [
+              {
+                "name": "Themes",
+                "type": "tags",
+                "visibility": {
+                    "ignored": false,
+                    "in_lists": false,
+                    "in_details": true,
+                    "in_editor": true
+                }
+              },
+              {
+                "name": "Series",
+                "type": "text",
+                "visibility": {
+                    "ignored": false,
+                    "in_lists": false,
+                    "in_details": true,
+                    "in_editor": true
+                }
+              },
+              {
+                "name": "Colors",
+                "type": "text",
+                "visibility": {
+                    "ignored": false,
+                    "in_lists": false,
+                    "in_details": true,
+                    "in_editor": true
+                }
+              },
+              {
+                "name": "Printers",
+                "type": "text",
+                "visibility": {
+                    "ignored": false,
+                    "in_lists": false,
+                    "in_details": true,
+                    "in_editor": true
+                }
+              },
+              {
+                "name": "Tags",
+                "type": "derived",
+                "template": "{Themes}",
+                "visibility": {
+                    "ignored": false,
+                    "in_lists": false,
+                    "in_details": true,
+                    "in_editor": false
+                }
+              }
+            ]
+            """.trimIndent()
+        val schemaToInsert = if (queries.getAllCategories(1, 0).executeAsList().isEmpty()) defaultSchema else "[]"
+        queries.insertCategory(id, name, schemaToInsert, defaultCatalogId)
     }
 
     fun upsertCategory(category: org.edranor.timbrix.feature.referencedata.domain.CategoryModel) {
         queries.upsertCategory(
             category.id,
             category.name,
-            category.uiSchema,
-            category.validationSchema,
+            category.schemaDefinition,
             category.defaultCatalogId,
         )
     }
@@ -75,16 +128,12 @@ class CategoriesRepository(
      */
     fun addCategory(
         name: String,
-        uiSchema: String? = null,
-        validationSchema: String? = null,
+        schemaDefinition: String? = null,
         defaultCatalogId: String? = null,
     ) {
         val newId = "cat_${name.hashCode().toUInt()}"
-        val defaultUiSchema =
-            """{"default_table_columns":["fix_country","fix_catalog","fix_issued",""" +
-                """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_source_ref"]}"""
-        val finalUiSchema = if (uiSchema.isNullOrBlank() || uiSchema == "{}") defaultUiSchema else uiSchema
-        queries.insertCategory(newId, name, finalUiSchema, validationSchema ?: "{}", defaultCatalogId)
+        val finalSchema = if (schemaDefinition.isNullOrBlank()) "[]" else schemaDefinition
+        queries.insertCategory(newId, name, finalSchema, defaultCatalogId)
     }
 
     /**
@@ -92,18 +141,16 @@ class CategoriesRepository(
      *
      * @param id The ID of the category to update.
      * @param name The new display name of the category.
-     * @param uiSchema The new UI schema JSON string.
-     * @param validationSchema The new validation schema JSON string.
+     * @param schemaDefinition The new schema definition JSON string.
      * @param defaultCatalogId The new default catalog ID.
      */
     fun updateCategory(
         id: String,
         name: String,
-        uiSchema: String?,
-        validationSchema: String?,
+        schemaDefinition: String?,
         defaultCatalogId: String?,
     ) {
-        queries.updateCategory(name, uiSchema ?: "{}", validationSchema ?: "{}", defaultCatalogId, id)
+        queries.updateCategory(name, schemaDefinition ?: "[]", defaultCatalogId, id)
     }
 
     /**

@@ -28,15 +28,12 @@ class CategoriesRepositoryTest {
     @Test
     fun testAddAndGetCategories() =
         runTest {
-            repository.addCategory("Stamps", "{}", "{}", null)
+            repository.addCategory("Stamps", "[]", null)
 
             val categories = repository.getAllCategories().first()
             assertEquals(1, categories.size)
             assertEquals("Stamps", categories[0].name)
-            val defaultUiSchema =
-                """{"default_table_columns":["fix_country","fix_catalog","fix_issued",""" +
-                    """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_source_ref"]}"""
-            assertEquals(defaultUiSchema, categories[0].uiSchema)
+            assertEquals("[]", categories[0].schemaDefinition)
         }
 
     @Test
@@ -47,19 +44,16 @@ class CategoriesRepositoryTest {
             assertEquals(1, categories.size)
             assertEquals("stamps", categories[0].id)
             assertEquals("Stamps", categories[0].name)
-            val defaultUiSchema =
-                """{"default_table_columns":["fix_country","fix_catalog","fix_issued",""" +
-                    """"fix_title","fix_variant","fix_face_value","fix_denomination","fix_source_ref"]}"""
-            assertEquals(defaultUiSchema, categories[0].uiSchema)
+            assertEquals("[]", categories[0].schemaDefinition)
         }
 
     @Test
     fun testUpdateCategory() =
         runTest {
-            repository.addCategory("Stamps", "{}", "{}", null)
+            repository.addCategory("Stamps", "[]", null)
             val categoryId = repository.getAllCategories().first()[0].id
 
-            repository.updateCategory(categoryId, "Coins", "{}", "{}", null)
+            repository.updateCategory(categoryId, "Coins", "[]", null)
 
             val updated = repository.getAllCategories().first()
             assertEquals(1, updated.size)
@@ -69,7 +63,7 @@ class CategoriesRepositoryTest {
     @Test
     fun testDeleteCategory() =
         runTest {
-            repository.addCategory("Stamps", "{}", "{}", null)
+            repository.addCategory("Stamps", "[]", null)
             val categoryId = repository.getAllCategories().first()[0].id
 
             repository.deleteCategory(categoryId)

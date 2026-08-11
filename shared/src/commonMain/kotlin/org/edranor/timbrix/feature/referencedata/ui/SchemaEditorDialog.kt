@@ -20,11 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
-import org.edranor.timbrix.feature.catalog.domain.ValidationRule
 import org.edranor.timbrix.theme.Dimens
 
 data class DynamicFieldModel(
@@ -33,27 +34,27 @@ data class DynamicFieldModel(
     val regex: String? = null,
     val allowedValues: String = "", // Comma-separated
     val importAliases: String = "", // Comma-separated
+    val template: String = "",
     val isIgnored: Boolean = false,
     val inLists: Boolean = true,
     val inDetails: Boolean = true,
     val inEditor: Boolean = true,
+    val autocomplete: Boolean = false,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SchemaEditorDialog(
-    initialUiSchema: String,
-    initialValidationSchema: String,
+    initialSchema: String,
     onDismiss: () -> Unit,
-    onSave: (uiSchema: String, validationSchema: String) -> Unit,
+    onSave: (schema: String) -> Unit,
+    onDiscoverFields: (suspend (currentSchema: String) -> String)? = null,
 ) {
     var isJsonMode by remember { mutableStateOf(false) }
-    var jsonTab by remember { mutableIntStateOf(0) }
     val prettyJson = remember { Json { prettyPrint = true } }
 
     // JSON Tab State
-    var jsonUiSchema by remember { mutableStateOf(if (initialUiSchema.isBlank()) "{}" else initialUiSchema) }
-    var jsonValidationSchema by remember { mutableStateOf(if (initialValidationSchema.isBlank()) "{}" else initialValidationSchema) }
+    var jsonSchema by remember { mutableStateOf(if (initialSchema.isBlank()) "[]" else initialSchema) }
     var jsonError by remember { mutableStateOf<String?>(null) }
 
     // Visual Tab State
@@ -69,53 +70,38 @@ fun SchemaEditorDialog(
     // Parse JSON into Visual State
     fun parseJsonToState() {
         try {
-            val uiJson = Json.parseToJsonElement(if (jsonUiSchema.isBlank()) "{}" else jsonUiSchema).jsonObject
-            val valJson = Json.parseToJsonElement(if (jsonValidationSchema.isBlank()) "{}" else jsonValidationSchema).jsonObject
-
-            val valRules =
-                try {
-                    Json.decodeFromJsonElement<Map<String, ValidationRule>>(valJson)
-                } catch (e: Exception) {
-                    emptyMap()
-                }
-
-            val avail = uiJson["available_columns"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
-            val table = uiJson["default_table_columns"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
-            val card = uiJson["default_card_columns"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
-            val ignored = uiJson["ignored_fields"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
-            val details = uiJson["show_in_details"]?.jsonArray?.map { it.jsonPrimitive.content }
-            val editor = uiJson["show_in_editor"]?.jsonArray?.map { it.jsonPrimitive.content }
-
-            staticAvailable = avail.filter { !it.startsWith("dyn_") }
-            staticTable = table.filter { !it.startsWith("dyn_") }
-            staticCard = card.filter { !it.startsWith("dyn_") }
-            staticIgnored = ignored.filter { !it.startsWith("dyn_") }
-            staticDetails = details?.filter { !it.startsWith("dyn_") }
-            staticEditor = editor?.filter { !it.startsWith("dyn_") }
-
-            val dynNames =
-                (avail + table + card + ignored + (details ?: emptyList()) + (editor ?: emptyList())).filter {
-                    it.startsWith("dyn_")
-                }.map { it.removePrefix("dyn_") }.toSet()
-            val allNames = dynNames + valRules.keys
+            val schemaArr = Json.parseToJsonElement(if (jsonSchema.isBlank()) "[]" else jsonSchema).jsonArray
 
             val parsedFields =
-                allNames.map { name ->
-                    val rule = valRules[name]
-                    DynamicFieldModel(
-                        name = name,
-                        type = rule?.type ?: "text",
-                        regex = rule?.regex,
-                        allowedValues = rule?.allowed_values?.joinToString(", ") ?: "",
-                        importAliases = rule?.import_aliases?.joinToString(", ") ?: "",
-                        isIgnored = ignored.contains("dyn_$name"),
-                        inLists = avail.contains("dyn_$name") || (avail.isEmpty() && table.isEmpty() && card.isEmpty() && !ignored.contains("dyn_$name")),
-                        inDetails = details?.contains("dyn_$name") ?: (!ignored.contains("dyn_$name")),
-                        inEditor = editor?.contains("dyn_$name") ?: (!ignored.contains("dyn_$name")),
+                try {
+                    Json {
+                        ignoreUnknownKeys = true
+                    }.decodeFromJsonElement(
+                        kotlinx.serialization.builtins.ListSerializer(
+                            org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer(),
+                        ),
+                        schemaArr,
                     )
-                }.sortedBy { it.name }
+                } catch (e: Exception) {
+                    emptyList()
+                }
 
-            fields = parsedFields
+            fields =
+                parsedFields.map { fieldDef ->
+                    DynamicFieldModel(
+                        name = fieldDef.name,
+                        type = fieldDef.type,
+                        regex = fieldDef.regex,
+                        allowedValues = fieldDef.allowed_values?.joinToString(", ") ?: "",
+                        importAliases = fieldDef.import_aliases?.joinToString(", ") ?: "",
+                        isIgnored = fieldDef.visibility.ignored,
+                        inLists = fieldDef.visibility.in_lists,
+                        inDetails = fieldDef.visibility.in_details,
+                        inEditor = fieldDef.visibility.in_editor,
+                        template = fieldDef.template ?: "",
+                        autocomplete = fieldDef.autocomplete,
+                    )
+                }
             jsonError = null
             jsonToVisualParsed = true
         } catch (e: Exception) {
@@ -126,65 +112,75 @@ fun SchemaEditorDialog(
 
     // Apply Visual State to JSON
     fun applyStateToJson() {
-        val valRules =
-            fields.associate { field ->
-                val rule =
-                    ValidationRule(
-                        type = field.type.takeIf { it != "text" } ?: "text",
-                        regex = field.regex?.takeIf { it.isNotBlank() },
-                        allowed_values =
-                            field.allowedValues.split(
-                                ",",
-                            ).map { it.trim() }.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() },
-                        import_aliases =
-                            field.importAliases.split(
-                                ",",
-                            ).map { it.trim() }.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() },
-                    )
-                field.name to rule
+        val fieldDefs =
+            fields.map { field ->
+                org.edranor.timbrix.feature.catalog.domain.FieldDefinition(
+                    name = field.name,
+                    type = field.type,
+                    template = field.template.takeIf { it.isNotBlank() },
+                    regex = field.regex?.takeIf { it.isNotBlank() },
+                    allowed_values = field.allowedValues.split(",").map { it.trim() }.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() },
+                    autocomplete = field.autocomplete,
+                    import_aliases = field.importAliases.split(",").map { it.trim() }.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() },
+                    visibility =
+                        org.edranor.timbrix.feature.catalog.domain.FieldVisibility(
+                            ignored = field.isIgnored,
+                            in_lists = field.inLists,
+                            in_details = field.inDetails,
+                            in_editor = field.inEditor,
+                        ),
+                )
             }
-        jsonValidationSchema = prettyJson.encodeToString(valRules)
-
-        val avail = staticAvailable + fields.filter { it.inLists && !it.isIgnored }.map { "dyn_${it.name}" }
-        // Keep existing table/card for static ones, and just add the dynamic ones that are inLists (so they are visible by default)
-        val table = staticTable + fields.filter { it.inLists && !it.isIgnored }.map { "dyn_${it.name}" }
-        val card = staticCard + fields.filter { it.inLists && !it.isIgnored }.map { "dyn_${it.name}" }
-        val ignored = staticIgnored + fields.filter { it.isIgnored }.map { "dyn_${it.name}" }
-        val details = (staticDetails ?: emptyList()) + fields.filter { it.inDetails && !it.isIgnored }.map { "dyn_${it.name}" }
-        val editor = (staticEditor ?: emptyList()) + fields.filter { it.inEditor && !it.isIgnored }.map { "dyn_${it.name}" }
-
-        val oldUiJson =
-            try {
-                Json.parseToJsonElement(if (jsonUiSchema.isBlank()) "{}" else jsonUiSchema).jsonObject
-            } catch (e: Exception) {
-                buildJsonObject {}
-            }
-
-        val newUiJson =
-            buildJsonObject {
-                oldUiJson.forEach { (k, v) ->
-                    if (k !in listOf("available_columns", "default_table_columns", "default_card_columns", "ignored_fields", "show_in_details", "show_in_editor")) {
-                        put(k, v)
-                    }
-                }
-                if (avail.isNotEmpty()) put("available_columns", JsonArray(avail.map { JsonPrimitive(it) }))
-                if (table.isNotEmpty()) put("default_table_columns", JsonArray(table.map { JsonPrimitive(it) }))
-                if (card.isNotEmpty()) put("default_card_columns", JsonArray(card.map { JsonPrimitive(it) }))
-                if (ignored.isNotEmpty()) put("ignored_fields", JsonArray(ignored.map { JsonPrimitive(it) }))
-                put("show_in_details", JsonArray(details.map { JsonPrimitive(it) }))
-                put("show_in_editor", JsonArray(editor.map { JsonPrimitive(it) }))
-            }
-
-        jsonUiSchema = prettyJson.encodeToString(newUiJson)
+        jsonSchema = prettyJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer()), fieldDefs)
     }
 
     LaunchedEffect(Unit) {
         parseJsonToState()
     }
 
+    var showDiscardPrompt by remember { mutableStateOf(false) }
+
+    fun handleDismiss() {
+        if (!isJsonMode) applyStateToJson()
+        val original = if (initialSchema.isBlank()) "[]" else initialSchema
+        val current = if (jsonSchema.isBlank()) "[]" else jsonSchema
+
+        // Basic naive check (can be improved, but usually enough to catch user typing)
+        if (current != original && current != "[]") {
+            showDiscardPrompt = true
+        } else {
+            onDismiss()
+        }
+    }
+
+    if (showDiscardPrompt) {
+        AlertDialog(
+            onDismissRequest = { showDiscardPrompt = false },
+            title = { Text("Discard changes?") },
+            text = { Text("You have unsaved changes in the schema. Are you sure you want to discard them?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardPrompt = false
+                    onDismiss()
+                }) {
+                    Text("Discard", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardPrompt = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
     Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        onDismissRequest = { handleDismiss() },
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = false,
+            ),
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(0.9f),
@@ -214,22 +210,6 @@ fun SchemaEditorDialog(
                     }
                 }
                 Spacer(modifier = Modifier.height(Dimens.paddingMedium))
-
-                if (isJsonMode) {
-                    PrimaryTabRow(selectedTabIndex = jsonTab) {
-                        Tab(
-                            selected = jsonTab == 0,
-                            onClick = { jsonTab = 0 },
-                            text = { Text("UI Schema") },
-                        )
-                        Tab(
-                            selected = jsonTab == 1,
-                            onClick = { jsonTab = 1 },
-                            text = { Text("Validation Schema") },
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(Dimens.paddingMedium))
-                }
 
                 Spacer(modifier = Modifier.height(Dimens.paddingMedium))
 
@@ -294,7 +274,7 @@ fun SchemaEditorDialog(
                                                     expanded = typeExpanded,
                                                     onDismissRequest = { typeExpanded = false },
                                                 ) {
-                                                    listOf("text", "number").forEach { t ->
+                                                    listOf("text", "number", "boolean", "derived", "tags").forEach { t ->
                                                         DropdownMenuItem(
                                                             text = { Text(t) },
                                                             onClick = {
@@ -323,6 +303,20 @@ fun SchemaEditorDialog(
 
                                         Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
+                                        if (field.type == "derived") {
+                                            OutlinedTextField(
+                                                value = field.template,
+                                                onValueChange = { v ->
+                                                    val newFields = fields.toMutableList()
+                                                    newFields[index] = field.copy(template = v)
+                                                    fields = newFields
+                                                },
+                                                label = { Text("Derived Template (e.g. '{Width} x {Height}')") },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                                        }
                                         OutlinedTextField(
                                             value = field.allowedValues,
                                             onValueChange = { v ->
@@ -334,6 +328,20 @@ fun SchemaEditorDialog(
                                             singleLine = true,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
+
+                                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(
+                                                checked = field.autocomplete,
+                                                onCheckedChange = { v ->
+                                                    val newFields = fields.toMutableList()
+                                                    newFields[index] = field.copy(autocomplete = v)
+                                                    fields = newFields
+                                                },
+                                            )
+                                            Text("Autocomplete dynamically from Database")
+                                        }
 
                                         Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
@@ -355,12 +363,13 @@ fun SchemaEditorDialog(
                                                 checked = field.isIgnored,
                                                 onCheckedChange = { v ->
                                                     val newFields = fields.toMutableList()
-                                                    newFields[index] = field.copy(
-                                                        isIgnored = v,
-                                                        inLists = if (v) false else field.inLists,
-                                                        inDetails = if (v) false else field.inDetails,
-                                                        inEditor = if (v) false else field.inEditor
-                                                    )
+                                                    newFields[index] =
+                                                        field.copy(
+                                                            isIgnored = v,
+                                                            inLists = if (v) false else field.inLists,
+                                                            inDetails = if (v) false else field.inDetails,
+                                                            inEditor = if (v) false else field.inEditor,
+                                                        )
                                                     fields = newFields
                                                 },
                                                 label = "Ignore",
@@ -406,23 +415,6 @@ fun SchemaEditorDialog(
                                                 enabled = !field.isIgnored,
                                             )
                                             Spacer(modifier = Modifier.width(Dimens.paddingMedium))
-
-                                            CheckboxWithTooltip(
-                                                checked = field.type == "tags",
-                                                onCheckedChange = { v ->
-                                                    val newFields = fields.toMutableList()
-                                                    if (v) {
-                                                        for (i in newFields.indices) {
-                                                            if (newFields[i].type == "tags") newFields[i] = newFields[i].copy(type = "text")
-                                                        }
-                                                    }
-                                                    newFields[index] = field.copy(type = if (v) "tags" else "text")
-                                                    fields = newFields
-                                                },
-                                                label = "Maps to Tags",
-                                                tooltip = "Specifies this field as the Tags list for the item. Only one allowed.",
-                                                enabled = !field.isIgnored,
-                                            )
                                         }
                                     }
                                     HorizontalDivider()
@@ -444,45 +436,78 @@ fun SchemaEditorDialog(
                             }
                         }
                     } else if (isJsonMode) {
-                        if (jsonTab == 0) {
-                            OutlinedTextField(
-                                value = jsonUiSchema,
-                                onValueChange = { jsonUiSchema = it },
-                                modifier = Modifier.fillMaxSize(),
-                                textStyle = TextStyle(fontFamily = FontFamily.Monospace),
-                            )
-                        } else {
-                            OutlinedTextField(
-                                value = jsonValidationSchema,
-                                onValueChange = { jsonValidationSchema = it },
-                                modifier = Modifier.fillMaxSize(),
-                                textStyle = TextStyle(fontFamily = FontFamily.Monospace),
-                            )
-                        }
+                        OutlinedTextField(
+                            value = jsonSchema,
+                            onValueChange = { jsonSchema = it },
+                            modifier = Modifier.fillMaxSize(),
+                            textStyle = TextStyle(fontFamily = FontFamily.Monospace),
+                        )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(Dimens.paddingLarge))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Spacer(modifier = Modifier.width(Dimens.paddingMedium))
-                    Button(
-                        onClick = {
-                            if (!isJsonMode) applyStateToJson()
-                            try {
-                                Json.parseToJsonElement(if (jsonUiSchema.isBlank()) "{}" else jsonUiSchema)
-                                Json.parseToJsonElement(if (jsonValidationSchema.isBlank()) "{}" else jsonValidationSchema)
-                                onSave(jsonUiSchema, jsonValidationSchema)
-                            } catch (e: Exception) {
-                                jsonError = "Cannot save. Invalid JSON: ${e.message}"
+                    if (onDiscoverFields != null) {
+                        val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+                        var isDiscovering by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                        var discoverFeedback by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Button(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        isDiscovering = true
+                                        discoverFeedback = null
+                                        if (!isJsonMode) applyStateToJson()
+                                        val oldSize = fields.size
+                                        jsonSchema = onDiscoverFields(jsonSchema)
+                                        parseJsonToState()
+                                        val added = fields.size - oldSize
+                                        discoverFeedback = if (added > 0) "Discovered $added new field${if (added == 1) "" else "s"}" else "No new fields found"
+                                        isDiscovering = false
+                                    }
+                                },
+                                enabled = !isDiscovering,
+                            ) {
+                                if (isDiscovering) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                                }
+                                Text("Discover Fields")
                             }
-                        },
-                        enabled = jsonError == null || isJsonMode,
-                    ) {
-                        Text("Save")
+                            discoverFeedback?.let { msg ->
+                                Spacer(modifier = Modifier.width(Dimens.paddingMedium))
+                                Text(msg, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.width(1.dp))
+                    }
+
+                    Row {
+                        TextButton(onClick = { handleDismiss() }) { Text("Cancel") }
+                        Spacer(modifier = Modifier.width(Dimens.paddingMedium))
+                        Button(
+                            onClick = {
+                                if (!isJsonMode) applyStateToJson()
+                                try {
+                                    Json.parseToJsonElement(if (jsonSchema.isBlank()) "[]" else jsonSchema)
+                                    onSave(jsonSchema)
+                                } catch (e: Exception) {
+                                    jsonError = "Cannot save. Invalid JSON: ${e.message}"
+                                }
+                            },
+                            enabled = jsonError == null || isJsonMode,
+                        ) {
+                            Text("Save")
+                        }
                     }
                 }
             }

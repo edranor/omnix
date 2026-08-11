@@ -13,6 +13,7 @@ CREATE TABLE category_schema (
     name TEXT NOT NULL,
     ui_schema TEXT DEFAULT '{}',
     validation_schema TEXT DEFAULT '{}',
+    schema_definition TEXT DEFAULT '[]',
     default_publisher_id TEXT REFERENCES publisher(id),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -195,19 +196,19 @@ CREATE TABLE page_placement (
 -- ==============================================================================
 
 insertCategory:
-INSERT OR IGNORE INTO category_schema (id, name, ui_schema, validation_schema, default_publisher_id)
-VALUES (?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO category_schema (id, name, schema_definition, default_publisher_id)
+VALUES (?, ?, ?, ?);
 
 upsertCategory:
-INSERT OR REPLACE INTO category_schema (id, name, ui_schema, validation_schema, default_publisher_id)
-VALUES (?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO category_schema (id, name, schema_definition, default_publisher_id)
+VALUES (?, ?, ?, ?);
 
 getAllCategories:
 SELECT * FROM category_schema ORDER BY name ASC
 LIMIT :limit OFFSET :offset;
 
 updateCategory:
-UPDATE category_schema SET name = ?, ui_schema = ?, validation_schema = ?, default_publisher_id = ? WHERE id = ?;
+UPDATE category_schema SET name = ?, schema_definition = ?, default_publisher_id = ? WHERE id = ?;
 
 deleteCategory:
 DELETE FROM category_schema WHERE id = ?;
@@ -525,6 +526,11 @@ getAllReferenceItemDetails:
 SELECT DISTINCT details 
 FROM reference_item 
 WHERE details IS NOT NULL AND details != '{}' AND (:categoryId IS NULL OR category_id = :categoryId);
+
+getDistinctValuesForDetailKey:
+SELECT DISTINCT CAST(json_extract(details, '$.' || :key) AS TEXT)
+FROM reference_item
+WHERE details IS NOT NULL AND json_extract(details, '$.' || :key) IS NOT NULL AND (:categoryId IS NULL OR category_id = :categoryId);
 
 insertReferenceItemImage:
 INSERT INTO reference_item_image (id, reference_item_id, image_path, image_data, is_primary, sort_order)

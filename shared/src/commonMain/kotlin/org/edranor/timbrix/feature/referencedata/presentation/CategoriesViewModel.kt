@@ -22,6 +22,7 @@ import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 class CategoriesViewModel(
     private val repository: CategoriesRepository?,
     private val publishersRepository: PublishersRepository?,
+    private val referenceItemsRepository: org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository?,
 ) : ViewModel() {
     private val _appError = MutableStateFlow<String?>(null)
 
@@ -98,15 +99,14 @@ class CategoriesViewModel(
      * Saves the current category being added or edited.
      *
      * @param name The name of the category.
-     * @param uiSchema The UI schema JSON string.
-     * @param validationSchema The validation schema JSON string.
+     * @param schemaDefinition The schema definition JSON string.
      * @param defaultCatalogId The optional default catalog ID for this category.
      */
     fun saveCategory(
         name: String,
-        uiSchema: String,
-        validationSchema: String,
+        schemaDefinition: String,
         defaultCatalogId: String?,
+        reapplySchema: Boolean = false,
     ) {
         viewModelScope.launch {
             try {
@@ -114,8 +114,7 @@ class CategoriesViewModel(
                     if (_isAddingCategory.value) {
                         repository?.addCategory(
                             name,
-                            uiSchema.takeIf { it.isNotBlank() },
-                            validationSchema.takeIf { it.isNotBlank() },
+                            schemaDefinition.takeIf { it.isNotBlank() },
                             defaultCatalogId,
                         )
                     } else {
@@ -123,10 +122,12 @@ class CategoriesViewModel(
                             repository?.updateCategory(
                                 category.id,
                                 name,
-                                uiSchema.takeIf { it.isNotBlank() },
-                                validationSchema.takeIf { it.isNotBlank() },
+                                schemaDefinition.takeIf { it.isNotBlank() },
                                 defaultCatalogId,
                             )
+                            if (reapplySchema) {
+                                triggerReapplySchema(category.id)
+                            }
                         }
                     }
                 }
@@ -137,6 +138,89 @@ class CategoriesViewModel(
             } catch (e: Exception) {
                 _appError.value = "Error saving category: ${e.message}"
             }
+        }
+    }
+
+    fun triggerReapplySchema(categoryId: String) {
+        viewModelScope.launch {
+            val category = repository?.getCategoryById(categoryId) ?: return@launch
+            val schemaStr = category.schemaDefinition
+            val schema =
+                try {
+                    val jsonArray =
+                        kotlinx.serialization.json.Json.parseToJsonElement(if (schemaStr.isBlank()) "[]" else schemaStr).let {
+                            if (it is kotlinx.serialization.json.JsonArray) it else kotlinx.serialization.json.JsonArray(emptyList())
+                        }
+                    kotlinx.serialization.json.Json {
+                        ignoreUnknownKeys = true
+                    }.decodeFromJsonElement(
+                        kotlinx.serialization.builtins.ListSerializer(
+                            org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer(),
+                        ),
+                        jsonArray,
+                    )
+                } catch (e: Exception) {
+                    emptyList()
+                }
+
+            referenceItemsRepository?.reapplySchemaToCategory(categoryId, schema)
+        }
+    }
+
+    suspend fun inferSchemaForCategory(
+        categoryId: String,
+        currentSchema: String,
+    ): String {
+        return kotlinx.coroutines.withContext(Dispatchers.Default) {
+            val keys = referenceItemsRepository?.inferSchemaKeysFromData(categoryId) ?: emptyList()
+            if (keys.isEmpty()) return@withContext currentSchema
+
+            val currentFields =
+                try {
+                    val jsonArray =
+                        kotlinx.serialization.json.Json.parseToJsonElement(
+                            if (currentSchema.isBlank()) "[]" else currentSchema,
+                        ).let {
+                            if (it is kotlinx.serialization.json.JsonArray) it else kotlinx.serialization.json.JsonArray(emptyList())
+                        }
+                    kotlinx.serialization.json.Json {
+                        ignoreUnknownKeys = true
+                    }.decodeFromJsonElement(
+                        kotlinx.serialization.builtins.ListSerializer(
+                            org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer(),
+                        ),
+                        jsonArray,
+                    )
+                } catch (e: Exception) {
+                    emptyList()
+                }
+
+            val existingFieldNames = currentFields.map { it.name }.toSet()
+            val existingAliases = currentFields.flatMap { it.import_aliases ?: emptyList() }.toSet()
+            val newFields =
+                keys.filter { it !in existingFieldNames && it !in existingAliases && it != "_user_added_keys" }.sorted().map { key ->
+                    org.edranor.timbrix.feature.catalog.domain.FieldDefinition(
+                        name = key,
+                        type = "text",
+                        visibility =
+                            org.edranor.timbrix.feature.catalog.domain.FieldVisibility(
+                                ignored = false,
+                                in_lists = false,
+                                in_details = true,
+                                in_editor = true,
+                            ),
+                    )
+                }
+
+            if (newFields.isEmpty()) return@withContext currentSchema
+
+            val allFields = currentFields + newFields
+            kotlinx.serialization.json.Json {
+                prettyPrint = true
+            }.encodeToString(
+                kotlinx.serialization.builtins.ListSerializer(org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer()),
+                allFields,
+            )
         }
     }
 }

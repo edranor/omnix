@@ -36,7 +36,8 @@ class CategoriesViewModelTest {
 
         categoriesRepository = CategoriesRepository(database, testDispatcher)
         publishersRepository = PublishersRepository(database, testDispatcher)
-        viewModel = CategoriesViewModel(categoriesRepository, publishersRepository)
+        val referenceItemsRepository = org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+        viewModel = CategoriesViewModel(categoriesRepository, publishersRepository, referenceItemsRepository)
     }
 
     @After
@@ -55,7 +56,7 @@ class CategoriesViewModelTest {
     fun testSaveCategory() =
         runTest {
             viewModel.setAddingCategory(true)
-            viewModel.saveCategory("Stamps", "{}", "{}", null)
+            viewModel.saveCategory("Stamps", "[]", null)
 
             viewModel.isAddingCategory.first { !it }
 
@@ -68,7 +69,7 @@ class CategoriesViewModelTest {
     fun testAttemptDeleteCategoryAndConfirm() =
         runTest {
             viewModel.setAddingCategory(true)
-            viewModel.saveCategory("Stamps", "{}", "{}", null)
+            viewModel.saveCategory("Stamps", "[]", null)
 
             viewModel.isAddingCategory.first { !it }
 

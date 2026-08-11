@@ -1,0 +1,24 @@
+package org.edranor.timbrix.feature.catalog.domain
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class FieldDefinition(
+    val name: String,
+    // "text", "number", "tags", "derived"
+    val type: String = "text",
+    val template: String? = null,
+    val regex: String? = null,
+    val allowed_values: List<String>? = null,
+    val autocomplete: Boolean = false,
+    val import_aliases: List<String>? = null,
+    val visibility: FieldVisibility = FieldVisibility(),
+)
+
+@Serializable
+data class FieldVisibility(
+    val ignored: Boolean = false,
+    val in_lists: Boolean = true,
+    val in_details: Boolean = true,
+    val in_editor: Boolean = true,
+)

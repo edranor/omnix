@@ -34,7 +34,7 @@ class ReferenceItemsRepositoryTest {
     fun testGetDistinctDetailKeys() =
         runTest {
             // First ensure a category and country exists to satisfy foreign keys
-            database.collectiblesQueries.insertCategory("cat1", "Stamps", "{}", "{}", null)
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             // Item 1
@@ -137,7 +137,7 @@ class ReferenceItemsRepositoryTest {
     @Test
     fun testInsertImage() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "Stamps", "{}", "{}", null)
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             val itemId = "item_for_image"

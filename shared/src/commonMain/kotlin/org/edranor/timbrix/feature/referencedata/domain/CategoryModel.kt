@@ -7,8 +7,7 @@ import org.edranor.timbrix.database.Category_schema
 data class CategoryModel(
     val id: String,
     val name: String,
-    val uiSchema: String?,
-    val validationSchema: String?,
+    val schemaDefinition: String = "[]",
     val defaultCatalogId: String?,
 )
 
@@ -16,8 +15,7 @@ fun Category_schema.toDomainModel(): CategoryModel {
     return CategoryModel(
         id = id,
         name = name,
-        uiSchema = ui_schema,
-        validationSchema = validation_schema,
+        schemaDefinition = schema_definition ?: "[]",
         defaultCatalogId = default_publisher_id,
     )
 }

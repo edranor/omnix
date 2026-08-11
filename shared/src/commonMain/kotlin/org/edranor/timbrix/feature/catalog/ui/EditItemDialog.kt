@@ -25,8 +25,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
+import org.edranor.timbrix.feature.catalog.domain.FieldDefinition
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.timbrix.feature.catalog.domain.ValidationRule
 import org.edranor.timbrix.theme.Dimens
 import sh.calvin.reorderable.ReorderableItem
 
@@ -36,7 +36,8 @@ fun EditItemDialog(
     item: ReferenceItemModel,
     itemImages: List<org.edranor.timbrix.database.Reference_item_image>,
     availableDynamicKeys: List<String>,
-    validationRules: Map<String, ValidationRule>,
+    validationRules: Map<String, org.edranor.timbrix.feature.catalog.domain.FieldDefinition>,
+    autocompleteValues: Map<String, List<String>> = emptyMap(),
     allTags: List<String>,
     publishers: List<org.edranor.timbrix.database.Publisher>,
     onDismiss: () -> Unit,
@@ -62,7 +63,7 @@ fun EditItemDialog(
 /**
                      * A comprehensive dialog for editing a [ReferenceItemModel].
                      * Contains tabs for modifying Details (dynamic fields with validation), Images, Catalogs, Tags, and viewing Variants.
-                     * Ensures that modifications adhere to the category-specific [ValidationRule]s before allowing a save.
+                     * Ensures that modifications adhere to the category-specific [org.edranor.timbrix.feature.catalog.domain.FieldDefinition]s before allowing a save.
                      */
                     it.map { el -> if (el is JsonPrimitive) el.content else el.toString() }.toSet()
                 } else {
@@ -76,6 +77,7 @@ fun EditItemDialog(
             val initialMap = mutableMapOf<String, String>()
             item.details.forEach { (k, v) ->
                 if (k == "_user_added_keys") return@forEach
+                if (validationRules[k]?.visibility?.ignored == true) return@forEach
                 val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
                 if (strVal.isNotBlank()) {
                     initialMap[k] = strVal
@@ -164,12 +166,13 @@ fun EditItemDialog(
                                 detailsList = detailsList,
                                 availableDynamicKeys = availableDynamicKeys,
                                 validationRules = validationRules,
+                                autocompleteValues = autocompleteValues,
                                 readOnlyKeys = readOnlyKeys,
                                 userAddedKeys = userAddedKeys,
                             )
                         1 -> EditImagesTab(itemImages, onAddImage, onSetPrimaryImage, onDeleteImage, onReorderImages)
                         2 -> EditCatalogsTab(catalogsList, publishers)
-                        3 -> EditTagsTab(detailsList, allTags, validationRules)
+                        3 -> EditTagsTab(detailsList, autocompleteValues, validationRules)
                         else ->
                             Box(
                                 Modifier.fillMaxSize(),
@@ -182,7 +185,7 @@ fun EditItemDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun EditDetailsTab(
     title: String,
@@ -195,7 +198,8 @@ private fun EditDetailsTab(
     item: ReferenceItemModel,
     detailsList: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, String>>,
     availableDynamicKeys: List<String>,
-    validationRules: Map<String, ValidationRule>,
+    validationRules: Map<String, org.edranor.timbrix.feature.catalog.domain.FieldDefinition>,
+    autocompleteValues: Map<String, List<String>>,
     readOnlyKeys: List<String>,
     userAddedKeys: Set<String>,
 ) {
@@ -415,29 +419,70 @@ private fun EditDetailsTab(
                             }
                         } else {
                             val isTagsField = rule?.type == "tags"
-                            OutlinedTextField(
-                                value = value,
-                                onValueChange = { newValue -> detailsList[index] = key to newValue },
-                                label = { Text(key) },
-                                modifier = Modifier.weight(1f),
-                                enabled = !isReadOnly && !isTagsField,
-                                isError = isError,
-                                supportingText = {
-                                    if (isTagsField) {
-                                        Text("Edit in Tags Tab")
-                                    } else {
-                                        errorMsg?.let { Text(it) }
+                            val isAutocomplete = rule?.autocomplete == true && !isTagsField
+
+                            if (isAutocomplete) {
+                                var expanded by remember { mutableStateOf(false) }
+                                val suggestions = autocompleteValues[key]?.filter { it.contains(value, ignoreCase = true) && it != value } ?: emptyList()
+
+                                ExposedDropdownMenuBox(
+                                    expanded = expanded && suggestions.isNotEmpty(),
+                                    onExpandedChange = { expanded = it },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    OutlinedTextField(
+                                        value = value,
+                                        onValueChange = { newValue ->
+                                            detailsList[index] = key to newValue
+                                            expanded = true
+                                        },
+                                        label = { Text(key) },
+                                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                        enabled = !isReadOnly,
+                                        isError = isError,
+                                        supportingText = { errorMsg?.let { Text(it) } },
+                                    )
+                                    ExposedDropdownMenu(
+                                        expanded = expanded && suggestions.isNotEmpty(),
+                                        onDismissRequest = { expanded = false },
+                                    ) {
+                                        suggestions.forEach { selectionOption ->
+                                            DropdownMenuItem(
+                                                text = { Text(selectionOption) },
+                                                onClick = {
+                                                    detailsList[index] = key to selectionOption
+                                                    expanded = false
+                                                },
+                                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                            )
+                                        }
                                     }
-                                },
-                                keyboardOptions =
-                                    if (rule?.type == "number") {
-                                        androidx.compose.foundation.text.KeyboardOptions(
-                                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
-                                        )
-                                    } else {
-                                        androidx.compose.foundation.text.KeyboardOptions.Default
+                                }
+                            } else {
+                                OutlinedTextField(
+                                    value = value,
+                                    onValueChange = { newValue -> detailsList[index] = key to newValue },
+                                    label = { Text(key) },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !isReadOnly && !isTagsField,
+                                    isError = isError,
+                                    supportingText = {
+                                        if (isTagsField) {
+                                            Text("Edit in Tags Tab")
+                                        } else {
+                                            errorMsg?.let { Text(it) }
+                                        }
                                     },
-                            )
+                                    keyboardOptions =
+                                        if (rule?.type == "number") {
+                                            androidx.compose.foundation.text.KeyboardOptions(
+                                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                                            )
+                                        } else {
+                                            androidx.compose.foundation.text.KeyboardOptions.Default
+                                        },
+                                )
+                            }
                         }
                     }
 
@@ -649,12 +694,12 @@ private fun ImageCard(
 @Composable
 private fun EditTagsTab(
     detailsList: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, String>>,
-    allTags: List<String>,
-    validationRules: Map<String, ValidationRule>,
+    autocompleteValues: Map<String, List<String>>,
+    validationRules: Map<String, org.edranor.timbrix.feature.catalog.domain.FieldDefinition>,
 ) {
     val tagFields =
         remember(validationRules) {
-            val fields = validationRules.filterValues { it.type == "tags" }.keys.toList()
+            val fields = validationRules.filterValues { it.type == "tags" && !it.visibility.ignored }.keys.toList()
             if (fields.isEmpty()) listOf("Themes") else fields
         }
     var selectedField by remember { mutableStateOf(tagFields.first()) }
@@ -663,7 +708,7 @@ private fun EditTagsTab(
     val assignedStr = if (fieldIndex >= 0) detailsList[fieldIndex].second else ""
 
     val assignedTags = assignedStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-    val availableTags = allTags.filter { it !in assignedTags }.sorted()
+    val availableTags = (autocompleteValues[selectedField] ?: emptyList()).filter { it !in assignedTags }.sorted()
 
     fun updateTags(newTags: Set<String>) {
         val newString = newTags.joinToString(", ")

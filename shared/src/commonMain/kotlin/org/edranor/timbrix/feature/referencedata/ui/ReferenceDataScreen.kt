@@ -200,6 +200,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onConfirmDelete = vm::confirmDeleteCategory,
                             onCancelDelete = vm::cancelDeleteCategory,
                             onSave = vm::saveCategory,
+                            onInferSchema = vm::inferSchemaForCategory,
                             onClearError = vm::clearError,
                         )
                     }

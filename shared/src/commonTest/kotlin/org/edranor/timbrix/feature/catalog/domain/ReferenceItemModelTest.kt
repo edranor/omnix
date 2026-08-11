@@ -43,6 +43,7 @@ class ReferenceItemModelTest {
                 details = "{}",
                 created_at = "2020-01-01",
                 updated_at = "2020-01-01",
+                all_images_string = "[]",
             )
 
         // Act

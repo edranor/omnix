@@ -46,6 +46,27 @@ class ReferenceItemsRepository(
     }
 
     /**
+     * Scans recent items for a given category and extracts all unique JSON keys from their details.
+     */
+    fun inferSchemaKeysFromData(categoryId: String): List<String> {
+        val jsonParser = Json { ignoreUnknownKeys = true }
+        // We scan up to 1000 items to avoid taking forever on massive datasets.
+        val items = queries.getReferenceItemsPaged(categoryId, 1000, 0).executeAsList()
+        val allKeys = mutableSetOf<String>()
+        items.forEach { item ->
+            try {
+                if (!item.details.isNullOrBlank()) {
+                    val detailsObj = jsonParser.parseToJsonElement(item.details).jsonObject
+                    allKeys.addAll(detailsObj.keys.filter { it != "_user_added_keys" })
+                }
+            } catch (e: Exception) {
+                // Ignore parse errors
+            }
+        }
+        return allKeys.toList()
+    }
+
+    /**
      * Retrieves a paginated flow of all catalog items.
      *
      * @param limit The maximum number of records to retrieve (default is 1000).
@@ -439,7 +460,7 @@ class ReferenceItemsRepository(
             detailsList.forEach { detailsJson ->
                 try {
                     val obj = Json.parseToJsonElement(detailsJson).jsonObject
-                    keys.addAll(obj.keys)
+                    keys.addAll(obj.keys.filter { it != "_user_added_keys" })
                 } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -447,6 +468,17 @@ class ReferenceItemsRepository(
                 }
             }
             keys.toList().sorted()
+        }
+
+    /**
+     * Retrieves a sorted list of distinct values for a specific JSON detail key.
+     */
+    suspend fun getDistinctDetailValues(
+        key: String,
+        categoryId: String? = null,
+    ): List<String> =
+        kotlinx.coroutines.withContext(dispatcher) {
+            queries.getDistinctValuesForDetailKey(key, categoryId).executeAsList().mapNotNull { it.json_extract }.sorted()
         }
 
     /**
@@ -612,6 +644,46 @@ class ReferenceItemsRepository(
             overprint_root_source_ref = item.overprintRootSourceRef,
             details = item.details.toString(),
         )
+    }
+
+    suspend fun reapplySchemaToCategory(
+        categoryId: String,
+        schema: List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>,
+    ) {
+        withContext(Dispatchers.Default) {
+            queries.transaction {
+                var offset = 0L
+                val limit = 1000L
+                while (true) {
+                    val items = queries.getReferenceItemsPaged(categoryId = categoryId, limit = limit, offset = offset).executeAsList()
+                    if (items.isEmpty()) break
+
+                    for (item in items) {
+                        try {
+                            val detailsObj = kotlinx.serialization.json.Json.parseToJsonElement(item.details ?: "{}").jsonObject
+                            val newDetails =
+                                org.edranor.timbrix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
+                                    detailsObj,
+                                    schema,
+                                )
+
+                            queries.updateReferenceItem(
+                                title = item.title,
+                                issue_year = item.issue_year,
+                                issue_date = item.issue_date,
+                                issue_date_num = item.issue_date_num,
+                                face_value = item.face_value,
+                                details = newDetails.toString(),
+                                id = item.id,
+                            )
+                        } catch (e: Exception) {
+                            // Skip items with invalid json
+                        }
+                    }
+                    offset += limit
+                }
+            }
+        }
     }
 
     /**

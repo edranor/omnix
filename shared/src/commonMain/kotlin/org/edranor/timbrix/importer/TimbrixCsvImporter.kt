@@ -76,6 +76,7 @@ class TimbrixCsvImporter(
 
         var importedCount = 0
         val errors = mutableListOf<String>()
+        val schemaCache = mutableMapOf<String, List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>()
 
         referenceItemsRepository.transaction {
             for (i in (headerIndex + 1) until lines.size) {
@@ -181,6 +182,28 @@ class TimbrixCsvImporter(
                         }
                     }
 
+                val schema =
+                    schemaCache.getOrPut(categoryIdToUse) {
+                        val cat = categoriesRepository.getCategoryById(categoryIdToUse)
+                        val schemaStr = cat?.schemaDefinition
+                        if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
+                            try {
+                                Json { ignoreUnknownKeys = true }.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(
+                                    schemaStr,
+                                )
+                            } catch (e: Exception) {
+                                emptyList()
+                            }
+                        } else {
+                            emptyList()
+                        }
+                    }
+                val finalDetailsJson =
+                    org.edranor.timbrix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
+                        detailsJson,
+                        schema,
+                    )
+
                 val existingId = referenceItemsRepository.getReferenceItemIdBySource("src_timbrix", sourceRef)
 
                 val itemModel =
@@ -215,7 +238,7 @@ class TimbrixCsvImporter(
                         overprintRootSourceRef = null,
                         catalogCode = null,
                         defaultCatalogName = null,
-                        details = detailsJson,
+                        details = finalDetailsJson,
                     )
 
                 try {

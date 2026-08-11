@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.timbrix.feature.catalog.domain.FieldDefinition
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.timbrix.feature.catalog.domain.ValidationRule
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 
 class ItemDetailsViewModel(
@@ -36,8 +38,11 @@ class ItemDetailsViewModel(
     private val _allTags = MutableStateFlow<List<String>>(emptyList())
     val allTags: StateFlow<List<String>> = _allTags.asStateFlow()
 
-    private val _validationRules = MutableStateFlow<Map<String, ValidationRule>>(emptyMap())
-    val validationRules: StateFlow<Map<String, ValidationRule>> = _validationRules.asStateFlow()
+    private val _validationRules = MutableStateFlow<Map<String, org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(emptyMap())
+    val validationRules: StateFlow<Map<String, org.edranor.timbrix.feature.catalog.domain.FieldDefinition>> = _validationRules.asStateFlow()
+
+    private val _autocompleteValues = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val autocompleteValues: StateFlow<Map<String, List<String>>> = _autocompleteValues.asStateFlow()
 
     private val _publishers = MutableStateFlow<List<org.edranor.timbrix.database.Publisher>>(emptyList())
     val publishers: StateFlow<List<org.edranor.timbrix.database.Publisher>> = _publishers.asStateFlow()
@@ -59,11 +64,21 @@ class ItemDetailsViewModel(
 
                 if (item?.categoryId != null) {
                     val category = categoriesRepository?.getCategoryById(item.categoryId)
-                    val schemaStr = category?.validationSchema
-                    if (!schemaStr.isNullOrBlank() && schemaStr != "{}") {
+                    val schemaStr = category?.schemaDefinition
+                    if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
                         try {
-                            val rules = kotlinx.serialization.json.Json.decodeFromString<Map<String, ValidationRule>>(schemaStr)
-                            _validationRules.value = rules
+                            val rules =
+                                kotlinx.serialization.json.Json {
+                                    ignoreUnknownKeys = true
+                                }.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(schemaStr)
+                            _validationRules.value = rules.associateBy { it.name }
+
+                            val autocompleteMap = mutableMapOf<String, List<String>>()
+                            rules.filter { it.autocomplete || it.type == "tags" }.forEach { rule ->
+                                val values = referenceItemsRepository.getDistinctDetailValues(rule.name, item.categoryId)
+                                autocompleteMap[rule.name] = values
+                            }
+                            _autocompleteValues.value = autocompleteMap
                         } catch (e: Exception) {
                             // ignore parse errors
                         }
@@ -148,6 +163,12 @@ class ItemDetailsViewModel(
                 }
             }
 
+        val finalDetailsWithDerived =
+            org.edranor.timbrix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
+                updatedDetails,
+                _validationRules.value.values.toList(),
+            )
+
         val issueYear = issueDate?.take(4)?.toLongOrNull()
         val issueDateNum = issueDate?.let { org.edranor.timbrix.feature.catalog.domain.parseDateToNum(it) }
 
@@ -159,20 +180,28 @@ class ItemDetailsViewModel(
                 issueDate = issueDate,
                 issueDateNum = issueDateNum,
                 faceValue = faceValue,
-                detailsJson = updatedDetails.toString(),
+                detailsJson = finalDetailsWithDerived.toString(),
                 catalogs = updatedCatalogs,
             )
             loadItem(currentItem.id)
         }
     }
 
+    val tagsFieldName: StateFlow<String> =
+        _validationRules.map { rulesMap ->
+            val rules = rulesMap.values
+            val tagField = rules.find { it.type == "tags" } ?: rules.find { it.name.equals("Tags", ignoreCase = true) }
+            tagField?.name ?: "Themes"
+        }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(), "Themes")
+
     fun toggleTag(
         tag: String,
         assign: Boolean,
     ) {
         val currentItem = _item.value ?: return
+        val fieldName = tagsFieldName.value
         val currentTagsStr =
-            currentItem.details["Themes"]?.let {
+            currentItem.details[fieldName]?.let {
                 if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString().replace("\"", "")
             } ?: ""
 
@@ -185,9 +214,17 @@ class ItemDetailsViewModel(
                 currentItem.details.forEach { (key, value) -> put(key, value) }
                 val newThemes = tagsList.joinToString(", ")
                 if (newThemes.isNotEmpty()) {
-                    put("Themes", kotlinx.serialization.json.JsonPrimitive(newThemes))
+                    put(fieldName, kotlinx.serialization.json.JsonPrimitive(newThemes))
+                } else {
+                    put(fieldName, kotlinx.serialization.json.JsonPrimitive(""))
                 }
             }
+
+        val finalDetailsWithDerived =
+            org.edranor.timbrix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
+                updatedDetails,
+                _validationRules.value.values.toList(),
+            )
 
         viewModelScope.launch {
             referenceItemsRepository.updateReferenceItem(
@@ -197,7 +234,7 @@ class ItemDetailsViewModel(
                 issueDate = currentItem.issueDate,
                 issueDateNum = currentItem.issueDateNum,
                 faceValue = currentItem.faceValue,
-                detailsJson = updatedDetails.toString(),
+                detailsJson = finalDetailsWithDerived.toString(),
             )
             loadItem(currentItem.id)
         }

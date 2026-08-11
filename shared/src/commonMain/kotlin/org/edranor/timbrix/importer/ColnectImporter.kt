@@ -136,6 +136,22 @@ class ColnectImporter(
                 "Zum" to "Zumstein",
             )
 
+        // Fetch category schema for derived fields
+        val category = categoriesRepository.getCategoryById(categoryId)
+        val schemaStr = category?.schemaDefinition
+        val schema =
+            if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
+                try {
+                    kotlinx.serialization.json.Json {
+                        ignoreUnknownKeys = true
+                    }.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(schemaStr)
+                } catch (e: Exception) {
+                    emptyList<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>()
+                }
+            } else {
+                emptyList<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>()
+            }
+
         // Wrapping everything in a transaction is CRITICAL for bulk performance
         referenceItemsRepository.transaction {
             categoriesRepository.ensureCategoryExists(categoryId, categoryName)
@@ -226,6 +242,11 @@ class ColnectImporter(
                         details = detailsJson,
                         rules = rules,
                     )
+                val finalDetailsWithDerivedJson =
+                    org.edranor.timbrix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
+                        finalDetailsJson,
+                        schema,
+                    )
 
                 val existingId =
                     colnectId?.let {
@@ -258,7 +279,7 @@ class ColnectImporter(
                         overprintRootSourceRef = overprintRoot,
                         catalogCode = null,
                         defaultCatalogName = null,
-                        details = finalDetailsJson,
+                        details = finalDetailsWithDerivedJson,
                     )
 
                 try {
