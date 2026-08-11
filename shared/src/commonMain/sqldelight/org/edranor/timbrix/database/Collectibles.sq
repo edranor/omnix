@@ -320,6 +320,11 @@ DELETE FROM country_denomination WHERE id = ?;
 getItemsByDenominationId:
 SELECT * FROM reference_item WHERE denomination_id = ?;
 
+updateReferenceItem:
+UPDATE reference_item 
+SET title = ?, issue_year = ?, face_value = ?, details = ?, updated_at = CURRENT_TIMESTAMP
+WHERE id = ?;
+
 insertReferenceItem:
 INSERT INTO reference_item (id, category_id, country_id, title, issue_year, issue_date, issue_date_num, face_value, face_value_num, denomination_id, source_id, source_ref, major_variant_root_source_ref, minor_variant_root_source_ref, overprint_root_source_ref, details)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

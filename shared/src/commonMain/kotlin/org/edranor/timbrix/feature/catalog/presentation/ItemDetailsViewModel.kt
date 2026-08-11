@@ -65,4 +65,73 @@ class ItemDetailsViewModel(
     suspend fun loadImageBlob(id: String): ByteArray? {
         return referenceItemsRepository.getImageBlob(id)
     }
+
+    fun updateItemDetails(
+        title: String,
+        issueYear: Long?,
+        faceValue: String?,
+        updatedDetailsMap: Map<String, String>,
+    ) {
+        val currentItem = _item.value ?: return
+
+        val updatedDetails =
+            kotlinx.serialization.json.buildJsonObject {
+                // First, copy all existing details
+                currentItem.details.forEach { (key, value) ->
+                    if (!updatedDetailsMap.containsKey(key)) {
+                        put(key, value)
+                    }
+                }
+                // Then overwrite/add the ones from the editor map
+                updatedDetailsMap.forEach { (key, value) ->
+                    if (value.isNotBlank()) put(key, kotlinx.serialization.json.JsonPrimitive(value))
+                }
+            }
+
+        viewModelScope.launch {
+            referenceItemsRepository.updateReferenceItem(
+                id = currentItem.id,
+                title = title,
+                issueYear = issueYear,
+                faceValue = faceValue,
+                detailsJson = updatedDetails.toString(),
+            )
+            loadItem(currentItem.id)
+        }
+    }
+
+    fun toggleTag(
+        tag: String,
+        assign: Boolean,
+    ) {
+        val currentItem = _item.value ?: return
+        val currentTagsStr =
+            currentItem.details["Themes"]?.let {
+                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString().replace("\"", "")
+            } ?: ""
+
+        val tagsList = currentTagsStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+
+        if (assign) tagsList.add(tag) else tagsList.remove(tag)
+
+        val updatedDetails =
+            kotlinx.serialization.json.buildJsonObject {
+                currentItem.details.forEach { (key, value) -> put(key, value) }
+                val newThemes = tagsList.joinToString(", ")
+                if (newThemes.isNotEmpty()) {
+                    put("Themes", kotlinx.serialization.json.JsonPrimitive(newThemes))
+                }
+            }
+
+        viewModelScope.launch {
+            referenceItemsRepository.updateReferenceItem(
+                id = currentItem.id,
+                title = currentItem.title,
+                issueYear = currentItem.issueYear,
+                faceValue = currentItem.faceValue,
+                detailsJson = updatedDetails.toString(),
+            )
+            loadItem(currentItem.id)
+        }
+    }
 }

@@ -17,6 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -78,6 +81,7 @@ fun ReferenceItemDetailsScreen(
     val tabs = listOf("Details", "Tags", "Images", "Variants")
 
     var showSettings by remember { mutableStateOf(false) }
+    var showEditDialog by remember { mutableStateOf(false) }
     var panelOnLeft by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -90,6 +94,9 @@ fun ReferenceItemDetailsScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showEditDialog = true }) {
+                        Icon(imageVector = Icons.Default.Edit, contentDescription = "Edit")
+                    }
                     IconButton(onClick = { showSettings = true }) {
                         Icon(imageVector = Icons.Default.Palette, contentDescription = "Layout Settings")
                     }
@@ -125,7 +132,7 @@ fun ReferenceItemDetailsScreen(
                                     detailSpecificsFields,
                                     layoutViewModel.detailColumnAbbreviations.collectAsState().value,
                                 )
-                            1 -> TagsTab(currentItem, allTags)
+                            1 -> TagsTab(currentItem, allTags, viewModel::toggleTag)
                             2 -> ImagesTab(currentItem, viewModel::loadImageBlob)
                             3 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
                         }
@@ -156,6 +163,17 @@ fun ReferenceItemDetailsScreen(
                     )
                 }
             }
+        }
+
+        if (showEditDialog && item != null) {
+            EditItemDialog(
+                item = item!!,
+                onDismiss = { showEditDialog = false },
+                onSave = { title, year, value, updatedDetails ->
+                    viewModel.updateItemDetails(title, year, value, updatedDetails)
+                    showEditDialog = false
+                },
+            )
         }
     }
 }
@@ -426,8 +444,12 @@ private fun PlaceholderTab(title: String) {
 private fun TagsTab(
     item: ReferenceItemModel,
     allTags: List<String>,
+    onToggleTag: (String, Boolean) -> Unit,
 ) {
-    val assignedThemesStr = item.details["Themes"]?.jsonPrimitive?.content ?: ""
+    val assignedThemesStr =
+        item.details["Themes"]?.let {
+            if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString().replace("\"", "")
+        } ?: ""
     val assignedTags = assignedThemesStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
     val availableTags = allTags.filter { it !in assignedTags }
@@ -465,7 +487,7 @@ private fun TagsTab(
                         assignedTags.forEach { tag ->
                             androidx.compose.material3.FilterChip(
                                 selected = true,
-                                onClick = { /* Future edit functionality */ },
+                                onClick = { onToggleTag(tag, false) },
                                 label = { Text(tag) },
                             )
                         }
@@ -732,4 +754,126 @@ private fun VariantRow(
             }
         }
     }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+fun EditItemDialog(
+    item: ReferenceItemModel,
+    onDismiss: () -> Unit,
+    onSave: (title: String, issueYear: Long?, faceValue: String?, updatedDetails: Map<String, String>) -> Unit,
+) {
+    var title by androidx.compose.runtime.remember { mutableStateOf(item.title) }
+    var issueYear by androidx.compose.runtime.remember { mutableStateOf(item.issueYear?.toString() ?: "") }
+    var faceValue by androidx.compose.runtime.remember { mutableStateOf(item.faceValue ?: "") }
+
+    val detailsList =
+        androidx.compose.runtime.remember {
+            val initialMap = mutableMapOf<String, String>()
+            item.details.forEach { (k, v) ->
+                val strVal = if (v is kotlinx.serialization.json.JsonPrimitive) v.content else v.toString().replace("\"", "")
+                initialMap[k] = strVal
+            }
+            androidx.compose.runtime.mutableStateListOf(*initialMap.entries.map { it.key to it.value }.toTypedArray())
+        }
+
+    val readOnlyKeys = listOf("Colnect ID", "url", "Stamp ID", "Coin ID", "Banknote ID")
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Catalog Item") },
+        text = {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+            ) {
+                Text("CORE PROPERTIES", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                androidx.compose.material3.OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Title") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = issueYear,
+                        onValueChange = { issueYear = it },
+                        label = { Text("Issue Year") },
+                        modifier = Modifier.weight(1f),
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        value = faceValue,
+                        onValueChange = { faceValue = it },
+                        label = { Text("Face Value") },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+
+                Text("DYNAMIC DETAILS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+
+                detailsList.forEachIndexed { index, pair ->
+                    val (key, value) = pair
+                    val isReadOnly = readOnlyKeys.contains(key)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = key,
+                            onValueChange = { newKey -> detailsList[index] = newKey to value },
+                            label = { Text("Key") },
+                            modifier = Modifier.weight(1f),
+                            enabled = !isReadOnly,
+                        )
+                        androidx.compose.material3.OutlinedTextField(
+                            value = value,
+                            onValueChange = { newValue -> detailsList[index] = key to newValue },
+                            label = { Text("Value") },
+                            modifier = Modifier.weight(1.5f),
+                            enabled = !isReadOnly,
+                        )
+                        if (isReadOnly) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Read Only",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            IconButton(onClick = { detailsList.removeAt(index) }) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Remove",
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                androidx.compose.material3.TextButton(onClick = { detailsList.add("" to "") }) {
+                    Text("Add Field")
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                val yearLong = issueYear.toLongOrNull()
+                val updatedDetails = detailsList.associate { it.first to it.second }
+                onSave(title, yearLong, faceValue, updatedDetails)
+            }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
 }

@@ -556,6 +556,24 @@ class ReferenceItemsRepository(
             }
         }
 
+    suspend fun updateReferenceItem(
+        id: String,
+        title: String,
+        issueYear: Long?,
+        faceValue: String?,
+        detailsJson: String,
+    ) {
+        withContext(Dispatchers.IO) {
+            queries.updateReferenceItem(
+                title = title,
+                issue_year = issueYear,
+                face_value = faceValue,
+                details = detailsJson,
+                id = id,
+            )
+        }
+    }
+
     /**
      * Inserts a new catalog item into the database.
      *
