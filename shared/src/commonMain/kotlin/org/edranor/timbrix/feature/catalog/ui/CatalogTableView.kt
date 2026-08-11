@@ -106,6 +106,7 @@ fun CatalogTableView(
                     is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Overprint -> item.overprintRootSourceRef
                     is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail -> {
                         item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
+                            ?: column.aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.contentOrNull }
                     }
                     else -> null
                 }?.takeIf { it.isNotBlank() }

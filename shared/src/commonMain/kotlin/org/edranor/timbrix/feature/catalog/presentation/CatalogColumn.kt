@@ -67,6 +67,7 @@ sealed class CatalogColumn(
     data class DynamicDetail(
         val jsonKey: String,
         val abbr: String? = null,
+        val aliases: List<String> = emptyList(),
     ) : CatalogColumn("dyn_$jsonKey", jsonKey, 1.0f, abbreviation = abbr)
 
     companion object {

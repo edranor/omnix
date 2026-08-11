@@ -197,6 +197,7 @@ class CatalogLayoutViewModel(
             val schemaStr = category?.schemaDefinition ?: "[]"
             var schemaAvailable: List<String>? = null
             var schemaDefaultTable: List<String>? = null
+            var schemaDynamicAliases = emptyMap<String, List<String>>()
             try {
                 val jsonArray = Json.parseToJsonElement(schemaStr).jsonArray
                 val fields =
@@ -210,6 +211,7 @@ class CatalogLayoutViewModel(
                     )
                 schemaAvailable = fields.filter { !it.visibility.ignored }.map { "dyn_" + it.name }
                 schemaDefaultTable = fields.filter { it.visibility.in_lists && !it.visibility.ignored }.map { "dyn_" + it.name }
+                schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
             } catch (e: Exception) {
                 // Ignore parse errors
             }
@@ -217,7 +219,12 @@ class CatalogLayoutViewModel(
             var schemaAvailableCols =
                 (schemaAvailable ?: schemaDefaultTable ?: CatalogColumn.availableStaticColumns.map { it.id }).mapNotNull { id ->
                     CatalogColumn.availableStaticColumns.find { it.id == id }
-                        ?: if (id.startsWith("dyn_")) CatalogColumn.DynamicDetail(id.removePrefix("dyn_")) else null
+                        ?: if (id.startsWith("dyn_")) {
+                            val key = id.removePrefix("dyn_")
+                            CatalogColumn.DynamicDetail(key, aliases = schemaDynamicAliases[key] ?: emptyList())
+                        } else {
+                            null
+                        }
                 }
             if (!schemaAvailableCols.contains(CatalogColumn.Image)) {
                 schemaAvailableCols = listOf(CatalogColumn.Image) + schemaAvailableCols
@@ -226,7 +233,12 @@ class CatalogLayoutViewModel(
             var schemaDefaultCols =
                 (schemaDefaultTable ?: CatalogColumn.defaultColumns.map { it.id }).mapNotNull { id ->
                     CatalogColumn.availableStaticColumns.find { it.id == id }
-                        ?: if (id.startsWith("dyn_")) CatalogColumn.DynamicDetail(id.removePrefix("dyn_")) else null
+                        ?: if (id.startsWith("dyn_")) {
+                            val key = id.removePrefix("dyn_")
+                            CatalogColumn.DynamicDetail(key, aliases = schemaDynamicAliases[key] ?: emptyList())
+                        } else {
+                            null
+                        }
                 }
             if (!schemaDefaultCols.contains(CatalogColumn.Image)) {
                 schemaDefaultCols = listOf(CatalogColumn.Image) + schemaDefaultCols
@@ -241,7 +253,12 @@ class CatalogLayoutViewModel(
                 val loadedAll =
                     ids.mapNotNull { id ->
                         CatalogColumn.availableStaticColumns.find { it.id == id }
-                            ?: if (id.startsWith("dyn_")) CatalogColumn.DynamicDetail(id.removePrefix("dyn_")) else null
+                            ?: if (id.startsWith("dyn_")) {
+                                val key = id.removePrefix("dyn_")
+                                CatalogColumn.DynamicDetail(key, aliases = schemaDynamicAliases[key] ?: emptyList())
+                            } else {
+                                null
+                            }
                     }.filter { col ->
                         col !is CatalogColumn.DynamicDetail || schemaAvailableCols.contains(col)
                     }
@@ -527,8 +544,34 @@ class CatalogLayoutViewModel(
         repository?.let { repo ->
             viewModelScope.launch {
                 _isDiscoveringFields.value = true
+
+                var ignoredKeys = emptySet<String>()
+                var schemaDynamicAliases = emptyMap<String, List<String>>()
+                try {
+                    val category = activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it) }
+                    val schemaStr = category?.schemaDefinition ?: "[]"
+                    val jsonArray = Json.parseToJsonElement(schemaStr).jsonArray
+                    val fields =
+                        Json {
+                            ignoreUnknownKeys = true
+                        }.decodeFromJsonElement(
+                            kotlinx.serialization.builtins.ListSerializer(
+                                org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer(),
+                            ),
+                            jsonArray,
+                        )
+                    ignoredKeys = fields.filter { it.visibility.ignored }.map { it.name }.toSet() +
+                        fields.flatMap { it.import_aliases ?: emptyList() }.toSet()
+                    schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
+                } catch (e: Exception) {
+                    // Ignore parse errors
+                }
+
                 val dynamicKeys = repo.getDistinctDetailKeys(activeCategoryId.value)
-                val newDynamicColumns = dynamicKeys.map { CatalogColumn.DynamicDetail(it) }
+                val newDynamicColumns =
+                    dynamicKeys.filter { it !in ignoredKeys }.map {
+                        CatalogColumn.DynamicDetail(it, aliases = schemaDynamicAliases[it] ?: emptyList())
+                    }
 
                 val currentAll = _allColumns.value
                 val unseenDynamic = newDynamicColumns.filterNot { currentAll.contains(it) }

@@ -149,7 +149,9 @@ fun ReferenceItemCard(
                                     is CatalogColumn.IssueYear -> item.issueYear?.toString()
                                     is CatalogColumn.FaceValue -> item.displayFaceValue
                                     is CatalogColumn.Denomination -> item.displayDenominationName
-                                    is CatalogColumn.DynamicDetail -> item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
+                                    is CatalogColumn.DynamicDetail ->
+                                        item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
+                                            ?: column.aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.contentOrNull }
                                     else -> null
                                 }?.takeIf { it.isNotBlank() }
                             }.joinToString(" - ")
@@ -245,7 +247,7 @@ fun ReferenceItemCard(
 
                                     val tooltipInfo =
                                         if (item.allCatalogs.isNotEmpty()) {
-                                            item.allCatalogs.joinToString("\n") { "${it.name} (${it.code}): ${it.value}" }
+                                            item.allCatalogs.joinToString("\n") { "${it.name}: ${it.value}" }
                                         } else {
                                             item.defaultCatalogFullName
                                         }
@@ -282,7 +284,9 @@ fun ReferenceItemCard(
                                     }
                                 }
                                 is CatalogColumn.DynamicDetail -> {
-                                    val rawValue = item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
+                                    val rawValue =
+                                        item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
+                                            ?: column.aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.contentOrNull }
                                     if (!rawValue.isNullOrBlank()) {
                                         CardField(
                                             label = prefix,

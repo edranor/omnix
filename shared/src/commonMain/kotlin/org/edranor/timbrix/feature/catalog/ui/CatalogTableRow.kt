@@ -196,7 +196,7 @@ fun CatalogTableRow(
                                 }
                             val tooltipInfo =
                                 if (item.allCatalogs.isNotEmpty()) {
-                                    item.allCatalogs.joinToString("\n") { "${it.name} (${it.code}): ${it.value}" }
+                                    item.allCatalogs.joinToString("\n") { "${it.name}: ${it.value}" }
                                 } else {
                                     item.defaultCatalogFullName
                                 }
@@ -292,7 +292,10 @@ fun CatalogTableRow(
                             )
                         }
                         is CatalogColumn.DynamicDetail -> {
-                            val rawValue = item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull ?: "-"
+                            val rawValue =
+                                item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
+                                    ?: column.aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.contentOrNull }
+                                    ?: "-"
                             Text(rawValue, style = textStyle, color = color, maxLines = 1)
                         }
                     }

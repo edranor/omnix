@@ -75,8 +75,12 @@ class ItemDetailsViewModel(
 
                             val autocompleteMap = mutableMapOf<String, List<String>>()
                             rules.filter { it.autocomplete || it.type == "tags" }.forEach { rule ->
-                                val values = referenceItemsRepository.getDistinctDetailValues(rule.name, item.categoryId)
-                                autocompleteMap[rule.name] = values
+                                val values = mutableSetOf<String>()
+                                values.addAll(referenceItemsRepository.getDistinctDetailValues(rule.name, item.categoryId))
+                                rule.import_aliases?.forEach { alias ->
+                                    values.addAll(referenceItemsRepository.getDistinctDetailValues(alias, item.categoryId))
+                                }
+                                autocompleteMap[rule.name] = values.toList().sorted()
                             }
                             _autocompleteValues.value = autocompleteMap
                         } catch (e: Exception) {
@@ -140,12 +144,18 @@ class ItemDetailsViewModel(
                 val allUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
                 val finalUserAddedKeys = allUserAddedKeys.filter { updatedDetailsMap.containsKey(it) }
 
+                val reverseAliasMap =
+                    _validationRules.value.entries.flatMap { (primary, rule) ->
+                        (rule.import_aliases ?: emptyList()).map { alias -> alias to primary }
+                    }.toMap()
+
                 // First, copy all existing details
                 currentItem.details.forEach { (key, value) ->
                     if (key == "_user_added_keys") return@forEach
-                    if (!updatedDetailsMap.containsKey(key)) {
+                    val primaryKey = reverseAliasMap[key] ?: key
+                    if (!updatedDetailsMap.containsKey(primaryKey)) {
                         // Keep if it was NOT user-added (i.e. original keys are never deleted)
-                        if (key !in existingUserAddedKeys) {
+                        if (primaryKey !in existingUserAddedKeys && key !in existingUserAddedKeys) {
                             put(key, value)
                         }
                     }

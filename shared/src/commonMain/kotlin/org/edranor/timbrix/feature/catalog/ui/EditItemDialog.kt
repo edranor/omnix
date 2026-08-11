@@ -1,9 +1,7 @@
 package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,6 +38,8 @@ fun EditItemDialog(
     autocompleteValues: Map<String, List<String>> = emptyMap(),
     allTags: List<String>,
     publishers: List<org.edranor.timbrix.database.Publisher>,
+    detailGeneralFields: List<String> = emptyList(),
+    detailSpecificsFields: List<String> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (
         title: String,
@@ -73,17 +73,43 @@ fun EditItemDialog(
         }
 
     val detailsList =
-        remember {
+        remember(detailGeneralFields, detailSpecificsFields) {
             val initialMap = mutableMapOf<String, String>()
+            val reverseAliasMap =
+                validationRules.entries.flatMap { (primary, rule) ->
+                    (rule.import_aliases ?: emptyList()).map { alias -> alias.lowercase() to primary }
+                }.toMap()
             item.details.forEach { (k, v) ->
-                if (k == "_user_added_keys") return@forEach
-                if (validationRules[k]?.visibility?.ignored == true) return@forEach
+                val primaryKey = reverseAliasMap[k.lowercase()] ?: k
+                if (primaryKey == "_user_added_keys") return@forEach
+                val rule = validationRules.entries.firstOrNull { it.key.equals(primaryKey, ignoreCase = true) }?.value
+                if (rule?.visibility?.ignored == true) return@forEach
                 val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
                 if (strVal.isNotBlank()) {
-                    initialMap[k] = strVal
+                    initialMap[primaryKey] = strVal
                 }
             }
-            val sortedEntries = initialMap.entries.map { it.key to it.value }.sortedBy { it.first }
+            // Add any missing fields from validation rules that should be in editor
+            validationRules.forEach { (k, rule) ->
+                if (!initialMap.containsKey(k) && rule.visibility.in_editor && !rule.visibility.ignored) {
+                    initialMap[k] = ""
+                }
+            }
+            val layoutOrder = (detailGeneralFields + detailSpecificsFields).map { it.removePrefix("dyn_") }
+            val sortedEntries =
+                initialMap.entries.map { it.key to it.value }.sortedWith { a, b ->
+                    val indexA = layoutOrder.indexOf(a.first)
+                    val indexB = layoutOrder.indexOf(b.first)
+                    if (indexA != -1 && indexB != -1) {
+                        indexA.compareTo(indexB)
+                    } else if (indexA != -1) {
+                        -1
+                    } else if (indexB != -1) {
+                        1
+                    } else {
+                        a.first.compareTo(b.first)
+                    }
+                }
             mutableStateListOf(*sortedEntries.toTypedArray())
         }
 
@@ -91,7 +117,13 @@ fun EditItemDialog(
     val isDynamicFieldBlank =
         detailsList.any { (key, value) ->
             if (key.isBlank() || value.isBlank()) return@any true
-            val rule = validationRules[key]
+            val rule =
+                validationRules.entries.firstOrNull {
+                    it.key.equals(key, ignoreCase = true) || it.value.import_aliases?.any {
+                            alias ->
+                        alias.equals(key, ignoreCase = true)
+                    } == true
+                }?.value
             if (rule != null) {
                 if (rule.type == "number" && value.toDoubleOrNull() == null) return@any true
                 if (rule.regex != null && !Regex(rule.regex).matches(value)) return@any true
@@ -100,7 +132,14 @@ fun EditItemDialog(
         }
     val isFormValid = !isTitleBlank && !isDynamicFieldBlank
 
-    val readOnlyKeys = listOf("Colnect ID", "url", "Stamp ID", "Coin ID", "Banknote ID")
+    val readOnlyKeys =
+        remember(validationRules) {
+            val hardcoded =
+                listOf("Colnect ID", "url", "Stamp ID", "Coin ID", "Banknote ID", "DataSource", "Data Source", "Source", "data_source.name")
+            val fromSchema = validationRules.filterValues { it.read_only }.keys
+            val aliases = validationRules.filterValues { it.read_only }.values.flatMap { it.import_aliases ?: emptyList() }
+            (hardcoded + fromSchema + aliases).distinct()
+        }
 
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     val tabs = listOf("Details", "Images", "Catalogs", "Tags", "Variants")
@@ -123,28 +162,6 @@ fun EditItemDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Edit Item", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
-                        TextButton(onClick = onDismiss) { Text("Cancel") }
-                        Button(
-                            onClick = {
-                                val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
-                                item.details.forEach { (k, v) ->
-                                    if (validationRules[k]?.visibility?.ignored == true) {
-                                        val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
-                                        newDetails[k] = strVal
-                                    }
-                                }
-                                if (userAddedKeys.isNotEmpty()) {
-                                    val userKeysStr = userAddedKeys.joinToString("\",\"", "[\"", "\"]")
-                                    newDetails["_user_added_keys"] = userKeysStr
-                                }
-                                onSave(title, issueDate, faceValue, newDetails, catalogsList.toList())
-                            },
-                            enabled = isFormValid,
-                        ) {
-                            Text("Save")
-                        }
-                    }
                 }
 
                 PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
@@ -157,7 +174,7 @@ fun EditItemDialog(
                     }
                 }
 
-                Box(modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge)) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(Dimens.paddingLarge)) {
                     when (selectedTabIndex) {
                         0 ->
                             EditDetailsTab(
@@ -184,6 +201,46 @@ fun EditItemDialog(
                                 Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center,
                             ) { Text("${tabs[selectedTabIndex]} Coming Soon") }
+                    }
+                }
+
+                // Footer
+                HorizontalDivider()
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
+                        TextButton(onClick = onDismiss) { Text("Cancel") }
+                        Button(
+                            onClick = {
+                                val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
+                                val reverseAliasMap =
+                                    validationRules.entries.flatMap { (primary, rule) ->
+                                        (rule.import_aliases ?: emptyList()).map { alias -> alias.lowercase() to primary }
+                                    }.toMap()
+                                item.details.forEach { (k, v) ->
+                                    val primaryKey = reverseAliasMap[k.lowercase()] ?: k
+                                    val rule =
+                                        validationRules.entries.firstOrNull {
+                                            it.key.equals(primaryKey, ignoreCase = true)
+                                        }?.value
+                                    if (rule?.visibility?.ignored == true) {
+                                        val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
+                                        newDetails[primaryKey] = strVal
+                                    }
+                                }
+                                if (userAddedKeys.isNotEmpty()) {
+                                    val userKeysStr = userAddedKeys.joinToString("\",\"", "[\"", "\"]")
+                                    newDetails["_user_added_keys"] = userKeysStr
+                                }
+                                onSave(title, issueDate, faceValue, newDetails, catalogsList.toList())
+                            },
+                            enabled = isFormValid,
+                        ) {
+                            Text("Save")
+                        }
                     }
                 }
             }
@@ -348,9 +405,21 @@ private fun EditDetailsTab(
             maxItemsInEachRow = 2,
         ) {
             detailsList.forEachIndexed { index, (key, value) ->
-                val isReadOnly = readOnlyKeys.contains(key)
-                val isOriginal = !userAddedKeys.contains(key) && item.details.containsKey(key)
-                val unusedKeys = availableDynamicKeys.filter { availableKey -> detailsList.none { it.first == availableKey } }
+                val isReadOnly = readOnlyKeys.any { it.equals(key, ignoreCase = true) }
+                val ruleForRemovable =
+                    validationRules.entries.firstOrNull {
+                        it.key.equals(key, ignoreCase = true) || it.value.import_aliases?.any {
+                                alias ->
+                            alias.equals(key, ignoreCase = true)
+                        } == true
+                    }?.value
+                if (ruleForRemovable?.visibility?.in_editor == false) return@forEachIndexed
+                val isRemovable = ruleForRemovable?.visibility?.in_editor != true
+                val unusedKeys =
+                    availableDynamicKeys.filter {
+                            availableKey ->
+                        detailsList.none { it.first.equals(availableKey, ignoreCase = true) }
+                    }
 
                 Row(
                     modifier = Modifier.weight(1f),
@@ -383,7 +452,7 @@ private fun EditDetailsTab(
                             }
                         }
                     } else {
-                        val rule = validationRules[key]
+                        val rule = ruleForRemovable
                         val isValueBlank = value.isBlank()
                         var isError = isValueBlank
                         var errorMsg = if (isValueBlank) "Empty" else null
@@ -498,7 +567,7 @@ private fun EditDetailsTab(
                             contentDescription = "Read Only",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    } else if (!isOriginal) {
+                    } else if (isRemovable) {
                         IconButton(onClick = { detailsList.removeAt(index) }) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
@@ -935,8 +1004,13 @@ fun EditCatalogsTab(
         if (catalogsList.isEmpty()) {
             Text("No catalog references found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)) {
-                itemsIndexed(catalogsList) { index, catalog ->
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 320.dp),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+            ) {
+                items(catalogsList.size) { index ->
+                    val catalog = catalogsList[index]
                     Row(
                         modifier = Modifier.padding(vertical = Dimens.paddingSmall),
                         horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
@@ -948,12 +1022,14 @@ fun EditCatalogsTab(
                                 catalogsList[index] = catalog.copy(value = newValue)
                             },
                             label = { Text(catalog.name) },
-                            modifier = Modifier.width(250.dp),
+                            modifier = Modifier.weight(1f),
                             singleLine = true,
+                            trailingIcon = {
+                                IconButton(onClick = { catalogToDelete = catalog }) {
+                                    Icon(androidx.compose.material.icons.Icons.Default.Delete, contentDescription = "Remove")
+                                }
+                            },
                         )
-                        IconButton(onClick = { catalogToDelete = catalog }) {
-                            Icon(androidx.compose.material.icons.Icons.Default.Delete, contentDescription = "Remove")
-                        }
                     }
                 }
             }

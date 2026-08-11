@@ -7,8 +7,9 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.edranor.timbrix.database.TimbrixDatabase
 import org.junit.Before
-import org.junit.Test
+import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CategoriesRepositoryTest {
@@ -44,7 +45,7 @@ class CategoriesRepositoryTest {
             assertEquals(1, categories.size)
             assertEquals("stamps", categories[0].id)
             assertEquals("Stamps", categories[0].name)
-            assertEquals("[]", categories[0].schemaDefinition)
+            assertTrue(categories[0].schemaDefinition.contains("\"Themes\""))
         }
 
     @Test

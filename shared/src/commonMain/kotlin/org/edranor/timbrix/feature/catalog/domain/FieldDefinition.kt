@@ -12,6 +12,7 @@ data class FieldDefinition(
     val allowed_values: List<String>? = null,
     val autocomplete: Boolean = false,
     val import_aliases: List<String>? = null,
+    val read_only: Boolean = false,
     val visibility: FieldVisibility = FieldVisibility(),
 )
 

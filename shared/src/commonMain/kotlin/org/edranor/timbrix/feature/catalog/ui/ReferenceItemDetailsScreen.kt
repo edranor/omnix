@@ -140,9 +140,17 @@ fun ReferenceItemDetailsScreen(
                                     detailGeneralFields,
                                     detailSpecificsFields,
                                     layoutViewModel.detailColumnAbbreviations.collectAsState().value,
+                                    viewModel.validationRules.collectAsState().value,
                                 )
                             1 -> ImagesTab(currentItem, viewModel::loadImageBlob)
-                            2 -> TagsTab(currentItem, allTags, viewModel::toggleTag, tagsFieldName)
+                            2 -> {
+                                val validationRulesMap = viewModel.validationRules.collectAsState().value
+                                val aliases =
+                                    validationRulesMap.entries.firstOrNull {
+                                        it.key.equals(tagsFieldName, ignoreCase = true)
+                                    }?.value?.import_aliases ?: emptyList()
+                                TagsTab(currentItem, allTags, viewModel::toggleTag, tagsFieldName, aliases)
+                            }
                             3 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
                         }
                     }
@@ -189,6 +197,8 @@ fun ReferenceItemDetailsScreen(
                 autocompleteValues = autocompleteValues,
                 allTags = allTags,
                 publishers = publishers,
+                detailGeneralFields = detailGeneralFields,
+                detailSpecificsFields = detailSpecificsFields,
                 onDismiss = {
                     showEditDialog = false
                     if (startInEditMode) onBack()
@@ -216,6 +226,7 @@ private fun DetailsTab(
     generalFields: List<String>,
     specificsFields: List<String>,
     abbreviations: Map<String, String>,
+    validationRules: Map<String, org.edranor.timbrix.feature.catalog.domain.FieldDefinition> = emptyMap(),
 ) {
     Column(
         modifier =
@@ -251,8 +262,17 @@ private fun DetailsTab(
                             "Blank" to "BLANK_VALUE"
                         } else if (columnId.startsWith("dyn_")) {
                             val key = columnId.removePrefix("dyn_")
-                            val displayKey = key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                            displayKey to item.details[key]?.jsonPrimitive?.content
+                            val rule = validationRules.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
+                            if (rule?.visibility?.in_details == false) {
+                                columnId to null
+                            } else {
+                                val displayKey = key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                                val aliases = rule?.import_aliases ?: emptyList()
+                                val value =
+                                    item.details[key]?.jsonPrimitive?.content
+                                        ?: aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.content }
+                                displayKey to value
+                            }
                         } else {
                             columnId to null
                         }
@@ -407,7 +427,7 @@ private fun DetailsTab(
         if (item.allCatalogs.isNotEmpty()) {
             DetailSection(
                 title = "Catalog References",
-                items = item.allCatalogs.sortedBy { it.name }.map { "${it.name} (${it.code})" to it.value },
+                items = item.allCatalogs.sortedBy { it.name }.map { it.name to it.value },
                 columns = 3,
                 arrangeVertically = true,
             )
@@ -545,10 +565,15 @@ private fun TagsTab(
     allTags: List<String>,
     onToggleTag: (String, Boolean) -> Unit,
     tagsFieldName: String,
+    aliases: List<String> = emptyList(),
 ) {
     val assignedThemesStr =
         item.details[tagsFieldName]?.let {
             if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString().replace("\"", "")
+        } ?: aliases.firstNotNullOfOrNull { alias ->
+            item.details[alias]?.let {
+                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString().replace("\"", "")
+            }
         } ?: ""
     val assignedTags = assignedThemesStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
