@@ -128,6 +128,12 @@ fun EditItemDialog(
                         Button(
                             onClick = {
                                 val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
+                                item.details.forEach { (k, v) ->
+                                    if (validationRules[k]?.visibility?.ignored == true) {
+                                        val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
+                                        newDetails[k] = strVal
+                                    }
+                                }
                                 if (userAddedKeys.isNotEmpty()) {
                                     val userKeysStr = userAddedKeys.joinToString("\",\"", "[\"", "\"]")
                                     newDetails["_user_added_keys"] = userKeysStr
