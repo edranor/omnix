@@ -5,11 +5,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.serialization.encodeToString
@@ -35,7 +45,9 @@ fun SchemaEditorDialog(
     onDismiss: () -> Unit,
     onSave: (uiSchema: String, validationSchema: String) -> Unit,
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var isJsonMode by remember { mutableStateOf(false) }
+    var jsonTab by remember { mutableIntStateOf(0) }
+    val prettyJson = remember { Json { prettyPrint = true } }
 
     // JSON Tab State
     var jsonUiSchema by remember { mutableStateOf(if (initialUiSchema.isBlank()) "{}" else initialUiSchema) }
@@ -111,7 +123,7 @@ fun SchemaEditorDialog(
                     )
                 field.name to rule
             }
-        jsonValidationSchema = Json.encodeToString(valRules)
+        jsonValidationSchema = prettyJson.encodeToString(valRules)
 
         val avail = staticAvailable + fields.filter { it.inAvailable }.map { "dyn_${it.name}" }
         val table = staticTable + fields.filter { it.inTable }.map { "dyn_${it.name}" }
@@ -136,7 +148,7 @@ fun SchemaEditorDialog(
                 if (card.isNotEmpty()) put("default_card_columns", JsonArray(card.map { JsonPrimitive(it) }))
             }
 
-        jsonUiSchema = Json.encodeToString(newUiJson)
+        jsonUiSchema = prettyJson.encodeToString(newUiJson)
     }
 
     LaunchedEffect(Unit) {
@@ -153,26 +165,43 @@ fun SchemaEditorDialog(
             color = MaterialTheme.colorScheme.background,
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge)) {
-                Text("Manage Schema", style = MaterialTheme.typography.headlineMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Manage Schema", style = MaterialTheme.typography.headlineMedium)
+                    IconButton(onClick = {
+                        if (isJsonMode) {
+                            parseJsonToState()
+                            if (jsonError == null) isJsonMode = false
+                        } else {
+                            applyStateToJson()
+                            isJsonMode = true
+                        }
+                    }) {
+                        Icon(
+                            imageVector = if (isJsonMode) Icons.Default.Edit else Icons.Default.Code,
+                            contentDescription = "Toggle Mode",
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(Dimens.paddingMedium))
 
-                TabRow(selectedTabIndex = selectedTab) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = {
-                            if (selectedTab == 1) parseJsonToState()
-                            if (jsonError == null) selectedTab = 0
-                        },
-                        text = { Text("Visual Builder") },
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = {
-                            if (selectedTab == 0) applyStateToJson()
-                            selectedTab = 1
-                        },
-                        text = { Text("JSON Editor") },
-                    )
+                if (isJsonMode) {
+                    PrimaryTabRow(selectedTabIndex = jsonTab) {
+                        Tab(
+                            selected = jsonTab == 0,
+                            onClick = { jsonTab = 0 },
+                            text = { Text("UI Schema") },
+                        )
+                        Tab(
+                            selected = jsonTab == 1,
+                            onClick = { jsonTab = 1 },
+                            text = { Text("Validation Schema") },
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(Dimens.paddingMedium))
                 }
 
                 Spacer(modifier = Modifier.height(Dimens.paddingMedium))
@@ -183,12 +212,15 @@ fun SchemaEditorDialog(
                 }
 
                 Box(modifier = Modifier.weight(1f)) {
-                    if (selectedTab == 0 && jsonToVisualParsed) {
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
-                            items(fields.size) { index ->
-                                val field = fields[index]
-                                Card(modifier = Modifier.fillMaxWidth()) {
-                                    Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
+                    if (!isJsonMode && jsonToVisualParsed) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        ) {
+                            LazyColumn(modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium)) {
+                                items(fields.size) { index ->
+                                    val field = fields[index]
+                                    Column(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -278,68 +310,92 @@ fun SchemaEditorDialog(
 
                                         Spacer(modifier = Modifier.height(Dimens.paddingSmall))
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Checkbox(
+                                            CheckboxWithTooltip(
                                                 checked = field.inAvailable,
                                                 onCheckedChange = { v ->
                                                     val newFields = fields.toMutableList()
                                                     newFields[index] = field.copy(inAvailable = v)
                                                     fields = newFields
                                                 },
+                                                label = "Available",
+                                                tooltip = "User can add this to their columns",
                                             )
-                                            Text("Available")
                                             Spacer(modifier = Modifier.width(Dimens.paddingMedium))
 
-                                            Checkbox(
+                                            CheckboxWithTooltip(
                                                 checked = field.inTable,
                                                 onCheckedChange = { v ->
                                                     val newFields = fields.toMutableList()
                                                     newFields[index] = field.copy(inTable = v)
                                                     fields = newFields
                                                 },
+                                                label = "Table Default",
+                                                tooltip = "Shown by default in Table view",
                                             )
-                                            Text("Table Default")
                                             Spacer(modifier = Modifier.width(Dimens.paddingMedium))
 
-                                            Checkbox(
+                                            CheckboxWithTooltip(
                                                 checked = field.inCard,
                                                 onCheckedChange = { v ->
                                                     val newFields = fields.toMutableList()
                                                     newFields[index] = field.copy(inCard = v)
                                                     fields = newFields
                                                 },
+                                                label = "Card Default",
+                                                tooltip = "Shown by default in Card view",
                                             )
-                                            Text("Card Default")
+                                            Spacer(modifier = Modifier.width(Dimens.paddingMedium))
+
+                                            CheckboxWithTooltip(
+                                                checked = field.type == "tags",
+                                                onCheckedChange = { v ->
+                                                    val newFields = fields.toMutableList()
+                                                    if (v) {
+                                                        // uncheck any other field
+                                                        for (i in newFields.indices) {
+                                                            if (newFields[i].type == "tags") newFields[i] = newFields[i].copy(type = "text")
+                                                        }
+                                                    }
+                                                    newFields[index] = field.copy(type = if (v) "tags" else "text")
+                                                    fields = newFields
+                                                },
+                                                label = "Maps to Tags",
+                                                tooltip = "Specifies this field as the Tags list. Only one allowed.",
+                                            )
                                         }
+                                    }
+                                    HorizontalDivider()
+                                    Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+                                }
+
+                                item {
+                                    OutlinedButton(
+                                        onClick = {
+                                            fields = fields + DynamicFieldModel(name = "New_Field_${fields.size + 1}")
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Icon(Icons.Default.Add, contentDescription = null)
+                                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                                        Text("Add Field")
                                     }
                                 }
                             }
-
-                            item {
-                                OutlinedButton(
-                                    onClick = {
-                                        fields = fields + DynamicFieldModel(name = "New_Field_${fields.size + 1}")
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                                    Text("Add Field")
-                                }
-                            }
                         }
-                    } else if (selectedTab == 1) {
-                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
+                    } else if (isJsonMode) {
+                        if (jsonTab == 0) {
                             OutlinedTextField(
                                 value = jsonUiSchema,
                                 onValueChange = { jsonUiSchema = it },
-                                label = { Text("uiSchema (JSON)") },
-                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                modifier = Modifier.fillMaxSize(),
+                                textStyle = TextStyle(fontFamily = FontFamily.Monospace),
                             )
+                        } else {
                             OutlinedTextField(
                                 value = jsonValidationSchema,
                                 onValueChange = { jsonValidationSchema = it },
-                                label = { Text("validationSchema (JSON)") },
-                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                modifier = Modifier.fillMaxSize(),
+                                textStyle = TextStyle(fontFamily = FontFamily.Monospace),
                             )
                         }
                     }
@@ -354,7 +410,7 @@ fun SchemaEditorDialog(
                     Spacer(modifier = Modifier.width(Dimens.paddingMedium))
                     Button(
                         onClick = {
-                            if (selectedTab == 0) applyStateToJson()
+                            if (!isJsonMode) applyStateToJson()
                             try {
                                 Json.parseToJsonElement(if (jsonUiSchema.isBlank()) "{}" else jsonUiSchema)
                                 Json.parseToJsonElement(if (jsonValidationSchema.isBlank()) "{}" else jsonValidationSchema)
@@ -363,12 +419,33 @@ fun SchemaEditorDialog(
                                 jsonError = "Cannot save. Invalid JSON: ${e.message}"
                             }
                         },
-                        enabled = jsonError == null || selectedTab == 1,
+                        enabled = jsonError == null || isJsonMode,
                     ) {
                         Text("Save")
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CheckboxWithTooltip(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    label: String,
+    tooltip: String,
+    enabled: Boolean = true,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(tooltip) } },
+        state = rememberTooltipState(),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+            Text(label)
         }
     }
 }
