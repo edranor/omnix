@@ -285,6 +285,16 @@ fun main() =
             state = windowState,
             title = "Timbrix Collectibles",
         ) {
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                // Workaround for Compose Desktop Linux clipping bug on initial launch
+                val currentWidth = window.width
+                val currentHeight = window.height
+                window.setSize(currentWidth, currentHeight + 1)
+                @Suppress("MagicNumber")
+                kotlinx.coroutines.delay(50)
+                window.setSize(currentWidth, currentHeight)
+            }
+            
             var restoreComplete by remember { mutableStateOf(false) }
             var databaseSwitched by remember { mutableStateOf<String?>(null) }
 

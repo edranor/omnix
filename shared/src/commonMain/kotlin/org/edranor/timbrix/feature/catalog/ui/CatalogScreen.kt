@@ -78,7 +78,7 @@ import timbrix_kmp.shared.generated.resources.*
 @Composable
 fun CatalogScreen(
     onOpenDrawer: () -> Unit,
-    onViewItem: (String) -> Unit,
+    onViewItem: (String, Boolean) -> Unit,
     onImportRequested: () -> Unit,
     onExportCsvRequested: (String, String) -> Unit,
     viewModel: CatalogViewModel = koinViewModel(),
@@ -89,7 +89,7 @@ fun CatalogScreen(
     val items by viewModel.items.collectAsState(initial = emptyList())
     val totalCount = viewModel.totalItems.collectAsState(initial = 0L).value
     val databaseTotalItems by viewModel.databaseTotalItems.collectAsState()
-    val activeDatabaseName = viewModel.activeDatabaseName
+    val activeDatabaseName by viewModel.activeDatabaseName.collectAsState()
     val savedDatasets by viewModel.savedDatasets.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -279,6 +279,7 @@ fun CatalogScreen(
     val currentAbbreviations = if (isTableView) tableColumnAbbreviations else cardColumnAbbreviations
 
     Scaffold(
+        modifier = Modifier.fillMaxSize(),
         snackbarHost = {
             SnackbarHost(snackbarHostState) { data ->
                 Snackbar(
@@ -1000,7 +1001,8 @@ fun CatalogScreen(
                             onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
-                            onViewReferenceItem = { id -> onViewItem(id) },
+                            onViewReferenceItem = { id -> onViewItem(id, false) },
+                            onViewReferenceItemEdit = { id -> onViewItem(id, true) },
                         )
                     } else {
                         CatalogCardView(
@@ -1027,7 +1029,8 @@ fun CatalogScreen(
                             onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
-                            onViewReferenceItem = { id -> onViewItem(id) },
+                            onViewReferenceItem = { id -> onViewItem(id, false) },
+                            onViewReferenceItemEdit = { id -> onViewItem(id, true) },
                             listState = listState,
                         )
                     }

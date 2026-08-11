@@ -1,0 +1,1 @@
+ALTER TABLE reference_item_image ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;

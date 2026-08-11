@@ -1,0 +1,867 @@
+package org.edranor.timbrix.feature.catalog.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
+import org.edranor.timbrix.feature.catalog.domain.ValidationRule
+import org.edranor.timbrix.feature.catalog.ui.onExternalImageDrop
+import org.edranor.timbrix.feature.catalog.ui.rememberImagePickerLauncher
+import org.edranor.timbrix.theme.Dimens
+import sh.calvin.reorderable.ReorderableItem
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditItemDialog(
+    item: ReferenceItemModel,
+    itemImages: List<org.edranor.timbrix.database.Reference_item_image>,
+    availableDynamicKeys: List<String>,
+    validationRules: Map<String, ValidationRule>,
+    allTags: List<String>,
+    publishers: List<org.edranor.timbrix.database.Publisher>,
+    onDismiss: () -> Unit,
+    onSave: (title: String, issueDate: String?, faceValue: String?, updatedDetails: Map<String, String>, updatedCatalogs: List<org.edranor.timbrix.feature.catalog.domain.CatalogReference>) -> Unit,
+    onAddImage: (ByteArray) -> Unit,
+    onSetPrimaryImage: (String) -> Unit,
+    onDeleteImage: (String) -> Unit,
+    onReorderImages: (List<String>) -> Unit,
+) {
+    var title by remember { mutableStateOf(item.title) }
+    var issueDate by remember { mutableStateOf(item.issueDate ?: "") }
+    var faceValue by remember { mutableStateOf(item.faceValue ?: "") }
+    val userAddedKeys = remember {
+        item.details["_user_added_keys"]?.let {
+            if (it is JsonArray) {
+                it.map { el -> if (el is JsonPrimitive) el.content else el.toString() }.toSet()
+            } else emptySet()
+        } ?: emptySet()
+    }
+
+    val detailsList = remember {
+        val initialMap = mutableMapOf<String, String>()
+        item.details.forEach { (k, v) ->
+            if (k == "_user_added_keys") return@forEach
+            val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
+            if (strVal.isNotBlank()) {
+                initialMap[k] = strVal
+            }
+        }
+        val sortedEntries = initialMap.entries.map { it.key to it.value }.sortedBy { it.first }
+        mutableStateListOf(*sortedEntries.toTypedArray())
+    }
+
+    val isTitleBlank = title.isBlank()
+    val isDynamicFieldBlank = detailsList.any { (key, value) ->
+        if (key.isBlank() || value.isBlank()) return@any true
+        val rule = validationRules[key]
+        if (rule != null) {
+            if (rule.type == "number" && value.toDoubleOrNull() == null) return@any true
+            if (rule.regex != null && !Regex(rule.regex).matches(value)) return@any true
+        }
+        false
+    }
+    val isFormValid = !isTitleBlank && !isDynamicFieldBlank
+
+    val readOnlyKeys = listOf("Colnect ID", "url", "Stamp ID", "Coin ID", "Banknote ID")
+    
+    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    val tabs = listOf("Details", "Images", "Catalogs", "Tags", "Variants")
+    val catalogsList = remember { mutableStateListOf(*item.allCatalogs.toTypedArray()) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(0.95f), // 95% of screen
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Edit Item", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
+                        TextButton(onClick = onDismiss) { Text("Cancel") }
+                        Button(
+                            onClick = {
+                                val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
+                                if (userAddedKeys.isNotEmpty()) {
+                                    val userKeysStr = userAddedKeys.joinToString("\",\"", "[\"", "\"]")
+                                    newDetails["_user_added_keys"] = userKeysStr
+                                }
+                                onSave(title, issueDate, faceValue, newDetails, catalogsList.toList())
+                            },
+                            enabled = isFormValid
+                        ) {
+                            Text("Save")
+                        }
+                    }
+                }
+
+                PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
+                    tabs.forEachIndexed { index, tabTitle ->
+                        Tab(
+                            selected = selectedTabIndex == index,
+                            onClick = { selectedTabIndex = index },
+                            text = { Text(tabTitle) },
+                        )
+                    }
+                }
+
+                Box(modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge)) {
+                    when (selectedTabIndex) {
+                        0 -> EditDetailsTab(
+                            title = title,
+                            onTitleChange = { title = it },
+                            isTitleBlank = isTitleBlank,
+                            issueDate = issueDate,
+                            onIssueDateChange = { issueDate = it },
+                            faceValue = faceValue,
+                            onFaceValueChange = { faceValue = it },
+                            item = item,
+                            detailsList = detailsList,
+                            availableDynamicKeys = availableDynamicKeys,
+                            validationRules = validationRules,
+                            readOnlyKeys = readOnlyKeys,
+                            userAddedKeys = userAddedKeys
+                        )
+                        1 -> EditImagesTab(itemImages, onAddImage, onSetPrimaryImage, onDeleteImage, onReorderImages)
+                        2 -> EditCatalogsTab(catalogsList, publishers)
+                        3 -> EditTagsTab(detailsList, allTags, validationRules)
+                        else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("${tabs[selectedTabIndex]} Coming Soon") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditDetailsTab(
+    title: String,
+    onTitleChange: (String) -> Unit,
+    isTitleBlank: Boolean,
+    issueDate: String,
+    onIssueDateChange: (String) -> Unit,
+    faceValue: String,
+    onFaceValueChange: (String) -> Unit,
+    item: ReferenceItemModel,
+    detailsList: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, String>>,
+    availableDynamicKeys: List<String>,
+    validationRules: Map<String, ValidationRule>,
+    readOnlyKeys: List<String>,
+    userAddedKeys: Set<String>
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge)
+    ) {
+        // CORE PROPERTIES
+        Text("CORE PROPERTIES", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+            maxItemsInEachRow = 2
+        ) {
+            // Left Half
+            Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)) {
+                val categoryStr = item.categoryId?.removePrefix("cat_")?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } ?: "Category"
+                OutlinedTextField(
+                    value = categoryStr,
+                    onValueChange = { },
+                    label = { Text("Category") },
+                    modifier = Modifier.weight(1f),
+                    enabled = false,
+                )
+                OutlinedTextField(
+                    value = item.catalogCode ?: "",
+                    onValueChange = { },
+                    label = { Text("Catalog Ref") },
+                    modifier = Modifier.weight(1f),
+                    enabled = false,
+                )
+                val publisherName = item.defaultCatalogFullName ?: item.defaultCatalogName ?: ""
+                OutlinedTextField(
+                    value = publisherName,
+                    onValueChange = { },
+                    label = { Text("Publisher") },
+                    modifier = Modifier.weight(1.5f),
+                    enabled = false,
+                )
+            }
+            // Right Half
+            OutlinedTextField(
+                value = item.displayCountry ?: "",
+                onValueChange = { },
+                label = { Text("Country") },
+                modifier = Modifier.weight(1f),
+                enabled = false,
+            )
+        }
+
+        OutlinedTextField(
+            value = title,
+            onValueChange = onTitleChange,
+            label = { Text("Title") },
+            modifier = Modifier.fillMaxWidth(),
+            isError = isTitleBlank,
+            supportingText = { if (isTitleBlank) Text("Title cannot be empty.") }
+        )
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+            maxItemsInEachRow = 2
+        ) {
+            Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
+                OutlinedTextField(
+                    value = issueDate,
+                    onValueChange = onIssueDateChange,
+                    label = { Text("Issue Date") },
+                    modifier = Modifier.width(160.dp),
+                )
+                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = faceValue,
+                        onValueChange = onFaceValueChange,
+                        label = { Text("Face Value") },
+                        modifier = Modifier.width(100.dp),
+                    )
+                    
+                    val denomName = item.denominationName ?: ""
+                    val denomSymbol = item.denominationSymbol ?: ""
+                    val denomText = if (denomName.isNotBlank()) {
+                        denomName
+                    } else if (denomSymbol.isNotBlank()) {
+                        denomSymbol
+                    } else {
+                        ""
+                    }
+                    
+                    if (denomText.isNotBlank()) {
+                        OutlinedTextField(
+                            value = denomText,
+                            onValueChange = {},
+                            label = { Text("Denomination") },
+                            enabled = false,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
+        }
+
+        HorizontalDivider()
+
+        // DYNAMIC DETAILS
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("DYNAMIC DETAILS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            val unusedKeys = availableDynamicKeys.filter { key -> detailsList.none { it.first == key } }
+            if (unusedKeys.isNotEmpty()) {
+                TextButton(
+                    onClick = { detailsList.add(0, "" to "") },
+                    contentPadding = PaddingValues(horizontal = Dimens.paddingSmall, vertical = 0.dp)
+                ) {
+                    Text("+ Add Field")
+                }
+            }
+        }
+
+        // Multi-column flow row for details
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+            maxItemsInEachRow = 2
+        ) {
+            detailsList.forEachIndexed { index, (key, value) ->
+                val isReadOnly = readOnlyKeys.contains(key)
+                val isOriginal = !userAddedKeys.contains(key) && item.details.containsKey(key)
+                val unusedKeys = availableDynamicKeys.filter { availableKey -> detailsList.none { it.first == availableKey } }
+                
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (key.isEmpty()) {
+                        var expanded by remember { mutableStateOf(false) }
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedButton(
+                                onClick = { expanded = true },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.extraSmall
+                            ) {
+                                Text("Select Field")
+                            }
+                            DropdownMenu(
+                                expanded = expanded,
+                                onDismissRequest = { expanded = false }
+                            ) {
+                                unusedKeys.sorted().forEach { availableKey ->
+                                    DropdownMenuItem(
+                                        text = { Text(availableKey) },
+                                        onClick = {
+                                            detailsList[index] = availableKey to value
+                                            expanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        val rule = validationRules[key]
+                        val isValueBlank = value.isBlank()
+                        var isError = isValueBlank
+                        var errorMsg = if (isValueBlank) "Empty" else null
+
+                        if (!isValueBlank && rule != null) {
+                            if (rule.type == "number" && value.toDoubleOrNull() == null) {
+                                isError = true
+                                errorMsg = "Invalid"
+                            } else if (rule.regex != null && !Regex(rule.regex).matches(value)) {
+                                isError = true
+                                errorMsg = "Format"
+                            }
+                        }
+
+                        if (rule?.type == "enum" && rule.allowed_values != null) {
+                            var expanded by remember { mutableStateOf(false) }
+                            Box(modifier = Modifier.weight(1f)) {
+                                OutlinedButton(
+                                    onClick = { expanded = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.extraSmall
+                                ) {
+                                    Text(if (value.isBlank()) "Select $key" else value)
+                                }
+                                DropdownMenu(
+                                    expanded = expanded,
+                                    onDismissRequest = { expanded = false }
+                                ) {
+                                    rule.allowed_values.forEach { opt ->
+                                        DropdownMenuItem(
+                                            text = { Text(opt) },
+                                            onClick = {
+                                                detailsList[index] = key to opt
+                                                expanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            val isTagsField = rule?.type == "tags"
+                            OutlinedTextField(
+                                value = value,
+                                onValueChange = { newValue -> detailsList[index] = key to newValue },
+                                label = { Text(key) },
+                                modifier = Modifier.weight(1f),
+                                enabled = !isReadOnly && !isTagsField,
+                                isError = isError,
+                                supportingText = { 
+                                    if (isTagsField) Text("Edit in Tags Tab") 
+                                    else errorMsg?.let { Text(it) } 
+                                },
+                                keyboardOptions = if (rule?.type == "number") androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number) else androidx.compose.foundation.text.KeyboardOptions.Default
+                            )
+                        }
+                    }
+
+                    if (isReadOnly) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Read Only",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (!isOriginal) {
+                        IconButton(onClick = { detailsList.removeAt(index) }) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Remove",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                }
+            }
+        }
+        }
+    }
+}
+
+@Composable
+private fun EditImagesTab(
+    itemImages: List<org.edranor.timbrix.database.Reference_item_image>,
+    onAddImage: (ByteArray) -> Unit,
+    onSetPrimaryImage: (String) -> Unit,
+    onDeleteImage: (String) -> Unit,
+    onReorderImages: (List<String>) -> Unit,
+) {
+    var isDraggingOver by remember { mutableStateOf(false) }
+    val pickImage = rememberImagePickerLauncher(onAddImage)
+    
+    val dragModifier = Modifier.onExternalImageDrop(
+        onDragStateChanged = { isDraggingOver = it },
+        onDrop = onAddImage,
+    )
+
+    var localImages by remember(itemImages) { mutableStateOf(itemImages) }
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val reorderableState = sh.calvin.reorderable.rememberReorderableLazyGridState(gridState) { from, to ->
+        localImages = localImages.toMutableList().apply {
+            add(to.index, removeAt(from.index))
+        }
+    }
+
+    LaunchedEffect(reorderableState.isAnyItemDragging) {
+        if (!reorderableState.isAnyItemDragging) {
+            val currentIds = itemImages.map { it.id }
+            val newIds = localImages.map { it.id }
+            if (currentIds != newIds) {
+                onReorderImages(newIds)
+            }
+        }
+    }
+    
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+        state = gridState,
+        columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 300.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(Dimens.paddingMedium),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+    ) {
+        items(
+            count = localImages.size,
+            key = { localImages[it].id }
+        ) { index ->
+            val image = localImages[index]
+            ReorderableItem(reorderableState, key = image.id) { isDragging ->
+                ImageCard(
+                    modifier = Modifier.draggableHandle(
+                        onDragStarted = { },
+                        onDragStopped = { }
+                    ),
+                    image = image,
+                    isPrimary = image.is_primary == 1L,
+                    onSetPrimary = { onSetPrimaryImage(image.id) },
+                    onDelete = { onDeleteImage(image.id) },
+                    onMoveLeft = if (index > 0) { { 
+                        val newList = localImages.map { it.id }.toMutableList()
+                        val temp = newList[index]
+                        newList[index] = newList[index - 1]
+                        newList[index - 1] = temp
+                        onReorderImages(newList)
+                    } } else null,
+                    onMoveRight = if (index < localImages.lastIndex) { { 
+                        val newList = localImages.map { it.id }.toMutableList()
+                        val temp = newList[index]
+                        newList[index] = newList[index + 1]
+                        newList[index + 1] = temp
+                        onReorderImages(newList)
+                    } } else null,
+                )
+            }
+        }
+        item {
+            val containerColor = if (isDraggingOver) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            val border = if (isDraggingOver) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+            
+            Card(
+                modifier = dragModifier.fillMaxWidth().aspectRatio(1.33f),
+                colors = CardDefaults.cardColors(containerColor = containerColor),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                border = border
+            ) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add", modifier = Modifier.size(48.dp))
+                        Text(if (isDraggingOver) "Drop Image Now" else "Drop files here")
+                        OutlinedButton(onClick = pickImage) {
+                            Text("Open file dialog")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImageCard(
+    modifier: Modifier = Modifier,
+    image: org.edranor.timbrix.database.Reference_item_image,
+    isPrimary: Boolean,
+    onSetPrimary: () -> Unit,
+    onDelete: () -> Unit,
+    onMoveLeft: (() -> Unit)? = null,
+    onMoveRight: (() -> Unit)? = null,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth().aspectRatio(1.33f),
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Black),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = if (isPrimary) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                if (image.image_data != null) {
+                    val bitmap = remember(image.image_data) { org.edranor.timbrix.core.utils.decodeImageBitmap(image.image_data) }
+                    if (bitmap != null) {
+                        androidx.compose.foundation.Image(
+                            bitmap = bitmap,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize().padding(Dimens.paddingSmall),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                        )
+                    }
+                } else {
+                    Text("No image data", color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.align(Alignment.Center))
+                }
+            }
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = Dimens.paddingSmall),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onMoveLeft != null) {
+                        IconButton(onClick = onMoveLeft) { Icon(Icons.Default.ArrowBack, contentDescription = "Move Left") }
+                    }
+                    if (onMoveRight != null) {
+                        IconButton(onClick = onMoveRight) { Icon(Icons.Default.ArrowForward, contentDescription = "Move Right") }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (!isPrimary) {
+                        TextButton(onClick = onSetPrimary) {
+                            Text("Set Primary")
+                        }
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(imageVector = androidx.compose.material.icons.Icons.Default.Delete, contentDescription = "Delete")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditTagsTab(
+    detailsList: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, String>>,
+    allTags: List<String>,
+    validationRules: Map<String, ValidationRule>
+) {
+    val tagFields = remember(validationRules) {
+        val fields = validationRules.filterValues { it.type == "tags" }.keys.toList()
+        if (fields.isEmpty()) listOf("Themes") else fields
+    }
+    var selectedField by remember { mutableStateOf(tagFields.first()) }
+
+    val fieldIndex = detailsList.indexOfFirst { it.first == selectedField }
+    val assignedStr = if (fieldIndex >= 0) detailsList[fieldIndex].second else ""
+    
+    val assignedTags = assignedStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    val availableTags = allTags.filter { it !in assignedTags }.sorted()
+
+    fun updateTags(newTags: Set<String>) {
+        val newString = newTags.joinToString(", ")
+        if (fieldIndex >= 0) {
+            detailsList[fieldIndex] = selectedField to newString
+        } else {
+            detailsList.add(selectedField to newString)
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+    ) {
+        if (tagFields.size > 1) {
+            var expanded by remember { mutableStateOf(false) }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)
+            ) {
+                Text("Editing Field:")
+                Box {
+                    OutlinedButton(onClick = { expanded = true }) {
+                        Text(selectedField)
+                    }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        tagFields.forEach { field ->
+                            DropdownMenuItem(
+                                text = { Text(field) },
+                                onClick = { 
+                                    selectedField = field
+                                    expanded = false 
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        
+        if (assignedTags.isNotEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                ) {
+                    Text(
+                        text = "ASSIGNED TAGS (Click to remove)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        letterSpacing = androidx.compose.ui.unit.TextUnit(1.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                    ) {
+                        assignedTags.forEach { tag ->
+                            androidx.compose.material3.FilterChip(
+                                selected = true,
+                                onClick = { updateTags(assignedTags - tag) },
+                                label = { Text(tag) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (availableTags.isNotEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                ) {
+                    Text(
+                        text = "UNASSIGNED TAGS (Click to add)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        letterSpacing = androidx.compose.ui.unit.TextUnit(1.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                    ) {
+                        availableTags.forEach { tag ->
+                            androidx.compose.material3.FilterChip(
+                                selected = false,
+                                onClick = { updateTags(assignedTags + tag) },
+                                label = { Text(tag) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        
+        var newTag by remember { mutableStateOf("") }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)
+        ) {
+            OutlinedTextField(
+                value = newTag,
+                onValueChange = { newTag = it },
+                label = { Text("Create New Tag") },
+                modifier = Modifier.weight(1f),
+                singleLine = true
+            )
+            Button(
+                onClick = { 
+                    if (newTag.isNotBlank() && newTag !in assignedTags) {
+                        updateTags(assignedTags + newTag.trim())
+                        newTag = ""
+                    }
+                },
+                enabled = newTag.isNotBlank()
+            ) {
+                Text("Add")
+            }
+        }
+    }
+}
+
+@Composable
+fun EditCatalogsTab(
+    catalogsList: MutableList<org.edranor.timbrix.feature.catalog.domain.CatalogReference>,
+    publishers: List<org.edranor.timbrix.database.Publisher>
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var selectedPublisher: org.edranor.timbrix.database.Publisher? by remember { mutableStateOf(null) }
+    var newCatalogCode by remember { mutableStateOf("") }
+    var catalogToDelete by remember { mutableStateOf<org.edranor.timbrix.feature.catalog.domain.CatalogReference?>(null) }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)
+    ) {
+        Text("Catalog References", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+        // Add new catalog ref
+        val availablePublishers = publishers.filter { pub -> !catalogsList.any { it.code == pub.id } }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box {
+                OutlinedButton(
+                    onClick = { expanded = true },
+                    enabled = availablePublishers.isNotEmpty()
+                ) {
+                    val displayedName = availablePublishers.find { it.id == selectedPublisher?.id }?.name
+                    Text(displayedName ?: if (availablePublishers.isNotEmpty()) "Select Publisher" else "No more publishers")
+                }
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    availablePublishers.forEach { publisher ->
+                        DropdownMenuItem(
+                            text = { Text(publisher.name) },
+                            onClick = {
+                                selectedPublisher = publisher
+                                expanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = newCatalogCode,
+                onValueChange = { newCatalogCode = it },
+                label = { Text("Catalog Ref") },
+                modifier = Modifier.width(250.dp),
+                singleLine = true
+            )
+
+            Button(
+                onClick = {
+                    val pub = selectedPublisher
+                    if (pub != null && newCatalogCode.isNotBlank()) {
+                        // Avoid duplicates
+                        if (!catalogsList.any { it.code == pub.id }) {
+                            catalogsList.add(org.edranor.timbrix.feature.catalog.domain.CatalogReference(code = pub.id, name = pub.name, value = newCatalogCode))
+                        }
+                        newCatalogCode = ""
+                        selectedPublisher = null
+                    }
+                },
+                enabled = selectedPublisher != null && newCatalogCode.isNotBlank()
+            ) {
+                Text("Add")
+            }
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingMedium))
+
+        // List existing catalogs
+        if (catalogsList.isEmpty()) {
+            Text("No catalog references found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)) {
+                itemsIndexed(catalogsList) { index, catalog ->
+                    Row(
+                        modifier = Modifier.padding(vertical = Dimens.paddingSmall),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = catalog.value,
+                            onValueChange = { newValue ->
+                                catalogsList[index] = catalog.copy(value = newValue)
+                            },
+                            label = { Text(catalog.name) },
+                            modifier = Modifier.width(250.dp),
+                            singleLine = true
+                        )
+                        IconButton(onClick = { catalogToDelete = catalog }) {
+                            Icon(androidx.compose.material.icons.Icons.Default.Delete, contentDescription = "Remove")
+                        }
+                    }
+                }
+            }
+        }
+
+        if (catalogToDelete != null) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { catalogToDelete = null },
+                title = { Text("Delete Catalog Reference") },
+                text = { Text("Are you sure you want to remove this catalog reference? This will take effect when you save the item.") },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        val index = catalogsList.indexOf(catalogToDelete)
+                        if (index >= 0) {
+                            catalogsList.removeAt(index)
+                        }
+                        catalogToDelete = null
+                    }) {
+                        Text("Delete")
+                    }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { catalogToDelete = null }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+    }
+}

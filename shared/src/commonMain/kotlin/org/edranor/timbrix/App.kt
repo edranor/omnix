@@ -1,6 +1,7 @@
 package org.edranor.timbrix
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -54,7 +55,7 @@ sealed class AppDestination {
 
     data object TransformationRules : AppDestination()
 
-    data class ItemDetails(val itemId: String) : AppDestination()
+    data class ItemDetails(val itemId: String, val startInEditMode: Boolean = false) : AppDestination()
 }
 
 /**
@@ -123,8 +124,13 @@ fun App(
                 )
             }
 
-            ModalNavigationDrawer(
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                ModalNavigationDrawer(
                 drawerState = drawerState,
+                modifier = Modifier.fillMaxSize(),
                 drawerContent = {
                     ModalDrawerSheet(modifier = Modifier.width(Dimens.menuWidth)) {
                         androidx.compose.foundation.layout.Row(
@@ -323,7 +329,7 @@ fun App(
                     is AppDestination.Catalog ->
                         CatalogScreen(
                             onOpenDrawer = { scope.launch { drawerState.open() } },
-                            onViewItem = { itemId -> currentDestination = AppDestination.ItemDetails(itemId) },
+                            onViewItem = { itemId, edit -> currentDestination = AppDestination.ItemDetails(itemId, edit) },
                             onImportRequested = {
                                 scope.launch { onImportRequested() }
                             },
@@ -352,9 +358,11 @@ fun App(
                     is AppDestination.ItemDetails ->
                         org.edranor.timbrix.feature.catalog.ui.ReferenceItemDetailsScreen(
                             itemId = dest.itemId,
+                            startInEditMode = dest.startInEditMode,
                             onBack = { currentDestination = AppDestination.Catalog },
                         )
                 }
+            }
             }
         }
     }

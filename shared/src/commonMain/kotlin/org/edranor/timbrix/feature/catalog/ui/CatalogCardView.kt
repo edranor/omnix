@@ -63,6 +63,7 @@ fun CatalogCardView(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDeleteReferenceItem: ((String) -> Unit)? = null,
     onViewReferenceItem: ((String) -> Unit)? = null,
+    onViewReferenceItemEdit: ((String) -> Unit)? = null,
     listState: LazyListState = rememberLazyListState(),
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -95,6 +96,7 @@ fun CatalogCardView(
                     onLoadImageBlob = onLoadImageBlob,
                     onDelete = onDeleteReferenceItem?.let { { it(item.id) } },
                     onView = onViewReferenceItem?.let { { it(item.id) } },
+                    onEdit = onViewReferenceItemEdit?.let { { it(item.id) } },
                 )
             }
         }

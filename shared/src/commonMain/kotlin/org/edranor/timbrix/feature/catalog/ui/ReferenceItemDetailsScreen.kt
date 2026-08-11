@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +19,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,6 +59,7 @@ import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.timbrix.feature.catalog.domain.ValidationRule
 import org.edranor.timbrix.feature.catalog.presentation.ItemDetailsViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
@@ -57,6 +69,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun ReferenceItemDetailsScreen(
     itemId: String,
+    startInEditMode: Boolean = false,
     onBack: () -> Unit,
     viewModel: ItemDetailsViewModel = koinViewModel(),
     layoutViewModel: org.edranor.timbrix.feature.catalog.presentation.CatalogLayoutViewModel = koinViewModel(),
@@ -65,19 +78,22 @@ fun ReferenceItemDetailsScreen(
     val detailGeneralFields by layoutViewModel.detailGeneralFields.collectAsState()
     val detailSpecificsFields by layoutViewModel.detailSpecificsFields.collectAsState()
     val imageBlob by viewModel.imageBlob.collectAsState()
+    val itemImages by viewModel.itemImages.collectAsState()
     val majorVariants by viewModel.majorVariants.collectAsState()
     val minorVariants by viewModel.minorVariants.collectAsState()
     val overprintVariants by viewModel.overprintVariants.collectAsState()
     val allTags by viewModel.allTags.collectAsState()
+    val allColumns by layoutViewModel.allColumns.collectAsState()
 
     LaunchedEffect(itemId) {
         viewModel.loadItem(itemId)
     }
 
     var selectedTabIndex by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Details", "Tags", "Images", "Variants")
+    val tabs = listOf("Details", "Images", "Tags", "Variants")
 
     var showSettings by remember { mutableStateOf(false) }
+    var showEditDialog by remember { mutableStateOf(startInEditMode) }
     var panelOnLeft by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -90,6 +106,9 @@ fun ReferenceItemDetailsScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showEditDialog = true }) {
+                        Icon(imageVector = Icons.Default.Edit, contentDescription = "Edit")
+                    }
                     IconButton(onClick = { showSettings = true }) {
                         Icon(imageVector = Icons.Default.Palette, contentDescription = "Layout Settings")
                     }
@@ -125,8 +144,8 @@ fun ReferenceItemDetailsScreen(
                                     detailSpecificsFields,
                                     layoutViewModel.detailColumnAbbreviations.collectAsState().value,
                                 )
-                            1 -> TagsTab(currentItem, allTags)
-                            2 -> ImagesTab(currentItem, viewModel::loadImageBlob)
+                            1 -> ImagesTab(currentItem, viewModel::loadImageBlob)
+                            2 -> TagsTab(currentItem, allTags, viewModel::toggleTag)
                             3 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
                         }
                     }
@@ -136,7 +155,6 @@ fun ReferenceItemDetailsScreen(
             if (showSettings) {
                 val panelAlignment = if (panelOnLeft) Alignment.CenterStart else Alignment.CenterEnd
                 Box(modifier = Modifier.align(panelAlignment)) {
-                    val allColumns by layoutViewModel.allColumns.collectAsState()
                     DetailSettingsPanel(
                         onDismissRequest = { showSettings = false },
                         onToggleSide = { panelOnLeft = !panelOnLeft },
@@ -156,6 +174,35 @@ fun ReferenceItemDetailsScreen(
                     )
                 }
             }
+        }
+
+        if (showEditDialog && item != null) {
+            val availableDynamicKeys = allColumns
+                .filterIsInstance<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail>()
+                .map { it.jsonKey }
+            val validationRules by viewModel.validationRules.collectAsState()
+            val publishers by viewModel.publishers.collectAsState()
+            EditItemDialog(
+                item = item!!,
+                itemImages = itemImages,
+                availableDynamicKeys = availableDynamicKeys,
+                validationRules = validationRules,
+                allTags = allTags,
+                publishers = publishers,
+                onDismiss = {
+                    showEditDialog = false
+                    if (startInEditMode) onBack()
+                },
+                onSave = { title, issueDate, faceValue, updatedDetails, updatedCatalogs ->
+                    viewModel.updateItemDetails(title, issueDate, faceValue, updatedDetails, updatedCatalogs)
+                    showEditDialog = false
+                    if (startInEditMode) onBack()
+                },
+                onAddImage = viewModel::addImage,
+                onSetPrimaryImage = viewModel::setPrimaryImage,
+                onDeleteImage = viewModel::deleteImage,
+                onReorderImages = viewModel::reorderImages,
+            )
         }
     }
 }
@@ -268,17 +315,74 @@ private fun DetailsTab(
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 shape = MaterialTheme.shapes.medium,
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CatalogItemImage(
-                        item = item,
-                        onLoadImageBlob = onLoadImageBlob,
-                        modifier = Modifier.fillMaxSize(),
-                        backgroundColor = Color.Transparent,
-                        enableHoverZoom = false,
-                    )
+                IntrinsicMeasurementBarrier(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                    val allImages = buildList {
+                        item.primaryImage?.let { add(it) }
+                        addAll(item.images)
+                    }.distinct()
+
+                    if (allImages.isEmpty()) {
+                        CatalogItemImage(
+                            item = item,
+                            onLoadImageBlob = onLoadImageBlob,
+                            modifier = Modifier.fillMaxSize(),
+                            backgroundColor = null,
+                            enableHoverZoom = false,
+                        )
+                    } else {
+                        val pagerState = rememberPagerState(pageCount = { allImages.size })
+                        val coroutineScope = rememberCoroutineScope()
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.fillMaxSize()
+                            ) { page ->
+                                CatalogItemImage(
+                                    item = item,
+                                    imagePath = allImages[page],
+                                    onLoadImageBlob = onLoadImageBlob,
+                                    modifier = Modifier.fillMaxSize(),
+                                    backgroundColor = Color.Black,
+                                    contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
+                                    enableHoverZoom = false,
+                                    onLightboxDismissed = { newPage ->
+                                        coroutineScope.launch {
+                                            pagerState.scrollToPage(newPage)
+                                        }
+                                    },
+                                )
+                            }
+                            
+                            if (allImages.size > 1) {
+                                if (pagerState.currentPage > 0) {
+                                    IconButton(
+                                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
+                                        modifier = Modifier.align(Alignment.CenterStart)
+                                    ) {
+                                        Icon(Icons.Default.ChevronLeft, "Previous", tint = Color.White)
+                                    }
+                                }
+                                if (pagerState.currentPage < allImages.size - 1) {
+                                    IconButton(
+                                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
+                                        modifier = Modifier.align(Alignment.CenterEnd)
+                                    ) {
+                                        Icon(Icons.Default.ChevronRight, "Next", tint = Color.White)
+                                    }
+                                }
+                                Text(
+                                    text = "${pagerState.currentPage + 1} of ${allImages.size}",
+                                    color = Color.White,
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                    }
                 }
             }
         }
@@ -426,8 +530,12 @@ private fun PlaceholderTab(title: String) {
 private fun TagsTab(
     item: ReferenceItemModel,
     allTags: List<String>,
+    onToggleTag: (String, Boolean) -> Unit,
 ) {
-    val assignedThemesStr = item.details["Themes"]?.jsonPrimitive?.content ?: ""
+    val assignedThemesStr =
+        item.details["Themes"]?.let {
+            if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString().replace("\"", "")
+        } ?: ""
     val assignedTags = assignedThemesStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
     val availableTags = allTags.filter { it !in assignedTags }
@@ -465,7 +573,7 @@ private fun TagsTab(
                         assignedTags.forEach { tag ->
                             androidx.compose.material3.FilterChip(
                                 selected = true,
-                                onClick = { /* Future edit functionality */ },
+                                onClick = { onToggleTag(tag, false) },
                                 label = { Text(tag) },
                             )
                         }
@@ -555,8 +663,8 @@ private fun ImagesTab(
                     ) {
                         Box(modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium), contentAlignment = Alignment.Center) {
                             CatalogItemImage(
-                                // In the future, this should load the specific image by ID, not just primary
                                 item = item,
+                                imagePath = allImages[index],
                                 onLoadImageBlob = onLoadImageBlob,
                                 modifier = Modifier.fillMaxSize(),
                                 backgroundColor = Color.Black,
@@ -732,4 +840,45 @@ private fun VariantRow(
             }
         }
     }
+}
+
+@Composable
+private fun IntrinsicMeasurementBarrier(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(
+        modifier = modifier,
+        content = content,
+        measurePolicy = object : androidx.compose.ui.layout.MeasurePolicy {
+            override fun androidx.compose.ui.layout.MeasureScope.measure(
+                measurables: List<androidx.compose.ui.layout.Measurable>,
+                constraints: androidx.compose.ui.unit.Constraints
+            ): androidx.compose.ui.layout.MeasureResult {
+                val placeables = measurables.map { it.measure(constraints) }
+                val width = placeables.maxOfOrNull { it.width } ?: 0
+                val height = placeables.maxOfOrNull { it.height } ?: 0
+                return layout(width, height) {
+                    placeables.forEach { it.placeRelative(0, 0) }
+                }
+            }
+
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicHeight(
+                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
+                width: Int
+            ): Int = 0
+
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicHeight(
+                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
+                width: Int
+            ): Int = 0
+
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicWidth(
+                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
+                height: Int
+            ): Int = 0
+
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicWidth(
+                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
+                height: Int
+            ): Int = 0
+        }
+    )
 }

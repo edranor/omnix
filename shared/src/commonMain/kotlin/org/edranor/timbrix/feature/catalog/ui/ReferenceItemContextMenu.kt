@@ -1,6 +1,7 @@
 package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
@@ -8,6 +9,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -31,6 +33,7 @@ fun ReferenceItemContextMenu(
     item: ReferenceItemModel,
     onImageDropped: ((ByteArray) -> Unit)? = null,
     onView: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -69,6 +72,22 @@ fun ReferenceItemContextMenu(
                     },
                 )
             }
+            
+            if (onEdit != null) {
+                DropdownMenuItem(
+                    text = { Text("Edit Details") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onEdit()
+                    },
+                )
+            }
 
             if (pickImage != null) {
                 DropdownMenuItem(
@@ -103,13 +122,13 @@ fun ReferenceItemContextMenu(
             }
 
             if (onDelete != null) {
+                androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = org.edranor.timbrix.theme.Dimens.paddingSmall))
                 DropdownMenuItem(
-                    text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                    text = { Text("Delete") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
                         )
                     },
                     onClick = {

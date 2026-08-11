@@ -123,7 +123,8 @@ class ReferenceItemsRepository(
                         sortAst.mapNotNull { sortExpr ->
                             val col = builder.mapFieldToColumn(sortExpr.field)
                             if (col != null) {
-                                "$col ${if (sortExpr.isAscending) "ASC" else "DESC"}"
+                                val dir = if (sortExpr.isAscending) "ASC" else "DESC"
+                                "($col IS NULL OR $col = '') ASC, $col $dir"
                             } else {
                                 null
                             }
@@ -556,6 +557,37 @@ class ReferenceItemsRepository(
             }
         }
 
+    suspend fun updateReferenceItem(
+        id: String,
+        title: String,
+        issueYear: Long?,
+        issueDate: String?,
+        issueDateNum: Long?,
+        faceValue: String?,
+        detailsJson: String,
+        catalogs: List<org.edranor.timbrix.feature.catalog.domain.CatalogReference>? = null,
+    ) {
+        withContext(Dispatchers.Default) {
+            queries.transaction {
+                queries.updateReferenceItem(
+                    title = title,
+                    issue_year = issueYear,
+                    issue_date = issueDate,
+                    issue_date_num = issueDateNum,
+                    face_value = faceValue,
+                    details = detailsJson,
+                    id = id,
+                )
+                if (catalogs != null) {
+                    queries.deletePublisherCodesForItem(id)
+                    for (catalog in catalogs) {
+                        queries.insertPublisherCode(id, catalog.code, catalog.value)
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Inserts a new catalog item into the database.
      *
@@ -591,6 +623,10 @@ class ReferenceItemsRepository(
         }
     }
 
+    suspend fun getAllPublishers(): List<org.edranor.timbrix.database.Publisher> = withContext(Dispatchers.Default) {
+        queries.getAllPublishers(-1, 0).executeAsList()
+    }
+
     suspend fun getAllReferenceItemImages(): List<org.edranor.timbrix.database.Reference_item_image> {
         return withContext(dispatcher) {
             queries.getAllReferenceItemImages().executeAsList()
@@ -620,6 +656,7 @@ class ReferenceItemsRepository(
         imagePath: String? = null,
         imageId: String? = null,
         isPrimary: Boolean = true,
+        sortOrder: Long = 0,
     ): String {
         val newId = imageId ?: org.edranor.timbrix.core.utils.generateUuidString()
         queries.insertReferenceItemImage(
@@ -628,8 +665,13 @@ class ReferenceItemsRepository(
             image_path = imagePath,
             image_data = imageData,
             is_primary = if (isPrimary) 1 else 0,
+            sort_order = sortOrder
         )
         return newId
+    }
+
+    fun updateImageSortOrder(imageId: String, sortOrder: Long) {
+        queries.updateImageSortOrder(sortOrder, imageId)
     }
 
     /**
@@ -751,5 +793,22 @@ class ReferenceItemsRepository(
         newSortQuery: String?,
     ) = withContext(dispatcher) {
         queries.updateSavedDataset(query_string = newQueryString, sort_query = newSortQuery, id = id)
+    }
+
+    fun getImagesForReferenceItem(referenceItemId: String): Flow<List<org.edranor.timbrix.database.Reference_item_image>> {
+        return queries.getImagesForReferenceItem(referenceItemId)
+            .asFlow()
+            .mapToList(dispatcher)
+    }
+
+    suspend fun deleteReferenceItemImage(id: String) = withContext(dispatcher) {
+        queries.deleteReferenceItemImage(id)
+    }
+
+    suspend fun setReferenceItemImagePrimary(referenceItemId: String, imageId: String) = withContext(dispatcher) {
+        queries.transaction {
+            queries.clearReferenceItemPrimaryImages(referenceItemId)
+            queries.setReferenceItemImagePrimary(imageId)
+        }
     }
 }

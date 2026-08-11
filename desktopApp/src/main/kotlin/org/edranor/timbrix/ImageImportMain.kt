@@ -85,6 +85,7 @@ private fun processImageFile(
                     image_path = file.name,
                     image_data = fileBytes,
                     is_primary = 1,
+                    sort_order = 0L,
                 )
                 println("Linked ${file.name} to item ID: $itemId")
             } else {
