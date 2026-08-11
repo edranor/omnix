@@ -48,12 +48,29 @@ fun VariantBadges(
     onLoadOverprintVariants: ((String) -> Unit)? = null,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall), modifier = modifier) {
+        val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+
+        // Major: Pastel Blue
+        val majorBgBase = if (isDark) Color(0xFF004A77) else Color(0xFFCDE5FF)
+        val majorBg = if (isDark) Color(0xFF003355) else Color(0xFFE8F2FF)
+        val majorText = if (isDark) Color(0xFFCDE5FF) else Color(0xFF003355)
+
+        // Minor: Pastel Green
+        val minorBgBase = if (isDark) Color(0xFF2E6B4C) else Color(0xFFD1F0E0)
+        val minorBg = if (isDark) Color(0xFF1B402D) else Color(0xFFEAF8F0)
+        val minorText = if (isDark) Color(0xFFD1F0E0) else Color(0xFF1B402D)
+
+        // Overprint: Toned down Gold / Sand
+        val ovpBgBase = if (isDark) Color(0xFF6B5630) else Color(0xFFF5E6C4)
+        val ovpBg = if (isDark) Color(0xFF3D3220) else Color(0xFFFDF7EB)
+        val ovpText = if (isDark) Color(0xFFE3D1A5) else Color(0xFF5A4A29)
+
         if (item.majorVariantRootSourceRef != null && onLoadMajorVariants != null) {
             val isBase = item.sourceRef == item.majorVariantRootSourceRef
             VariantBadgeWithTooltip(
                 text = if (isBase) "Maj (Base)" else "Maj",
-                backgroundColor = MaterialTheme.colorScheme.primaryContainer,
-                textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                backgroundColor = if (isBase) majorBgBase else majorBg,
+                textColor = majorText,
                 variantType = "Major",
                 variants = variantCache["major_${item.majorVariantRootSourceRef}"],
                 currentItemId = item.id,
@@ -66,8 +83,8 @@ fun VariantBadges(
             val isBase = item.sourceRef == item.minorVariantRootSourceRef
             VariantBadgeWithTooltip(
                 text = if (isBase) "Min (Base)" else "Min",
-                backgroundColor = if (isBase) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-                textColor = if (isBase) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                backgroundColor = if (isBase) minorBgBase else minorBg,
+                textColor = minorText,
                 variantType = "Minor",
                 variants = variantCache["minor_${item.minorVariantRootSourceRef}"],
                 currentItemId = item.id,
@@ -80,8 +97,8 @@ fun VariantBadges(
             val isBase = item.sourceRef == item.overprintRootSourceRef
             VariantBadgeWithTooltip(
                 text = if (isBase) "Ovp (Base)" else "Ovp",
-                backgroundColor = MaterialTheme.colorScheme.errorContainer,
-                textColor = MaterialTheme.colorScheme.onErrorContainer,
+                backgroundColor = if (isBase) ovpBgBase else ovpBg,
+                textColor = ovpText,
                 variantType = "Overprint",
                 variants = variantCache["overprint_${item.overprintRootSourceRef}"],
                 currentItemId = item.id,

@@ -461,7 +461,6 @@ fun CatalogScreen(
                                 androidx.compose.material3.Icon(
                                     imageVector = Icons.Default.Delete,
                                     contentDescription = "Bulk Delete",
-                                    tint = MaterialTheme.colorScheme.error,
                                 )
                             }
                         }
@@ -609,6 +608,8 @@ fun CatalogScreen(
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
             )
         },
