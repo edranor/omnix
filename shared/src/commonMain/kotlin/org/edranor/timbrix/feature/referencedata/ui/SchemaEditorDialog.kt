@@ -32,9 +32,11 @@ data class DynamicFieldModel(
     val type: String = "text",
     val regex: String? = null,
     val allowedValues: String = "", // Comma-separated
-    val inAvailable: Boolean = true,
-    val inTable: Boolean = false,
-    val inCard: Boolean = false,
+    val importAliases: String = "", // Comma-separated
+    val isIgnored: Boolean = false,
+    val inLists: Boolean = true,
+    val inDetails: Boolean = true,
+    val inEditor: Boolean = true,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,6 +61,9 @@ fun SchemaEditorDialog(
     var staticAvailable by remember { mutableStateOf<List<String>>(emptyList()) }
     var staticTable by remember { mutableStateOf<List<String>>(emptyList()) }
     var staticCard by remember { mutableStateOf<List<String>>(emptyList()) }
+    var staticIgnored by remember { mutableStateOf<List<String>>(emptyList()) }
+    var staticDetails by remember { mutableStateOf<List<String>?>(null) }
+    var staticEditor by remember { mutableStateOf<List<String>?>(null) }
     var jsonToVisualParsed by remember { mutableStateOf(false) }
 
     // Parse JSON into Visual State
@@ -77,12 +82,21 @@ fun SchemaEditorDialog(
             val avail = uiJson["available_columns"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
             val table = uiJson["default_table_columns"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
             val card = uiJson["default_card_columns"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
+            val ignored = uiJson["ignored_fields"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
+            val details = uiJson["show_in_details"]?.jsonArray?.map { it.jsonPrimitive.content }
+            val editor = uiJson["show_in_editor"]?.jsonArray?.map { it.jsonPrimitive.content }
 
             staticAvailable = avail.filter { !it.startsWith("dyn_") }
             staticTable = table.filter { !it.startsWith("dyn_") }
             staticCard = card.filter { !it.startsWith("dyn_") }
+            staticIgnored = ignored.filter { !it.startsWith("dyn_") }
+            staticDetails = details?.filter { !it.startsWith("dyn_") }
+            staticEditor = editor?.filter { !it.startsWith("dyn_") }
 
-            val dynNames = (avail + table + card).filter { it.startsWith("dyn_") }.map { it.removePrefix("dyn_") }.toSet()
+            val dynNames =
+                (avail + table + card + ignored + (details ?: emptyList()) + (editor ?: emptyList())).filter {
+                    it.startsWith("dyn_")
+                }.map { it.removePrefix("dyn_") }.toSet()
             val allNames = dynNames + valRules.keys
 
             val parsedFields =
@@ -93,9 +107,11 @@ fun SchemaEditorDialog(
                         type = rule?.type ?: "text",
                         regex = rule?.regex,
                         allowedValues = rule?.allowed_values?.joinToString(", ") ?: "",
-                        inAvailable = avail.contains("dyn_$name"),
-                        inTable = table.contains("dyn_$name"),
-                        inCard = card.contains("dyn_$name"),
+                        importAliases = rule?.import_aliases?.joinToString(", ") ?: "",
+                        isIgnored = ignored.contains("dyn_$name"),
+                        inLists = avail.contains("dyn_$name") || (avail.isEmpty() && table.isEmpty() && card.isEmpty() && !ignored.contains("dyn_$name")),
+                        inDetails = details?.contains("dyn_$name") ?: (!ignored.contains("dyn_$name")),
+                        inEditor = editor?.contains("dyn_$name") ?: (!ignored.contains("dyn_$name")),
                     )
                 }.sortedBy { it.name }
 
@@ -120,14 +136,22 @@ fun SchemaEditorDialog(
                             field.allowedValues.split(
                                 ",",
                             ).map { it.trim() }.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() },
+                        import_aliases =
+                            field.importAliases.split(
+                                ",",
+                            ).map { it.trim() }.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() },
                     )
                 field.name to rule
             }
         jsonValidationSchema = prettyJson.encodeToString(valRules)
 
-        val avail = staticAvailable + fields.filter { it.inAvailable }.map { "dyn_${it.name}" }
-        val table = staticTable + fields.filter { it.inTable }.map { "dyn_${it.name}" }
-        val card = staticCard + fields.filter { it.inCard }.map { "dyn_${it.name}" }
+        val avail = staticAvailable + fields.filter { it.inLists && !it.isIgnored }.map { "dyn_${it.name}" }
+        // Keep existing table/card for static ones, and just add the dynamic ones that are inLists (so they are visible by default)
+        val table = staticTable + fields.filter { it.inLists && !it.isIgnored }.map { "dyn_${it.name}" }
+        val card = staticCard + fields.filter { it.inLists && !it.isIgnored }.map { "dyn_${it.name}" }
+        val ignored = staticIgnored + fields.filter { it.isIgnored }.map { "dyn_${it.name}" }
+        val details = (staticDetails ?: emptyList()) + fields.filter { it.inDetails && !it.isIgnored }.map { "dyn_${it.name}" }
+        val editor = (staticEditor ?: emptyList()) + fields.filter { it.inEditor && !it.isIgnored }.map { "dyn_${it.name}" }
 
         val oldUiJson =
             try {
@@ -139,13 +163,16 @@ fun SchemaEditorDialog(
         val newUiJson =
             buildJsonObject {
                 oldUiJson.forEach { (k, v) ->
-                    if (k !in listOf("available_columns", "default_table_columns", "default_card_columns")) {
+                    if (k !in listOf("available_columns", "default_table_columns", "default_card_columns", "ignored_fields", "show_in_details", "show_in_editor")) {
                         put(k, v)
                     }
                 }
                 if (avail.isNotEmpty()) put("available_columns", JsonArray(avail.map { JsonPrimitive(it) }))
                 if (table.isNotEmpty()) put("default_table_columns", JsonArray(table.map { JsonPrimitive(it) }))
                 if (card.isNotEmpty()) put("default_card_columns", JsonArray(card.map { JsonPrimitive(it) }))
+                if (ignored.isNotEmpty()) put("ignored_fields", JsonArray(ignored.map { JsonPrimitive(it) }))
+                put("show_in_details", JsonArray(details.map { JsonPrimitive(it) }))
+                put("show_in_editor", JsonArray(editor.map { JsonPrimitive(it) }))
             }
 
         jsonUiSchema = prettyJson.encodeToString(newUiJson)
@@ -309,40 +336,74 @@ fun SchemaEditorDialog(
                                         )
 
                                         Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                                        OutlinedTextField(
+                                            value = field.importAliases,
+                                            onValueChange = { v ->
+                                                val newFields = fields.toMutableList()
+                                                newFields[index] = field.copy(importAliases = v)
+                                                fields = newFields
+                                            },
+                                            label = { Text("Import Aliases (Comma separated, Optional)") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+
+                                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             CheckboxWithTooltip(
-                                                checked = field.inAvailable,
+                                                checked = field.isIgnored,
                                                 onCheckedChange = { v ->
                                                     val newFields = fields.toMutableList()
-                                                    newFields[index] = field.copy(inAvailable = v)
+                                                    newFields[index] = field.copy(
+                                                        isIgnored = v,
+                                                        inLists = if (v) false else field.inLists,
+                                                        inDetails = if (v) false else field.inDetails,
+                                                        inEditor = if (v) false else field.inEditor
+                                                    )
                                                     fields = newFields
                                                 },
-                                                label = "Available",
-                                                tooltip = "User can add this to their columns",
+                                                label = "Ignore (Import/Export)",
+                                                tooltip = "Hide field in UI. Used only for imports and exports.",
                                             )
                                             Spacer(modifier = Modifier.width(Dimens.paddingMedium))
 
                                             CheckboxWithTooltip(
-                                                checked = field.inTable,
+                                                checked = field.inLists,
                                                 onCheckedChange = { v ->
                                                     val newFields = fields.toMutableList()
-                                                    newFields[index] = field.copy(inTable = v)
+                                                    newFields[index] = field.copy(inLists = v, isIgnored = if (v) false else field.isIgnored)
                                                     fields = newFields
                                                 },
-                                                label = "Table Default",
-                                                tooltip = "Shown by default in Table view",
+                                                label = "Show in Lists",
+                                                tooltip = "Available for display in Catalog Table and Card views.",
+                                                enabled = !field.isIgnored,
                                             )
                                             Spacer(modifier = Modifier.width(Dimens.paddingMedium))
 
                                             CheckboxWithTooltip(
-                                                checked = field.inCard,
+                                                checked = field.inDetails,
                                                 onCheckedChange = { v ->
                                                     val newFields = fields.toMutableList()
-                                                    newFields[index] = field.copy(inCard = v)
+                                                    newFields[index] = field.copy(inDetails = v, isIgnored = if (v) false else field.isIgnored)
                                                     fields = newFields
                                                 },
-                                                label = "Card Default",
-                                                tooltip = "Shown by default in Card view",
+                                                label = "Show in Details",
+                                                tooltip = "Display this field when viewing item details.",
+                                                enabled = !field.isIgnored,
+                                            )
+                                            Spacer(modifier = Modifier.width(Dimens.paddingMedium))
+
+                                            CheckboxWithTooltip(
+                                                checked = field.inEditor,
+                                                onCheckedChange = { v ->
+                                                    val newFields = fields.toMutableList()
+                                                    newFields[index] = field.copy(inEditor = v, isIgnored = if (v) false else field.isIgnored)
+                                                    fields = newFields
+                                                },
+                                                label = "Show in Editor",
+                                                tooltip = "Allow editing this field in the Item Edit dialog.",
+                                                enabled = !field.isIgnored,
                                             )
                                             Spacer(modifier = Modifier.width(Dimens.paddingMedium))
 
@@ -351,7 +412,6 @@ fun SchemaEditorDialog(
                                                 onCheckedChange = { v ->
                                                     val newFields = fields.toMutableList()
                                                     if (v) {
-                                                        // uncheck any other field
                                                         for (i in newFields.indices) {
                                                             if (newFields[i].type == "tags") newFields[i] = newFields[i].copy(type = "text")
                                                         }
@@ -360,7 +420,8 @@ fun SchemaEditorDialog(
                                                     fields = newFields
                                                 },
                                                 label = "Maps to Tags",
-                                                tooltip = "Specifies this field as the Tags list. Only one allowed.",
+                                                tooltip = "Specifies this field as the Tags list for the item. Only one allowed.",
+                                                enabled = !field.isIgnored,
                                             )
                                         }
                                     }
