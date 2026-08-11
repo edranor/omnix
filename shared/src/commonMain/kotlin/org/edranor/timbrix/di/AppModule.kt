@@ -47,7 +47,7 @@ val appModule =
         factory { DataSourcesViewModel(get()) }
         factory { DenominationsViewModel(get(), get(), get()) }
         factory { SettingsViewModel(get(), get(), get()) }
-        factory { org.edranor.timbrix.feature.catalog.presentation.ItemDetailsViewModel(get()) }
+        factory { org.edranor.timbrix.feature.catalog.presentation.ItemDetailsViewModel(get(), getOrNull()) }
         factory { TransformationRulesViewModel(get(), get(), get(), get()) }
     }
 

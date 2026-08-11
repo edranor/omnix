@@ -12,12 +12,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,6 +32,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +67,7 @@ import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 @Composable
 fun CatalogItemImage(
     item: ReferenceItemModel,
+    imagePath: String? = item.primaryImage,
     onImageDropped: ((ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     modifier: Modifier = Modifier,
@@ -66,32 +76,34 @@ fun CatalogItemImage(
     backgroundColor: Color? = null,
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
     enableHoverZoom: Boolean = true,
+    enableLightbox: Boolean = true,
+    onLightboxDismissed: ((Int) -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
-    var imageResource by remember(item.primaryImage) { mutableStateOf<Any?>(null) }
+    var imageResource by remember(imagePath) { mutableStateOf<Any?>(null) }
     var isDraggingOver by remember { mutableStateOf(false) }
     var showLightbox by remember { mutableStateOf(false) }
 
     val isHovered by interactionSource.collectIsHoveredAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isHovered && enableHoverZoom) 1.5f else 1.0f,
+        targetValue = if (isHovered && enableHoverZoom && imageResource != null) 1.5f else 1.0f,
         animationSpec = tween(durationMillis = 300),
     )
 
-    LaunchedEffect(item.primaryImage) {
-        if (item.primaryImage?.startsWith("db://image/") == true) {
-            val id = item.primaryImage.removePrefix("db://image/")
+    LaunchedEffect(imagePath) {
+        if (imagePath?.startsWith("db://image/") == true) {
+            val id = imagePath.removePrefix("db://image/")
             if (onLoadImageBlob != null) {
                 loadedBlob = onLoadImageBlob.invoke(id)
                 imageResource = loadedBlob
             }
-        } else if (item.primaryImage?.startsWith("local://") == true) {
-            val filename = item.primaryImage.removePrefix("local://")
+        } else if (imagePath?.startsWith("local://") == true) {
+            val filename = imagePath.removePrefix("local://")
             val appDir = getAppImagesDirectory()
             imageResource = "file://$appDir/$filename"
         } else {
-            imageResource = item.primaryImage?.let { "file://$it" }
+            imageResource = imagePath?.let { "file://$it" }
         }
     }
 
@@ -130,13 +142,13 @@ fun CatalogItemImage(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
         ) {
-            if (imageResource != null) {
+            if (enableLightbox && imageResource != null) {
                 showLightbox = true
             }
         }
 
     Surface(
-        modifier = modifier.then(dragAndHoverModifier).zIndex(if (isHovered) 1f else 0f).scale(scale),
+        modifier = modifier.then(dragAndHoverModifier).zIndex(if (isHovered && imageResource != null) 1f else 0f).scale(scale),
         shape = RoundedCornerShape(6.dp),
         color = containerColor,
         border = border,
@@ -200,44 +212,150 @@ fun CatalogItemImage(
     }
 
     if (showLightbox) {
-        androidx.compose.ui.window.Dialog(onDismissRequest = { showLightbox = false }) {
+        val allImages = remember(item.primaryImage, item.images) {
+            buildList {
+                item.primaryImage?.let { add(it) }
+                addAll(item.images)
+            }.distinct()
+        }
+        val initialPage = remember(allImages, imagePath) {
+            allImages.indexOf(imagePath).coerceAtLeast(0)
+        }
+        val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+            initialPage = initialPage,
+            pageCount = { allImages.size.coerceAtLeast(1) }
+        )
+
+        val closeLightbox = {
+            onLightboxDismissed?.invoke(pagerState.currentPage)
+            showLightbox = false
+        }
+
+        androidx.compose.ui.window.Dialog(onDismissRequest = closeLightbox) {
             Box(
-                modifier =
-                    Modifier.fillMaxSize().clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { showLightbox = false },
+                modifier = Modifier.fillMaxSize().clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { closeLightbox() },
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = Color.Black.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(16.dp).fillMaxSize(),
+                    modifier = Modifier.padding(32.dp).fillMaxWidth().wrapContentHeight()
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }, // Consume clicks
                 ) {
-                    Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                        if (imageResource != null) {
-                            if (imageResource is ByteArray) {
-                                val bitmap = remember(imageResource) { decodeImageBitmap(imageResource as ByteArray) }
-                                if (bitmap != null) {
-                                    Image(
-                                        bitmap = bitmap,
-                                        contentDescription = "Zoomed Image",
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Fit,
-                                    )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        if (allImages.isEmpty()) {
+                            Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                                Text("No image available", color = Color.White)
+                            }
+                        } else {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                androidx.compose.foundation.pager.HorizontalPager(
+                                    state = pagerState,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { page ->
+                                    Box(modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp).padding(horizontal = 64.dp, vertical = 48.dp), contentAlignment = Alignment.Center) {
+                                        SingleLightboxImage(allImages[page], onLoadImageBlob)
+                                    }
                                 }
-                            } else {
-                                KamelImage(
-                                    resource = asyncPainterResource(data = imageResource!!),
-                                    contentDescription = "Zoomed Image",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Fit,
+                                
+                                val coroutineScope = rememberCoroutineScope()
+                                
+                                IconButton(
+                                    onClick = closeLightbox,
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                                }
+                                
+                                if (allImages.size > 1) {
+                                    if (pagerState.currentPage > 0) {
+                                        IconButton(
+                                            onClick = {
+                                                coroutineScope.launch {
+                                                    pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                                                }
+                                            },
+                                            modifier = Modifier.align(Alignment.CenterStart).padding(4.dp)
+                                        ) {
+                                            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(36.dp))
+                                        }
+                                    }
+                                    
+                                    if (pagerState.currentPage < allImages.size - 1) {
+                                        IconButton(
+                                            onClick = {
+                                                coroutineScope.launch {
+                                                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                                }
+                                            },
+                                            modifier = Modifier.align(Alignment.CenterEnd).padding(4.dp)
+                                        ) {
+                                            Icon(Icons.Default.ChevronRight, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(36.dp))
+                                        }
+                                    }
+                                }
+                            }
+                            
+                            if (allImages.size > 1) {
+                                Text(
+                                    text = "${pagerState.currentPage + 1} of ${allImages.size}",
+                                    color = Color.White,
+                                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp)
                                 )
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SingleLightboxImage(
+    imagePath: String,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)?
+) {
+    var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
+    var imageResource by remember(imagePath) { mutableStateOf<Any?>(null) }
+
+    LaunchedEffect(imagePath) {
+        if (imagePath.startsWith("db://image/")) {
+            val id = imagePath.removePrefix("db://image/")
+            if (onLoadImageBlob != null) {
+                loadedBlob = onLoadImageBlob.invoke(id)
+                imageResource = loadedBlob
+            }
+        } else if (imagePath.startsWith("local://")) {
+            val filename = imagePath.removePrefix("local://")
+            val appDir = getAppImagesDirectory()
+            imageResource = "file://$appDir/$filename"
+        } else {
+            imageResource = "file://$imagePath"
+        }
+    }
+
+    if (imageResource != null) {
+        if (imageResource is ByteArray) {
+            val bitmap = remember(imageResource) { decodeImageBitmap(imageResource as ByteArray) }
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = "Zoomed Image",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+        } else {
+            KamelImage(
+                resource = asyncPainterResource(data = imageResource!!),
+                contentDescription = "Zoomed Image",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+            )
         }
     }
 }

@@ -86,6 +86,7 @@ fun ReferenceItemCard(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDelete: (() -> Unit)? = null,
     onView: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
@@ -313,8 +314,9 @@ fun ReferenceItemCard(
                 ReferenceItemContextMenu(
                     item = item,
                     onImageDropped = onImageDropped,
-                    onDelete = onDelete,
                     onView = onView,
+                    onEdit = onEdit,
+                    onDelete = onDelete,
                 )
             }
         }

@@ -196,6 +196,7 @@ fun org.edranor.timbrix.database.GetReferenceItemsPaged.toDomainModel(): Referen
                 }
             },
         primaryImage = primary_image_path,
+        images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
 }
@@ -239,6 +240,7 @@ fun org.edranor.timbrix.database.SearchReferenceItemsPaged.toDomainModel(): Refe
                 }
             },
         primaryImage = primary_image_path,
+        images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
 }
@@ -282,6 +284,7 @@ fun org.edranor.timbrix.database.GetMinorVariants.toDomainModel(): ReferenceItem
                 }
             },
         primaryImage = primary_image_path,
+        images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
 }
@@ -325,6 +328,7 @@ fun org.edranor.timbrix.database.GetMajorVariants.toDomainModel(): ReferenceItem
                 }
             },
         primaryImage = primary_image_path,
+        images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
 }
@@ -368,6 +372,7 @@ fun org.edranor.timbrix.database.GetOverprintVariants.toDomainModel(): Reference
                 }
             },
         primaryImage = primary_image_path,
+        images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
 }
@@ -410,6 +415,7 @@ fun org.edranor.timbrix.database.GetReferenceItemById.toDomainModel(): Reference
                 }
             },
         primaryImage = primary_image_path,
+        images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = kotlinx.serialization.json.Json.parseToJsonElement(details ?: "{}") as kotlinx.serialization.json.JsonObject,
     )
 }
@@ -452,6 +458,7 @@ fun org.edranor.timbrix.database.GetReferenceItemsByIds.toDomainModel(): Referen
                 }
             },
         primaryImage = primary_image_path,
+        images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = kotlinx.serialization.json.Json.parseToJsonElement(details ?: "{}") as kotlinx.serialization.json.JsonObject,
     )
 }

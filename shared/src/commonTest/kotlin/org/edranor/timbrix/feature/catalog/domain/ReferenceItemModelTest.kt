@@ -93,6 +93,7 @@ class ReferenceItemModelTest {
                 minor_variant_root_source_ref = null,
                 overprint_root_source_ref = null,
                 details = null,
+                all_images_string = "",
                 created_at = "2020-01-01",
                 updated_at = "2020-01-01",
             )

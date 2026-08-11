@@ -221,9 +221,16 @@ private fun VariantBadgeWithTooltip(
 
                                 if (baseItem != null) {
                                     renderItem(baseItem, false)
+                                } else {
+                                    Text(
+                                        text = "[Root item not found in catalog]",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                                    )
                                 }
                                 children.forEach { variant ->
-                                    renderItem(variant, baseItem != null)
+                                    renderItem(variant, true)
                                 }
                             }
                         }

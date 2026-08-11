@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -87,6 +89,7 @@ fun CatalogTableRow(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDelete: (() -> Unit)? = null,
     onView: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
 ) {
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -175,12 +178,13 @@ fun CatalogTableRow(
                                 item = item,
                                 onImageDropped = onImageDropped,
                                 onLoadImageBlob = onLoadImageBlob,
+                                backgroundColor = Color.Black,
+                                enableHoverZoom = true,
                                 modifier =
                                     Modifier
                                         .padding(vertical = Dimens.paddingExtraSmall)
-                                        .width(60.dp)
-                                        .height(60.dp)
-                                        .clip(RoundedCornerShape(4.dp)),
+                                        .size(64.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
                                 contentScale = ContentScale.Fit,
                             )
                         }
@@ -305,8 +309,9 @@ fun CatalogTableRow(
                 ReferenceItemContextMenu(
                     item = item,
                     onImageDropped = onImageDropped,
-                    onDelete = onDelete,
                     onView = onView,
+                    onEdit = onEdit,
+                    onDelete = onDelete,
                 )
             }
         }
