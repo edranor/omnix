@@ -508,7 +508,7 @@ val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedFiel
                                                                             fields = newFields
                                                                             if (v) isExpanded = false
                                                                         },
-                                                                        icon = if (field.isIgnored) androidx.compose.material.icons.Icons.Filled.VisibilityOff else androidx.compose.material.icons.Icons.Filled.Visibility,
+                                                                        icon = if (field.isIgnored) androidx.compose.material.icons.Icons.Filled.Visibility else androidx.compose.material.icons.Icons.Filled.VisibilityOff,
                                                                         tooltip = if (field.isIgnored) "Field is hidden. Click to show." else "Field is visible. Click to hide.",
                                                                         contentDescription = "Toggle Visibility"
                                                                     )
