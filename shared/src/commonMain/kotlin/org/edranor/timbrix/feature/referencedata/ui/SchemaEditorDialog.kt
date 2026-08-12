@@ -3,6 +3,7 @@ package org.edranor.timbrix.feature.referencedata.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -371,14 +372,14 @@ fun SchemaEditorDialog(
                                     modifier = Modifier.fillMaxWidth().weight(1f),
                                 ) {
                                     val listState = rememberLazyListState()
+                                    val sectionFields = fields.filter { it.type == "section" }
                                     val displayFields =
                                         if (isSortedAlphabetically) {
-                                            fields.sortedWith(compareBy<DynamicFieldModel> { it.type != "section" }.thenBy { it.name.lowercase() })
+                                            fields.filter { it.type != "section" }.sortedBy { it.name.lowercase() }
                                         } else {
-                                            val activeSections = fields.filter { !it.isIgnored && it.type == "section" }
                                             val activeFields = fields.filter { !it.isIgnored && it.type != "section" }
-                                            val ignored = fields.filter { it.isIgnored }.sortedBy { it.name.lowercase() }
-                                            activeSections + activeFields + ignored
+                                            val ignored = fields.filter { it.isIgnored && it.type != "section" }.sortedBy { it.name.lowercase() }
+                                            activeFields + ignored
                                         }
 
                                     val reorderableState =
@@ -396,7 +397,95 @@ fun SchemaEditorDialog(
                                             }
                                         }
 
-                                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium)) {
+                                    val sectionListState = rememberLazyListState()
+                                    val sectionReorderableState =
+                                        rememberReorderableLazyListState(sectionListState) { from, to ->
+                                            val fromKey = from.key as? Long
+                                            val toKey = to.key as? Long
+                                            if (fromKey != null && toKey != null) {
+                                                val newFields = fields.toMutableList()
+                                                val fromIdx = newFields.indexOfFirst { it.id == fromKey }
+                                                val toIdx = newFields.indexOfFirst { it.id == toKey }
+                                                if (fromIdx != -1 && toIdx != -1) {
+                                                    newFields.add(toIdx, newFields.removeAt(fromIdx))
+                                                    fields = newFields
+                                                }
+                                            }
+                                        }
+                                        
+                                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall)) {
+                                        Text("Sections", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                                        
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            LazyRow(
+                                                state = sectionListState,
+                                                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                items(sectionFields, key = { it.id }) { sectionField ->
+                                                    val indexInFields = fields.indexOf(sectionField)
+                                                    
+                                                    ReorderableItem(sectionReorderableState, key = sectionField.id) { isDragging ->
+                                                        androidx.compose.material3.InputChip(
+                                                            selected = true,
+                                                            onClick = {},
+                                                            modifier = Modifier.draggableHandle(),
+                                                            colors = androidx.compose.material3.InputChipDefaults.inputChipColors(
+                                                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                                            ),
+                                                            elevation = androidx.compose.material3.InputChipDefaults.inputChipElevation(
+                                                                elevation = if (isDragging) 8.dp else 0.dp
+                                                            ),
+                                                            label = {
+                                                                androidx.compose.foundation.text.BasicTextField(
+                                                                    value = sectionField.name,
+                                                                    onValueChange = { n ->
+                                                                        val newFields = fields.toMutableList()
+                                                                        newFields[indexInFields] = sectionField.copy(name = n)
+                                                                        fields = newFields
+                                                                    },
+                                                                    textStyle = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.onPrimaryContainer),
+                                                                    modifier = Modifier.width(IntrinsicSize.Min).defaultMinSize(minWidth = 40.dp)
+                                                                )
+                                                            },
+                                                            trailingIcon = {
+                                                                androidx.compose.material3.IconButton(
+                                                                    onClick = {
+                                                                        val newFields = fields.toMutableList()
+                                                                        newFields.removeAt(indexInFields)
+                                                                        fields = newFields
+                                                                    },
+                                                                    modifier = Modifier.size(24.dp)
+                                                                ) {
+                                                                    Icon(Icons.Default.Close, contentDescription = "Delete Section")
+                                                                }
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                                
+                                                item {
+                                                    androidx.compose.material3.InputChip(
+                                                        selected = false,
+                                                        onClick = {
+                                                            fields = listOf(
+                                                                DynamicFieldModel(
+                                                                    name = "New Section",
+                                                                    type = "section",
+                                                                    editorWidth = "medium",
+                                                                ),
+                                                            ) + fields
+                                                        },
+                                                        label = { Text("+ Add Section", style = MaterialTheme.typography.labelLarge) }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = Dimens.paddingMedium)) {
                                         item {
                                             var isPaletteExpanded by remember { mutableStateOf(false) }
                                             val missingFixedFields =
@@ -440,21 +529,7 @@ fun SchemaEditorDialog(
                                                         Text("Add Spacer")
                                                     }
 
-                                                    OutlinedButton(
-                                                        onClick = {
-                                                            fields = listOf(
-                                                                DynamicFieldModel(
-                                                                    name = "New Section",
-                                                                    type = "section",
-                                                                    editorWidth = "medium",
-                                                                ),
-                                                            ) + fields
-                                                        },
-                                                    ) {
-                                                        Icon(Icons.Default.Add, contentDescription = null)
-                                                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                                                        Text("Add Section")
-                                                    }
+
 
                                                     if (missingFixedFields.isNotEmpty()) {
                                                         OutlinedButton(
