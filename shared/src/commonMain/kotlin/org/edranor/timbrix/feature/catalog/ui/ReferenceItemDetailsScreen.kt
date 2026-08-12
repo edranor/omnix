@@ -261,6 +261,7 @@ fun ReferenceItemDetailsScreen(
                 onSetPrimaryImage = viewModel::setPrimaryImage,
                 onDeleteImage = viewModel::deleteImage,
                 onReorderImages = viewModel::reorderImages,
+                onSearchReferenceItem = { query -> viewModel.searchReferenceItems(query, item!!.categoryId) },
             )
         }
     }
