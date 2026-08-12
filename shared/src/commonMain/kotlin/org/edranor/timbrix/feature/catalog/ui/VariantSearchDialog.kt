@@ -31,8 +31,6 @@ fun VariantSearchDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        modifier = Modifier.fillMaxWidth(0.9f).fillMaxHeight(0.9f),
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         title = {
             Text("Search Catalog for Variant Parent")
         },

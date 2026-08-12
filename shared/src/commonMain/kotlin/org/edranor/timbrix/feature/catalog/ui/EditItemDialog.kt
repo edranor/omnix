@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.material3.DropdownMenu
@@ -208,8 +209,53 @@ fun EditItemDialog(
         )
     }
 
+    var showConfirmClose by remember { mutableStateOf(false) }
+    val initialDetailsStr = remember { detailsList.joinToString { "${it.first}=${it.second}" } }
+    val initialCatalogsStr = remember { catalogsList.joinToString { "${it.code}=${it.name}=${it.value}" } }
+
+    val hasUnsavedChanges by remember {
+        derivedStateOf {
+            title != item.title ||
+            issueDate != (item.issueDate ?: "") ||
+            faceValue != (item.faceValue ?: "") ||
+            majorVariantSourceId != (item.majorVariantRootSourceId ?: item.sourceId ?: "") ||
+            majorVariantSourceRef != (item.majorVariantRootSourceRef ?: "") ||
+            minorVariantSourceId != (item.minorVariantRootSourceId ?: item.sourceId ?: "") ||
+            minorVariantSourceRef != (item.minorVariantRootSourceRef ?: "") ||
+            overprintSourceId != (item.overprintRootSourceId ?: item.sourceId ?: "") ||
+            overprintSourceRef != (item.overprintRootSourceRef ?: "") ||
+            initialDetailsStr != detailsList.joinToString { "${it.first}=${it.second}" } ||
+            initialCatalogsStr != catalogsList.joinToString { "${it.code}=${it.name}=${it.value}" }
+        }
+    }
+
+    val attemptClose = {
+        if (hasUnsavedChanges) {
+            showConfirmClose = true
+        } else {
+            onDismiss()
+        }
+    }
+
+    if (showConfirmClose) {
+        AlertDialog(
+            onDismissRequest = { showConfirmClose = false },
+            title = { Text("Discard changes?") },
+            text = { Text("You have unsaved changes. Are you sure you want to discard them?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showConfirmClose = false
+                    onDismiss()
+                }) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmClose = false }) { Text("Keep Editing") }
+            }
+        )
+    }
+
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = attemptClose,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
@@ -225,6 +271,9 @@ fun EditItemDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Edit Item", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.IconButton(onClick = attemptClose) {
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Close, contentDescription = "Close")
+                    }
                 }
 
                 PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
@@ -297,7 +346,7 @@ fun EditItemDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
-                        TextButton(onClick = onDismiss) { Text("Cancel") }
+                        TextButton(onClick = attemptClose) { Text("Cancel") }
                         Button(
                             onClick = {
                                 val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
