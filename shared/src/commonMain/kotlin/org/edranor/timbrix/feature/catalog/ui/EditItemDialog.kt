@@ -460,7 +460,7 @@ fun EditDetailsTab(
                                 key ->
                             detailsList.none { it.first == key } && !validationRules.keys.any { it.equals(key, ignoreCase = true) }
                         }
-                    if (unusedKeys.isNotEmpty() || true) { // Always allow adding custom fields
+                    if (unusedKeys.isNotEmpty()) {
                         TextButton(
                             onClick = { detailsList.add(0, "" to "") },
                             contentPadding = PaddingValues(horizontal = Dimens.paddingSmall, vertical = 0.dp),
