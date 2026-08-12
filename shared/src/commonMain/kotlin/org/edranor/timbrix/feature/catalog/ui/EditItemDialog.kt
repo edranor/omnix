@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.material3.DropdownMenu
@@ -1401,6 +1402,11 @@ private fun VariantInputRow(
             label = { Text("Reference ID") },
             singleLine = true,
             modifier = Modifier.weight(1f),
+            trailingIcon = {
+                androidx.compose.material3.IconButton(onClick = onSearch) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Search, contentDescription = "Search Catalog")
+                }
+            }
         )
     }
 }
