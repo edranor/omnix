@@ -13,6 +13,8 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Edit
@@ -490,33 +492,39 @@ val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedFiel
                                                             singleLine = true,
                                                             readOnly = isFixed,
                                                             modifier = Modifier.weight(1f),
-                                                        )
-                                                        Spacer(modifier = Modifier.width(Dimens.paddingMedium))
-                                                        CheckboxWithTooltip(
-                                                            checked = field.isIgnored,
-                                                            onCheckedChange = { v ->
-                                                                val newFields = fields.toMutableList()
-                                                                newFields[index] =
-                                                                    field.copy(
-                                                                        isIgnored = v,
-                                                                        inLists = if (v) false else field.inLists,
-                                                                        inDetails = if (v) false else field.inDetails,
-                                                                        inEditor = if (v) false else field.inEditor,
+                                                            trailingIcon = {
+                                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                                    IconButtonWithTooltip(
+                                                                        onClick = {
+                                                                            val v = !field.isIgnored
+                                                                            val newFields = fields.toMutableList()
+                                                                            newFields[index] =
+                                                                                field.copy(
+                                                                                    isIgnored = v,
+                                                                                    inLists = if (v) false else field.inLists,
+                                                                                    inDetails = if (v) false else field.inDetails,
+                                                                                    inEditor = if (v) false else field.inEditor,
+                                                                                )
+                                                                            fields = newFields
+                                                                            if (v) isExpanded = false
+                                                                        },
+                                                                        icon = if (field.isIgnored) androidx.compose.material.icons.Icons.Filled.VisibilityOff else androidx.compose.material.icons.Icons.Filled.Visibility,
+                                                                        tooltip = if (field.isIgnored) "Field is hidden. Click to show." else "Field is visible. Click to hide.",
+                                                                        contentDescription = "Toggle Visibility"
                                                                     )
-                                                                fields = newFields
-                                                                if (v) isExpanded = false
-                                                            },
-                                                            label = "Ignore",
-                                                            tooltip = "Hide field in UI. Used only for imports/exports.",
+                                                                    IconButtonWithTooltip(
+                                                                        onClick = {
+                                                                            val newFields = fields.toMutableList()
+                                                                            newFields.removeAt(index)
+                                                                            fields = newFields
+                                                                        },
+                                                                        icon = Icons.Default.Delete,
+                                                                        tooltip = "Delete Field",
+                                                                        contentDescription = "Delete Field"
+                                                                    )
+                                                                }
+                                                            }
                                                         )
-                                                        Spacer(modifier = Modifier.width(Dimens.paddingMedium))
-                                                        IconButton(onClick = {
-                                                            val newFields = fields.toMutableList()
-                                                            newFields.removeAt(index)
-                                                            fields = newFields
-                                                        }) {
-                                                            Icon(Icons.Default.Delete, "Delete Field")
-                                                        }
                                                     }
 
                                                     androidx.compose.animation.AnimatedVisibility(visible = isExpanded) {
