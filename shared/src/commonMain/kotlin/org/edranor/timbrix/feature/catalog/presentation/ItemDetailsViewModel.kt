@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.domain.FieldDefinition
@@ -66,6 +67,20 @@ class ItemDetailsViewModel(
         viewModelScope.launch {
             val pubs = referenceItemsRepository.getAllPublishers()
             _publishers.value = pubs
+        }
+    }
+
+    suspend fun searchReferenceItems(query: String, categoryId: String?): List<ReferenceItemModel> {
+        if (query.isBlank()) return emptyList()
+        return try {
+            val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse()
+            if (ast != null) {
+                referenceItemsRepository.searchByAstPaged(ast, 50, 0, categoryId, emptyList())
+            } else {
+                referenceItemsRepository.searchReferenceItemsPaged(query, 50, 0, categoryId).firstOrNull() ?: emptyList()
+            }
+        } catch (e: Exception) {
+            referenceItemsRepository.searchReferenceItemsPaged(query, 50, 0, categoryId).firstOrNull() ?: emptyList()
         }
     }
 

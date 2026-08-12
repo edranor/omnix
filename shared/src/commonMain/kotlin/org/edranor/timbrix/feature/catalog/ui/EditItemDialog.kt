@@ -79,6 +79,7 @@ fun EditItemDialog(
     onSetPrimaryImage: (String) -> Unit,
     onDeleteImage: (String) -> Unit,
     onReorderImages: (List<String>) -> Unit,
+    onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
 ) {
     var title by remember { mutableStateOf(item.title) }
     var issueDate by remember { mutableStateOf(item.issueDate ?: "") }
@@ -180,6 +181,32 @@ fun EditItemDialog(
     var overprintSourceId by remember { mutableStateOf(item.overprintRootSourceId ?: item.sourceId ?: "") }
     var overprintSourceRef by remember { mutableStateOf(item.overprintRootSourceRef ?: "") }
 
+    var searchVariantFor by remember { mutableStateOf<String?>(null) }
+
+    if (searchVariantFor != null && onSearchReferenceItem != null) {
+        VariantSearchDialog(
+            onSearch = onSearchReferenceItem,
+            onItemSelected = { sId, sRef ->
+                when (searchVariantFor) {
+                    "Major" -> {
+                        majorVariantSourceId = sId
+                        majorVariantSourceRef = sRef
+                    }
+                    "Minor" -> {
+                        minorVariantSourceId = sId
+                        minorVariantSourceRef = sRef
+                    }
+                    "Overprint" -> {
+                        overprintSourceId = sId
+                        overprintSourceRef = sRef
+                    }
+                }
+                searchVariantFor = null
+            },
+            onDismissRequest = { searchVariantFor = null }
+        )
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -251,6 +278,7 @@ fun EditItemDialog(
                                     overprintSourceId = id
                                     overprintSourceRef = ref
                                 },
+                                onSearchVariant = { type -> searchVariantFor = type }
                             )
                         else ->
                             Box(
@@ -812,6 +840,7 @@ fun EditImagesTab(
     onSetPrimaryImage: (String) -> Unit,
     onDeleteImage: (String) -> Unit,
     onReorderImages: (List<String>) -> Unit,
+    onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
     val pickImage = rememberImagePickerLauncher(onAddImage)
@@ -1299,6 +1328,7 @@ private fun EditVariantsTab(
     overprintSourceId: String,
     overprintSourceRef: String,
     onOverprintChange: (String, String) -> Unit,
+    onSearchVariant: (String) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
@@ -1312,9 +1342,9 @@ private fun EditVariantsTab(
 
         Spacer(modifier = Modifier.height(Dimens.paddingMedium))
 
-        VariantInputRow("Major Variant Root", majorVariantSourceId, majorVariantSourceRef, dataSources, onMajorVariantChange)
-        VariantInputRow("Minor Variant Root", minorVariantSourceId, minorVariantSourceRef, dataSources, onMinorVariantChange)
-        VariantInputRow("Overprint Root", overprintSourceId, overprintSourceRef, dataSources, onOverprintChange)
+        VariantInputRow("Major Variant Root", majorVariantSourceId, majorVariantSourceRef, dataSources, onMajorVariantChange) { onSearchVariant("Major") }
+        VariantInputRow("Minor Variant Root", minorVariantSourceId, minorVariantSourceRef, dataSources, onMinorVariantChange) { onSearchVariant("Minor") }
+        VariantInputRow("Overprint Root", overprintSourceId, overprintSourceRef, dataSources, onOverprintChange) { onSearchVariant("Overprint") }
     }
 }
 
@@ -1326,6 +1356,7 @@ private fun VariantInputRow(
     sourceRef: String,
     dataSources: List<org.edranor.timbrix.feature.referencedata.domain.DataSourceModel>,
     onChange: (String, String) -> Unit,
+    onSearch: () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium), verticalAlignment = Alignment.CenterVertically) {
         var expanded by remember { mutableStateOf(false) }
