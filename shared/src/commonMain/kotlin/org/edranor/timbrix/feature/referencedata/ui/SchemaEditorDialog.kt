@@ -402,7 +402,7 @@ fun SchemaEditorDialog(
 
                                                 androidx.compose.animation.AnimatedVisibility(visible = isPaletteExpanded && missingFixedFields.isNotEmpty()) {
                                                     Column(modifier = Modifier.fillMaxWidth().padding(top = Dimens.paddingMedium)) {
-                                                        Text("Click to add these standard fields to your schema (added to top)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        Text("Click to add these standard fields to your schema", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                         Spacer(modifier = Modifier.height(Dimens.paddingSmall))
                                                         
                                                         @OptIn(ExperimentalLayoutApi::class)
@@ -415,11 +415,16 @@ fun SchemaEditorDialog(
                                                                 FilterChip(
                                                                     selected = false,
                                                                     onClick = {
-                                                                        fields = listOf(DynamicFieldModel(
+                                                                        val newField = DynamicFieldModel(
                                                                             name = fixedName,
                                                                             type = org.edranor.timbrix.feature.catalog.domain.FixedFields.getDefaultType(fixedName),
                                                                             section = "core"
-                                                                        )) + fields
+                                                                        )
+                                                                        val lastFixedIndex = fields.indexOfLast { org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(it.name) }
+                                                                        val insertIndex = if (lastFixedIndex == -1) 0 else lastFixedIndex + 1
+                                                                        val newFields = fields.toMutableList()
+                                                                        newFields.add(insertIndex, newField)
+                                                                        fields = newFields
                                                                     },
                                                                     label = { Text(fixedName) },
                                                                     leadingIcon = { Icon(Icons.Default.Add, contentDescription = "Add") }
@@ -505,16 +510,12 @@ val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedFiel
                                                             tooltip = "Hide field in UI. Used only for imports/exports.",
                                                         )
                                                         Spacer(modifier = Modifier.width(Dimens.paddingMedium))
-                                                        if (!isFixed) {
-                                                            IconButton(onClick = {
-                                                                val newFields = fields.toMutableList()
-                                                                newFields.removeAt(index)
-                                                                fields = newFields
-                                                            }) {
-                                                                Icon(Icons.Default.Delete, "Delete Field")
-                                                            }
-                                                        } else {
-                                                            Spacer(modifier = Modifier.width(48.dp)) // Placeholder for delete button
+                                                        IconButton(onClick = {
+                                                            val newFields = fields.toMutableList()
+                                                            newFields.removeAt(index)
+                                                            fields = newFields
+                                                        }) {
+                                                            Icon(Icons.Default.Delete, "Delete Field")
                                                         }
                                                     }
 
