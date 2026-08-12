@@ -539,7 +539,7 @@ val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedFiel
                                                                     )
                                                                     .alpha(if (field.isIgnored) 0.5f else 1f),
                                                         ) {
-                                                            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
+                                                            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium), verticalAlignment = Alignment.CenterVertically) {
                                                                                                                                 var typeExpanded by remember { mutableStateOf(false) }
                                                                 ExposedDropdownMenuBox(
                                                                     expanded = typeExpanded,
@@ -576,19 +576,33 @@ val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedFiel
                                                                     }
                                                                 }
 
-                                                                OutlinedTextField(
-                                                                    value = field.regex ?: "",
-                                                                    onValueChange = { v ->
+                                                                CheckboxWithTooltip(
+                                                                    checked = field.readOnly,
+                                                                    onCheckedChange = { v ->
                                                                         val newFields = fields.toMutableList()
-                                                                        newFields[index] = field.copy(regex = v.takeIf { it.isNotBlank() })
+                                                                        newFields[index] = field.copy(readOnly = v)
                                                                         fields = newFields
                                                                     },
-                                                                    label = { Text("Regex Pattern (Optional)") },
-                                                                    singleLine = true,
+                                                                    label = "Read Only",
+                                                                    tooltip = "Field cannot be edited by the user, only populated by imports.",
                                                                     enabled = !field.isIgnored,
-                                                                    modifier = Modifier.weight(1f),
                                                                 )
                                                             }
+
+                                                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                                                            OutlinedTextField(
+                                                                value = field.regex ?: "",
+                                                                onValueChange = { v ->
+                                                                    val newFields = fields.toMutableList()
+                                                                    newFields[index] = field.copy(regex = v.takeIf { it.isNotBlank() })
+                                                                    fields = newFields
+                                                                },
+                                                                label = { Text("Regex Pattern (Optional)") },
+                                                                singleLine = true,
+                                                                enabled = !field.isIgnored && !field.readOnly,
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                            )
 
                                                             Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
@@ -616,7 +630,7 @@ val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedFiel
                                                                 },
                                                                 label = { Text("Allowed Values (Comma separated, Optional)") },
                                                                 singleLine = true,
-                                                                enabled = !field.isIgnored,
+                                                                enabled = !field.isIgnored && !field.readOnly,
                                                                 modifier = Modifier.fillMaxWidth(),
                                                             )
 
@@ -630,7 +644,7 @@ val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedFiel
                                                                         newFields[index] = field.copy(autocomplete = v)
                                                                         fields = newFields
                                                                     },
-                                                                    enabled = !field.isIgnored,
+                                                                    enabled = !field.isIgnored && !field.readOnly,
                                                                 )
                                                                 Text("Autocomplete dynamically from Database")
                                                             }
@@ -687,19 +701,6 @@ val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedFiel
                                                                     },
                                                                     label = "Show in Editor",
                                                                     tooltip = "Allow editing this field in the Item Edit dialog.",
-                                                                    enabled = !field.isIgnored,
-                                                                )
-                                                                Spacer(modifier = Modifier.width(Dimens.paddingMedium))
-
-                                                                CheckboxWithTooltip(
-                                                                    checked = field.readOnly,
-                                                                    onCheckedChange = { v ->
-                                                                        val newFields = fields.toMutableList()
-                                                                        newFields[index] = field.copy(readOnly = v)
-                                                                        fields = newFields
-                                                                    },
-                                                                    label = "Read Only",
-                                                                    tooltip = "Field cannot be edited by the user, only populated by imports.",
                                                                     enabled = !field.isIgnored,
                                                                 )
                                                                 Spacer(modifier = Modifier.width(Dimens.paddingMedium))
