@@ -17,6 +17,9 @@ class ItemDetailsViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val categoriesRepository: CategoriesRepository? = null,
 ) : ViewModel() {
+
+    private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
     private val _item = MutableStateFlow<ReferenceItemModel?>(null)
     val item: StateFlow<ReferenceItemModel?> = _item.asStateFlow()
 
@@ -68,9 +71,7 @@ class ItemDetailsViewModel(
                     if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
                         try {
                             val rules =
-                                kotlinx.serialization.json.Json {
-                                    ignoreUnknownKeys = true
-                                }.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(schemaStr)
+                                jsonParser.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(schemaStr)
                             _validationRules.value = rules.associateBy { it.name }
 
                             val autocompleteMap = mutableMapOf<String, List<String>>()

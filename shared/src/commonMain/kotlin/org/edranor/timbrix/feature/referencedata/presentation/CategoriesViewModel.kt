@@ -24,6 +24,9 @@ class CategoriesViewModel(
     private val publishersRepository: PublishersRepository?,
     private val referenceItemsRepository: org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository?,
 ) : ViewModel() {
+    private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val prettyJson = kotlinx.serialization.json.Json { prettyPrint = true }
+
     private val _appError = MutableStateFlow<String?>(null)
 
     /** StateFlow containing the current application error message, or null if no error. */
@@ -151,9 +154,7 @@ class CategoriesViewModel(
                         kotlinx.serialization.json.Json.parseToJsonElement(if (schemaStr.isBlank()) "[]" else schemaStr).let {
                             if (it is kotlinx.serialization.json.JsonArray) it else kotlinx.serialization.json.JsonArray(emptyList())
                         }
-                    kotlinx.serialization.json.Json {
-                        ignoreUnknownKeys = true
-                    }.decodeFromJsonElement(
+                    jsonParser.decodeFromJsonElement(
                         kotlinx.serialization.builtins.ListSerializer(
                             org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer(),
                         ),
@@ -183,9 +184,7 @@ class CategoriesViewModel(
                         ).let {
                             if (it is kotlinx.serialization.json.JsonArray) it else kotlinx.serialization.json.JsonArray(emptyList())
                         }
-                    kotlinx.serialization.json.Json {
-                        ignoreUnknownKeys = true
-                    }.decodeFromJsonElement(
+                    jsonParser.decodeFromJsonElement(
                         kotlinx.serialization.builtins.ListSerializer(
                             org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer(),
                         ),
@@ -215,9 +214,7 @@ class CategoriesViewModel(
             if (newFields.isEmpty()) return@withContext currentSchema
 
             val allFields = currentFields + newFields
-            kotlinx.serialization.json.Json {
-                prettyPrint = true
-            }.encodeToString(
+            prettyJson.encodeToString(
                 kotlinx.serialization.builtins.ListSerializer(org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer()),
                 allFields,
             )

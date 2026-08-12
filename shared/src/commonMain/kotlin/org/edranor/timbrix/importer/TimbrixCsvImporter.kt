@@ -29,6 +29,8 @@ class TimbrixCsvImporter(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val dataSourcesRepository: DataSourcesRepository,
 ) {
+    private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
     @OptIn(ExperimentalUuidApi::class)
     suspend fun importCsv(csvContent: String): ImportResult {
         val lines = csvContent.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -188,7 +190,7 @@ class TimbrixCsvImporter(
                         val schemaStr = cat?.schemaDefinition
                         if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
                             try {
-                                Json { ignoreUnknownKeys = true }.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(
+                                jsonParser.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(
                                     schemaStr,
                                 )
                             } catch (e: Exception) {

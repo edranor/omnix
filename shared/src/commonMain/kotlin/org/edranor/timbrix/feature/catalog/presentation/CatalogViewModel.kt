@@ -196,6 +196,7 @@ class CatalogViewModel(
         return repository.getDistinctValues(field, ast, _activeCategoryId.value)
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val savedDatasets: StateFlow<List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>> =
         _activeCategoryId.flatMapLatest { categoryId ->
             if (categoryId != null && repository != null) {

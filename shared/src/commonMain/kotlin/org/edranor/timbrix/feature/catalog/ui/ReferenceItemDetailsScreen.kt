@@ -110,10 +110,12 @@ fun ReferenceItemDetailsScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { 
-                        viewModel.loadItem(itemId)
-                        showEditDialog = true 
-                    }) {
+                    IconButton(
+                        onClick = {
+                            viewModel.loadItem(itemId)
+                            showEditDialog = true
+                        },
+                    ) {
                         Icon(imageVector = Icons.Default.Edit, contentDescription = "Edit")
                     }
                     IconButton(onClick = { showSettings = true }) {
@@ -546,13 +548,14 @@ private fun DetailRow(
         )
         if (value.isNullOrBlank()) {
             Box(
-                modifier = Modifier
-                    .weight(2f)
-                    .height(24.dp)
-                    .border(
-                        androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
-                        MaterialTheme.shapes.extraSmall
-                    )
+                modifier =
+                    Modifier
+                        .weight(2f)
+                        .height(24.dp)
+                        .border(
+                            androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                            MaterialTheme.shapes.extraSmall,
+                        ),
             )
         } else {
             Text(

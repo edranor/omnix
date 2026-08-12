@@ -30,6 +30,8 @@ class CatalogLayoutViewModel(
     private val repository: ReferenceItemsRepository?,
     private val categoriesRepository: CategoriesRepository?,
 ) : ViewModel() {
+    private val jsonParser = Json { ignoreUnknownKeys = true }
+
     private val _isTableView = MutableStateFlow(true)
 
     /** State representing whether the view is in table mode (true) or card mode (false). */
@@ -201,9 +203,7 @@ class CatalogLayoutViewModel(
             try {
                 val jsonArray = Json.parseToJsonElement(schemaStr).jsonArray
                 val fields =
-                    Json {
-                        ignoreUnknownKeys = true
-                    }.decodeFromJsonElement(
+                    jsonParser.decodeFromJsonElement(
                         kotlinx.serialization.builtins.ListSerializer(
                             org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer(),
                         ),
@@ -552,9 +552,7 @@ class CatalogLayoutViewModel(
                     val schemaStr = category?.schemaDefinition ?: "[]"
                     val jsonArray = Json.parseToJsonElement(schemaStr).jsonArray
                     val fields =
-                        Json {
-                            ignoreUnknownKeys = true
-                        }.decodeFromJsonElement(
+                        jsonParser.decodeFromJsonElement(
                             kotlinx.serialization.builtins.ListSerializer(
                                 org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer(),
                             ),
@@ -903,9 +901,7 @@ class CatalogLayoutViewModel(
             val fields =
                 try {
                     val jsonArray = Json.parseToJsonElement(schemaStr).jsonArray
-                    Json {
-                        ignoreUnknownKeys = true
-                    }.decodeFromJsonElement(
+                    jsonParser.decodeFromJsonElement(
                         kotlinx.serialization.builtins.ListSerializer(
                             org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer(),
                         ),

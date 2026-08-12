@@ -35,6 +35,8 @@ class ColnectImporter(
     private val countriesRepository: CountriesRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
 ) {
+    private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
     internal fun sanitizeValue(input: String): String {
         var cleaned = input
         // Decode common HTML entities first (Colnect uses &amp;, &quot;, &lt;, &gt;)
@@ -142,9 +144,7 @@ class ColnectImporter(
         val schema =
             if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
                 try {
-                    kotlinx.serialization.json.Json {
-                        ignoreUnknownKeys = true
-                    }.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(schemaStr)
+                    jsonParser.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(schemaStr)
                 } catch (e: Exception) {
                     emptyList<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>()
                 }

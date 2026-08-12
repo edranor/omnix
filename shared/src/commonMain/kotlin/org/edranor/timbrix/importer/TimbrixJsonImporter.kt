@@ -22,11 +22,13 @@ class TimbrixJsonImporter(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val dataSourcesRepository: DataSourcesRepository,
 ) {
+    private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
     @OptIn(ExperimentalEncodingApi::class)
     suspend fun importJson(jsonContent: String): ImportResult {
         val exportData =
             try {
-                Json { ignoreUnknownKeys = true }.decodeFromString<TimbrixExportData>(jsonContent)
+                jsonParser.decodeFromString<TimbrixExportData>(jsonContent)
             } catch (e: Exception) {
                 println("IMPORT ERROR: ${e.message}")
                 e.printStackTrace()
@@ -91,7 +93,7 @@ class TimbrixJsonImporter(
                             val schemaStr = cat?.schemaDefinition
                             if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
                                 try {
-                                    Json { ignoreUnknownKeys = true }.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(
+                                    jsonParser.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(
                                         schemaStr,
                                     )
                                 } catch (e: Exception) {

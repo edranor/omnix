@@ -17,10 +17,10 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -440,7 +440,7 @@ fun CatalogScreen(
                 actions = {
                     if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
                         TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                             tooltip = { PlainTooltip { Text("Save Dataset") } },
                             state = rememberTooltipState(),
                         ) {
@@ -454,7 +454,7 @@ fun CatalogScreen(
                     }
                     if (totalCount > 0) {
                         TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                             tooltip = { PlainTooltip { Text("Bulk Delete") } },
                             state = rememberTooltipState(),
                         ) {
@@ -467,7 +467,7 @@ fun CatalogScreen(
                         }
                     }
                     TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                         tooltip = { PlainTooltip { Text("Toggle Sort Bar") } },
                         state = rememberTooltipState(),
                     ) {
@@ -475,13 +475,13 @@ fun CatalogScreen(
                             showSortBar = !showSortBar
                         }) {
                             androidx.compose.material3.Icon(
-                                imageVector = Icons.Default.Sort,
+                                imageVector = Icons.AutoMirrored.Filled.Sort,
                                 contentDescription = "Toggle Sort Bar",
                             )
                         }
                     }
                     TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                         tooltip = { PlainTooltip { Text("Toggle Search Bar") } },
                         state = rememberTooltipState(),
                     ) {
@@ -495,7 +495,7 @@ fun CatalogScreen(
                         }
                     }
                     TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                         tooltip = { PlainTooltip { Text("Export to CSV") } },
                         state = rememberTooltipState(),
                     ) {
@@ -540,7 +540,7 @@ fun CatalogScreen(
                         }
                     }
                     TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                         tooltip = { PlainTooltip { Text("Design Layout") } },
                         state = rememberTooltipState(),
                     ) {
@@ -569,7 +569,7 @@ fun CatalogScreen(
                         }
                     }
                     TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                         tooltip = { PlainTooltip { Text(if (isTableView) "Switch to Cards" else "Switch to Table") } },
                         state = rememberTooltipState(),
                     ) {
@@ -581,7 +581,7 @@ fun CatalogScreen(
                             enabled = activeCategoryId != null,
                         ) {
                             androidx.compose.material3.Icon(
-                                imageVector = if (isTableView) Icons.Default.GridView else Icons.Default.ViewList,
+                                imageVector = if (isTableView) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList,
                                 contentDescription = if (isTableView) "Switch to Cards" else "Switch to Table",
                                 tint =
                                     if (activeCategoryId != null) {
@@ -624,7 +624,7 @@ fun CatalogScreen(
                     val trailingIcons: @Composable () -> Unit = {
                         androidx.compose.foundation.layout.Row {
                             TooltipBox(
-                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                                 tooltip = {
                                     PlainTooltip {
                                         Text(
@@ -650,7 +650,7 @@ fun CatalogScreen(
 
                             if (searchQuery.isNotEmpty()) {
                                 TooltipBox(
-                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                                     tooltip = { PlainTooltip { Text("Clear search") } },
                                     state = rememberTooltipState(),
                                 ) {
@@ -663,7 +663,7 @@ fun CatalogScreen(
                                 }
                             }
                             TooltipBox(
-                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                                 tooltip = { PlainTooltip { Text("Search Builder") } },
                                 state = rememberTooltipState(),
                             ) {
@@ -812,7 +812,7 @@ fun CatalogScreen(
                     val sortTrailingIcons: @Composable () -> Unit = {
                         androidx.compose.foundation.layout.Row {
                             TooltipBox(
-                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                                 tooltip = {
                                     PlainTooltip {
                                         Text(
@@ -838,7 +838,7 @@ fun CatalogScreen(
 
                             if (sortQuery.isNotEmpty()) {
                                 TooltipBox(
-                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                                     tooltip = { PlainTooltip { Text("Clear sort") } },
                                     state = rememberTooltipState(),
                                 ) {
@@ -851,7 +851,7 @@ fun CatalogScreen(
                                 }
                             }
                             TooltipBox(
-                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
                                 tooltip = { PlainTooltip { Text("Sort Builder") } },
                                 state = rememberTooltipState(),
                             ) {
