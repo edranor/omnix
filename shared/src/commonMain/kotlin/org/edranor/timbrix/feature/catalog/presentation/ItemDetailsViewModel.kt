@@ -17,7 +17,6 @@ class ItemDetailsViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val categoriesRepository: CategoriesRepository? = null,
 ) : ViewModel() {
-
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     private val _item = MutableStateFlow<ReferenceItemModel?>(null)

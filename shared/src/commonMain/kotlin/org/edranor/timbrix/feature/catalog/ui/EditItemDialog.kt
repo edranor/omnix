@@ -5,9 +5,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.material3.DropdownMenu
@@ -556,7 +556,10 @@ private fun EditDetailsTab(
                                                 expanded = true
                                             },
                                             label = { Text(key) },
-                                            modifier = Modifier.menuAnchor(type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                                            modifier =
+                                                Modifier.menuAnchor(
+                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                ).fillMaxWidth(),
                                             enabled = !isReadOnly,
                                             singleLine = !(rule?.wrap ?: false),
                                             isError = isError,
@@ -792,7 +795,9 @@ private fun ImageCard(
                         IconButton(onClick = onMoveLeft) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Move Left") }
                     }
                     if (onMoveRight != null) {
-                        IconButton(onClick = onMoveRight) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Move Right") }
+                        IconButton(
+                            onClick = onMoveRight,
+                        ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Move Right") }
                     }
                     Spacer(Modifier.weight(1f))
                     if (!isPrimary) {

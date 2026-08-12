@@ -427,7 +427,10 @@ fun SchemaEditorDialog(
                                                                         readOnly = true,
                                                                         enabled = !field.isIgnored,
                                                                         label = { Text("Type") },
-                                                                        modifier = Modifier.menuAnchor(type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                                                                        modifier =
+                                                                            Modifier.menuAnchor(
+                                                                                type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                                            ),
                                                                     )
                                                                     ExposedDropdownMenu(
                                                                         expanded = typeExpanded,
@@ -617,7 +620,10 @@ fun SchemaEditorDialog(
                                                                         readOnly = true,
                                                                         enabled = !field.isIgnored,
                                                                         label = { Text("Editor Width") },
-                                                                        modifier = Modifier.menuAnchor(type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                                                                        modifier =
+                                                                            Modifier.menuAnchor(
+                                                                                type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                                            ).fillMaxWidth(),
                                                                     )
                                                                     ExposedDropdownMenu(
                                                                         expanded = widthExpanded,
@@ -766,7 +772,10 @@ private fun CheckboxWithTooltip(
     enabled: Boolean = true,
 ) {
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
+        positionProvider =
+            TooltipDefaults.rememberTooltipPositionProvider(
+                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+            ),
         tooltip = { PlainTooltip { Text(tooltip) } },
         state = rememberTooltipState(),
     ) {
@@ -786,7 +795,10 @@ private fun IconButtonWithTooltip(
     contentDescription: String,
 ) {
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
+        positionProvider =
+            TooltipDefaults.rememberTooltipPositionProvider(
+                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+            ),
         tooltip = { PlainTooltip { Text(tooltip) } },
         state = rememberTooltipState(),
     ) {

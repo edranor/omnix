@@ -222,7 +222,10 @@ private fun RuleEditorDialog(
                         label = { Text("Source ID (Optional)") },
                         trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = sourceExpanded) },
                         colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier = Modifier.menuAnchor(type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        modifier =
+                            Modifier.menuAnchor(
+                                type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                            ).fillMaxWidth(),
                     )
                     ExposedDropdownMenu(
                         expanded = sourceExpanded,
@@ -259,7 +262,10 @@ private fun RuleEditorDialog(
                         label = { Text("Category (Optional)") },
                         trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
                         colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        modifier = Modifier.menuAnchor(type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        modifier =
+                            Modifier.menuAnchor(
+                                type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                            ).fillMaxWidth(),
                     )
                     ExposedDropdownMenu(
                         expanded = categoryExpanded,
@@ -368,7 +374,10 @@ private fun RuleEditorDialog(
                             },
                             colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                             singleLine = true,
-                            modifier = Modifier.menuAnchor(type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                            modifier =
+                                Modifier.menuAnchor(
+                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                ).fillMaxWidth(),
                         )
 
                         if (filteredAvailable.isNotEmpty()) {
