@@ -30,7 +30,7 @@ Timbrix allows you to create multiple isolated environments for your collections
 
 To maintain a clean and standardized catalog, Timbrix uses **Reference Data**. Reference Data acts as building blocks for your collection items. You can manage Reference Data in their respective tabs.
 
-- **Categories**: Define what types of items you are collecting (e.g., Stamps, Coins). Categories are incredibly powerful because they support custom **UI Schemas** and **Validation Schemas**. This allows you to define custom dynamic fields specifically for that category. You can also assign a **Global Default Catalog** (e.g., Michel, Scott) for the category.
+- **Categories**: Define what types of items you are collecting (e.g., Stamps, Coins). Categories are incredibly powerful because they support custom **UI Schemas** and **Validation Schemas**. This allows you to define custom dynamic fields specifically for that category. You can also assign a **Global Default Catalog** (e.g., Michel, Scott) for the category. You can also **Import** and **Export** your schemas as JSON files to easily share or back up your configurations.
 - **Countries**: Define the countries or territories of origin for your items. Countries can also store their own default catalog overrides.
 - **Denominations**: Define currencies and values (e.g., Cents, Francs, Pence).
 - **Conditions**: Standardize item conditions (e.g., Mint Never Hinged, Used, Fine).
@@ -108,7 +108,7 @@ Instead, Timbrix provides two distinct but complementary systems to handle this:
 ### Category Schema & Derived Fields
 The **Category Schema** dictates *how* item details should be presented in the user interface. You manage this in the **Reference Data > Categories** screen by clicking the "Edit Schema" (JSON) icon. 
 
-The schema allows you to group fields logically, define what component type they should use (e.g., text, tag, number), and control where they appear in the UI.
+The schema allows you to group fields logically, define what component type they should use (e.g., text, tag, number), and control where they appear in the UI. You can also specify the `editor_width` for each field (`small`, `medium`, or `full`) to create a more organized and space-efficient layout on the item edit screen.
 
 **Derived Fields (Templates)**
 The Category Schema is evaluated *every time an item is loaded in the UI*. This makes it incredibly powerful for creating **Derived Fields**—fields that don't actually exist in the database, but are dynamically constructed on the fly from other existing properties using templates.
