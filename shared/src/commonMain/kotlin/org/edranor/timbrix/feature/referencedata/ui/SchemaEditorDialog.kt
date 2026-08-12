@@ -149,7 +149,7 @@ fun SchemaEditorDialog(
                     emptyList()
                 }
 
-            fields =
+            val mappedFields =
                 parsedFields.map { fieldDef ->
                     DynamicFieldModel(
                         name = fieldDef.name,
@@ -170,6 +170,24 @@ fun SchemaEditorDialog(
                         section = fieldDef.section ?: "other",
                     )
                 }
+
+            val existingSectionNames = mappedFields.filter { it.type == "section" }.map { it.name }.toSet()
+            val usedSectionNames = mappedFields.filter { it.type != "section" && it.type != "spacer" }.map { it.section }.toSet()
+            val missingSectionNames = usedSectionNames - existingSectionNames
+
+            val generatedSectionFields =
+                missingSectionNames.filter { it != "other" && it.isNotBlank() }.map { sectionName ->
+                    DynamicFieldModel(
+                        name = sectionName,
+                        type = "section",
+                        editorWidth = "medium",
+                    )
+                }
+
+            fields = generatedSectionFields + mappedFields
+
+            // Note: sectionFields in the UI uses `fields.filter { it.type == "section" }`
+            // and this now correctly includes generated sections since `fields` is updated!
             jsonError = null
             jsonToVisualParsed = true
         } catch (e: Exception) {
