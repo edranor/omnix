@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.SortByAlpha
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Code
@@ -289,6 +291,14 @@ fun SchemaEditorDialog(
                             }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (!isJsonMode && jsonToVisualParsed) {
+                                IconButtonWithTooltip(
+                                    onClick = { isSortedAlphabetically = !isSortedAlphabetically },
+                                    icon = if (isSortedAlphabetically) androidx.compose.material.icons.Icons.Filled.SortByAlpha else androidx.compose.material.icons.Icons.Filled.FormatListNumbered,
+                                    tooltip = if (isSortedAlphabetically) "Sorted Alphabetically (A-Z)" else "Sorted by Position (1-9)",
+                                    contentDescription = "Toggle Sort Order",
+                                )
+                            }
                             IconButtonWithTooltip(
                                 onClick = {
                                     if (!isJsonMode) applyStateToJson()
@@ -332,18 +342,7 @@ fun SchemaEditorDialog(
                     Box(modifier = Modifier.weight(1f)) {
                         if (!isJsonMode && jsonToVisualParsed) {
                             Column(modifier = Modifier.fillMaxSize()) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
-                                    horizontalArrangement = Arrangement.End,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    IconButtonWithTooltip(
-                                        onClick = { isSortedAlphabetically = !isSortedAlphabetically },
-                                        icon = if (isSortedAlphabetically) Icons.Default.Menu else androidx.compose.material.icons.automirrored.filled.List,
-                                        tooltip = if (isSortedAlphabetically) "Sorted Alphabetically (A-Z)" else "Sorted by Position (1-9)",
-                                        contentDescription = "Toggle Sort Order",
-                                    )
-                                }
+                                
                                 Card(
                                     modifier = Modifier.fillMaxWidth().weight(1f),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
