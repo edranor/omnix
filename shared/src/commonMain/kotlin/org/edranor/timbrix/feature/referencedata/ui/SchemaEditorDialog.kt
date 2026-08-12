@@ -358,10 +358,14 @@ fun SchemaEditorDialog(
 
                                     val reorderableState =
                                         rememberReorderableLazyListState(listState) { from, to ->
-                                            fields =
-                                                displayFields.toMutableList().apply {
-                                                    add(to.index, removeAt(from.index))
-                                                }
+                                            val fromIndex = from.index - 1
+                                            val toIndex = to.index - 1
+                                            if (fromIndex in displayFields.indices && toIndex in displayFields.indices) {
+                                                fields =
+                                                    displayFields.toMutableList().apply {
+                                                        add(toIndex, removeAt(fromIndex))
+                                                    }
+                                            }
                                         }
 
                                     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium)) {
