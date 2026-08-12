@@ -209,8 +209,8 @@ class CatalogLayoutViewModel(
                         ),
                         jsonArray,
                     )
-                schemaAvailable = fields.filter { !it.visibility.ignored }.map { "dyn_" + it.name }
-                schemaDefaultTable = fields.filter { it.visibility.in_lists && !it.visibility.ignored }.map { "dyn_" + it.name }
+                schemaAvailable = fields.filter { !it.visibility.ignored && it.type != "spacer" }.map { "dyn_" + it.name }
+                schemaDefaultTable = fields.filter { it.visibility.in_lists && !it.visibility.ignored && it.type != "spacer" }.map { "dyn_" + it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
             } catch (e: Exception) {
                 // Ignore parse errors

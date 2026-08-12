@@ -292,28 +292,46 @@ private fun DetailsTab(
                     org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Country.id -> "Country" to item.displayCountry
                     org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Title.id -> "Title" to item.title
                     org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.SourceRef.id -> "Source Ref" to item.sourceRef
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DataSource.id -> "Data Source" to (item.sourceFullName ?: item.sourceId)
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.CatalogCode.id -> "Catalog Code" to item.catalogCode
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Publisher.id -> "Publisher" to (item.defaultCatalogFullName ?: item.defaultCatalogName)
+                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DataSource.id ->
+                        "Data Source" to
+                            (item.sourceFullName ?: item.sourceId)
+                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.CatalogCode.id ->
+                        "Catalog Code" to
+                            item.catalogCode
+                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Publisher.id ->
+                        "Publisher" to
+                            (item.defaultCatalogFullName ?: item.defaultCatalogName)
                     org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Category.id ->
                         "Category" to
                             item.categoryId?.removePrefix("cat_")?.replaceFirstChar {
                                 if (it.isLowerCase()) it.titlecase() else it.toString()
                             }
                     org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Issued.id -> "Issue Date" to item.issueDate
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.IssueYear.id -> "Issue Year" to (item.issueDate?.take(4) ?: "")
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.FaceValue.id -> "Face Value" to item.displayFaceValue
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Denomination.id -> "Denomination" to item.displayDenominationName
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MajorVariant.id -> "Major Variant" to item.majorVariantRootSourceRef
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MinorVariant.id -> "Minor Variant" to item.minorVariantRootSourceRef
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Overprint.id -> "Overprint" to item.overprintRootSourceRef
+                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.IssueYear.id ->
+                        "Issue Year" to
+                            (item.issueDate?.take(4) ?: "")
+                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.FaceValue.id ->
+                        "Face Value" to
+                            item.displayFaceValue
+                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Denomination.id ->
+                        "Denomination" to
+                            item.displayDenominationName
+                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MajorVariant.id ->
+                        "Major Variant" to
+                            item.majorVariantRootSourceRef
+                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MinorVariant.id ->
+                        "Minor Variant" to
+                            item.minorVariantRootSourceRef
+                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Overprint.id ->
+                        "Overprint" to
+                            item.overprintRootSourceRef
                     else -> {
                         if (columnId.startsWith("blank_")) {
                             "Blank" to "BLANK_VALUE"
                         } else if (columnId.startsWith("dyn_")) {
                             val key = columnId.removePrefix("dyn_")
                             val rule = validationRules.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
-                            if (rule?.visibility?.in_details == false) {
+                            if (rule?.visibility?.in_details == false || rule?.type == "spacer") {
                                 columnId to null
                             } else {
                                 val displayKey = key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
@@ -916,7 +934,12 @@ private fun VariantRow(
                 text = titleText,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (isCurrentItem) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (isCurrentItem) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current,
+                color =
+                    if (isCurrentItem) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        androidx.compose.material3.LocalContentColor.current
+                    },
             )
 
             val details =
@@ -935,7 +958,11 @@ private fun VariantRow(
                     verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                 ) {
                     details.forEach { detail ->
-                        Text(text = detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

@@ -8,9 +8,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -205,7 +205,7 @@ fun EditItemDialog(
                 }
                 searchVariantFor = null
             },
-            onDismissRequest = { searchVariantFor = null }
+            onDismissRequest = { searchVariantFor = null },
         )
     }
 
@@ -216,16 +216,16 @@ fun EditItemDialog(
     val hasUnsavedChanges by remember {
         derivedStateOf {
             title != item.title ||
-            issueDate != (item.issueDate ?: "") ||
-            faceValue != (item.faceValue ?: "") ||
-            majorVariantSourceId != (item.majorVariantRootSourceId ?: item.sourceId ?: "") ||
-            majorVariantSourceRef != (item.majorVariantRootSourceRef ?: "") ||
-            minorVariantSourceId != (item.minorVariantRootSourceId ?: item.sourceId ?: "") ||
-            minorVariantSourceRef != (item.minorVariantRootSourceRef ?: "") ||
-            overprintSourceId != (item.overprintRootSourceId ?: item.sourceId ?: "") ||
-            overprintSourceRef != (item.overprintRootSourceRef ?: "") ||
-            initialDetailsStr != detailsList.joinToString { "${it.first}=${it.second}" } ||
-            initialCatalogsStr != catalogsList.joinToString { "${it.code}=${it.name}=${it.value}" }
+                issueDate != (item.issueDate ?: "") ||
+                faceValue != (item.faceValue ?: "") ||
+                majorVariantSourceId != (item.majorVariantRootSourceId ?: item.sourceId ?: "") ||
+                majorVariantSourceRef != (item.majorVariantRootSourceRef ?: "") ||
+                minorVariantSourceId != (item.minorVariantRootSourceId ?: item.sourceId ?: "") ||
+                minorVariantSourceRef != (item.minorVariantRootSourceRef ?: "") ||
+                overprintSourceId != (item.overprintRootSourceId ?: item.sourceId ?: "") ||
+                overprintSourceRef != (item.overprintRootSourceRef ?: "") ||
+                initialDetailsStr != detailsList.joinToString { "${it.first}=${it.second}" } ||
+                initialCatalogsStr != catalogsList.joinToString { "${it.code}=${it.name}=${it.value}" }
         }
     }
 
@@ -250,7 +250,7 @@ fun EditItemDialog(
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmClose = false }) { Text("Keep Editing") }
-            }
+            },
         )
     }
 
@@ -259,7 +259,8 @@ fun EditItemDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(0.95f), // 95% of screen
+            // 95% of screen
+            modifier = Modifier.fillMaxSize(0.95f),
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.background,
         ) {
@@ -328,7 +329,7 @@ fun EditItemDialog(
                                     overprintSourceId = id
                                     overprintSourceRef = ref
                                 },
-                                onSearchVariant = { type -> searchVariantFor = type }
+                                onSearchVariant = { type -> searchVariantFor = type },
                             )
                         else ->
                             Box(
@@ -520,6 +521,12 @@ fun EditDetailsTab(
                         }
 
                         val widthModifier = Modifier.width((maxW - space * 7) / 8 * itemEighths + space * (itemEighths - 1))
+
+                        if (ruleForRemovable?.type == "spacer") {
+                            androidx.compose.foundation.layout.Spacer(modifier = widthModifier.height(56.dp))
+                            currentRowEighths += itemEighths
+                            continue
+                        }
 
                         // Render Fixed Field
                         if (isFixed) {
@@ -1392,9 +1399,19 @@ private fun EditVariantsTab(
 
         Spacer(modifier = Modifier.height(Dimens.paddingMedium))
 
-        VariantInputRow("Major Variant Root", majorVariantSourceId, majorVariantSourceRef, dataSources, onMajorVariantChange) { onSearchVariant("Major") }
-        VariantInputRow("Minor Variant Root", minorVariantSourceId, minorVariantSourceRef, dataSources, onMinorVariantChange) { onSearchVariant("Minor") }
-        VariantInputRow("Overprint Root", overprintSourceId, overprintSourceRef, dataSources, onOverprintChange) { onSearchVariant("Overprint") }
+        VariantInputRow("Major Variant Root", majorVariantSourceId, majorVariantSourceRef, dataSources, onMajorVariantChange) {
+            onSearchVariant("Major")
+        }
+        VariantInputRow("Minor Variant Root", minorVariantSourceId, minorVariantSourceRef, dataSources, onMinorVariantChange) {
+            onSearchVariant("Minor")
+        }
+        VariantInputRow(
+            "Overprint Root",
+            overprintSourceId,
+            overprintSourceRef,
+            dataSources,
+            onOverprintChange,
+        ) { onSearchVariant("Overprint") }
     }
 }
 
@@ -1453,9 +1470,12 @@ private fun VariantInputRow(
             modifier = Modifier.weight(1f),
             trailingIcon = {
                 androidx.compose.material3.IconButton(onClick = onSearch) {
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Search, contentDescription = "Search Catalog")
+                    androidx.compose.material3.Icon(
+                        androidx.compose.material.icons.Icons.Default.Search,
+                        contentDescription = "Search Catalog",
+                    )
                 }
-            }
+            },
         )
     }
 }

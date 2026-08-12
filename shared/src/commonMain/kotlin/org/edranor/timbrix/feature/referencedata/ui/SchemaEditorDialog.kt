@@ -184,9 +184,19 @@ fun SchemaEditorDialog(
                     type = field.type,
                     template = field.template.takeIf { it.isNotBlank() },
                     regex = field.regex?.takeIf { it.isNotBlank() },
-                    allowed_values = field.allowedValues.split(",").map { it.trim() }.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() },
+                    allowed_values =
+                        field.allowedValues
+                            .split(",")
+                            .map { it.trim() }
+                            .filter { it.isNotBlank() }
+                            .takeIf { it.isNotEmpty() },
                     autocomplete = field.autocomplete,
-                    import_aliases = field.importAliases.split(",").map { it.trim() }.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() },
+                    import_aliases =
+                        field.importAliases
+                            .split(",")
+                            .map { it.trim() }
+                            .filter { it.isNotBlank() }
+                            .takeIf { it.isNotEmpty() },
                     read_only = field.readOnly,
                     required = field.required,
                     wrap = field.wrap,
@@ -201,7 +211,8 @@ fun SchemaEditorDialog(
                     section = field.section,
                 )
             }
-        jsonSchema = prettyJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer()), fieldDefs)
+        jsonSchema =
+            prettyJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer()), fieldDefs)
     }
 
     LaunchedEffect(Unit) {
@@ -296,7 +307,12 @@ fun SchemaEditorDialog(
                             if (!isJsonMode && jsonToVisualParsed) {
                                 IconButtonWithTooltip(
                                     onClick = { isSortedAlphabetically = !isSortedAlphabetically },
-                                    icon = if (isSortedAlphabetically) androidx.compose.material.icons.Icons.Filled.FormatListNumbered else androidx.compose.material.icons.Icons.Filled.SortByAlpha,
+                                    icon =
+                                        if (isSortedAlphabetically) {
+                                            androidx.compose.material.icons.Icons.Filled.FormatListNumbered
+                                        } else {
+                                            androidx.compose.material.icons.Icons.Filled.SortByAlpha
+                                        },
                                     tooltip = if (isSortedAlphabetically) "Sort by Position (1-9)" else "Sort Alphabetically (A-Z)",
                                     contentDescription = "Toggle Sort Order",
                                 )
@@ -387,29 +403,51 @@ fun SchemaEditorDialog(
                                                 }
 
                                             Column(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium)) {
-                                                Row(
+                                                @OptIn(ExperimentalLayoutApi::class)
+                                                FlowRow(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
                                                 ) {
                                                     OutlinedButton(
                                                         onClick = {
-                                                            fields = listOf(DynamicFieldModel(name = "New_Field_${fields.size + 1}")) + fields
+                                                            fields = listOf(
+                                                                DynamicFieldModel(name = "New_Field_${fields.size + 1}"),
+                                                            ) + fields
                                                         },
-                                                        modifier = Modifier.weight(1f),
                                                     ) {
                                                         Icon(Icons.Default.Add, contentDescription = null)
                                                         Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                                                         Text("Add Dynamic Field")
                                                     }
 
+                                                    OutlinedButton(
+                                                        onClick = {
+                                                            val spacerCount = fields.count { it.type == "spacer" }
+                                                            fields = listOf(
+                                                                DynamicFieldModel(
+                                                                    name = "_spacer_${spacerCount + 1}",
+                                                                    type = "spacer",
+                                                                    editorWidth = "medium",
+                                                                ),
+                                                            ) + fields
+                                                        },
+                                                    ) {
+                                                        Icon(Icons.Default.Add, contentDescription = null)
+                                                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                                                        Text("Add Spacer")
+                                                    }
+
                                                     if (missingFixedFields.isNotEmpty()) {
                                                         OutlinedButton(
                                                             onClick = { isPaletteExpanded = !isPaletteExpanded },
-                                                            modifier = Modifier.weight(1f),
                                                         ) {
                                                             Icon(
-                                                                if (isPaletteExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                                                if (isPaletteExpanded) {
+                                                                    Icons.Default.ExpandLess
+                                                                } else {
+                                                                    Icons.Default.ExpandMore
+                                                                },
                                                                 contentDescription = null,
                                                             )
                                                             Spacer(modifier = Modifier.width(Dimens.paddingSmall))
@@ -443,6 +481,7 @@ fun SchemaEditorDialog(
                                                                             DynamicFieldModel(
                                                                                 name = fixedName,
                                                                                 type =
+
                                                                                     org.edranor.timbrix.feature.catalog.domain.FixedFields.getDefaultType(
                                                                                         fixedName,
                                                                                     ),
@@ -454,13 +493,23 @@ fun SchemaEditorDialog(
                                                                                     it.name,
                                                                                 )
                                                                             }
-                                                                        val insertIndex = if (lastFixedIndex == -1) 0 else lastFixedIndex + 1
+                                                                        val insertIndex =
+                                                                            if (lastFixedIndex == -1) {
+                                                                                0
+                                                                            } else {
+                                                                                lastFixedIndex + 1
+                                                                            }
                                                                         val newFields = fields.toMutableList()
                                                                         newFields.add(insertIndex, newField)
                                                                         fields = newFields
                                                                     },
                                                                     label = { Text(fixedName) },
-                                                                    leadingIcon = { Icon(Icons.Default.Add, contentDescription = "Add") },
+                                                                    leadingIcon = {
+                                                                        Icon(
+                                                                            Icons.Default.Add,
+                                                                            contentDescription = "Add",
+                                                                        )
+                                                                    },
                                                                 )
                                                             }
                                                         }
@@ -511,7 +560,11 @@ fun SchemaEditorDialog(
                                                             }
                                                             if (!field.isIgnored) {
                                                                 Icon(
-                                                                    if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                                                    if (isExpanded) {
+                                                                        Icons.Default.ExpandLess
+                                                                    } else {
+                                                                        Icons.Default.ExpandMore
+                                                                    },
                                                                     contentDescription = "Expand",
                                                                 )
                                                             } else {
@@ -551,8 +604,18 @@ fun SchemaEditorDialog(
                                                                                 fields = newFields
                                                                                 if (v) isExpanded = false
                                                                             },
-                                                                            icon = if (field.isIgnored) androidx.compose.material.icons.Icons.Filled.Visibility else androidx.compose.material.icons.Icons.Filled.VisibilityOff,
-                                                                            tooltip = if (field.isIgnored) "Field is hidden. Click to show." else "Field is visible. Click to hide.",
+                                                                            icon =
+                                                                                if (field.isIgnored) {
+                                                                                    androidx.compose.material.icons.Icons.Filled.Visibility
+                                                                                } else {
+                                                                                    androidx.compose.material.icons.Icons.Filled.VisibilityOff
+                                                                                },
+                                                                            tooltip =
+                                                                                if (field.isIgnored) {
+                                                                                    "Field is hidden. Click to show."
+                                                                                } else {
+                                                                                    "Field is visible. Click to hide."
+                                                                                },
                                                                             contentDescription = "Toggle Visibility",
                                                                         )
                                                                         IconButtonWithTooltip(
@@ -583,7 +646,8 @@ fun SchemaEditorDialog(
                                                                         .alpha(if (field.isIgnored) 0.5f else 1f),
                                                             ) {
                                                                 Row(
-                                                                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                                                                    horizontalArrangement =
+                                                                        Arrangement.spacedBy(Dimens.paddingMedium),
                                                                     verticalAlignment = Alignment.CenterVertically,
                                                                 ) {
                                                                     var typeExpanded by remember {
@@ -594,7 +658,12 @@ fun SchemaEditorDialog(
                                                                     ExposedDropdownMenuBox(
                                                                         expanded = typeExpanded,
                                                                         onExpandedChange = {
-                                                                            if (!field.isIgnored && !org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(field.name)) typeExpanded = it
+                                                                            if (!field.isIgnored &&
+
+                                                                                !org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(field.name)
+                                                                            ) {
+                                                                                typeExpanded = it
+                                                                            }
                                                                         },
                                                                         modifier = Modifier.weight(1f),
                                                                     ) {
@@ -602,18 +671,29 @@ fun SchemaEditorDialog(
                                                                             value = field.type,
                                                                             onValueChange = {},
                                                                             readOnly = true,
-                                                                            enabled = !field.isIgnored && !org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(field.name),
+                                                                            enabled =
+                                                                                !field.isIgnored &&
+
+                                                                                    !org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(field.name),
                                                                             label = { Text("Type") },
                                                                             modifier =
                                                                                 Modifier.menuAnchor(
-                                                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                                                    type =
+                                                                                        androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
                                                                                 ),
                                                                         )
                                                                         ExposedDropdownMenu(
                                                                             expanded = typeExpanded,
                                                                             onDismissRequest = { typeExpanded = false },
                                                                         ) {
-                                                                            listOf("text", "number", "boolean", "derived", "tags").forEach {
+                                                                            listOf(
+                                                                                "text",
+                                                                                "number",
+                                                                                "boolean",
+                                                                                "derived",
+                                                                                "tags",
+                                                                                "spacer",
+                                                                            ).forEach {
                                                                                     t ->
                                                                                 DropdownMenuItem(
                                                                                     text = { Text(t) },
@@ -628,75 +708,131 @@ fun SchemaEditorDialog(
                                                                         }
                                                                     }
 
-                                                                    CheckboxWithTooltip(
-                                                                        checked = field.readOnly,
-                                                                        onCheckedChange = { v ->
-                                                                            val newFields = fields.toMutableList()
-                                                                            newFields[index] = field.copy(readOnly = v)
-                                                                            fields = newFields
+                                                                    var widthExpanded by remember { mutableStateOf(false) }
+                                                                    ExposedDropdownMenuBox(
+                                                                        expanded = widthExpanded,
+                                                                        onExpandedChange = {
+                                                                            if (!field.isIgnored) widthExpanded = it
                                                                         },
-                                                                        label = "Read Only",
-                                                                        tooltip = "Field cannot be edited by the user, only populated by imports.",
-                                                                        enabled = !field.isIgnored,
-                                                                    )
+                                                                        modifier = Modifier.weight(1f),
+                                                                    ) {
+                                                                        OutlinedTextField(
+                                                                            value = field.editorWidth,
+                                                                            onValueChange = {},
+                                                                            readOnly = true,
+                                                                            enabled = !field.isIgnored,
+                                                                            label = { Text("Width") },
+                                                                            modifier =
+                                                                                Modifier.menuAnchor(
+                                                                                    type =
+                                                                                        androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                                                ),
+                                                                        )
+                                                                        ExposedDropdownMenu(
+                                                                            expanded = widthExpanded,
+                                                                            onDismissRequest = { widthExpanded = false },
+                                                                        ) {
+                                                                            listOf("tiny", "small", "medium", "large").forEach { w ->
+                                                                                DropdownMenuItem(
+                                                                                    text = { Text(w) },
+                                                                                    onClick = {
+                                                                                        val newFields = fields.toMutableList()
+                                                                                        newFields[index] = field.copy(editorWidth = w)
+                                                                                        fields = newFields
+                                                                                        widthExpanded = false
+                                                                                    },
+                                                                                )
+                                                                            }
+                                                                        }
+                                                                    }
 
-                                                                    CheckboxWithTooltip(
-                                                                        checked = field.required,
-                                                                        onCheckedChange = { v ->
-                                                                            val newFields = fields.toMutableList()
-                                                                            newFields[index] = field.copy(required = v)
-                                                                            fields = newFields
-                                                                        },
-                                                                        label = "Required",
-                                                                        tooltip = "Field must be populated when editing.",
-                                                                        enabled = !field.isIgnored && !field.readOnly,
-                                                                    )
+                                                                    if (field.type != "spacer") {
+                                                                        CheckboxWithTooltip(
+                                                                            checked = field.readOnly,
+                                                                            onCheckedChange = { v ->
+                                                                                val newFields = fields.toMutableList()
+                                                                                newFields[index] = field.copy(readOnly = v)
+                                                                                fields = newFields
+                                                                            },
+                                                                            label = "Read Only",
+                                                                            tooltip =
+                                                                                "Field cannot be edited by the user, " +
+                                                                                    "only populated by imports.",
+                                                                            enabled = !field.isIgnored,
+                                                                        )
+
+                                                                        CheckboxWithTooltip(
+                                                                            checked = field.required,
+                                                                            onCheckedChange = { v ->
+                                                                                val newFields = fields.toMutableList()
+                                                                                newFields[index] = field.copy(required = v)
+                                                                                fields = newFields
+                                                                            },
+                                                                            label = "Required",
+                                                                            tooltip = "Field must be populated when editing.",
+                                                                            enabled = !field.isIgnored && !field.readOnly,
+                                                                        )
+                                                                    }
                                                                 }
 
-                                                                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                                                                if (field.type != "spacer") {
+                                                                    Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
-                                                                OutlinedTextField(
-                                                                    value = field.regex ?: "",
-                                                                    onValueChange = { v ->
-                                                                        val newFields = fields.toMutableList()
-                                                                        newFields[index] = field.copy(regex = v.takeIf { it.isNotBlank() })
-                                                                        fields = newFields
-                                                                    },
-                                                                    label = { Text("Regex Pattern (Optional)") },
-                                                                    singleLine = true,
-                                                                    enabled = !field.isIgnored && !field.readOnly,
-                                                                    modifier = Modifier.fillMaxWidth(),
-                                                                )
-
-                                                                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
-                                                                if (field.type == "derived") {
                                                                     OutlinedTextField(
-                                                                        value = field.template,
+                                                                        value = field.regex ?: "",
                                                                         onValueChange = { v ->
                                                                             val newFields = fields.toMutableList()
-                                                                            newFields[index] = field.copy(template = v)
+                                                                            newFields[index] =
+                                                                                field.copy(
+                                                                                    regex =
+                                                                                        v.takeIf {
+                                                                                            it.isNotBlank()
+                                                                                        },
+                                                                                )
                                                                             fields = newFields
                                                                         },
-                                                                        label = { Text("Derived Template (e.g. '{Width} x {Height}')") },
+                                                                        label = { Text("Regex Pattern (Optional)") },
                                                                         singleLine = true,
-                                                                        enabled = !field.isIgnored,
+                                                                        enabled = !field.isIgnored && !field.readOnly,
                                                                         modifier = Modifier.fillMaxWidth(),
                                                                     )
+
                                                                     Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                                                                    if (field.type == "derived") {
+                                                                        OutlinedTextField(
+                                                                            value = field.template,
+                                                                            onValueChange = { v ->
+                                                                                val newFields = fields.toMutableList()
+                                                                                newFields[index] = field.copy(template = v)
+                                                                                fields = newFields
+                                                                            },
+                                                                            label = {
+                                                                                Text(
+                                                                                    "Derived Template (e.g. '{Width} x {Height}')",
+                                                                                )
+                                                                            },
+                                                                            singleLine = true,
+                                                                            enabled = !field.isIgnored,
+                                                                            modifier = Modifier.fillMaxWidth(),
+                                                                        )
+                                                                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                                                                    }
+                                                                    OutlinedTextField(
+                                                                        value = field.allowedValues,
+                                                                        onValueChange = { v ->
+                                                                            val newFields = fields.toMutableList()
+                                                                            newFields[index] = field.copy(allowedValues = v)
+                                                                            fields = newFields
+                                                                        },
+                                                                        label = {
+                                                                            Text("Allowed Values (Comma separated, Optional)")
+                                                                        },
+                                                                        singleLine = true,
+                                                                        enabled = !field.isIgnored && !field.readOnly,
+                                                                        modifier = Modifier.fillMaxWidth(),
+                                                                    )
                                                                 }
-                                                                OutlinedTextField(
-                                                                    value = field.allowedValues,
-                                                                    onValueChange = { v ->
-                                                                        val newFields = fields.toMutableList()
-                                                                        newFields[index] = field.copy(allowedValues = v)
-                                                                        fields = newFields
-                                                                    },
-                                                                    label = { Text("Allowed Values (Comma separated, Optional)") },
-                                                                    singleLine = true,
-                                                                    enabled = !field.isIgnored && !field.readOnly,
-                                                                    modifier = Modifier.fillMaxWidth(),
-                                                                )
 
                                                                 Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
@@ -787,23 +923,30 @@ fun SchemaEditorDialog(
 
                                                                 Row(
                                                                     verticalAlignment = Alignment.CenterVertically,
-                                                                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                                                                    horizontalArrangement =
+                                                                        Arrangement.spacedBy(Dimens.paddingMedium),
                                                                 ) {
                                                                     var widthExpanded by remember { mutableStateOf(false) }
                                                                     ExposedDropdownMenuBox(
                                                                         expanded = widthExpanded,
-                                                                        onExpandedChange = { if (!field.isIgnored) widthExpanded = it },
+                                                                        onExpandedChange = {
+                                                                            if (!field.isIgnored) widthExpanded = it
+                                                                        },
                                                                         modifier = Modifier.weight(1f),
                                                                     ) {
                                                                         OutlinedTextField(
-                                                                            value = field.editorWidth.replaceFirstChar { it.titlecase() },
+                                                                            value =
+                                                                                field.editorWidth.replaceFirstChar {
+                                                                                    it.titlecase()
+                                                                                },
                                                                             onValueChange = {},
                                                                             readOnly = true,
                                                                             enabled = !field.isIgnored,
                                                                             label = { Text("Editor Width") },
                                                                             modifier =
                                                                                 Modifier.menuAnchor(
-                                                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                                                    type =
+                                                                                        androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
                                                                                 ).fillMaxWidth(),
                                                                         )
                                                                         ExposedDropdownMenu(
@@ -812,7 +955,13 @@ fun SchemaEditorDialog(
                                                                         ) {
                                                                             listOf("tiny", "small", "medium", "large").forEach { w ->
                                                                                 DropdownMenuItem(
-                                                                                    text = { Text(w.replaceFirstChar { it.titlecase() }) },
+                                                                                    text = {
+                                                                                        Text(
+                                                                                            w.replaceFirstChar {
+                                                                                                it.titlecase()
+                                                                                            },
+                                                                                        )
+                                                                                    },
                                                                                     onClick = {
                                                                                         val newFields = fields.toMutableList()
                                                                                         newFields[index] = field.copy(editorWidth = w)
@@ -827,7 +976,12 @@ fun SchemaEditorDialog(
                                                                     var sectionExpanded by remember { mutableStateOf(false) }
                                                                     ExposedDropdownMenuBox(
                                                                         expanded = sectionExpanded,
-                                                                        onExpandedChange = { if (!field.isIgnored) sectionExpanded = it },
+                                                                        onExpandedChange = {
+                                                                            if (!field.isIgnored) {
+                                                                                sectionExpanded =
+                                                                                    it
+                                                                            }
+                                                                        },
                                                                         modifier = Modifier.weight(1f),
                                                                     ) {
                                                                         OutlinedTextField(
@@ -838,7 +992,8 @@ fun SchemaEditorDialog(
                                                                             label = { Text("UI Section") },
                                                                             modifier =
                                                                                 Modifier.menuAnchor(
-                                                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                                                    type =
+                                                                                        androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
                                                                                 ).fillMaxWidth(),
                                                                         )
                                                                         ExposedDropdownMenu(
@@ -847,7 +1002,13 @@ fun SchemaEditorDialog(
                                                                         ) {
                                                                             listOf("core", "details", "other").forEach { s ->
                                                                                 DropdownMenuItem(
-                                                                                    text = { Text(s.replaceFirstChar { it.titlecase() }) },
+                                                                                    text = {
+                                                                                        Text(
+                                                                                            s.replaceFirstChar {
+                                                                                                it.titlecase()
+                                                                                            },
+                                                                                        )
+                                                                                    },
                                                                                     onClick = {
                                                                                         val newFields = fields.toMutableList()
                                                                                         newFields[index] = field.copy(section = s)
@@ -903,7 +1064,16 @@ fun SchemaEditorDialog(
                                             jsonSchema = onDiscoverFields(jsonSchema)
                                             parseJsonToState()
                                             val added = fields.size - oldSize
-                                            discoverFeedback = if (added > 0) "Discovered $added new field${if (added == 1) "" else "s"}" else "No new fields found"
+                                            discoverFeedback =
+                                                if (added > 0) {
+                                                    "Discovered $added new field${if (added == 1) {
+                                                        ""
+                                                    } else {
+                                                        "s"
+                                                    }}"
+                                                } else {
+                                                    "No new fields found"
+                                                }
                                             isDiscovering = false
                                         }
                                     },
