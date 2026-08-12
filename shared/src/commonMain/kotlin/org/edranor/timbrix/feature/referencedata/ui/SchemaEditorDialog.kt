@@ -421,6 +421,7 @@ fun SchemaEditorDialog(
                                     ) {
                                         item {
                                             var isPaletteExpanded by remember { mutableStateOf(false) }
+                                            var isSectionsExpanded by remember { mutableStateOf(false) }
                                             val missingFixedFields =
                                                 org.edranor.timbrix.feature.catalog.domain.FixedFields.ALL.filter { fixedName ->
                                                     fields.none { it.name == fixedName }
@@ -479,7 +480,7 @@ fun SchemaEditorDialog(
                                                         }
                                                     }
 
-                                                    var isSectionsExpanded by remember { mutableStateOf(false) }
+
                                                     OutlinedButton(
                                                         onClick = { isSectionsExpanded = !isSectionsExpanded },
                                                     ) {
