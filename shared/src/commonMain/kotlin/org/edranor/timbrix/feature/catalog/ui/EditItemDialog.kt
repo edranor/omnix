@@ -435,7 +435,8 @@ fun EditDetailsTab(
         sortedSections.forEach { sectionName ->
             val sectionRules =
                 validationRules.values.filter {
-                    (it.section ?: "other").lowercase() == sectionName.lowercase() && it.visibility.in_editor != false
+                    it.type != "section" && it.visibility.in_editor != false &&
+                        (it.section ?: "other").lowercase() == sectionName.lowercase()
                 }
 
             // For the 'other' section, we also need to include keys from detailsList that don't have a schema rule

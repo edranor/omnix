@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -351,7 +352,7 @@ fun SchemaEditorDialog(
                             )
                             IconButtonWithTooltip(
                                 onClick = { handleDismiss() },
-                                icon = androidx.compose.material.icons.Icons.Default.Close,
+                                icon = androidx.compose.material.icons.Icons.Outlined.Close,
                                 tooltip = "Close",
                                 contentDescription = "Close",
                             )
@@ -478,7 +479,7 @@ fun SchemaEditorDialog(
                                                                     },
                                                                     modifier = Modifier.size(24.dp),
                                                                 ) {
-                                                                    Icon(Icons.Default.Close, contentDescription = "Delete Section")
+                                                                    Icon(Icons.Outlined.Close, contentDescription = "Delete Section")
                                                                 }
                                                             },
                                                         )
@@ -529,7 +530,7 @@ fun SchemaEditorDialog(
                                                             ) + fields
                                                         },
                                                     ) {
-                                                        Icon(Icons.Default.Add, contentDescription = null)
+                                                        Icon(Icons.Outlined.Add, contentDescription = null)
                                                         Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                                                         Text("Add Dynamic Field")
                                                     }
@@ -546,7 +547,7 @@ fun SchemaEditorDialog(
                                                             ) + fields
                                                         },
                                                     ) {
-                                                        Icon(Icons.Default.Add, contentDescription = null)
+                                                        Icon(Icons.Outlined.Add, contentDescription = null)
                                                         Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                                                         Text("Add Spacer")
                                                     }
@@ -619,7 +620,7 @@ fun SchemaEditorDialog(
                                                                     label = { Text(fixedName) },
                                                                     leadingIcon = {
                                                                         Icon(
-                                                                            Icons.Default.Add,
+                                                                            Icons.Outlined.Add,
                                                                             contentDescription = "Add",
                                                                         )
                                                                     },
@@ -662,7 +663,7 @@ fun SchemaEditorDialog(
                                                         ) {
                                                             if (!isSortedAlphabetically) {
                                                                 Icon(
-                                                                    imageVector = Icons.Default.DragIndicator,
+                                                                    imageVector = Icons.Outlined.DragIndicator,
                                                                     contentDescription = "Drag to reorder",
                                                                     modifier =
                                                                         Modifier.draggableHandle().padding(
@@ -755,7 +756,7 @@ fun SchemaEditorDialog(
                                                                                 newFields.removeAt(index)
                                                                                 fields = newFields
                                                                             },
-                                                                            icon = Icons.Default.Delete,
+                                                                            icon = Icons.Outlined.Delete,
                                                                             tooltip = "Delete Field",
                                                                             contentDescription = "Delete Field",
                                                                         )
