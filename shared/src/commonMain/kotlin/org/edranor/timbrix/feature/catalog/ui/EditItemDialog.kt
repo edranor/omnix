@@ -421,13 +421,15 @@ fun EditDetailsTab(
 
         val orderedSections = mutableListOf<String>()
         validationRules.values.forEach { rule ->
-            val sec = rule.section?.takeIf { it.isNotBlank() } ?: "other"
-            if (!orderedSections.contains(sec)) {
+            val sec = rule.section?.takeIf { it.isNotBlank() } ?: "Other"
+            if (!orderedSections.any { it.equals(sec, ignoreCase = true) }) {
                 orderedSections.add(sec)
             }
         }
-        if (!orderedSections.contains("other")) orderedSections.add("other")
-
+        if (!orderedSections.any { it.equals("Other", ignoreCase = true) }) {
+            orderedSections.add("Other")
+        }
+        
         val sortedSections = orderedSections
 
         sortedSections.forEach { sectionName ->

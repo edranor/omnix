@@ -81,6 +81,7 @@ data class DynamicFieldModel(
     val required: Boolean = false,
     val wrap: Boolean = false,
     val section: String = "other",
+    val id: Long = kotlin.random.Random.nextLong(),
 )
 
 /**
@@ -558,14 +559,14 @@ fun SchemaEditorDialog(
                                             }
                                             HorizontalDivider(modifier = Modifier.padding(bottom = Dimens.paddingMedium))
                                         }
-                                        items(displayFields.size, key = { displayFields[it].name }) { i ->
+                                        items(displayFields.size, key = { displayFields[it].id }) { i ->
                                             val field = displayFields[i]
                                             val index = fields.indexOf(field)
                                             var isExpanded by remember { mutableStateOf(false) }
 
                                             ReorderableItem(
                                                 reorderableState,
-                                                key = field.name,
+                                                key = field.id,
                                                 enabled = !isSortedAlphabetically && !field.isIgnored,
                                             ) { isDragging ->
                                                 Card(
@@ -630,6 +631,7 @@ fun SchemaEditorDialog(
                                                                 },
                                                                 label = { Text(if (field.type == "section") "Section Name" else if (field.type == "spacer") "Layout Element" else "Field Name") },
                                                                 enabled = field.type != "spacer",
+                                                                textStyle = if (field.type == "section") MaterialTheme.typography.titleMedium else androidx.compose.material3.LocalTextStyle.current,
                                                                 singleLine = true,
                                                                 readOnly = isFixed,
                                                                 modifier = Modifier.weight(1f),
