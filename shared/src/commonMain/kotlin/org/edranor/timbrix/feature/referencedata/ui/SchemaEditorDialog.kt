@@ -179,40 +179,41 @@ fun SchemaEditorDialog(
 
     // Apply Visual State to JSON
     fun applyStateToJson() {
-        val fieldDefs = fields.map { field ->
-            org.edranor.timbrix.feature.catalog.domain.FieldDefinition(
-                name = field.name,
-                type = field.type,
-                template = field.template.takeIf { it.isNotBlank() },
-                regex = field.regex?.takeIf { it.isNotBlank() },
-                allowed_values =
-                    field.allowedValues
-                        .split(",")
-                        .map { it.trim() }
-                        .filter { it.isNotBlank() }
-                        .takeIf { it.isNotEmpty() },
-                autocomplete = field.autocomplete,
-                import_aliases =
-                    field.importAliases
-                        .split(",")
-                        .map { it.trim() }
-                        .filter { it.isNotBlank() }
-                        .takeIf { it.isNotEmpty() },
-                read_only = field.readOnly,
-                required = field.required,
-                wrap = field.wrap,
-                visibility =
-                    org.edranor.timbrix.feature.catalog.domain.FieldVisibility(
-                        ignored = field.isIgnored,
-                        in_lists = field.inLists,
-                        in_details = field.inDetails,
-                        in_editor = field.inEditor,
-                        editor_width = field.editorWidth,
-                    ),
-                section = field.section,
-            )
-        }
-        
+        val fieldDefs =
+            fields.map { field ->
+                org.edranor.timbrix.feature.catalog.domain.FieldDefinition(
+                    name = field.name,
+                    type = field.type,
+                    template = field.template.takeIf { it.isNotBlank() },
+                    regex = field.regex?.takeIf { it.isNotBlank() },
+                    allowed_values =
+                        field.allowedValues
+                            .split(",")
+                            .map { it.trim() }
+                            .filter { it.isNotBlank() }
+                            .takeIf { it.isNotEmpty() },
+                    autocomplete = field.autocomplete,
+                    import_aliases =
+                        field.importAliases
+                            .split(",")
+                            .map { it.trim() }
+                            .filter { it.isNotBlank() }
+                            .takeIf { it.isNotEmpty() },
+                    read_only = field.readOnly,
+                    required = field.required,
+                    wrap = field.wrap,
+                    visibility =
+                        org.edranor.timbrix.feature.catalog.domain.FieldVisibility(
+                            ignored = field.isIgnored,
+                            in_lists = field.inLists,
+                            in_details = field.inDetails,
+                            in_editor = field.inEditor,
+                            editor_width = field.editorWidth,
+                        ),
+                    section = field.section,
+                )
+            }
+
         jsonSchema =
             prettyJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer()), fieldDefs)
     }
@@ -368,7 +369,7 @@ fun SchemaEditorDialog(
                     Box(modifier = Modifier.weight(1f)) {
                         if (!isJsonMode && jsonToVisualParsed) {
                             Column(modifier = Modifier.fillMaxSize()) {
-                                Box(
+                                Column(
                                     modifier = Modifier.fillMaxWidth().weight(1f),
                                 ) {
                                     val listState = rememberLazyListState()
@@ -412,32 +413,44 @@ fun SchemaEditorDialog(
                                                 }
                                             }
                                         }
-                                        
-                                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall)) {
-                                        Text("Sections", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+
+                                    Column(
+                                        modifier =
+                                            Modifier.fillMaxWidth().padding(
+                                                horizontal = Dimens.paddingMedium,
+                                                vertical = Dimens.paddingSmall,
+                                            ),
+                                    ) {
+                                        Text(
+                                            "Sections",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
                                         Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-                                        
+
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             LazyRow(
                                                 state = sectionListState,
                                                 horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-                                                modifier = Modifier.weight(1f)
+                                                modifier = Modifier.weight(1f),
                                             ) {
                                                 items(sectionFields, key = { it.id }) { sectionField ->
                                                     val indexInFields = fields.indexOf(sectionField)
-                                                    
+
                                                     ReorderableItem(sectionReorderableState, key = sectionField.id) { isDragging ->
                                                         androidx.compose.material3.InputChip(
                                                             selected = true,
                                                             onClick = {},
                                                             modifier = Modifier.draggableHandle(),
-                                                            colors = androidx.compose.material3.InputChipDefaults.inputChipColors(
-                                                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                                            ),
-                                                            elevation = androidx.compose.material3.InputChipDefaults.inputChipElevation(
-                                                                elevation = if (isDragging) 8.dp else 0.dp
-                                                            ),
+                                                            colors =
+                                                                androidx.compose.material3.InputChipDefaults.inputChipColors(
+                                                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                                ),
+                                                            elevation =
+                                                                androidx.compose.material3.InputChipDefaults.inputChipElevation(
+                                                                    elevation = if (isDragging) 8.dp else 0.dp,
+                                                                ),
                                                             label = {
                                                                 androidx.compose.foundation.text.BasicTextField(
                                                                     value = sectionField.name,
@@ -446,8 +459,14 @@ fun SchemaEditorDialog(
                                                                         newFields[indexInFields] = sectionField.copy(name = n)
                                                                         fields = newFields
                                                                     },
-                                                                    textStyle = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.onPrimaryContainer),
-                                                                    modifier = Modifier.width(IntrinsicSize.Min).defaultMinSize(minWidth = 40.dp)
+                                                                    textStyle =
+                                                                        MaterialTheme.typography.labelLarge.copy(
+                                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                                        ),
+                                                                    modifier =
+                                                                        Modifier.width(
+                                                                            IntrinsicSize.Min,
+                                                                        ).defaultMinSize(minWidth = 40.dp),
                                                                 )
                                                             },
                                                             trailingIcon = {
@@ -457,15 +476,15 @@ fun SchemaEditorDialog(
                                                                         newFields.removeAt(indexInFields)
                                                                         fields = newFields
                                                                     },
-                                                                    modifier = Modifier.size(24.dp)
+                                                                    modifier = Modifier.size(24.dp),
                                                                 ) {
                                                                     Icon(Icons.Default.Close, contentDescription = "Delete Section")
                                                                 }
-                                                            }
+                                                            },
                                                         )
                                                     }
                                                 }
-                                                
+
                                                 item {
                                                     androidx.compose.material3.InputChip(
                                                         selected = false,
@@ -478,14 +497,17 @@ fun SchemaEditorDialog(
                                                                 ),
                                                             ) + fields
                                                         },
-                                                        label = { Text("+ Add Section", style = MaterialTheme.typography.labelLarge) }
+                                                        label = { Text("+ Add Section", style = MaterialTheme.typography.labelLarge) },
                                                     )
                                                 }
                                             }
                                         }
                                     }
 
-                                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = Dimens.paddingMedium)) {
+                                    LazyColumn(
+                                        state = listState,
+                                        modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = Dimens.paddingMedium),
+                                    ) {
                                         item {
                                             var isPaletteExpanded by remember { mutableStateOf(false) }
                                             val missingFixedFields =
@@ -528,8 +550,6 @@ fun SchemaEditorDialog(
                                                         Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                                                         Text("Add Spacer")
                                                     }
-
-
 
                                                     if (missingFixedFields.isNotEmpty()) {
                                                         OutlinedButton(
@@ -681,7 +701,17 @@ fun SchemaEditorDialog(
                                                                         fields = newFields
                                                                     }
                                                                 },
-                                                                label = { Text(if (field.type == "section") "Section Name" else if (field.type == "spacer") "Layout Element" else "Field Name") },
+                                                                label = {
+                                                                    Text(
+                                                                        if (field.type == "section") {
+                                                                            "Section Name"
+                                                                        } else if (field.type == "spacer") {
+                                                                            "Layout Element"
+                                                                        } else {
+                                                                            "Field Name"
+                                                                        },
+                                                                    )
+                                                                },
                                                                 enabled = field.type != "spacer",
                                                                 textStyle = if (field.type == "section") MaterialTheme.typography.titleMedium else androidx.compose.material3.LocalTextStyle.current,
                                                                 singleLine = true,
@@ -1102,7 +1132,16 @@ fun SchemaEditorDialog(
                                                                             onDismissRequest = { sectionExpanded = false },
                                                                         ) {
                                                                             val dynamicSections = fields.filter { it.type == "section" }.map { it.name }
-                                                                            val choices = if (dynamicSections.isNotEmpty()) dynamicSections else listOf("core", "details", "other")
+                                                                            val choices =
+                                                                                if (dynamicSections.isNotEmpty()) {
+                                                                                    dynamicSections
+                                                                                } else {
+                                                                                    listOf(
+                                                                                        "core",
+                                                                                        "details",
+                                                                                        "other",
+                                                                                    )
+                                                                                }
                                                                             choices.forEach { s ->
                                                                                 DropdownMenuItem(
                                                                                     text = {
