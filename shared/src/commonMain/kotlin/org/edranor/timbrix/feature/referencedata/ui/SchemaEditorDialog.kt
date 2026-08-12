@@ -343,9 +343,8 @@ fun SchemaEditorDialog(
                         if (!isJsonMode && jsonToVisualParsed) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 
-                                Card(
+                                Box(
                                     modifier = Modifier.fillMaxWidth().weight(1f),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                                 ) {
                                     val listState = rememberLazyListState()
                                     val displayFields =
@@ -442,7 +441,12 @@ fun SchemaEditorDialog(
                                                 key = field.name,
                                                 enabled = !isSortedAlphabetically && !field.isIgnored,
                                             ) { isDragging ->
-                                                Column(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall)) {
+                                                Card(
+                                                    modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
+                                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                                    elevation = CardDefaults.cardElevation(defaultElevation = if (isDragging) 8.dp else 1.dp)
+                                                ) {
+                                                    Column(modifier = Modifier.fillMaxWidth()) {
                                                     Row(
                                                         modifier =
                                                             Modifier.fillMaxWidth().clickable(
@@ -792,7 +796,7 @@ val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedFiel
                                                             }
                                                         }
                                                     }
-                                                    HorizontalDivider()
+                                                    }
                                                 }
                                             }
                                         }
