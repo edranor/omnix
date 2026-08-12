@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Card
@@ -58,7 +58,7 @@ fun <T> CrudListEditor(
                 Text(title, style = MaterialTheme.typography.headlineSmall)
                 if (onAddClick != null) {
                     TooltipIconButton(text = stringResource(Res.string.add), onClick = onAddClick) {
-                        Icon(Icons.Default.Add, contentDescription = "Add")
+                        Icon(Icons.Outlined.Add, contentDescription = "Add")
                     }
                 }
             }

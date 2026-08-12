@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -140,7 +140,7 @@ fun App(
                             ) {
                                 Text("Timbrix Menu", style = MaterialTheme.typography.titleLarge)
                                 androidx.compose.material3.IconButton(onClick = { scope.launch { drawerState.close() } }) {
-                                    Icon(androidx.compose.material.icons.Icons.Default.Close, contentDescription = "Close Menu")
+                                    Icon(androidx.compose.material.icons.Icons.Outlined.Close, contentDescription = "Close Menu")
                                 }
                             }
                             HorizontalDivider()
@@ -171,7 +171,7 @@ fun App(
                                 modifier = Modifier.padding(Dimens.paddingSmall),
                                 badge = {
                                     Icon(
-                                        imageVector = if (csvMenuExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        imageVector = if (csvMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                         contentDescription = null,
                                     )
                                 },
@@ -233,7 +233,7 @@ fun App(
                                 modifier = Modifier.padding(Dimens.paddingSmall),
                                 badge = {
                                     Icon(
-                                        imageVector = if (databaseMenuExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        imageVector = if (databaseMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                         contentDescription = null,
                                     )
                                 },

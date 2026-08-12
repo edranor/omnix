@@ -6,9 +6,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -204,7 +204,7 @@ fun AdvancedSearchDialog(
                 ) {
                     Text("Search Builder", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     IconButton(onClick = onDismissRequest) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(Icons.Outlined.Close, contentDescription = "Close")
                     }
                 }
 
@@ -306,7 +306,7 @@ fun AdvancedSearchDialog(
                                     conditions = listOf(SearchCondition())
                                 }
                             }) {
-                                Icon(Icons.Default.Close, contentDescription = "Remove Condition")
+                                Icon(Icons.Outlined.Close, contentDescription = "Remove Condition")
                             }
                         }
                     }
@@ -322,7 +322,7 @@ fun AdvancedSearchDialog(
                     TextButton(onClick = {
                         conditions = conditions + SearchCondition()
                     }) {
-                        Icon(Icons.Default.Add, contentDescription = "Add Condition")
+                        Icon(Icons.Outlined.Add, contentDescription = "Add Condition")
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Add Condition")
                     }
@@ -331,7 +331,7 @@ fun AdvancedSearchDialog(
                         TextButton(onClick = {
                             conditions = listOf(SearchCondition())
                         }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Clear All")
+                            Icon(Icons.Outlined.Clear, contentDescription = "Clear All")
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Clear All")
                         }

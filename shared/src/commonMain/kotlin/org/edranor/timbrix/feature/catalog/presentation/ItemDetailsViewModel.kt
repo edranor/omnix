@@ -102,7 +102,15 @@ class ItemDetailsViewModel(
                             _validationRules.value = rules.associateBy { it.name }
 
                             val autocompleteMap = mutableMapOf<String, List<String>>()
-                            rules.filter { it.autocomplete || it.type == "tags" }.forEach { rule ->
+                            rules.filter {
+                                it.autocomplete || it.type == "tags" || it.name.equals(org.edranor.timbrix.feature.catalog.domain.FixedFields.DENOMINATION, ignoreCase = true)
+                            }.forEach {
+                                    rule ->
+                                if (rule.name.equals(org.edranor.timbrix.feature.catalog.domain.FixedFields.DENOMINATION, ignoreCase = true) && item.countryId != null) {
+                                    val denoms = referenceItemsRepository.getDenominationsByCountryId(item.countryId!!)
+                                    autocompleteMap[rule.name] = denoms
+                                    return@forEach
+                                }
                                 val values = mutableSetOf<String>()
                                 val rawValues = mutableListOf<String>()
                                 rawValues.addAll(referenceItemsRepository.getDistinctDetailValues(rule.name, item.categoryId))
@@ -163,6 +171,7 @@ class ItemDetailsViewModel(
         title: String,
         issueDate: String?,
         faceValue: String?,
+        denominationText: String? = null,
         updatedDetailsMap: Map<String, String>,
         majorVariantRootSourceId: String? = null,
         majorVariantRootSourceRef: String? = null,
@@ -228,6 +237,13 @@ class ItemDetailsViewModel(
         val issueDateNum = issueDate?.let { org.edranor.timbrix.feature.catalog.domain.parseDateToNum(it) }
 
         viewModelScope.launch {
+            val denominationId =
+                denominationText?.takeIf { it.isNotBlank() }?.let { denom ->
+                    currentItem.countryId?.let { countryId ->
+                        referenceItemsRepository.getOrCreateDenominationId(denom, countryId)
+                    }
+                }
+
             referenceItemsRepository.updateReferenceItem(
                 id = currentItem.id,
                 title = title,
@@ -235,6 +251,7 @@ class ItemDetailsViewModel(
                 issueDate = issueDate,
                 issueDateNum = issueDateNum,
                 faceValue = faceValue,
+                denominationId = denominationId ?: currentItem.denominationId,
                 detailsJson = finalDetailsWithDerived.toString(),
                 majorVariantRootSourceId = majorVariantRootSourceId,
                 majorVariantRootSourceRef = majorVariantRootSourceRef,
@@ -295,6 +312,7 @@ class ItemDetailsViewModel(
                 issueDate = currentItem.issueDate,
                 issueDateNum = currentItem.issueDateNum,
                 faceValue = currentItem.faceValue,
+                denominationId = currentItem.denominationId,
                 detailsJson = finalDetailsWithDerived.toString(),
             )
             loadItem(currentItem.id)

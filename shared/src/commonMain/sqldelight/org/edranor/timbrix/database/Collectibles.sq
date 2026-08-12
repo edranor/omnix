@@ -327,7 +327,7 @@ SELECT * FROM reference_item WHERE denomination_id = ?;
 
 updateReferenceItem:
 UPDATE reference_item 
-SET title = ?, issue_year = ?, issue_date = ?, issue_date_num = ?, face_value = ?, details = ?, 
+SET title = ?, issue_year = ?, issue_date = ?, issue_date_num = ?, face_value = ?, denomination_id = ?, details = ?, 
     major_variant_root_source_id = ?, major_variant_root_source_ref = ?,
     minor_variant_root_source_id = ?, minor_variant_root_source_ref = ?,
     overprint_root_source_id = ?, overprint_root_source_ref = ?,

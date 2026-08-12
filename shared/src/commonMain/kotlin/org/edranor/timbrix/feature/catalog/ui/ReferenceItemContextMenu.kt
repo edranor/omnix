@@ -4,12 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -48,7 +48,7 @@ fun ReferenceItemContextMenu(
     Box(modifier = modifier) {
         IconButton(onClick = { expanded = true }) {
             Icon(
-                imageVector = Icons.Default.MoreVert,
+                imageVector = Icons.Outlined.MoreVert,
                 contentDescription = "More options",
             )
         }
@@ -62,7 +62,7 @@ fun ReferenceItemContextMenu(
                     text = { Text("View Details") },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.Visibility,
+                            imageVector = Icons.Outlined.Visibility,
                             contentDescription = null,
                         )
                     },
@@ -78,7 +78,7 @@ fun ReferenceItemContextMenu(
                     text = { Text("Edit Details") },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.Edit,
+                            imageVector = Icons.Outlined.Edit,
                             contentDescription = null,
                         )
                     },
@@ -94,7 +94,7 @@ fun ReferenceItemContextMenu(
                     text = { Text(if (hasImage) "Change Image..." else "Add Image...") },
                     leadingIcon = {
                         Icon(
-                            imageVector = if (hasImage) Icons.Default.Image else Icons.Default.Add,
+                            imageVector = if (hasImage) Icons.Outlined.Image else Icons.Outlined.Add,
                             contentDescription = null,
                         )
                     },
@@ -129,7 +129,7 @@ fun ReferenceItemContextMenu(
                     text = { Text("Delete") },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.Delete,
+                            imageVector = Icons.Outlined.Delete,
                             contentDescription = null,
                         )
                     },

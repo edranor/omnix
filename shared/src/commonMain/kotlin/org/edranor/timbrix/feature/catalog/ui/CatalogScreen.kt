@@ -11,16 +11,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -201,7 +201,7 @@ fun CatalogScreen(
                                 Text(dataset.name)
                                 IconButton(onClick = { datasetToDelete = dataset }) {
                                     androidx.compose.material3.Icon(
-                                        imageVector = Icons.Default.Delete,
+                                        imageVector = Icons.Outlined.Delete,
                                         contentDescription = "Delete Dataset",
                                     )
                                 }
@@ -449,7 +449,7 @@ fun CatalogScreen(
                         ) {
                             IconButton(onClick = { showSaveDatasetDialog = true }) {
                                 androidx.compose.material3.Icon(
-                                    imageVector = Icons.Default.Bookmarks,
+                                    imageVector = Icons.Outlined.Bookmarks,
                                     contentDescription = "Save Dataset",
                                 )
                             }
@@ -466,7 +466,7 @@ fun CatalogScreen(
                         ) {
                             IconButton(onClick = { showBulkDeleteDialog = true }) {
                                 androidx.compose.material3.Icon(
-                                    imageVector = Icons.Default.Delete,
+                                    imageVector = Icons.Outlined.Delete,
                                     contentDescription = "Bulk Delete",
                                 )
                             }
@@ -501,7 +501,7 @@ fun CatalogScreen(
                             showSearchBar = !showSearchBar
                         }) {
                             androidx.compose.material3.Icon(
-                                imageVector = Icons.Default.Search,
+                                imageVector = Icons.Outlined.Search,
                                 contentDescription = "Toggle Search Bar",
                             )
                         }
@@ -543,7 +543,7 @@ fun CatalogScreen(
                             enabled = activeCategoryId != null,
                         ) {
                             androidx.compose.material3.Icon(
-                                imageVector = Icons.Default.Share,
+                                imageVector = Icons.Outlined.Share,
                                 contentDescription = "Export to CSV",
                                 tint =
                                     if (activeCategoryId != null) {
@@ -573,7 +573,7 @@ fun CatalogScreen(
                             enabled = activeCategoryId != null,
                         ) {
                             androidx.compose.material3.Icon(
-                                imageVector = Icons.Default.Palette,
+                                imageVector = Icons.Outlined.Palette,
                                 contentDescription = "Design Layout",
                                 tint =
                                     if (activeCategoryId != null) {
@@ -602,7 +602,7 @@ fun CatalogScreen(
                             enabled = activeCategoryId != null,
                         ) {
                             androidx.compose.material3.Icon(
-                                imageVector = if (isTableView) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList,
+                                imageVector = if (isTableView) Icons.Outlined.GridView else Icons.AutoMirrored.Filled.ViewList,
                                 contentDescription = if (isTableView) "Switch to Cards" else "Switch to Table",
                                 tint =
                                     if (activeCategoryId != null) {
@@ -661,9 +661,9 @@ fun CatalogScreen(
                                 IconButton(onClick = { searchModeRawText = !searchModeRawText }) {
                                     val icon =
                                         if (searchModeRawText) {
-                                            Icons.Default.ViewAgenda
+                                            Icons.Outlined.ViewAgenda
                                         } else {
-                                            Icons.Default.Code
+                                            Icons.Outlined.Code
                                         }
                                     androidx.compose.material3.Icon(
                                         imageVector = icon,
@@ -683,7 +683,7 @@ fun CatalogScreen(
                                 ) {
                                     IconButton(onClick = { viewModel.setSearchQuery("") }) {
                                         androidx.compose.material3.Icon(
-                                            imageVector = Icons.Default.Clear,
+                                            imageVector = Icons.Outlined.Clear,
                                             contentDescription = "Clear search",
                                         )
                                     }
@@ -699,7 +699,7 @@ fun CatalogScreen(
                             ) {
                                 IconButton(onClick = { showAdvancedSearch = true }) {
                                     androidx.compose.material3.Icon(
-                                        imageVector = Icons.Default.Tune,
+                                        imageVector = Icons.Outlined.Tune,
                                         contentDescription = "Search Builder",
                                     )
                                 }
@@ -812,7 +812,7 @@ fun CatalogScreen(
                                                             verticalAlignment = Alignment.CenterVertically,
                                                         ) {
                                                             androidx.compose.material3.Icon(
-                                                                imageVector = Icons.Default.Search,
+                                                                imageVector = Icons.Outlined.Search,
                                                                 contentDescription = null,
                                                                 modifier = Modifier.size(16.dp),
                                                                 tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
@@ -858,9 +858,9 @@ fun CatalogScreen(
                                 IconButton(onClick = { sortModeRawText = !sortModeRawText }) {
                                     val icon =
                                         if (sortModeRawText) {
-                                            Icons.Default.ViewAgenda
+                                            Icons.Outlined.ViewAgenda
                                         } else {
-                                            Icons.Default.Code
+                                            Icons.Outlined.Code
                                         }
                                     androidx.compose.material3.Icon(
                                         imageVector = icon,
@@ -880,7 +880,7 @@ fun CatalogScreen(
                                 ) {
                                     IconButton(onClick = { viewModel.setSortQuery("") }) {
                                         androidx.compose.material3.Icon(
-                                            imageVector = Icons.Default.Clear,
+                                            imageVector = Icons.Outlined.Clear,
                                             contentDescription = "Clear sort",
                                         )
                                     }
@@ -896,7 +896,7 @@ fun CatalogScreen(
                             ) {
                                 IconButton(onClick = { showAdvancedSort = true }) {
                                     androidx.compose.material3.Icon(
-                                        imageVector = Icons.Default.Tune,
+                                        imageVector = Icons.Outlined.Tune,
                                         contentDescription = "Sort Builder",
                                     )
                                 }

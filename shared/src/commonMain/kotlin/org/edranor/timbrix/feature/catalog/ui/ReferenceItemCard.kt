@@ -1,7 +1,6 @@
 package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -113,17 +111,18 @@ fun ReferenceItemCard(
             Modifier
         }
 
-    Box(
+    androidx.compose.material3.Card(
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(vertical = Dimens.paddingSmall)
                 .zIndex(if (isImageHovered) 1f else 0f)
-                .shadow(elevation = Dimens.cardElevation, shape = RoundedCornerShape(12.dp), clip = false)
-                .background(color = Color(0xFFF9F9F9), shape = RoundedCornerShape(12.dp))
                 .then(if (isDraggingOver) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier)
                 .then(dragModifier)
                 .then(clickModifier),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = MaterialTheme.shapes.medium,
     ) {
         Box(modifier = Modifier.padding(Dimens.paddingMedium)) {
             val titleEligibleColumns = visibleColumns.filter { it !is CatalogColumn.Variant && it !is CatalogColumn.Image }

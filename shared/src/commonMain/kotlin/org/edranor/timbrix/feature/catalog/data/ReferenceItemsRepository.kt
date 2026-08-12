@@ -595,6 +595,34 @@ class ReferenceItemsRepository(
             }
         }
 
+    suspend fun getDenominationsByCountryId(countryId: String): List<String> =
+        withContext(dispatcher) {
+            queries.getCountryDenominations(countryId).executeAsList().mapNotNull { it.name }.sorted()
+        }
+
+    suspend fun getOrCreateDenominationId(
+        denom: String,
+        countryId: String,
+    ): String =
+        withContext(dispatcher) {
+            val existing = queries.getDenominationByNameAndCountry(denom, countryId).executeAsOneOrNull()
+            if (existing != null) {
+                existing.id
+            } else {
+                val newId = "denom_" + org.edranor.timbrix.core.utils.generateUuidString()
+                queries.insertCountryDenomination(
+                    id = newId,
+                    country_id = countryId,
+                    name = denom,
+                    symbol = denom,
+                    display_name = denom,
+                    is_symbol_prefix = 0,
+                    base_multiplier = 1.0,
+                )
+                newId
+            }
+        }
+
     suspend fun updateReferenceItem(
         id: String,
         title: String,
@@ -602,6 +630,7 @@ class ReferenceItemsRepository(
         issueDate: String?,
         issueDateNum: Long?,
         faceValue: String?,
+        denominationId: String?,
         detailsJson: String,
         majorVariantRootSourceId: String? = null,
         majorVariantRootSourceRef: String? = null,
@@ -619,6 +648,7 @@ class ReferenceItemsRepository(
                     issue_date = issueDate,
                     issue_date_num = issueDateNum,
                     face_value = faceValue,
+                    denomination_id = denominationId,
                     details = detailsJson,
                     major_variant_root_source_id = majorVariantRootSourceId,
                     major_variant_root_source_ref = majorVariantRootSourceRef,
@@ -694,6 +724,7 @@ class ReferenceItemsRepository(
                                 issue_date = item.issue_date,
                                 issue_date_num = item.issue_date_num,
                                 face_value = item.face_value,
+                                denomination_id = item.denomination_id,
                                 details = newDetails.toString(),
                                 major_variant_root_source_id = item.major_variant_root_source_id,
                                 major_variant_root_source_ref = item.major_variant_root_source_ref,

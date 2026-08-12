@@ -19,11 +19,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -182,7 +182,7 @@ fun CatalogItemImage(
                     modifier = Modifier.padding(2.dp),
                 ) {
                     Icon(
-                        imageVector = if (isDraggingOver) Icons.Default.Add else Icons.Default.Image,
+                        imageVector = if (isDraggingOver) Icons.Outlined.Add else Icons.Outlined.Image,
                         contentDescription = if (supportsExternalImageDrop) "Drop Image Here" else "Image Placeholder",
                         tint =
                             if (isDraggingOver) {
@@ -279,7 +279,7 @@ fun CatalogItemImage(
                                     onClick = closeLightbox,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
                                 ) {
-                                    Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = Color.White)
                                 }
 
                                 if (allImages.size > 1) {
@@ -293,7 +293,7 @@ fun CatalogItemImage(
                                             modifier = Modifier.align(Alignment.CenterStart).padding(4.dp),
                                         ) {
                                             Icon(
-                                                Icons.Default.ChevronLeft,
+                                                Icons.Outlined.ChevronLeft,
                                                 contentDescription = "Previous",
                                                 tint = Color.White,
                                                 modifier = Modifier.size(36.dp),
@@ -311,7 +311,7 @@ fun CatalogItemImage(
                                             modifier = Modifier.align(Alignment.CenterEnd).padding(4.dp),
                                         ) {
                                             Icon(
-                                                Icons.Default.ChevronRight,
+                                                Icons.Outlined.ChevronRight,
                                                 contentDescription = "Next",
                                                 tint = Color.White,
                                                 modifier = Modifier.size(36.dp),

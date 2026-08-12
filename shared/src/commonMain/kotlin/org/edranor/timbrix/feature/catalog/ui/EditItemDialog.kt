@@ -7,10 +7,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -68,6 +69,7 @@ fun EditItemDialog(
         title: String,
         issueDate: String?,
         faceValue: String?,
+        denominationText: String?,
         updatedDetails: Map<String, String>,
         updatedCatalogs: List<org.edranor.timbrix.feature.catalog.domain.CatalogReference>,
         majorVariantSourceId: String?,
@@ -86,6 +88,38 @@ fun EditItemDialog(
     var title by remember { mutableStateOf(item.title) }
     var issueDate by remember { mutableStateOf(item.issueDate ?: "") }
     var faceValue by remember { mutableStateOf(item.faceValue ?: "") }
+    var displayCountry by remember {
+        mutableStateOf(
+            item.details["Country"]?.let {
+                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else null
+            } ?: item.displayCountry ?: "",
+        )
+    }
+    var publisherName by remember {
+        mutableStateOf(
+            item.details["Publisher"]?.let {
+                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else null
+            } ?: item.defaultCatalogFullName ?: item.defaultCatalogName ?: "",
+        )
+    }
+    var catalogRef by remember {
+        mutableStateOf(
+            item.details["Catalog Ref"]?.let {
+                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else null
+            } ?: item.catalogCode ?: "",
+        )
+    }
+    var denominationText by remember {
+        mutableStateOf(
+            if (!item.denominationName.isNullOrBlank()) {
+                item.denominationName!!
+            } else if (!item.denominationSymbol.isNullOrBlank()) {
+                item.denominationSymbol!!
+            } else {
+                ""
+            },
+        )
+    }
     val userAddedKeys =
         remember {
             item.details["_user_added_keys"]?.let {
@@ -273,7 +307,7 @@ fun EditItemDialog(
                 ) {
                     Text("Edit Item", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.IconButton(onClick = attemptClose) {
-                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Close, contentDescription = "Close")
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Close, contentDescription = "Close")
                     }
                 }
 
@@ -297,6 +331,32 @@ fun EditItemDialog(
                                 onIssueDateChange = { issueDate = it },
                                 faceValue = faceValue,
                                 onFaceValueChange = { faceValue = it },
+                                denominationText = denominationText,
+                                onDenominationTextChange = { denominationText = it },
+                                displayCountry = displayCountry,
+                                onDisplayCountryChange = { displayCountry = it },
+                                publisherName = publisherName,
+                                onPublisherNameChange = { publisherName = it },
+                                catalogRef = catalogRef,
+                                onCatalogRefChange = { newValue ->
+                                    catalogRef = newValue
+                                    val pubCode = item.defaultCatalogName
+                                    val pubFullName = item.defaultCatalogFullName
+                                    if (pubCode != null && pubFullName != null) {
+                                        val index = catalogsList.indexOfFirst { it.code == pubCode }
+                                        if (index != -1) {
+                                            catalogsList[index] = catalogsList[index].copy(value = newValue)
+                                        } else {
+                                            catalogsList.add(
+                                                org.edranor.timbrix.feature.catalog.domain.CatalogReference(
+                                                    code = pubCode,
+                                                    name = pubFullName,
+                                                    value = newValue,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                },
                                 item = item,
                                 detailsList = detailsList,
                                 availableDynamicKeys = availableDynamicKeys,
@@ -374,6 +434,7 @@ fun EditItemDialog(
                                     title,
                                     issueDate.takeIf { it.isNotBlank() },
                                     faceValue.takeIf { it.isNotBlank() },
+                                    denominationText.takeIf { it.isNotBlank() },
                                     newDetails,
                                     catalogsList.toList(),
                                     majorVariantSourceId.takeIf { majorVariantSourceRef.isNotBlank() },
@@ -404,6 +465,14 @@ fun EditDetailsTab(
     onIssueDateChange: (String) -> Unit,
     faceValue: String,
     onFaceValueChange: (String) -> Unit,
+    denominationText: String?,
+    onDenominationTextChange: (String) -> Unit,
+    displayCountry: String,
+    onDisplayCountryChange: (String) -> Unit,
+    publisherName: String,
+    onPublisherNameChange: (String) -> Unit,
+    catalogRef: String,
+    onCatalogRefChange: (String) -> Unit,
     item: ReferenceItemModel,
     detailsList: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, String>>,
     availableDynamicKeys: List<String>,
@@ -451,8 +520,11 @@ fun EditDetailsTab(
 
             if (sectionRules.isEmpty() && orphanKeysInDetails.isEmpty() && sectionName.lowercase() != "other") return@forEach
 
-            androidx.compose.material3.OutlinedCard(
+            androidx.compose.material3.Card(
                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = MaterialTheme.shapes.medium,
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium)) {
                     Row(
@@ -504,35 +576,22 @@ fun EditDetailsTab(
 
                                 val editorWidthStr = ruleForRemovable?.visibility?.editor_width?.lowercase() ?: "medium"
                                 val itemEighths =
-                                    when {
-                                        maxW < 600.dp ->
-                                            when (editorWidthStr) {
-                                                "tiny" -> 4 else -> 8
-                                            }
-                                        maxW < 840.dp ->
-                                            when (editorWidthStr) {
-                                                "tiny" -> 2 "small" -> 4 else -> 8
-                                            }
-                                        else ->
-                                            when (editorWidthStr) {
-                                                "tiny" -> 1 "small" -> 2 "medium" -> 4 else -> 8
-                                            }
+                                    when (editorWidthStr) {
+                                        "tiny" -> 1
+                                        "small" -> 2
+                                        "medium" -> 4
+                                        else -> 8
                                     }
 
                                 if (currentRowEighths > 0 && currentRowEighths + itemEighths > 8) {
                                     currentRowEighths = 0
                                 }
 
-                                val remainder = currentRowEighths % itemEighths
-                                val spaceNeededEighths = if (remainder == 0) 0 else itemEighths - remainder
-
-                                if (spaceNeededEighths > 0) {
-                                    val spacerWidth = (maxW - space * 7) / 8 * spaceNeededEighths + space * (spaceNeededEighths - 1)
-                                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(spacerWidth))
-                                    currentRowEighths += spaceNeededEighths
-                                }
-
-                                val widthModifier = Modifier.width((maxW - space * 7) / 8 * itemEighths + space * (itemEighths - 1))
+                                // Subtract 0.5.dp per eighth to absorb Dp to Pixel floating point rounding errors in FlowRow
+                                val widthModifier =
+                                    Modifier.width(
+                                        (maxW - space * 7) / 8 * itemEighths + space * (itemEighths - 1) - (0.5.dp * itemEighths),
+                                    )
 
                                 if (ruleForRemovable?.type == "spacer") {
                                     androidx.compose.foundation.layout.Spacer(modifier = widthModifier.height(56.dp))
@@ -561,30 +620,29 @@ fun EditDetailsTab(
                                             }
                                             org.edranor.timbrix.feature.catalog.domain.FixedFields.COUNTRY -> {
                                                 OutlinedTextField(
-                                                    value = item.displayCountry ?: "",
-                                                    onValueChange = {},
+                                                    value = displayCountry,
+                                                    onValueChange = onDisplayCountryChange,
                                                     label = { Text("Country") },
                                                     modifier = Modifier.fillMaxWidth(),
-                                                    enabled = false,
+                                                    singleLine = true,
                                                 )
                                             }
                                             org.edranor.timbrix.feature.catalog.domain.FixedFields.PUBLISHER -> {
-                                                val publisherName = item.defaultCatalogFullName ?: item.defaultCatalogName ?: ""
                                                 OutlinedTextField(
                                                     value = publisherName,
-                                                    onValueChange = {},
+                                                    onValueChange = onPublisherNameChange,
                                                     label = { Text("Publisher") },
                                                     modifier = Modifier.fillMaxWidth(),
-                                                    enabled = false,
+                                                    singleLine = true,
                                                 )
                                             }
                                             org.edranor.timbrix.feature.catalog.domain.FixedFields.CATALOG_REF -> {
                                                 OutlinedTextField(
-                                                    value = item.catalogCode ?: "",
-                                                    onValueChange = {},
+                                                    value = catalogRef,
+                                                    onValueChange = onCatalogRefChange,
                                                     label = { Text("Catalog Ref") },
                                                     modifier = Modifier.fillMaxWidth(),
-                                                    enabled = false,
+                                                    singleLine = true,
                                                 )
                                             }
                                             org.edranor.timbrix.feature.catalog.domain.FixedFields.ISSUE_DATE -> {
@@ -606,23 +664,101 @@ fun EditDetailsTab(
                                                 )
                                             }
                                             org.edranor.timbrix.feature.catalog.domain.FixedFields.DENOMINATION -> {
-                                                val denomName = item.denominationName ?: ""
-                                                val denomSymbol = item.denominationSymbol ?: ""
-                                                val denomText =
-                                                    if (denomName.isNotBlank()) {
-                                                        denomName
-                                                    } else if (denomSymbol.isNotBlank()) {
-                                                        denomSymbol
-                                                    } else {
-                                                        ""
+                                                val isReadOnly =
+                                                    readOnlyKeys.any {
+                                                        it.equals(
+                                                            org.edranor.timbrix.feature.catalog.domain.FixedFields.DENOMINATION,
+                                                            ignoreCase = true,
+                                                        )
                                                     }
-                                                OutlinedTextField(
-                                                    value = denomText,
-                                                    onValueChange = {},
-                                                    label = { Text("Denomination") },
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    enabled = false,
-                                                )
+                                                if (!isReadOnly) {
+                                                    var expanded by remember { mutableStateOf(false) }
+                                                    var isTyping by remember { mutableStateOf(false) }
+                                                    val lookupKey = org.edranor.timbrix.feature.catalog.domain.FixedFields.DENOMINATION
+                                                    val allOptions = autocompleteValues[lookupKey] ?: emptyList()
+                                                    val suggestions =
+                                                        if (isTyping && !denominationText.isNullOrBlank()) {
+                                                            allOptions.filter { it.contains(denominationText ?: "", ignoreCase = true) }
+                                                        } else {
+                                                            allOptions
+                                                        }
+                                                    ExposedDropdownMenuBox(
+                                                        expanded = expanded,
+                                                        onExpandedChange = {
+                                                            expanded = it
+                                                            if (!it) isTyping = false
+                                                        },
+                                                    ) {
+                                                        OutlinedTextField(
+                                                            value = denominationText ?: "",
+                                                            onValueChange = { newValue ->
+                                                                onDenominationTextChange(newValue)
+                                                                isTyping = true
+                                                                expanded = true
+                                                            },
+                                                            label = { Text("Denomination") },
+                                                            modifier =
+                                                                Modifier.menuAnchor(
+                                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
+                                                                ).fillMaxWidth(),
+                                                            trailingIcon = {
+                                                                ExposedDropdownMenuDefaults.TrailingIcon(
+                                                                    expanded = expanded,
+                                                                )
+                                                            },
+                                                            singleLine = true,
+                                                        )
+                                                        ExposedDropdownMenu(
+                                                            expanded = expanded,
+                                                            onDismissRequest = { expanded = false },
+                                                        ) {
+                                                            if (suggestions.isEmpty()) {
+                                                                DropdownMenuItem(
+                                                                    text = {
+                                                                        Text(
+                                                                            "No suggestions",
+                                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                        )
+                                                                    },
+                                                                    onClick = {},
+                                                                    enabled = false,
+                                                                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                                                )
+                                                            } else {
+                                                                suggestions.forEach { selectionOption ->
+                                                                    DropdownMenuItem(
+                                                                        text = { Text(selectionOption) },
+                                                                        onClick = {
+                                                                            onDenominationTextChange(selectionOption)
+                                                                            isTyping = false
+                                                                            expanded = false
+                                                                        },
+                                                                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                } else {
+                                                    OutlinedTextField(
+                                                        value = denominationText ?: "",
+                                                        onValueChange = { onDenominationTextChange(it) },
+                                                        label = { Text("Denomination") },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        enabled = true,
+                                                        readOnly = isReadOnly,
+                                                        singleLine = true,
+                                                        trailingIcon = {
+                                                            if (isReadOnly) {
+                                                                Icon(
+                                                                    Icons.Outlined.Lock,
+                                                                    contentDescription = "Read Only",
+                                                                    modifier = Modifier.size(16.dp),
+                                                                )
+                                                            }
+                                                        },
+                                                    )
+                                                }
                                             }
                                             // org.edranor.timbrix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION -> {
                                             "skip" -> {
@@ -799,15 +935,28 @@ fun EditDetailsTab(
                                                             },
                                                             label = { Text(key) },
                                                             trailingIcon = {
-                                                                ExposedDropdownMenuDefaults.TrailingIcon(
-                                                                    expanded = expanded,
-                                                                )
+                                                                if (isReadOnly) {
+                                                                    Icon(
+                                                                        Icons.Outlined.Lock,
+                                                                        contentDescription = "Read Only",
+                                                                        modifier = Modifier.size(16.dp),
+                                                                    )
+                                                                } else {
+                                                                    ExposedDropdownMenuDefaults.TrailingIcon(
+                                                                        expanded = expanded,
+                                                                    )
+                                                                }
                                                             },
                                                             modifier =
-                                                                Modifier.menuAnchor(
-                                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
-                                                                ).fillMaxWidth(),
-                                                            enabled = !isReadOnly,
+                                                                if (isReadOnly) {
+                                                                    Modifier.fillMaxWidth()
+                                                                } else {
+                                                                    Modifier.menuAnchor(
+                                                                        type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
+                                                                    ).fillMaxWidth()
+                                                                },
+                                                            enabled = true,
+                                                            readOnly = isReadOnly,
                                                             singleLine = !(rule?.wrap ?: false),
                                                             isError = isError,
                                                             supportingText = { errorMsg?.let { Text(it) } },
@@ -858,7 +1007,17 @@ fun EditDetailsTab(
                                                         },
                                                         label = { Text(key) },
                                                         modifier = Modifier.weight(1f),
-                                                        enabled = !isReadOnly && !isTagsField,
+                                                        enabled = !isTagsField,
+                                                        readOnly = isReadOnly,
+                                                        trailingIcon = {
+                                                            if (isReadOnly) {
+                                                                Icon(
+                                                                    Icons.Outlined.Lock,
+                                                                    contentDescription = "Read Only",
+                                                                    modifier = Modifier.size(16.dp),
+                                                                )
+                                                            }
+                                                        },
                                                         singleLine = !(rule?.wrap ?: false),
                                                         isError = isError,
                                                         supportingText = {
@@ -887,7 +1046,7 @@ fun EditDetailsTab(
                                                 modifier = Modifier.size(24.dp),
                                             ) {
                                                 Icon(
-                                                    Icons.Default.Delete,
+                                                    Icons.Outlined.Delete,
                                                     contentDescription = "Remove field",
                                                     tint = MaterialTheme.colorScheme.error,
                                                 )
@@ -1018,7 +1177,7 @@ fun EditImagesTab(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
                     ) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add", modifier = Modifier.size(48.dp))
+                        Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add", modifier = Modifier.size(48.dp))
                         Text(if (isDraggingOver) "Drop Image Now" else "Drop files here")
                         OutlinedButton(onClick = pickImage) {
                             Text("Open file dialog")
@@ -1085,7 +1244,7 @@ private fun ImageCard(
                         }
                     }
                     IconButton(onClick = onDelete) {
-                        Icon(imageVector = androidx.compose.material.icons.Icons.Default.Delete, contentDescription = "Delete")
+                        Icon(imageVector = androidx.compose.material.icons.Icons.Outlined.Delete, contentDescription = "Delete")
                     }
                 }
             }
@@ -1354,7 +1513,7 @@ fun EditCatalogsTab(
                             singleLine = true,
                             trailingIcon = {
                                 IconButton(onClick = { catalogToDelete = catalog }) {
-                                    Icon(androidx.compose.material.icons.Icons.Default.Delete, contentDescription = "Remove")
+                                    Icon(androidx.compose.material.icons.Icons.Outlined.Delete, contentDescription = "Remove")
                                 }
                             },
                         )
@@ -1488,7 +1647,7 @@ private fun VariantInputRow(
             trailingIcon = {
                 androidx.compose.material3.IconButton(onClick = onSearch) {
                     androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.Default.Search,
+                        androidx.compose.material.icons.Icons.Outlined.Search,
                         contentDescription = "Search Catalog",
                     )
                 }

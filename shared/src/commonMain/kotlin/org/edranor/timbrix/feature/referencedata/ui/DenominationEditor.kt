@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -115,7 +115,7 @@ fun DenominationEditor(
             TooltipIconButton(
                 text = stringResource(Res.string.create_rule),
                 onClick = { onSetEditingDenomination(denomination) },
-            ) { Icon(Icons.Default.Add, contentDescription = "Create Rule") }
+            ) { Icon(Icons.Outlined.Add, contentDescription = "Create Rule") }
         },
         dialogContent = {
             if (editingSymbolDenomination != null) {

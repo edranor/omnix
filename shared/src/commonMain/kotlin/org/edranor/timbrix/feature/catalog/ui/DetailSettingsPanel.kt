@@ -6,11 +6,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -126,7 +126,7 @@ fun DetailSettingsPanel(
         modifier = Modifier.width(Dimens.settingsPanelWidth).fillMaxHeight(),
         elevation = CardDefaults.cardElevation(defaultElevation = Dimens.settingsPanelElevation),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
             modifier =
@@ -144,10 +144,10 @@ fun DetailSettingsPanel(
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = onToggleSide) {
-                    Icon(imageVector = Icons.Default.SwapHoriz, contentDescription = "Switch Sides")
+                    Icon(imageVector = Icons.Outlined.SwapHoriz, contentDescription = "Switch Sides")
                 }
                 IconButton(onClick = onDismissRequest) {
-                    Icon(imageVector = Icons.Default.Close, contentDescription = "Close")
+                    Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
                 }
             }
             Spacer(modifier = Modifier.height(Dimens.paddingMedium))
@@ -209,7 +209,7 @@ fun DetailSettingsPanel(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.DragIndicator,
+                                        imageVector = Icons.Outlined.DragIndicator,
                                         contentDescription = "Drag",
                                         modifier = Modifier.draggableHandle().padding(end = Dimens.paddingMedium),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -224,7 +224,7 @@ fun DetailSettingsPanel(
                                     if (!item.startsWith("blank_")) {
                                         IconButton(onClick = { isExpanded = !isExpanded }) {
                                             Icon(
-                                                imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                                imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                                 contentDescription = if (isExpanded) "Collapse settings" else "Expand settings",
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )

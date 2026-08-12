@@ -13,9 +13,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -97,7 +97,7 @@ fun TransformationRulesScreen(
                         editingRule = null
                         showEditDialog = true
                     }) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add Rule")
+                        Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Rule")
                     }
                 },
             )
@@ -154,7 +154,9 @@ private fun RuleCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(Dimens.cardElevation),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = MaterialTheme.shapes.medium,
     ) {
         Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
             Row(
@@ -165,10 +167,10 @@ private fun RuleCard(
                 Text(rule.targetField, style = MaterialTheme.typography.titleMedium)
                 Row {
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit")
+                        Icon(Icons.Outlined.Edit, contentDescription = "Edit")
                     }
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete")
+                        Icon(Icons.Outlined.Delete, contentDescription = "Delete")
                     }
                 }
             }
@@ -338,7 +340,7 @@ private fun RuleEditorDialog(
                                     label = { Text(field) },
                                     trailingIcon = {
                                         Icon(
-                                            Icons.Default.Delete,
+                                            Icons.Outlined.Delete,
                                             contentDescription = "Remove",
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -377,7 +379,7 @@ private fun RuleEditorDialog(
                                             }
                                         },
                                     ) {
-                                        Icon(Icons.Default.Add, contentDescription = "Add")
+                                        Icon(Icons.Outlined.Add, contentDescription = "Add")
                                     }
                                 }
                             },

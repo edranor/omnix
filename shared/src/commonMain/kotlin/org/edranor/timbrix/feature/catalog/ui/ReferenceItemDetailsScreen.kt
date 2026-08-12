@@ -21,10 +21,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -127,10 +127,10 @@ fun ReferenceItemDetailsScreen(
                             showEditDialog = true
                         },
                     ) {
-                        Icon(imageVector = Icons.Default.Edit, contentDescription = "Edit")
+                        Icon(imageVector = Icons.Outlined.Edit, contentDescription = "Edit")
                     }
                     IconButton(onClick = { showSettings = true }) {
-                        Icon(imageVector = Icons.Default.Palette, contentDescription = "Layout Settings")
+                        Icon(imageVector = Icons.Outlined.Palette, contentDescription = "Layout Settings")
                     }
                 },
             )
@@ -232,6 +232,7 @@ fun ReferenceItemDetailsScreen(
                         title,
                         issueDate,
                         faceValue,
+                        denominationText,
                         updatedDetails,
                         updatedCatalogs,
                         majorVariantSourceId,
@@ -245,6 +246,7 @@ fun ReferenceItemDetailsScreen(
                         title = title,
                         issueDate = issueDate,
                         faceValue = faceValue,
+                        denominationText = denominationText,
                         updatedDetailsMap = updatedDetails,
                         majorVariantRootSourceId = majorVariantSourceId,
                         majorVariantRootSourceRef = majorVariantSourceRef,
@@ -458,7 +460,7 @@ private fun DetailsTab(
                                             },
                                             modifier = Modifier.align(Alignment.CenterStart),
                                         ) {
-                                            Icon(Icons.Default.ChevronLeft, "Previous", tint = Color.White)
+                                            Icon(Icons.Outlined.ChevronLeft, "Previous", tint = Color.White)
                                         }
                                     }
                                     if (pagerState.currentPage < allImages.size - 1) {
@@ -472,7 +474,7 @@ private fun DetailsTab(
                                             },
                                             modifier = Modifier.align(Alignment.CenterEnd),
                                         ) {
-                                            Icon(Icons.Default.ChevronRight, "Next", tint = Color.White)
+                                            Icon(Icons.Outlined.ChevronRight, "Next", tint = Color.White)
                                         }
                                     }
                                     Text(
