@@ -361,6 +361,72 @@ fun SchemaEditorDialog(
                                         }
 
                                     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium)) {
+                                        item {
+                                            var isPaletteExpanded by remember { mutableStateOf(false) }
+                                            val missingFixedFields = org.edranor.timbrix.feature.catalog.domain.FixedFields.ALL.filter { fixedName ->
+                                                fields.none { it.name == fixedName }
+                                            }
+
+                                            Column(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    OutlinedButton(
+                                                        onClick = {
+                                                            fields = listOf(DynamicFieldModel(name = "New_Field_${fields.size + 1}")) + fields
+                                                        },
+                                                        modifier = Modifier.weight(1f),
+                                                    ) {
+                                                        Icon(Icons.Default.Add, contentDescription = null)
+                                                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                                                        Text("Add Dynamic Field")
+                                                    }
+
+                                                    if (missingFixedFields.isNotEmpty()) {
+                                                        OutlinedButton(
+                                                            onClick = { isPaletteExpanded = !isPaletteExpanded },
+                                                            modifier = Modifier.weight(1f),
+                                                        ) {
+                                                            Icon(if (isPaletteExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+                                                            Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                                                            Text("Fixed Fields Palette")
+                                                        }
+                                                    }
+                                                }
+
+                                                androidx.compose.animation.AnimatedVisibility(visible = isPaletteExpanded && missingFixedFields.isNotEmpty()) {
+                                                    Column(modifier = Modifier.fillMaxWidth().padding(top = Dimens.paddingMedium)) {
+                                                        Text("Click to add these standard fields to your schema (added to top)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                                                        
+                                                        @OptIn(ExperimentalLayoutApi::class)
+                                                        FlowRow(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                                                            verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)
+                                                        ) {
+                                                            missingFixedFields.forEach { fixedName ->
+                                                                FilterChip(
+                                                                    selected = false,
+                                                                    onClick = {
+                                                                        fields = listOf(DynamicFieldModel(
+                                                                            name = fixedName,
+                                                                            type = org.edranor.timbrix.feature.catalog.domain.FixedFields.getDefaultType(fixedName),
+                                                                            section = "core"
+                                                                        )) + fields
+                                                                    },
+                                                                    label = { Text(fixedName) },
+                                                                    leadingIcon = { Icon(Icons.Default.Add, contentDescription = "Add") }
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            HorizontalDivider(modifier = Modifier.padding(bottom = Dimens.paddingMedium))
+                                        }
                                         items(displayFields.size, key = { displayFields[it].name }) { i ->
                                             val field = displayFields[i]
                                             val index = fields.indexOf(field)
@@ -726,54 +792,7 @@ val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedFiel
                                             }
                                         }
 
-                                        item {
-                                            val missingFixedFields = org.edranor.timbrix.feature.catalog.domain.FixedFields.ALL.filter { fixedName ->
-                                                fields.none { it.name == fixedName }
-                                            }
-
-                                            if (missingFixedFields.isNotEmpty()) {
-                                                Column(modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingMedium)) {
-                                                    Text("Fixed Fields Palette", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                                                    Text("Click to add these standard fields to your schema", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                    Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-                                                    
-                                                    @OptIn(ExperimentalLayoutApi::class)
-                                                    FlowRow(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-                                                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)
-                                                    ) {
-                                                        missingFixedFields.forEach { fixedName ->
-                                                            FilterChip(
-                                                                selected = false,
-                                                                onClick = {
-                                                                    fields = fields + DynamicFieldModel(
-                                                                        name = fixedName,
-                                                                        type = org.edranor.timbrix.feature.catalog.domain.FixedFields.getDefaultType(fixedName),
-                                                                        section = "core"
-                                                                    )
-                                                                },
-                                                                label = { Text(fixedName) },
-                                                                leadingIcon = { Icon(Icons.Default.Add, contentDescription = "Add") }
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingMedium))
-                                            }
-
-                                            OutlinedButton(
-                                                onClick = {
-                                                    fields = fields + DynamicFieldModel(name = "New_Field_${fields.size + 1}")
-                                                },
-                                                modifier = Modifier.fillMaxWidth(),
-                                            ) {
-                                                Icon(Icons.Default.Add, contentDescription = null)
-                                                Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                                                Text("Add Dynamic Field")
-                                            }
-                                        }
-                                    }
+                                                                            }
                                 }
                             }
                         } else if (isJsonMode) {
