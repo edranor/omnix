@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -331,12 +333,16 @@ fun SchemaEditorDialog(
                         if (!isJsonMode && jsonToVisualParsed) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                    horizontalArrangement = Arrangement.End,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text("Sort fields alphabetically", style = MaterialTheme.typography.bodyMedium)
-                                    Switch(checked = isSortedAlphabetically, onCheckedChange = { isSortedAlphabetically = it })
+                                    IconButtonWithTooltip(
+                                        onClick = { isSortedAlphabetically = !isSortedAlphabetically },
+                                        icon = if (isSortedAlphabetically) Icons.Default.Menu else androidx.compose.material.icons.automirrored.filled.List,
+                                        tooltip = if (isSortedAlphabetically) "Sorted Alphabetically (A-Z)" else "Sorted by Position (1-9)",
+                                        contentDescription = "Toggle Sort Order",
+                                    )
                                 }
                                 Card(
                                     modifier = Modifier.fillMaxWidth().weight(1f),
