@@ -257,11 +257,14 @@ class CatalogViewModel(
      *
      * @param sourceRef The source reference of the parent item.
      */
-    fun loadMajorVariants(sourceRef: String) {
-        if (_variantCache.value.containsKey("major_$sourceRef")) return
+    fun loadMajorVariants(
+        sourceId: String,
+        sourceRef: String,
+    ) {
+        if (_variantCache.value.containsKey("major_${sourceId}_$sourceRef")) return
         viewModelScope.launch {
-            repository?.getMajorVariants(sourceRef)?.collect { list ->
-                _variantCache.value = _variantCache.value + ("major_$sourceRef" to list)
+            repository?.getMajorVariants(sourceId, sourceRef)?.collect { list ->
+                _variantCache.value = _variantCache.value + ("major_${sourceId}_$sourceRef" to list)
             }
         }
     }
@@ -312,11 +315,14 @@ class CatalogViewModel(
      *
      * @param sourceRef The source reference of the parent item.
      */
-    fun loadMinorVariants(sourceRef: String) {
-        if (_variantCache.value.containsKey("minor_$sourceRef")) return
+    fun loadMinorVariants(
+        sourceId: String,
+        sourceRef: String,
+    ) {
+        if (_variantCache.value.containsKey("minor_${sourceId}_$sourceRef")) return
         viewModelScope.launch {
-            repository?.getMinorVariants(sourceRef)?.collect { list ->
-                _variantCache.value = _variantCache.value + ("minor_$sourceRef" to list)
+            repository?.getMinorVariants(sourceId, sourceRef)?.collect { list ->
+                _variantCache.value = _variantCache.value + ("minor_${sourceId}_$sourceRef" to list)
             }
         }
     }
@@ -326,11 +332,14 @@ class CatalogViewModel(
      *
      * @param sourceRef The source reference of the parent item.
      */
-    fun loadOverprintVariants(sourceRef: String) {
-        if (_variantCache.value.containsKey("overprint_$sourceRef")) return
+    fun loadOverprintVariants(
+        sourceId: String,
+        sourceRef: String,
+    ) {
+        if (_variantCache.value.containsKey("overprint_${sourceId}_$sourceRef")) return
         viewModelScope.launch {
-            repository?.getOverprintVariants(sourceRef)?.collect { list ->
-                _variantCache.value = _variantCache.value + ("overprint_$sourceRef" to list)
+            repository?.getOverprintVariants(sourceId, sourceRef)?.collect { list ->
+                _variantCache.value = _variantCache.value + ("overprint_${sourceId}_$sourceRef" to list)
             }
         }
     }

@@ -75,9 +75,12 @@ CREATE TABLE reference_item (
     source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
     source_ref TEXT,
     
-    -- Loose References (Store source refs here, NO foreign key constraints)
+    -- Loose References (Store source refs here, NO foreign key constraints for the ref)
+    major_variant_root_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
     major_variant_root_source_ref TEXT,
+    minor_variant_root_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
     minor_variant_root_source_ref TEXT,
+    overprint_root_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
     overprint_root_source_ref TEXT,
     
     details TEXT DEFAULT '{}',
@@ -324,12 +327,16 @@ SELECT * FROM reference_item WHERE denomination_id = ?;
 
 updateReferenceItem:
 UPDATE reference_item 
-SET title = ?, issue_year = ?, issue_date = ?, issue_date_num = ?, face_value = ?, details = ?, updated_at = CURRENT_TIMESTAMP
+SET title = ?, issue_year = ?, issue_date = ?, issue_date_num = ?, face_value = ?, details = ?, 
+    major_variant_root_source_id = ?, major_variant_root_source_ref = ?,
+    minor_variant_root_source_id = ?, minor_variant_root_source_ref = ?,
+    overprint_root_source_id = ?, overprint_root_source_ref = ?,
+    updated_at = CURRENT_TIMESTAMP
 WHERE id = ?;
 
 insertReferenceItem:
-INSERT INTO reference_item (id, category_id, country_id, title, issue_year, issue_date, issue_date_num, face_value, face_value_num, denomination_id, source_id, source_ref, major_variant_root_source_ref, minor_variant_root_source_ref, overprint_root_source_ref, details)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO reference_item (id, category_id, country_id, title, issue_year, issue_date, issue_date_num, face_value, face_value_num, denomination_id, source_id, source_ref, major_variant_root_source_id, major_variant_root_source_ref, minor_variant_root_source_id, minor_variant_root_source_ref, overprint_root_source_id, overprint_root_source_ref, details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     category_id = excluded.category_id,
     country_id = excluded.country_id,
@@ -342,8 +349,11 @@ ON CONFLICT(id) DO UPDATE SET
     denomination_id = excluded.denomination_id,
     source_id = excluded.source_id,
     source_ref = excluded.source_ref,
+    major_variant_root_source_id = excluded.major_variant_root_source_id,
     major_variant_root_source_ref = excluded.major_variant_root_source_ref,
+    minor_variant_root_source_id = excluded.minor_variant_root_source_id,
     minor_variant_root_source_ref = excluded.minor_variant_root_source_ref,
+    overprint_root_source_id = excluded.overprint_root_source_id,
     overprint_root_source_ref = excluded.overprint_root_source_ref,
     details = excluded.details;
 
@@ -489,7 +499,7 @@ LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc
 LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
 LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
 LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-WHERE (c.minor_variant_root_source_ref = :rootSourceRef OR c.source_ref = :rootSourceRef)
+WHERE ((c.minor_variant_root_source_id = :rootSourceId AND c.minor_variant_root_source_ref = :rootSourceRef) OR (c.source_id = :rootSourceId AND c.source_ref = :rootSourceRef))
 ORDER BY c.issue_date ASC, c.title ASC
 LIMIT :limit OFFSET :offset;
 
@@ -503,7 +513,7 @@ LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc
 LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
 LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
 LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-WHERE (c.major_variant_root_source_ref = :rootSourceRef OR c.source_ref = :rootSourceRef)
+WHERE ((c.major_variant_root_source_id = :rootSourceId AND c.major_variant_root_source_ref = :rootSourceRef) OR (c.source_id = :rootSourceId AND c.source_ref = :rootSourceRef))
 ORDER BY c.issue_date ASC, c.title ASC
 LIMIT :limit OFFSET :offset;
 
@@ -517,7 +527,7 @@ LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc
 LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
 LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
 LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-WHERE (c.overprint_root_source_ref = :rootSourceRef OR c.source_ref = :rootSourceRef)
+WHERE ((c.overprint_root_source_id = :rootSourceId AND c.overprint_root_source_ref = :rootSourceRef) OR (c.source_id = :rootSourceId AND c.source_ref = :rootSourceRef))
 ORDER BY c.issue_date ASC, c.title ASC
 LIMIT :limit OFFSET :offset;
 

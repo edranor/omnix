@@ -29,7 +29,7 @@ import sh.calvin.reorderable.ReorderableItem
 
 /**
  * A dialog screen for creating or editing a reference item in the catalog.
- * It provides tabs for editing standard properties, dynamic category-specific details, 
+ * It provides tabs for editing standard properties, dynamic category-specific details,
  * images, and catalog reference codes.
  *
  * @param item The existing ReferenceItemModel to edit, or a new empty model.
@@ -61,12 +61,19 @@ fun EditItemDialog(
     detailGeneralFields: List<String> = emptyList(),
     detailSpecificsFields: List<String> = emptyList(),
     onDismiss: () -> Unit,
+    dataSources: List<org.edranor.timbrix.feature.referencedata.domain.DataSourceModel>,
     onSave: (
         title: String,
         issueDate: String?,
         faceValue: String?,
         updatedDetails: Map<String, String>,
         updatedCatalogs: List<org.edranor.timbrix.feature.catalog.domain.CatalogReference>,
+        majorVariantSourceId: String?,
+        majorVariantSourceRef: String?,
+        minorVariantSourceId: String?,
+        minorVariantSourceRef: String?,
+        overprintSourceId: String?,
+        overprintSourceRef: String?,
     ) -> Unit,
     onAddImage: (ByteArray) -> Unit,
     onSetPrimaryImage: (String) -> Unit,
@@ -166,6 +173,13 @@ fun EditItemDialog(
     val tabs = listOf("Details", "Images", "Catalogs", "Tags", "Variants")
     val catalogsList = remember { mutableStateListOf(*item.allCatalogs.toTypedArray()) }
 
+    var majorVariantSourceId by remember { mutableStateOf(item.majorVariantRootSourceId ?: item.sourceId ?: "") }
+    var majorVariantSourceRef by remember { mutableStateOf(item.majorVariantRootSourceRef ?: "") }
+    var minorVariantSourceId by remember { mutableStateOf(item.minorVariantRootSourceId ?: item.sourceId ?: "") }
+    var minorVariantSourceRef by remember { mutableStateOf(item.minorVariantRootSourceRef ?: "") }
+    var overprintSourceId by remember { mutableStateOf(item.overprintRootSourceId ?: item.sourceId ?: "") }
+    var overprintSourceRef by remember { mutableStateOf(item.overprintRootSourceRef ?: "") }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -201,7 +215,6 @@ fun EditItemDialog(
                             EditDetailsTab(
                                 title = title,
                                 onTitleChange = { title = it },
-                                
                                 issueDate = issueDate,
                                 onIssueDateChange = { issueDate = it },
                                 faceValue = faceValue,
@@ -217,6 +230,28 @@ fun EditItemDialog(
                         1 -> EditImagesTab(itemImages, onAddImage, onSetPrimaryImage, onDeleteImage, onReorderImages)
                         2 -> EditCatalogsTab(catalogsList, publishers)
                         3 -> EditTagsTab(detailsList, autocompleteValues, validationRules)
+                        4 ->
+                            EditVariantsTab(
+                                dataSources = dataSources,
+                                majorVariantSourceId = majorVariantSourceId,
+                                majorVariantSourceRef = majorVariantSourceRef,
+                                onMajorVariantChange = { id, ref ->
+                                    majorVariantSourceId = id
+                                    majorVariantSourceRef = ref
+                                },
+                                minorVariantSourceId = minorVariantSourceId,
+                                minorVariantSourceRef = minorVariantSourceRef,
+                                onMinorVariantChange = { id, ref ->
+                                    minorVariantSourceId = id
+                                    minorVariantSourceRef = ref
+                                },
+                                overprintSourceId = overprintSourceId,
+                                overprintSourceRef = overprintSourceRef,
+                                onOverprintChange = { id, ref ->
+                                    overprintSourceId = id
+                                    overprintSourceRef = ref
+                                },
+                            )
                         else ->
                             Box(
                                 Modifier.fillMaxSize(),
@@ -256,7 +291,19 @@ fun EditItemDialog(
                                     val userKeysStr = userAddedKeys.joinToString("\",\"", "[\"", "\"]")
                                     newDetails["_user_added_keys"] = userKeysStr
                                 }
-                                onSave(title, issueDate, faceValue, newDetails, catalogsList.toList())
+                                onSave(
+                                    title,
+                                    issueDate.takeIf { it.isNotBlank() },
+                                    faceValue.takeIf { it.isNotBlank() },
+                                    newDetails,
+                                    catalogsList.toList(),
+                                    majorVariantSourceId.takeIf { majorVariantSourceRef.isNotBlank() },
+                                    majorVariantSourceRef.takeIf { it.isNotBlank() },
+                                    minorVariantSourceId.takeIf { minorVariantSourceRef.isNotBlank() },
+                                    minorVariantSourceRef.takeIf { it.isNotBlank() },
+                                    overprintSourceId.takeIf { overprintSourceRef.isNotBlank() },
+                                    overprintSourceRef.takeIf { it.isNotBlank() },
+                                )
                             },
                             enabled = isFormValid,
                         ) {
@@ -292,26 +339,33 @@ fun EditDetailsTab(
     ) {
         val allSections = validationRules.values.map { it.section ?: "other" }.distinct().toMutableSet()
         allSections.add("other")
-        
-        val sortedSections = allSections.sortedBy {
-            when (it.lowercase()) {
-                "core" -> 1
-                "details" -> 2
-                "other" -> 3
-                else -> 4
+
+        val sortedSections =
+            allSections.sortedBy {
+                when (it.lowercase()) {
+                    "core" -> 1
+                    "details" -> 2
+                    "other" -> 3
+                    else -> 4
+                }
             }
-        }
 
         sortedSections.forEach { sectionName ->
-            val sectionRules = validationRules.values.filter { (it.section ?: "other").lowercase() == sectionName.lowercase() && it.visibility.in_editor != false }
-            
-            // For the 'other' section, we also need to include keys from detailsList that don't have a schema rule
-            val orphanKeysInDetails = if (sectionName.lowercase() == "other") {
-                detailsList.map { it.first }.filter { key ->
-                    !validationRules.keys.any { it.equals(key, ignoreCase = true) }
+            val sectionRules =
+                validationRules.values.filter {
+                    (it.section ?: "other").lowercase() == sectionName.lowercase() && it.visibility.in_editor != false
                 }
-            } else emptyList()
-            
+
+            // For the 'other' section, we also need to include keys from detailsList that don't have a schema rule
+            val orphanKeysInDetails =
+                if (sectionName.lowercase() == "other") {
+                    detailsList.map { it.first }.filter { key ->
+                        !validationRules.keys.any { it.equals(key, ignoreCase = true) }
+                    }
+                } else {
+                    emptyList()
+                }
+
             if (sectionRules.isEmpty() && orphanKeysInDetails.isEmpty() && sectionName.lowercase() != "other") return@forEach
 
             Row(
@@ -320,9 +374,13 @@ fun EditDetailsTab(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(sectionName.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                
+
                 if (sectionName.lowercase() == "other") {
-                    val unusedKeys = availableDynamicKeys.filter { key -> detailsList.none { it.first == key } && !validationRules.keys.any { it.equals(key, ignoreCase = true) } }
+                    val unusedKeys =
+                        availableDynamicKeys.filter {
+                                key ->
+                            detailsList.none { it.first == key } && !validationRules.keys.any { it.equals(key, ignoreCase = true) }
+                        }
                     if (unusedKeys.isNotEmpty() || true) { // Always allow adding custom fields
                         TextButton(
                             onClick = { detailsList.add(0, "" to "") },
@@ -352,13 +410,23 @@ fun EditDetailsTab(
                         val ruleForRemovable = itemToRender as? org.edranor.timbrix.feature.catalog.domain.FieldDefinition
                         val key = ruleForRemovable?.name ?: (itemToRender as String)
                         val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(key)
-                        
+
                         val editorWidthStr = ruleForRemovable?.visibility?.editor_width?.lowercase() ?: "medium"
-                        val itemEighths = when {
-                            maxW < 600.dp -> when (editorWidthStr) { "tiny" -> 4 else -> 8 }
-                            maxW < 840.dp -> when (editorWidthStr) { "tiny" -> 2 "small" -> 4 else -> 8 }
-                            else -> when (editorWidthStr) { "tiny" -> 1 "small" -> 2 "medium" -> 4 else -> 8 }
-                        }
+                        val itemEighths =
+                            when {
+                                maxW < 600.dp ->
+                                    when (editorWidthStr) {
+                                        "tiny" -> 4 else -> 8
+                                    }
+                                maxW < 840.dp ->
+                                    when (editorWidthStr) {
+                                        "tiny" -> 2 "small" -> 4 else -> 8
+                                    }
+                                else ->
+                                    when (editorWidthStr) {
+                                        "tiny" -> 1 "small" -> 2 "medium" -> 4 else -> 8
+                                    }
+                            }
 
                         if (currentRowEighths > 0 && currentRowEighths + itemEighths > 8) {
                             currentRowEighths = 0
@@ -391,7 +459,7 @@ fun EditDetailsTab(
                                             modifier = Modifier.fillMaxWidth(),
                                             isError = title.isBlank(),
                                             supportingText = { if (title.isBlank()) Text("Title cannot be empty.") },
-                                            singleLine = !(ruleForRemovable?.wrap ?: false)
+                                            singleLine = !(ruleForRemovable?.wrap ?: false),
                                         )
                                     }
                                     org.edranor.timbrix.feature.catalog.domain.FixedFields.COUNTRY -> {
@@ -400,7 +468,7 @@ fun EditDetailsTab(
                                             onValueChange = {},
                                             label = { Text("Country") },
                                             modifier = Modifier.fillMaxWidth(),
-                                            enabled = false
+                                            enabled = false,
                                         )
                                     }
                                     org.edranor.timbrix.feature.catalog.domain.FixedFields.PUBLISHER -> {
@@ -410,7 +478,7 @@ fun EditDetailsTab(
                                             onValueChange = {},
                                             label = { Text("Publisher") },
                                             modifier = Modifier.fillMaxWidth(),
-                                            enabled = false
+                                            enabled = false,
                                         )
                                     }
                                     org.edranor.timbrix.feature.catalog.domain.FixedFields.CATALOG_REF -> {
@@ -419,7 +487,7 @@ fun EditDetailsTab(
                                             onValueChange = {},
                                             label = { Text("Catalog Ref") },
                                             modifier = Modifier.fillMaxWidth(),
-                                            enabled = false
+                                            enabled = false,
                                         )
                                     }
                                     org.edranor.timbrix.feature.catalog.domain.FixedFields.ISSUE_DATE -> {
@@ -428,7 +496,7 @@ fun EditDetailsTab(
                                             onValueChange = onIssueDateChange,
                                             label = { Text("Issue Date") },
                                             modifier = Modifier.fillMaxWidth(),
-                                            singleLine = true
+                                            singleLine = true,
                                         )
                                     }
                                     org.edranor.timbrix.feature.catalog.domain.FixedFields.FACE_VALUE -> {
@@ -437,33 +505,45 @@ fun EditDetailsTab(
                                             onValueChange = onFaceValueChange,
                                             label = { Text("Face Value") },
                                             modifier = Modifier.fillMaxWidth(),
-                                            singleLine = true
+                                            singleLine = true,
                                         )
                                     }
                                     org.edranor.timbrix.feature.catalog.domain.FixedFields.DENOMINATION -> {
                                         val denomName = item.denominationName ?: ""
                                         val denomSymbol = item.denominationSymbol ?: ""
-                                        val denomText = if (denomName.isNotBlank()) denomName else if (denomSymbol.isNotBlank()) denomSymbol else ""
+                                        val denomText =
+                                            if (denomName.isNotBlank()) {
+                                                denomName
+                                            } else if (denomSymbol.isNotBlank()) {
+                                                denomSymbol
+                                            } else {
+                                                ""
+                                            }
                                         OutlinedTextField(
                                             value = denomText,
                                             onValueChange = {},
                                             label = { Text("Denomination") },
                                             modifier = Modifier.fillMaxWidth(),
-                                            enabled = false
+                                            enabled = false,
                                         )
                                     }
-                                    /* org.edranor.timbrix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION -> { */ "skip" -> {
+                                    // org.edranor.timbrix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION -> {
+                                    "skip" -> {
                                         OutlinedTextField(
                                             value = "",
                                             onValueChange = {},
                                             label = { Text("Variant Description") },
                                             modifier = Modifier.fillMaxWidth(),
                                             enabled = false,
-                                            singleLine = !(ruleForRemovable?.wrap ?: false)
+                                            singleLine = !(ruleForRemovable?.wrap ?: false),
                                         )
                                     }
-                                    /* org.edranor.timbrix.feature.catalog.domain.FixedFields.CATEGORY -> { */ "skip2" -> {
-                                        val categoryStr = item.categoryId?.removePrefix("cat_")?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } ?: "Category"
+                                    // org.edranor.timbrix.feature.catalog.domain.FixedFields.CATEGORY -> {
+                                    "skip2" -> {
+                                        val categoryStr =
+                                            item.categoryId?.removePrefix("cat_")?.replaceFirstChar {
+                                                if (it.isLowerCase()) it.titlecase() else it.toString()
+                                            } ?: "Category"
                                         OutlinedTextField(
                                             value = categoryStr,
                                             onValueChange = { },
@@ -482,9 +562,13 @@ fun EditDetailsTab(
                             val isBlankKey = key.isEmpty()
                             val value = if (index != -1) detailsList[index].second else ""
                             val isReadOnly = readOnlyKeys.any { it.equals(key, ignoreCase = true) }
-                            
+
                             val isRemovable = ruleForRemovable?.visibility?.in_editor != true
-                            val unusedKeys = availableDynamicKeys.filter { availableKey -> detailsList.none { it.first.equals(availableKey, ignoreCase = true) } }
+                            val unusedKeys =
+                                availableDynamicKeys.filter {
+                                        availableKey ->
+                                    detailsList.none { it.first.equals(availableKey, ignoreCase = true) }
+                                }
 
                             Row(
                                 modifier = widthModifier,
@@ -565,7 +649,13 @@ fun EditDetailsTab(
                                                     DropdownMenuItem(
                                                         text = { Text(opt) },
                                                         onClick = {
-                                                            if (index != -1) detailsList[index] = key to opt else detailsList.add(key to opt)
+                                                            if (index != -1) {
+                                                                detailsList[index] = key to opt
+                                                            } else {
+                                                                detailsList.add(
+                                                                    key to opt,
+                                                                )
+                                                            }
                                                             expanded = false
                                                         },
                                                         contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
@@ -582,24 +672,31 @@ fun EditDetailsTab(
                                             var isTyping by remember { mutableStateOf(false) }
                                             val lookupKey = rule?.name ?: key
                                             val allOptions = autocompleteValues[lookupKey] ?: emptyList()
-                                            val suggestions = if (isTyping && value.isNotBlank()) {
-                                                allOptions.filter { it.contains(value, ignoreCase = true) }
-                                            } else {
-                                                allOptions
-                                            }
+                                            val suggestions =
+                                                if (isTyping && value.isNotBlank()) {
+                                                    allOptions.filter { it.contains(value, ignoreCase = true) }
+                                                } else {
+                                                    allOptions
+                                                }
 
                                             ExposedDropdownMenuBox(
                                                 expanded = expanded,
-                                                onExpandedChange = { 
+                                                onExpandedChange = {
                                                     expanded = it
-                                                    if (!it) isTyping = false 
+                                                    if (!it) isTyping = false
                                                 },
                                                 modifier = Modifier.weight(1f),
                                             ) {
                                                 OutlinedTextField(
                                                     value = value,
                                                     onValueChange = { newValue ->
-                                                        if (index != -1) detailsList[index] = key to newValue else detailsList.add(key to newValue)
+                                                        if (index != -1) {
+                                                            detailsList[index] = key to newValue
+                                                        } else {
+                                                            detailsList.add(
+                                                                key to newValue,
+                                                            )
+                                                        }
                                                         isTyping = true
                                                         expanded = true
                                                     },
@@ -620,7 +717,12 @@ fun EditDetailsTab(
                                                 ) {
                                                     if (suggestions.isEmpty()) {
                                                         DropdownMenuItem(
-                                                            text = { Text("No suggestions", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                                            text = {
+                                                                Text(
+                                                                    "No suggestions",
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                )
+                                                            },
                                                             onClick = {},
                                                             enabled = false,
                                                             contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
@@ -630,7 +732,11 @@ fun EditDetailsTab(
                                                             DropdownMenuItem(
                                                                 text = { Text(selectionOption) },
                                                                 onClick = {
-                                                                    if (index != -1) detailsList[index] = key to selectionOption else detailsList.add(key to selectionOption)
+                                                                    if (index != -1) {
+                                                                        detailsList[index] = key to selectionOption
+                                                                    } else {
+                                                                        detailsList.add(key to selectionOption)
+                                                                    }
                                                                     expanded = false
                                                                 },
                                                                 contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
@@ -642,8 +748,12 @@ fun EditDetailsTab(
                                         } else {
                                             OutlinedTextField(
                                                 value = value,
-                                                onValueChange = { newValue -> 
-                                                    if (index != -1) detailsList[index] = key to newValue else detailsList.add(key to newValue) 
+                                                onValueChange = { newValue ->
+                                                    if (index != -1) {
+                                                        detailsList[index] = key to newValue
+                                                    } else {
+                                                        detailsList.add(key to newValue)
+                                                    }
                                                 },
                                                 label = { Text(key) },
                                                 modifier = Modifier.weight(1f),
@@ -675,7 +785,11 @@ fun EditDetailsTab(
                                         onClick = { detailsList.removeAt(index) },
                                         modifier = Modifier.size(24.dp),
                                     ) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Remove field", tint = MaterialTheme.colorScheme.error)
+                                        Icon(
+                                            Icons.Default.Delete,
+                                            contentDescription = "Remove field",
+                                            tint = MaterialTheme.colorScheme.error,
+                                        )
                                     }
                                 } else if (!isReadOnly && !isBlankKey) {
                                     Spacer(modifier = Modifier.size(24.dp))
@@ -690,6 +804,7 @@ fun EditDetailsTab(
         }
     }
 }
+
 @Composable
 fun EditImagesTab(
     itemImages: List<org.edranor.timbrix.database.Reference_item_image>,
@@ -1168,5 +1283,93 @@ fun EditCatalogsTab(
                 },
             )
         }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun EditVariantsTab(
+    dataSources: List<org.edranor.timbrix.feature.referencedata.domain.DataSourceModel>,
+    majorVariantSourceId: String,
+    majorVariantSourceRef: String,
+    onMajorVariantChange: (String, String) -> Unit,
+    minorVariantSourceId: String,
+    minorVariantSourceRef: String,
+    onMinorVariantChange: (String, String) -> Unit,
+    overprintSourceId: String,
+    overprintSourceRef: String,
+    onOverprintChange: (String, String) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+    ) {
+        Text(
+            "These fields link this item to a root item to form a variant group. Ensure the reference ID matches exactly.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+        VariantInputRow("Major Variant Root", majorVariantSourceId, majorVariantSourceRef, dataSources, onMajorVariantChange)
+        VariantInputRow("Minor Variant Root", minorVariantSourceId, minorVariantSourceRef, dataSources, onMinorVariantChange)
+        VariantInputRow("Overprint Root", overprintSourceId, overprintSourceRef, dataSources, onOverprintChange)
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun VariantInputRow(
+    label: String,
+    sourceId: String,
+    sourceRef: String,
+    dataSources: List<org.edranor.timbrix.feature.referencedata.domain.DataSourceModel>,
+    onChange: (String, String) -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium), verticalAlignment = Alignment.CenterVertically) {
+        var expanded by remember { mutableStateOf(false) }
+        val currentDataSource = dataSources.find { it.id == sourceId }
+        val displayText = currentDataSource?.name ?: sourceId.takeIf { it.isNotBlank() } ?: "Select Source"
+
+        androidx.compose.material3.ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            modifier = Modifier.weight(1f),
+        ) {
+            OutlinedTextField(
+                value = displayText,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("$label Source") },
+                trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier =
+                    Modifier.menuAnchor(
+                        type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                    ).fillMaxWidth(),
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                dataSources.forEach { ds ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(ds.name) },
+                        onClick = {
+                            onChange(ds.id, sourceRef)
+                            expanded = false
+                        },
+                    )
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = sourceRef,
+            onValueChange = { onChange(sourceId, it) },
+            label = { Text("Reference ID") },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
     }
 }

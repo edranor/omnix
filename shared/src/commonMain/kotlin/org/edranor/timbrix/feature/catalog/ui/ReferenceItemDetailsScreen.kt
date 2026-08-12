@@ -212,6 +212,7 @@ fun ReferenceItemDetailsScreen(
             val validationRules by viewModel.validationRules.collectAsState()
             val autocompleteValues by viewModel.autocompleteValues.collectAsState()
             val publishers by viewModel.publishers.collectAsState()
+            val dataSources by viewModel.dataSources.collectAsState()
             EditItemDialog(
                 item = item!!,
                 itemImages = itemImages,
@@ -220,14 +221,39 @@ fun ReferenceItemDetailsScreen(
                 autocompleteValues = autocompleteValues,
                 allTags = allTags,
                 publishers = publishers,
+                dataSources = dataSources,
                 detailGeneralFields = detailGeneralFields,
                 detailSpecificsFields = detailSpecificsFields,
                 onDismiss = {
                     showEditDialog = false
                     if (startInEditMode) onBack()
                 },
-                onSave = { title, issueDate, faceValue, updatedDetails, updatedCatalogs ->
-                    viewModel.updateItemDetails(title, issueDate, faceValue, updatedDetails, updatedCatalogs)
+                onSave = {
+                        title,
+                        issueDate,
+                        faceValue,
+                        updatedDetails,
+                        updatedCatalogs,
+                        majorVariantSourceId,
+                        majorVariantSourceRef,
+                        minorVariantSourceId,
+                        minorVariantSourceRef,
+                        overprintSourceId,
+                        overprintSourceRef,
+                    ->
+                    viewModel.updateItemDetails(
+                        title = title,
+                        issueDate = issueDate,
+                        faceValue = faceValue,
+                        updatedDetailsMap = updatedDetails,
+                        majorVariantRootSourceId = majorVariantSourceId,
+                        majorVariantRootSourceRef = majorVariantSourceRef,
+                        minorVariantRootSourceId = minorVariantSourceId,
+                        minorVariantRootSourceRef = minorVariantSourceRef,
+                        overprintRootSourceId = overprintSourceId,
+                        overprintRootSourceRef = overprintSourceRef,
+                        updatedCatalogs = updatedCatalogs,
+                    )
                     showEditDialog = false
                     if (startInEditMode) onBack()
                 },

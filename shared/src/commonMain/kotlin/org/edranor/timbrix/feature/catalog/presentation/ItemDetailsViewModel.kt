@@ -16,6 +16,7 @@ import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 class ItemDetailsViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val categoriesRepository: CategoriesRepository? = null,
+    private val dataSourcesRepository: org.edranor.timbrix.feature.referencedata.data.DataSourcesRepository? = null,
 ) : ViewModel() {
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
@@ -27,6 +28,15 @@ class ItemDetailsViewModel(
 
     private val _itemImages = MutableStateFlow<List<org.edranor.timbrix.database.Reference_item_image>>(emptyList())
     val itemImages: StateFlow<List<org.edranor.timbrix.database.Reference_item_image>> = _itemImages.asStateFlow()
+
+    private val _dataSources = MutableStateFlow<List<org.edranor.timbrix.feature.referencedata.domain.DataSourceModel>>(emptyList())
+    val dataSources: StateFlow<List<org.edranor.timbrix.feature.referencedata.domain.DataSourceModel>> = _dataSources.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            dataSourcesRepository?.getAllDataSources()?.collect { _dataSources.value = it }
+        }
+    }
 
     private val _majorVariants = MutableStateFlow<List<ReferenceItemModel>>(emptyList())
     val majorVariants: StateFlow<List<ReferenceItemModel>> = _majorVariants.asStateFlow()
@@ -90,18 +100,21 @@ class ItemDetailsViewModel(
                 }
 
                 item?.majorVariantRootSourceRef?.let { ref ->
+                    val srcId = item.majorVariantRootSourceId ?: item.sourceId ?: ""
                     viewModelScope.launch {
-                        referenceItemsRepository.getMajorVariants(ref).collect { _majorVariants.value = it }
+                        referenceItemsRepository.getMajorVariants(srcId, ref, 50, 0).collect { _majorVariants.value = it }
                     }
                 }
                 item?.minorVariantRootSourceRef?.let { ref ->
+                    val srcId = item.minorVariantRootSourceId ?: item.sourceId ?: ""
                     viewModelScope.launch {
-                        referenceItemsRepository.getMinorVariants(ref).collect { _minorVariants.value = it }
+                        referenceItemsRepository.getMinorVariants(srcId, ref, 50, 0).collect { _minorVariants.value = it }
                     }
                 }
                 item?.overprintRootSourceRef?.let { ref ->
+                    val srcId = item.overprintRootSourceId ?: item.sourceId ?: ""
                     viewModelScope.launch {
-                        referenceItemsRepository.getOverprintVariants(ref).collect { _overprintVariants.value = it }
+                        referenceItemsRepository.getOverprintVariants(srcId, ref, 50, 0).collect { _overprintVariants.value = it }
                     }
                 }
             }
@@ -125,6 +138,12 @@ class ItemDetailsViewModel(
         issueDate: String?,
         faceValue: String?,
         updatedDetailsMap: Map<String, String>,
+        majorVariantRootSourceId: String? = null,
+        majorVariantRootSourceRef: String? = null,
+        minorVariantRootSourceId: String? = null,
+        minorVariantRootSourceRef: String? = null,
+        overprintRootSourceId: String? = null,
+        overprintRootSourceRef: String? = null,
         updatedCatalogs: List<org.edranor.timbrix.feature.catalog.domain.CatalogReference>? = null,
     ) {
         val currentItem = _item.value ?: return
@@ -191,6 +210,12 @@ class ItemDetailsViewModel(
                 issueDateNum = issueDateNum,
                 faceValue = faceValue,
                 detailsJson = finalDetailsWithDerived.toString(),
+                majorVariantRootSourceId = majorVariantRootSourceId,
+                majorVariantRootSourceRef = majorVariantRootSourceRef,
+                minorVariantRootSourceId = minorVariantRootSourceId,
+                minorVariantRootSourceRef = minorVariantRootSourceRef,
+                overprintRootSourceId = overprintRootSourceId,
+                overprintRootSourceRef = overprintRootSourceRef,
                 catalogs = updatedCatalogs,
             )
             loadItem(currentItem.id)

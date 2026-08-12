@@ -46,7 +46,7 @@ import org.koin.compose.viewmodel.koinViewModel
 /**
  * A dedicated screen allowing users to manage data Transformation Rules.
  * These rules are executed when importing raw catalog data or retroactively formatting existing data.
- * The rules evaluate expressions (such as mapping `Width` and `Height` into `Size`) and 
+ * The rules evaluate expressions (such as mapping `Width` and `Height` into `Size`) and
  * can optionally target specific data sources or categories.
  *
  * @param onBack Callback invoked when the user presses the back button.

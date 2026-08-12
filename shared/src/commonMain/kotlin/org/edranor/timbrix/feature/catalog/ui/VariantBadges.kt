@@ -43,9 +43,9 @@ fun VariantBadges(
     item: ReferenceItemModel,
     modifier: Modifier = Modifier,
     variantCache: Map<String, List<ReferenceItemModel>> = emptyMap(),
-    onLoadMajorVariants: ((String) -> Unit)? = null,
-    onLoadMinorVariants: ((String) -> Unit)? = null,
-    onLoadOverprintVariants: ((String) -> Unit)? = null,
+    onLoadMajorVariants: ((String, String) -> Unit)? = null,
+    onLoadMinorVariants: ((String, String) -> Unit)? = null,
+    onLoadOverprintVariants: ((String, String) -> Unit)? = null,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall), modifier = modifier) {
         val isDark = androidx.compose.foundation.isSystemInDarkTheme()
@@ -75,7 +75,12 @@ fun VariantBadges(
                 variants = variantCache["major_${item.majorVariantRootSourceRef}"],
                 currentItemId = item.id,
                 rootSourceRef = item.majorVariantRootSourceRef,
-                onLoadVariants = { onLoadMajorVariants(item.majorVariantRootSourceRef) },
+                onLoadVariants = {
+                    onLoadMajorVariants(
+                        item.majorVariantRootSourceId ?: item.sourceId ?: "",
+                        item.majorVariantRootSourceRef,
+                    )
+                },
             )
         }
 
@@ -89,7 +94,12 @@ fun VariantBadges(
                 variants = variantCache["minor_${item.minorVariantRootSourceRef}"],
                 currentItemId = item.id,
                 rootSourceRef = item.minorVariantRootSourceRef,
-                onLoadVariants = { onLoadMinorVariants(item.minorVariantRootSourceRef) },
+                onLoadVariants = {
+                    onLoadMinorVariants(
+                        item.minorVariantRootSourceId ?: item.sourceId ?: "",
+                        item.minorVariantRootSourceRef,
+                    )
+                },
             )
         }
 
@@ -103,7 +113,12 @@ fun VariantBadges(
                 variants = variantCache["overprint_${item.overprintRootSourceRef}"],
                 currentItemId = item.id,
                 rootSourceRef = item.overprintRootSourceRef,
-                onLoadVariants = { onLoadOverprintVariants(item.overprintRootSourceRef) },
+                onLoadVariants = {
+                    onLoadOverprintVariants(
+                        item.overprintRootSourceId ?: item.sourceId ?: "",
+                        item.overprintRootSourceRef,
+                    )
+                },
             )
         }
     }

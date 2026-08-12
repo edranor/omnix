@@ -1,0 +1,7 @@
+ALTER TABLE reference_item ADD COLUMN major_variant_root_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL;
+ALTER TABLE reference_item ADD COLUMN minor_variant_root_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL;
+ALTER TABLE reference_item ADD COLUMN overprint_root_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL;
+
+UPDATE reference_item SET major_variant_root_source_id = source_id WHERE major_variant_root_source_ref IS NOT NULL;
+UPDATE reference_item SET minor_variant_root_source_id = source_id WHERE minor_variant_root_source_ref IS NOT NULL;
+UPDATE reference_item SET overprint_root_source_id = source_id WHERE overprint_root_source_ref IS NOT NULL;

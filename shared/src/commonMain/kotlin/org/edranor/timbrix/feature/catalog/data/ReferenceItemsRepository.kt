@@ -387,11 +387,12 @@ class ReferenceItemsRepository(
      * @return A [Flow] emitting a list of minor variant [ReferenceItemModel] objects.
      */
     fun getMinorVariants(
+        rootSourceId: String,
         rootSourceRef: String,
         limit: Long = 1000,
         offset: Long = 0,
     ): Flow<List<ReferenceItemModel>> {
-        return queries.getMinorVariants(rootSourceRef, limit, offset)
+        return queries.getMinorVariants(rootSourceId, rootSourceRef, limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
@@ -406,11 +407,12 @@ class ReferenceItemsRepository(
      * @return A [Flow] emitting a list of major variant [ReferenceItemModel] objects.
      */
     fun getMajorVariants(
+        rootSourceId: String,
         rootSourceRef: String,
         limit: Long = 1000,
         offset: Long = 0,
     ): Flow<List<ReferenceItemModel>> {
-        return queries.getMajorVariants(rootSourceRef, limit, offset)
+        return queries.getMajorVariants(rootSourceId, rootSourceRef, limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
@@ -425,11 +427,12 @@ class ReferenceItemsRepository(
      * @return A [Flow] emitting a list of overprint variant [ReferenceItemModel] objects.
      */
     fun getOverprintVariants(
+        rootSourceId: String,
         rootSourceRef: String,
         limit: Long = 1000,
         offset: Long = 0,
     ): Flow<List<ReferenceItemModel>> {
-        return queries.getOverprintVariants(rootSourceRef, limit, offset)
+        return queries.getOverprintVariants(rootSourceId, rootSourceRef, limit, offset)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
@@ -577,8 +580,11 @@ class ReferenceItemsRepository(
                                 denomination_id = model.denominationId,
                                 source_id = model.sourceId,
                                 source_ref = model.sourceRef,
+                                major_variant_root_source_id = model.majorVariantRootSourceId,
                                 major_variant_root_source_ref = model.majorVariantRootSourceRef,
+                                minor_variant_root_source_id = model.minorVariantRootSourceId,
                                 minor_variant_root_source_ref = model.minorVariantRootSourceRef,
+                                overprint_root_source_id = model.overprintRootSourceId,
                                 overprint_root_source_ref = model.overprintRootSourceRef,
                                 details = updatedDetails.toString(),
                             )
@@ -597,6 +603,12 @@ class ReferenceItemsRepository(
         issueDateNum: Long?,
         faceValue: String?,
         detailsJson: String,
+        majorVariantRootSourceId: String? = null,
+        majorVariantRootSourceRef: String? = null,
+        minorVariantRootSourceId: String? = null,
+        minorVariantRootSourceRef: String? = null,
+        overprintRootSourceId: String? = null,
+        overprintRootSourceRef: String? = null,
         catalogs: List<org.edranor.timbrix.feature.catalog.domain.CatalogReference>? = null,
     ) {
         withContext(Dispatchers.Default) {
@@ -608,6 +620,12 @@ class ReferenceItemsRepository(
                     issue_date_num = issueDateNum,
                     face_value = faceValue,
                     details = detailsJson,
+                    major_variant_root_source_id = majorVariantRootSourceId,
+                    major_variant_root_source_ref = majorVariantRootSourceRef,
+                    minor_variant_root_source_id = minorVariantRootSourceId,
+                    minor_variant_root_source_ref = minorVariantRootSourceRef,
+                    overprint_root_source_id = overprintRootSourceId,
+                    overprint_root_source_ref = overprintRootSourceRef,
                     id = id,
                 )
                 if (catalogs != null) {
@@ -639,8 +657,11 @@ class ReferenceItemsRepository(
             denomination_id = item.denominationId,
             source_id = item.sourceId,
             source_ref = item.sourceRef,
+            major_variant_root_source_id = item.majorVariantRootSourceId,
             major_variant_root_source_ref = item.majorVariantRootSourceRef,
+            minor_variant_root_source_id = item.minorVariantRootSourceId,
             minor_variant_root_source_ref = item.minorVariantRootSourceRef,
+            overprint_root_source_id = item.overprintRootSourceId,
             overprint_root_source_ref = item.overprintRootSourceRef,
             details = item.details.toString(),
         )
@@ -674,6 +695,12 @@ class ReferenceItemsRepository(
                                 issue_date_num = item.issue_date_num,
                                 face_value = item.face_value,
                                 details = newDetails.toString(),
+                                major_variant_root_source_id = item.major_variant_root_source_id,
+                                major_variant_root_source_ref = item.major_variant_root_source_ref,
+                                minor_variant_root_source_id = item.minor_variant_root_source_id,
+                                minor_variant_root_source_ref = item.minor_variant_root_source_ref,
+                                overprint_root_source_id = item.overprint_root_source_id,
+                                overprint_root_source_ref = item.overprint_root_source_ref,
                                 id = item.id,
                             )
                         } catch (e: Exception) {
@@ -826,8 +853,11 @@ class ReferenceItemsRepository(
                     denomination_id = targetDenominationId,
                     source_id = item.source_id,
                     source_ref = item.source_ref,
+                    major_variant_root_source_id = item.major_variant_root_source_id,
                     major_variant_root_source_ref = item.major_variant_root_source_ref,
+                    minor_variant_root_source_id = item.minor_variant_root_source_id,
                     minor_variant_root_source_ref = item.minor_variant_root_source_ref,
+                    overprint_root_source_id = item.overprint_root_source_id,
                     overprint_root_source_ref = item.overprint_root_source_ref,
                     details = item.details,
                 )
