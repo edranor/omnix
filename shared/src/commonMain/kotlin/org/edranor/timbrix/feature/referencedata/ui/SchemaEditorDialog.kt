@@ -587,6 +587,18 @@ val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedFiel
                                                                     tooltip = "Field cannot be edited by the user, only populated by imports.",
                                                                     enabled = !field.isIgnored,
                                                                 )
+                                                                
+                                                                CheckboxWithTooltip(
+                                                                    checked = field.required,
+                                                                    onCheckedChange = { v ->
+                                                                        val newFields = fields.toMutableList()
+                                                                        newFields[index] = field.copy(required = v)
+                                                                        fields = newFields
+                                                                    },
+                                                                    label = "Required",
+                                                                    tooltip = "Field must be populated when editing.",
+                                                                    enabled = !field.isIgnored && !field.readOnly,
+                                                                )
                                                             }
 
                                                             Spacer(modifier = Modifier.height(Dimens.paddingSmall))
@@ -718,17 +730,7 @@ val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedFiel
                                                                 )
                                                                 Spacer(modifier = Modifier.width(Dimens.paddingMedium))
 
-                                                                CheckboxWithTooltip(
-                                                                    checked = field.required,
-                                                                    onCheckedChange = { v ->
-                                                                        val newFields = fields.toMutableList()
-                                                                        newFields[index] = field.copy(required = v)
-                                                                        fields = newFields
-                                                                    },
-                                                                    label = "Required",
-                                                                    tooltip = "Field must be populated when editing.",
-                                                                    enabled = !field.isIgnored,
-                                                                )
+
                                                             }
 
                                                             Spacer(modifier = Modifier.height(Dimens.paddingSmall))
