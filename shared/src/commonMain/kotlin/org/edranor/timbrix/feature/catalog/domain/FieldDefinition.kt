@@ -16,6 +16,7 @@ data class FieldDefinition(
     val required: Boolean = false,
     val wrap: Boolean = false,
     val visibility: FieldVisibility = FieldVisibility(),
+    val section: String? = null,
 )
 
 @Serializable

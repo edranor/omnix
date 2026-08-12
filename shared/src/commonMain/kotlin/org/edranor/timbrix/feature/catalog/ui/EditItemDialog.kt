@@ -201,7 +201,7 @@ fun EditItemDialog(
                             EditDetailsTab(
                                 title = title,
                                 onTitleChange = { title = it },
-                                isTitleBlank = isTitleBlank,
+                                
                                 issueDate = issueDate,
                                 onIssueDateChange = { issueDate = it },
                                 faceValue = faceValue,
@@ -271,10 +271,9 @@ fun EditItemDialog(
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun EditDetailsTab(
+fun EditDetailsTab(
     title: String,
     onTitleChange: (String) -> Unit,
-    isTitleBlank: Boolean,
     issueDate: String,
     onIssueDateChange: (String) -> Unit,
     faceValue: String,
@@ -291,341 +290,282 @@ private fun EditDetailsTab(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
-        // CORE PROPERTIES
-        Text("CORE PROPERTIES", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-            verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-            maxItemsInEachRow = 2,
-        ) {
-            // Left Half
-            Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)) {
-                val categoryStr =
-                    item.categoryId?.removePrefix("cat_")?.replaceFirstChar {
-                        if (it.isLowerCase()) it.titlecase() else it.toString()
-                    } ?: "Category"
-                OutlinedTextField(
-                    value = categoryStr,
-                    onValueChange = { },
-                    label = { Text("Category") },
-                    modifier = Modifier.weight(1f),
-                    enabled = false,
-                )
-                OutlinedTextField(
-                    value = item.catalogCode ?: "",
-                    onValueChange = { },
-                    label = { Text("Catalog Ref") },
-                    modifier = Modifier.weight(1f),
-                    enabled = false,
-                )
-                val publisherName = item.defaultCatalogFullName ?: item.defaultCatalogName ?: ""
-                OutlinedTextField(
-                    value = publisherName,
-                    onValueChange = { },
-                    label = { Text("Publisher") },
-                    modifier = Modifier.weight(1.5f),
-                    enabled = false,
-                )
+        val allSections = validationRules.values.map { it.section ?: "other" }.distinct().toMutableSet()
+        allSections.add("other")
+        
+        val sortedSections = allSections.sortedBy {
+            when (it.lowercase()) {
+                "core" -> 1
+                "details" -> 2
+                "other" -> 3
+                else -> 4
             }
-            // Right Half
-            OutlinedTextField(
-                value = item.displayCountry ?: "",
-                onValueChange = { },
-                label = { Text("Country") },
-                modifier = Modifier.weight(1f),
-                enabled = false,
-            )
         }
 
-        OutlinedTextField(
-            value = title,
-            onValueChange = onTitleChange,
-            label = { Text("Title") },
-            modifier = Modifier.fillMaxWidth(),
-            isError = isTitleBlank,
-            supportingText = { if (isTitleBlank) Text("Title cannot be empty.") },
-        )
-
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-            verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-            maxItemsInEachRow = 2,
-        ) {
-            Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
-                OutlinedTextField(
-                    value = issueDate,
-                    onValueChange = onIssueDateChange,
-                    label = { Text("Issue Date") },
-                    modifier = Modifier.width(160.dp),
-                )
-                Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedTextField(
-                        value = faceValue,
-                        onValueChange = onFaceValueChange,
-                        label = { Text("Face Value") },
-                        modifier = Modifier.width(100.dp),
-                    )
-
-                    val denomName = item.denominationName ?: ""
-                    val denomSymbol = item.denominationSymbol ?: ""
-                    val denomText =
-                        if (denomName.isNotBlank()) {
-                            denomName
-                        } else if (denomSymbol.isNotBlank()) {
-                            denomSymbol
-                        } else {
-                            ""
-                        }
-
-                    if (denomText.isNotBlank()) {
-                        OutlinedTextField(
-                            value = denomText,
-                            onValueChange = {},
-                            label = { Text("Denomination") },
-                            enabled = false,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+        sortedSections.forEach { sectionName ->
+            val sectionRules = validationRules.values.filter { (it.section ?: "other").lowercase() == sectionName.lowercase() && it.visibility.in_editor != false }
+            
+            // For the 'other' section, we also need to include keys from detailsList that don't have a schema rule
+            val orphanKeysInDetails = if (sectionName.lowercase() == "other") {
+                detailsList.map { it.first }.filter { key ->
+                    !validationRules.keys.any { it.equals(key, ignoreCase = true) }
                 }
-            }
-            Spacer(modifier = Modifier.weight(1f))
-        }
+            } else emptyList()
+            
+            if (sectionRules.isEmpty() && orphanKeysInDetails.isEmpty() && sectionName.lowercase() != "other") return@forEach
 
-        HorizontalDivider()
-
-        // DYNAMIC DETAILS
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("DYNAMIC DETAILS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            val unusedKeys = availableDynamicKeys.filter { key -> detailsList.none { it.first == key } }
-            if (unusedKeys.isNotEmpty()) {
-                TextButton(
-                    onClick = { detailsList.add(0, "" to "") },
-                    contentPadding = PaddingValues(horizontal = Dimens.paddingSmall, vertical = 0.dp),
-                ) {
-                    Text("+ Add Field")
-                }
-            }
-        }
-
-        // Multi-column flow row for details
-        androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val maxW = maxWidth
-            val space = Dimens.paddingMedium
-
-            var currentRowEighths = 0
-
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(space),
-                verticalArrangement = Arrangement.spacedBy(space),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                detailsList.forEachIndexed { index, (key, value) ->
-                    val isReadOnly = readOnlyKeys.any { it.equals(key, ignoreCase = true) }
-                    val ruleForRemovable =
-                        validationRules.entries.firstOrNull {
-                            it.key.equals(key, ignoreCase = true) || it.value.import_aliases?.any {
-                                    alias ->
-                                alias.equals(key, ignoreCase = true)
-                            } == true
-                        }?.value
-                    if (ruleForRemovable?.visibility?.in_editor == false) return@forEachIndexed
-                    val isRemovable = ruleForRemovable?.visibility?.in_editor != true
-                    val unusedKeys =
-                        availableDynamicKeys.filter {
-                                availableKey ->
-                            detailsList.none { it.first.equals(availableKey, ignoreCase = true) }
+                Text(sectionName.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                
+                if (sectionName.lowercase() == "other") {
+                    val unusedKeys = availableDynamicKeys.filter { key -> detailsList.none { it.first == key } && !validationRules.keys.any { it.equals(key, ignoreCase = true) } }
+                    if (unusedKeys.isNotEmpty() || true) { // Always allow adding custom fields
+                        TextButton(
+                            onClick = { detailsList.add(0, "" to "") },
+                            contentPadding = PaddingValues(horizontal = Dimens.paddingSmall, vertical = 0.dp),
+                        ) {
+                            Text("+ Add Field")
+                        }
+                    }
+                }
+            }
+
+            androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val maxW = maxWidth
+                val space = Dimens.paddingMedium
+                var currentRowEighths = 0
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(space),
+                    verticalArrangement = Arrangement.spacedBy(space),
+                ) {
+                    val itemsToRender = mutableListOf<Any>() // Can be a Rule (FieldDefinition) or a String (orphan key)
+                    itemsToRender.addAll(sectionRules)
+                    itemsToRender.addAll(orphanKeysInDetails)
+
+                    for (itemToRender in itemsToRender) {
+                        val ruleForRemovable = itemToRender as? org.edranor.timbrix.feature.catalog.domain.FieldDefinition
+                        val key = ruleForRemovable?.name ?: (itemToRender as String)
+                        val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(key)
+                        
+                        val editorWidthStr = ruleForRemovable?.visibility?.editor_width?.lowercase() ?: "medium"
+                        val itemEighths = when {
+                            maxW < 600.dp -> when (editorWidthStr) { "tiny" -> 4 else -> 8 }
+                            maxW < 840.dp -> when (editorWidthStr) { "tiny" -> 2 "small" -> 4 else -> 8 }
+                            else -> when (editorWidthStr) { "tiny" -> 1 "small" -> 2 "medium" -> 4 else -> 8 }
                         }
 
-                    val editorWidthStr = ruleForRemovable?.visibility?.editor_width?.lowercase() ?: "medium"
-                    val itemEighths =
-                        when {
-                            maxW < 600.dp ->
-                                when (editorWidthStr) {
-                                    "tiny" -> 4
-                                    else -> 8
-                                }
-                            maxW < 840.dp ->
-                                when (editorWidthStr) {
-                                    "tiny" -> 2
-                                    "small" -> 4
-                                    else -> 8
-                                }
-                            else ->
-                                when (editorWidthStr) {
-                                    "tiny" -> 1
-                                    "small" -> 2
-                                    "medium" -> 4
-                                    else -> 8
-                                }
+                        if (currentRowEighths > 0 && currentRowEighths + itemEighths > 8) {
+                            currentRowEighths = 0
                         }
 
-                    if (currentRowEighths > 0 && currentRowEighths + itemEighths > 8) {
-                        currentRowEighths = 0
-                    }
+                        val remainder = currentRowEighths % itemEighths
+                        val spaceNeededEighths = if (remainder == 0) 0 else itemEighths - remainder
 
-                    val remainder = currentRowEighths % itemEighths
-                    val spaceNeededEighths = if (remainder == 0) 0 else itemEighths - remainder
+                        if (spaceNeededEighths > 0) {
+                            val spacerWidth = (maxW - space * 7) / 8 * spaceNeededEighths + space * (spaceNeededEighths - 1)
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(spacerWidth))
+                            currentRowEighths += spaceNeededEighths
+                        }
 
-                    if (spaceNeededEighths > 0) {
-                        val spacerWidth = (maxW - space * 7) / 8 * spaceNeededEighths + space * (spaceNeededEighths - 1)
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(spacerWidth))
-                        currentRowEighths += spaceNeededEighths
-                    }
+                        val widthModifier = Modifier.width((maxW - space * 7) / 8 * itemEighths + space * (itemEighths - 1))
 
-                    val widthModifier = Modifier.width((maxW - space * 7) / 8 * itemEighths + space * (itemEighths - 1))
-
-                    Row(
-                        modifier = widthModifier,
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (key.isEmpty()) {
-                            var expanded by remember { mutableStateOf(false) }
-                            Box(modifier = Modifier.weight(1f)) {
-                                OutlinedButton(
-                                    onClick = { expanded = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = MaterialTheme.shapes.extraSmall,
-                                ) {
-                                    Text("Select Field")
-                                }
-                                DropdownMenu(
-                                    expanded = expanded,
-                                    onDismissRequest = { expanded = false },
-                                ) {
-                                    unusedKeys.sorted().forEach { availableKey ->
-                                        DropdownMenuItem(
-                                            text = { Text(availableKey) },
-                                            onClick = {
-                                                detailsList[index] = availableKey to value
-                                                expanded = false
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            val rule = ruleForRemovable
-                            val isValueBlank = value.isBlank()
-                            val isRequired = rule?.required == true
-                            var isError = isValueBlank && isRequired
-                            var errorMsg = if (isValueBlank && isRequired) "Required" else null
-
-                            if (!isValueBlank && rule != null) {
-                                if (rule.type == "number" && value.toDoubleOrNull() == null) {
-                                    isError = true
-                                    errorMsg = "Invalid"
-                                } else if (rule.regex != null && !Regex(rule.regex).matches(value)) {
-                                    isError = true
-                                    errorMsg = "Format"
-                                }
-                            }
-
-                            if (rule?.type == "enum" && rule.allowed_values != null) {
-                                var expanded by remember { mutableStateOf(false) }
-                                ExposedDropdownMenuBox(
-                                    expanded = expanded,
-                                    onExpandedChange = { expanded = it },
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    OutlinedTextField(
-                                        value = value,
-                                        onValueChange = {},
-                                        readOnly = true,
-                                        label = { Text(key) },
-                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                                        modifier =
-                                            Modifier.menuAnchor(
-                                                type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                            ).fillMaxWidth(),
-                                        isError = isError,
-                                        supportingText = { errorMsg?.let { Text(it) } },
-                                    )
-                                    ExposedDropdownMenu(
-                                        expanded = expanded,
-                                        onDismissRequest = { expanded = false },
-                                    ) {
-                                        rule.allowed_values.forEach { opt ->
-                                            DropdownMenuItem(
-                                                text = { Text(opt) },
-                                                onClick = {
-                                                    detailsList[index] = key to opt
-                                                    expanded = false
-                                                },
-                                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
-                                val isTagsField = rule?.type == "tags"
-                                val isAutocomplete = rule?.autocomplete == true && !isTagsField
-
-                                if (isAutocomplete) {
-                                    var expanded by remember { mutableStateOf(false) }
-                                    var isTyping by remember { mutableStateOf(false) }
-                                    val lookupKey = rule?.name ?: key
-                                    val allOptions = autocompleteValues[lookupKey] ?: emptyList()
-                                    val suggestions = if (isTyping && value.isNotBlank()) {
-                                        allOptions.filter { it.contains(value, ignoreCase = true) }
-                                    } else {
-                                        allOptions
-                                    }
-
-                                    ExposedDropdownMenuBox(
-                                        expanded = expanded,
-                                        onExpandedChange = { 
-                                            expanded = it
-                                            if (!it) isTyping = false 
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
+                        // Render Fixed Field
+                        if (isFixed) {
+                            Row(
+                                modifier = widthModifier,
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                when (key) {
+                                    org.edranor.timbrix.feature.catalog.domain.FixedFields.TITLE -> {
                                         OutlinedTextField(
-                                            value = value,
-                                            onValueChange = { newValue ->
-                                                detailsList[index] = key to newValue
-                                                isTyping = true
-                                                expanded = true
-                                            },
-                                            label = { Text(key) },
-                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                                            modifier =
-                                                Modifier.menuAnchor(
-                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
-                                                ).fillMaxWidth(),
-                                            enabled = !isReadOnly,
-                                            singleLine = !rule.wrap,
-                                            isError = isError,
-                                            supportingText = { errorMsg?.let { Text(it) } },
+                                            value = title,
+                                            onValueChange = onTitleChange,
+                                            label = { Text("Title") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            isError = title.isBlank(),
+                                            supportingText = { if (title.isBlank()) Text("Title cannot be empty.") },
+                                            singleLine = !(ruleForRemovable?.wrap ?: false)
                                         )
-                                        ExposedDropdownMenu(
+                                    }
+                                    org.edranor.timbrix.feature.catalog.domain.FixedFields.COUNTRY -> {
+                                        OutlinedTextField(
+                                            value = item.displayCountry ?: "",
+                                            onValueChange = {},
+                                            label = { Text("Country") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            enabled = false
+                                        )
+                                    }
+                                    org.edranor.timbrix.feature.catalog.domain.FixedFields.PUBLISHER -> {
+                                        val publisherName = item.defaultCatalogFullName ?: item.defaultCatalogName ?: ""
+                                        OutlinedTextField(
+                                            value = publisherName,
+                                            onValueChange = {},
+                                            label = { Text("Publisher") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            enabled = false
+                                        )
+                                    }
+                                    org.edranor.timbrix.feature.catalog.domain.FixedFields.CATALOG_REF -> {
+                                        OutlinedTextField(
+                                            value = item.catalogCode ?: "",
+                                            onValueChange = {},
+                                            label = { Text("Catalog Ref") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            enabled = false
+                                        )
+                                    }
+                                    org.edranor.timbrix.feature.catalog.domain.FixedFields.ISSUE_DATE -> {
+                                        OutlinedTextField(
+                                            value = issueDate,
+                                            onValueChange = onIssueDateChange,
+                                            label = { Text("Issue Date") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true
+                                        )
+                                    }
+                                    org.edranor.timbrix.feature.catalog.domain.FixedFields.FACE_VALUE -> {
+                                        OutlinedTextField(
+                                            value = faceValue,
+                                            onValueChange = onFaceValueChange,
+                                            label = { Text("Face Value") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true
+                                        )
+                                    }
+                                    org.edranor.timbrix.feature.catalog.domain.FixedFields.DENOMINATION -> {
+                                        val denomName = item.denominationName ?: ""
+                                        val denomSymbol = item.denominationSymbol ?: ""
+                                        val denomText = if (denomName.isNotBlank()) denomName else if (denomSymbol.isNotBlank()) denomSymbol else ""
+                                        OutlinedTextField(
+                                            value = denomText,
+                                            onValueChange = {},
+                                            label = { Text("Denomination") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            enabled = false
+                                        )
+                                    }
+                                    /* org.edranor.timbrix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION -> { */ "skip" -> {
+                                        OutlinedTextField(
+                                            value = "",
+                                            onValueChange = {},
+                                            label = { Text("Variant Description") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            enabled = false,
+                                            singleLine = !(ruleForRemovable?.wrap ?: false)
+                                        )
+                                    }
+                                    /* org.edranor.timbrix.feature.catalog.domain.FixedFields.CATEGORY -> { */ "skip2" -> {
+                                        val categoryStr = item.categoryId?.removePrefix("cat_")?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } ?: "Category"
+                                        OutlinedTextField(
+                                            value = categoryStr,
+                                            onValueChange = { },
+                                            label = { Text("Category") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            enabled = false,
+                                        )
+                                    }
+                                }
+                            }
+                            currentRowEighths += itemEighths
+                        } else {
+                            // Dynamic Field
+                            // Find index in detailsList, or create a placeholder logic
+                            val index = detailsList.indexOfFirst { it.first.equals(key, ignoreCase = true) }
+                            val isBlankKey = key.isEmpty()
+                            val value = if (index != -1) detailsList[index].second else ""
+                            val isReadOnly = readOnlyKeys.any { it.equals(key, ignoreCase = true) }
+                            
+                            val isRemovable = ruleForRemovable?.visibility?.in_editor != true
+                            val unusedKeys = availableDynamicKeys.filter { availableKey -> detailsList.none { it.first.equals(availableKey, ignoreCase = true) } }
+
+                            Row(
+                                modifier = widthModifier,
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (isBlankKey) {
+                                    var expanded by remember { mutableStateOf(false) }
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        OutlinedButton(
+                                            onClick = { expanded = true },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = MaterialTheme.shapes.extraSmall,
+                                        ) {
+                                            Text("Select Field")
+                                        }
+                                        DropdownMenu(
                                             expanded = expanded,
                                             onDismissRequest = { expanded = false },
                                         ) {
-                                            if (suggestions.isEmpty()) {
+                                            unusedKeys.sorted().forEach { availableKey ->
                                                 DropdownMenuItem(
-                                                    text = { Text("No suggestions", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                                                    onClick = {},
-                                                    enabled = false,
-                                                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                                    text = { Text(availableKey) },
+                                                    onClick = {
+                                                        if (index != -1) {
+                                                            detailsList[index] = availableKey to value
+                                                        } else {
+                                                            detailsList.add(availableKey to value)
+                                                        }
+                                                        expanded = false
+                                                    },
                                                 )
-                                            } else {
-                                                suggestions.forEach { selectionOption ->
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    val rule = ruleForRemovable
+                                    val isValueBlank = value.isBlank()
+                                    val isRequired = rule?.required == true
+                                    var isError = isValueBlank && isRequired
+                                    var errorMsg = if (isValueBlank && isRequired) "Required" else null
+
+                                    if (!isValueBlank && rule != null) {
+                                        if (rule.type == "number" && value.toDoubleOrNull() == null) {
+                                            isError = true
+                                            errorMsg = "Invalid"
+                                        } else if (rule.regex != null && !Regex(rule.regex).matches(value)) {
+                                            isError = true
+                                            errorMsg = "Format"
+                                        }
+                                    }
+
+                                    if (rule?.type == "enum" && rule.allowed_values != null) {
+                                        var expanded by remember { mutableStateOf(false) }
+                                        ExposedDropdownMenuBox(
+                                            expanded = expanded,
+                                            onExpandedChange = { expanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            OutlinedTextField(
+                                                value = value,
+                                                onValueChange = {},
+                                                readOnly = true,
+                                                label = { Text(key) },
+                                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                                                modifier =
+                                                    Modifier.menuAnchor(
+                                                        type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                    ).fillMaxWidth(),
+                                                isError = isError,
+                                                supportingText = { errorMsg?.let { Text(it) } },
+                                            )
+                                            ExposedDropdownMenu(
+                                                expanded = expanded,
+                                                onDismissRequest = { expanded = false },
+                                            ) {
+                                                rule.allowed_values.forEach { opt ->
                                                     DropdownMenuItem(
-                                                        text = { Text(selectionOption) },
+                                                        text = { Text(opt) },
                                                         onClick = {
-                                                            detailsList[index] = key to selectionOption
+                                                            if (index != -1) detailsList[index] = key to opt else detailsList.add(key to opt)
                                                             expanded = false
                                                         },
                                                         contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
@@ -633,57 +573,125 @@ private fun EditDetailsTab(
                                                 }
                                             }
                                         }
-                                    }
-                                } else {
-                                    OutlinedTextField(
-                                        value = value,
-                                        onValueChange = { newValue -> detailsList[index] = key to newValue },
-                                        label = { Text(key) },
-                                        modifier = Modifier.weight(1f),
-                                        enabled = !isReadOnly && !isTagsField,
-                                        singleLine = !(rule?.wrap ?: false),
-                                        isError = isError,
-                                        supportingText = {
-                                            if (isTagsField) {
-                                                Text("Edit in Tags Tab")
+                                    } else {
+                                        val isTagsField = rule?.type == "tags"
+                                        val isAutocomplete = rule?.autocomplete == true && !isTagsField
+
+                                        if (isAutocomplete) {
+                                            var expanded by remember { mutableStateOf(false) }
+                                            var isTyping by remember { mutableStateOf(false) }
+                                            val lookupKey = rule?.name ?: key
+                                            val allOptions = autocompleteValues[lookupKey] ?: emptyList()
+                                            val suggestions = if (isTyping && value.isNotBlank()) {
+                                                allOptions.filter { it.contains(value, ignoreCase = true) }
                                             } else {
-                                                errorMsg?.let { Text(it) }
+                                                allOptions
                                             }
-                                        },
-                                        keyboardOptions =
-                                            if (rule?.type == "number") {
-                                                androidx.compose.foundation.text.KeyboardOptions(
-                                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+
+                                            ExposedDropdownMenuBox(
+                                                expanded = expanded,
+                                                onExpandedChange = { 
+                                                    expanded = it
+                                                    if (!it) isTyping = false 
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                OutlinedTextField(
+                                                    value = value,
+                                                    onValueChange = { newValue ->
+                                                        if (index != -1) detailsList[index] = key to newValue else detailsList.add(key to newValue)
+                                                        isTyping = true
+                                                        expanded = true
+                                                    },
+                                                    label = { Text(key) },
+                                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                                                    modifier =
+                                                        Modifier.menuAnchor(
+                                                            type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
+                                                        ).fillMaxWidth(),
+                                                    enabled = !isReadOnly,
+                                                    singleLine = !(rule?.wrap ?: false),
+                                                    isError = isError,
+                                                    supportingText = { errorMsg?.let { Text(it) } },
                                                 )
-                                            } else {
-                                                androidx.compose.foundation.text.KeyboardOptions.Default
-                                            },
-                                    )
+                                                ExposedDropdownMenu(
+                                                    expanded = expanded,
+                                                    onDismissRequest = { expanded = false },
+                                                ) {
+                                                    if (suggestions.isEmpty()) {
+                                                        DropdownMenuItem(
+                                                            text = { Text("No suggestions", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                                            onClick = {},
+                                                            enabled = false,
+                                                            contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                                        )
+                                                    } else {
+                                                        suggestions.forEach { selectionOption ->
+                                                            DropdownMenuItem(
+                                                                text = { Text(selectionOption) },
+                                                                onClick = {
+                                                                    if (index != -1) detailsList[index] = key to selectionOption else detailsList.add(key to selectionOption)
+                                                                    expanded = false
+                                                                },
+                                                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            OutlinedTextField(
+                                                value = value,
+                                                onValueChange = { newValue -> 
+                                                    if (index != -1) detailsList[index] = key to newValue else detailsList.add(key to newValue) 
+                                                },
+                                                label = { Text(key) },
+                                                modifier = Modifier.weight(1f),
+                                                enabled = !isReadOnly && !isTagsField,
+                                                singleLine = !(rule?.wrap ?: false),
+                                                isError = isError,
+                                                supportingText = {
+                                                    if (isTagsField) {
+                                                        Text("Edit in Tags Tab")
+                                                    } else {
+                                                        errorMsg?.let { Text(it) }
+                                                    }
+                                                },
+                                                keyboardOptions =
+                                                    if (rule?.type == "number") {
+                                                        androidx.compose.foundation.text.KeyboardOptions(
+                                                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                                                        )
+                                                    } else {
+                                                        androidx.compose.foundation.text.KeyboardOptions.Default
+                                                    },
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (isRemovable && !isReadOnly && index != -1) {
+                                    IconButton(
+                                        onClick = { detailsList.removeAt(index) },
+                                        modifier = Modifier.size(24.dp),
+                                    ) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Remove field", tint = MaterialTheme.colorScheme.error)
+                                    }
+                                } else if (!isReadOnly && !isBlankKey) {
+                                    Spacer(modifier = Modifier.size(24.dp))
                                 }
                             }
-                        }
-
-                        if (!isReadOnly && isRemovable) {
-                            IconButton(onClick = { detailsList.removeAt(index) }) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = "Remove",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            currentRowEighths += itemEighths
                         }
                     }
-
-                    currentRowEighths += itemEighths
-                    if (currentRowEighths >= 8) currentRowEighths = 0
                 }
             }
+            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingMedium))
         }
     }
 }
-
 @Composable
-private fun EditImagesTab(
+fun EditImagesTab(
     itemImages: List<org.edranor.timbrix.database.Reference_item_image>,
     onAddImage: (ByteArray) -> Unit,
     onSetPrimaryImage: (String) -> Unit,

@@ -74,6 +74,7 @@ data class DynamicFieldModel(
     val readOnly: Boolean = false,
     val required: Boolean = false,
     val wrap: Boolean = false,
+    val section: String = "other",
 )
 
 /**
@@ -157,6 +158,7 @@ fun SchemaEditorDialog(
                         readOnly = fieldDef.read_only,
                         required = fieldDef.required,
                         wrap = fieldDef.wrap,
+                        section = fieldDef.section ?: "other"
                     )
                 }
             jsonError = null
@@ -190,6 +192,7 @@ fun SchemaEditorDialog(
                             in_editor = field.inEditor,
                             editor_width = field.editorWidth,
                         ),
+                    section = field.section
                 )
             }
         jsonSchema = prettyJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer()), fieldDefs)
@@ -393,15 +396,19 @@ fun SchemaEditorDialog(
                                                             Spacer(modifier = Modifier.width(24.dp))
                                                         }
                                                         Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                                                        OutlinedTextField(
+val isFixed = org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(field.name)
+                                                                                                                OutlinedTextField(
                                                             value = field.name,
                                                             onValueChange = { n ->
-                                                                val newFields = fields.toMutableList()
-                                                                newFields[index] = field.copy(name = n)
-                                                                fields = newFields
+                                                                if (!isFixed) {
+                                                                    val newFields = fields.toMutableList()
+                                                                    newFields[index] = field.copy(name = n)
+                                                                    fields = newFields
+                                                                }
                                                             },
                                                             label = { Text("Field Name") },
                                                             singleLine = true,
+                                                            readOnly = isFixed,
                                                             modifier = Modifier.weight(1f),
                                                         )
                                                         Spacer(modifier = Modifier.width(Dimens.paddingMedium))
@@ -423,12 +430,16 @@ fun SchemaEditorDialog(
                                                             tooltip = "Hide field in UI. Used only for imports/exports.",
                                                         )
                                                         Spacer(modifier = Modifier.width(Dimens.paddingMedium))
-                                                        IconButton(onClick = {
-                                                            val newFields = fields.toMutableList()
-                                                            newFields.removeAt(index)
-                                                            fields = newFields
-                                                        }) {
-                                                            Icon(Icons.Default.Delete, "Delete Field")
+                                                        if (!isFixed) {
+                                                            IconButton(onClick = {
+                                                                val newFields = fields.toMutableList()
+                                                                newFields.removeAt(index)
+                                                                fields = newFields
+                                                            }) {
+                                                                Icon(Icons.Default.Delete, "Delete Field")
+                                                            }
+                                                        } else {
+                                                            Spacer(modifier = Modifier.width(48.dp)) // Placeholder for delete button
                                                         }
                                                     }
 
@@ -445,17 +456,17 @@ fun SchemaEditorDialog(
                                                                     .alpha(if (field.isIgnored) 0.5f else 1f),
                                                         ) {
                                                             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
-                                                                var typeExpanded by remember { mutableStateOf(false) }
+                                                                                                                                var typeExpanded by remember { mutableStateOf(false) }
                                                                 ExposedDropdownMenuBox(
                                                                     expanded = typeExpanded,
-                                                                    onExpandedChange = { if (!field.isIgnored) typeExpanded = it },
+                                                                    onExpandedChange = { if (!field.isIgnored && !org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(field.name)) typeExpanded = it },
                                                                     modifier = Modifier.weight(1f),
                                                                 ) {
                                                                     OutlinedTextField(
                                                                         value = field.type,
                                                                         onValueChange = {},
                                                                         readOnly = true,
-                                                                        enabled = !field.isIgnored,
+                                                                        enabled = !field.isIgnored && !org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(field.name),
                                                                         label = { Text("Type") },
                                                                         modifier =
                                                                             Modifier.menuAnchor(
@@ -637,7 +648,7 @@ fun SchemaEditorDialog(
 
                                                             Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
-                                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
                                                                 var widthExpanded by remember { mutableStateOf(false) }
                                                                 ExposedDropdownMenuBox(
                                                                     expanded = widthExpanded,
@@ -672,6 +683,41 @@ fun SchemaEditorDialog(
                                                                         }
                                                                     }
                                                                 }
+
+                                                                var sectionExpanded by remember { mutableStateOf(false) }
+                                                                ExposedDropdownMenuBox(
+                                                                    expanded = sectionExpanded,
+                                                                    onExpandedChange = { if (!field.isIgnored) sectionExpanded = it },
+                                                                    modifier = Modifier.weight(1f),
+                                                                ) {
+                                                                    OutlinedTextField(
+                                                                        value = field.section.replaceFirstChar { it.titlecase() },
+                                                                        onValueChange = {},
+                                                                        readOnly = true,
+                                                                        enabled = !field.isIgnored,
+                                                                        label = { Text("UI Section") },
+                                                                        modifier =
+                                                                            Modifier.menuAnchor(
+                                                                                type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                                            ).fillMaxWidth(),
+                                                                    )
+                                                                    ExposedDropdownMenu(
+                                                                        expanded = sectionExpanded,
+                                                                        onDismissRequest = { sectionExpanded = false },
+                                                                    ) {
+                                                                        listOf("core", "details", "other").forEach { s ->
+                                                                            DropdownMenuItem(
+                                                                                text = { Text(s.replaceFirstChar { it.titlecase() }) },
+                                                                                onClick = {
+                                                                                    val newFields = fields.toMutableList()
+                                                                                    newFields[index] = field.copy(section = s)
+                                                                                    fields = newFields
+                                                                                    sectionExpanded = false
+                                                                                },
+                                                                            )
+                                                                        }
+                                                                    }
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -681,6 +727,41 @@ fun SchemaEditorDialog(
                                         }
 
                                         item {
+                                            val missingFixedFields = org.edranor.timbrix.feature.catalog.domain.FixedFields.ALL.filter { fixedName ->
+                                                fields.none { it.name == fixedName }
+                                            }
+
+                                            if (missingFixedFields.isNotEmpty()) {
+                                                Column(modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingMedium)) {
+                                                    Text("Fixed Fields Palette", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                                                    Text("Click to add these standard fields to your schema", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                                                    
+                                                    @OptIn(ExperimentalLayoutApi::class)
+                                                    FlowRow(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                                                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)
+                                                    ) {
+                                                        missingFixedFields.forEach { fixedName ->
+                                                            FilterChip(
+                                                                selected = false,
+                                                                onClick = {
+                                                                    fields = fields + DynamicFieldModel(
+                                                                        name = fixedName,
+                                                                        type = org.edranor.timbrix.feature.catalog.domain.FixedFields.getDefaultType(fixedName),
+                                                                        section = "core"
+                                                                    )
+                                                                },
+                                                                label = { Text(fixedName) },
+                                                                leadingIcon = { Icon(Icons.Default.Add, contentDescription = "Add") }
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingMedium))
+                                            }
+
                                             OutlinedButton(
                                                 onClick = {
                                                     fields = fields + DynamicFieldModel(name = "New_Field_${fields.size + 1}")
@@ -689,7 +770,7 @@ fun SchemaEditorDialog(
                                             ) {
                                                 Icon(Icons.Default.Add, contentDescription = null)
                                                 Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                                                Text("Add Field")
+                                                Text("Add Dynamic Field")
                                             }
                                         }
                                     }
