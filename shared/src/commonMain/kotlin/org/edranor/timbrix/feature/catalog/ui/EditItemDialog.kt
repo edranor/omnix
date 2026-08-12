@@ -9,7 +9,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Lock
+
 import androidx.compose.material3.*
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -95,16 +95,17 @@ fun EditItemDialog(
                     initialMap[k] = ""
                 }
             }
-            val layoutOrder = (detailGeneralFields + detailSpecificsFields).map { it.removePrefix("dyn_") }
+            val schemaOrder = validationRules.keys.toList()
             val sortedEntries =
                 initialMap.entries.map { it.key to it.value }.sortedWith { a, b ->
-                    val indexA = layoutOrder.indexOf(a.first)
-                    val indexB = layoutOrder.indexOf(b.first)
-                    if (indexA != -1 && indexB != -1) {
-                        indexA.compareTo(indexB)
-                    } else if (indexA != -1) {
+                    val indexASchema = schemaOrder.indexOfFirst { it.equals(a.first, ignoreCase = true) }
+                    val indexBSchema = schemaOrder.indexOfFirst { it.equals(b.first, ignoreCase = true) }
+                    
+                    if (indexASchema != -1 && indexBSchema != -1) {
+                        indexASchema.compareTo(indexBSchema)
+                    } else if (indexASchema != -1) {
                         -1
-                    } else if (indexB != -1) {
+                    } else if (indexBSchema != -1) {
                         1
                     } else {
                         a.first.compareTo(b.first)
@@ -398,31 +399,70 @@ private fun EditDetailsTab(
         }
 
         // Multi-column flow row for details
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-            verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-            maxItemsInEachRow = 2,
-        ) {
-            detailsList.forEachIndexed { index, (key, value) ->
-                val isReadOnly = readOnlyKeys.any { it.equals(key, ignoreCase = true) }
-                val ruleForRemovable =
-                    validationRules.entries.firstOrNull {
-                        it.key.equals(key, ignoreCase = true) || it.value.import_aliases?.any {
-                                alias ->
-                            alias.equals(key, ignoreCase = true)
-                        } == true
-                    }?.value
-                if (ruleForRemovable?.visibility?.in_editor == false) return@forEachIndexed
-                val isRemovable = ruleForRemovable?.visibility?.in_editor != true
-                val unusedKeys =
-                    availableDynamicKeys.filter {
-                            availableKey ->
-                        detailsList.none { it.first.equals(availableKey, ignoreCase = true) }
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val maxW = maxWidth
+            val space = Dimens.paddingMedium
+
+            var currentRowEighths = 0
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(space),
+                verticalArrangement = Arrangement.spacedBy(space),
+            ) {
+                detailsList.forEachIndexed { index, (key, value) ->
+                    val isReadOnly = readOnlyKeys.any { it.equals(key, ignoreCase = true) }
+                    val ruleForRemovable =
+                        validationRules.entries.firstOrNull {
+                            it.key.equals(key, ignoreCase = true) || it.value.import_aliases?.any {
+                                    alias ->
+                                alias.equals(key, ignoreCase = true)
+                            } == true
+                        }?.value
+                    if (ruleForRemovable?.visibility?.in_editor == false) return@forEachIndexed
+                    val isRemovable = ruleForRemovable?.visibility?.in_editor != true
+                    val unusedKeys =
+                        availableDynamicKeys.filter {
+                                availableKey ->
+                            detailsList.none { it.first.equals(availableKey, ignoreCase = true) }
+                        }
+
+                    val editorWidthStr = ruleForRemovable?.visibility?.editor_width?.lowercase() ?: "medium"
+                    val itemEighths = when {
+                        maxW < 600.dp -> when (editorWidthStr) {
+                            "tiny" -> 4
+                            else -> 8
+                        }
+                        maxW < 840.dp -> when (editorWidthStr) {
+                            "tiny" -> 2
+                            "small" -> 4
+                            else -> 8
+                        }
+                        else -> when (editorWidthStr) {
+                            "tiny" -> 1
+                            "small" -> 2
+                            "medium" -> 4
+                            else -> 8
+                        }
                     }
 
+                    if (currentRowEighths > 0 && currentRowEighths + itemEighths > 8) {
+                        currentRowEighths = 0
+                    }
+
+                    val remainder = currentRowEighths % itemEighths
+                    val spaceNeededEighths = if (remainder == 0) 0 else itemEighths - remainder
+
+                    if (spaceNeededEighths > 0) {
+                        val spacerWidth = (maxW - space * 7) / 8 * spaceNeededEighths + space * (spaceNeededEighths - 1)
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(spacerWidth))
+                        currentRowEighths += spaceNeededEighths
+                    }
+
+                    val widthModifier = Modifier.width((maxW - space * 7) / 8 * itemEighths + space * (itemEighths - 1))
+
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = widthModifier,
                     horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -454,8 +494,9 @@ private fun EditDetailsTab(
                     } else {
                         val rule = ruleForRemovable
                         val isValueBlank = value.isBlank()
-                        var isError = isValueBlank
-                        var errorMsg = if (isValueBlank) "Empty" else null
+                        val isRequired = rule?.required == true
+                        var isError = isValueBlank && isRequired
+                        var errorMsg = if (isValueBlank && isRequired) "Required" else null
 
                         if (!isValueBlank && rule != null) {
                             if (rule.type == "number" && value.toDoubleOrNull() == null) {
@@ -514,6 +555,7 @@ private fun EditDetailsTab(
                                         label = { Text(key) },
                                         modifier = Modifier.menuAnchor().fillMaxWidth(),
                                         enabled = !isReadOnly,
+                                        singleLine = !(rule?.wrap ?: false),
                                         isError = isError,
                                         supportingText = { errorMsg?.let { Text(it) } },
                                     )
@@ -540,6 +582,7 @@ private fun EditDetailsTab(
                                     label = { Text(key) },
                                     modifier = Modifier.weight(1f),
                                     enabled = !isReadOnly && !isTagsField,
+                                    singleLine = !(rule?.wrap ?: false),
                                     isError = isError,
                                     supportingText = {
                                         if (isTagsField) {
@@ -561,13 +604,7 @@ private fun EditDetailsTab(
                         }
                     }
 
-                    if (isReadOnly) {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = "Read Only",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else if (isRemovable) {
+                    if (!isReadOnly && isRemovable) {
                         IconButton(onClick = { detailsList.removeAt(index) }) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
@@ -577,7 +614,11 @@ private fun EditDetailsTab(
                         }
                     }
                 }
+                
+                currentRowEighths += itemEighths
+                if (currentRowEighths >= 8) currentRowEighths = 0
             }
+        }
         }
     }
 }

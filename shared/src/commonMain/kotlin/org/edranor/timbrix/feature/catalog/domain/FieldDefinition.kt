@@ -13,6 +13,8 @@ data class FieldDefinition(
     val autocomplete: Boolean = false,
     val import_aliases: List<String>? = null,
     val read_only: Boolean = false,
+    val required: Boolean = false,
+    val wrap: Boolean = false,
     val visibility: FieldVisibility = FieldVisibility(),
 )
 
@@ -22,4 +24,5 @@ data class FieldVisibility(
     val in_lists: Boolean = true,
     val in_details: Boolean = true,
     val in_editor: Boolean = true,
+    val editor_width: String = "medium",
 )

@@ -6,7 +6,7 @@ import platform.Foundation.NSDateFormatter
 actual fun getFormattedTimestamp(): String {
     val formatter =
         NSDateFormatter().apply {
-            dateFormat = "yyMMdd_HHmmss"
+            dateFormat = "yyyyMMdd_HHmmss"
         }
     return formatter.stringFromDate(NSDate())
 }

@@ -1,5 +1,6 @@
 package org.edranor.timbrix.feature.catalog.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,6 +87,12 @@ fun ReferenceItemDetailsScreen(
         viewModel.loadItem(itemId)
     }
 
+    LaunchedEffect(item?.categoryId) {
+        item?.categoryId?.let {
+            layoutViewModel.setActiveCategory(it)
+        }
+    }
+
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     val tabs = listOf("Details", "Images", "Tags", "Variants")
 
@@ -103,7 +110,10 @@ fun ReferenceItemDetailsScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showEditDialog = true }) {
+                    IconButton(onClick = { 
+                        viewModel.loadItem(itemId)
+                        showEditDialog = true 
+                    }) {
                         Icon(imageVector = Icons.Default.Edit, contentDescription = "Edit")
                     }
                     IconButton(onClick = { showSettings = true }) {
@@ -518,7 +528,6 @@ private fun DetailRow(
     label: String,
     value: String?,
 ) {
-    if (value.isNullOrBlank()) return
     if (value == "BLANK_VALUE") {
         Box(modifier = Modifier.fillMaxWidth().height(24.dp))
         return
@@ -535,13 +544,25 @@ private fun DetailRow(
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(2f),
-        )
+        if (value.isNullOrBlank()) {
+            Box(
+                modifier = Modifier
+                    .weight(2f)
+                    .height(24.dp)
+                    .border(
+                        androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                        MaterialTheme.shapes.extraSmall
+                    )
+            )
+        } else {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(2f),
+            )
+        }
     }
 }
 

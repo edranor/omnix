@@ -101,6 +101,7 @@ fun CategoryEditor(
                 if (showSchemaEditor) {
                     SchemaEditorDialog(
                         initialSchema = schemaDefinition,
+                        categoryName = name,
                         onDismiss = { showSchemaEditor = false },
                         onSave = { newSchema ->
                             schemaDefinition = newSchema

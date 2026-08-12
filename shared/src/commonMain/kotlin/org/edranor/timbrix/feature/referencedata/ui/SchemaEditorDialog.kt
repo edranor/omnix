@@ -8,9 +8,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.*
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,6 +34,9 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import org.edranor.timbrix.theme.Dimens
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 
 data class DynamicFieldModel(
     val name: String,
@@ -43,20 +49,32 @@ data class DynamicFieldModel(
     val inLists: Boolean = true,
     val inDetails: Boolean = true,
     val inEditor: Boolean = true,
+    val editorWidth: String = "medium",
     val autocomplete: Boolean = false,
     val readOnly: Boolean = false,
+    val required: Boolean = false,
+    val wrap: Boolean = false,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SchemaEditorDialog(
     initialSchema: String,
+    categoryName: String = "category",
     onDismiss: () -> Unit,
     onSave: (schema: String) -> Unit,
     onDiscoverFields: (suspend (currentSchema: String) -> String)? = null,
 ) {
+    val settings = org.koin.compose.koinInject<com.russhwolf.settings.Settings>()
+    val dbName = settings.getString("active_database_name", "timbrix.db").removeSuffix(".db")
+    val timestamp = org.edranor.timbrix.core.utils.getFormattedTimestamp()
+    val defaultFileName = "${dbName}_schema_${categoryName.replace(" ", "_")}_$timestamp.json".lowercase()
+
     var isJsonMode by remember { mutableStateOf(false) }
     val prettyJson = remember { Json { prettyPrint = true } }
+    
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     // JSON Tab State
     var jsonSchema by remember { mutableStateOf(if (initialSchema.isBlank()) "[]" else initialSchema) }
@@ -71,6 +89,7 @@ fun SchemaEditorDialog(
     var staticDetails by remember { mutableStateOf<List<String>?>(null) }
     var staticEditor by remember { mutableStateOf<List<String>?>(null) }
     var jsonToVisualParsed by remember { mutableStateOf(false) }
+    var isSortedAlphabetically by remember { mutableStateOf(false) }
 
     // Parse JSON into Visual State
     fun parseJsonToState() {
@@ -103,9 +122,12 @@ fun SchemaEditorDialog(
                         inLists = fieldDef.visibility.in_lists,
                         inDetails = fieldDef.visibility.in_details,
                         inEditor = fieldDef.visibility.in_editor,
+                        editorWidth = fieldDef.visibility.editor_width,
                         template = fieldDef.template ?: "",
                         autocomplete = fieldDef.autocomplete,
                         readOnly = fieldDef.read_only,
+                        required = fieldDef.required,
+                        wrap = fieldDef.wrap,
                     )
                 }
             jsonError = null
@@ -129,12 +151,15 @@ fun SchemaEditorDialog(
                     autocomplete = field.autocomplete,
                     import_aliases = field.importAliases.split(",").map { it.trim() }.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() },
                     read_only = field.readOnly,
+                    required = field.required,
+                    wrap = field.wrap,
                     visibility =
                         org.edranor.timbrix.feature.catalog.domain.FieldVisibility(
                             ignored = field.isIgnored,
                             in_lists = field.inLists,
                             in_details = field.inDetails,
                             in_editor = field.inEditor,
+                            editor_width = field.editorWidth,
                         ),
                 )
             }
@@ -194,25 +219,68 @@ fun SchemaEditorDialog(
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.background,
         ) {
-            Column(modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge)) {
-                Row(
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge)) {
+                    Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Manage Schema", style = MaterialTheme.typography.headlineMedium)
-                    IconButton(onClick = {
-                        if (isJsonMode) {
-                            parseJsonToState()
-                            if (jsonError == null) isJsonMode = false
-                        } else {
-                            applyStateToJson()
-                            isJsonMode = true
+                    val exportSchema = rememberSchemaExportLauncher { success ->
+                        scope.launch {
+                            if (success) {
+                                snackbarHostState.showSnackbar("Schema exported successfully")
+                            } else {
+                                snackbarHostState.showSnackbar("Schema export cancelled")
+                            }
                         }
-                    }) {
-                        Icon(
-                            imageVector = if (isJsonMode) Icons.Default.Edit else Icons.Default.Code,
-                            contentDescription = "Toggle Mode",
+                    }
+                    val importSchema = rememberSchemaImportLauncher { content ->
+                        if (content != null) {
+                            jsonSchema = content
+                            parseJsonToState()
+                            if (jsonError == null) {
+                                isJsonMode = false
+                                scope.launch { snackbarHostState.showSnackbar("Schema imported successfully") }
+                            } else {
+                                isJsonMode = true
+                                scope.launch { snackbarHostState.showSnackbar("Schema imported with errors") }
+                            }
+                        } else {
+                            scope.launch { snackbarHostState.showSnackbar("Schema import cancelled") }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IconButtonWithTooltip(
+                            onClick = {
+                                if (!isJsonMode) applyStateToJson()
+                                exportSchema(jsonSchema, defaultFileName)
+                            },
+                            icon = Icons.Default.Download,
+                            tooltip = "Export schema to file",
+                            contentDescription = "Export Schema"
+                        )
+                        IconButtonWithTooltip(
+                            onClick = { importSchema() },
+                            icon = Icons.Default.Upload,
+                            tooltip = "Import schema from file",
+                            contentDescription = "Import Schema"
+                        )
+                        IconButtonWithTooltip(
+                            onClick = {
+                                if (isJsonMode) {
+                                    parseJsonToState()
+                                    if (jsonError == null) isJsonMode = false
+                                } else {
+                                    applyStateToJson()
+                                    isJsonMode = true
+                                }
+                            },
+                            icon = if (isJsonMode) Icons.Default.Edit else Icons.Default.Code,
+                            tooltip = if (isJsonMode) "Switch to visual editor" else "Switch to JSON editor",
+                            contentDescription = "Toggle Mode"
                         )
                     }
                 }
@@ -227,24 +295,58 @@ fun SchemaEditorDialog(
 
                 Box(modifier = Modifier.weight(1f)) {
                     if (!isJsonMode && jsonToVisualParsed) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        ) {
-                            LazyColumn(modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium)) {
-                                items(fields.size) { index ->
-                                    val field = fields[index]
-                                    var isExpanded by remember { mutableStateOf(false) }
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Sort fields alphabetically", style = MaterialTheme.typography.bodyMedium)
+                                Switch(checked = isSortedAlphabetically, onCheckedChange = { isSortedAlphabetically = it })
+                            }
+                            Card(
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            ) {
+                                val listState = rememberLazyListState()
+                                val displayFields = if (isSortedAlphabetically) {
+                                    fields.sortedBy { it.name.lowercase() }
+                                } else {
+                                    val active = fields.filter { !it.isIgnored }
+                                    val ignored = fields.filter { it.isIgnored }.sortedBy { it.name.lowercase() }
+                                    active + ignored
+                                }
 
-                                    Column(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall)) {
-                                        Row(
-                                            modifier =
-                                                Modifier.fillMaxWidth().clickable(
-                                                    enabled = !field.isIgnored,
-                                                ) { isExpanded = !isExpanded }.padding(Dimens.paddingSmall),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            if (!field.isIgnored) {
+                                val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
+                                    fields = displayFields.toMutableList().apply {
+                                        add(to.index, removeAt(from.index))
+                                    }
+                                }
+
+                                LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium)) {
+                                    items(displayFields.size, key = { displayFields[it].name }) { i ->
+                                        val field = displayFields[i]
+                                        val index = fields.indexOf(field)
+                                        var isExpanded by remember { mutableStateOf(false) }
+                                        
+                                        ReorderableItem(reorderableState, key = field.name, enabled = !isSortedAlphabetically && !field.isIgnored) { isDragging ->
+                                            Column(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall)) {
+                                                Row(
+                                                    modifier =
+                                                        Modifier.fillMaxWidth().clickable(
+                                                            enabled = !field.isIgnored,
+                                                        ) { isExpanded = !isExpanded }.padding(Dimens.paddingSmall),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    if (!isSortedAlphabetically) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.DragIndicator,
+                                                            contentDescription = "Drag to reorder",
+                                                            modifier = Modifier.draggableHandle().padding(end = Dimens.paddingSmall),
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        )
+                                                    }
+                                                    if (!field.isIgnored) {
                                                 Icon(
                                                     if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                                     contentDescription = "Expand",
@@ -459,11 +561,74 @@ fun SchemaEditorDialog(
                                                         tooltip = "Field cannot be edited by the user, only populated by imports.",
                                                         enabled = !field.isIgnored,
                                                     )
+                                                    Spacer(modifier = Modifier.width(Dimens.paddingMedium))
+
+                                                    CheckboxWithTooltip(
+                                                        checked = field.wrap,
+                                                        onCheckedChange = { v ->
+                                                            val newFields = fields.toMutableList()
+                                                            newFields[index] = field.copy(wrap = v)
+                                                            fields = newFields
+                                                        },
+                                                        label = "Wrap",
+                                                        tooltip = "Allow text to wrap to multiple lines in the editor.",
+                                                        enabled = !field.isIgnored,
+                                                    )
+                                                    Spacer(modifier = Modifier.width(Dimens.paddingMedium))
+
+                                                    CheckboxWithTooltip(
+                                                        checked = field.required,
+                                                        onCheckedChange = { v ->
+                                                            val newFields = fields.toMutableList()
+                                                            newFields[index] = field.copy(required = v)
+                                                            fields = newFields
+                                                        },
+                                                        label = "Required",
+                                                        tooltip = "Field must be populated when editing.",
+                                                        enabled = !field.isIgnored,
+                                                    )
+                                                }
+
+                                                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    var widthExpanded by remember { mutableStateOf(false) }
+                                                    ExposedDropdownMenuBox(
+                                                        expanded = widthExpanded,
+                                                        onExpandedChange = { if (!field.isIgnored) widthExpanded = it },
+                                                        modifier = Modifier.weight(1f),
+                                                    ) {
+                                                        OutlinedTextField(
+                                                            value = field.editorWidth.replaceFirstChar { it.titlecase() },
+                                                            onValueChange = {},
+                                                            readOnly = true,
+                                                            enabled = !field.isIgnored,
+                                                            label = { Text("Editor Width") },
+                                                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                                        )
+                                                        ExposedDropdownMenu(
+                                                            expanded = widthExpanded,
+                                                            onDismissRequest = { widthExpanded = false },
+                                                        ) {
+                                                            listOf("tiny", "small", "medium", "large").forEach { w ->
+                                                                DropdownMenuItem(
+                                                                    text = { Text(w.replaceFirstChar { it.titlecase() }) },
+                                                                    onClick = {
+                                                                        val newFields = fields.toMutableList()
+                                                                        newFields[index] = field.copy(editorWidth = w)
+                                                                        fields = newFields
+                                                                        widthExpanded = false
+                                                                    },
+                                                                )
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
                                         HorizontalDivider()
                                     }
+                                }
                                 }
 
                                 item {
@@ -479,6 +644,7 @@ fun SchemaEditorDialog(
                                     }
                                 }
                             }
+                        }
                         }
                     } else if (isJsonMode) {
                         OutlinedTextField(
@@ -555,10 +721,23 @@ fun SchemaEditorDialog(
                         }
                     }
                 }
+            } // Close Column
+                
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.paddingMedium)
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    shape = MaterialTheme.shapes.medium,
+                )
             }
-        }
-    }
-}
+        } // Close Box
+    } // Close Surface
+} // Close Dialog
+} // Close SchemaEditorDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -570,13 +749,32 @@ private fun CheckboxWithTooltip(
     enabled: Boolean = true,
 ) {
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(tooltip) } },
         state = rememberTooltipState(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
             Text(label)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun IconButtonWithTooltip(
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tooltip: String,
+    contentDescription: String,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(tooltip) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(onClick = onClick) {
+            Icon(imageVector = icon, contentDescription = contentDescription)
         }
     }
 }
