@@ -294,8 +294,8 @@ fun SchemaEditorDialog(
                             if (!isJsonMode && jsonToVisualParsed) {
                                 IconButtonWithTooltip(
                                     onClick = { isSortedAlphabetically = !isSortedAlphabetically },
-                                    icon = if (isSortedAlphabetically) androidx.compose.material.icons.Icons.Filled.SortByAlpha else androidx.compose.material.icons.Icons.Filled.FormatListNumbered,
-                                    tooltip = if (isSortedAlphabetically) "Sorted Alphabetically (A-Z)" else "Sorted by Position (1-9)",
+                                    icon = if (isSortedAlphabetically) androidx.compose.material.icons.Icons.Filled.FormatListNumbered else androidx.compose.material.icons.Icons.Filled.SortByAlpha,
+                                    tooltip = if (isSortedAlphabetically) "Sort by Position (1-9)" else "Sort Alphabetically (A-Z)",
                                     contentDescription = "Toggle Sort Order",
                                 )
                             }
