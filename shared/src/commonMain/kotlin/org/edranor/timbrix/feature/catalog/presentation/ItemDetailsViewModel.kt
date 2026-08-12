@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.domain.FieldDefinition
@@ -70,7 +70,10 @@ class ItemDetailsViewModel(
         }
     }
 
-    suspend fun searchReferenceItems(query: String, categoryId: String?): List<ReferenceItemModel> {
+    suspend fun searchReferenceItems(
+        query: String,
+        categoryId: String?,
+    ): List<ReferenceItemModel> {
         if (query.isBlank()) return emptyList()
         return try {
             val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse()
@@ -106,13 +109,13 @@ class ItemDetailsViewModel(
                                 rule.import_aliases?.forEach { alias ->
                                     rawValues.addAll(referenceItemsRepository.getDistinctDetailValues(alias, item.categoryId))
                                 }
-                                
+
                                 if (rule.type == "tags") {
                                     values.addAll(rawValues.flatMap { it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() })
                                 } else {
                                     values.addAll(rawValues)
                                 }
-                                
+
                                 autocompleteMap[rule.name] = values.toList().sorted()
                             }
                             _autocompleteValues.value = autocompleteMap

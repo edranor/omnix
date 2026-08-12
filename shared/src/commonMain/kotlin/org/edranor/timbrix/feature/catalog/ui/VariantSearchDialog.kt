@@ -12,17 +12,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VariantSearchDialog(
     onSearch: suspend (String) -> List<ReferenceItemModel>,
     onItemSelected: (sourceId: String, sourceRef: String) -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<ReferenceItemModel>>(emptyList()) }
@@ -38,7 +36,7 @@ fun VariantSearchDialog(
             Column(modifier = Modifier.fillMaxSize()) {
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = { 
+                    onValueChange = {
                         searchQuery = it
                         coroutineScope.launch {
                             isSearching = true
@@ -51,7 +49,7 @@ fun VariantSearchDialog(
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { 
+                            IconButton(onClick = {
                                 searchQuery = ""
                                 searchResults = emptyList()
                             }) {
@@ -77,12 +75,10 @@ fun VariantSearchDialog(
                         items(searchResults) { item ->
                             ListItem(
                                 headlineContent = { Text(item.title) },
-                                supportingContent = { 
+                                supportingContent = {
                                     Text("Year: ${item.issueYear ?: "N/A"} • ID: ${item.sourceRef} • Source: ${item.sourceId}")
                                 },
-                                modifier = Modifier.clickable {
-                                    onItemSelected(item.sourceId ?: "", item.sourceRef ?: "")
-                                }
+                                modifier = Modifier.clickable { onItemSelected(item.sourceId ?: "", item.sourceRef ?: "") },
                             )
                             HorizontalDivider()
                         }
@@ -94,6 +90,6 @@ fun VariantSearchDialog(
             TextButton(onClick = onDismissRequest) {
                 Text("Cancel")
             }
-        }
+        },
     )
 }

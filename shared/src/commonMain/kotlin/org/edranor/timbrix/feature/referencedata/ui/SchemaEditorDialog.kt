@@ -147,25 +147,40 @@ fun SchemaEditorDialog(
                 }
 
             fields =
-                parsedFields.map { fieldDef ->
-                    DynamicFieldModel(
-                        name = fieldDef.name,
-                        type = fieldDef.type,
-                        regex = fieldDef.regex,
-                        allowedValues = fieldDef.allowed_values?.joinToString(", ") ?: "",
-                        importAliases = fieldDef.import_aliases?.joinToString(", ") ?: "",
-                        isIgnored = fieldDef.visibility.ignored,
-                        inLists = fieldDef.visibility.in_lists,
-                        inDetails = fieldDef.visibility.in_details,
-                        inEditor = fieldDef.visibility.in_editor,
-                        editorWidth = fieldDef.visibility.editor_width,
-                        template = fieldDef.template ?: "",
-                        autocomplete = fieldDef.autocomplete,
-                        readOnly = fieldDef.read_only,
-                        required = fieldDef.required,
-                        wrap = fieldDef.wrap,
-                        section = fieldDef.section ?: "other",
-                    )
+                buildList {
+                    var lastSection: String? = null
+                    for (fieldDef in parsedFields) {
+                        val sec = fieldDef.section ?: "Other"
+                        // Inject section header if section changed and it's not explicitly a section header
+                        if (sec != lastSection && fieldDef.type != "section") {
+                            add(DynamicFieldModel(
+                                name = sec,
+                                type = "section",
+                            ))
+                            lastSection = sec
+                        } else if (fieldDef.type == "section") {
+                            lastSection = fieldDef.name
+                        }
+                        
+                        add(DynamicFieldModel(
+                            name = fieldDef.name,
+                            type = fieldDef.type,
+                            regex = fieldDef.regex,
+                            allowedValues = fieldDef.allowed_values?.joinToString(", ") ?: "",
+                            importAliases = fieldDef.import_aliases?.joinToString(", ") ?: "",
+                            isIgnored = fieldDef.visibility.ignored,
+                            inLists = fieldDef.visibility.in_lists,
+                            inDetails = fieldDef.visibility.in_details,
+                            inEditor = fieldDef.visibility.in_editor,
+                            editorWidth = fieldDef.visibility.editor_width,
+                            template = fieldDef.template ?: "",
+                            autocomplete = fieldDef.autocomplete,
+                            readOnly = fieldDef.read_only,
+                            required = fieldDef.required,
+                            wrap = fieldDef.wrap,
+                            section = sec,
+                        ))
+                    }
                 }
             jsonError = null
             jsonToVisualParsed = true
@@ -177,8 +192,15 @@ fun SchemaEditorDialog(
 
     // Apply Visual State to JSON
     fun applyStateToJson() {
-        val fieldDefs =
-            fields.map { field ->
+        var currentSection = "Other"
+        val fieldDefs = mutableListOf<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>()
+        
+        for (field in fields) {
+            if (field.type == "section") {
+                currentSection = field.name
+            }
+            
+            fieldDefs.add(
                 org.edranor.timbrix.feature.catalog.domain.FieldDefinition(
                     name = field.name,
                     type = field.type,
@@ -208,9 +230,11 @@ fun SchemaEditorDialog(
                             in_editor = field.inEditor,
                             editor_width = field.editorWidth,
                         ),
-                    section = field.section,
+                    section = currentSection,
                 )
-            }
+            )
+        }
+        
         jsonSchema =
             prettyJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer()), fieldDefs)
     }
@@ -438,6 +462,22 @@ fun SchemaEditorDialog(
                                                         Text("Add Spacer")
                                                     }
 
+                                                    OutlinedButton(
+                                                        onClick = {
+                                                            fields = listOf(
+                                                                DynamicFieldModel(
+                                                                    name = "New Section",
+                                                                    type = "section",
+                                                                    editorWidth = "medium",
+                                                                ),
+                                                            ) + fields
+                                                        },
+                                                    ) {
+                                                        Icon(Icons.Default.Add, contentDescription = null)
+                                                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                                                        Text("Add Section")
+                                                    }
+
                                                     if (missingFixedFields.isNotEmpty()) {
                                                         OutlinedButton(
                                                             onClick = { isPaletteExpanded = !isPaletteExpanded },
@@ -558,15 +598,19 @@ fun SchemaEditorDialog(
                                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                                 )
                                                             }
-                                                            if (!field.isIgnored) {
-                                                                Icon(
-                                                                    if (isExpanded) {
-                                                                        Icons.Default.ExpandLess
-                                                                    } else {
-                                                                        Icons.Default.ExpandMore
-                                                                    },
-                                                                    contentDescription = "Expand",
-                                                                )
+                                                            if (field.type != "spacer" && field.type != "section") {
+                                                                if (!field.isIgnored) {
+                                                                    Icon(
+                                                                        if (isExpanded) {
+                                                                            Icons.Default.ExpandLess
+                                                                        } else {
+                                                                            Icons.Default.ExpandMore
+                                                                        },
+                                                                        contentDescription = "Expand",
+                                                                    )
+                                                                } else {
+                                                                    Spacer(modifier = Modifier.width(24.dp))
+                                                                }
                                                             } else {
                                                                 Spacer(modifier = Modifier.width(24.dp))
                                                             }
@@ -576,48 +620,51 @@ fun SchemaEditorDialog(
                                                                     field.name,
                                                                 )
                                                             OutlinedTextField(
-                                                                value = field.name,
+                                                                value = if (field.type == "spacer") "Spacer" else field.name,
                                                                 onValueChange = { n ->
-                                                                    if (!isFixed) {
+                                                                    if (!isFixed && field.type != "spacer") {
                                                                         val newFields = fields.toMutableList()
                                                                         newFields[index] = field.copy(name = n)
                                                                         fields = newFields
                                                                     }
                                                                 },
-                                                                label = { Text("Field Name") },
+                                                                label = { Text(if (field.type == "section") "Section Name" else if (field.type == "spacer") "Layout Element" else "Field Name") },
+                                                                enabled = field.type != "spacer",
                                                                 singleLine = true,
                                                                 readOnly = isFixed,
                                                                 modifier = Modifier.weight(1f),
                                                                 trailingIcon = {
                                                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                                                        IconButtonWithTooltip(
-                                                                            onClick = {
-                                                                                val v = !field.isIgnored
-                                                                                val newFields = fields.toMutableList()
-                                                                                newFields[index] =
-                                                                                    field.copy(
-                                                                                        isIgnored = v,
-                                                                                        inLists = if (v) false else field.inLists,
-                                                                                        inDetails = if (v) false else field.inDetails,
-                                                                                        inEditor = if (v) false else field.inEditor,
-                                                                                    )
-                                                                                fields = newFields
-                                                                                if (v) isExpanded = false
-                                                                            },
-                                                                            icon =
-                                                                                if (field.isIgnored) {
-                                                                                    androidx.compose.material.icons.Icons.Filled.Visibility
-                                                                                } else {
-                                                                                    androidx.compose.material.icons.Icons.Filled.VisibilityOff
+                                                                        if (field.type != "spacer" && field.type != "section") {
+                                                                            IconButtonWithTooltip(
+                                                                                onClick = {
+                                                                                    val v = !field.isIgnored
+                                                                                    val newFields = fields.toMutableList()
+                                                                                    newFields[index] =
+                                                                                        field.copy(
+                                                                                            isIgnored = v,
+                                                                                            inLists = if (v) false else field.inLists,
+                                                                                            inDetails = if (v) false else field.inDetails,
+                                                                                            inEditor = if (v) false else field.inEditor,
+                                                                                        )
+                                                                                    fields = newFields
+                                                                                    if (v) isExpanded = false
                                                                                 },
-                                                                            tooltip =
-                                                                                if (field.isIgnored) {
-                                                                                    "Field is hidden. Click to show."
-                                                                                } else {
-                                                                                    "Field is visible. Click to hide."
-                                                                                },
-                                                                            contentDescription = "Toggle Visibility",
-                                                                        )
+                                                                                icon =
+                                                                                    if (field.isIgnored) {
+                                                                                        androidx.compose.material.icons.Icons.Filled.Visibility
+                                                                                    } else {
+                                                                                        androidx.compose.material.icons.Icons.Filled.VisibilityOff
+                                                                                    },
+                                                                                tooltip =
+                                                                                    if (field.isIgnored) {
+                                                                                        "Field is hidden. Click to show."
+                                                                                    } else {
+                                                                                        "Field is visible. Click to hide."
+                                                                                    },
+                                                                                contentDescription = "Toggle Visibility",
+                                                                            )
+                                                                        }
                                                                         IconButtonWithTooltip(
                                                                             onClick = {
                                                                                 val newFields = fields.toMutableList()
@@ -746,7 +793,7 @@ fun SchemaEditorDialog(
                                                                         }
                                                                     }
 
-                                                                    if (field.type != "spacer") {
+                                                                    if (field.type != "spacer" && field.type != "section") {
                                                                         CheckboxWithTooltip(
                                                                             checked = field.readOnly,
                                                                             onCheckedChange = { v ->
@@ -775,7 +822,7 @@ fun SchemaEditorDialog(
                                                                     }
                                                                 }
 
-                                                                if (field.type != "spacer") {
+                                                                if (field.type != "spacer" && field.type != "section") {
                                                                     Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
                                                                     OutlinedTextField(
