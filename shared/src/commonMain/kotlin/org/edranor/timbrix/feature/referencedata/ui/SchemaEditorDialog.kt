@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -329,6 +330,12 @@ fun SchemaEditorDialog(
                                 tooltip = if (isJsonMode) "Switch to visual editor" else "Switch to JSON editor",
                                 contentDescription = "Toggle Mode",
                             )
+                            IconButtonWithTooltip(
+                                onClick = { handleDismiss() },
+                                icon = androidx.compose.material.icons.Icons.Default.Close,
+                                tooltip = "Close",
+                                contentDescription = "Close",
+                            )
                         }
                     }
                     Spacer(modifier = Modifier.height(Dimens.paddingMedium))
@@ -358,13 +365,16 @@ fun SchemaEditorDialog(
 
                                     val reorderableState =
                                         rememberReorderableLazyListState(listState) { from, to ->
-                                            val fromIndex = from.index - 1
-                                            val toIndex = to.index - 1
-                                            if (fromIndex in displayFields.indices && toIndex in displayFields.indices) {
-                                                fields =
-                                                    displayFields.toMutableList().apply {
-                                                        add(toIndex, removeAt(fromIndex))
-                                                    }
+                                            val fromKey = from.key as? String
+                                            val toKey = to.key as? String
+                                            if (fromKey != null && toKey != null) {
+                                                val newFields = fields.toMutableList()
+                                                val fromIdx = newFields.indexOfFirst { it.name == fromKey }
+                                                val toIdx = newFields.indexOfFirst { it.name == toKey }
+                                                if (fromIdx != -1 && toIdx != -1) {
+                                                    newFields.add(toIdx, newFields.removeAt(fromIdx))
+                                                    fields = newFields
+                                                }
                                             }
                                         }
 

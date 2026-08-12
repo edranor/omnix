@@ -101,10 +101,18 @@ class ItemDetailsViewModel(
                             val autocompleteMap = mutableMapOf<String, List<String>>()
                             rules.filter { it.autocomplete || it.type == "tags" }.forEach { rule ->
                                 val values = mutableSetOf<String>()
-                                values.addAll(referenceItemsRepository.getDistinctDetailValues(rule.name, item.categoryId))
+                                val rawValues = mutableListOf<String>()
+                                rawValues.addAll(referenceItemsRepository.getDistinctDetailValues(rule.name, item.categoryId))
                                 rule.import_aliases?.forEach { alias ->
-                                    values.addAll(referenceItemsRepository.getDistinctDetailValues(alias, item.categoryId))
+                                    rawValues.addAll(referenceItemsRepository.getDistinctDetailValues(alias, item.categoryId))
                                 }
+                                
+                                if (rule.type == "tags") {
+                                    values.addAll(rawValues.flatMap { it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() })
+                                } else {
+                                    values.addAll(rawValues)
+                                }
+                                
                                 autocompleteMap[rule.name] = values.toList().sorted()
                             }
                             _autocompleteValues.value = autocompleteMap
