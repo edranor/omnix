@@ -111,6 +111,9 @@ The **Category Schema** dictates *how* item details should be presented in the u
 
 The schema allows you to group fields logically, define what component type they should use (e.g., text, tag, number), and control where they appear in the UI. You can also specify the `editor_width` for each field (`small`, `medium`, or `full`) to create a more organized and space-efficient layout on the item edit screen.
 
+**Data Validation (Regex)**
+You can optionally provide a Regular Expression (`regex`) for any field in your schema. When creating or editing items in the Catalog, the editor will validate your input against this pattern and flag any errors to prevent invalid data from being saved. This is perfect for strictly enforcing formatting rules (e.g., `^\d{4}$` for a 4-digit year, or `^Michel \d+$` for a specific catalog reference format).
+
 **Derived Fields (Templates)**
 The Category Schema is evaluated *every time an item is loaded in the UI*. This makes it incredibly powerful for creating **Derived Fields**—fields that don't actually exist in the database, but are dynamically constructed on the fly from other existing properties using templates.
 
