@@ -534,15 +534,25 @@ private fun EditDetailsTab(
 
                             if (rule?.type == "enum" && rule.allowed_values != null) {
                                 var expanded by remember { mutableStateOf(false) }
-                                Box(modifier = Modifier.weight(1f)) {
-                                    OutlinedButton(
-                                        onClick = { expanded = true },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = MaterialTheme.shapes.extraSmall,
-                                    ) {
-                                        Text(if (value.isBlank()) "Select $key" else value)
-                                    }
-                                    DropdownMenu(
+                                ExposedDropdownMenuBox(
+                                    expanded = expanded,
+                                    onExpandedChange = { expanded = it },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    OutlinedTextField(
+                                        value = value,
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text(key) },
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                                        modifier =
+                                            Modifier.menuAnchor(
+                                                type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                            ).fillMaxWidth(),
+                                        isError = isError,
+                                        supportingText = { errorMsg?.let { Text(it) } },
+                                    )
+                                    ExposedDropdownMenu(
                                         expanded = expanded,
                                         onDismissRequest = { expanded = false },
                                     ) {
@@ -553,6 +563,7 @@ private fun EditDetailsTab(
                                                     detailsList[index] = key to opt
                                                     expanded = false
                                                 },
+                                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                                             )
                                         }
                                     }
@@ -563,23 +574,35 @@ private fun EditDetailsTab(
 
                                 if (isAutocomplete) {
                                     var expanded by remember { mutableStateOf(false) }
-                                    val suggestions = autocompleteValues[key]?.filter { it.contains(value, ignoreCase = true) && it != value } ?: emptyList()
+                                    var isTyping by remember { mutableStateOf(false) }
+                                    val lookupKey = rule?.name ?: key
+                                    val allOptions = autocompleteValues[lookupKey] ?: emptyList()
+                                    val suggestions = if (isTyping && value.isNotBlank()) {
+                                        allOptions.filter { it.contains(value, ignoreCase = true) }
+                                    } else {
+                                        allOptions
+                                    }
 
                                     ExposedDropdownMenuBox(
-                                        expanded = expanded && suggestions.isNotEmpty(),
-                                        onExpandedChange = { expanded = it },
+                                        expanded = expanded,
+                                        onExpandedChange = { 
+                                            expanded = it
+                                            if (!it) isTyping = false 
+                                        },
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         OutlinedTextField(
                                             value = value,
                                             onValueChange = { newValue ->
                                                 detailsList[index] = key to newValue
+                                                isTyping = true
                                                 expanded = true
                                             },
                                             label = { Text(key) },
+                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                                             modifier =
                                                 Modifier.menuAnchor(
-                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
                                                 ).fillMaxWidth(),
                                             enabled = !isReadOnly,
                                             singleLine = !rule.wrap,
@@ -587,18 +610,27 @@ private fun EditDetailsTab(
                                             supportingText = { errorMsg?.let { Text(it) } },
                                         )
                                         ExposedDropdownMenu(
-                                            expanded = expanded && suggestions.isNotEmpty(),
+                                            expanded = expanded,
                                             onDismissRequest = { expanded = false },
                                         ) {
-                                            suggestions.forEach { selectionOption ->
+                                            if (suggestions.isEmpty()) {
                                                 DropdownMenuItem(
-                                                    text = { Text(selectionOption) },
-                                                    onClick = {
-                                                        detailsList[index] = key to selectionOption
-                                                        expanded = false
-                                                    },
+                                                    text = { Text("No suggestions", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                                    onClick = {},
+                                                    enabled = false,
                                                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                                                 )
+                                            } else {
+                                                suggestions.forEach { selectionOption ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(selectionOption) },
+                                                        onClick = {
+                                                            detailsList[index] = key to selectionOption
+                                                            expanded = false
+                                                        },
+                                                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
