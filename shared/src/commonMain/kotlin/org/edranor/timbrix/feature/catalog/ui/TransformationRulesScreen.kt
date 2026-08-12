@@ -43,6 +43,15 @@ import org.edranor.timbrix.feature.catalog.presentation.TransformationRulesViewM
 import org.edranor.timbrix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * A dedicated screen allowing users to manage data Transformation Rules.
+ * These rules are executed when importing raw catalog data or retroactively formatting existing data.
+ * The rules evaluate expressions (such as mapping `Width` and `Height` into `Size`) and 
+ * can optionally target specific data sources or categories.
+ *
+ * @param onBack Callback invoked when the user presses the back button.
+ * @param viewModel The view model managing state for rules, categories, and data sources.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransformationRulesScreen(

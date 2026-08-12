@@ -61,6 +61,17 @@ import org.edranor.timbrix.feature.catalog.presentation.ItemDetailsViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * Displays the comprehensive details for a specific catalog item.
+ * This screen provides tabs for viewing the item's properties (split by general and specifics based on the schema),
+ * viewing associated images, managing tags, and exploring related variant items.
+ *
+ * @param itemId The unique ID of the reference item to load and display.
+ * @param startInEditMode If true, automatically opens the EditItemDialog when the screen loads.
+ * @param onBack Callback invoked to navigate back to the previous screen.
+ * @param viewModel The view model managing the state for this specific item's details.
+ * @param layoutViewModel The view model providing the ordered lists of fields for the UI schema.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
