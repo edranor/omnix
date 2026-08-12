@@ -148,40 +148,25 @@ fun SchemaEditorDialog(
                 }
 
             fields =
-                buildList {
-                    var lastSection: String? = null
-                    for (fieldDef in parsedFields) {
-                        val sec = fieldDef.section ?: "Other"
-                        // Inject section header if section changed and it's not explicitly a section header
-                        if (sec != lastSection && fieldDef.type != "section") {
-                            add(DynamicFieldModel(
-                                name = sec,
-                                type = "section",
-                            ))
-                            lastSection = sec
-                        } else if (fieldDef.type == "section") {
-                            lastSection = fieldDef.name
-                        }
-                        
-                        add(DynamicFieldModel(
-                            name = fieldDef.name,
-                            type = fieldDef.type,
-                            regex = fieldDef.regex,
-                            allowedValues = fieldDef.allowed_values?.joinToString(", ") ?: "",
-                            importAliases = fieldDef.import_aliases?.joinToString(", ") ?: "",
-                            isIgnored = fieldDef.visibility.ignored,
-                            inLists = fieldDef.visibility.in_lists,
-                            inDetails = fieldDef.visibility.in_details,
-                            inEditor = fieldDef.visibility.in_editor,
-                            editorWidth = fieldDef.visibility.editor_width,
-                            template = fieldDef.template ?: "",
-                            autocomplete = fieldDef.autocomplete,
-                            readOnly = fieldDef.read_only,
-                            required = fieldDef.required,
-                            wrap = fieldDef.wrap,
-                            section = sec,
-                        ))
-                    }
+                parsedFields.map { fieldDef ->
+                    DynamicFieldModel(
+                        name = fieldDef.name,
+                        type = fieldDef.type,
+                        regex = fieldDef.regex,
+                        allowedValues = fieldDef.allowed_values?.joinToString(", ") ?: "",
+                        importAliases = fieldDef.import_aliases?.joinToString(", ") ?: "",
+                        isIgnored = fieldDef.visibility.ignored,
+                        inLists = fieldDef.visibility.in_lists,
+                        inDetails = fieldDef.visibility.in_details,
+                        inEditor = fieldDef.visibility.in_editor,
+                        editorWidth = fieldDef.visibility.editor_width,
+                        template = fieldDef.template ?: "",
+                        autocomplete = fieldDef.autocomplete,
+                        readOnly = fieldDef.read_only,
+                        required = fieldDef.required,
+                        wrap = fieldDef.wrap,
+                        section = fieldDef.section ?: "other",
+                    )
                 }
             jsonError = null
             jsonToVisualParsed = true
@@ -193,46 +178,37 @@ fun SchemaEditorDialog(
 
     // Apply Visual State to JSON
     fun applyStateToJson() {
-        var currentSection = "Other"
-        val fieldDefs = mutableListOf<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>()
-        
-        for (field in fields) {
-            if (field.type == "section") {
-                currentSection = field.name
-            }
-            
-            fieldDefs.add(
-                org.edranor.timbrix.feature.catalog.domain.FieldDefinition(
-                    name = field.name,
-                    type = field.type,
-                    template = field.template.takeIf { it.isNotBlank() },
-                    regex = field.regex?.takeIf { it.isNotBlank() },
-                    allowed_values =
-                        field.allowedValues
-                            .split(",")
-                            .map { it.trim() }
-                            .filter { it.isNotBlank() }
-                            .takeIf { it.isNotEmpty() },
-                    autocomplete = field.autocomplete,
-                    import_aliases =
-                        field.importAliases
-                            .split(",")
-                            .map { it.trim() }
-                            .filter { it.isNotBlank() }
-                            .takeIf { it.isNotEmpty() },
-                    read_only = field.readOnly,
-                    required = field.required,
-                    wrap = field.wrap,
-                    visibility =
-                        org.edranor.timbrix.feature.catalog.domain.FieldVisibility(
-                            ignored = field.isIgnored,
-                            in_lists = field.inLists,
-                            in_details = field.inDetails,
-                            in_editor = field.inEditor,
-                            editor_width = field.editorWidth,
-                        ),
-                    section = currentSection,
-                )
+        val fieldDefs = fields.map { field ->
+            org.edranor.timbrix.feature.catalog.domain.FieldDefinition(
+                name = field.name,
+                type = field.type,
+                template = field.template.takeIf { it.isNotBlank() },
+                regex = field.regex?.takeIf { it.isNotBlank() },
+                allowed_values =
+                    field.allowedValues
+                        .split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                        .takeIf { it.isNotEmpty() },
+                autocomplete = field.autocomplete,
+                import_aliases =
+                    field.importAliases
+                        .split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                        .takeIf { it.isNotEmpty() },
+                read_only = field.readOnly,
+                required = field.required,
+                wrap = field.wrap,
+                visibility =
+                    org.edranor.timbrix.feature.catalog.domain.FieldVisibility(
+                        ignored = field.isIgnored,
+                        in_lists = field.inLists,
+                        in_details = field.inDetails,
+                        in_editor = field.inEditor,
+                        editor_width = field.editorWidth,
+                    ),
+                section = field.section,
             )
         }
         
@@ -397,21 +373,22 @@ fun SchemaEditorDialog(
                                     val listState = rememberLazyListState()
                                     val displayFields =
                                         if (isSortedAlphabetically) {
-                                            fields.sortedBy { it.name.lowercase() }
+                                            fields.sortedWith(compareBy<DynamicFieldModel> { it.type != "section" }.thenBy { it.name.lowercase() })
                                         } else {
-                                            val active = fields.filter { !it.isIgnored }
+                                            val activeSections = fields.filter { !it.isIgnored && it.type == "section" }
+                                            val activeFields = fields.filter { !it.isIgnored && it.type != "section" }
                                             val ignored = fields.filter { it.isIgnored }.sortedBy { it.name.lowercase() }
-                                            active + ignored
+                                            activeSections + activeFields + ignored
                                         }
 
                                     val reorderableState =
                                         rememberReorderableLazyListState(listState) { from, to ->
-                                            val fromKey = from.key as? String
-                                            val toKey = to.key as? String
+                                            val fromKey = from.key as? Long
+                                            val toKey = to.key as? Long
                                             if (fromKey != null && toKey != null) {
                                                 val newFields = fields.toMutableList()
-                                                val fromIdx = newFields.indexOfFirst { it.name == fromKey }
-                                                val toIdx = newFields.indexOfFirst { it.name == toKey }
+                                                val fromIdx = newFields.indexOfFirst { it.id == fromKey }
+                                                val toIdx = newFields.indexOfFirst { it.id == toKey }
                                                 if (fromIdx != -1 && toIdx != -1) {
                                                     newFields.add(toIdx, newFields.removeAt(fromIdx))
                                                     fields = newFields
@@ -1049,7 +1026,9 @@ fun SchemaEditorDialog(
                                                                             expanded = sectionExpanded,
                                                                             onDismissRequest = { sectionExpanded = false },
                                                                         ) {
-                                                                            listOf("core", "details", "other").forEach { s ->
+                                                                            val dynamicSections = fields.filter { it.type == "section" }.map { it.name }
+                                                                            val choices = if (dynamicSections.isNotEmpty()) dynamicSections else listOf("core", "details", "other")
+                                                                            choices.forEach { s ->
                                                                                 DropdownMenuItem(
                                                                                     text = {
                                                                                         Text(

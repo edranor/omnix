@@ -450,9 +450,8 @@ fun EditDetailsTab(
 
             if (sectionRules.isEmpty() && orphanKeysInDetails.isEmpty() && sectionName.lowercase() != "other") return@forEach
 
-            androidx.compose.material3.Card(
+            androidx.compose.material3.OutlinedCard(
                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
-                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium)) {
                     Row(
