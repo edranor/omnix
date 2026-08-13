@@ -489,11 +489,14 @@ fun EditItemDialog(
 
                     if (isSchemaEditMode) {
                         VerticalDivider()
-                        Box(
+                        Surface(
                             modifier =
                                 Modifier.width(
                                     360.dp,
-                                ).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+                                ).fillMaxHeight(),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 2.dp,
+                            shadowElevation = 8.dp,
                         ) {
                             SchemaEditorView(
                                 schema = validationRules,
