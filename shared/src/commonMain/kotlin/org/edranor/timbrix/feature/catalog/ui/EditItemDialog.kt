@@ -1,5 +1,6 @@
 package org.edranor.timbrix.feature.catalog.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -9,6 +10,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Search
@@ -57,7 +59,8 @@ fun EditItemDialog(
     item: ReferenceItemModel,
     itemImages: List<org.edranor.timbrix.database.Reference_item_image>,
     availableDynamicKeys: List<String>,
-    validationRules: Map<String, org.edranor.timbrix.feature.catalog.domain.FieldDefinition>,
+    validationRules: List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>,
+    onUpdateSchema: ((List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>) -> Unit)? = null,
     autocompleteValues: Map<String, List<String>> = emptyMap(),
     allTags: List<String>,
     publishers: List<org.edranor.timbrix.database.Publisher>,
@@ -140,13 +143,13 @@ fun EditItemDialog(
         remember(detailGeneralFields, detailSpecificsFields) {
             val initialMap = mutableMapOf<String, String>()
             val reverseAliasMap =
-                validationRules.entries.flatMap { (primary, rule) ->
-                    (rule.import_aliases ?: emptyList()).map { alias -> alias.lowercase() to primary }
+                validationRules.flatMap { rule ->
+                    (rule.import_aliases ?: emptyList()).map { alias -> alias.lowercase() to rule.name }
                 }.toMap()
             item.details.forEach { (k, v) ->
                 val primaryKey = reverseAliasMap[k.lowercase()] ?: k
                 if (primaryKey == "_user_added_keys") return@forEach
-                val rule = validationRules.entries.firstOrNull { it.key.equals(primaryKey, ignoreCase = true) }?.value
+                val rule = validationRules.firstOrNull { it.name.equals(primaryKey, ignoreCase = true) }
                 if (rule?.visibility?.ignored == true) return@forEach
                 val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
                 if (strVal.isNotBlank()) {
@@ -154,12 +157,12 @@ fun EditItemDialog(
                 }
             }
             // Add any missing fields from validation rules that should be in editor
-            validationRules.forEach { (k, rule) ->
-                if (!initialMap.containsKey(k) && rule.visibility.in_editor && !rule.visibility.ignored) {
-                    initialMap[k] = ""
+            validationRules.forEach { rule ->
+                if (!initialMap.containsKey(rule.name) && rule.visibility.in_editor && !rule.visibility.ignored) {
+                    initialMap[rule.name] = ""
                 }
             }
-            val schemaOrder = validationRules.keys.toList()
+            val schemaOrder = validationRules.map { it.name }
             val sortedEntries =
                 initialMap.entries.map { it.key to it.value }.sortedWith { a, b ->
                     val indexASchema = schemaOrder.indexOfFirst { it.equals(a.first, ignoreCase = true) }
@@ -183,12 +186,12 @@ fun EditItemDialog(
         detailsList.any { (key, value) ->
             if (key.isBlank() || value.isBlank()) return@any true
             val rule =
-                validationRules.entries.firstOrNull {
-                    it.key.equals(key, ignoreCase = true) || it.value.import_aliases?.any {
+                validationRules.firstOrNull {
+                    it.name.equals(key, ignoreCase = true) || it.import_aliases?.any {
                             alias ->
                         alias.equals(key, ignoreCase = true)
                     } == true
-                }?.value
+                }
             if (rule != null) {
                 if (rule.type == "number" && value.toDoubleOrNull() == null) return@any true
                 if (rule.regex != null && !Regex(rule.regex).matches(value)) return@any true
@@ -201,8 +204,8 @@ fun EditItemDialog(
         remember(validationRules) {
             val hardcoded =
                 listOf("Colnect ID", "url", "Stamp ID", "Coin ID", "Banknote ID", "DataSource", "Data Source", "Source", "data_source.name")
-            val fromSchema = validationRules.filterValues { it.read_only }.keys
-            val aliases = validationRules.filterValues { it.read_only }.values.flatMap { it.import_aliases ?: emptyList() }
+            val fromSchema = validationRules.filter { it.read_only }.map { it.name }
+            val aliases = validationRules.filter { it.read_only }.flatMap { it.import_aliases ?: emptyList() }
             (hardcoded + fromSchema + aliases).distinct()
         }
 
@@ -244,6 +247,7 @@ fun EditItemDialog(
     }
 
     var showConfirmClose by remember { mutableStateOf(false) }
+    var isSchemaEditMode by remember { mutableStateOf(false) }
     val initialDetailsStr = remember { detailsList.joinToString { "${it.first}=${it.second}" } }
     val initialCatalogsStr = remember { catalogsList.joinToString { "${it.code}=${it.name}=${it.value}" } }
 
@@ -301,153 +305,201 @@ fun EditItemDialog(
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
+                    modifier =
+                        Modifier.fillMaxWidth().background(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        ).padding(Dimens.paddingLarge),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Edit Item", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    androidx.compose.material3.IconButton(onClick = attemptClose) {
-                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Close, contentDescription = "Close")
-                    }
-                }
-
-                PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
-                    tabs.forEachIndexed { index, tabTitle ->
-                        Tab(
-                            selected = selectedTabIndex == index,
-                            onClick = { selectedTabIndex = index },
-                            text = { Text(tabTitle) },
-                        )
-                    }
-                }
-
-                Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(Dimens.paddingLarge)) {
-                    when (selectedTabIndex) {
-                        0 ->
-                            EditDetailsTab(
-                                title = title,
-                                onTitleChange = { title = it },
-                                issueDate = issueDate,
-                                onIssueDateChange = { issueDate = it },
-                                faceValue = faceValue,
-                                onFaceValueChange = { faceValue = it },
-                                denominationText = denominationText,
-                                onDenominationTextChange = { denominationText = it },
-                                displayCountry = displayCountry,
-                                onDisplayCountryChange = { displayCountry = it },
-                                publisherName = publisherName,
-                                onPublisherNameChange = { publisherName = it },
-                                catalogRef = catalogRef,
-                                onCatalogRefChange = { newValue ->
-                                    catalogRef = newValue
-                                    val pubCode = item.defaultCatalogName
-                                    val pubFullName = item.defaultCatalogFullName
-                                    if (pubCode != null && pubFullName != null) {
-                                        val index = catalogsList.indexOfFirst { it.code == pubCode }
-                                        if (index != -1) {
-                                            catalogsList[index] = catalogsList[index].copy(value = newValue)
-                                        } else {
-                                            catalogsList.add(
-                                                org.edranor.timbrix.feature.catalog.domain.CatalogReference(
-                                                    code = pubCode,
-                                                    name = pubFullName,
-                                                    value = newValue,
-                                                ),
-                                            )
-                                        }
-                                    }
-                                },
-                                item = item,
-                                detailsList = detailsList,
-                                availableDynamicKeys = availableDynamicKeys,
-                                validationRules = validationRules,
-                                autocompleteValues = autocompleteValues,
-                                readOnlyKeys = readOnlyKeys,
-                                userAddedKeys = userAddedKeys,
-                            )
-                        1 -> EditImagesTab(itemImages, onAddImage, onSetPrimaryImage, onDeleteImage, onReorderImages)
-                        2 -> EditCatalogsTab(catalogsList, publishers)
-                        3 -> EditTagsTab(detailsList, autocompleteValues, validationRules)
-                        4 ->
-                            EditVariantsTab(
-                                dataSources = dataSources,
-                                majorVariantSourceId = majorVariantSourceId,
-                                majorVariantSourceRef = majorVariantSourceRef,
-                                onMajorVariantChange = { id, ref ->
-                                    majorVariantSourceId = id
-                                    majorVariantSourceRef = ref
-                                },
-                                minorVariantSourceId = minorVariantSourceId,
-                                minorVariantSourceRef = minorVariantSourceRef,
-                                onMinorVariantChange = { id, ref ->
-                                    minorVariantSourceId = id
-                                    minorVariantSourceRef = ref
-                                },
-                                overprintSourceId = overprintSourceId,
-                                overprintSourceRef = overprintSourceRef,
-                                onOverprintChange = { id, ref ->
-                                    overprintSourceId = id
-                                    overprintSourceRef = ref
-                                },
-                                onSearchVariant = { type -> searchVariantFor = type },
-                            )
-                        else ->
-                            Box(
-                                Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) { Text("${tabs[selectedTabIndex]} Coming Soon") }
-                    }
-                }
-
-                // Footer
-                HorizontalDivider()
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
-                        TextButton(onClick = attemptClose) { Text("Cancel") }
-                        Button(
-                            onClick = {
-                                val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
-                                val reverseAliasMap =
-                                    validationRules.entries.flatMap { (primary, rule) ->
-                                        (rule.import_aliases ?: emptyList()).map { alias -> alias.lowercase() to primary }
-                                    }.toMap()
-                                item.details.forEach { (k, v) ->
-                                    val primaryKey = reverseAliasMap[k.lowercase()] ?: k
-                                    val rule =
-                                        validationRules.entries.firstOrNull {
-                                            it.key.equals(primaryKey, ignoreCase = true)
-                                        }?.value
-                                    if (rule?.visibility?.ignored == true) {
-                                        val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
-                                        newDetails[primaryKey] = strVal
-                                    }
-                                }
-                                if (userAddedKeys.isNotEmpty()) {
-                                    val userKeysStr = userAddedKeys.joinToString("\",\"", "[\"", "\"]")
-                                    newDetails["_user_added_keys"] = userKeysStr
-                                }
-                                onSave(
-                                    title,
-                                    issueDate.takeIf { it.isNotBlank() },
-                                    faceValue.takeIf { it.isNotBlank() },
-                                    denominationText.takeIf { it.isNotBlank() },
-                                    newDetails,
-                                    catalogsList.toList(),
-                                    majorVariantSourceId.takeIf { majorVariantSourceRef.isNotBlank() },
-                                    majorVariantSourceRef.takeIf { it.isNotBlank() },
-                                    minorVariantSourceId.takeIf { minorVariantSourceRef.isNotBlank() },
-                                    minorVariantSourceRef.takeIf { it.isNotBlank() },
-                                    overprintSourceId.takeIf { overprintSourceRef.isNotBlank() },
-                                    overprintSourceRef.takeIf { it.isNotBlank() },
-                                )
-                            },
-                            enabled = isFormValid,
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Toggle Layout Edit") } },
+                            state = rememberTooltipState(),
                         ) {
-                            Text("Save")
+                            androidx.compose.material3.IconButton(onClick = { isSchemaEditMode = !isSchemaEditMode }) {
+                                androidx.compose.material3.Icon(
+                                    androidx.compose.material.icons.Icons.Outlined.Dashboard,
+                                    contentDescription = "Toggle Layout Edit",
+                                )
+                            }
+                        }
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Close") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            androidx.compose.material3.IconButton(onClick = attemptClose) {
+                                androidx.compose.material3.Icon(
+                                    androidx.compose.material.icons.Icons.Outlined.Close,
+                                    contentDescription = "Close",
+                                )
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider()
+
+                Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
+                            tabs.forEachIndexed { index, tabTitle ->
+                                Tab(
+                                    selected = selectedTabIndex == index,
+                                    onClick = { selectedTabIndex = index },
+                                    text = { Text(tabTitle) },
+                                    enabled = !isSchemaEditMode,
+                                )
+                            }
+                        }
+
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(Dimens.paddingLarge)) {
+                            when (selectedTabIndex) {
+                                0 ->
+                                    EditDetailsTab(
+                                        title = title,
+                                        onTitleChange = { title = it },
+                                        issueDate = issueDate,
+                                        onIssueDateChange = { issueDate = it },
+                                        faceValue = faceValue,
+                                        onFaceValueChange = { faceValue = it },
+                                        denominationText = denominationText,
+                                        onDenominationTextChange = { denominationText = it },
+                                        displayCountry = displayCountry,
+                                        onDisplayCountryChange = { displayCountry = it },
+                                        publisherName = publisherName,
+                                        onPublisherNameChange = { publisherName = it },
+                                        catalogRef = catalogRef,
+                                        onCatalogRefChange = { newValue ->
+                                            catalogRef = newValue
+                                            val pubCode = item.defaultCatalogName
+                                            val pubFullName = item.defaultCatalogFullName
+                                            if (pubCode != null && pubFullName != null) {
+                                                val index = catalogsList.indexOfFirst { it.code == pubCode }
+                                                if (index != -1) {
+                                                    catalogsList[index] = catalogsList[index].copy(value = newValue)
+                                                } else {
+                                                    catalogsList.add(
+                                                        org.edranor.timbrix.feature.catalog.domain.CatalogReference(
+                                                            code = pubCode,
+                                                            name = pubFullName,
+                                                            value = newValue,
+                                                        ),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        item = item,
+                                        detailsList = detailsList,
+                                        availableDynamicKeys = availableDynamicKeys,
+                                        validationRules = validationRules,
+                                        autocompleteValues = autocompleteValues,
+                                        readOnlyKeys = readOnlyKeys,
+                                        userAddedKeys = userAddedKeys,
+                                    )
+                                1 -> EditImagesTab(itemImages, onAddImage, onSetPrimaryImage, onDeleteImage, onReorderImages)
+                                2 -> EditCatalogsTab(catalogsList, publishers)
+                                3 -> EditTagsTab(detailsList, autocompleteValues, validationRules)
+                                4 ->
+                                    EditVariantsTab(
+                                        dataSources = dataSources,
+                                        majorVariantSourceId = majorVariantSourceId,
+                                        majorVariantSourceRef = majorVariantSourceRef,
+                                        onMajorVariantChange = { id, ref ->
+                                            majorVariantSourceId = id
+                                            majorVariantSourceRef = ref
+                                        },
+                                        minorVariantSourceId = minorVariantSourceId,
+                                        minorVariantSourceRef = minorVariantSourceRef,
+                                        onMinorVariantChange = { id, ref ->
+                                            minorVariantSourceId = id
+                                            minorVariantSourceRef = ref
+                                        },
+                                        overprintSourceId = overprintSourceId,
+                                        overprintSourceRef = overprintSourceRef,
+                                        onOverprintChange = { id, ref ->
+                                            overprintSourceId = id
+                                            overprintSourceRef = ref
+                                        },
+                                        onSearchVariant = { type -> searchVariantFor = type },
+                                    )
+                                else ->
+                                    Box(
+                                        Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Text("${tabs[selectedTabIndex]} Coming Soon") }
+                            }
+                        }
+
+                        // Footer
+                        HorizontalDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
+                                TextButton(onClick = attemptClose, enabled = !isSchemaEditMode) { Text("Cancel") }
+                                Button(
+                                    onClick = {
+                                        val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
+                                        val reverseAliasMap =
+                                            validationRules.flatMap { rule ->
+                                                (rule.import_aliases ?: emptyList()).map { alias -> alias.lowercase() to rule.name }
+                                            }.toMap()
+                                        item.details.forEach { (k, v) ->
+                                            val primaryKey = reverseAliasMap[k.lowercase()] ?: k
+                                            val rule =
+                                                validationRules.firstOrNull {
+                                                    it.name.equals(primaryKey, ignoreCase = true)
+                                                }
+                                            if (rule?.visibility?.ignored == true) {
+                                                val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
+                                                newDetails[primaryKey] = strVal
+                                            }
+                                        }
+                                        if (userAddedKeys.isNotEmpty()) {
+                                            val userKeysStr = userAddedKeys.joinToString("\",\"", "[\"", "\"]")
+                                            newDetails["_user_added_keys"] = userKeysStr
+                                        }
+                                        onSave(
+                                            title,
+                                            issueDate.takeIf { it.isNotBlank() },
+                                            faceValue.takeIf { it.isNotBlank() },
+                                            denominationText.takeIf { it.isNotBlank() },
+                                            newDetails,
+                                            catalogsList.toList(),
+                                            majorVariantSourceId.takeIf { majorVariantSourceRef.isNotBlank() },
+                                            majorVariantSourceRef.takeIf { it.isNotBlank() },
+                                            minorVariantSourceId.takeIf { minorVariantSourceRef.isNotBlank() },
+                                            minorVariantSourceRef.takeIf { it.isNotBlank() },
+                                            overprintSourceId.takeIf { overprintSourceRef.isNotBlank() },
+                                            overprintSourceRef.takeIf { it.isNotBlank() },
+                                        )
+                                    },
+                                    enabled = isFormValid && !isSchemaEditMode,
+                                ) {
+                                    Text("Save")
+                                }
+                            }
+                        }
+                    }
+
+                    if (isSchemaEditMode) {
+                        VerticalDivider()
+                        Box(
+                            modifier =
+                                Modifier.width(
+                                    360.dp,
+                                ).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+                        ) {
+                            SchemaEditorView(
+                                schema = validationRules,
+                                onUpdateSchema = { onUpdateSchema?.invoke(it) },
+                                onClose = { isSchemaEditMode = false },
+                            )
                         }
                     }
                 }
@@ -476,7 +528,8 @@ fun EditDetailsTab(
     item: ReferenceItemModel,
     detailsList: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, String>>,
     availableDynamicKeys: List<String>,
-    validationRules: Map<String, org.edranor.timbrix.feature.catalog.domain.FieldDefinition>,
+    validationRules: List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>,
+    onUpdateSchema: ((List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>) -> Unit)? = null,
     autocompleteValues: Map<String, List<String>>,
     readOnlyKeys: List<String>,
     userAddedKeys: Set<String>,
@@ -485,40 +538,55 @@ fun EditDetailsTab(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
-        val allSections = validationRules.values.map { it.section ?: "other" }.distinct().toMutableSet()
-        allSections.add("other")
+        val defaultSection = validationRules.firstOrNull { it.type == "section" }?.name ?: "General Information"
+        val allSections = validationRules.map { it.section?.takeIf { s -> s.isNotBlank() } ?: defaultSection }.distinct().toMutableSet()
 
         val orderedSections = mutableListOf<String>()
-        validationRules.values.forEach { rule ->
-            val sec = rule.section?.takeIf { it.isNotBlank() } ?: "Other"
+        validationRules.forEach { rule ->
+            val sec = rule.section?.takeIf { it.isNotBlank() } ?: defaultSection
             if (!orderedSections.any { it.equals(sec, ignoreCase = true) }) {
                 orderedSections.add(sec)
             }
         }
-        if (!orderedSections.any { it.equals("Other", ignoreCase = true) }) {
-            orderedSections.add("Other")
+
+        val orphanKeysExist =
+            detailsList.any { (key, _) ->
+                !validationRules.any {
+                    it.name.equals(key, ignoreCase = true) || it.import_aliases?.any { a -> a.equals(key, ignoreCase = true) } == true
+                }
+            }
+        // Ensure defaultSection is first if it exists
+        if (orderedSections.any { it.equals(defaultSection, ignoreCase = true) }) {
+            orderedSections.removeAll { it.equals(defaultSection, ignoreCase = true) }
+            orderedSections.add(0, defaultSection)
         }
 
         val sortedSections = orderedSections
 
         sortedSections.forEach { sectionName ->
             val sectionRules =
-                validationRules.values.filter {
+                validationRules.filter {
+                    val sec = it.section?.takeIf { s -> s.isNotBlank() } ?: defaultSection
                     it.type != "section" && it.visibility.in_editor != false &&
-                        (it.section ?: "other").lowercase() == sectionName.lowercase()
+                        sec.lowercase() == sectionName.lowercase()
                 }
 
-            // For the 'other' section, we also need to include keys from detailsList that don't have a schema rule
+            // For the default section, we also need to include keys from detailsList that don't have a schema rule
             val orphanKeysInDetails =
-                if (sectionName.lowercase() == "other") {
+                if (sectionName.equals(defaultSection, ignoreCase = true)) {
                     detailsList.map { it.first }.filter { key ->
-                        !validationRules.keys.any { it.equals(key, ignoreCase = true) }
+                        !validationRules.any {
+                            it.name.equals(key, ignoreCase = true) || it.import_aliases?.any {
+                                    a ->
+                                a.equals(key, ignoreCase = true)
+                            } == true
+                        }
                     }
                 } else {
                     emptyList()
                 }
 
-            if (sectionRules.isEmpty() && orphanKeysInDetails.isEmpty() && sectionName.lowercase() != "other") return@forEach
+            if (sectionRules.isEmpty() && orphanKeysInDetails.isEmpty()) return@forEach
 
             androidx.compose.material3.Card(
                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
@@ -532,25 +600,36 @@ fun EditDetailsTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val sectionLabel =
+                            validationRules.firstOrNull {
+                                it.type == "section" && it.name.equals(sectionName, ignoreCase = true)
+                            }?.label ?: sectionName
                         Text(
-                            sectionName.uppercase(),
+                            sectionLabel.uppercase(),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
 
-                        if (sectionName.lowercase() == "other") {
+                        if (sectionName.equals(defaultSection, ignoreCase = true)) {
                             val unusedKeys =
                                 availableDynamicKeys.filter {
                                         key ->
-                                    detailsList.none { it.first == key } && !validationRules.keys.any { it.equals(key, ignoreCase = true) }
+                                    detailsList.none { it.first == key } &&
+                                        !validationRules.any {
+                                            it.name.equals(key, ignoreCase = true) || it.import_aliases?.any {
+                                                    a ->
+                                                a.equals(key, ignoreCase = true)
+                                            } == true
+                                        }
                                 }
                             if (unusedKeys.isNotEmpty()) {
                                 TextButton(
-                                    onClick = { detailsList.add(0, "" to "") },
-                                    contentPadding = PaddingValues(horizontal = Dimens.paddingSmall, vertical = 0.dp),
-                                ) {
-                                    Text("+ Add Field")
-                                }
+                                    onClick = { detailsList.add(unusedKeys.first() to "") },
+                                ) { Text("Add Custom Field") }
+                            } else {
+                                TextButton(
+                                    onClick = { detailsList.add("Field ${detailsList.size + 1}" to "") },
+                                ) { Text("Add Custom Field") }
                             }
                         }
                     }
@@ -611,7 +690,7 @@ fun EditDetailsTab(
                                                 OutlinedTextField(
                                                     value = title,
                                                     onValueChange = onTitleChange,
-                                                    label = { Text("Title") },
+                                                    label = { Text(ruleForRemovable?.label ?: "Title") },
                                                     modifier = Modifier.fillMaxWidth(),
                                                     isError = title.isBlank(),
                                                     supportingText = { if (title.isBlank()) Text("Title cannot be empty.") },
@@ -622,7 +701,7 @@ fun EditDetailsTab(
                                                 OutlinedTextField(
                                                     value = displayCountry,
                                                     onValueChange = onDisplayCountryChange,
-                                                    label = { Text("Country") },
+                                                    label = { Text(ruleForRemovable?.label ?: "Country") },
                                                     modifier = Modifier.fillMaxWidth(),
                                                     singleLine = true,
                                                 )
@@ -631,7 +710,7 @@ fun EditDetailsTab(
                                                 OutlinedTextField(
                                                     value = publisherName,
                                                     onValueChange = onPublisherNameChange,
-                                                    label = { Text("Publisher") },
+                                                    label = { Text(ruleForRemovable?.label ?: "Publisher") },
                                                     modifier = Modifier.fillMaxWidth(),
                                                     singleLine = true,
                                                 )
@@ -640,7 +719,7 @@ fun EditDetailsTab(
                                                 OutlinedTextField(
                                                     value = catalogRef,
                                                     onValueChange = onCatalogRefChange,
-                                                    label = { Text("Catalog Ref") },
+                                                    label = { Text(ruleForRemovable?.label ?: "Catalog Ref") },
                                                     modifier = Modifier.fillMaxWidth(),
                                                     singleLine = true,
                                                 )
@@ -649,7 +728,7 @@ fun EditDetailsTab(
                                                 OutlinedTextField(
                                                     value = issueDate,
                                                     onValueChange = onIssueDateChange,
-                                                    label = { Text("Issue Date") },
+                                                    label = { Text(ruleForRemovable?.label ?: "Issue Date") },
                                                     modifier = Modifier.fillMaxWidth(),
                                                     singleLine = true,
                                                 )
@@ -658,7 +737,7 @@ fun EditDetailsTab(
                                                 OutlinedTextField(
                                                     value = faceValue,
                                                     onValueChange = onFaceValueChange,
-                                                    label = { Text("Face Value") },
+                                                    label = { Text(ruleForRemovable?.label ?: "Face Value") },
                                                     modifier = Modifier.fillMaxWidth(),
                                                     singleLine = true,
                                                 )
@@ -696,7 +775,7 @@ fun EditDetailsTab(
                                                                 isTyping = true
                                                                 expanded = true
                                                             },
-                                                            label = { Text("Denomination") },
+                                                            label = { Text(ruleForRemovable?.label ?: "Denomination") },
                                                             modifier =
                                                                 Modifier.menuAnchor(
                                                                     type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
@@ -743,7 +822,7 @@ fun EditDetailsTab(
                                                     OutlinedTextField(
                                                         value = denominationText ?: "",
                                                         onValueChange = { onDenominationTextChange(it) },
-                                                        label = { Text("Denomination") },
+                                                        label = { Text(ruleForRemovable?.label ?: "Denomination") },
                                                         modifier = Modifier.fillMaxWidth(),
                                                         enabled = true,
                                                         readOnly = isReadOnly,
@@ -765,7 +844,7 @@ fun EditDetailsTab(
                                                 OutlinedTextField(
                                                     value = "",
                                                     onValueChange = {},
-                                                    label = { Text("Variant Description") },
+                                                    label = { Text(ruleForRemovable?.label ?: "Variant Description") },
                                                     modifier = Modifier.fillMaxWidth(),
                                                     enabled = false,
                                                     singleLine = !(ruleForRemovable?.wrap ?: false),
@@ -780,7 +859,7 @@ fun EditDetailsTab(
                                                 OutlinedTextField(
                                                     value = categoryStr,
                                                     onValueChange = { },
-                                                    label = { Text("Category") },
+                                                    label = { Text(ruleForRemovable?.label ?: "Category") },
                                                     modifier = Modifier.fillMaxWidth(),
                                                     enabled = false,
                                                 )
@@ -865,7 +944,7 @@ fun EditDetailsTab(
                                                         value = value,
                                                         onValueChange = {},
                                                         readOnly = true,
-                                                        label = { Text(key) },
+                                                        label = { Text(ruleForRemovable?.label ?: key) },
                                                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                                                         modifier =
                                                             Modifier.menuAnchor(
@@ -933,7 +1012,7 @@ fun EditDetailsTab(
                                                                 isTyping = true
                                                                 expanded = true
                                                             },
-                                                            label = { Text(key) },
+                                                            label = { Text(ruleForRemovable?.label ?: key) },
                                                             trailingIcon = {
                                                                 if (isReadOnly) {
                                                                     Icon(
@@ -1005,7 +1084,7 @@ fun EditDetailsTab(
                                                                 detailsList.add(key to newValue)
                                                             }
                                                         },
-                                                        label = { Text(key) },
+                                                        label = { Text(ruleForRemovable?.label ?: key) },
                                                         modifier = Modifier.weight(1f),
                                                         enabled = !isTagsField,
                                                         readOnly = isReadOnly,
@@ -1257,11 +1336,12 @@ private fun ImageCard(
 private fun EditTagsTab(
     detailsList: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, String>>,
     autocompleteValues: Map<String, List<String>>,
-    validationRules: Map<String, org.edranor.timbrix.feature.catalog.domain.FieldDefinition>,
+    validationRules: List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>,
+    onUpdateSchema: ((List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>) -> Unit)? = null,
 ) {
     val tagFields =
         remember(validationRules) {
-            val fields = validationRules.filterValues { it.type == "tags" && !it.visibility.ignored }.keys.toList()
+            val fields = validationRules.filter { it.type == "tags" && !it.visibility.ignored }.map { it.name }
             if (fields.isEmpty()) listOf("Themes") else fields
         }
     var selectedField by remember { mutableStateOf(tagFields.first()) }

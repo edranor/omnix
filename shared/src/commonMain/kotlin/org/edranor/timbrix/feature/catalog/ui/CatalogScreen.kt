@@ -14,9 +14,8 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
@@ -573,7 +572,7 @@ fun CatalogScreen(
                             enabled = activeCategoryId != null,
                         ) {
                             androidx.compose.material3.Icon(
-                                imageVector = Icons.Outlined.Palette,
+                                imageVector = Icons.Outlined.Dashboard,
                                 contentDescription = "Design Layout",
                                 tint =
                                     if (activeCategoryId != null) {
@@ -602,7 +601,7 @@ fun CatalogScreen(
                             enabled = activeCategoryId != null,
                         ) {
                             androidx.compose.material3.Icon(
-                                imageVector = if (isTableView) Icons.Outlined.GridView else Icons.AutoMirrored.Filled.ViewList,
+                                imageVector = if (isTableView) Icons.Outlined.ViewAgenda else Icons.AutoMirrored.Filled.ViewList,
                                 contentDescription = if (isTableView) "Switch to Cards" else "Switch to Table",
                                 tint =
                                     if (activeCategoryId != null) {
@@ -1100,6 +1099,7 @@ fun CatalogScreen(
                                 tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
                                 isDiscoveringFields = isDiscoveringFields,
                                 cardShowImages = cardShowImages,
+                                panelOnLeft = panelOnLeft,
                             ),
                         events =
                             ColumnSettingsEvents(

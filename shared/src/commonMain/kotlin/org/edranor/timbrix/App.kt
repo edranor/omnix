@@ -153,15 +153,7 @@ fun App(
                                 },
                                 modifier = Modifier.padding(Dimens.paddingSmall),
                             )
-                            NavigationDrawerItem(
-                                label = { Text("Reference Data") },
-                                selected = currentDestination == AppDestination.ReferenceData,
-                                onClick = {
-                                    currentDestination = AppDestination.ReferenceData
-                                    scope.launch { drawerState.close() }
-                                },
-                                modifier = Modifier.padding(Dimens.paddingSmall),
-                            )
+
                             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                             var csvMenuExpanded by remember { mutableStateOf(false) }
                             NavigationDrawerItem(
@@ -302,6 +294,15 @@ fun App(
                             }
                             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                             NavigationDrawerItem(
+                                label = { Text("Reference Data") },
+                                selected = currentDestination == AppDestination.ReferenceData,
+                                onClick = {
+                                    currentDestination = AppDestination.ReferenceData
+                                    scope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
+                            NavigationDrawerItem(
                                 label = { Text("Settings") },
                                 selected = currentDestination == AppDestination.Settings,
                                 onClick = {
@@ -339,14 +340,12 @@ fun App(
                             ReferenceDataScreen(
                                 onBack = {
                                     currentDestination = AppDestination.Catalog
-                                    scope.launch { drawerState.open() }
                                 },
                             )
                         is AppDestination.Settings ->
                             SettingsScreen(
                                 onBack = {
                                     currentDestination = AppDestination.Catalog
-                                    scope.launch { drawerState.open() }
                                 },
                                 onManageRules = { currentDestination = AppDestination.TransformationRules },
                                 onSelectDirectory = onSelectDirectory,

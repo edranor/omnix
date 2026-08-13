@@ -3,7 +3,6 @@ package org.edranor.timbrix.feature.referencedata.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -68,6 +67,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  */
 data class DynamicFieldModel(
     val name: String,
+    val label: String = "",
     val type: String = "text",
     val regex: String? = null,
     val allowedValues: String = "", // Comma-separated
@@ -132,6 +132,21 @@ fun SchemaEditorDialog(
     var jsonToVisualParsed by remember { mutableStateOf(false) }
     var isSortedAlphabetically by remember { mutableStateOf(false) }
 
+    fun updateSections(currentFields: List<DynamicFieldModel>): List<DynamicFieldModel> {
+        val newFields = currentFields.toMutableList()
+        var currentSection = newFields.firstOrNull { it.type == "section" }?.name ?: "other"
+        for (i in newFields.indices) {
+            if (newFields[i].type == "section") {
+                currentSection = newFields[i].name
+            } else if (newFields[i].type != "spacer") {
+                if (newFields[i].section != currentSection) {
+                    newFields[i] = newFields[i].copy(section = currentSection)
+                }
+            }
+        }
+        return newFields
+    }
+
     // Parse JSON into Visual State
     fun parseJsonToState() {
         try {
@@ -153,6 +168,7 @@ fun SchemaEditorDialog(
                 parsedFields.map { fieldDef ->
                     DynamicFieldModel(
                         name = fieldDef.name,
+                        label = fieldDef.label ?: "",
                         type = fieldDef.type,
                         regex = fieldDef.regex,
                         allowedValues = fieldDef.allowed_values?.joinToString(", ") ?: "",
@@ -171,23 +187,7 @@ fun SchemaEditorDialog(
                     )
                 }
 
-            val existingSectionNames = mappedFields.filter { it.type == "section" }.map { it.name }.toSet()
-            val usedSectionNames = mappedFields.filter { it.type != "section" && it.type != "spacer" }.map { it.section }.toSet()
-            val missingSectionNames = usedSectionNames - existingSectionNames
-
-            val generatedSectionFields =
-                missingSectionNames.filter { it != "other" && it.isNotBlank() }.map { sectionName ->
-                    DynamicFieldModel(
-                        name = sectionName,
-                        type = "section",
-                        editorWidth = "medium",
-                    )
-                }
-
-            fields = generatedSectionFields + mappedFields
-
-            // Note: sectionFields in the UI uses `fields.filter { it.type == "section" }`
-            // and this now correctly includes generated sections since `fields` is updated!
+            fields = updateSections(mappedFields)
             jsonError = null
             jsonToVisualParsed = true
         } catch (e: Exception) {
@@ -197,11 +197,21 @@ fun SchemaEditorDialog(
     }
 
     // Apply Visual State to JSON
-    fun applyStateToJson() {
+    fun applyStateToJson(): Boolean {
+        // Validate schema: check for duplicate field names
+        val names = fields.filter { it.type != "spacer" }.map { it.name.lowercase() }
+        if (names.size != names.distinct().size) {
+            val duplicates = names.groupingBy { it }.eachCount().filter { it.value > 1 }.keys
+            jsonError = "Validation Error: Duplicate field names found: ${duplicates.joinToString(", ")}"
+            isJsonMode = false
+            return false
+        }
+
         val fieldDefs =
             fields.map { field ->
                 org.edranor.timbrix.feature.catalog.domain.FieldDefinition(
                     name = field.name,
+                    label = field.label.takeIf { it.isNotBlank() },
                     type = field.type,
                     template = field.template.takeIf { it.isNotBlank() },
                     regex = field.regex?.takeIf { it.isNotBlank() },
@@ -229,12 +239,14 @@ fun SchemaEditorDialog(
                             in_editor = field.inEditor,
                             editor_width = field.editorWidth,
                         ),
-                    section = field.section,
+                    section = if (field.type == "section" || field.type == "spacer") null else field.section,
                 )
             }
 
         jsonSchema =
             prettyJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer()), fieldDefs)
+        jsonError = null
+        return true
     }
 
     LaunchedEffect(Unit) {
@@ -244,7 +256,9 @@ fun SchemaEditorDialog(
     var showDiscardPrompt by remember { mutableStateOf(false) }
 
     fun handleDismiss() {
-        if (!isJsonMode) applyStateToJson()
+        if (!isJsonMode) {
+            if (!applyStateToJson()) return
+        }
         val original = if (initialSchema.isBlank()) "[]" else initialSchema
         val current = if (jsonSchema.isBlank()) "[]" else jsonSchema
 
@@ -341,7 +355,9 @@ fun SchemaEditorDialog(
                             }
                             IconButtonWithTooltip(
                                 onClick = {
-                                    if (!isJsonMode) applyStateToJson()
+                                    if (!isJsonMode) {
+                                        if (!applyStateToJson()) return@IconButtonWithTooltip
+                                    }
                                     exportSchema(jsonSchema, defaultFileName)
                                 },
                                 icon = Icons.Outlined.Download,
@@ -360,8 +376,9 @@ fun SchemaEditorDialog(
                                         parseJsonToState()
                                         if (jsonError == null) isJsonMode = false
                                     } else {
-                                        applyStateToJson()
-                                        isJsonMode = true
+                                        if (applyStateToJson()) {
+                                            isJsonMode = true
+                                        }
                                     }
                                 },
                                 icon = if (isJsonMode) Icons.Outlined.Edit else Icons.Outlined.Code,
@@ -392,13 +409,12 @@ fun SchemaEditorDialog(
                                     modifier = Modifier.fillMaxWidth().weight(1f),
                                 ) {
                                     val listState = rememberLazyListState()
-                                    val sectionFields = fields.filter { it.type == "section" }
                                     val displayFields =
                                         if (isSortedAlphabetically) {
-                                            fields.filter { it.type != "section" }.sortedBy { it.name.lowercase() }
+                                            fields.sortedBy { it.name.lowercase() }
                                         } else {
-                                            val activeFields = fields.filter { !it.isIgnored && it.type != "section" }
-                                            val ignored = fields.filter { it.isIgnored && it.type != "section" }.sortedBy { it.name.lowercase() }
+                                            val activeFields = fields.filter { !it.isIgnored }
+                                            val ignored = fields.filter { it.isIgnored }.sortedBy { it.name.lowercase() }
                                             activeFields + ignored
                                         }
 
@@ -412,7 +428,7 @@ fun SchemaEditorDialog(
                                                 val toIdx = newFields.indexOfFirst { it.id == toKey }
                                                 if (fromIdx != -1 && toIdx != -1) {
                                                     newFields.add(toIdx, newFields.removeAt(fromIdx))
-                                                    fields = newFields
+                                                    fields = updateSections(newFields)
                                                 }
                                             }
                                         }
@@ -428,7 +444,7 @@ fun SchemaEditorDialog(
                                                 val toIdx = newFields.indexOfFirst { it.id == toKey }
                                                 if (fromIdx != -1 && toIdx != -1) {
                                                     newFields.add(toIdx, newFields.removeAt(fromIdx))
-                                                    fields = newFields
+                                                    fields = updateSections(newFields)
                                                 }
                                             }
                                         }
@@ -454,9 +470,12 @@ fun SchemaEditorDialog(
                                                 ) {
                                                     OutlinedButton(
                                                         onClick = {
-                                                            fields = listOf(
-                                                                DynamicFieldModel(name = "New_Field_${fields.size + 1}"),
-                                                            ) + fields
+                                                            fields =
+                                                                updateSections(
+                                                                    listOf(
+                                                                        DynamicFieldModel(name = "New_Field_${fields.size + 1}"),
+                                                                    ) + fields,
+                                                                )
                                                         },
                                                     ) {
                                                         Icon(Icons.Outlined.Add, contentDescription = null)
@@ -467,13 +486,16 @@ fun SchemaEditorDialog(
                                                     OutlinedButton(
                                                         onClick = {
                                                             val spacerCount = fields.count { it.type == "spacer" }
-                                                            fields = listOf(
-                                                                DynamicFieldModel(
-                                                                    name = "_spacer_${spacerCount + 1}",
-                                                                    type = "spacer",
-                                                                    editorWidth = "medium",
-                                                                ),
-                                                            ) + fields
+                                                            fields =
+                                                                updateSections(
+                                                                    listOf(
+                                                                        DynamicFieldModel(
+                                                                            name = "_spacer_${spacerCount + 1}",
+                                                                            type = "spacer",
+                                                                            editorWidth = "medium",
+                                                                        ),
+                                                                    ) + fields,
+                                                                )
                                                         },
                                                     ) {
                                                         Icon(Icons.Outlined.Add, contentDescription = null)
@@ -499,131 +521,22 @@ fun SchemaEditorDialog(
                                                     }
 
                                                     OutlinedButton(
-                                                        onClick = { isSectionsExpanded = !isSectionsExpanded },
-                                                    ) {
-                                                        Icon(
-                                                            if (isSectionsExpanded) {
-                                                                Icons.Outlined.ExpandLess
-                                                            } else {
-                                                                Icons.Outlined.ExpandMore
-                                                            },
-                                                            contentDescription = null,
-                                                        )
-                                                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                                                        Text("Sections Palette")
-                                                    }
-                                                }
-
-                                                androidx.compose.animation.AnimatedVisibility(
-                                                    visible = isSectionsExpanded,
-                                                ) {
-                                                    Column(modifier = Modifier.fillMaxWidth().padding(top = Dimens.paddingMedium)) {
-                                                        Text(
-                                                            "Define custom sections for the editor layout",
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        )
-                                                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
-                                                        val sectionListState = rememberLazyListState()
-                                                        val sectionReorderableState =
-                                                            rememberReorderableLazyListState(sectionListState) { from, to ->
-                                                                val fromKey = from.key as? Long
-                                                                val toKey = to.key as? Long
-                                                                if (fromKey != null && toKey != null) {
-                                                                    val newFields = fields.toMutableList()
-                                                                    val fromIdx = newFields.indexOfFirst { it.id == fromKey }
-                                                                    val toIdx = newFields.indexOfFirst { it.id == toKey }
-                                                                    if (fromIdx != -1 && toIdx != -1) {
-                                                                        newFields.add(toIdx, newFields.removeAt(fromIdx))
-                                                                        fields = newFields
-                                                                    }
-                                                                }
-                                                            }
-
-                                                        LazyRow(
-                                                            state = sectionListState,
-                                                            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                        ) {
-                                                            items(sectionFields, key = { it.id }) { sectionField ->
-                                                                val indexInFields = fields.indexOf(sectionField)
-
-                                                                ReorderableItem(
-                                                                    sectionReorderableState,
-                                                                    key = sectionField.id,
-                                                                ) { isDragging ->
-                                                                    androidx.compose.material3.InputChip(
-                                                                        selected = true,
-                                                                        onClick = {},
-                                                                        modifier = Modifier.draggableHandle(),
-                                                                        colors =
-                                                                            androidx.compose.material3.InputChipDefaults.inputChipColors(
-                                                                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                                            ),
-                                                                        elevation =
-                                                                            androidx.compose.material3.InputChipDefaults.inputChipElevation(
-                                                                                elevation = if (isDragging) 8.dp else 0.dp,
-                                                                            ),
-                                                                        label = {
-                                                                            androidx.compose.foundation.text.BasicTextField(
-                                                                                value = sectionField.name,
-                                                                                onValueChange = { n ->
-                                                                                    val newFields = fields.toMutableList()
-                                                                                    newFields[indexInFields] = sectionField.copy(name = n)
-                                                                                    fields = newFields
-                                                                                },
-                                                                                textStyle =
-                                                                                    MaterialTheme.typography.labelLarge.copy(
-                                                                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                                                    ),
-                                                                                modifier =
-                                                                                    Modifier.width(
-                                                                                        IntrinsicSize.Min,
-                                                                                    ).defaultMinSize(minWidth = 40.dp),
-                                                                            )
-                                                                        },
-                                                                        trailingIcon = {
-                                                                            androidx.compose.material3.IconButton(
-                                                                                onClick = {
-                                                                                    val newFields = fields.toMutableList()
-                                                                                    newFields.removeAt(indexInFields)
-                                                                                    fields = newFields
-                                                                                },
-                                                                                modifier = Modifier.size(24.dp),
-                                                                            ) {
-                                                                                Icon(
-                                                                                    Icons.Outlined.Close,
-                                                                                    contentDescription = "Delete Section",
-                                                                                )
-                                                                            }
-                                                                        },
-                                                                    )
-                                                                }
-                                                            }
-
-                                                            item {
-                                                                androidx.compose.material3.InputChip(
-                                                                    selected = false,
-                                                                    onClick = {
-                                                                        fields = listOf(
-                                                                            DynamicFieldModel(
-                                                                                name = "New Section",
-                                                                                type = "section",
-                                                                                editorWidth = "medium",
-                                                                            ),
-                                                                        ) + fields
-                                                                    },
-                                                                    label = {
-                                                                        Text(
-                                                                            "+ Add Section",
-                                                                            style = MaterialTheme.typography.labelLarge,
-                                                                        )
-                                                                    },
+                                                        onClick = {
+                                                            fields =
+                                                                updateSections(
+                                                                    listOf(
+                                                                        DynamicFieldModel(
+                                                                            name = "New Section",
+                                                                            type = "section",
+                                                                            editorWidth = "medium",
+                                                                        ),
+                                                                    ) + fields,
                                                                 )
-                                                            }
-                                                        }
+                                                        },
+                                                    ) {
+                                                        Icon(Icons.Outlined.Add, contentDescription = null)
+                                                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                                                        Text("Add Section")
                                                     }
                                                 }
 
@@ -711,6 +624,10 @@ fun SchemaEditorDialog(
                                                         ),
                                                 ) {
                                                     Column(modifier = Modifier.fillMaxWidth()) {
+                                                        val isFixed =
+                                                            org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(
+                                                                field.name,
+                                                            )
                                                         Row(
                                                             modifier =
                                                                 Modifier.fillMaxWidth().clickable(
@@ -746,80 +663,53 @@ fun SchemaEditorDialog(
                                                                 Spacer(modifier = Modifier.width(24.dp))
                                                             }
                                                             Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                                                            val isFixed =
-                                                                org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(
-                                                                    field.name,
-                                                                )
-                                                            OutlinedTextField(
-                                                                value = if (field.type == "spacer") "Spacer" else field.name,
-                                                                onValueChange = { n ->
-                                                                    if (!isFixed && field.type != "spacer") {
-                                                                        val newFields = fields.toMutableList()
-                                                                        newFields[index] = field.copy(name = n)
-                                                                        fields = newFields
-                                                                    }
-                                                                },
-                                                                label = {
-                                                                    Text(
-                                                                        if (field.type == "section") {
-                                                                            "Section Name"
-                                                                        } else if (field.type == "spacer") {
-                                                                            "Layout Element"
-                                                                        } else {
-                                                                            "Field Name"
-                                                                        },
-                                                                    )
-                                                                },
-                                                                enabled = field.type != "spacer",
-                                                                textStyle = if (field.type == "section") MaterialTheme.typography.titleMedium else androidx.compose.material3.LocalTextStyle.current,
-                                                                singleLine = true,
-                                                                readOnly = isFixed,
+                                                            Text(
+                                                                text = if (field.type == "spacer") "Spacer" else field.name,
+                                                                style = if (field.type == "section") MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
                                                                 modifier = Modifier.weight(1f),
-                                                                trailingIcon = {
-                                                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                                                        if (field.type != "spacer" && field.type != "section") {
-                                                                            IconButtonWithTooltip(
-                                                                                onClick = {
-                                                                                    val v = !field.isIgnored
-                                                                                    val newFields = fields.toMutableList()
-                                                                                    newFields[index] =
-                                                                                        field.copy(
-                                                                                            isIgnored = v,
-                                                                                            inLists = if (v) false else field.inLists,
-                                                                                            inDetails = if (v) false else field.inDetails,
-                                                                                            inEditor = if (v) false else field.inEditor,
-                                                                                        )
-                                                                                    fields = newFields
-                                                                                    if (v) isExpanded = false
-                                                                                },
-                                                                                icon =
-                                                                                    if (field.isIgnored) {
-                                                                                        androidx.compose.material.icons.Icons.Outlined.Visibility
-                                                                                    } else {
-                                                                                        androidx.compose.material.icons.Icons.Outlined.VisibilityOff
-                                                                                    },
-                                                                                tooltip =
-                                                                                    if (field.isIgnored) {
-                                                                                        "Field is hidden. Click to show."
-                                                                                    } else {
-                                                                                        "Field is visible. Click to hide."
-                                                                                    },
-                                                                                contentDescription = "Toggle Visibility",
-                                                                            )
-                                                                        }
-                                                                        IconButtonWithTooltip(
-                                                                            onClick = {
-                                                                                val newFields = fields.toMutableList()
-                                                                                newFields.removeAt(index)
-                                                                                fields = newFields
-                                                                            },
-                                                                            icon = Icons.Outlined.Delete,
-                                                                            tooltip = "Delete Field",
-                                                                            contentDescription = "Delete Field",
-                                                                        )
-                                                                    }
-                                                                },
                                                             )
+                                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                                if (field.type != "spacer" && field.type != "section") {
+                                                                    IconButtonWithTooltip(
+                                                                        onClick = {
+                                                                            val v = !field.isIgnored
+                                                                            val newFields = fields.toMutableList()
+                                                                            newFields[index] =
+                                                                                field.copy(
+                                                                                    isIgnored = v,
+                                                                                    inLists = if (v) false else field.inLists,
+                                                                                    inDetails = if (v) false else field.inDetails,
+                                                                                    inEditor = if (v) false else field.inEditor,
+                                                                                )
+                                                                            fields = newFields
+                                                                            if (v) isExpanded = false
+                                                                        },
+                                                                        icon =
+                                                                            if (field.isIgnored) {
+                                                                                androidx.compose.material.icons.Icons.Outlined.Visibility
+                                                                            } else {
+                                                                                androidx.compose.material.icons.Icons.Outlined.VisibilityOff
+                                                                            },
+                                                                        tooltip =
+                                                                            if (field.isIgnored) {
+                                                                                "Field is hidden. Click to show."
+                                                                            } else {
+                                                                                "Field is visible. Click to hide."
+                                                                            },
+                                                                        contentDescription = "Toggle Visibility",
+                                                                    )
+                                                                }
+                                                                IconButtonWithTooltip(
+                                                                    onClick = {
+                                                                        val newFields = fields.toMutableList()
+                                                                        newFields.removeAt(index)
+                                                                        fields = updateSections(newFields)
+                                                                    },
+                                                                    icon = Icons.Outlined.Delete,
+                                                                    tooltip = "Delete Field",
+                                                                    contentDescription = "Delete Field",
+                                                                )
+                                                            }
                                                         }
 
                                                         androidx.compose.animation.AnimatedVisibility(visible = isExpanded) {
@@ -834,6 +724,46 @@ fun SchemaEditorDialog(
                                                                         )
                                                                         .alpha(if (field.isIgnored) 0.5f else 1f),
                                                             ) {
+                                                                if (field.type != "spacer") {
+                                                                    OutlinedTextField(
+                                                                        value = field.name,
+                                                                        onValueChange = { n ->
+                                                                            if (!isFixed) {
+                                                                                val newFields = fields.toMutableList()
+                                                                                newFields[index] = field.copy(name = n)
+                                                                                fields = updateSections(newFields)
+                                                                            }
+                                                                        },
+                                                                        label = {
+                                                                            Text(
+                                                                                if (field.type == "section") "Section Name" else "Field Name",
+                                                                            )
+                                                                        },
+                                                                        singleLine = true,
+                                                                        enabled = !field.isIgnored,
+                                                                        readOnly = isFixed,
+                                                                        modifier = Modifier.fillMaxWidth(),
+                                                                    )
+                                                                    Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                                                                    OutlinedTextField(
+                                                                        value = field.label,
+                                                                        onValueChange = { l ->
+                                                                            val newFields = fields.toMutableList()
+                                                                            newFields[index] = field.copy(label = l)
+                                                                            fields = newFields
+                                                                        },
+                                                                        label = {
+                                                                            Text(
+                                                                                if (field.type == "section") "Section Display Label (Optional)" else "Display Label (Optional)",
+                                                                            )
+                                                                        },
+                                                                        singleLine = true,
+                                                                        enabled = !field.isIgnored,
+                                                                        modifier = Modifier.fillMaxWidth(),
+                                                                    )
+                                                                    Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                                                                }
                                                                 Row(
                                                                     horizontalArrangement =
                                                                         Arrangement.spacedBy(Dimens.paddingMedium),
@@ -1105,63 +1035,14 @@ fun SchemaEditorDialog(
                                                                         horizontalArrangement =
                                                                             Arrangement.spacedBy(Dimens.paddingMedium),
                                                                     ) {
-                                                                        var sectionExpanded by remember { mutableStateOf(false) }
-                                                                        ExposedDropdownMenuBox(
-                                                                            expanded = sectionExpanded,
-                                                                            onExpandedChange = {
-                                                                                if (!field.isIgnored) {
-                                                                                    sectionExpanded =
-                                                                                        it
-                                                                                }
-                                                                            },
-                                                                            modifier = Modifier.weight(1f),
-                                                                        ) {
-                                                                            OutlinedTextField(
-                                                                                value = field.section.replaceFirstChar { it.titlecase() },
-                                                                                onValueChange = {},
-                                                                                readOnly = true,
-                                                                                enabled = !field.isIgnored,
-                                                                                label = { Text("UI Section") },
-                                                                                modifier =
-                                                                                    Modifier.menuAnchor(
-                                                                                        type =
-                                                                                            androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                                                                    ).fillMaxWidth(),
-                                                                            )
-                                                                            ExposedDropdownMenu(
-                                                                                expanded = sectionExpanded,
-                                                                                onDismissRequest = { sectionExpanded = false },
-                                                                            ) {
-                                                                                val dynamicSections = fields.filter { it.type == "section" }.map { it.name }
-                                                                                val choices =
-                                                                                    if (dynamicSections.isNotEmpty()) {
-                                                                                        dynamicSections
-                                                                                    } else {
-                                                                                        listOf(
-                                                                                            "core",
-                                                                                            "details",
-                                                                                            "other",
-                                                                                        )
-                                                                                    }
-                                                                                choices.forEach { s ->
-                                                                                    DropdownMenuItem(
-                                                                                        text = {
-                                                                                            Text(
-                                                                                                s.replaceFirstChar {
-                                                                                                    it.titlecase()
-                                                                                                },
-                                                                                            )
-                                                                                        },
-                                                                                        onClick = {
-                                                                                            val newFields = fields.toMutableList()
-                                                                                            newFields[index] = field.copy(section = s)
-                                                                                            fields = newFields
-                                                                                            sectionExpanded = false
-                                                                                        },
-                                                                                    )
-                                                                                }
-                                                                            }
-                                                                        }
+                                                                        OutlinedTextField(
+                                                                            value = field.section.replaceFirstChar { it.titlecase() },
+                                                                            onValueChange = {},
+                                                                            readOnly = true,
+                                                                            enabled = !field.isIgnored,
+                                                                            label = { Text("UI Section (Determined by position)") },
+                                                                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                                                                        )
                                                                     }
                                                                 }
                                                             }
@@ -1203,7 +1084,9 @@ fun SchemaEditorDialog(
                                         coroutineScope.launch {
                                             isDiscovering = true
                                             discoverFeedback = null
-                                            if (!isJsonMode) applyStateToJson()
+                                            if (!isJsonMode) {
+                                                if (!applyStateToJson()) return@launch
+                                            }
                                             val oldSize = fields.size
                                             jsonSchema = onDiscoverFields(jsonSchema)
                                             parseJsonToState()
@@ -1247,7 +1130,9 @@ fun SchemaEditorDialog(
                             Spacer(modifier = Modifier.width(Dimens.paddingMedium))
                             Button(
                                 onClick = {
-                                    if (!isJsonMode) applyStateToJson()
+                                    if (!isJsonMode) {
+                                        if (!applyStateToJson()) return@Button
+                                    }
                                     try {
                                         Json.parseToJsonElement(if (jsonSchema.isBlank()) "[]" else jsonSchema)
                                         onSave(jsonSchema)

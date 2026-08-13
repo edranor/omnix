@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class FieldDefinition(
     val name: String,
+    val label: String? = null,
     // "text", "number", "tags", "derived"
     val type: String = "text",
     val template: String? = null,

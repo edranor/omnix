@@ -51,8 +51,8 @@ class ItemDetailsViewModel(
     private val _allTags = MutableStateFlow<List<String>>(emptyList())
     val allTags: StateFlow<List<String>> = _allTags.asStateFlow()
 
-    private val _validationRules = MutableStateFlow<Map<String, org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(emptyMap())
-    val validationRules: StateFlow<Map<String, org.edranor.timbrix.feature.catalog.domain.FieldDefinition>> = _validationRules.asStateFlow()
+    private val _validationRules = MutableStateFlow<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(emptyList())
+    val validationRules: StateFlow<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>> = _validationRules.asStateFlow()
 
     private val _autocompleteValues = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     val autocompleteValues: StateFlow<Map<String, List<String>>> = _autocompleteValues.asStateFlow()
@@ -99,7 +99,7 @@ class ItemDetailsViewModel(
                         try {
                             val rules =
                                 jsonParser.decodeFromString<List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>(schemaStr)
-                            _validationRules.value = rules.associateBy { it.name }
+                            _validationRules.value = rules
 
                             val autocompleteMap = mutableMapOf<String, List<String>>()
                             rules.filter {
@@ -199,8 +199,8 @@ class ItemDetailsViewModel(
                 val finalUserAddedKeys = allUserAddedKeys.filter { updatedDetailsMap.containsKey(it) }
 
                 val reverseAliasMap =
-                    _validationRules.value.entries.flatMap { (primary, rule) ->
-                        (rule.import_aliases ?: emptyList()).map { alias -> alias to primary }
+                    _validationRules.value.flatMap { rule ->
+                        (rule.import_aliases ?: emptyList()).map { alias -> alias to rule.name }
                     }.toMap()
 
                 // First, copy all existing details
@@ -230,7 +230,7 @@ class ItemDetailsViewModel(
         val finalDetailsWithDerived =
             org.edranor.timbrix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
                 updatedDetails,
-                _validationRules.value.values.toList(),
+                _validationRules.value,
             )
 
         val issueYear = issueDate?.take(4)?.toLongOrNull()
@@ -266,8 +266,7 @@ class ItemDetailsViewModel(
     }
 
     val tagsFieldName: StateFlow<String> =
-        _validationRules.map { rulesMap ->
-            val rules = rulesMap.values
+        _validationRules.map { rules ->
             val tagField = rules.find { it.type == "tags" } ?: rules.find { it.name.equals("Tags", ignoreCase = true) }
             tagField?.name ?: "Themes"
         }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(), "Themes")
@@ -301,7 +300,7 @@ class ItemDetailsViewModel(
         val finalDetailsWithDerived =
             org.edranor.timbrix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
                 updatedDetails,
-                _validationRules.value.values.toList(),
+                _validationRules.value,
             )
 
         viewModelScope.launch {
@@ -372,5 +371,26 @@ class ItemDetailsViewModel(
             }
             item.value?.id?.let { loadItem(it) }
         }
+    }
+
+    fun updateCategorySchema(newSchema: List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>) {
+        val currentItem = item.value ?: return
+        val categoryId = currentItem.categoryId ?: return
+        val category = categoriesRepository?.getCategoryById(categoryId) ?: return
+
+        val newSchemaStr =
+            kotlinx.serialization.json.Json.encodeToString(
+                kotlinx.serialization.builtins.ListSerializer(org.edranor.timbrix.feature.catalog.domain.FieldDefinition.serializer()),
+                newSchema,
+            )
+
+        categoriesRepository.updateCategory(
+            id = category.id,
+            name = category.name,
+            schemaDefinition = newSchemaStr,
+            defaultCatalogId = category.defaultCatalogId,
+        )
+
+        loadItem(currentItem.id)
     }
 }

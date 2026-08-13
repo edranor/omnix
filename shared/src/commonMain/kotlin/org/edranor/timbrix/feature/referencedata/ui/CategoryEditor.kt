@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
@@ -81,6 +83,8 @@ fun CategoryEditor(
             },
         )
 
+    var directSchemaEditCategory by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<CategoryModel?>(null) }
+
     CrudListEditor(
         title = "Manage Categories",
         items = categories,
@@ -88,7 +92,33 @@ fun CategoryEditor(
         onAddClick = { onSetAdding(true) },
         onEditClick = { onSetEditing(it) },
         onDeleteClick = { onAttemptDelete(it) },
+        customActions = { category ->
+            org.edranor.timbrix.ui.components.TooltipIconButton(
+                text = "Manage Schema",
+                onClick = { directSchemaEditCategory = category },
+            ) {
+                androidx.compose.material3.Icon(
+                    Icons.Outlined.Code,
+                    contentDescription = "Manage Schema",
+                )
+            }
+        },
         dialogContent = {
+            if (directSchemaEditCategory != null) {
+                val cat = directSchemaEditCategory!!
+                SchemaEditorDialog(
+                    initialSchema = cat.schemaDefinition,
+                    categoryName = cat.name,
+                    onDismiss = { directSchemaEditCategory = null },
+                    onSave = { newSchema ->
+                        onSetEditing(cat)
+                        onSave(cat.name, newSchema, cat.defaultCatalogId, false)
+                        directSchemaEditCategory = null
+                    },
+                    onDiscoverFields = { currentSchema -> onInferSchema(cat.id, currentSchema) },
+                )
+            }
+
             if (isAdding || editingCategory != null) {
                 var name by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.name ?: "") }
                 var schemaDefinition by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.schemaDefinition ?: "[]") }

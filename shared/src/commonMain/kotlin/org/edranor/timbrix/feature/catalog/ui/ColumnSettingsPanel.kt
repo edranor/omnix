@@ -17,18 +17,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FormatAlignCenter
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -44,8 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
@@ -84,6 +84,7 @@ data class ColumnSettingsState(
     val tableRepeatedTitleColumnIds: Set<String> = emptySet(),
     val isDiscoveringFields: Boolean = false,
     val cardShowImages: Boolean = true,
+    val panelOnLeft: Boolean = false,
 )
 
 data class ColumnSettingsEvents(
@@ -125,23 +126,33 @@ fun ColumnSettingsPanel(
         modifier = Modifier.width(Dimens.settingsPanelWidth).fillMaxHeight(),
         elevation = CardDefaults.cardElevation(defaultElevation = Dimens.settingsPanelElevation),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background),
     ) {
         Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (state.panelOnLeft) {
+                    TooltipIconButton(text = "Close", onClick = events.onClose) {
+                        Icon(imageVector = Icons.Outlined.ChevronLeft, contentDescription = "Close")
+                    }
+                }
                 Text(
                     text = if (state.showAdvancedSettings) "Table Layout" else "Card Layout",
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = events.onToggleSide) {
+                TooltipIconButton(text = "Save as Category Default", onClick = events.onSaveAsDefault) {
+                    Icon(imageVector = Icons.Outlined.Save, contentDescription = "Save as Category Default")
+                }
+                TooltipIconButton(text = "Switch Sides", onClick = events.onToggleSide) {
                     Icon(imageVector = Icons.Outlined.SwapHoriz, contentDescription = "Switch Sides")
                 }
-                IconButton(onClick = events.onClose) {
-                    Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
+                if (!state.panelOnLeft) {
+                    TooltipIconButton(text = "Close", onClick = events.onClose) {
+                        Icon(imageVector = Icons.Outlined.ChevronRight, contentDescription = "Close")
+                    }
                 }
             }
 
@@ -338,31 +349,19 @@ fun ColumnSettingsPanel(
                 modifier = Modifier.weight(1f),
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    Text(
-                        text = "Tip: drag to reorder",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = Dimens.paddingSmall),
-                    )
-
-                    androidx.compose.material3.Button(
-                        onClick = events.onDiscoverDynamicFields,
-                        enabled = !state.isDiscoveringFields,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
-                    ) {
-                        if (state.isDiscoveringFields) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp,
-                            )
-                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
-                            Text("Discovering...")
-                        } else {
-                            Text("Discover dynamic fields")
+                    Row(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall), horizontalArrangement = Arrangement.End) {
+                        TooltipIconButton(text = "Discover Dynamic Fields", onClick = events.onDiscoverDynamicFields) {
+                            if (state.isDiscoveringFields) {
+                                androidx.compose.material3.CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(imageVector = Icons.Outlined.AutoFixHigh, contentDescription = "Discover Dynamic Fields")
+                            }
                         }
                     }
-                    HorizontalDivider(modifier = Modifier.padding(bottom = Dimens.paddingSmall))
 
                     val isCardLayout = !state.showAdvancedSettings
                     val displayColumns =
@@ -436,16 +435,6 @@ fun ColumnSettingsPanel(
                             }
                         }
                     }
-
-                    Button(
-                        onClick = events.onSaveAsDefault,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = Dimens.paddingMedium),
-                    ) {
-                        Text("Save Layout as Category Default")
-                    }
                 }
             }
         }
@@ -492,198 +481,194 @@ private fun ColumnSettingsRow(
 ) {
     var isExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                .padding(vertical = Dimens.paddingSmall),
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            ),
+        elevation =
+            CardDefaults.cardElevation(
+                defaultElevation = if (isDragging) 8.dp else 1.dp,
+            ),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.DragIndicator,
-                contentDescription = "Drag to reorder",
-                modifier = dragHandleModifier.padding(end = Dimens.paddingSmall),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier =
                     Modifier
-                        .weight(1f)
-                        .toggleable(
-                            value = isChecked,
-                            role = Role.Checkbox,
-                            onValueChange = { onColumnToggle(column) },
-                        ),
+                        .fillMaxWidth()
+                        .clickable { isExpanded = !isExpanded }
+                        .padding(Dimens.paddingSmall),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Checkbox(
-                    checked = isChecked,
-                    onCheckedChange = null,
+                Icon(
+                    imageVector = Icons.Outlined.DragIndicator,
+                    contentDescription = "Drag to reorder",
+                    modifier = dragHandleModifier.padding(end = Dimens.paddingSmall),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Icon(
+                    if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = "Expand",
+                )
+                Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                 Text(
                     text = column.title,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = if (isChecked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).padding(start = Dimens.paddingExtraSmall, end = Dimens.paddingSmall),
+                    modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
 
-            if (isChecked) {
-                IconButton(onClick = { isExpanded = !isExpanded }) {
-                    Icon(
-                        imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                        contentDescription = if (isExpanded) "Collapse settings" else "Expand settings",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        androidx.compose.animation.AnimatedVisibility(
-            visible = isExpanded && isChecked,
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 48.dp, top = Dimens.paddingSmall, end = Dimens.paddingSmall, bottom = Dimens.paddingSmall)
-                        .background(
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                            androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                        )
-                        .padding(Dimens.paddingSmall),
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isExpanded,
             ) {
-                // Label Override Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 48.dp, end = Dimens.paddingSmall, bottom = Dimens.paddingMedium)
+                            .alpha(if (isChecked) 1f else 0.5f),
                 ) {
-                    Text(
-                        text = "Label: ",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.width(60.dp),
-                    )
-                    androidx.compose.foundation.text.BasicTextField(
-                        value = abbreviation ?: "",
-                        onValueChange = { onAbbreviationChange(column, it) },
-                        textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
-                        singleLine = true,
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                    androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
-                                )
-                                .padding(horizontal = Dimens.paddingExtraSmall, vertical = 6.dp),
-                        decorationBox = { innerTextField ->
-                            if (abbreviation.isNullOrEmpty()) {
-                                Text(
-                                    text = column.title,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                )
-                            }
-                            innerTextField()
-                        },
-                    )
-                }
-
-                if (showAdvancedSettings) {
-                    Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
-                    // Alignment and Body Repeat Row
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().clickable { onColumnToggle(column) }.padding(bottom = Dimens.paddingSmall),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Align: ",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(60.dp),
-                            )
-                            IconButton(onClick = { onColumnAlignmentToggle(column) }, modifier = Modifier.size(32.dp)) {
-                                when (align) {
-                                    ColumnAlignment.Center ->
-                                        Icon(
-                                            Icons.Outlined.FormatAlignCenter,
-                                            "Center",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    ColumnAlignment.Right ->
-                                        Icon(
-                                            Icons.AutoMirrored.Filled.FormatAlignRight,
-                                            "Right",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    else ->
-                                        Icon(
-                                            Icons.AutoMirrored.Filled.FormatAlignLeft,
-                                            "Left",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                }
-                            }
-                        }
-
-                        if (isTitleField) {
-                            TooltipIconButton(
-                                text = stringResource(Res.string.repeat_field_in_body_layout),
-                                onClick = { onToggleRepeatInBody(column) },
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.ContentCopy,
-                                    contentDescription = "Repeat in body",
-                                    modifier = Modifier.size(20.dp),
-                                    tint =
-                                        if (isRepeatedInBody) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                                alpha = 0.3f,
-                                            )
-                                        },
-                                )
-                            }
-                        }
+                        Checkbox(
+                            checked = isChecked,
+                            onCheckedChange = null,
+                        )
+                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                        Text("Show in List", style = MaterialTheme.typography.bodyMedium)
                     }
 
-                    Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
-                    // Width Row
+                    // Label Override Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Width: ",
+                            text = "Label: ",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.width(60.dp),
                         )
-                        androidx.compose.material3.Slider(
-                            value = weight,
-                            onValueChange = { onColumnWeightChange(column, it) },
-                            valueRange = 0.2f..3.0f,
-                            modifier = Modifier.weight(1f).height(Dimens.sliderHeight),
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = abbreviation ?: "",
+                            onValueChange = { onAbbreviationChange(column, it) },
+                            textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                            singleLine = true,
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                        androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+                                    )
+                                    .padding(horizontal = Dimens.paddingExtraSmall, vertical = 6.dp),
+                            decorationBox = { innerTextField ->
+                                if (abbreviation.isNullOrEmpty()) {
+                                    Text(
+                                        text = column.title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                }
+                                innerTextField()
+                            },
                         )
+                    }
+
+                    if (showAdvancedSettings) {
+                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                        // Alignment and Body Repeat Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Align: ",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.width(60.dp),
+                                )
+                                IconButton(onClick = { onColumnAlignmentToggle(column) }, modifier = Modifier.size(32.dp)) {
+                                    when (align) {
+                                        ColumnAlignment.Center ->
+                                            Icon(
+                                                Icons.Outlined.FormatAlignCenter,
+                                                "Center",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        ColumnAlignment.Right ->
+                                            Icon(
+                                                Icons.AutoMirrored.Filled.FormatAlignRight,
+                                                "Right",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        else ->
+                                            Icon(
+                                                Icons.AutoMirrored.Filled.FormatAlignLeft,
+                                                "Left",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                    }
+                                }
+                            }
+
+                            if (isTitleField) {
+                                TooltipIconButton(
+                                    text = stringResource(Res.string.repeat_field_in_body_layout),
+                                    onClick = { onToggleRepeatInBody(column) },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ContentCopy,
+                                        contentDescription = "Repeat in body",
+                                        modifier = Modifier.size(20.dp),
+                                        tint =
+                                            if (isRepeatedInBody) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                                    alpha = 0.3f,
+                                                )
+                                            },
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                        // Width Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Width: ",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.width(60.dp),
+                            )
+                            androidx.compose.material3.Slider(
+                                value = weight,
+                                onValueChange = { onColumnWeightChange(column, it) },
+                                valueRange = 0.2f..3.0f,
+                                modifier = Modifier.weight(1f).height(Dimens.sliderHeight),
+                            )
+                        }
                     }
                 }
             }

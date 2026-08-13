@@ -1,5 +1,6 @@
 package org.edranor.timbrix.feature.catalog.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,29 +15,35 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -105,101 +112,134 @@ fun ReferenceItemDetailsScreen(
     }
 
     var selectedTabIndex by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Details", "Images", "Tags", "Variants")
+    val tabs = listOf("Details", "Images", "Catalogs", "Tags", "Variants")
 
     var showSettings by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(startInEditMode) }
     var panelOnLeft by remember { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Item Details") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            viewModel.loadItem(itemId)
-                            showEditDialog = true
-                        },
-                    ) {
-                        Icon(imageVector = Icons.Outlined.Edit, contentDescription = "Edit")
-                    }
-                    IconButton(onClick = { showSettings = true }) {
-                        Icon(imageVector = Icons.Outlined.Palette, contentDescription = "Layout Settings")
-                    }
-                },
-            )
-        },
-    ) { paddingValues ->
+    Scaffold { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             Column(
                 modifier = Modifier.fillMaxSize(),
             ) {
-                PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
-                    tabs.forEachIndexed { index, title ->
-                        Tab(
-                            selected = selectedTabIndex == index,
-                            onClick = { selectedTabIndex = index },
-                            text = { Text(title) },
-                        )
-                    }
-                }
-
-                Box(modifier = Modifier.fillMaxSize()) {
-                    val currentItem = item
-                    if (currentItem == null) {
-                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                    } else {
-                        when (selectedTabIndex) {
-                            0 ->
-                                DetailsTab(
-                                    currentItem,
-                                    viewModel::loadImageBlob,
-                                    detailGeneralFields,
-                                    detailSpecificsFields,
-                                    layoutViewModel.detailColumnAbbreviations.collectAsState().value,
-                                    viewModel.validationRules.collectAsState().value,
-                                )
-                            1 -> ImagesTab(currentItem, viewModel::loadImageBlob)
-                            2 -> {
-                                val validationRulesMap = viewModel.validationRules.collectAsState().value
-                                val aliases =
-                                    validationRulesMap.entries.firstOrNull {
-                                        it.key.equals(tagsFieldName, ignoreCase = true)
-                                    }?.value?.import_aliases ?: emptyList()
-                                TagsTab(currentItem, allTags, viewModel::toggleTag, tagsFieldName, aliases)
+                // Header (Styled like EditItemDialog)
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth().background(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        ).padding(Dimens.paddingLarge),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Item Details", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Edit Item") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    viewModel.loadItem(itemId)
+                                    showEditDialog = true
+                                },
+                            ) {
+                                Icon(imageVector = Icons.Outlined.Edit, contentDescription = "Edit")
                             }
-                            3 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
+                        }
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Layout Settings") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = { showSettings = true }) {
+                                Icon(imageVector = Icons.Outlined.Dashboard, contentDescription = "Layout Settings")
+                            }
+                        }
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Close") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = onBack) {
+                                Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
+                            }
                         }
                     }
                 }
-            }
+                HorizontalDivider()
 
-            if (showSettings) {
-                val panelAlignment = if (panelOnLeft) Alignment.CenterStart else Alignment.CenterEnd
-                Box(modifier = Modifier.align(panelAlignment)) {
-                    DetailSettingsPanel(
-                        onDismissRequest = { showSettings = false },
-                        onToggleSide = { panelOnLeft = !panelOnLeft },
-                        allColumns = allColumns,
-                        generalFields = detailGeneralFields,
-                        specificsFields = detailSpecificsFields,
-                        hiddenFields = layoutViewModel.detailHiddenFields.collectAsState().value,
-                        abbreviations = layoutViewModel.detailColumnAbbreviations.collectAsState().value,
-                        onSave = { gen, spec, hid ->
-                            layoutViewModel.updateDetailFields(gen, spec, hid)
-                        },
-                        onSaveAsDefault = {
-                            layoutViewModel.saveDetailFieldsAsDefault()
-                            showSettings = false
-                        },
-                        onAbbreviationChange = layoutViewModel::setDetailColumnAbbreviation,
-                    )
+                Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    if (showSettings && panelOnLeft) {
+                        Surface(
+                            modifier = Modifier.width(Dimens.settingsPanelWidth + 30.dp).fillMaxHeight(),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 2.dp,
+                            shadowElevation = 8.dp,
+                        ) {
+                            SchemaEditorView(
+                                schema = viewModel.validationRules.collectAsState().value.toList(),
+                                onUpdateSchema = viewModel::updateCategorySchema,
+                                onClose = { showSettings = false },
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
+                            tabs.forEachIndexed { index, title ->
+                                Tab(
+                                    selected = selectedTabIndex == index,
+                                    onClick = { selectedTabIndex = index },
+                                    text = { Text(title) },
+                                    enabled = !showSettings,
+                                )
+                            }
+                        }
+
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            val currentItem = item
+                            if (currentItem == null) {
+                                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                            } else {
+                                when (selectedTabIndex) {
+                                    0 ->
+                                        DetailsTab(
+                                            currentItem,
+                                            viewModel::loadImageBlob,
+                                            viewModel.validationRules.collectAsState().value,
+                                        )
+                                    1 -> ImagesTab(currentItem, viewModel::loadImageBlob)
+                                    2 -> CatalogsTab(currentItem)
+                                    3 -> {
+                                        val validationRulesMap = viewModel.validationRules.collectAsState().value.associateBy { it.name }
+                                        val aliases =
+                                            validationRulesMap.entries.firstOrNull {
+                                                it.key.equals(tagsFieldName, ignoreCase = true)
+                                            }?.value?.import_aliases ?: emptyList()
+                                        TagsTab(currentItem, allTags, viewModel::toggleTag, tagsFieldName, aliases)
+                                    }
+                                    4 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
+                                }
+                            }
+                        }
+                    }
+
+                    if (showSettings && !panelOnLeft) {
+                        Surface(
+                            modifier = Modifier.width(Dimens.settingsPanelWidth + 30.dp).fillMaxHeight(),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 2.dp,
+                            shadowElevation = 8.dp,
+                        ) {
+                            SchemaEditorView(
+                                schema = viewModel.validationRules.collectAsState().value.toList(),
+                                onUpdateSchema = viewModel::updateCategorySchema,
+                                onClose = { showSettings = false },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -224,6 +264,7 @@ fun ReferenceItemDetailsScreen(
                 dataSources = dataSources,
                 detailGeneralFields = detailGeneralFields,
                 detailSpecificsFields = detailSpecificsFields,
+                onUpdateSchema = viewModel::updateCategorySchema,
                 onDismiss = {
                     showEditDialog = false
                     if (startInEditMode) onBack()
@@ -275,10 +316,7 @@ fun ReferenceItemDetailsScreen(
 private fun DetailsTab(
     item: ReferenceItemModel,
     onLoadImageBlob: suspend (String) -> ByteArray?,
-    generalFields: List<String>,
-    specificsFields: List<String>,
-    abbreviations: Map<String, String>,
-    validationRules: Map<String, org.edranor.timbrix.feature.catalog.domain.FieldDefinition> = emptyMap(),
+    schema: List<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>,
 ) {
     Column(
         modifier =
@@ -288,79 +326,70 @@ private fun DetailsTab(
                 .padding(horizontal = Dimens.paddingLarge, vertical = Dimens.paddingLarge),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
-        fun getFieldValue(columnId: String): Pair<String, String?> {
-            val baseTitle =
-                when (columnId) {
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Country.id -> "Country" to item.displayCountry
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Title.id -> "Title" to item.title
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.SourceRef.id -> "Source Ref" to item.sourceRef
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DataSource.id ->
-                        "Data Source" to
-                            (item.sourceFullName ?: item.sourceId)
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.CatalogCode.id ->
-                        "Catalog Code" to
-                            item.catalogCode
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Publisher.id ->
-                        "Publisher" to
-                            (item.defaultCatalogFullName ?: item.defaultCatalogName)
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Category.id ->
-                        "Category" to
-                            item.categoryId?.removePrefix("cat_")?.replaceFirstChar {
-                                if (it.isLowerCase()) it.titlecase() else it.toString()
-                            }
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Issued.id -> "Issue Date" to item.issueDate
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.IssueYear.id ->
-                        "Issue Year" to
-                            (item.issueDate?.take(4) ?: "")
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.FaceValue.id ->
-                        "Face Value" to
-                            item.displayFaceValue
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Denomination.id ->
-                        "Denomination" to
-                            item.displayDenominationName
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MajorVariant.id ->
-                        "Major Variant" to
-                            item.majorVariantRootSourceRef
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MinorVariant.id ->
-                        "Minor Variant" to
-                            item.minorVariantRootSourceRef
-                    org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Overprint.id ->
-                        "Overprint" to
-                            item.overprintRootSourceRef
-                    else -> {
-                        if (columnId.startsWith("blank_")) {
-                            "Blank" to "BLANK_VALUE"
-                        } else if (columnId.startsWith("dyn_")) {
-                            val key = columnId.removePrefix("dyn_")
-                            val rule = validationRules.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
-                            if (rule?.visibility?.in_details == false || rule?.type == "spacer") {
-                                columnId to null
-                            } else {
-                                val displayKey = key.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                                val aliases = rule?.import_aliases ?: emptyList()
-                                val value =
-                                    item.details[key]?.jsonPrimitive?.content
-                                        ?: aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.content }
-                                displayKey to value
-                            }
-                        } else {
-                            columnId to null
-                        }
-                    }
-                }
-            val title = abbreviations[columnId]?.takeIf { it.isNotBlank() } ?: baseTitle.first
-            return title to baseTitle.second
+        val sections = schema.filter { it.type == "section" }.map { it.name }.distinct()
+        val defaultSection = sections.firstOrNull() ?: "General Information"
+        val fieldsBySection = mutableMapOf<String, MutableList<org.edranor.timbrix.feature.catalog.domain.FieldDefinition>>()
+
+        schema.forEach { field ->
+            if (field.type != "section" && field.visibility.in_details != false) {
+                val sec = field.section?.takeIf { it.isNotBlank() } ?: defaultSection
+                fieldsBySection.getOrPut(sec) { mutableListOf() }.add(field)
+            }
         }
 
-        val generalInfo = generalFields.map { getFieldValue(it) }
-        val itemSpecifics = specificsFields.map { getFieldValue(it) }
+        val orphanKeys =
+            item.details.keys.filter { key ->
+                key != "_user_added_keys" &&
+                    schema.none {
+                        it.name.equals(key, ignoreCase = true) || it.import_aliases?.any { a -> a.equals(key, ignoreCase = true) } == true
+                    }
+            }
+        if (orphanKeys.isNotEmpty()) {
+            orphanKeys.forEach { key ->
+                fieldsBySection.getOrPut(
+                    defaultSection,
+                ) { mutableListOf() }.add(org.edranor.timbrix.feature.catalog.domain.FieldDefinition(name = key))
+            }
+        }
+
+        val orderedSections = mutableListOf<String>()
+        sections.forEach { if (it.lowercase() != defaultSection.lowercase()) orderedSections.add(it) }
+
+        if (fieldsBySection.containsKey(defaultSection) && fieldsBySection[defaultSection]!!.isNotEmpty()) {
+            orderedSections.add(0, defaultSection)
+        }
+        val firstSection = orderedSections.firstOrNull()
+        val remainingSections = orderedSections.drop(1)
+
+        fun getFieldValue(field: org.edranor.timbrix.feature.catalog.domain.FieldDefinition): Pair<String, String?> {
+            val key = field.name
+            if (field.type == "spacer") return "Spacer" to null
+
+            val baseValue =
+                if (org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(key)) {
+                    when (key) {
+                        org.edranor.timbrix.feature.catalog.domain.FixedFields.COUNTRY -> item.displayCountry
+                        org.edranor.timbrix.feature.catalog.domain.FixedFields.TITLE -> item.title
+                        org.edranor.timbrix.feature.catalog.domain.FixedFields.CATALOG_REF -> item.sourceRef
+                        org.edranor.timbrix.feature.catalog.domain.FixedFields.PUBLISHER -> item.defaultCatalogFullName ?: item.defaultCatalogName
+                        org.edranor.timbrix.feature.catalog.domain.FixedFields.ISSUE_DATE -> item.issueDate
+                        org.edranor.timbrix.feature.catalog.domain.FixedFields.FACE_VALUE -> item.displayFaceValue
+                        org.edranor.timbrix.feature.catalog.domain.FixedFields.DENOMINATION -> item.displayDenominationName
+                        org.edranor.timbrix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION -> item.majorVariantRootSourceRef ?: item.minorVariantRootSourceRef ?: item.overprintRootSourceRef
+                        else -> null
+                    }
+                } else {
+                    val aliases = field.import_aliases ?: emptyList()
+                    item.details[key]?.jsonPrimitive?.content ?: aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.content }
+                }
+            return (field.label ?: field.name) to baseValue
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
             verticalAlignment = Alignment.Top,
         ) {
-            // Top Half: Info (2.5 cols) + Image (1 col)
             Column(
                 modifier = Modifier.weight(2.5f),
                 verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
@@ -390,13 +419,18 @@ private fun DetailsTab(
                     }
                 }
 
-                DetailSection(
-                    title = "General Information",
-                    items = generalInfo,
-                    columns = 2,
-                    arrangeVertically = true,
-                    modifier = Modifier.fillMaxHeight(),
-                )
+                if (firstSection != null) {
+                    val fields = fieldsBySection[firstSection] ?: emptyList()
+                    val items = fields.map { getFieldValue(it) }
+                    val secLabel = schema.firstOrNull { it.type == "section" && it.name.equals(firstSection, ignoreCase = true) }?.label ?: firstSection
+                    DetailSection(
+                        title = secLabel ?: defaultSection,
+                        items = items,
+                        columns = 2,
+                        arrangeVertically = false,
+                        modifier = Modifier.fillMaxHeight(),
+                    )
+                }
             }
 
             Card(
@@ -490,17 +524,18 @@ private fun DetailsTab(
             }
         }
 
-        if (itemSpecifics.isNotEmpty()) {
-            DetailSection(title = "Other Properties", items = itemSpecifics, columns = 3, arrangeVertically = true)
-        }
-
-        if (item.allCatalogs.isNotEmpty()) {
-            DetailSection(
-                title = "Catalog References",
-                items = item.allCatalogs.sortedBy { it.name }.map { it.name to it.value },
-                columns = 3,
-                arrangeVertically = true,
-            )
+        remainingSections.forEach { sectionName ->
+            val fields = fieldsBySection[sectionName] ?: emptyList()
+            if (fields.isNotEmpty()) {
+                val items = fields.map { getFieldValue(it) }
+                val secLabel = schema.firstOrNull { it.type == "section" && it.name.equals(sectionName, ignoreCase = true) }?.label ?: sectionName
+                DetailSection(
+                    title = secLabel,
+                    items = items,
+                    columns = 3,
+                    arrangeVertically = false,
+                )
+            }
         }
     }
 }
@@ -741,6 +776,30 @@ private fun TagsTab(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("No tags available", style = MaterialTheme.typography.bodyLarge)
             }
+        }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun CatalogsTab(item: org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Dimens.paddingLarge, vertical = Dimens.paddingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+    ) {
+        if (item.allCatalogs.isNotEmpty()) {
+            DetailSection(
+                title = "Catalog References",
+                items = item.allCatalogs.sortedBy { it.name }.map { it.name to it.value },
+                columns = 3,
+                arrangeVertically = false,
+            )
+        } else {
+            Text("No catalog references available", style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
