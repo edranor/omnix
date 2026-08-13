@@ -126,13 +126,23 @@ fun ReferenceItemDetailsScreen(
                 // Header (Styled like EditItemDialog)
                 Row(
                     modifier =
-                        Modifier.fillMaxWidth().background(
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        ).padding(Dimens.paddingLarge),
+                        Modifier.fillMaxWidth().height(64.dp).background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                )
+                            )
+                        ).padding(horizontal = Dimens.paddingLarge),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Item Details", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Item Details",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
@@ -145,7 +155,11 @@ fun ReferenceItemDetailsScreen(
                                     showEditDialog = true
                                 },
                             ) {
-                                Icon(imageVector = Icons.Outlined.Edit, contentDescription = "Edit")
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = "Edit",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                         TooltipBox(
@@ -154,7 +168,11 @@ fun ReferenceItemDetailsScreen(
                             state = rememberTooltipState(),
                         ) {
                             IconButton(onClick = { showSettings = true }) {
-                                Icon(imageVector = Icons.Outlined.Dashboard, contentDescription = "Layout Settings")
+                                Icon(
+                                    imageVector = Icons.Outlined.Dashboard,
+                                    contentDescription = "Layout Settings",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                         TooltipBox(
@@ -163,7 +181,11 @@ fun ReferenceItemDetailsScreen(
                             state = rememberTooltipState(),
                         ) {
                             IconButton(onClick = onBack) {
-                                Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Close",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }

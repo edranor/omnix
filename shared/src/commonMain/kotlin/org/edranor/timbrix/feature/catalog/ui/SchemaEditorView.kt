@@ -72,12 +72,21 @@ fun SchemaEditorView(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().height(64.dp).background(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                )
+            ).padding(horizontal = org.edranor.timbrix.theme.Dimens.paddingLarge),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "Edit Layout",
                 style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.weight(1f),
             )
             TooltipBox(
@@ -96,7 +105,7 @@ fun SchemaEditorView(
                     Icon(
                         imageVector = if (showSavedFeedback) Icons.Default.Check else Icons.Outlined.Save,
                         contentDescription = if (showSavedFeedback) "Saved" else "Save Schema",
-                        tint = if (showSavedFeedback) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                        tint = if (showSavedFeedback) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -106,7 +115,11 @@ fun SchemaEditorView(
                 state = rememberTooltipState(),
             ) {
                 IconButton(onClick = onClose) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Close Layout Edit")
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Close Layout Edit",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

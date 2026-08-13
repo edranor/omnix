@@ -59,6 +59,7 @@ import timbrix_kmp.shared.generated.resources.*
  * @param onSave Callback to save a country with its name, code, short name, and default catalogs mapping.
  * @param onClearError Callback to dismiss the error dialog.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CountryEditor(
@@ -119,7 +120,7 @@ fun CountryEditor(
                     },
                     title = { Text(if (isAdding) "Add Country" else "Edit Country") },
                     text = {
-                        Column {
+                        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.paddingMedium)) {
                             OutlinedTextField(
                                 value = name,
                                 onValueChange = { name = it },
@@ -128,7 +129,6 @@ fun CountryEditor(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(bottom = Dimens.paddingSmall)
                                         .focusRequester(focusRequester),
                             )
                             OutlinedTextField(
@@ -136,7 +136,7 @@ fun CountryEditor(
                                 onValueChange = { code = it },
                                 label = { Text(stringResource(Res.string.iso_code_e_g_gb)) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                modifier = Modifier.fillMaxWidth(),
                             )
                             OutlinedTextField(
                                 value = shortName,
@@ -144,7 +144,7 @@ fun CountryEditor(
                                 label = { Text(stringResource(Res.string.short_name_e_g_uk)) },
                                 singleLine = true,
                                 modifier =
-                                    Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall).onKeyEvent {
+                                    Modifier.fillMaxWidth().onKeyEvent {
                                         if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
                                             onSave(name, code, shortName, defaultCatalogs)
                                             true
@@ -160,15 +160,24 @@ fun CountryEditor(
 
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text("${category.name} Default:", modifier = Modifier.weight(1f))
-                                    Box {
+                                    androidx.compose.material3.ExposedDropdownMenuBox(
+                                        expanded = dropdownExpanded,
+                                        onExpandedChange = { dropdownExpanded = !dropdownExpanded },
+                                        modifier = Modifier.weight(2f)
+                                    ) {
                                         val selectedCode = catalogs.find { it.id == currentCatalogId }?.code ?: "None"
-                                        Button(onClick = { dropdownExpanded = true }) {
-                                            Text(selectedCode)
-                                        }
-                                        DropdownMenu(
+                                        OutlinedTextField(
+                                            value = selectedCode,
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
+                                            colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                            modifier = Modifier.fillMaxWidth().menuAnchor(),
+                                        )
+                                        ExposedDropdownMenu(
                                             expanded = dropdownExpanded,
                                             onDismissRequest = { dropdownExpanded = false },
                                         ) {

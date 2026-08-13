@@ -1,5 +1,6 @@
 package org.edranor.timbrix.feature.referencedata.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +49,7 @@ import timbrix_kmp.shared.generated.resources.*
  * @param onSave Callback to save a category with its name, UI schema, validation schema, and default catalog ID.
  * @param onClearError Callback to dismiss the error dialog.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CategoryEditor(
@@ -153,29 +155,43 @@ fun CategoryEditor(
                     },
                     title = { Text(if (isAdding) "Add Category" else "Edit Category") },
                     text = {
-                        Column {
+                        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.paddingMedium)) {
                             OutlinedTextField(
                                 value = name,
                                 onValueChange = { name = it },
                                 label = { Text(stringResource(Res.string.name_e_g_stamps)) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                modifier = Modifier.fillMaxWidth(),
                             )
                             val coroutineScope = rememberCoroutineScope()
 
-                            Button(
+                            androidx.compose.material3.OutlinedButton(
                                 onClick = { showSchemaEditor = true },
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
+                                androidx.compose.material3.Icon(
+                                    Icons.Outlined.Code,
+                                    contentDescription = "Manage Schema",
+                                    modifier = Modifier.padding(end = Dimens.paddingSmall)
+                                )
                                 Text("Manage Schema")
                             }
 
-                            Box {
+                            androidx.compose.material3.ExposedDropdownMenuBox(
+                                expanded = dropdownExpanded,
+                                onExpandedChange = { dropdownExpanded = !dropdownExpanded },
+                            ) {
                                 val selectedCode = catalogs.find { it.id == defaultCatalogId }?.code ?: "None"
-                                Button(onClick = { dropdownExpanded = true }) {
-                                    Text("Global Default Catalog: $selectedCode")
-                                }
-                                androidx.compose.material3.DropdownMenu(
+                                OutlinedTextField(
+                                    value = selectedCode,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Global Default Catalog") },
+                                    trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
+                                    colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                                )
+                                ExposedDropdownMenu(
                                     expanded = dropdownExpanded,
                                     onDismissRequest = { dropdownExpanded = false },
                                 ) {
@@ -198,16 +214,20 @@ fun CategoryEditor(
                                 }
                             }
                             if (!isAdding) {
-                                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                androidx.compose.foundation.layout.Row(
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        reapplySchema = !reapplySchema
+                                    }
+                                ) {
                                     androidx.compose.material3.Checkbox(checked = reapplySchema, onCheckedChange = { reapplySchema = it })
-                                    Text("Re-apply schema to all items")
+                                    Text("Re-apply schema to all items", modifier = Modifier.padding(start = Dimens.paddingSmall))
                                 }
                             }
                             if (jsonError != null) {
                                 Text(
                                     text = jsonError!!,
                                     color = androidx.compose.material3.MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.padding(top = Dimens.paddingSmall),
                                 )
                             }
                         }

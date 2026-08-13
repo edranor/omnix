@@ -85,7 +85,7 @@ fun CatalogScreen(
 ) {
     val searchQuery by viewModel.searchQuery.collectAsState()
     val currentPage by viewModel.currentPage.collectAsState()
-    val items by viewModel.items.collectAsState(initial = emptyList())
+    val items by viewModel.items.collectAsState(initial = null)
     val totalCount = viewModel.totalItems.collectAsState(initial = 0L).value
     val databaseTotalItems by viewModel.databaseTotalItems.collectAsState()
     val activeDatabaseName by viewModel.activeDatabaseName.collectAsState()
@@ -977,7 +977,21 @@ fun CatalogScreen(
                     }
                 }
 
-                if (items.isEmpty()) {
+                if (items == null) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.padding(bottom = Dimens.paddingMedium)
+                        )
+                        Text(
+                            text = "Opening database...",
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    }
+                } else if (items!!.isEmpty()) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1020,7 +1034,7 @@ fun CatalogScreen(
 
                     if (isTableView) {
                         CatalogTableView(
-                            items = items,
+                            items = items!!,
                             currentPage = currentPage,
                             totalPages = totalPages,
                             visibleColumns = tableVisibleColumns,
@@ -1044,7 +1058,7 @@ fun CatalogScreen(
                         )
                     } else {
                         CatalogCardView(
-                            items = items,
+                            items = items!!,
                             currentPage = currentPage,
                             totalPages = totalPages,
                             visibleColumns = cardVisibleColumns,

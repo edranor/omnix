@@ -15,6 +15,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -191,24 +194,28 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    Button(
+                    androidx.compose.material3.OutlinedButton(
                         onClick = onManageRules,
                         modifier = Modifier.fillMaxWidth(),
-                        colors =
-                            androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.secondary,
-                            ),
                     ) {
+                        androidx.compose.material3.Icon(
+                            Icons.Outlined.Settings,
+                            contentDescription = "Manage Transformation Rules",
+                            modifier = Modifier.padding(end = Dimens.paddingSmall)
+                        )
                         Text("Manage Transformation Rules")
                     }
 
-                    Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
-
-                    Button(
+                    androidx.compose.material3.OutlinedButton(
                         onClick = { viewModel.reapplyFormattingRules() },
                         enabled = !isMigrating,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
+                        androidx.compose.material3.Icon(
+                            Icons.Outlined.Refresh,
+                            contentDescription = "Re-apply Formatting Rules",
+                            modifier = Modifier.padding(end = Dimens.paddingSmall)
+                        )
                         Text("Re-apply Formatting Rules")
                     }
                 }
@@ -236,86 +243,86 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
 
-                        Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
-
                         Text(
                             text = "Database Location",
                             style = MaterialTheme.typography.labelMedium,
                         )
                         val defaultDatabaseLocation by viewModel.defaultDatabaseLocation.collectAsState()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.OutlinedTextField(
-                                value = defaultDatabaseLocation.ifEmpty { "Default (Documents/Timbrix/Databases)" },
-                                onValueChange = { newValue ->
-                                    viewModel.updateDefaultDatabaseLocation(newValue)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
-                            Button(
-                                onClick = {
-                                    onSelectDirectory(defaultDatabaseLocation) { newPath ->
-                                        viewModel.updateDefaultDatabaseLocation(newPath)
+                        androidx.compose.material3.OutlinedTextField(
+                            value = defaultDatabaseLocation.ifEmpty { "Default (Documents/Timbrix/Databases)" },
+                            onValueChange = { newValue ->
+                                viewModel.updateDefaultDatabaseLocation(newValue)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = {
+                                        onSelectDirectory(defaultDatabaseLocation) { newPath ->
+                                            viewModel.updateDefaultDatabaseLocation(newPath)
+                                        }
                                     }
-                                },
-                            ) {
-                                Text("Browse...")
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        Icons.Outlined.Folder,
+                                        contentDescription = "Browse Database Location"
+                                    )
+                                }
                             }
-                        }
-
-                        Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
+                        )
 
                         Text(
                             text = "Backup Location",
                             style = MaterialTheme.typography.labelMedium,
                         )
                         val defaultBackupLocation by viewModel.defaultBackupLocation.collectAsState()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.OutlinedTextField(
-                                value = defaultBackupLocation.ifEmpty { "Default (Documents/Timbrix/Backups)" },
-                                onValueChange = { newValue ->
-                                    viewModel.updateDefaultBackupLocation(newValue)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
-                            Button(
-                                onClick = {
-                                    onSelectDirectory(defaultBackupLocation) { newPath ->
-                                        viewModel.updateDefaultBackupLocation(newPath)
+                        androidx.compose.material3.OutlinedTextField(
+                            value = defaultBackupLocation.ifEmpty { "Default (Documents/Timbrix/Backups)" },
+                            onValueChange = { newValue ->
+                                viewModel.updateDefaultBackupLocation(newValue)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = {
+                                        onSelectDirectory(defaultBackupLocation) { newPath ->
+                                            viewModel.updateDefaultBackupLocation(newPath)
+                                        }
                                     }
-                                },
-                            ) {
-                                Text("Browse...")
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        Icons.Outlined.Folder,
+                                        contentDescription = "Browse Backup Location"
+                                    )
+                                }
                             }
-                        }
-
-                        Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
+                        )
 
                         Text(
                             text = "Transfer Location (Import/Export)",
                             style = MaterialTheme.typography.labelMedium,
                         )
                         val defaultTransferLocation by viewModel.defaultTransferLocation.collectAsState()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.OutlinedTextField(
-                                value = defaultTransferLocation.ifEmpty { "Default (Documents/Timbrix/Transfers)" },
-                                onValueChange = { newValue ->
-                                    viewModel.updateDefaultTransferLocation(newValue)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
-                            Button(
-                                onClick = {
-                                    onSelectDirectory(defaultTransferLocation) { newPath ->
-                                        viewModel.updateDefaultTransferLocation(newPath)
+                        androidx.compose.material3.OutlinedTextField(
+                            value = defaultTransferLocation.ifEmpty { "Default (Documents/Timbrix/Transfers)" },
+                            onValueChange = { newValue ->
+                                viewModel.updateDefaultTransferLocation(newValue)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = {
+                                        onSelectDirectory(defaultTransferLocation) { newPath ->
+                                            viewModel.updateDefaultTransferLocation(newPath)
+                                        }
                                     }
-                                },
-                            ) {
-                                Text("Browse...")
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        Icons.Outlined.Folder,
+                                        contentDescription = "Browse Transfer Location"
+                                    )
+                                }
                             }
-                        }
+                        )
                     }
                 }
             }
