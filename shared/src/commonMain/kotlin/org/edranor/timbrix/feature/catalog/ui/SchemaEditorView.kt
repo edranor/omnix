@@ -72,14 +72,16 @@ fun SchemaEditorView(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(64.dp).background(
-                androidx.compose.ui.graphics.Brush.horizontalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primaryContainer,
-                        MaterialTheme.colorScheme.surfaceVariant,
-                    )
-                )
-            ).padding(horizontal = org.edranor.timbrix.theme.Dimens.paddingLarge),
+            modifier =
+                Modifier.fillMaxWidth().height(64.dp).background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        colors =
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.surfaceVariant,
+                            ),
+                    ),
+                ).padding(horizontal = org.edranor.timbrix.theme.Dimens.paddingLarge),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -118,7 +120,7 @@ fun SchemaEditorView(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = "Close Layout Edit",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

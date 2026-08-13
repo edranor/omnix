@@ -1,13 +1,10 @@
 package org.edranor.timbrix.feature.referencedata.ui
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -166,14 +163,18 @@ fun CountryEditor(
                                     androidx.compose.material3.ExposedDropdownMenuBox(
                                         expanded = dropdownExpanded,
                                         onExpandedChange = { dropdownExpanded = !dropdownExpanded },
-                                        modifier = Modifier.weight(2f)
+                                        modifier = Modifier.weight(2f),
                                     ) {
                                         val selectedCode = catalogs.find { it.id == currentCatalogId }?.code ?: "None"
                                         OutlinedTextField(
                                             value = selectedCode,
                                             onValueChange = {},
                                             readOnly = true,
-                                            trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
+                                            trailingIcon = {
+                                                androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(
+                                                    expanded = dropdownExpanded,
+                                                )
+                                            },
                                             colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                                         )

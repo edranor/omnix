@@ -308,11 +308,12 @@ fun EditItemDialog(
                     modifier =
                         Modifier.fillMaxWidth().height(64.dp).background(
                             androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primaryContainer,
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                )
-                            )
+                                colors =
+                                    listOf(
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                    ),
+                            ),
                         ).padding(horizontal = Dimens.paddingLarge),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -321,7 +322,7 @@ fun EditItemDialog(
                         "Edit Item",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TooltipBox(
@@ -333,7 +334,7 @@ fun EditItemDialog(
                                 androidx.compose.material3.Icon(
                                     androidx.compose.material.icons.Icons.Outlined.Dashboard,
                                     contentDescription = "Toggle Layout Edit",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -346,7 +347,7 @@ fun EditItemDialog(
                                 androidx.compose.material3.Icon(
                                     androidx.compose.material.icons.Icons.Outlined.Close,
                                     contentDescription = "Close",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }

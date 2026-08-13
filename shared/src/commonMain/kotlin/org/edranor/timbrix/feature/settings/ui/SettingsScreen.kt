@@ -10,14 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -201,7 +200,7 @@ fun SettingsScreen(
                         androidx.compose.material3.Icon(
                             Icons.Outlined.Settings,
                             contentDescription = "Manage Transformation Rules",
-                            modifier = Modifier.padding(end = Dimens.paddingSmall)
+                            modifier = Modifier.padding(end = Dimens.paddingSmall),
                         )
                         Text("Manage Transformation Rules")
                     }
@@ -214,7 +213,7 @@ fun SettingsScreen(
                         androidx.compose.material3.Icon(
                             Icons.Outlined.Refresh,
                             contentDescription = "Re-apply Formatting Rules",
-                            modifier = Modifier.padding(end = Dimens.paddingSmall)
+                            modifier = Modifier.padding(end = Dimens.paddingSmall),
                         )
                         Text("Re-apply Formatting Rules")
                     }
@@ -260,14 +259,14 @@ fun SettingsScreen(
                                         onSelectDirectory(defaultDatabaseLocation) { newPath ->
                                             viewModel.updateDefaultDatabaseLocation(newPath)
                                         }
-                                    }
+                                    },
                                 ) {
                                     androidx.compose.material3.Icon(
                                         Icons.Outlined.Folder,
-                                        contentDescription = "Browse Database Location"
+                                        contentDescription = "Browse Database Location",
                                     )
                                 }
-                            }
+                            },
                         )
 
                         Text(
@@ -287,14 +286,14 @@ fun SettingsScreen(
                                         onSelectDirectory(defaultBackupLocation) { newPath ->
                                             viewModel.updateDefaultBackupLocation(newPath)
                                         }
-                                    }
+                                    },
                                 ) {
                                     androidx.compose.material3.Icon(
                                         Icons.Outlined.Folder,
-                                        contentDescription = "Browse Backup Location"
+                                        contentDescription = "Browse Backup Location",
                                     )
                                 }
-                            }
+                            },
                         )
 
                         Text(
@@ -314,14 +313,14 @@ fun SettingsScreen(
                                         onSelectDirectory(defaultTransferLocation) { newPath ->
                                             viewModel.updateDefaultTransferLocation(newPath)
                                         }
-                                    }
+                                    },
                                 ) {
                                     androidx.compose.material3.Icon(
                                         Icons.Outlined.Folder,
-                                        contentDescription = "Browse Transfer Location"
+                                        contentDescription = "Browse Transfer Location",
                                     )
                                 }
-                            }
+                            },
                         )
                     }
                 }

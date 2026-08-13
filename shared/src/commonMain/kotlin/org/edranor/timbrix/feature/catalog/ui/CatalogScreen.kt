@@ -984,7 +984,7 @@ fun CatalogScreen(
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                     ) {
                         androidx.compose.material3.CircularProgressIndicator(
-                            modifier = Modifier.padding(bottom = Dimens.paddingMedium)
+                            modifier = Modifier.padding(bottom = Dimens.paddingMedium),
                         )
                         Text(
                             text = "Opening database...",

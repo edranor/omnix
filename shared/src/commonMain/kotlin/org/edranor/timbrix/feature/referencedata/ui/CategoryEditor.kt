@@ -1,7 +1,6 @@
 package org.edranor.timbrix.feature.referencedata.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -172,7 +171,7 @@ fun CategoryEditor(
                                 androidx.compose.material3.Icon(
                                     Icons.Outlined.Code,
                                     contentDescription = "Manage Schema",
-                                    modifier = Modifier.padding(end = Dimens.paddingSmall)
+                                    modifier = Modifier.padding(end = Dimens.paddingSmall),
                                 )
                                 Text("Manage Schema")
                             }
@@ -187,7 +186,11 @@ fun CategoryEditor(
                                     onValueChange = {},
                                     readOnly = true,
                                     label = { Text("Global Default Catalog") },
-                                    trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
+                                    trailingIcon = {
+                                        androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(
+                                            expanded = dropdownExpanded,
+                                        )
+                                    },
                                     colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                                     modifier = Modifier.fillMaxWidth().menuAnchor(),
                                 )
@@ -216,9 +219,10 @@ fun CategoryEditor(
                             if (!isAdding) {
                                 androidx.compose.foundation.layout.Row(
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        reapplySchema = !reapplySchema
-                                    }
+                                    modifier =
+                                        Modifier.fillMaxWidth().clickable {
+                                            reapplySchema = !reapplySchema
+                                        },
                                 ) {
                                     androidx.compose.material3.Checkbox(checked = reapplySchema, onCheckedChange = { reapplySchema = it })
                                     Text("Re-apply schema to all items", modifier = Modifier.padding(start = Dimens.paddingSmall))
