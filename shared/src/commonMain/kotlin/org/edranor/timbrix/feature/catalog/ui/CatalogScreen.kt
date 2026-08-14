@@ -595,12 +595,11 @@ fun CatalogScreen(
                             )
                             if (totalCount > 0) {
                                 DropdownMenuItem(
-                                    text = { Text("Delete All Matching Items", color = MaterialTheme.colorScheme.error) },
+                                    text = { Text("Delete All Matching Items") },
                                     leadingIcon = {
                                         androidx.compose.material3.Icon(
                                             Icons.Outlined.Delete,
                                             "Delete",
-                                            tint = MaterialTheme.colorScheme.error,
                                         )
                                     },
                                     onClick = {
