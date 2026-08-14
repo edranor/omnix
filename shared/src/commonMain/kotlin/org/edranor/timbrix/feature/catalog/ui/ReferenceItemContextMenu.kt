@@ -26,6 +26,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 
+/**
+ * A context menu that provides actions for a specific [ReferenceItemModel].
+ *
+ * @param item The reference item this menu acts upon.
+ * @param onImageDropped Callback invoked when an image is dropped onto the menu/item.
+ * @param onView Callback invoked when the user selects the "Detail" action.
+ * @param onDelete Callback invoked when the user selects the "Delete" action.
+ * @param modifier The modifier to be applied to the menu container.
+ */
+
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun ReferenceItemContextMenu(

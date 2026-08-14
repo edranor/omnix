@@ -62,9 +62,10 @@ data class ResolvedCatalogColumn(
  * @param onLoadMajorVariants Callback to load major variants.
  * @param onLoadMinorVariants Callback to load minor variants.
  * @param onLoadOverprintVariants Callback to load overprint variants.
- * @param dragModifier The modifier to apply to the row to enable drag-and-drop reordering.
  * @param onImageDropped Callback invoked when an image file is dropped onto the row's image.
  * @param onLoadImageBlob Callback to fetch image blob data from the local database or storage.
+ * @param onDelete Callback invoked when the user selects to delete the item.
+ * @param onView Callback invoked when the user selects to view the item details.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

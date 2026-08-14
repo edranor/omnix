@@ -57,6 +57,12 @@ import org.edranor.timbrix.ui.components.CodeWithInfoPopup
  * @param titleFontSize The font size of the title text.
  * @param titleSpacing The spacing between the title row and the body content.
  * @param repeatedTitleColumnIds The set of column IDs from the title that should also be repeated in the card body.
+ * @param columnAbbreviations Map of custom column abbreviations.
+ * @param cardShowImages Whether to show images in the card.
+ * @param onImageDropped Callback invoked when an image file is dropped onto the card.
+ * @param onLoadImageBlob Callback to fetch image blob data.
+ * @param onDelete Callback invoked when the user selects to delete the item.
+ * @param onView Callback invoked when the user selects to view the item details.
  */
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)

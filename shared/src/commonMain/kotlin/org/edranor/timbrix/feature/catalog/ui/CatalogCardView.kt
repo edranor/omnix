@@ -34,6 +34,12 @@ import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
  * @param cardTitleFontSize The font size of the title text.
  * @param cardTitleSpacing The spacing between the title and the body in the card layout.
  * @param cardRepeatedTitleColumnIds The set of column IDs from the title that should also be repeated in the card body.
+ * @param columnAbbreviations Map of custom column abbreviations.
+ * @param cardShowImages Whether to show images in the card layout.
+ * @param onImageDropped Callback invoked when an image file is dropped onto a card.
+ * @param onLoadImageBlob Callback to fetch image blob data from the local database or storage.
+ * @param onDeleteReferenceItem Callback invoked when the user selects to delete an item.
+ * @param onViewReferenceItem Callback invoked when the user selects to view an item's details.
  * @param listState The state object to be used to control or observe the list's state.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")

@@ -39,6 +39,13 @@ import org.edranor.timbrix.theme.Dimens
  * @param onLoadMajorVariants Callback to load major variants.
  * @param onLoadMinorVariants Callback to load minor variants.
  * @param onLoadOverprintVariants Callback to load overprint variants.
+ * @param columnAbbreviations Map of custom column abbreviations.
+ * @param tableTitleFieldCount Number of fields to show in the table title.
+ * @param tableRepeatedTitleColumnIds Set of column IDs repeated in the table body.
+ * @param onImageDropped Callback invoked when an image file is dropped.
+ * @param onLoadImageBlob Callback to fetch image blob data.
+ * @param onDeleteReferenceItem Callback invoked to delete an item.
+ * @param onViewReferenceItem Callback invoked to view an item.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable

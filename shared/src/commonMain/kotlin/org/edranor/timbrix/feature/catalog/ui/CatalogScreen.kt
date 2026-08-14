@@ -69,6 +69,9 @@ import timbrix_kmp.shared.generated.resources.*
  * and toggles between a table or card view for displaying catalog items.
  *
  * @param onOpenDrawer Callback invoked when the navigation drawer icon is clicked.
+ * @param onViewItem Callback invoked to view an item's details, optionally starting in edit mode.
+ * @param onImportRequested Callback invoked when the user requests to import data.
+ * @param onExportCsvRequested Callback invoked to export data to CSV.
  * @param viewModel The view model managing catalog data and state.
  * @param layoutViewModel The view model managing UI layout preferences.
  */
