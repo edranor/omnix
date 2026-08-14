@@ -1054,7 +1054,6 @@ fun CatalogScreen(
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
                             onViewReferenceItem = { id -> onViewItem(id, false) },
-                            onViewReferenceItemEdit = { id -> onViewItem(id, true) },
                         )
                     } else {
                         CatalogCardView(
@@ -1082,7 +1081,6 @@ fun CatalogScreen(
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
                             onViewReferenceItem = { id -> onViewItem(id, false) },
-                            onViewReferenceItemEdit = { id -> onViewItem(id, true) },
                             listState = listState,
                         )
                     }

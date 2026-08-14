@@ -6,7 +6,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Visibility
@@ -33,7 +32,6 @@ fun ReferenceItemContextMenu(
     item: ReferenceItemModel,
     onImageDropped: ((ByteArray) -> Unit)? = null,
     onView: (() -> Unit)? = null,
-    onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -59,7 +57,7 @@ fun ReferenceItemContextMenu(
         ) {
             if (onView != null) {
                 DropdownMenuItem(
-                    text = { Text("View Details") },
+                    text = { Text("Detail") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Visibility,
@@ -69,22 +67,6 @@ fun ReferenceItemContextMenu(
                     onClick = {
                         expanded = false
                         onView()
-                    },
-                )
-            }
-
-            if (onEdit != null) {
-                DropdownMenuItem(
-                    text = { Text("Edit Details") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Edit,
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        expanded = false
-                        onEdit()
                     },
                 )
             }

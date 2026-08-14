@@ -87,7 +87,6 @@ fun CatalogTableRow(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDelete: (() -> Unit)? = null,
     onView: (() -> Unit)? = null,
-    onEdit: (() -> Unit)? = null,
 ) {
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -311,7 +310,6 @@ fun CatalogTableRow(
                     item = item,
                     onImageDropped = onImageDropped,
                     onView = onView,
-                    onEdit = onEdit,
                     onDelete = onDelete,
                 )
             }
