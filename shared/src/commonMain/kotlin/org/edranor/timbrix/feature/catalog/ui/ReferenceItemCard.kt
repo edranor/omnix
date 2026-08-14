@@ -251,7 +251,9 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
 
                                     val tooltipInfo =
                                         if ((item.referenceItem?.allCatalogs ?: emptyList()).isNotEmpty()) {
-                                            (item.referenceItem?.allCatalogs ?: emptyList()).joinToString("\n") { "${it.name}: ${it.value}" }
+                                            (item.referenceItem?.allCatalogs ?: emptyList()).joinToString(
+                                                "\n",
+                                            ) { "${it.name}: ${it.value}" }
                                         } else {
                                             item.referenceItem?.defaultCatalogFullName
                                         }

@@ -172,7 +172,13 @@ fun CatalogTableRow(
                             modifier = Modifier.minimumInteractiveComponentSize(),
                         )
                     } else {
-                        Text(headerText, style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(
+                            headerText,
+                            style = textStyle,
+                            color = color,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
                     }
                 } else if (item != null) {
                     when (column) {
@@ -194,7 +200,14 @@ fun CatalogTableRow(
                                 )
                             }
                         }
-                        is CatalogColumn.Country -> Text(item.referenceItem?.displayCountry ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        is CatalogColumn.Country ->
+                            Text(
+                                item.referenceItem?.displayCountry ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         is CatalogColumn.CatalogCode -> {
                             val refItem = item.referenceItem
                             val displayCat =
@@ -220,7 +233,13 @@ fun CatalogTableRow(
                                     modifier = Modifier.minimumInteractiveComponentSize(),
                                 )
                             } else {
-                                Text(displayCat, style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(
+                                    displayCat,
+                                    style = textStyle,
+                                    color = color,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
                             }
                         }
                         is CatalogColumn.Issued ->
@@ -237,8 +256,22 @@ fun CatalogTableRow(
                                 color = color,
                                 maxLines = 1,
                             )
-                        is CatalogColumn.Title -> Text(item.referenceItem?.title ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        is CatalogColumn.FaceValue -> Text(item.referenceItem?.displayFaceValue ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        is CatalogColumn.Title ->
+                            Text(
+                                item.referenceItem?.title ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        is CatalogColumn.FaceValue ->
+                            Text(
+                                item.referenceItem?.displayFaceValue ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         is CatalogColumn.Denomination ->
                             Text(
                                 item.referenceItem?.displayDenominationName ?: "N/A",
@@ -264,7 +297,13 @@ fun CatalogTableRow(
                                     modifier = Modifier.minimumInteractiveComponentSize(),
                                 )
                             } else {
-                                Text(sourceDisplay, style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(
+                                    sourceDisplay,
+                                    style = textStyle,
+                                    color = color,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
                             }
                         }
                         is CatalogColumn.Category -> {
@@ -272,24 +311,60 @@ fun CatalogTableRow(
                                 item.referenceItem?.categoryId?.removePrefix(
                                     "cat_",
                                 )?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                            Text(catStr ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                catStr ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                         is CatalogColumn.DataSource -> {
                             val dsStr = item.referenceItem?.sourceFullName ?: item.referenceItem?.sourceId
-                            Text(dsStr ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                dsStr ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                         is CatalogColumn.Publisher -> {
                             val pubStr = item.referenceItem?.defaultCatalogFullName ?: item.referenceItem?.defaultCatalogName
-                            Text(pubStr ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                pubStr ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                         is CatalogColumn.MajorVariant -> {
-                            Text(item.referenceItem?.majorVariantRootSourceRef ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                item.referenceItem?.majorVariantRootSourceRef ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                         is CatalogColumn.MinorVariant -> {
-                            Text(item.referenceItem?.minorVariantRootSourceRef ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                item.referenceItem?.minorVariantRootSourceRef ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                         is CatalogColumn.Overprint -> {
-                            Text(item.referenceItem?.overprintRootSourceRef ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                item.referenceItem?.overprintRootSourceRef ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                         is CatalogColumn.Variant -> {
                             if (item.referenceItem != null) {
@@ -308,23 +383,59 @@ fun CatalogTableRow(
                                 item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
                                     ?: column.aliases.firstNotNullOfOrNull { item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull }
                                     ?: "-"
-                            Text(rawValue, style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                rawValue,
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                         is CatalogColumn.InventoryStatus -> {
-                            Text(item.inventoryStatus ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                item.inventoryStatus ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                         is CatalogColumn.PurchasePrice -> {
                             val priceStr = item.purchasePrice?.let { it.toString() } ?: "-"
-                            Text(priceStr, style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                priceStr,
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                         is CatalogColumn.AcquisitionDate -> {
-                            Text(item.acquisitionDate ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                item.acquisitionDate ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                         is CatalogColumn.Location -> {
-                            Text(item.locationSummaries ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                item.locationSummaries ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                         is CatalogColumn.Quantity -> {
-                            Text(item.inventoryQuantity?.toString() ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                item.inventoryQuantity?.toString() ?: "-",
+                                style = textStyle,
+                                color = color,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }

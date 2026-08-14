@@ -13,6 +13,7 @@ import org.edranor.timbrix.feature.inventory.domain.InventoryItemModel
 import org.edranor.timbrix.feature.inventory.domain.LocationModel
 import org.edranor.timbrix.feature.inventory.domain.toDomainModel
 import org.edranor.timbrix.feature.catalog.domain.toDomainModel as toReferenceItemDomainModel
+
 class InventoryRepository(
     private val database: TimbrixDatabase,
     private val driver: app.cash.sqldelight.db.SqlDriver,
@@ -26,9 +27,10 @@ class InventoryRepository(
             .mapToList(dispatcher)
             .map { list ->
                 list.map { item ->
-                    val mappings = queries.getLocationsForInventoryItem(item.id).executeAsList().map { mapping ->
-                        InventoryItemLocationQuantityModel(mapping.id, mapping.name, mapping.quantity?.toInt() ?: 1)
-                    }
+                    val mappings =
+                        queries.getLocationsForInventoryItem(item.id).executeAsList().map { mapping ->
+                            InventoryItemLocationQuantityModel(mapping.id, mapping.name, mapping.quantity?.toInt() ?: 1)
+                        }
                     item.toDomainModel(mappings)
                 }
             }
@@ -40,15 +42,19 @@ class InventoryRepository(
             .mapToList(dispatcher)
             .map { list ->
                 list.map { item ->
-                    val mappings = queries.getLocationsForInventoryItem(item.id).executeAsList().map { mapping ->
-                        InventoryItemLocationQuantityModel(mapping.id, mapping.name, mapping.quantity?.toInt() ?: 1)
-                    }
+                    val mappings =
+                        queries.getLocationsForInventoryItem(item.id).executeAsList().map { mapping ->
+                            InventoryItemLocationQuantityModel(mapping.id, mapping.name, mapping.quantity?.toInt() ?: 1)
+                        }
                     item.toDomainModel(mappings)
                 }
             }
     }
 
-    suspend fun insertInventoryItem(item: InventoryItemModel, ownerUserId: String?) {
+    suspend fun insertInventoryItem(
+        item: InventoryItemModel,
+        ownerUserId: String?,
+    ) {
         withContext(dispatcher) {
             queries.transaction {
                 queries.insertInventoryItem(
@@ -59,14 +65,14 @@ class InventoryRepository(
                     status = item.status.name,
                     purchase_price = item.purchasePrice,
                     acquisition_date = item.acquisitionDate,
-                    custom_attributes = item.customAttributes
+                    custom_attributes = item.customAttributes,
                 )
-                
+
                 item.locationQuantities.forEach { locationQuantity ->
                     queries.insertOrUpdateLocationQuantity(
                         inventory_item_id = item.id,
                         location_id = locationQuantity.locationId,
-                        quantity = locationQuantity.quantity.toLong()
+                        quantity = locationQuantity.quantity.toLong(),
                     )
                 }
             }
@@ -82,9 +88,9 @@ class InventoryRepository(
                     status = item.status.name,
                     purchase_price = item.purchasePrice,
                     acquisition_date = item.acquisitionDate,
-                    custom_attributes = item.customAttributes
+                    custom_attributes = item.customAttributes,
                 )
-                
+
                 val existingLocations = queries.getLocationsForInventoryItem(item.id).executeAsList()
                 existingLocations.forEach { loc ->
                     queries.deleteLocationMapping(inventory_item_id = item.id, location_id = loc.id)
@@ -94,7 +100,7 @@ class InventoryRepository(
                     queries.insertOrUpdateLocationQuantity(
                         inventory_item_id = item.id,
                         location_id = locationQuantity.locationId,
-                        quantity = locationQuantity.quantity.toLong()
+                        quantity = locationQuantity.quantity.toLong(),
                     )
                 }
             }
@@ -116,14 +122,17 @@ class InventoryRepository(
             }
     }
 
-    suspend fun insertLocation(location: LocationModel, ownerUserId: String?) {
+    suspend fun insertLocation(
+        location: LocationModel,
+        ownerUserId: String?,
+    ) {
         withContext(dispatcher) {
             queries.insertLocation(
                 id = location.id,
                 owner_user_id = ownerUserId,
                 parent_location_id = location.parentLocationId,
                 type = location.type,
-                name = location.name
+                name = location.name,
             )
         }
     }
@@ -134,11 +143,11 @@ class InventoryRepository(
                 id = location.id,
                 parent_location_id = location.parentLocationId,
                 type = location.type,
-                name = location.name
+                name = location.name,
             )
         }
     }
-    
+
     suspend fun deleteLocation(id: String) {
         withContext(dispatcher) {
             queries.deleteLocation(id)
@@ -230,22 +239,27 @@ class InventoryRepository(
                 ).value
 
             if (result.isEmpty()) return@withContext emptyList()
-            
-            val inventoryItems = queries.getInventoryItemsByIds(result).executeAsList().map { dbItem ->
-                val mappings = queries.getLocationsForInventoryItem(dbItem.id).executeAsList().map { mapping ->
-                    InventoryItemLocationQuantityModel(mapping.id, mapping.name, mapping.quantity?.toInt() ?: 1)
+
+            val inventoryItems =
+                queries.getInventoryItemsByIds(result).executeAsList().map { dbItem ->
+                    val mappings =
+                        queries.getLocationsForInventoryItem(dbItem.id).executeAsList().map { mapping ->
+                            InventoryItemLocationQuantityModel(mapping.id, mapping.name, mapping.quantity?.toInt() ?: 1)
+                        }
+                    dbItem.toDomainModel(mappings)
                 }
-                dbItem.toDomainModel(mappings)
-            }
-            
+
             val referenceItemIds = inventoryItems.mapNotNull { it.referenceItemId }.distinct()
-            val referenceItems: List<org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel> = if (referenceItemIds.isNotEmpty()) {
-                queries.getReferenceItemsByIds(referenceItemIds).executeAsList().map { it.toReferenceItemDomainModel() }
-            } else emptyList()
-            
+            val referenceItems: List<org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel> =
+                if (referenceItemIds.isNotEmpty()) {
+                    queries.getReferenceItemsByIds(referenceItemIds).executeAsList().map { it.toReferenceItemDomainModel() }
+                } else {
+                    emptyList()
+                }
+
             val referenceItemMap = referenceItems.associateBy { it.id }
             val inventoryItemMap = inventoryItems.associateBy { it.id }
-            
+
             result.mapNotNull { inventoryItemId ->
                 val inventoryItem = inventoryItemMap[inventoryItemId] ?: return@mapNotNull null
                 val referenceItem = inventoryItem.referenceItemId?.let { referenceItemMap[it] }

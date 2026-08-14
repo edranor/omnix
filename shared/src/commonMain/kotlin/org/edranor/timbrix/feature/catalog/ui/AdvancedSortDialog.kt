@@ -65,38 +65,40 @@ fun AdvancedSortDialog(
                     ) + dynamicDetailFields
                 ).distinct().sorted().associateWith { it }
 
-            val groups = mutableMapOf(
-                "Item" to
-                    mapOf(
-                        "Title" to "title",
-                        "Year" to "year",
-                        "Issue Date" to "issue_date",
-                        "Face Value" to "face_value",
-                        "Catalog Code" to "catalog.code",
-                    ),
-                "Country" to
-                    mapOf(
-                        "Name" to "country.name",
-                        "Code" to "country.code",
-                        "Short Name" to "country.short_name",
-                    ),
-                "Source" to
-                    mapOf(
-                        "Name" to "source.name",
-                        "Code" to "source.code",
-                        "Source Ref" to "source.ref",
-                    ),
-                "Details" to detailsMap,
-            )
-            
-            if (showInventoryFields) {
-                groups["Inventory"] = mapOf(
-                    "Status" to "status",
-                    "Purchase Price" to "purchase_price",
-                    "Acquisition Date" to "acquisition_date"
+            val groups =
+                mutableMapOf(
+                    "Item" to
+                        mapOf(
+                            "Title" to "title",
+                            "Year" to "year",
+                            "Issue Date" to "issue_date",
+                            "Face Value" to "face_value",
+                            "Catalog Code" to "catalog.code",
+                        ),
+                    "Country" to
+                        mapOf(
+                            "Name" to "country.name",
+                            "Code" to "country.code",
+                            "Short Name" to "country.short_name",
+                        ),
+                    "Source" to
+                        mapOf(
+                            "Name" to "source.name",
+                            "Code" to "source.code",
+                            "Source Ref" to "source.ref",
+                        ),
+                    "Details" to detailsMap,
                 )
+
+            if (showInventoryFields) {
+                groups["Inventory"] =
+                    mapOf(
+                        "Status" to "status",
+                        "Purchase Price" to "purchase_price",
+                        "Acquisition Date" to "acquisition_date",
+                    )
             }
-            
+
             groups.toMap()
         }
 

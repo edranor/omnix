@@ -24,13 +24,13 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -388,7 +388,7 @@ fun ReferenceItemDetailsScreen(
             org.edranor.timbrix.feature.inventory.ui.InventoryAllocationDialog(
                 referenceItemId = itemId,
                 initialStatus = allocationStatus,
-                onDismiss = { showAllocationDialog = false }
+                onDismiss = { showAllocationDialog = false },
             )
         }
     }

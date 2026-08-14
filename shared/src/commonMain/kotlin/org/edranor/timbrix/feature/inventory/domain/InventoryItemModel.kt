@@ -7,7 +7,7 @@ enum class InventoryStatus { OWNED, WANTED, SOLD, IN_TRANSIT }
 data class InventoryItemLocationQuantityModel(
     val locationId: String,
     val locationName: String?,
-    val quantity: Int
+    val quantity: Int,
 )
 
 data class InventoryItemModel(
@@ -18,7 +18,7 @@ data class InventoryItemModel(
     val purchasePrice: Double?,
     val acquisitionDate: String?,
     val customAttributes: String,
-    val locationQuantities: List<InventoryItemLocationQuantityModel> = emptyList()
+    val locationQuantities: List<InventoryItemLocationQuantityModel> = emptyList(),
 )
 
 fun Inventory_item.toDomainModel(locationQuantities: List<InventoryItemLocationQuantityModel> = emptyList()): InventoryItemModel {
@@ -30,6 +30,6 @@ fun Inventory_item.toDomainModel(locationQuantities: List<InventoryItemLocationQ
         purchasePrice = this.purchase_price,
         acquisitionDate = this.acquisition_date,
         customAttributes = this.custom_attributes ?: "{}",
-        locationQuantities = locationQuantities
+        locationQuantities = locationQuantities,
     )
 }

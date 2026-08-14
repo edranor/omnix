@@ -6,7 +6,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.timbrix.feature.inventory.domain.InventoryStatus
@@ -20,7 +19,7 @@ fun InventoryAllocationDialog(
     referenceItemId: String,
     initialStatus: InventoryStatus,
     onDismiss: () -> Unit,
-    viewModel: InventoryAllocationViewModel = koinViewModel<InventoryAllocationViewModel>()
+    viewModel: InventoryAllocationViewModel = koinViewModel<InventoryAllocationViewModel>(),
 ) {
     val conditions by viewModel.conditions.collectAsState()
     val locations by viewModel.locations.collectAsState()
@@ -42,12 +41,12 @@ fun InventoryAllocationDialog(
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
             ) {
                 // Condition Dropdown
                 ExposedDropdownMenuBox(
                     expanded = conditionExpanded,
-                    onExpandedChange = { conditionExpanded = !conditionExpanded }
+                    onExpandedChange = { conditionExpanded = !conditionExpanded },
                 ) {
                     OutlinedTextField(
                         value = conditions.find { it.id == selectedConditionId }?.description ?: "Select Condition",
@@ -55,18 +54,18 @@ fun InventoryAllocationDialog(
                         readOnly = true,
                         label = { Text("Condition (Optional)") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = conditionExpanded) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
                     )
                     ExposedDropdownMenu(
                         expanded = conditionExpanded,
-                        onDismissRequest = { conditionExpanded = false }
+                        onDismissRequest = { conditionExpanded = false },
                     ) {
                         DropdownMenuItem(
                             text = { Text("None") },
                             onClick = {
                                 selectedConditionId = null
                                 conditionExpanded = false
-                            }
+                            },
                         )
                         conditions.forEach { condition ->
                             DropdownMenuItem(
@@ -74,7 +73,7 @@ fun InventoryAllocationDialog(
                                 onClick = {
                                     selectedConditionId = condition.id
                                     conditionExpanded = false
-                                }
+                                },
                             )
                         }
                     }
@@ -86,14 +85,14 @@ fun InventoryAllocationDialog(
                     onValueChange = { purchasePriceStr = it },
                     label = { Text(if (initialStatus == InventoryStatus.WANTED) "Max Price" else "Purchase Price") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
 
                 // If adding to collection, ask for Location and Quantity
                 if (initialStatus != InventoryStatus.WANTED) {
                     ExposedDropdownMenuBox(
                         expanded = locationExpanded,
-                        onExpandedChange = { locationExpanded = !locationExpanded }
+                        onExpandedChange = { locationExpanded = !locationExpanded },
                     ) {
                         OutlinedTextField(
                             value = locations.find { it.id == selectedLocationId }?.name ?: "Select Location",
@@ -101,18 +100,18 @@ fun InventoryAllocationDialog(
                             readOnly = true,
                             label = { Text("Location (Optional)") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationExpanded) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
                         )
                         ExposedDropdownMenu(
                             expanded = locationExpanded,
-                            onDismissRequest = { locationExpanded = false }
+                            onDismissRequest = { locationExpanded = false },
                         ) {
                             DropdownMenuItem(
                                 text = { Text("None") },
                                 onClick = {
                                     selectedLocationId = null
                                     locationExpanded = false
-                                }
+                                },
                             )
                             locations.forEach { location ->
                                 DropdownMenuItem(
@@ -120,7 +119,7 @@ fun InventoryAllocationDialog(
                                     onClick = {
                                         selectedLocationId = location.id
                                         locationExpanded = false
-                                    }
+                                    },
                                 )
                             }
                         }
@@ -131,7 +130,7 @@ fun InventoryAllocationDialog(
                         onValueChange = { quantityStr = it },
                         label = { Text("Quantity") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -141,13 +140,14 @@ fun InventoryAllocationDialog(
                 onClick = {
                     val price = purchasePriceStr.toDoubleOrNull()
                     val qty = quantityStr.toIntOrNull() ?: 1
-                    val locationQuantities = if (selectedLocationId != null) {
-                        val selectedLocName = locations.find { it.id == selectedLocationId }?.name
-                        listOf(InventoryItemLocationQuantityModel(selectedLocationId!!, selectedLocName, qty))
-                    } else {
-                        emptyList()
-                    }
-                    
+                    val locationQuantities =
+                        if (selectedLocationId != null) {
+                            val selectedLocName = locations.find { it.id == selectedLocationId }?.name
+                            listOf(InventoryItemLocationQuantityModel(selectedLocationId!!, selectedLocName, qty))
+                        } else {
+                            emptyList()
+                        }
+
                     coroutineScope.launch {
                         viewModel.allocateItem(
                             referenceItemId = referenceItemId,
@@ -156,11 +156,11 @@ fun InventoryAllocationDialog(
                             purchasePrice = price,
                             acquisitionDate = null,
                             customAttributes = "{}",
-                            locationQuantities = locationQuantities
+                            locationQuantities = locationQuantities,
                         )
                         onDismiss()
                     }
-                }
+                },
             ) {
                 Text("Save")
             }
@@ -169,6 +169,6 @@ fun InventoryAllocationDialog(
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
-        }
+        },
     )
 }

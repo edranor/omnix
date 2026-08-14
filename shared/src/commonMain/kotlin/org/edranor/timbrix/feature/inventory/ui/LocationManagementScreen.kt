@@ -23,10 +23,10 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun LocationManagementScreen(
     onOpenDrawer: () -> Unit,
-    viewModel: LocationManagementViewModel = koinViewModel<LocationManagementViewModel>()
+    viewModel: LocationManagementViewModel = koinViewModel<LocationManagementViewModel>(),
 ) {
     val locations by viewModel.locations.collectAsState()
-    
+
     var showAddDialog by remember { mutableStateOf(false) }
     var locationToEdit by remember { mutableStateOf<LocationModel?>(null) }
 
@@ -38,31 +38,31 @@ fun LocationManagementScreen(
                     IconButton(onClick = onOpenDrawer) {
                         Icon(Icons.Outlined.Menu, contentDescription = "Open Menu")
                     }
-                }
+                },
             )
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
                 Icon(Icons.Default.Add, contentDescription = "Add Location")
             }
-        }
+        },
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             if (locations.isEmpty()) {
                 Text(
                     text = "No locations found. Add one!",
-                    modifier = Modifier.align(Alignment.Center)
+                    modifier = Modifier.align(Alignment.Center),
                 )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(Dimens.paddingMedium)
+                    contentPadding = PaddingValues(Dimens.paddingMedium),
                 ) {
                     items(locations, key = { it.id }) { location ->
                         LocationItemRow(
                             location = location,
                             onEdit = { locationToEdit = location },
-                            onDelete = { viewModel.deleteLocation(location.id) }
+                            onDelete = { viewModel.deleteLocation(location.id) },
                         )
                         HorizontalDivider()
                     }
@@ -78,7 +78,7 @@ fun LocationManagementScreen(
             onSave = { name, type, parentId ->
                 viewModel.addLocation(name, type, parentId)
                 showAddDialog = false
-            }
+            },
         )
     }
 
@@ -89,7 +89,7 @@ fun LocationManagementScreen(
             onSave = { name, type, parentId ->
                 viewModel.updateLocation(locationToEdit!!.id, name, type, parentId)
                 locationToEdit = null
-            }
+            },
         )
     }
 }
@@ -98,15 +98,16 @@ fun LocationManagementScreen(
 fun LocationItemRow(
     location: LocationModel,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onEdit)
-            .padding(Dimens.paddingMedium),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onEdit)
+                .padding(Dimens.paddingMedium),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(text = location.name, style = MaterialTheme.typography.titleMedium)
@@ -127,7 +128,7 @@ fun LocationItemRow(
 fun LocationDialog(
     initialLocation: LocationModel?,
     onDismiss: () -> Unit,
-    onSave: (name: String, type: String, parentLocationId: String?) -> Unit
+    onSave: (name: String, type: String, parentLocationId: String?) -> Unit,
 ) {
     var name by remember { mutableStateOf(initialLocation?.name ?: "") }
     var type by remember { mutableStateOf(initialLocation?.type ?: "Box") } // Default to "Box"
@@ -141,13 +142,13 @@ fun LocationDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Location Name (e.g. Album 1)") },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = type,
                     onValueChange = { type = it },
                     label = { Text("Location Type (e.g. Album, Box, Folder)") },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 // Hierarchy (Parent Location) could be added here later with a dropdown.
             }
@@ -155,7 +156,7 @@ fun LocationDialog(
         confirmButton = {
             TextButton(
                 onClick = { onSave(name, type, null) },
-                enabled = name.isNotBlank() && type.isNotBlank()
+                enabled = name.isNotBlank() && type.isNotBlank(),
             ) {
                 Text("Save")
             }
@@ -164,6 +165,6 @@ fun LocationDialog(
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
-        }
+        },
     )
 }

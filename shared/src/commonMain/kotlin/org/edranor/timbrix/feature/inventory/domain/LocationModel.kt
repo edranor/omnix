@@ -7,7 +7,7 @@ data class LocationModel(
     val parentLocationId: String?,
     val type: String,
     val name: String,
-    val children: List<LocationModel> = emptyList()
+    val children: List<LocationModel> = emptyList(),
 )
 
 fun Location.toDomainModel(children: List<LocationModel> = emptyList()): LocationModel {
@@ -16,6 +16,6 @@ fun Location.toDomainModel(children: List<LocationModel> = emptyList()): Locatio
         parentLocationId = this.parent_location_id,
         type = this.type,
         name = this.name,
-        children = children
+        children = children,
     )
 }

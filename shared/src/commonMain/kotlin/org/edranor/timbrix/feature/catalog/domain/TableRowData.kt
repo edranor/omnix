@@ -6,7 +6,7 @@ package org.edranor.timbrix.feature.catalog.domain
 interface TableRowData {
     val id: String
     val referenceItem: ReferenceItemModel?
-    
+
     // Optional Inventory Fields
     val inventoryStatus: String? get() = null
     val purchasePrice: Double? get() = null

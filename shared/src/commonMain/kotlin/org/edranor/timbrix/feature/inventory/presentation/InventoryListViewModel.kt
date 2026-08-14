@@ -50,7 +50,11 @@ class InventoryListViewModel(
         }
     }
 
-    fun saveDataset(name: String, query: String, sortQuery: String?) {
+    fun saveDataset(
+        name: String,
+        query: String,
+        sortQuery: String?,
+    ) {
         val categoryId = _activeCategoryId.value ?: return
         viewModelScope.launch {
             referenceItemsRepository?.saveDataset(categoryId, name, query, sortQuery)
@@ -63,7 +67,11 @@ class InventoryListViewModel(
         }
     }
 
-    fun updateDataset(id: String, query: String, sortQuery: String?) {
+    fun updateDataset(
+        id: String,
+        query: String,
+        sortQuery: String?,
+    ) {
         viewModelScope.launch {
             referenceItemsRepository?.updateDataset(id, query, sortQuery)
         }
@@ -93,7 +101,9 @@ class InventoryListViewModel(
 
             if (state.query.isBlank()) {
                 flow {
-                    emit(repository?.searchByAstPaged(null, pageSize, offset, state.categoryId, sortAst) ?: emptyList<InventoryItemDetailsModel>())
+                    emit(
+                        repository?.searchByAstPaged(null, pageSize, offset, state.categoryId, sortAst) ?: emptyList<InventoryItemDetailsModel>(),
+                    )
                 }
             } else {
                 try {
@@ -114,14 +124,18 @@ class InventoryListViewModel(
             }
         }
 
-    private suspend fun getMatchCount(query: String, categoryId: String?): Long {
+    private suspend fun getMatchCount(
+        query: String,
+        categoryId: String?,
+    ): Long {
         val repo = repository ?: return 0L
         if (query.isBlank()) {
             return repo.searchByAstCount(null, categoryId)
         }
         return try {
-            val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse()
-                ?: throw IllegalArgumentException("Empty parse result")
+            val ast =
+                org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse()
+                    ?: throw IllegalArgumentException("Empty parse result")
             repo.searchByAstCount(ast, categoryId)
         } catch (e: Exception) {
             0L

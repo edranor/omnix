@@ -56,7 +56,7 @@ sealed class AppDestination {
     data object TransformationRules : AppDestination()
 
     data object Locations : AppDestination()
-    
+
     data object Inventory : AppDestination()
 
     data class ItemDetails(val itemId: String, val startInEditMode: Boolean = false) : AppDestination()
@@ -360,12 +360,12 @@ fun App(
                             )
                         is AppDestination.Locations ->
                             org.edranor.timbrix.feature.inventory.ui.LocationManagementScreen(
-                                onOpenDrawer = { scope.launch { drawerState.open() } }
+                                onOpenDrawer = { scope.launch { drawerState.open() } },
                             )
                         is AppDestination.Inventory ->
                             org.edranor.timbrix.feature.inventory.ui.InventoryListScreen(
                                 onOpenDrawer = { scope.launch { drawerState.open() } },
-                                onViewItem = { itemId -> currentDestination = AppDestination.ItemDetails(itemId, false) }
+                                onViewItem = { itemId -> currentDestination = AppDestination.ItemDetails(itemId, false) },
                             )
                         is AppDestination.ReferenceData ->
                             ReferenceDataScreen(

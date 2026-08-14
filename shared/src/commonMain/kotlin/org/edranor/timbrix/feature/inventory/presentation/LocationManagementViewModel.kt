@@ -11,26 +11,31 @@ import org.edranor.timbrix.feature.inventory.data.InventoryRepository
 import org.edranor.timbrix.feature.inventory.domain.LocationModel
 
 class LocationManagementViewModel(
-    private val inventoryRepository: InventoryRepository
+    private val inventoryRepository: InventoryRepository,
 ) : ViewModel() {
+    val locations: StateFlow<List<LocationModel>> =
+        inventoryRepository.getAllLocations()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList(),
+            )
 
-    val locations: StateFlow<List<LocationModel>> = inventoryRepository.getAllLocations()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
-
-    fun addLocation(name: String, type: String, parentLocationId: String?) {
+    fun addLocation(
+        name: String,
+        type: String,
+        parentLocationId: String?,
+    ) {
         viewModelScope.launch {
             try {
-                val location = LocationModel(
-                    id = "loc_" + generateUuidString(),
-                    parentLocationId = parentLocationId,
-                    type = type,
-                    name = name,
-                    children = emptyList() // Not mapped on insert
-                )
+                val location =
+                    LocationModel(
+                        id = "loc_" + generateUuidString(),
+                        parentLocationId = parentLocationId,
+                        type = type,
+                        name = name,
+                        children = emptyList(), // Not mapped on insert
+                    )
                 inventoryRepository.insertLocation(location, ownerUserId = null)
                 println("SUCCESSFULLY inserted location $name")
             } catch (e: Exception) {
@@ -40,15 +45,21 @@ class LocationManagementViewModel(
         }
     }
 
-    fun updateLocation(id: String, name: String, type: String, parentLocationId: String?) {
+    fun updateLocation(
+        id: String,
+        name: String,
+        type: String,
+        parentLocationId: String?,
+    ) {
         viewModelScope.launch {
-            val location = LocationModel(
-                id = id,
-                parentLocationId = parentLocationId,
-                type = type,
-                name = name,
-                children = emptyList()
-            )
+            val location =
+                LocationModel(
+                    id = id,
+                    parentLocationId = parentLocationId,
+                    type = type,
+                    name = name,
+                    children = emptyList(),
+                )
             inventoryRepository.updateLocation(location)
         }
     }

@@ -2,9 +2,6 @@
 
 package org.edranor.timbrix.feature.inventory.presentation
 
-import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
-import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
-
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +16,8 @@ import kotlinx.serialization.json.jsonArray
 import org.edranor.timbrix.data.repository.DatabaseSettingsRepository
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
+import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 
 /**
@@ -215,14 +214,24 @@ class InventoryLayoutViewModel(
                         jsonArray,
                     )
                 schemaAvailable = fields.filter { !it.visibility.ignored && it.type != "spacer" && it.type != "section" }.map { "dyn_" + it.name }
-                schemaDefaultTable = fields.filter { it.visibility.in_inventory && !it.visibility.ignored && it.type != "spacer" && it.type != "section" }.map { "dyn_" + it.name }
+                schemaDefaultTable =
+                    fields.filter {
+                        it.visibility.in_inventory && !it.visibility.ignored && it.type != "spacer" && it.type != "section"
+                    }.map { "dyn_" + it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
             } catch (e: Exception) {
                 // Ignore parse errors
             }
 
             var schemaAvailableCols =
-                (((CatalogColumn.availableStaticColumns + CatalogColumn.availableInventoryColumns).map { it.id }) + (schemaAvailable ?: emptyList())).distinct().mapNotNull { id ->
+                (
+                    (
+                        (CatalogColumn.availableStaticColumns + CatalogColumn.availableInventoryColumns).map {
+                            it.id
+                        }
+                    ) + (schemaAvailable ?: emptyList())
+                ).distinct().mapNotNull {
+                        id ->
                     (CatalogColumn.availableStaticColumns + CatalogColumn.availableInventoryColumns).find { it.id == id }
                         ?: if (id.startsWith("dyn_")) {
                             val key = id.removePrefix("dyn_")
@@ -236,7 +245,14 @@ class InventoryLayoutViewModel(
             }
 
             var schemaDefaultCols =
-                (((CatalogColumn.defaultColumns + CatalogColumn.availableInventoryColumns).map { it.id }) + (schemaDefaultTable ?: emptyList())).distinct().mapNotNull { id ->
+                (
+                    (
+                        (CatalogColumn.defaultColumns + CatalogColumn.availableInventoryColumns).map {
+                            it.id
+                        }
+                    ) + (schemaDefaultTable ?: emptyList())
+                ).distinct().mapNotNull {
+                        id ->
                     (CatalogColumn.availableStaticColumns + CatalogColumn.availableInventoryColumns).find { it.id == id }
                         ?: if (id.startsWith("dyn_")) {
                             val key = id.removePrefix("dyn_")
@@ -578,7 +594,12 @@ class InventoryLayoutViewModel(
 
                 val currentAll = _allColumns.value
                 val unseenDynamic = newDynamicColumns.filterNot { currentAll.contains(it) }
-                val unseenStatic = (CatalogColumn.availableStaticColumns + CatalogColumn.availableInventoryColumns).filterNot { currentAll.contains(it) }
+                val unseenStatic =
+                    (CatalogColumn.availableStaticColumns + CatalogColumn.availableInventoryColumns).filterNot {
+                        currentAll.contains(
+                            it,
+                        )
+                    }
 
                 if (unseenDynamic.isNotEmpty() || unseenStatic.isNotEmpty()) {
                     _allColumns.value = currentAll + unseenStatic + unseenDynamic
@@ -897,7 +918,10 @@ class InventoryLayoutViewModel(
      * Saves the current layout (table/card columns, repeated title columns, etc.)
      * as the default schema for the active category.
      */
-    fun saveCurrentLayoutAsDefault(onSuccess: () -> Unit = {}, onError: (String) -> Unit = {}) {
+    fun saveCurrentLayoutAsDefault(
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {},
+    ) {
         val catId = activeCategoryId.value
         if (catId == null) {
             onError("Cannot save default layout for All Categories")

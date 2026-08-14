@@ -69,41 +69,43 @@ fun AdvancedSearchDialog(
                     ) + dynamicDetailFields
                 ).distinct().sorted().associateWith { it }
 
-            val groups = mutableMapOf(
-                "Item" to
-                    mapOf(
-                        "Title" to "title",
-                        "Year" to "year",
-                        "Issue Date" to "issue_date",
-                        "Face Value" to "face_value",
-                        "Catalog Code" to "catalog.code",
-                    ),
-                "Country" to
-                    mapOf(
-                        "Name" to "country.name",
-                        "Code" to "country.code",
-                        "Short Name" to "country.short_name",
-                    ),
-                "Source" to
-                    mapOf(
-                        "Name" to "source.name",
-                        "Code" to "source.code",
-                        "Source Ref" to "source.ref",
-                    ),
-                "Details" to detailsMap,
-            )
-            
-            if (showInventoryFields) {
-                groups["Inventory"] = mapOf(
-                    "Status" to "status",
-                    "Purchase Price" to "purchase_price",
-                    "Acquisition Date" to "acquisition_date",
-                    "Quantity" to "quantity",
-                    "Location" to "location_name",
-                    "Condition" to "condition_code"
+            val groups =
+                mutableMapOf(
+                    "Item" to
+                        mapOf(
+                            "Title" to "title",
+                            "Year" to "year",
+                            "Issue Date" to "issue_date",
+                            "Face Value" to "face_value",
+                            "Catalog Code" to "catalog.code",
+                        ),
+                    "Country" to
+                        mapOf(
+                            "Name" to "country.name",
+                            "Code" to "country.code",
+                            "Short Name" to "country.short_name",
+                        ),
+                    "Source" to
+                        mapOf(
+                            "Name" to "source.name",
+                            "Code" to "source.code",
+                            "Source Ref" to "source.ref",
+                        ),
+                    "Details" to detailsMap,
                 )
+
+            if (showInventoryFields) {
+                groups["Inventory"] =
+                    mapOf(
+                        "Status" to "status",
+                        "Purchase Price" to "purchase_price",
+                        "Acquisition Date" to "acquisition_date",
+                        "Quantity" to "quantity",
+                        "Location" to "location_name",
+                        "Condition" to "condition_code",
+                    )
             }
-            
+
             groups.toMap()
         }
 
@@ -273,9 +275,10 @@ fun AdvancedSearchDialog(
                                 onSelected = { newAttr ->
                                     val newField = fieldGroups[condition.entity]?.get(newAttr)
                                     val defaultVal = if (newField == "status") "OWNED" else ""
-                                    conditions = conditions.toMutableList().apply { 
-                                        this[index] = condition.copy(attribute = newAttr, value = defaultVal) 
-                                    }
+                                    conditions =
+                                        conditions.toMutableList().apply {
+                                            this[index] = condition.copy(attribute = newAttr, value = defaultVal)
+                                        }
                                 },
                                 modifier = Modifier.weight(1f),
                             )

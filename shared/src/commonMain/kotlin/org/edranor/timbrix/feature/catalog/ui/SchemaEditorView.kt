@@ -615,7 +615,7 @@ fun SchemaEditorView(
                                                     modifier = Modifier.padding(start = 4.dp),
                                                 )
                                             }
-                                            
+
                                             Spacer(modifier = Modifier.weight(1f))
                                         }
                                     }

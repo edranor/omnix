@@ -467,8 +467,6 @@ class ReferenceItemsRepository(
             .map { list -> list.map { it.toDomainModel() } }
     }
 
-
-
     /**
      * Retrieves a sorted list of all distinct keys present in the 'details' JSON of catalog items.
      *
@@ -918,21 +916,28 @@ class ReferenceItemsRepository(
         }
     }
 
-    fun getSavedDatasets(categoryId: String, targets: List<String>? = null): Flow<List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>> {
-        val query = if (targets == null) {
-            queries.getSavedDatasetsByCategory(categoryId)
-        } else {
-            queries.getSavedDatasetsByCategoryAndTarget(categoryId, targets)
-        }
+    fun getSavedDatasets(
+        categoryId: String,
+        targets: List<String>? = null,
+    ): Flow<List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>> {
+        val query =
+            if (targets == null) {
+                queries.getSavedDatasetsByCategory(categoryId)
+            } else {
+                queries.getSavedDatasetsByCategoryAndTarget(categoryId, targets)
+            }
         return query
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
-    private fun determineDatasetTarget(queryString: String, sortQuery: String?): String {
+    private fun determineDatasetTarget(
+        queryString: String,
+        sortQuery: String?,
+    ): String {
         val inventoryFields = setOf("status", "purchase_price", "acquisition_date", "quantity", "location_name", "condition_code")
-        
+
         fun checkExpr(expr: org.edranor.timbrix.feature.catalog.domain.QueryExpr): Boolean {
             return when (expr) {
                 is org.edranor.timbrix.feature.catalog.domain.QueryExpr.And -> checkExpr(expr.left) || checkExpr(expr.right)
@@ -941,7 +946,7 @@ class ReferenceItemsRepository(
                 is org.edranor.timbrix.feature.catalog.domain.QueryExpr.TextSearch -> false
             }
         }
-        
+
         try {
             if (queryString.isNotBlank()) {
                 val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(queryString).parse()

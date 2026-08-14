@@ -52,7 +52,14 @@ val appModule =
         factory { org.edranor.timbrix.feature.inventory.presentation.InventoryAllocationViewModel(get(), get()) }
         factory { org.edranor.timbrix.feature.inventory.presentation.LocationManagementViewModel(get()) }
         factory { org.edranor.timbrix.feature.inventory.presentation.InventoryListViewModel(getOrNull(), getOrNull(), getOrNull()) }
-        factory { org.edranor.timbrix.feature.inventory.presentation.InventoryLayoutViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
+        factory {
+            org.edranor.timbrix.feature.inventory.presentation.InventoryLayoutViewModel(
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+            )
+        }
     }
 
 /**
