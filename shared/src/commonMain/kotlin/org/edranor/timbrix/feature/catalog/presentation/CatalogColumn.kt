@@ -80,7 +80,17 @@ sealed class CatalogColumn(
         val jsonKey: String,
         val abbr: String? = null,
         val aliases: List<String> = emptyList(),
-    ) : CatalogColumn("dyn_$jsonKey", jsonKey, 1.0f, abbreviation = abbr)
+    ) : CatalogColumn("dyn_$jsonKey", jsonKey, 1.0f, abbreviation = abbr) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is CatalogColumn) return false
+            return id == other.id
+        }
+
+        override fun hashCode(): Int {
+            return id.hashCode()
+        }
+    }
 
     companion object {
         /** The default set of columns to display. */

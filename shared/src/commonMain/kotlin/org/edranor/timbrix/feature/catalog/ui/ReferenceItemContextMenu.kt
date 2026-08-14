@@ -43,6 +43,8 @@ fun ReferenceItemContextMenu(
     onImageDropped: ((ByteArray) -> Unit)? = null,
     onView: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    onAddToInventory: (() -> Unit)? = null,
+    onAddToWishlist: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val externalUrl = item.getExternalUrl()
@@ -109,6 +111,38 @@ fun ReferenceItemContextMenu(
                     onClick = {
                         expanded = false
                         uriHandler.openUri(externalUrl)
+                    },
+                )
+            }
+
+            if (onAddToInventory != null) {
+                DropdownMenuItem(
+                    text = { Text("Add to Inventory") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Outlined.Add,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onAddToInventory()
+                    },
+                )
+            }
+
+            if (onAddToWishlist != null) {
+                DropdownMenuItem(
+                    text = { Text("Add to Wishlist") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Outlined.Add,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onAddToWishlist()
                     },
                 )
             }

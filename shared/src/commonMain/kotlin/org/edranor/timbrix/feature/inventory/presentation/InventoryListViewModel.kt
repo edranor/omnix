@@ -102,7 +102,8 @@ class InventoryListViewModel(
             if (state.query.isBlank()) {
                 flow {
                     emit(
-                        repository?.searchByAstPaged(null, pageSize, offset, state.categoryId, sortAst) ?: emptyList<InventoryItemDetailsModel>(),
+                        repository?.searchByAstPaged(null, pageSize, offset, state.categoryId, sortAst)
+                            ?: emptyList<InventoryItemDetailsModel>(),
                     )
                 }
             } else {

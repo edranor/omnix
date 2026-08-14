@@ -70,6 +70,8 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableVi
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDeleteReferenceItem: ((String) -> Unit)? = null,
     onViewReferenceItem: ((String) -> Unit)? = null,
+    onAddToInventory: ((String) -> Unit)? = null,
+    onAddToWishlist: ((String) -> Unit)? = null,
 ) {
     val titleColumns = visibleColumns.take(tableTitleFieldCount)
     val bodyColumns = visibleColumns.filter { it !in titleColumns || tableRepeatedTitleColumnIds.contains(it.id) }
@@ -238,6 +240,8 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableVi
                                 onLoadImageBlob = onLoadImageBlob,
                                 onDelete = onDeleteReferenceItem?.let { callback -> { callback(item.id) } },
                                 onView = onViewReferenceItem?.let { callback -> { callback(item.id) } },
+                                onAddToInventory = onAddToInventory?.let { callback -> { callback(item.id) } },
+                                onAddToWishlist = onAddToWishlist?.let { callback -> { callback(item.id) } },
                             )
                             if (index < groupItems.lastIndex || groupIndex < groupedItems.lastIndex) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))

@@ -105,6 +105,8 @@ fun CatalogScreen(
     var showSearchBar by remember { mutableStateOf(false) }
     var showSortBar by remember { mutableStateOf(false) }
     var showBulkDeleteDialog by remember { mutableStateOf(false) }
+    var allocationItemId by remember { mutableStateOf<String?>(null) }
+    var initialAllocationStatus by remember { mutableStateOf<org.edranor.timbrix.feature.inventory.domain.InventoryStatus?>(null) }
 
     val allColumns by layoutViewModel.allColumns.collectAsState()
     val dynamicDetails =
@@ -1069,6 +1071,16 @@ fun CatalogScreen(
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
                             onViewReferenceItem = { id -> onViewItem(id, false) },
+                            onAddToInventory = {
+                                    id ->
+                                allocationItemId = id
+                                initialAllocationStatus = org.edranor.timbrix.feature.inventory.domain.InventoryStatus.OWNED
+                            },
+                            onAddToWishlist = {
+                                    id ->
+                                allocationItemId = id
+                                initialAllocationStatus = org.edranor.timbrix.feature.inventory.domain.InventoryStatus.WANTED
+                            },
                         )
                     } else {
                         CatalogCardView(
@@ -1096,6 +1108,16 @@ fun CatalogScreen(
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
                             onViewReferenceItem = { id -> onViewItem(id, false) },
+                            onAddToInventory = {
+                                    id ->
+                                allocationItemId = id
+                                initialAllocationStatus = org.edranor.timbrix.feature.inventory.domain.InventoryStatus.OWNED
+                            },
+                            onAddToWishlist = {
+                                    id ->
+                                allocationItemId = id
+                                initialAllocationStatus = org.edranor.timbrix.feature.inventory.domain.InventoryStatus.WANTED
+                            },
                             listState = listState,
                         )
                     }
@@ -1170,6 +1192,14 @@ fun CatalogScreen(
                 }
             }
         } // end Box
+
+        if (allocationItemId != null) {
+            org.edranor.timbrix.feature.inventory.ui.InventoryAllocationDialog(
+                referenceItemId = allocationItemId!!,
+                initialStatus = initialAllocationStatus!!,
+                onDismiss = { allocationItemId = null },
+            )
+        }
     }
 }
 

@@ -93,6 +93,8 @@ fun CatalogTableRow(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDelete: (() -> Unit)? = null,
     onView: (() -> Unit)? = null,
+    onAddToInventory: (() -> Unit)? = null,
+    onAddToWishlist: (() -> Unit)? = null,
 ) {
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -381,7 +383,9 @@ fun CatalogTableRow(
                         is CatalogColumn.DynamicDetail -> {
                             val rawValue =
                                 item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
-                                    ?: column.aliases.firstNotNullOfOrNull { item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull }
+                                    ?: column.aliases.firstNotNullOfOrNull {
+                                        item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                                    }
                                     ?: "-"
                             Text(
                                 rawValue,
@@ -452,6 +456,8 @@ fun CatalogTableRow(
                         onImageDropped = onImageDropped,
                         onView = onView,
                         onDelete = onDelete,
+                        onAddToInventory = onAddToInventory,
+                        onAddToWishlist = onAddToWishlist,
                     )
                 }
             }

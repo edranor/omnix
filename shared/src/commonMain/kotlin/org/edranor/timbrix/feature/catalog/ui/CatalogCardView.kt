@@ -69,6 +69,8 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogCardVie
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDeleteReferenceItem: ((String) -> Unit)? = null,
     onViewReferenceItem: ((String) -> Unit)? = null,
+    onAddToInventory: ((String) -> Unit)? = null,
+    onAddToWishlist: ((String) -> Unit)? = null,
     listState: LazyListState = rememberLazyListState(),
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -101,6 +103,8 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogCardVie
                     onLoadImageBlob = onLoadImageBlob,
                     onDelete = onDeleteReferenceItem?.let { { it(item.id) } },
                     onView = onViewReferenceItem?.let { { it(item.id) } },
+                    onAddToInventory = onAddToInventory?.let { { it(item.id) } },
+                    onAddToWishlist = onAddToWishlist?.let { { it(item.id) } },
                 )
             }
         }

@@ -593,16 +593,29 @@ class InventoryLayoutViewModel(
                     }
 
                 val currentAll = _allColumns.value
-                val unseenDynamic = newDynamicColumns.filterNot { currentAll.contains(it) }
+                val updatedAll =
+                    currentAll.map { existingCol ->
+                        if (existingCol is CatalogColumn.DynamicDetail) {
+                            newDynamicColumns.find { it.id == existingCol.id } ?: existingCol
+                        } else {
+                            existingCol
+                        }
+                    }
+
+                val unseenDynamic = newDynamicColumns.filterNot { updatedAll.contains(it) }
                 val unseenStatic =
                     (CatalogColumn.availableStaticColumns + CatalogColumn.availableInventoryColumns).filterNot {
-                        currentAll.contains(
+                        updatedAll.contains(
                             it,
                         )
                     }
 
-                if (unseenDynamic.isNotEmpty() || unseenStatic.isNotEmpty()) {
-                    _allColumns.value = currentAll + unseenStatic + unseenDynamic
+                if (unseenDynamic.isNotEmpty() || unseenStatic.isNotEmpty() || currentAll != updatedAll) {
+                    val finalAll = updatedAll + unseenStatic + unseenDynamic
+                    _allColumns.value = finalAll
+
+                    _tableVisibleColumns.value = _tableVisibleColumns.value.mapNotNull { col -> finalAll.find { it.id == col.id } }
+                    _cardVisibleColumns.value = _cardVisibleColumns.value.mapNotNull { col -> finalAll.find { it.id == col.id } }
                 }
                 _isDiscoveringFields.value = false
                 onComplete(dynamicKeys.size, unseenDynamic.size)

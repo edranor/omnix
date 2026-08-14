@@ -90,6 +90,8 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDelete: (() -> Unit)? = null,
     onView: (() -> Unit)? = null,
+    onAddToInventory: (() -> Unit)? = null,
+    onAddToWishlist: (() -> Unit)? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
@@ -155,7 +157,9 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
                                     is CatalogColumn.Denomination -> item.referenceItem?.displayDenominationName
                                     is CatalogColumn.DynamicDetail ->
                                         item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
-                                            ?: column.aliases.firstNotNullOfOrNull { item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull }
+                                            ?: column.aliases.firstNotNullOfOrNull {
+                                                item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                                            }
                                     else -> null
                                 }?.takeIf { it.isNotBlank() }
                             }.joinToString(" - ")
@@ -292,7 +296,9 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
                                 is CatalogColumn.DynamicDetail -> {
                                     val rawValue =
                                         item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
-                                            ?: column.aliases.firstNotNullOfOrNull { item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull }
+                                            ?: column.aliases.firstNotNullOfOrNull {
+                                                item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                                            }
                                     if (!rawValue.isNullOrBlank()) {
                                         CardField(
                                             label = prefix,
@@ -341,6 +347,8 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
                     onImageDropped = onImageDropped,
                     onView = onView,
                     onDelete = onDelete,
+                    onAddToInventory = onAddToInventory,
+                    onAddToWishlist = onAddToWishlist,
                 )
             }
         }

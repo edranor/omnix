@@ -34,7 +34,8 @@ class LocationManagementViewModel(
                         parentLocationId = parentLocationId,
                         type = type,
                         name = name,
-                        children = emptyList(), // Not mapped on insert
+                        // Not mapped on insert
+                        children = emptyList(),
                     )
                 inventoryRepository.insertLocation(location, ownerUserId = null)
                 println("SUCCESSFULLY inserted location $name")

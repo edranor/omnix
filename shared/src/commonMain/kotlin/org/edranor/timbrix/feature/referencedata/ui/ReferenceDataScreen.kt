@@ -52,7 +52,7 @@ import timbrix_kmp.shared.generated.resources.*
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun ReferenceDataScreen(onBack: () -> Unit) {
-    val tables = listOf("Publishers", "Categories", "Conditions", "Countries", "Data Sources", "Denominations").sorted()
+    val tables = listOf("Publishers", "Categories", "Conditions", "Countries", "Data Sources", "Denominations", "Locations").sorted()
     var selectedTable by remember { mutableStateOf(tables.first()) }
 
     Scaffold(
@@ -270,6 +270,16 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onCancelDelete = vm::cancelDeleteCondition,
                             onSave = vm::saveCondition,
                             onClearError = vm::clearError,
+                        )
+                    }
+                    "Locations" -> {
+                        val vm: org.edranor.timbrix.feature.inventory.presentation.LocationManagementViewModel = koinViewModel()
+                        val locations by vm.locations.collectAsState()
+                        org.edranor.timbrix.feature.inventory.ui.LocationEditor(
+                            locations = locations,
+                            onAdd = vm::addLocation,
+                            onEdit = vm::updateLocation,
+                            onDelete = vm::deleteLocation,
                         )
                     }
                     else -> Text("Editor for $selectedTable coming soon...", style = MaterialTheme.typography.bodyLarge)

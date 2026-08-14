@@ -526,7 +526,8 @@ fun InventoryListScreen(
                             onLoadMajorVariants = { _, _ -> },
                             onLoadMinorVariants = { _, _ -> },
                             onLoadOverprintVariants = { _, _ -> },
-                            onImageDropped = { _, _ -> }, // Not supported yet for inventory
+                            // Not supported yet for inventory
+                            onImageDropped = { _, _ -> },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onViewReferenceItem = { id -> items?.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } },
                         )
@@ -564,7 +565,8 @@ fun InventoryListScreen(
                             cardTitleSpacing = titleSpacing,
                             cardRepeatedTitleColumnIds = repeatedTitleCols,
                             cardShowImages = showImages,
-                            onImageDropped = { _, _ -> }, // Not supported yet for inventory
+                            // Not supported yet for inventory
+                            onImageDropped = { _, _ -> },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onViewReferenceItem = { id -> items?.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } },
                         )

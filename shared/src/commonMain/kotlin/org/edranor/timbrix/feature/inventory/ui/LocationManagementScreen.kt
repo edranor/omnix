@@ -1,127 +1,78 @@
 package org.edranor.timbrix.feature.inventory.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.timbrix.feature.inventory.domain.LocationModel
-import org.edranor.timbrix.feature.inventory.presentation.LocationManagementViewModel
-import org.edranor.timbrix.theme.Dimens
-import org.koin.compose.viewmodel.koinViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LocationManagementScreen(
-    onOpenDrawer: () -> Unit,
-    viewModel: LocationManagementViewModel = koinViewModel<LocationManagementViewModel>(),
+fun LocationEditor(
+    locations: List<LocationModel>,
+    onAdd: (name: String, type: String, parentId: String?) -> Unit,
+    onEdit: (id: String, name: String, type: String, parentId: String?) -> Unit,
+    onDelete: (id: String) -> Unit,
 ) {
-    val locations by viewModel.locations.collectAsState()
-
     var showAddDialog by remember { mutableStateOf(false) }
     var locationToEdit by remember { mutableStateOf<LocationModel?>(null) }
+    var locationToDelete by remember { mutableStateOf<LocationModel?>(null) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Locations") },
-                navigationIcon = {
-                    IconButton(onClick = onOpenDrawer) {
-                        Icon(Icons.Outlined.Menu, contentDescription = "Open Menu")
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Location")
-            }
-        },
-    ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            if (locations.isEmpty()) {
-                Text(
-                    text = "No locations found. Add one!",
-                    modifier = Modifier.align(Alignment.Center),
+    val columns =
+        listOf(
+            org.edranor.timbrix.ui.components.CrudColumn<LocationModel>("Name", 2f) { Text(it.name) },
+            org.edranor.timbrix.ui.components.CrudColumn<LocationModel>("Type", 1f) { Text(it.type) },
+        )
+
+    org.edranor.timbrix.ui.components.CrudListEditor(
+        title = "Manage Locations",
+        items = locations,
+        columns = columns,
+        onAddClick = { showAddDialog = true },
+        onEditClick = { locationToEdit = it },
+        onDeleteClick = { locationToDelete = it },
+        dialogContent = {
+            if (showAddDialog) {
+                LocationDialog(
+                    initialLocation = null,
+                    onDismiss = { showAddDialog = false },
+                    onSave = { name, type, parentId ->
+                        onAdd(name, type, parentId)
+                        showAddDialog = false
+                    },
                 )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(Dimens.paddingMedium),
-                ) {
-                    items(locations, key = { it.id }) { location ->
-                        LocationItemRow(
-                            location = location,
-                            onEdit = { locationToEdit = location },
-                            onDelete = { viewModel.deleteLocation(location.id) },
-                        )
-                        HorizontalDivider()
-                    }
-                }
             }
-        }
-    }
 
-    if (showAddDialog) {
-        LocationDialog(
-            initialLocation = null,
-            onDismiss = { showAddDialog = false },
-            onSave = { name, type, parentId ->
-                viewModel.addLocation(name, type, parentId)
-                showAddDialog = false
-            },
-        )
-    }
-
-    if (locationToEdit != null) {
-        LocationDialog(
-            initialLocation = locationToEdit,
-            onDismiss = { locationToEdit = null },
-            onSave = { name, type, parentId ->
-                viewModel.updateLocation(locationToEdit!!.id, name, type, parentId)
-                locationToEdit = null
-            },
-        )
-    }
-}
-
-@Composable
-fun LocationItemRow(
-    location: LocationModel,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onEdit)
-                .padding(Dimens.paddingMedium),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = location.name, style = MaterialTheme.typography.titleMedium)
-            Text(text = "Type: ${location.type}", style = MaterialTheme.typography.bodySmall)
-        }
-        Row {
-            IconButton(onClick = onEdit) {
-                Icon(Icons.Outlined.Edit, contentDescription = "Edit")
+            if (locationToEdit != null) {
+                LocationDialog(
+                    initialLocation = locationToEdit,
+                    onDismiss = { locationToEdit = null },
+                    onSave = { name, type, parentId ->
+                        onEdit(locationToEdit!!.id, name, type, parentId)
+                        locationToEdit = null
+                    },
+                )
             }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Outlined.Delete, contentDescription = "Delete")
+
+            if (locationToDelete != null) {
+                AlertDialog(
+                    onDismissRequest = { locationToDelete = null },
+                    title = { Text("Delete Location") },
+                    text = { Text("Are you sure you want to delete '${locationToDelete!!.name}'?") },
+                    confirmButton = {
+                        Button(onClick = {
+                            onDelete(locationToDelete!!.id)
+                            locationToDelete = null
+                        }) { Text("Delete") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { locationToDelete = null }) { Text("Cancel") }
+                    },
+                )
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
