@@ -26,6 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Edit
@@ -119,6 +121,8 @@ fun ReferenceItemDetailsScreen(
     var showSettings by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(startInEditMode) }
     var panelOnLeft by remember { mutableStateOf(false) }
+    var showAllocationDialog by remember { mutableStateOf(false) }
+    var allocationStatus by remember { mutableStateOf(org.edranor.timbrix.feature.inventory.domain.InventoryStatus.OWNED) }
 
     Scaffold { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
@@ -147,6 +151,44 @@ fun ReferenceItemDetailsScreen(
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        TooltipBox(
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                ),
+                            tooltip = { PlainTooltip { Text("Add to Collection") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = {
+                                allocationStatus = org.edranor.timbrix.feature.inventory.domain.InventoryStatus.OWNED
+                                showAllocationDialog = true
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Add,
+                                    contentDescription = "Add to Collection",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        TooltipBox(
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                ),
+                            tooltip = { PlainTooltip { Text("Add to Wishlist") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = {
+                                allocationStatus = org.edranor.timbrix.feature.inventory.domain.InventoryStatus.WANTED
+                                showAllocationDialog = true
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Favorite,
+                                    contentDescription = "Add to Wishlist",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         TooltipBox(
                             positionProvider =
                                 TooltipDefaults.rememberTooltipPositionProvider(
@@ -339,6 +381,14 @@ fun ReferenceItemDetailsScreen(
                 onDeleteImage = viewModel::deleteImage,
                 onReorderImages = viewModel::reorderImages,
                 onSearchReferenceItem = { query -> viewModel.searchReferenceItems(query, item!!.categoryId) },
+            )
+        }
+
+        if (showAllocationDialog) {
+            org.edranor.timbrix.feature.inventory.ui.InventoryAllocationDialog(
+                referenceItemId = itemId,
+                initialStatus = allocationStatus,
+                onDismiss = { showAllocationDialog = false }
             )
         }
     }

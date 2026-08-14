@@ -467,17 +467,7 @@ class ReferenceItemsRepository(
             .map { list -> list.map { it.toDomainModel() } }
     }
 
-    /**
-     * Retrieves all physical items in the user's collection associated with a catalog item.
-     *
-     * @param referenceItemId The ID of the catalog item.
-     * @return A [Flow] emitting a list of [Physical_item] objects.
-     */
-    fun getPhysicalItemsForReferenceItem(referenceItemId: String): Flow<List<org.edranor.timbrix.database.Physical_item>> {
-        return queries.getPhysicalItemsForReferenceItem(referenceItemId)
-            .asFlow()
-            .mapToList(dispatcher)
-    }
+
 
     /**
      * Retrieves a sorted list of all distinct keys present in the 'details' JSON of catalog items.

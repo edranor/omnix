@@ -125,10 +125,10 @@ CREATE INDEX idx_reference_item_denomination ON reference_item(denomination_id);
 -- 2. INVENTORY LAYER (Physical Items & Storage)
 -- ==============================================================================
 
-CREATE TABLE container (
+CREATE TABLE location (
     id TEXT PRIMARY KEY,
     owner_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
-    parent_container_id TEXT REFERENCES container(id) ON DELETE CASCADE,
+    parent_location_id TEXT REFERENCES location(id) ON DELETE CASCADE,
     type TEXT NOT NULL,
     name TEXT NOT NULL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -140,21 +140,29 @@ CREATE TABLE condition_grade (
     description TEXT
 );
 
-CREATE TABLE physical_item (
+CREATE TABLE inventory_item (
     id TEXT PRIMARY KEY,
     reference_item_id TEXT REFERENCES reference_item(id),
     owner_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
-    container_id TEXT REFERENCES container(id),
     condition_id INTEGER REFERENCES condition_grade(id),
+    status TEXT DEFAULT 'OWNED',
     purchase_price REAL,
     acquisition_date TEXT,
     custom_attributes TEXT DEFAULT '{}',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_physical_item_reference_item ON physical_item(reference_item_id);
-CREATE INDEX idx_physical_item_owner ON physical_item(owner_user_id);
-CREATE INDEX idx_physical_item_container ON physical_item(container_id);
+CREATE TABLE inventory_item_location_quantity (
+    inventory_item_id TEXT REFERENCES inventory_item(id) ON DELETE CASCADE,
+    location_id TEXT REFERENCES location(id) ON DELETE CASCADE,
+    quantity INTEGER DEFAULT 1,
+    PRIMARY KEY (inventory_item_id, location_id)
+);
+
+CREATE INDEX idx_inventory_item_reference_item ON inventory_item(reference_item_id);
+CREATE INDEX idx_inventory_item_owner ON inventory_item(owner_user_id);
+CREATE INDEX idx_inventory_item_status ON inventory_item(status);
+CREATE INDEX idx_location_owner ON location(owner_user_id);
 
 -- ==============================================================================
 -- 3. PRESENTATION LAYER (The Bolt-On Album Engine)
@@ -185,12 +193,12 @@ CREATE TABLE printable_page (
 CREATE TABLE page_placement (
     id TEXT PRIMARY KEY,
     page_id TEXT REFERENCES printable_page(id) ON DELETE CASCADE,
-    physical_item_id TEXT REFERENCES physical_item(id) ON DELETE SET NULL,
+    inventory_item_id TEXT REFERENCES inventory_item(id) ON DELETE SET NULL,
     reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
     h_position REAL NOT NULL,
     v_position REAL NOT NULL,
     CONSTRAINT chk_placement_target CHECK (
-        physical_item_id IS NOT NULL OR reference_item_id IS NOT NULL
+        inventory_item_id IS NOT NULL OR reference_item_id IS NOT NULL
     )
 );
 
@@ -254,7 +262,7 @@ deleteCondition:
 DELETE FROM condition_grade WHERE id = ?;
 
 countConditionItems:
-SELECT COUNT(*) FROM physical_item WHERE condition_id = ?;
+SELECT COUNT(*) FROM inventory_item WHERE condition_id = ?;
 
 getCountryByName:
 SELECT * FROM country WHERE name = ?;
@@ -480,14 +488,61 @@ ORDER BY c.issue_year ASC, c.title ASC;
 deleteReferenceItem:
 DELETE FROM reference_item WHERE id = ?;
 
-insertPhysicalItem:
-INSERT INTO physical_item (id, reference_item_id, owner_user_id, container_id, condition_id, purchase_price, acquisition_date, custom_attributes)
+insertInventoryItem:
+INSERT INTO inventory_item (id, reference_item_id, owner_user_id, condition_id, status, purchase_price, acquisition_date, custom_attributes)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
-getPhysicalItemsForReferenceItem:
+getInventoryItemsForReferenceItem:
 SELECT *
-FROM physical_item
+FROM inventory_item
 WHERE reference_item_id = ?;
+
+getAllInventoryItems:
+SELECT *
+FROM inventory_item;
+
+updateInventoryItem:
+UPDATE inventory_item 
+SET condition_id = ?, status = ?, purchase_price = ?, acquisition_date = ?, custom_attributes = ?
+WHERE id = ?;
+
+deleteInventoryItem:
+DELETE FROM inventory_item WHERE id = ?;
+
+-- location queries
+insertLocation:
+INSERT INTO location (id, owner_user_id, parent_location_id, type, name)
+VALUES (?, ?, ?, ?, ?);
+
+updateLocation:
+UPDATE location SET parent_location_id = ?, type = ?, name = ? WHERE id = ?;
+
+deleteLocation:
+DELETE FROM location WHERE id = ?;
+
+getAllLocations:
+SELECT * FROM location ORDER BY name ASC;
+
+-- inventory_item_location_quantity queries
+insertOrUpdateLocationQuantity:
+INSERT INTO inventory_item_location_quantity (inventory_item_id, location_id, quantity)
+VALUES (?, ?, ?)
+ON CONFLICT(inventory_item_id, location_id) DO UPDATE SET quantity = excluded.quantity;
+
+deleteLocationMapping:
+DELETE FROM inventory_item_location_quantity WHERE inventory_item_id = ? AND location_id = ?;
+
+getLocationsForInventoryItem:
+SELECT location.*, inventory_item_location_quantity.quantity
+FROM location
+JOIN inventory_item_location_quantity ON location.id = inventory_item_location_quantity.location_id
+WHERE inventory_item_location_quantity.inventory_item_id = ?;
+
+getInventoryItemsForLocation:
+SELECT inventory_item.*, inventory_item_location_quantity.quantity
+FROM inventory_item
+JOIN inventory_item_location_quantity ON inventory_item.id = inventory_item_location_quantity.inventory_item_id
+WHERE inventory_item_location_quantity.location_id = ?;
 
 getMinorVariants:
 SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cat.name AS default_catalog_full_name, COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string, ds.code AS source_code, ds.name AS source_full_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path, COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string

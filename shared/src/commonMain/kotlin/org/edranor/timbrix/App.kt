@@ -55,6 +55,10 @@ sealed class AppDestination {
 
     data object TransformationRules : AppDestination()
 
+    data object Locations : AppDestination()
+    
+    data object Inventory : AppDestination()
+
     data class ItemDetails(val itemId: String, val startInEditMode: Boolean = false) : AppDestination()
 }
 
@@ -149,6 +153,24 @@ fun App(
                                 selected = currentDestination == AppDestination.Catalog,
                                 onClick = {
                                     currentDestination = AppDestination.Catalog
+                                    scope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Locations") },
+                                selected = currentDestination == AppDestination.Locations,
+                                onClick = {
+                                    currentDestination = AppDestination.Locations
+                                    scope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Inventory") },
+                                selected = currentDestination == AppDestination.Inventory,
+                                onClick = {
+                                    currentDestination = AppDestination.Inventory
                                     scope.launch { drawerState.close() }
                                 },
                                 modifier = Modifier.padding(Dimens.paddingSmall),
@@ -335,6 +357,14 @@ fun App(
                                     scope.launch { onImportRequested() }
                                 },
                                 onExportCsvRequested = onExportRequested,
+                            )
+                        is AppDestination.Locations ->
+                            org.edranor.timbrix.feature.inventory.ui.LocationManagementScreen(
+                                onOpenDrawer = { scope.launch { drawerState.open() } }
+                            )
+                        is AppDestination.Inventory ->
+                            org.edranor.timbrix.feature.inventory.ui.InventoryListScreen(
+                                onOpenDrawer = { scope.launch { drawerState.open() } }
                             )
                         is AppDestination.ReferenceData ->
                             ReferenceDataScreen(
