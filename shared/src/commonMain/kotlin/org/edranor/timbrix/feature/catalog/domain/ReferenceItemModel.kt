@@ -59,7 +59,7 @@ data class CatalogReference(
  */
 @Serializable
 data class ReferenceItemModel(
-    val id: String,
+    override val id: String,
     val categoryId: String?,
     val countryId: String?,
     val countryName: String?,
@@ -92,7 +92,14 @@ data class ReferenceItemModel(
     val primaryImage: String? = null,
     val images: List<String> = emptyList(),
     val details: JsonObject,
-) {
+) : TableRowData {
+    override val referenceItem: ReferenceItemModel
+        get() = this
+    override val inventoryStatus: String? = null
+    override val purchasePrice: Double? = null
+    override val acquisitionDate: String? = null
+    override val locationSummaries: String? = null
+
     // Dynamic accessors to abstract the sparse JSON from the UI layer
     val displayCountry: String?
         get() = countryShortName?.takeIf { it.isNotBlank() } ?: countryName

@@ -44,8 +44,8 @@ import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
-fun CatalogCardView(
-    items: List<ReferenceItemModel>,
+fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogCardView(
+    items: List<T>,
     currentPage: Int,
     totalPages: Int,
     visibleColumns: List<CatalogColumn>,

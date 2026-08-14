@@ -52,9 +52,10 @@ fun AdvancedSortDialog(
     onDismissRequest: () -> Unit,
     onApplySort: (String) -> Unit,
     dynamicDetailFields: List<String> = emptyList(),
+    showInventoryFields: Boolean = false,
 ) {
     val fieldGroups =
-        remember(dynamicDetailFields) {
+        remember(dynamicDetailFields, showInventoryFields) {
             val detailsMap =
                 (
                     listOf(
@@ -64,7 +65,7 @@ fun AdvancedSortDialog(
                     ) + dynamicDetailFields
                 ).distinct().sorted().associateWith { it }
 
-            mapOf(
+            val groups = mutableMapOf(
                 "Item" to
                     mapOf(
                         "Title" to "title",
@@ -87,6 +88,16 @@ fun AdvancedSortDialog(
                     ),
                 "Details" to detailsMap,
             )
+            
+            if (showInventoryFields) {
+                groups["Inventory"] = mapOf(
+                    "Status" to "status",
+                    "Purchase Price" to "purchase_price",
+                    "Acquisition Date" to "acquisition_date"
+                )
+            }
+            
+            groups.toMap()
         }
 
     val directions = listOf("Ascending" to true, "Descending" to false)

@@ -2,20 +2,156 @@ package org.edranor.timbrix.feature.inventory.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.inventory.data.InventoryRepository
-import org.edranor.timbrix.feature.inventory.domain.InventoryItemModel
+import org.edranor.timbrix.feature.inventory.domain.InventoryItemDetailsModel
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 
 class InventoryListViewModel(
-    inventoryRepository: InventoryRepository
+    private val repository: InventoryRepository?,
+    private val categoriesRepository: CategoriesRepository?,
+    private val referenceItemsRepository: org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository? = null,
 ) : ViewModel() {
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    val inventoryItems: StateFlow<List<InventoryItemModel>> = inventoryRepository.getAllInventoryItems()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
+    private val _currentPage = MutableStateFlow(0)
+    val currentPage: StateFlow<Int> = _currentPage.asStateFlow()
+
+    private val _categories = MutableStateFlow<List<CategoryModel>>(emptyList())
+    val categories: StateFlow<List<CategoryModel>> = _categories.asStateFlow()
+
+    private val _activeCategoryId = MutableStateFlow<String?>(null)
+    val activeCategoryId: StateFlow<String?> = _activeCategoryId.asStateFlow()
+
+    private val _sortQuery = MutableStateFlow("")
+    val sortQuery: StateFlow<String> = _sortQuery.asStateFlow()
+
+    private val pageSize = 50L
+    private val refreshTrigger = MutableStateFlow(0)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val savedDatasets: StateFlow<List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>> =
+        _activeCategoryId.filterNotNull().flatMapLatest { categoryId ->
+            referenceItemsRepository?.getSavedDatasets(categoryId, listOf("CATALOG", "INVENTORY")) ?: flowOf(emptyList())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    init {
+        viewModelScope.launch {
+            categoriesRepository?.getAllCategories()?.collect { cats ->
+                _categories.value = cats
+                if (_activeCategoryId.value == null && cats.isNotEmpty()) {
+                    setActiveCategory(cats.first().id)
+                }
+            }
+        }
+    }
+
+    fun saveDataset(name: String, query: String, sortQuery: String?) {
+        val categoryId = _activeCategoryId.value ?: return
+        viewModelScope.launch {
+            referenceItemsRepository?.saveDataset(categoryId, name, query, sortQuery)
+        }
+    }
+
+    fun deleteDataset(id: String) {
+        viewModelScope.launch {
+            referenceItemsRepository?.deleteDataset(id)
+        }
+    }
+
+    fun updateDataset(id: String, query: String, sortQuery: String?) {
+        viewModelScope.launch {
+            referenceItemsRepository?.updateDataset(id, query, sortQuery)
+        }
+    }
+
+    val totalItems: StateFlow<Long> =
+        combine(_searchQuery, _activeCategoryId, refreshTrigger) { query, categoryId, _ ->
+            Pair(query, categoryId)
+        }.flatMapLatest { (query, categoryId) ->
+            flow {
+                val count = getMatchCount(query, categoryId)
+                emit(count)
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val items =
+        combine(
+            combine(_searchQuery, _currentPage, _activeCategoryId, _sortQuery) { query, page, categoryId, sortQuery ->
+                org.edranor.timbrix.feature.catalog.domain.SortQueryState(query, page, categoryId, sortQuery)
+            },
+            totalItems,
+            refreshTrigger,
+        ) { state, _, _ -> state }.flatMapLatest { state ->
+            val offset = state.page * pageSize
+            val sortAst = org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(state.sortQuery).parse()
+
+            if (state.query.isBlank()) {
+                flow {
+                    emit(repository?.searchByAstPaged(null, pageSize, offset, state.categoryId, sortAst) ?: emptyList<InventoryItemDetailsModel>())
+                }
+            } else {
+                try {
+                    val ast =
+                        org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(state.query).parse()
+                            ?: throw IllegalArgumentException("Empty parse result")
+                    flow {
+                        emit(
+                            repository?.searchByAstPaged(
+                                ast, pageSize, offset, state.categoryId, sortAst,
+                            ) ?: emptyList<InventoryItemDetailsModel>(),
+                        )
+                    }
+                } catch (e: Exception) {
+                    println("Search parse error: ${e.message}")
+                    flowOf(emptyList<InventoryItemDetailsModel>())
+                }
+            }
+        }
+
+    private suspend fun getMatchCount(query: String, categoryId: String?): Long {
+        val repo = repository ?: return 0L
+        if (query.isBlank()) {
+            return repo.searchByAstCount(null, categoryId)
+        }
+        return try {
+            val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse()
+                ?: throw IllegalArgumentException("Empty parse result")
+            repo.searchByAstCount(ast, categoryId)
+        } catch (e: Exception) {
+            0L
+        }
+    }
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+        _currentPage.value = 0
+    }
+
+    fun setPage(page: Int) {
+        _currentPage.value = page
+    }
+
+    fun setActiveCategory(categoryId: String?) {
+        _activeCategoryId.value = categoryId
+        _currentPage.value = 0
+    }
+
+    fun setSortQuery(query: String) {
+        _sortQuery.value = query
+        _currentPage.value = 0
+    }
+
+    fun refresh() {
+        refreshTrigger.value += 1
+    }
+
+    suspend fun loadImageBlob(id: String): ByteArray? {
+        return referenceItemsRepository?.getImageBlob(id)
+    }
 }

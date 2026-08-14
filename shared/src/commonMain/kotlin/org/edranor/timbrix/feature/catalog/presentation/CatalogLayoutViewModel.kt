@@ -211,15 +211,15 @@ class CatalogLayoutViewModel(
                         ),
                         jsonArray,
                     )
-                schemaAvailable = fields.filter { !it.visibility.ignored && it.type != "spacer" }.map { "dyn_" + it.name }
-                schemaDefaultTable = fields.filter { it.visibility.in_lists && !it.visibility.ignored && it.type != "spacer" }.map { "dyn_" + it.name }
+                schemaAvailable = fields.filter { !it.visibility.ignored && it.type != "spacer" && it.type != "section" }.map { "dyn_" + it.name }
+                schemaDefaultTable = fields.filter { it.visibility.in_lists && !it.visibility.ignored && it.type != "spacer" && it.type != "section" }.map { "dyn_" + it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
             } catch (e: Exception) {
                 // Ignore parse errors
             }
 
             var schemaAvailableCols =
-                (schemaAvailable ?: schemaDefaultTable ?: CatalogColumn.availableStaticColumns.map { it.id }).mapNotNull { id ->
+                (CatalogColumn.availableStaticColumns.map { it.id } + (schemaAvailable ?: emptyList())).distinct().mapNotNull { id ->
                     CatalogColumn.availableStaticColumns.find { it.id == id }
                         ?: if (id.startsWith("dyn_")) {
                             val key = id.removePrefix("dyn_")
@@ -233,7 +233,7 @@ class CatalogLayoutViewModel(
             }
 
             var schemaDefaultCols =
-                (schemaDefaultTable ?: CatalogColumn.defaultColumns.map { it.id }).mapNotNull { id ->
+                (CatalogColumn.defaultColumns.map { it.id } + (schemaDefaultTable ?: emptyList())).distinct().mapNotNull { id ->
                     CatalogColumn.availableStaticColumns.find { it.id == id }
                         ?: if (id.startsWith("dyn_")) {
                             val key = id.removePrefix("dyn_")
@@ -278,7 +278,7 @@ class CatalogLayoutViewModel(
                         _allColumns.value.find { it.id == id }
                     }
                 if (loadedColumns.isNotEmpty()) {
-                    _tableVisibleColumns.value = _allColumns.value.filter { it in loadedColumns }
+                    _tableVisibleColumns.value = loadedColumns
                 } else {
                     _tableVisibleColumns.value = schemaDefaultCols
                 }
@@ -294,7 +294,7 @@ class CatalogLayoutViewModel(
                         _allColumns.value.find { it.id == id }
                     }
                 if (loadedColumns.isNotEmpty()) {
-                    _cardVisibleColumns.value = _allColumns.value.filter { it in loadedColumns }
+                    _cardVisibleColumns.value = loadedColumns
                 } else {
                     _cardVisibleColumns.value = schemaDefaultCols
                 }
@@ -894,8 +894,12 @@ class CatalogLayoutViewModel(
      * Saves the current layout (table/card columns, repeated title columns, etc.)
      * as the default schema for the active category.
      */
-    fun saveCurrentLayoutAsDefault(onSuccess: () -> Unit = {}) {
-        val catId = activeCategoryId.value ?: return
+    fun saveCurrentLayoutAsDefault(onSuccess: () -> Unit = {}, onError: (String) -> Unit = {}) {
+        val catId = activeCategoryId.value
+        if (catId == null) {
+            onError("Cannot save default layout for All Categories")
+            return
+        }
         viewModelScope.launch(Dispatchers.Default) {
             val category = categoriesRepository?.getCategoryById(catId) ?: return@launch
 
@@ -913,10 +917,11 @@ class CatalogLayoutViewModel(
                     emptyList()
                 }
 
+            val currentVisible = if (_isTableView.value) _tableVisibleColumns.value else _cardVisibleColumns.value
             val newFields =
                 fields.map { field ->
                     val dynId = "dyn_${field.name}"
-                    val inLists = _allColumns.value.any { it.id == dynId }
+                    val inLists = currentVisible.any { it.id == dynId }
                     field.copy(
                         visibility = field.visibility.copy(in_lists = inLists),
                     )

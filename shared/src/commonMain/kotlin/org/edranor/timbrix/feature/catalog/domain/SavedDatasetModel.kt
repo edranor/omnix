@@ -8,6 +8,7 @@ package org.edranor.timbrix.feature.catalog.domain
  * @property name The user-defined name for the dataset.
  * @property queryString The search query string.
  * @property sortQuery The sort configuration string.
+ * @property target The target scope of the dataset (e.g. CATALOG or INVENTORY).
  * @property createdAt ISO-8601 timestamp of when the dataset was created.
  */
 data class SavedDatasetModel(
@@ -16,6 +17,7 @@ data class SavedDatasetModel(
     val name: String,
     val queryString: String,
     val sortQuery: String?,
+    val target: String = "CATALOG",
     val createdAt: String?,
 )
 
@@ -31,5 +33,6 @@ fun org.edranor.timbrix.database.Saved_dataset.toDomainModel() =
         name = this.name,
         queryString = this.query_string,
         sortQuery = this.sort_query,
+        target = this.target,
         createdAt = this.created_at,
     )

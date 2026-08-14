@@ -62,6 +62,17 @@ sealed class CatalogColumn(
 
     data object Overprint : CatalogColumn("fix_overprint", "Overprint", 1.0f)
 
+    // Inventory Fields
+    data object InventoryStatus : CatalogColumn("fix_inv_status", "Status", 1.0f)
+    
+    data object PurchasePrice : CatalogColumn("fix_inv_price", "Price", 1.0f, ColumnAlignment.Right)
+    
+    data object AcquisitionDate : CatalogColumn("fix_inv_date", "Date", 1.0f)
+    
+    data object Quantity : CatalogColumn("fix_inv_quantity", "Qty", 0.5f, ColumnAlignment.Right)
+    
+    data object Location : CatalogColumn("fix_inv_location", "Location", 1.5f)
+
     /**
      * Future-proofing for JSON-based dynamic columns.
      */
@@ -105,6 +116,16 @@ sealed class CatalogColumn(
                 MajorVariant,
                 MinorVariant,
                 Overprint,
+            )
+            
+        /** All available static inventory columns that the user can choose from. */
+        val availableInventoryColumns: List<CatalogColumn> =
+            listOf(
+                InventoryStatus,
+                PurchasePrice,
+                AcquisitionDate,
+                Quantity,
+                Location,
             )
     }
 }

@@ -77,7 +77,7 @@ data class ResolvedCatalogColumn(
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 fun CatalogTableRow(
     isHeader: Boolean = false,
-    item: ReferenceItemModel? = null,
+    item: org.edranor.timbrix.feature.catalog.domain.TableRowData? = null,
     resolvedColumns: List<ResolvedCatalogColumn>,
     isMixedCatalog: Boolean = false,
     catalogHeaderOverride: String? = null,
@@ -152,7 +152,7 @@ fun CatalogTableRow(
                     ColumnAlignment.Right -> Alignment.CenterEnd
                     else -> Alignment.CenterStart
                 }
-            Box(modifier = Modifier.weight(resolved.weight), contentAlignment = align) {
+            Box(modifier = Modifier.weight(resolved.weight).padding(horizontal = Dimens.paddingSmall), contentAlignment = align) {
                 if (isHeader) {
                     val (headerText, tooltipText) =
                         if (column == CatalogColumn.CatalogCode && catalogHeaderOverride != null) {
@@ -172,38 +172,42 @@ fun CatalogTableRow(
                             modifier = Modifier.minimumInteractiveComponentSize(),
                         )
                     } else {
-                        Text(headerText, style = textStyle, color = color, maxLines = 1)
+                        Text(headerText, style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 } else if (item != null) {
                     when (column) {
                         is CatalogColumn.Image -> {
-                            CatalogItemImage(
-                                item = item,
-                                onImageDropped = onImageDropped,
-                                onLoadImageBlob = onLoadImageBlob,
-                                backgroundColor = Color.Black,
-                                enableHoverZoom = true,
-                                modifier =
-                                    Modifier
-                                        .padding(vertical = Dimens.paddingExtraSmall)
-                                        .size(64.dp),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
-                                contentScale = ContentScale.Fit,
-                            )
+                            val refItem = item.referenceItem
+                            if (refItem != null) {
+                                CatalogItemImage(
+                                    item = refItem,
+                                    onImageDropped = onImageDropped,
+                                    onLoadImageBlob = onLoadImageBlob,
+                                    backgroundColor = Color.Black,
+                                    enableHoverZoom = true,
+                                    modifier =
+                                        Modifier
+                                            .padding(vertical = Dimens.paddingExtraSmall)
+                                            .size(64.dp),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
+                                    contentScale = ContentScale.Fit,
+                                )
+                            }
                         }
-                        is CatalogColumn.Country -> Text(item.displayCountry ?: "-", style = textStyle, color = color, maxLines = 1)
+                        is CatalogColumn.Country -> Text(item.referenceItem?.displayCountry ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         is CatalogColumn.CatalogCode -> {
+                            val refItem = item.referenceItem
                             val displayCat =
-                                if (isMixedCatalog && item.defaultCatalogName != null) {
-                                    "${item.catalogCode ?: "n/a"} (${item.defaultCatalogName})"
+                                if (isMixedCatalog && refItem?.defaultCatalogName != null) {
+                                    "${refItem.catalogCode ?: "n/a"} (${refItem.defaultCatalogName})"
                                 } else {
-                                    item.catalogCode ?: "n/a"
+                                    refItem?.catalogCode ?: "n/a"
                                 }
                             val tooltipInfo =
-                                if (item.allCatalogs.isNotEmpty()) {
-                                    item.allCatalogs.joinToString("\n") { "${it.name}: ${it.value}" }
+                                if (refItem?.allCatalogs?.isNotEmpty() == true) {
+                                    refItem.allCatalogs.joinToString("\n") { "${it.name}: ${it.value}" }
                                 } else {
-                                    item.defaultCatalogFullName
+                                    refItem?.defaultCatalogFullName
                                 }
 
                             if (tooltipInfo != null) {
@@ -216,92 +220,111 @@ fun CatalogTableRow(
                                     modifier = Modifier.minimumInteractiveComponentSize(),
                                 )
                             } else {
-                                Text(displayCat, style = textStyle, color = color, maxLines = 1)
+                                Text(displayCat, style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                         is CatalogColumn.Issued ->
                             Text(
-                                item.issueDate ?: "Unknown",
+                                item.referenceItem?.issueDate ?: "Unknown",
                                 style = textStyle,
                                 color = color,
                                 maxLines = 1,
                             )
                         is CatalogColumn.IssueYear ->
                             Text(
-                                item.issueYear?.toString() ?: "Unknown",
+                                item.referenceItem?.issueYear?.toString() ?: "Unknown",
                                 style = textStyle,
                                 color = color,
                                 maxLines = 1,
                             )
-                        is CatalogColumn.Title -> Text(item.title, style = textStyle, color = color, maxLines = 1)
-                        is CatalogColumn.FaceValue -> Text(item.displayFaceValue, style = textStyle, color = color, maxLines = 1)
+                        is CatalogColumn.Title -> Text(item.referenceItem?.title ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        is CatalogColumn.FaceValue -> Text(item.referenceItem?.displayFaceValue ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         is CatalogColumn.Denomination ->
                             Text(
-                                item.displayDenominationName ?: "N/A",
+                                item.referenceItem?.displayDenominationName ?: "N/A",
                                 style = textStyle,
                                 color = color,
                                 maxLines = 1,
                             )
                         is CatalogColumn.SourceRef -> {
+                            val refItem = item.referenceItem
                             val sourceDisplay =
-                                if (isMixedSource && item.sourceCode != null) {
-                                    "${item.sourceRef ?: "-"} (${item.sourceCode})"
+                                if (isMixedSource && refItem?.sourceCode != null) {
+                                    "${refItem.sourceRef ?: "-"} (${refItem.sourceCode})"
                                 } else {
-                                    item.sourceRef ?: "-"
+                                    refItem?.sourceRef ?: "-"
                                 }
-                            if (isMixedSource && item.sourceFullName != null && item.sourceCode != null) {
+                            if (isMixedSource && refItem?.sourceFullName != null && refItem.sourceCode != null) {
                                 CodeWithInfoPopup(
                                     text = sourceDisplay,
-                                    infoText = item.sourceFullName,
+                                    infoText = refItem.sourceFullName,
                                     style = textStyle,
                                     color = color,
                                     showIcon = false,
                                     modifier = Modifier.minimumInteractiveComponentSize(),
                                 )
                             } else {
-                                Text(sourceDisplay, style = textStyle, color = color, maxLines = 1)
+                                Text(sourceDisplay, style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                         is CatalogColumn.Category -> {
                             val catStr =
-                                item.categoryId?.removePrefix(
+                                item.referenceItem?.categoryId?.removePrefix(
                                     "cat_",
                                 )?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                            Text(catStr ?: "-", style = textStyle, color = color, maxLines = 1)
+                            Text(catStr ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         is CatalogColumn.DataSource -> {
-                            val dsStr = item.sourceFullName ?: item.sourceId
-                            Text(dsStr ?: "-", style = textStyle, color = color, maxLines = 1)
+                            val dsStr = item.referenceItem?.sourceFullName ?: item.referenceItem?.sourceId
+                            Text(dsStr ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         is CatalogColumn.Publisher -> {
-                            val pubStr = item.defaultCatalogFullName ?: item.defaultCatalogName
-                            Text(pubStr ?: "-", style = textStyle, color = color, maxLines = 1)
+                            val pubStr = item.referenceItem?.defaultCatalogFullName ?: item.referenceItem?.defaultCatalogName
+                            Text(pubStr ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         is CatalogColumn.MajorVariant -> {
-                            Text(item.majorVariantRootSourceRef ?: "-", style = textStyle, color = color, maxLines = 1)
+                            Text(item.referenceItem?.majorVariantRootSourceRef ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         is CatalogColumn.MinorVariant -> {
-                            Text(item.minorVariantRootSourceRef ?: "-", style = textStyle, color = color, maxLines = 1)
+                            Text(item.referenceItem?.minorVariantRootSourceRef ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         is CatalogColumn.Overprint -> {
-                            Text(item.overprintRootSourceRef ?: "-", style = textStyle, color = color, maxLines = 1)
+                            Text(item.referenceItem?.overprintRootSourceRef ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         is CatalogColumn.Variant -> {
-                            VariantBadges(
-                                item = item,
-                                variantCache = variantCache,
-                                onLoadMajorVariants = onLoadMajorVariants,
-                                onLoadMinorVariants = onLoadMinorVariants,
-                                onLoadOverprintVariants = onLoadOverprintVariants,
-                                modifier = Modifier.minimumInteractiveComponentSize(),
-                            )
+                            if (item.referenceItem != null) {
+                                VariantBadges(
+                                    item = item.referenceItem!!,
+                                    variantCache = variantCache,
+                                    onLoadMajorVariants = onLoadMajorVariants,
+                                    onLoadMinorVariants = onLoadMinorVariants,
+                                    onLoadOverprintVariants = onLoadOverprintVariants,
+                                    modifier = Modifier.minimumInteractiveComponentSize(),
+                                )
+                            }
                         }
                         is CatalogColumn.DynamicDetail -> {
                             val rawValue =
-                                item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
-                                    ?: column.aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.contentOrNull }
+                                item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                                    ?: column.aliases.firstNotNullOfOrNull { item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull }
                                     ?: "-"
-                            Text(rawValue, style = textStyle, color = color, maxLines = 1)
+                            Text(rawValue, style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        is CatalogColumn.InventoryStatus -> {
+                            Text(item.inventoryStatus ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        is CatalogColumn.PurchasePrice -> {
+                            val priceStr = item.purchasePrice?.let { it.toString() } ?: "-"
+                            Text(priceStr, style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        is CatalogColumn.AcquisitionDate -> {
+                            Text(item.acquisitionDate ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        is CatalogColumn.Location -> {
+                            Text(item.locationSummaries ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        is CatalogColumn.Quantity -> {
+                            Text(item.inventoryQuantity?.toString() ?: "-", style = textStyle, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -312,12 +335,14 @@ fun CatalogTableRow(
             Spacer(modifier = Modifier.width(48.dp))
         } else if (item != null) {
             Box(modifier = Modifier.width(48.dp), contentAlignment = Alignment.Center) {
-                ReferenceItemContextMenu(
-                    item = item,
-                    onImageDropped = onImageDropped,
-                    onView = onView,
-                    onDelete = onDelete,
-                )
+                if (item.referenceItem != null) {
+                    ReferenceItemContextMenu(
+                        item = item.referenceItem!!,
+                        onImageDropped = onImageDropped,
+                        onView = onView,
+                        onDelete = onDelete,
+                    )
+                }
             }
         }
     }

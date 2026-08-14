@@ -1,71 +1,647 @@
 package org.edranor.timbrix.feature.inventory.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Delete
+import timbrix_kmp.shared.generated.resources.*
+import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.edranor.timbrix.feature.catalog.ui.*
 import org.edranor.timbrix.feature.inventory.presentation.InventoryListViewModel
-import org.edranor.timbrix.theme.Dimens
+import org.edranor.timbrix.feature.inventory.presentation.InventoryLayoutViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InventoryListScreen(
     onOpenDrawer: () -> Unit,
-    viewModel: InventoryListViewModel = koinViewModel<InventoryListViewModel>()
+    onViewItem: (String) -> Unit,
+    onCloseRequest: () -> Unit = {},
+    viewModel: InventoryListViewModel = koinViewModel(),
+    layoutViewModel: InventoryLayoutViewModel = koinViewModel(),
 ) {
-    val items by viewModel.inventoryItems.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val currentPage by viewModel.currentPage.collectAsState()
+    val items by viewModel.items.collectAsState(initial = null)
+    val totalCount by viewModel.totalItems.collectAsState()
+    val sortQuery by viewModel.sortQuery.collectAsState()
+    val activeCategoryId by viewModel.activeCategoryId.collectAsState()
+    val categories by viewModel.categories.collectAsState()
+
+    var showAdvancedSearch by remember { mutableStateOf(false) }
+    var showAdvancedSort by remember { mutableStateOf(false) }
+    var showSearchBar by remember { mutableStateOf(false) }
+    var showSortBar by remember { mutableStateOf(false) }
+    var showSettingsPanel by remember { mutableStateOf(false) }
+    var panelOnLeft by remember { mutableStateOf(false) }
+
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val allColumns by layoutViewModel.allColumns.collectAsState()
+    val savedDatasets by viewModel.savedDatasets.collectAsState()
+
+    var showSaveDatasetDialog by remember { mutableStateOf(false) }
+    var datasetToDelete by remember { mutableStateOf<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel?>(null) }
+
+    val dynamicDetails = remember(allColumns) {
+        allColumns.filterIsInstance<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail>()
+            .map { it.jsonKey }
+            .sorted()
+    }
+
+    LaunchedEffect(activeCategoryId) {
+        layoutViewModel.setActiveCategory(activeCategoryId)
+    }
+
+    if (showSaveDatasetDialog) {
+        org.edranor.timbrix.feature.catalog.ui.SaveDatasetDialog(
+            existingDatasets = savedDatasets,
+            hasActiveSort = sortQuery.isNotBlank(),
+            onDismiss = { showSaveDatasetDialog = false },
+            onSaveNew = { name, includeSort ->
+                viewModel.saveDataset(name, searchQuery, if (includeSort) sortQuery else null)
+                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' saved successfully") }
+                showSaveDatasetDialog = false
+            },
+            onUpdateExisting = { datasetId, includeSort ->
+                viewModel.updateDataset(datasetId, searchQuery, if (includeSort) sortQuery else null)
+                val name = savedDatasets.find { it.id == datasetId }?.name ?: "Dataset"
+                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' updated successfully") }
+                showSaveDatasetDialog = false
+            },
+        )
+    }
+
+    if (datasetToDelete != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { datasetToDelete = null },
+            title = { Text("Delete Dataset") },
+            text = { Text("Are you sure you want to delete '${datasetToDelete?.name}'?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datasetToDelete?.let {
+                            viewModel.deleteDataset(it.id)
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("Dataset deleted")
+                            }
+                        }
+                        datasetToDelete = null
+                    },
+                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { datasetToDelete = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    var showManageDatasetsDialog by remember { mutableStateOf(false) }
+    if (showManageDatasetsDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showManageDatasetsDialog = false },
+            title = { Text("Manage Datasets") },
+            text = {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                ) {
+                    if (savedDatasets.isEmpty()) {
+                        Text("No saved datasets.")
+                    } else {
+                        savedDatasets.forEach { dataset ->
+                            androidx.compose.foundation.layout.Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(dataset.name, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                    val typeText = if (dataset.target == "INVENTORY") "Inventory fields" else "Catalog fields"
+                                    Text(typeText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                IconButton(onClick = { datasetToDelete = dataset }) {
+                                    androidx.compose.material3.Icon(
+                                        Icons.Outlined.Delete,
+                                        contentDescription = "Delete dataset",
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showManageDatasetsDialog = false }) { Text("Close") }
+            },
+        )
+    }
+
+    if (showAdvancedSearch) {
+        AdvancedSearchDialog(
+            initialQuery = searchQuery,
+            onDismissRequest = { showAdvancedSearch = false },
+            onApplyQuery = { queryStr ->
+                viewModel.setSearchQuery(queryStr)
+                showSearchBar = true
+            },
+            fetchSuggestions = { _, _ -> emptyList() },
+            fetchMatchCount = { 0L },
+            dynamicDetailFields = dynamicDetails,
+            showInventoryFields = true,
+        )
+    }
+
+    if (showAdvancedSort) {
+        AdvancedSortDialog(
+            initialSortQuery = sortQuery,
+            onDismissRequest = { showAdvancedSort = false },
+            onApplySort = { queryStr ->
+                viewModel.setSortQuery(queryStr)
+                showSortBar = true
+            },
+            dynamicDetailFields = dynamicDetails,
+            showInventoryFields = true,
+        )
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
+            var showCategoryDropdown by remember { mutableStateOf(false) }
             TopAppBar(
-                title = { Text("Inventory") },
+                title = {
+                    val activeCat = categories.find { it.id == activeCategoryId }
+                    val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
+                    val titleText = activeCat?.let { "Inventory - ${it.name}" } ?: "Inventory"
+                    val displayTitle = if (currentDataset != null) "$titleText - ${currentDataset.name}" else titleText
+
+                    Box {
+                        TextButton(onClick = { showCategoryDropdown = true }) {
+                            Text(
+                                displayTitle,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Text(org.jetbrains.compose.resources.stringResource(Res.string.str), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+
+                        DropdownMenu(
+                            expanded = showCategoryDropdown,
+                            onDismissRequest = { showCategoryDropdown = false },
+                        ) {
+                            categories.forEach { cat ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = cat.name,
+                                            fontWeight =
+                                                if (cat.id == activeCategoryId) {
+                                                    androidx.compose.ui.text.font.FontWeight.Bold
+                                                } else {
+                                                    null
+                                                },
+                                        )
+                                    },
+                                    onClick = {
+                                        viewModel.setActiveCategory(cat.id)
+                                        showCategoryDropdown = false
+                                    },
+                                )
+                                if (cat.id == activeCategoryId && savedDatasets.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text("  ↳ All items", style = MaterialTheme.typography.bodyMedium) },
+                                        onClick = {
+                                            viewModel.setSearchQuery("")
+                                            showCategoryDropdown = false
+                                        },
+                                    )
+                                    savedDatasets.forEach { dataset ->
+                                        DropdownMenuItem(
+                                            text = { Text("  ↳ ${dataset.name}", style = MaterialTheme.typography.bodyMedium) },
+                                            onClick = {
+                                                viewModel.setSearchQuery(dataset.queryString)
+                                                if (dataset.sortQuery != null) {
+                                                    viewModel.setSortQuery(dataset.sortQuery)
+                                                }
+                                                showCategoryDropdown = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                modifier =
+                    Modifier.background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            colors =
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                ),
+                        ),
+                    ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
                 navigationIcon = {
                     IconButton(onClick = onOpenDrawer) {
-                        Icon(Icons.Outlined.Menu, contentDescription = "Open Menu")
+                        Icon(Icons.Outlined.Menu, contentDescription = "Menu")
+                    }
+                },
+                actions = {
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                        tooltip = { PlainTooltip { Text("Toggle Search Bar") } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = { 
+                            showSearchBar = !showSearchBar 
+                            if (showSearchBar) showSettingsPanel = false
+                        }) {
+                            Icon(Icons.Outlined.Search, contentDescription = "Toggle Search Bar")
+                        }
+                    }
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                        tooltip = { PlainTooltip { Text("Toggle Sort Bar") } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = { 
+                            showSortBar = !showSortBar 
+                            if (showSortBar) showSettingsPanel = false
+                        }) {
+                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Toggle Sort Bar")
+                        }
+                    }
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                        tooltip = { PlainTooltip { Text("Design Layout") } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = { 
+                            showSettingsPanel = !showSettingsPanel 
+                            if (showSettingsPanel) {
+                                showSearchBar = false
+                                showSortBar = false
+                            }
+                        }) {
+                            Icon(Icons.Outlined.Dashboard, contentDescription = "Design Layout")
+                        }
+                    }
+                    val isTable by layoutViewModel.isTableView.collectAsState()
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                        tooltip = { PlainTooltip { Text(if (isTable) "Switch to Cards" else "Switch to Table") } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = { 
+                            layoutViewModel.setTableView(!isTable) 
+                            showSettingsPanel = false
+                        }) {
+                            Icon(
+                                if (isTable) Icons.Outlined.ViewAgenda else Icons.AutoMirrored.Filled.ViewList,
+                                contentDescription = if (isTable) "Switch to Cards" else "Switch to Table"
+                            )
+                        }
+                    }
+
+                    var showMoreActionsMenu by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { showMoreActionsMenu = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = "More options")
+                        }
+                        DropdownMenu(
+                            expanded = showMoreActionsMenu,
+                            onDismissRequest = { showMoreActionsMenu = false },
+                        ) {
+                            if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("Save Dataset") },
+                                    leadingIcon = { androidx.compose.material3.Icon(Icons.Outlined.Bookmarks, "Save") },
+                                    onClick = {
+                                        showSaveDatasetDialog = true
+                                        showMoreActionsMenu = false
+                                    },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Manage Datasets") },
+                                leadingIcon = { androidx.compose.material3.Icon(Icons.Outlined.Bookmarks, "Manage") },
+                                onClick = {
+                                    showManageDatasetsDialog = true
+                                    showMoreActionsMenu = false
+                                },
+                            )
+                        }
+                    }
+
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                        tooltip = { PlainTooltip { Text("Close") } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = onCloseRequest) {
+                            Icon(Icons.Filled.Close, contentDescription = "Close")
+                        }
                     }
                 }
             )
         }
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            if (items.isEmpty()) {
-                Text(
-                    text = "Your collection is empty.",
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(Dimens.paddingMedium)
-                ) {
-                    items(items, key = { it.id }) { item ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = Dimens.paddingSmall),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
-                                Text(text = "Status: ${item.status}", style = MaterialTheme.typography.labelLarge)
-                                Text(text = "Ref Item ID: ${item.referenceItemId}", style = MaterialTheme.typography.bodyMedium)
-                                if (item.purchasePrice != null) {
-                                    Text(text = "Price: ${item.purchasePrice}", style = MaterialTheme.typography.bodyMedium)
+            val isTable by layoutViewModel.isTableView.collectAsState()
+            
+            Column(modifier = Modifier.fillMaxSize()) {
+                AnimatedVisibility(visible = showSearchBar) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = viewModel::setSearchQuery,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        placeholder = { Text("Search inventory...") },
+                        trailingIcon = {
+                            Row {
+                                if (searchQuery.isNotEmpty()) {
+                                    TooltipBox(
+                                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                                        tooltip = { PlainTooltip { Text("Clear search") } },
+                                        state = rememberTooltipState()
+                                    ) {
+                                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                                            Icon(Icons.Outlined.Clear, contentDescription = "Clear search")
+                                        }
+                                    }
                                 }
-                                if (item.locationQuantities.isNotEmpty()) {
-                                    Text(text = "Locations: ${item.locationQuantities.size}", style = MaterialTheme.typography.bodyMedium)
+                                TooltipBox(
+                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                                    tooltip = { PlainTooltip { Text("Search Builder") } },
+                                    state = rememberTooltipState()
+                                ) {
+                                    IconButton(onClick = { showAdvancedSearch = true }) {
+                                        Icon(Icons.Outlined.Tune, contentDescription = "Search Builder")
+                                    }
+                                }
+                                TooltipBox(
+                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                                    tooltip = { PlainTooltip { Text("Close Search") } },
+                                    state = rememberTooltipState()
+                                ) {
+                                    IconButton(onClick = { 
+                                        viewModel.setSearchQuery("")
+                                        showSearchBar = false 
+                                    }) {
+                                        Icon(Icons.Filled.Close, contentDescription = "Close Search")
+                                    }
                                 }
                             }
-                        }
+                        },
+                        singleLine = true,
+                    )
+                }
+                
+                AnimatedVisibility(visible = showSortBar) {
+                    OutlinedTextField(
+                        value = sortQuery,
+                        onValueChange = viewModel::setSortQuery,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        placeholder = { Text("Sort inventory...") },
+                        trailingIcon = {
+                            Row {
+                                if (sortQuery.isNotEmpty()) {
+                                    TooltipBox(
+                                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                                        tooltip = { PlainTooltip { Text("Clear sort") } },
+                                        state = rememberTooltipState()
+                                    ) {
+                                        IconButton(onClick = { viewModel.setSortQuery("") }) {
+                                            Icon(Icons.Outlined.Clear, contentDescription = "Clear sort")
+                                        }
+                                    }
+                                }
+                                TooltipBox(
+                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                                    tooltip = { PlainTooltip { Text("Sort Builder") } },
+                                    state = rememberTooltipState()
+                                ) {
+                                    IconButton(onClick = { showAdvancedSort = true }) {
+                                        Icon(Icons.Outlined.Tune, contentDescription = "Sort Builder")
+                                    }
+                                }
+                                TooltipBox(
+                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                                    tooltip = { PlainTooltip { Text("Close Sort") } },
+                                    state = rememberTooltipState()
+                                ) {
+                                    IconButton(onClick = { 
+                                        viewModel.setSortQuery("")
+                                        showSortBar = false 
+                                    }) {
+                                        Icon(Icons.Filled.Close, contentDescription = "Close Sort")
+                                    }
+                                }
+                            }
+                        },
+                        singleLine = true,
+                    )
+                }
+
+                if (items == null) {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
+                } else if (items?.isEmpty() == true) {
+                    Text(
+                        text = "No inventory items found.",
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(16.dp)
+                    )
+                } else {
+                    val totalPages = if (totalCount > 0) ((totalCount - 1) / 50).toInt() + 1 else 0
+
+                    if (isTable) {
+                        val visibleColumns by layoutViewModel.tableVisibleColumns.collectAsState()
+                        val columnAlignments by layoutViewModel.columnAlignments.collectAsState()
+                        val columnWeights by layoutViewModel.columnWeights.collectAsState()
+                        val tableColumnAbbreviations by layoutViewModel.tableColumnAbbreviations.collectAsState()
+                        
+                        CatalogTableView(
+                            items = items!!,
+                            currentPage = currentPage,
+                            totalPages = totalPages,
+                            visibleColumns = visibleColumns,
+                            columnAlignments = columnAlignments,
+                            columnWeights = columnWeights,
+                            columnAbbreviations = tableColumnAbbreviations,
+                            onNextPage = { viewModel.setPage(currentPage + 1) },
+                            onPrevPage = { viewModel.setPage(currentPage - 1) },
+                            variantCache = emptyMap(),
+                            onLoadMajorVariants = { _, _ -> },
+                            onLoadMinorVariants = { _, _ -> },
+                            onLoadOverprintVariants = { _, _ -> },
+                            onImageDropped = { _, _ -> }, // Not supported yet for inventory
+                            onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                            onViewReferenceItem = { id -> items?.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } }
+                        )
+                    } else {
+                        val visibleColumns by layoutViewModel.cardVisibleColumns.collectAsState()
+                        val columnSpacing by layoutViewModel.cardColumnSpacing.collectAsState()
+                        val imageSpacing by layoutViewModel.cardImageSpacing.collectAsState()
+                        val imageSize by layoutViewModel.cardImageSize.collectAsState()
+                        val maxHeight by layoutViewModel.cardMaxHeight.collectAsState()
+                        val showImages by layoutViewModel.cardShowImages.collectAsState()
+                        val titleFields by layoutViewModel.cardTitleFieldCount.collectAsState()
+                        val titleFontSize by layoutViewModel.cardTitleFontSize.collectAsState()
+                        val titleSpacing by layoutViewModel.cardTitleSpacing.collectAsState()
+                        val repeatedTitleCols by layoutViewModel.cardRepeatedTitleColumnIds.collectAsState()
+                        val cardColumnAbbreviations by layoutViewModel.cardColumnAbbreviations.collectAsState()
+                        
+                        CatalogCardView(
+                            items = items!!,
+                            currentPage = currentPage,
+                            totalPages = totalPages,
+                            visibleColumns = visibleColumns,
+                            columnAbbreviations = cardColumnAbbreviations,
+                            onNextPage = { viewModel.setPage(currentPage + 1) },
+                            onPrevPage = { viewModel.setPage(currentPage - 1) },
+                            variantCache = emptyMap(),
+                            onLoadMajorVariants = { _, _ -> },
+                            onLoadMinorVariants = { _, _ -> },
+                            onLoadOverprintVariants = { _, _ -> },
+                            cardColumnSpacing = columnSpacing,
+                            cardImageSpacing = imageSpacing,
+                            cardImageSize = imageSize,
+                            cardMaxHeight = maxHeight,
+                            cardTitleFieldCount = titleFields,
+                            cardTitleFontSize = titleFontSize,
+                            cardTitleSpacing = titleSpacing,
+                            cardRepeatedTitleColumnIds = repeatedTitleCols,
+                            cardShowImages = showImages,
+                            onImageDropped = { _, _ -> }, // Not supported yet for inventory
+                            onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                            onViewReferenceItem = { id -> items?.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } }
+                        )
                     }
+                }
+            }
+
+            if (showSettingsPanel) {
+                val tableVisibleColumns by layoutViewModel.tableVisibleColumns.collectAsState()
+                val cardVisibleColumns by layoutViewModel.cardVisibleColumns.collectAsState()
+                val columnAlignments by layoutViewModel.columnAlignments.collectAsState()
+                val columnWeights by layoutViewModel.columnWeights.collectAsState()
+                val tableColumnAbbreviations by layoutViewModel.tableColumnAbbreviations.collectAsState()
+                val cardColumnAbbreviations by layoutViewModel.cardColumnAbbreviations.collectAsState()
+
+                val cardColumnSpacing by layoutViewModel.cardColumnSpacing.collectAsState()
+                val cardImageSpacing by layoutViewModel.cardImageSpacing.collectAsState()
+                val cardImageSize by layoutViewModel.cardImageSize.collectAsState()
+                val cardMaxHeight by layoutViewModel.cardMaxHeight.collectAsState()
+                val cardTitleFieldCount by layoutViewModel.cardTitleFieldCount.collectAsState()
+                val cardTitleFontSize by layoutViewModel.cardTitleFontSize.collectAsState()
+                val cardTitleSpacing by layoutViewModel.cardTitleSpacing.collectAsState()
+                val cardRepeatedTitleColumnIds by layoutViewModel.cardRepeatedTitleColumnIds.collectAsState()
+                val cardShowImages by layoutViewModel.cardShowImages.collectAsState()
+
+                val tableTitleFieldCount by layoutViewModel.tableTitleFieldCount.collectAsState()
+                val tableRepeatedTitleColumnIds by layoutViewModel.tableRepeatedTitleColumnIds.collectAsState()
+                val isDiscoveringFields by layoutViewModel.isDiscoveringFields.collectAsState()
+
+                val isTableView by layoutViewModel.isTableView.collectAsState()
+                val currentVisibleColumns = if (isTableView) tableVisibleColumns else cardVisibleColumns
+                val currentAbbreviations = if (isTableView) tableColumnAbbreviations else cardColumnAbbreviations
+
+                val panelAlignment = if (panelOnLeft) Alignment.CenterStart else Alignment.CenterEnd
+                Box(modifier = Modifier.align(panelAlignment)) {
+                    ColumnSettingsPanel(
+                        state = ColumnSettingsState(
+                            visibleColumns = currentVisibleColumns,
+                            availableColumns = allColumns,
+                            columnAlignments = columnAlignments,
+                            columnWeights = columnWeights,
+                            columnAbbreviations = currentAbbreviations,
+                            showAdvancedSettings = isTableView,
+                            cardColumnSpacing = cardColumnSpacing,
+                            cardImageSpacing = cardImageSpacing,
+                            cardImageSize = cardImageSize,
+                            cardMaxHeight = cardMaxHeight,
+                            cardTitleFieldCount = cardTitleFieldCount,
+                            cardTitleFontSize = cardTitleFontSize,
+                            cardTitleSpacing = cardTitleSpacing,
+                            cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                            tableTitleFieldCount = tableTitleFieldCount,
+                            tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                            isDiscoveringFields = isDiscoveringFields,
+                            cardShowImages = cardShowImages,
+                            panelOnLeft = panelOnLeft,
+                        ),
+                        events = ColumnSettingsEvents(
+                            onToggle = layoutViewModel::toggleColumn,
+                            onAlignmentToggle = layoutViewModel::toggleColumnAlignment,
+                            onWeightChange = layoutViewModel::setColumnWeight,
+                            onAbbreviationChange = layoutViewModel::setColumnAbbreviation,
+                            onReorder = layoutViewModel::reorderColumn,
+                            onToggleSide = { panelOnLeft = !panelOnLeft },
+                            onClose = { showSettingsPanel = false },
+                            onCardColumnSpacingChange = layoutViewModel::setCardColumnSpacing,
+                            onCardImageSpacingChange = layoutViewModel::setCardImageSpacing,
+                            onCardImageSizeChange = layoutViewModel::setCardImageSize,
+                            onCardMaxHeightChange = layoutViewModel::setCardMaxHeight,
+                            onCardTitleFieldCountChange = layoutViewModel::setCardTitleFieldCount,
+                            onCardTitleFontSizeChange = layoutViewModel::setCardTitleFontSize,
+                            onCardTitleSpacingChange = layoutViewModel::setCardTitleSpacing,
+                            onToggleCardRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
+                            onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
+                            onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
+                            onDiscoverDynamicFields = {
+                                layoutViewModel.discoverDynamicFields { totalFields, newFieldsCount ->
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar("Found $totalFields dynamic fields, $newFieldsCount new.")
+                                    }
+                                }
+                            },
+                            onToggleCardShowImages = layoutViewModel::toggleCardShowImages,
+                            onSaveAsDefault = {
+                                layoutViewModel.saveCurrentLayoutAsDefault(
+                                    onSuccess = {
+                                        coroutineScope.launch {
+                                            val catName = categories.find { it.id == activeCategoryId }?.name ?: "category"
+                                            snackbarHostState.showSnackbar(
+                                                "Layout saved as default for $catName",
+                                            )
+                                        }
+                                    },
+                                    onError = { msg ->
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar(msg)
+                                        }
+                                    }
+                                )
+                            },
+                        ),
+                    )
                 }
             }
         }

@@ -142,7 +142,8 @@ fun InventoryAllocationDialog(
                     val price = purchasePriceStr.toDoubleOrNull()
                     val qty = quantityStr.toIntOrNull() ?: 1
                     val locationQuantities = if (selectedLocationId != null) {
-                        listOf(InventoryItemLocationQuantityModel(selectedLocationId!!, qty))
+                        val selectedLocName = locations.find { it.id == selectedLocationId }?.name
+                        listOf(InventoryItemLocationQuantityModel(selectedLocationId!!, selectedLocName, qty))
                     } else {
                         emptyList()
                     }

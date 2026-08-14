@@ -501,6 +501,11 @@ getAllInventoryItems:
 SELECT *
 FROM inventory_item;
 
+getInventoryItemsByIds:
+SELECT *
+FROM inventory_item
+WHERE id IN ?;
+
 updateInventoryItem:
 UPDATE inventory_item 
 SET condition_id = ?, status = ?, purchase_price = ?, acquisition_date = ?, custom_attributes = ?
@@ -635,6 +640,7 @@ CREATE TABLE saved_dataset (
     name TEXT NOT NULL,
     query_string TEXT NOT NULL,
     sort_query TEXT,
+    target TEXT NOT NULL DEFAULT 'CATALOG',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -644,9 +650,15 @@ FROM saved_dataset
 WHERE category_id = ?
 ORDER BY name ASC;
 
+getSavedDatasetsByCategoryAndTarget:
+SELECT *
+FROM saved_dataset
+WHERE category_id = ? AND target IN ?
+ORDER BY name ASC;
+
 insertSavedDataset:
-INSERT INTO saved_dataset (id, category_id, name, query_string, sort_query)
-VALUES (?, ?, ?, ?, ?);
+INSERT INTO saved_dataset (id, category_id, name, query_string, sort_query, target)
+VALUES (?, ?, ?, ?, ?, ?);
 
 deleteSavedDataset:
 DELETE FROM saved_dataset
@@ -654,7 +666,7 @@ WHERE id = ?;
 
 updateSavedDataset:
 UPDATE saved_dataset
-SET query_string = ?, sort_query = ?
+SET query_string = ?, sort_query = ?, target = ?
 WHERE id = ?;
 
 CREATE TABLE system_settings (

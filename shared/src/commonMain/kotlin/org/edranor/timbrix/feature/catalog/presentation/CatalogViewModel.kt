@@ -200,7 +200,7 @@ class CatalogViewModel(
     val savedDatasets: StateFlow<List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>> =
         _activeCategoryId.flatMapLatest { categoryId ->
             if (categoryId != null && repository != null) {
-                repository.getSavedDatasets(categoryId)
+                repository.getSavedDatasets(categoryId, listOf("CATALOG"))
             } else {
                 flowOf(emptyList())
             }

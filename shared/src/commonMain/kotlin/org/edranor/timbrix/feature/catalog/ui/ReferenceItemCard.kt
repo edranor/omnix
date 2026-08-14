@@ -68,8 +68,8 @@ import org.edranor.timbrix.ui.components.CodeWithInfoPopup
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
-fun ReferenceItemCard(
-    item: ReferenceItemModel,
+fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemCard(
+    item: T,
     visibleColumns: List<CatalogColumn>,
     columnAbbreviations: Map<String, String> = emptyMap(),
     modifier: Modifier = Modifier,
@@ -145,17 +145,17 @@ fun ReferenceItemCard(
                         val titleText =
                             titleColumns.mapNotNull { column ->
                                 when (column) {
-                                    is CatalogColumn.Title -> item.title
-                                    is CatalogColumn.Country -> item.displayCountry
-                                    is CatalogColumn.SourceRef -> item.sourceRef
-                                    is CatalogColumn.CatalogCode -> item.catalogCode
-                                    is CatalogColumn.Issued -> item.issueDate
-                                    is CatalogColumn.IssueYear -> item.issueYear?.toString()
-                                    is CatalogColumn.FaceValue -> item.displayFaceValue
-                                    is CatalogColumn.Denomination -> item.displayDenominationName
+                                    is CatalogColumn.Title -> item.referenceItem?.title
+                                    is CatalogColumn.Country -> item.referenceItem?.displayCountry
+                                    is CatalogColumn.SourceRef -> item.referenceItem?.sourceRef
+                                    is CatalogColumn.CatalogCode -> item.referenceItem?.catalogCode
+                                    is CatalogColumn.Issued -> item.referenceItem?.issueDate
+                                    is CatalogColumn.IssueYear -> item.referenceItem?.issueYear?.toString()
+                                    is CatalogColumn.FaceValue -> item.referenceItem?.displayFaceValue
+                                    is CatalogColumn.Denomination -> item.referenceItem?.displayDenominationName
                                     is CatalogColumn.DynamicDetail ->
-                                        item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
-                                            ?: column.aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.contentOrNull }
+                                        item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                                            ?: column.aliases.firstNotNullOfOrNull { item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull }
                                     else -> null
                                 }?.takeIf { it.isNotBlank() }
                             }.joinToString(" - ")
@@ -174,7 +174,7 @@ fun ReferenceItemCard(
                 Row(modifier = Modifier.fillMaxWidth()) {
                     if (cardShowImages) {
                         CatalogItemImage(
-                            item = item,
+                            item = item.referenceItem!!,
                             onImageDropped = onImageDropped,
                             onLoadImageBlob = onLoadImageBlob,
                             modifier =
@@ -201,59 +201,59 @@ fun ReferenceItemCard(
                                 is CatalogColumn.Image -> {} // Rendered separately
                                 is CatalogColumn.Variant -> {} // Rendered in header
                                 is CatalogColumn.Title -> {
-                                    CardField(label = prefix, value = item.title)
+                                    CardField(label = prefix, value = item.referenceItem?.title ?: "-")
                                 }
                                 is CatalogColumn.Country -> {
-                                    item.displayCountry?.let { country ->
+                                    item.referenceItem?.displayCountry?.let { country ->
                                         CardField(label = prefix, value = country)
                                     }
                                 }
                                 is CatalogColumn.SourceRef -> {
-                                    item.sourceRef?.let { sourceRef ->
-                                        val sourceInfo = item.sourceCode?.let { " ($it)" } ?: ""
+                                    item.referenceItem?.sourceRef?.let { sourceRef ->
+                                        val sourceInfo = item.referenceItem?.sourceCode?.let { " ($it)" } ?: ""
                                         CardField(
                                             label = prefix,
                                             value = "$sourceRef$sourceInfo",
-                                            infoText = item.sourceFullName,
+                                            infoText = item.referenceItem?.sourceFullName,
                                         )
                                     }
                                 }
                                 is CatalogColumn.Category -> {
                                     val catStr =
-                                        item.categoryId?.removePrefix(
+                                        item.referenceItem?.categoryId?.removePrefix(
                                             "cat_",
                                         )?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
                                     if (!catStr.isNullOrBlank()) CardField(prefix, catStr)
                                 }
                                 is CatalogColumn.DataSource -> {
-                                    val dsStr = item.sourceFullName ?: item.sourceId
+                                    val dsStr = item.referenceItem?.sourceFullName ?: item.referenceItem?.sourceId
                                     if (!dsStr.isNullOrBlank()) CardField(prefix, dsStr)
                                 }
                                 is CatalogColumn.Publisher -> {
-                                    val pubStr = item.defaultCatalogFullName ?: item.defaultCatalogName
+                                    val pubStr = item.referenceItem?.defaultCatalogFullName ?: item.referenceItem?.defaultCatalogName
                                     if (!pubStr.isNullOrBlank()) CardField(prefix, pubStr)
                                 }
                                 is CatalogColumn.MajorVariant -> {
-                                    if (!item.majorVariantRootSourceRef.isNullOrBlank()) CardField(prefix, item.majorVariantRootSourceRef)
+                                    item.referenceItem?.majorVariantRootSourceRef?.let { if (it.isNotBlank()) CardField(prefix, it) }
                                 }
                                 is CatalogColumn.MinorVariant -> {
-                                    if (!item.minorVariantRootSourceRef.isNullOrBlank()) CardField(prefix, item.minorVariantRootSourceRef)
+                                    item.referenceItem?.minorVariantRootSourceRef?.let { if (it.isNotBlank()) CardField(prefix, it) }
                                 }
                                 is CatalogColumn.Overprint -> {
-                                    if (!item.overprintRootSourceRef.isNullOrBlank()) CardField(prefix, item.overprintRootSourceRef)
+                                    item.referenceItem?.overprintRootSourceRef?.let { if (it.isNotBlank()) CardField(prefix, it) }
                                 }
                                 is CatalogColumn.CatalogCode -> {
                                     val displayCat =
-                                        item.catalogCode?.let {
-                                            val publisherInfo = item.defaultCatalogName?.let { name -> " ($name)" } ?: ""
+                                        item.referenceItem?.catalogCode?.let {
+                                            val publisherInfo = item.referenceItem?.defaultCatalogName?.let { name -> " ($name)" } ?: ""
                                             "$it$publisherInfo"
-                                        } ?: item.defaultCatalogName?.let { name -> "$name n/a" } ?: "n/a"
+                                        } ?: item.referenceItem?.defaultCatalogName?.let { name -> "$name n/a" } ?: "n/a"
 
                                     val tooltipInfo =
-                                        if (item.allCatalogs.isNotEmpty()) {
-                                            item.allCatalogs.joinToString("\n") { "${it.name}: ${it.value}" }
+                                        if ((item.referenceItem?.allCatalogs ?: emptyList()).isNotEmpty()) {
+                                            (item.referenceItem?.allCatalogs ?: emptyList()).joinToString("\n") { "${it.name}: ${it.value}" }
                                         } else {
-                                            item.defaultCatalogFullName
+                                            item.referenceItem?.defaultCatalogFullName
                                         }
 
                                     CardField(
@@ -264,22 +264,22 @@ fun ReferenceItemCard(
                                     )
                                 }
                                 is CatalogColumn.Issued -> {
-                                    CardField(label = prefix, value = item.issueDate ?: "Unknown")
+                                    CardField(label = prefix, value = item.referenceItem?.issueDate ?: "Unknown")
                                 }
                                 is CatalogColumn.IssueYear -> {
-                                    CardField(label = prefix, value = item.issueYear?.toString() ?: "Unknown")
+                                    CardField(label = prefix, value = item.referenceItem?.issueYear?.toString() ?: "Unknown")
                                 }
                                 is CatalogColumn.FaceValue -> {
-                                    if (item.faceValue != null) {
+                                    item.referenceItem?.displayFaceValue?.let { faceValue ->
                                         CardField(
                                             label = prefix,
-                                            value = item.displayFaceValue,
+                                            value = faceValue,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
                                 is CatalogColumn.Denomination -> {
-                                    item.displayDenominationName?.let { denominationName ->
+                                    item.referenceItem?.displayDenominationName?.let { denominationName ->
                                         CardField(
                                             label = prefix,
                                             value = denominationName,
@@ -289,8 +289,8 @@ fun ReferenceItemCard(
                                 }
                                 is CatalogColumn.DynamicDetail -> {
                                     val rawValue =
-                                        item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
-                                            ?: column.aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.contentOrNull }
+                                        item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                                            ?: column.aliases.firstNotNullOfOrNull { item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull }
                                     if (!rawValue.isNullOrBlank()) {
                                         CardField(
                                             label = prefix,
@@ -298,6 +298,21 @@ fun ReferenceItemCard(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
+                                }
+                                is CatalogColumn.InventoryStatus -> {
+                                    item.inventoryStatus?.let { CardField(prefix, it) }
+                                }
+                                is CatalogColumn.PurchasePrice -> {
+                                    item.purchasePrice?.let { CardField(prefix, it.toString()) }
+                                }
+                                is CatalogColumn.AcquisitionDate -> {
+                                    item.acquisitionDate?.let { CardField(prefix, it) }
+                                }
+                                is CatalogColumn.Location -> {
+                                    item.locationSummaries?.let { CardField(prefix, it) }
+                                }
+                                is CatalogColumn.Quantity -> {
+                                    item.inventoryQuantity?.let { CardField(prefix, it.toString()) }
                                 }
                             }
                         }
@@ -312,7 +327,7 @@ fun ReferenceItemCard(
             ) {
                 if (showVariants) {
                     VariantBadges(
-                        item = item,
+                        item = item.referenceItem!!,
                         variantCache = variantCache,
                         onLoadMajorVariants = onLoadMajorVariants,
                         onLoadMinorVariants = onLoadMinorVariants,
@@ -320,7 +335,7 @@ fun ReferenceItemCard(
                     )
                 }
                 ReferenceItemContextMenu(
-                    item = item,
+                    item = item.referenceItem!!,
                     onImageDropped = onImageDropped,
                     onView = onView,
                     onDelete = onDelete,

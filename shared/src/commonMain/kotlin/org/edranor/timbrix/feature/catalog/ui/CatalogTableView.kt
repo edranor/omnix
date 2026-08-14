@@ -49,8 +49,8 @@ import org.edranor.timbrix.theme.Dimens
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
-fun CatalogTableView(
-    items: List<ReferenceItemModel>,
+fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableView(
+    items: List<T>,
     currentPage: Int,
     totalPages: Int,
     visibleColumns: List<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn>,
@@ -87,32 +87,33 @@ fun CatalogTableView(
         }
 
     // Helper to get title for an item
-    val getTitleForItem: (ReferenceItemModel) -> String? = { item ->
+    val getTitleForItem: (T) -> String? = { item ->
+        val refItem = item.referenceItem
         if (titleColumns.isNotEmpty()) {
             titleColumns.mapNotNull { column ->
                 when (column) {
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Title -> item.title
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Country -> item.displayCountry
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.SourceRef -> item.sourceRef
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.CatalogCode -> item.catalogCode
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Issued -> item.issueDate
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.IssueYear -> item.issueYear?.toString()
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.FaceValue -> item.displayFaceValue
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Denomination -> item.displayDenominationName
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Title -> refItem?.title
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Country -> refItem?.displayCountry
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.SourceRef -> refItem?.sourceRef
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.CatalogCode -> refItem?.catalogCode
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Issued -> refItem?.issueDate
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.IssueYear -> refItem?.issueYear?.toString()
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.FaceValue -> refItem?.displayFaceValue
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Denomination -> refItem?.displayDenominationName
                     is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Category ->
-                        item.categoryId?.removePrefix(
+                        refItem?.categoryId?.removePrefix(
                             "cat_",
                         )?.replaceFirstChar {
                             if (it.isLowerCase()) it.titlecase() else it.toString()
                         }
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DataSource -> item.sourceFullName ?: item.sourceId
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Publisher -> item.defaultCatalogFullName ?: item.defaultCatalogName
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MajorVariant -> item.majorVariantRootSourceRef
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MinorVariant -> item.minorVariantRootSourceRef
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Overprint -> item.overprintRootSourceRef
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DataSource -> refItem?.sourceFullName ?: refItem?.sourceId
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Publisher -> refItem?.defaultCatalogFullName ?: refItem?.defaultCatalogName
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MajorVariant -> refItem?.majorVariantRootSourceRef
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MinorVariant -> refItem?.minorVariantRootSourceRef
+                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Overprint -> refItem?.overprintRootSourceRef
                     is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail -> {
-                        item.details[column.jsonKey]?.jsonPrimitive?.contentOrNull
-                            ?: column.aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.contentOrNull }
+                        refItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                            ?: column.aliases.firstNotNullOfOrNull { refItem?.details?.get(it)?.jsonPrimitive?.contentOrNull }
                     }
                     else -> null
                 }?.takeIf { it.isNotBlank() }
@@ -123,10 +124,10 @@ fun CatalogTableView(
     }
 
     // Group items sequentially to preserve order but group consecutive identical titles
-    val groupedItems = mutableListOf<Pair<String?, List<ReferenceItemModel>>>()
+    val groupedItems = mutableListOf<Pair<String?, List<T>>>()
     if (items.isNotEmpty()) {
         var currentTitle = getTitleForItem(items.first())
-        var currentGroup = mutableListOf<ReferenceItemModel>()
+        var currentGroup = mutableListOf<T>()
 
         for (item in items) {
             val title = getTitleForItem(item)
@@ -150,7 +151,7 @@ fun CatalogTableView(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
-                val defaultCatNames = items.mapNotNull { it.defaultCatalogName }.distinct()
+                val defaultCatNames = items.mapNotNull { it.referenceItem?.defaultCatalogName }.distinct()
                 val isMixed = defaultCatNames.size > 1
                 val catalogColumn = resolvedColumns.find { it.column == CatalogColumn.CatalogCode }
                 val catalogBaseName = catalogColumn?.customAbbreviation ?: catalogColumn?.column?.displayTitle ?: "Catalog"
@@ -161,7 +162,7 @@ fun CatalogTableView(
                         else -> "$catalogBaseName (*)"
                     }
 
-                val sourceCodes = items.mapNotNull { it.sourceCode }.distinct()
+                val sourceCodes = items.mapNotNull { it.referenceItem?.sourceCode }.distinct()
                 val isMixedSource = sourceCodes.size > 1
                 val sourceColumn = resolvedColumns.find { it.column == CatalogColumn.SourceRef }
                 val sourceBaseName = sourceColumn?.customAbbreviation ?: sourceColumn?.column?.displayTitle ?: "Source Ref"
@@ -174,14 +175,14 @@ fun CatalogTableView(
 
                 val catalogHeaderTooltip =
                     if (!isMixed && defaultCatNames.isNotEmpty()) {
-                        items.firstOrNull { it.defaultCatalogName == defaultCatNames.first() }?.defaultCatalogFullName
+                        items.firstOrNull { it.referenceItem?.defaultCatalogName == defaultCatNames.first() }?.referenceItem?.defaultCatalogFullName
                     } else {
                         null
                     }
 
                 val sourceHeaderTooltip =
                     if (!isMixedSource && sourceCodes.isNotEmpty()) {
-                        items.firstOrNull { it.sourceCode == sourceCodes.first() }?.sourceFullName
+                        items.firstOrNull { it.referenceItem?.sourceCode == sourceCodes.first() }?.referenceItem?.sourceFullName
                     } else {
                         null
                     }

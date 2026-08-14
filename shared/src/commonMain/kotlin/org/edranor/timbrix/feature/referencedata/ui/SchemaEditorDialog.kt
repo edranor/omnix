@@ -82,6 +82,7 @@ data class DynamicFieldModel(
     val template: String = "",
     val isIgnored: Boolean = false,
     val inLists: Boolean = true,
+    val inInventory: Boolean = true,
     val inDetails: Boolean = true,
     val inEditor: Boolean = true,
     val editorWidth: String = "medium",
@@ -182,6 +183,7 @@ fun SchemaEditorDialog(
                         importAliases = fieldDef.import_aliases?.joinToString(", ") ?: "",
                         isIgnored = fieldDef.visibility.ignored,
                         inLists = fieldDef.visibility.in_lists,
+                        inInventory = fieldDef.visibility.in_inventory,
                         inDetails = fieldDef.visibility.in_details,
                         inEditor = fieldDef.visibility.in_editor,
                         editorWidth = fieldDef.visibility.editor_width,
@@ -242,6 +244,7 @@ fun SchemaEditorDialog(
                         org.edranor.timbrix.feature.catalog.domain.FieldVisibility(
                             ignored = field.isIgnored,
                             in_lists = field.inLists,
+                            in_inventory = field.inInventory,
                             in_details = field.inDetails,
                             in_editor = field.inEditor,
                             editor_width = field.editorWidth,
@@ -991,6 +994,17 @@ fun SchemaEditorDialog(
                                                                             },
                                                                             label = "Show in Lists",
                                                                             tooltip = "Available for display in Catalog Table and Card views.",
+                                                                            enabled = !field.isIgnored,
+                                                                        )
+                                                                        CheckboxWithTooltip(
+                                                                            checked = field.inInventory,
+                                                                            onCheckedChange = { v ->
+                                                                                val newFields = fields.toMutableList()
+                                                                                newFields[index] = field.copy(inInventory = v)
+                                                                                fields = newFields
+                                                                            },
+                                                                            label = "Show in Inventory",
+                                                                            tooltip = "Available for display in Inventory Table and Card views.",
                                                                             enabled = !field.isIgnored,
                                                                         )
                                                                         Spacer(modifier = Modifier.width(Dimens.paddingMedium))

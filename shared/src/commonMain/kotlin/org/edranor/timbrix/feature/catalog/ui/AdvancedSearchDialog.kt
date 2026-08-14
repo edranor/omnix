@@ -56,9 +56,10 @@ fun AdvancedSearchDialog(
     fetchSuggestions: (suspend (String, String) -> List<String>)? = null,
     fetchMatchCount: (suspend (String) -> Long)? = null,
     dynamicDetailFields: List<String> = emptyList(),
+    showInventoryFields: Boolean = false,
 ) {
     val fieldGroups =
-        remember(dynamicDetailFields) {
+        remember(dynamicDetailFields, showInventoryFields) {
             val detailsMap =
                 (
                     listOf(
@@ -68,7 +69,7 @@ fun AdvancedSearchDialog(
                     ) + dynamicDetailFields
                 ).distinct().sorted().associateWith { it }
 
-            mapOf(
+            val groups = mutableMapOf(
                 "Item" to
                     mapOf(
                         "Title" to "title",
@@ -91,6 +92,19 @@ fun AdvancedSearchDialog(
                     ),
                 "Details" to detailsMap,
             )
+            
+            if (showInventoryFields) {
+                groups["Inventory"] = mapOf(
+                    "Status" to "status",
+                    "Purchase Price" to "purchase_price",
+                    "Acquisition Date" to "acquisition_date",
+                    "Quantity" to "quantity",
+                    "Location" to "location_name",
+                    "Condition" to "condition_code"
+                )
+            }
+            
+            groups.toMap()
         }
 
     val operators = listOf("=", "!=", "<", ">", "<=", ">=", "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "IN", "IS NULL", "IS NOT NULL")
@@ -241,9 +255,11 @@ fun AdvancedSearchDialog(
                                 selected = condition.entity,
                                 onSelected = { newEntity ->
                                     val newAttr = fieldGroups[newEntity]?.keys?.firstOrNull() ?: ""
+                                    val newField = fieldGroups[newEntity]?.get(newAttr)
+                                    val defaultVal = if (newField == "status") "OWNED" else ""
                                     conditions =
                                         conditions.toMutableList().apply {
-                                            this[index] = condition.copy(entity = newEntity, attribute = newAttr)
+                                            this[index] = condition.copy(entity = newEntity, attribute = newAttr, value = defaultVal)
                                         }
                                 },
                                 modifier = Modifier.weight(1f),
@@ -255,7 +271,11 @@ fun AdvancedSearchDialog(
                                 options = attrOptions,
                                 selected = condition.attribute,
                                 onSelected = { newAttr ->
-                                    conditions = conditions.toMutableList().apply { this[index] = condition.copy(attribute = newAttr) }
+                                    val newField = fieldGroups[condition.entity]?.get(newAttr)
+                                    val defaultVal = if (newField == "status") "OWNED" else ""
+                                    conditions = conditions.toMutableList().apply { 
+                                        this[index] = condition.copy(attribute = newAttr, value = defaultVal) 
+                                    }
                                 },
                                 modifier = Modifier.weight(1f),
                             )
@@ -289,6 +309,15 @@ fun AdvancedSearchDialog(
 
                             if (condition.operator == "IS NULL" || condition.operator == "IS NOT NULL") {
                                 Spacer(modifier = Modifier.weight(2f))
+                            } else if (field == "status") {
+                                SimpleDropdown(
+                                    options = listOf("OWNED", "WANTED", "SOLD", "IN_TRANSIT"),
+                                    selected = condition.value.ifBlank { "OWNED" },
+                                    onSelected = { newVal ->
+                                        conditions = conditions.toMutableList().apply { this[index] = condition.copy(value = newVal) }
+                                    },
+                                    modifier = Modifier.weight(2f),
+                                )
                             } else {
                                 ValueFieldWithSuggestions(
                                     value = condition.value,

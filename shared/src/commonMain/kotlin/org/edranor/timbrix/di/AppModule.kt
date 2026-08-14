@@ -51,7 +51,8 @@ val appModule =
         factory { TransformationRulesViewModel(get(), get(), get(), get()) }
         factory { org.edranor.timbrix.feature.inventory.presentation.InventoryAllocationViewModel(get(), get()) }
         factory { org.edranor.timbrix.feature.inventory.presentation.LocationManagementViewModel(get()) }
-        factory { org.edranor.timbrix.feature.inventory.presentation.InventoryListViewModel(get()) }
+        factory { org.edranor.timbrix.feature.inventory.presentation.InventoryListViewModel(getOrNull(), getOrNull(), getOrNull()) }
+        factory { org.edranor.timbrix.feature.inventory.presentation.InventoryLayoutViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
     }
 
 /**
@@ -62,7 +63,7 @@ val appModule =
 val repositoryModule =
     module {
         factory { ReferenceItemsRepository(get(), get()) }
-        factory { org.edranor.timbrix.feature.inventory.data.InventoryRepository(get()) }
+        factory { org.edranor.timbrix.feature.inventory.data.InventoryRepository(get(), get()) }
         factory { CategoriesRepository(get()) }
         factory { PublishersRepository(get()) }
         factory { CountriesRepository(get()) }

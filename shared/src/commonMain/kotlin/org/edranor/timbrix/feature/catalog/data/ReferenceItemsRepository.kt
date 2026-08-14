@@ -918,11 +918,43 @@ class ReferenceItemsRepository(
         }
     }
 
-    fun getSavedDatasets(categoryId: String): Flow<List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>> {
-        return queries.getSavedDatasetsByCategory(categoryId)
+    fun getSavedDatasets(categoryId: String, targets: List<String>? = null): Flow<List<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel>> {
+        val query = if (targets == null) {
+            queries.getSavedDatasetsByCategory(categoryId)
+        } else {
+            queries.getSavedDatasetsByCategoryAndTarget(categoryId, targets)
+        }
+        return query
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    private fun determineDatasetTarget(queryString: String, sortQuery: String?): String {
+        val inventoryFields = setOf("status", "purchase_price", "acquisition_date", "quantity", "location_name", "condition_code")
+        
+        fun checkExpr(expr: org.edranor.timbrix.feature.catalog.domain.QueryExpr): Boolean {
+            return when (expr) {
+                is org.edranor.timbrix.feature.catalog.domain.QueryExpr.And -> checkExpr(expr.left) || checkExpr(expr.right)
+                is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Or -> checkExpr(expr.left) || checkExpr(expr.right)
+                is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Condition -> inventoryFields.contains(expr.field)
+                is org.edranor.timbrix.feature.catalog.domain.QueryExpr.TextSearch -> false
+            }
+        }
+        
+        try {
+            if (queryString.isNotBlank()) {
+                val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(queryString).parse()
+                if (ast != null && checkExpr(ast)) return "INVENTORY"
+            }
+            if (!sortQuery.isNullOrBlank()) {
+                val sortAst = org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(sortQuery).parse()
+                if (sortAst.any { inventoryFields.contains(it.field) }) return "INVENTORY"
+            }
+        } catch (e: Exception) {
+            // Ignore parsing errors and assume CATALOG if malformed
+        }
+        return "CATALOG"
     }
 
     /**
@@ -940,12 +972,14 @@ class ReferenceItemsRepository(
         sortQuery: String?,
     ) = withContext(dispatcher) {
         val id = kotlin.random.Random.nextLong().toString()
+        val target = determineDatasetTarget(queryString, sortQuery)
         queries.insertSavedDataset(
             id = id,
             category_id = categoryId,
             name = name,
             query_string = queryString,
             sort_query = sortQuery,
+            target = target,
         )
     }
 
@@ -959,7 +993,8 @@ class ReferenceItemsRepository(
         newQueryString: String,
         newSortQuery: String?,
     ) = withContext(dispatcher) {
-        queries.updateSavedDataset(query_string = newQueryString, sort_query = newSortQuery, id = id)
+        val target = determineDatasetTarget(newQueryString, newSortQuery)
+        queries.updateSavedDataset(query_string = newQueryString, sort_query = newSortQuery, target = target, id = id)
     }
 
     fun getImagesForReferenceItem(referenceItemId: String): Flow<List<org.edranor.timbrix.database.Reference_item_image>> {

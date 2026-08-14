@@ -146,6 +146,11 @@ class DynamicQueryBuilder {
         if (lowerField == "currency") return "json_extract(c.details, '$.Currency')"
         if (lowerField == "size") return "json_extract(c.details, '$.Size')"
 
+        // Inventory fields
+        if (lowerField == "status") return "i.status"
+        if (lowerField == "purchase_price" || lowerField == "purchase price" || lowerField == "purchaseprice") return "i.purchase_price"
+        if (lowerField == "acquisition_date" || lowerField == "acquisition date" || lowerField == "acquisitiondate") return "i.acquisition_date"
+
         // Otherwise assume it's a detail field. Uses original case provided by user.
         return "json_extract(c.details, '$.$field')"
     }

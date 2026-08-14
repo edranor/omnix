@@ -52,5 +52,6 @@ data class FieldVisibility(
     val in_lists: Boolean = true,
     val in_details: Boolean = true,
     val in_editor: Boolean = true,
+    val in_inventory: Boolean = true,
     val editor_width: String = "medium",
 )

@@ -364,7 +364,8 @@ fun App(
                             )
                         is AppDestination.Inventory ->
                             org.edranor.timbrix.feature.inventory.ui.InventoryListScreen(
-                                onOpenDrawer = { scope.launch { drawerState.open() } }
+                                onOpenDrawer = { scope.launch { drawerState.open() } },
+                                onViewItem = { itemId -> currentDestination = AppDestination.ItemDetails(itemId, false) }
                             )
                         is AppDestination.ReferenceData ->
                             ReferenceDataScreen(

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Code
@@ -84,6 +85,7 @@ fun CatalogScreen(
     onViewItem: (String, Boolean) -> Unit,
     onImportRequested: () -> Unit,
     onExportCsvRequested: (String, String) -> Unit,
+    onCloseRequest: () -> Unit = {},
     viewModel: CatalogViewModel = koinViewModel(),
     layoutViewModel: CatalogLayoutViewModel = koinViewModel(),
 ) {
@@ -369,7 +371,7 @@ fun CatalogScreen(
                 title = {
                     val activeCat = categories.find { it.id == activeCategoryId }
                     val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
-                    val titleText = activeCat?.name ?: "Catalog"
+                    val titleText = activeCat?.let { "Catalog - ${it.name}" } ?: "Catalog"
                     val displayTitle = if (currentDataset != null) "$titleText - ${currentDataset.name}" else titleText
 
                     Box {
@@ -538,6 +540,23 @@ fun CatalogScreen(
                                     } else {
                                         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                                     },
+                            )
+                        }
+                    }
+
+                    TooltipBox(
+                        positionProvider =
+                            TooltipDefaults.rememberTooltipPositionProvider(
+                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                            ),
+                        tooltip = { PlainTooltip { Text("Close") } },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(onClick = onCloseRequest) {
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Close",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }

@@ -6,6 +6,7 @@ enum class InventoryStatus { OWNED, WANTED, SOLD, IN_TRANSIT }
 
 data class InventoryItemLocationQuantityModel(
     val locationId: String,
+    val locationName: String?,
     val quantity: Int
 )
 
