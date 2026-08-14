@@ -55,14 +55,22 @@ You can easily navigate through your catalog using the intuitive list and table 
 
 A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts and centralized pagination controls.
 
+### Customizing the Catalog View (Layout Editor)
+Timbrix allows you to completely customize how your items are displayed in the catalog. By clicking the **Design Layout** (Dashboard) icon in the top app bar, you can open the Column Settings Panel. From here, you can:
+- **Toggle Visibility**: Show or hide specific standard and dynamic columns.
+- **Reorder Columns**: Drag and drop columns to rearrange them.
+- **Adjust Layouts**: Set column weights (widths), text alignments, and custom column header abbreviations.
+- **Card View Specifics**: If you are using the Card view, you can also configure image sizes, spacing, how many fields appear in the title, and whether certain fields should repeat in the card body.
+Your layout preferences are saved automatically and travel with your dataset.
+
 ### Viewing and Editing Items
-Clicking on an item in the catalog will open the **Item Details Screen**, providing a comprehensive view of the item across several tabs:
+You can view an item's details by clicking on it in the catalog, or by opening its context menu (via the three-dots icon) and selecting **Detail**. This opens the **Item Details Screen**, providing a comprehensive view of the item across several tabs:
 - **Details**: Displays standard and dynamic properties based on the category's UI schema.
 - **Images**: View and manage images associated with the item.
 - **Tags**: Assign and remove custom tags to organize your collection.
 - **Variants**: Explore related items (major, minor, and overprint variants). When a variant group's base item is missing from your database, Timbrix will explicitly indicate that the root item could not be found to help explain flat hierarchies.
 
-You can edit an item by clicking the Edit (pencil) icon from the Item Details Screen. The **Edit Item Dialog** allows you to seamlessly modify item properties, upload or delete images, manage catalog references, and organize tags. It features built-in validation based on the category schema to ensure data integrity.
+To maintain a clean and focused interface, editing is accessed exclusively from within the detailed view. You can edit an item by clicking the Edit (pencil) icon in the header of the Item Details Screen. The **Edit Item Dialog** allows you to seamlessly modify item properties, upload or delete images, manage catalog references, and organize tags. It features built-in validation based on the category schema to ensure data integrity.
 
 ---
 
@@ -107,9 +115,14 @@ Timbrix is built to be extremely flexible. Because collectibles range wildly in 
 Instead, Timbrix provides two distinct but complementary systems to handle this: **Category Schema** (for defining how data is displayed) and **Transformation Rules** (for mapping and standardizing raw imported data).
 
 ### Category Schema & Derived Fields
-The **Category Schema** dictates *how* item details should be presented in the user interface. You manage this in the **Reference Data > Categories** screen by clicking the "Edit Schema" (JSON) icon. 
+The **Category Schema** dictates *how* item details should be presented in the user interface. You manage this in the **Reference Data > Categories** screen by clicking the "Edit Schema" (Gear) icon to open the **Visual Schema Editor**.
 
-The schema allows you to group fields logically, define what component type they should use (e.g., text, tag, number), and control where they appear in the UI. You can also specify the `editor_width` for each field (`small`, `medium`, or `full`) to create a more organized and space-efficient layout on the item edit screen.
+The visual builder allows you to effortlessly design the layout of your category fields without writing any JSON. You can:
+- Group fields logically into sections.
+- Define the component type (e.g., text, tag, number).
+- Control field visibility across different views (Lists, Details, Editor).
+- Configure tooltips and map tags directly to data sources using import aliases.
+- Specify the `editor_width` for each field (`small`, `medium`, or `full`) to create a more organized and space-efficient layout on the item edit screen.
 
 **Data Validation (Regex)**
 You can optionally provide a Regular Expression (`regex`) for any field in your schema. When creating or editing items in the Catalog, the editor will validate your input against this pattern and flag any errors to prevent invalid data from being saved. This is perfect for strictly enforcing formatting rules (e.g., `^\d{4}$` for a 4-digit year, or `^Michel \d+$` for a specific catalog reference format).
