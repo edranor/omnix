@@ -176,7 +176,10 @@ fun CountryEditor(
                                                 )
                                             },
                                             colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                            modifier = Modifier.fillMaxWidth().menuAnchor(),
+                                            modifier =
+                                                Modifier.fillMaxWidth().menuAnchor(
+                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                ),
                                         )
                                         ExposedDropdownMenu(
                                             expanded = dropdownExpanded,

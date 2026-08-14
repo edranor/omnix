@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 package org.edranor.timbrix.feature.referencedata.ui
 
 import androidx.compose.foundation.clickable
@@ -305,8 +307,8 @@ fun SchemaEditorDialog(
             ),
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(0.9f),
-            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.fillMaxSize(1f),
+            shape = androidx.compose.ui.graphics.RectangleShape,
             color = MaterialTheme.colorScheme.background,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {

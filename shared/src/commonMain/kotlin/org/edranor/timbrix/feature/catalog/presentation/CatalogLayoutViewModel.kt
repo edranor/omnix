@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 package org.edranor.timbrix.feature.catalog.presentation
 
 import androidx.lifecycle.ViewModel

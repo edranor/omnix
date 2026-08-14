@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Code
@@ -222,7 +223,11 @@ fun CatalogScreen(
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showBulkDeleteDialog = false },
             title = { Text("Delete Items") },
-            text = { Text("Are you sure you want to delete all $totalCount matching items? This cannot be undone.") },
+            text = {
+                Text(
+                    "You are about to delete ALL $totalCount items matching your current search/filter. This action cannot be undone.",
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -440,57 +445,9 @@ fun CatalogScreen(
                     }
                 },
                 actions = {
-                    if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
-                        TooltipBox(
-                            positionProvider =
-                                TooltipDefaults.rememberTooltipPositionProvider(
-                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                ),
-                            tooltip = { PlainTooltip { Text("Save Dataset") } },
-                            state = rememberTooltipState(),
-                        ) {
-                            IconButton(onClick = { showSaveDatasetDialog = true }) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = Icons.Outlined.Bookmarks,
-                                    contentDescription = "Save Dataset",
-                                )
-                            }
-                        }
-                    }
-                    if (totalCount > 0) {
-                        TooltipBox(
-                            positionProvider =
-                                TooltipDefaults.rememberTooltipPositionProvider(
-                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                ),
-                            tooltip = { PlainTooltip { Text("Bulk Delete") } },
-                            state = rememberTooltipState(),
-                        ) {
-                            IconButton(onClick = { showBulkDeleteDialog = true }) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = Icons.Outlined.Delete,
-                                    contentDescription = "Bulk Delete",
-                                )
-                            }
-                        }
-                    }
-                    TooltipBox(
-                        positionProvider =
-                            TooltipDefaults.rememberTooltipPositionProvider(
-                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                            ),
-                        tooltip = { PlainTooltip { Text("Toggle Sort Bar") } },
-                        state = rememberTooltipState(),
-                    ) {
-                        IconButton(onClick = {
-                            showSortBar = !showSortBar
-                        }) {
-                            androidx.compose.material3.Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = "Toggle Sort Bar",
-                            )
-                        }
-                    }
+                    var showMoreActionsMenu by remember { mutableStateOf(false) }
+                    val scope = rememberCoroutineScope()
+
                     TooltipBox(
                         positionProvider =
                             TooltipDefaults.rememberTooltipPositionProvider(
@@ -501,6 +458,7 @@ fun CatalogScreen(
                     ) {
                         IconButton(onClick = {
                             showSearchBar = !showSearchBar
+                            if (showSearchBar) showSettingsPanel = false
                         }) {
                             androidx.compose.material3.Icon(
                                 imageVector = Icons.Outlined.Search,
@@ -513,46 +471,16 @@ fun CatalogScreen(
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
                             ),
-                        tooltip = { PlainTooltip { Text("Export to CSV") } },
+                        tooltip = { PlainTooltip { Text("Toggle Sort Bar") } },
                         state = rememberTooltipState(),
                     ) {
-                        val scope = rememberCoroutineScope()
-                        IconButton(
-                            onClick = {
-                                scope.launch {
-                                    val csvContent = viewModel.exportCsv()
-                                    if (csvContent != null) {
-                                        val catName = viewModel.categories.value.find { it.id == activeCategoryId }?.name ?: "export"
-                                        val timestamp = org.edranor.timbrix.core.utils.getFormattedTimestamp()
-
-                                        val currentDataset =
-                                            savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
-                                        val fileName =
-                                            if (currentDataset != null) {
-                                                val sanitizedDatasetName =
-                                                    currentDataset.name.replace(
-                                                        " ",
-                                                        "__",
-                                                    ).replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                                                "timbrix_${catName.lowercase()}_${sanitizedDatasetName}_$timestamp.csv"
-                                            } else {
-                                                "timbrix_${catName.lowercase()}_$timestamp.csv"
-                                            }
-                                        onExportCsvRequested(csvContent, fileName)
-                                    }
-                                }
-                            },
-                            enabled = activeCategoryId != null,
-                        ) {
+                        IconButton(onClick = {
+                            showSortBar = !showSortBar
+                            if (showSortBar) showSettingsPanel = false
+                        }) {
                             androidx.compose.material3.Icon(
-                                imageVector = Icons.Outlined.Share,
-                                contentDescription = "Export to CSV",
-                                tint =
-                                    if (activeCategoryId != null) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                    },
+                                imageVector = Icons.AutoMirrored.Filled.Sort,
+                                contentDescription = "Toggle Sort Bar",
                             )
                         }
                     }
@@ -581,9 +509,7 @@ fun CatalogScreen(
                                     if (activeCategoryId != null) {
                                         MaterialTheme.colorScheme.onPrimaryContainer
                                     } else {
-                                        MaterialTheme.colorScheme.onSurface.copy(
-                                            alpha = 0.38f,
-                                        )
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                                     },
                             )
                         }
@@ -610,11 +536,79 @@ fun CatalogScreen(
                                     if (activeCategoryId != null) {
                                         MaterialTheme.colorScheme.onPrimaryContainer
                                     } else {
-                                        MaterialTheme.colorScheme.onSurface.copy(
-                                            alpha = 0.38f,
-                                        )
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                                     },
                             )
+                        }
+                    }
+
+                    Box {
+                        IconButton(onClick = { showMoreActionsMenu = true }) {
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More options",
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMoreActionsMenu,
+                            onDismissRequest = { showMoreActionsMenu = false },
+                        ) {
+                            if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("Save Dataset") },
+                                    leadingIcon = { androidx.compose.material3.Icon(Icons.Outlined.Bookmarks, "Save") },
+                                    onClick = {
+                                        showSaveDatasetDialog = true
+                                        showMoreActionsMenu = false
+                                    },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Export to CSV") },
+                                leadingIcon = { androidx.compose.material3.Icon(Icons.Outlined.Share, "Export") },
+                                onClick = {
+                                    showMoreActionsMenu = false
+                                    scope.launch {
+                                        val csvContent = viewModel.exportCsv()
+                                        if (csvContent != null) {
+                                            val catName = viewModel.categories.value.find { it.id == activeCategoryId }?.name ?: "export"
+                                            val timestamp = org.edranor.timbrix.core.utils.getFormattedTimestamp()
+                                            val currentDataset =
+                                                savedDatasets.find {
+                                                    it.queryString == searchQuery && searchQuery.isNotEmpty()
+                                                }
+                                            val fileName =
+                                                if (currentDataset != null) {
+                                                    val sanitizedDatasetName =
+                                                        currentDataset.name
+                                                            .replace(" ", "__")
+                                                            .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                                                    "timbrix_${catName.lowercase()}_${sanitizedDatasetName}_$timestamp.csv"
+                                                } else {
+                                                    "timbrix_${catName.lowercase()}_$timestamp.csv"
+                                                }
+                                            onExportCsvRequested(csvContent, fileName)
+                                        }
+                                    }
+                                },
+                                enabled = activeCategoryId != null,
+                            )
+                            if (totalCount > 0) {
+                                DropdownMenuItem(
+                                    text = { Text("Delete All Matching Items", color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = {
+                                        androidx.compose.material3.Icon(
+                                            Icons.Outlined.Delete,
+                                            "Delete",
+                                            tint = MaterialTheme.colorScheme.error,
+                                        )
+                                    },
+                                    onClick = {
+                                        showBulkDeleteDialog = true
+                                        showMoreActionsMenu = false
+                                    },
+                                )
+                            }
                         }
                     }
                 },

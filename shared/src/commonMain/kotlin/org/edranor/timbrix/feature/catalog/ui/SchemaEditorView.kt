@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.animation.core.animateDpAsState
@@ -105,7 +107,10 @@ fun SchemaEditorView(
                 modifier = Modifier.weight(1f),
             )
             TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
                 tooltip = { PlainTooltip { Text(if (showSavedFeedback) "Saved" else "Save Schema") } },
                 state = rememberTooltipState(),
             ) {
@@ -125,7 +130,10 @@ fun SchemaEditorView(
                 }
             }
             TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
                 tooltip = { PlainTooltip { Text("Close Layout Edit") } },
                 state = rememberTooltipState(),
             ) {
@@ -145,7 +153,10 @@ fun SchemaEditorView(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
                 tooltip = { PlainTooltip { Text("Add Spacer") } },
                 state = rememberTooltipState(),
             ) {
@@ -168,7 +179,10 @@ fun SchemaEditorView(
 
             var showAddField by remember { mutableStateOf(false) }
             TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
                 tooltip = { PlainTooltip { Text("Add Field") } },
                 state = rememberTooltipState(),
             ) {
@@ -179,7 +193,10 @@ fun SchemaEditorView(
 
             var showAddSection by remember { mutableStateOf(false) }
             TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
                 tooltip = { PlainTooltip { Text("Add Section") } },
                 state = rememberTooltipState(),
             ) {
@@ -305,7 +322,10 @@ fun SchemaEditorView(
                             ) {
                                 if (!(isSection && sectionIndex == 0)) {
                                     TooltipBox(
-                                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                        positionProvider =
+                                            TooltipDefaults.rememberTooltipPositionProvider(
+                                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                            ),
                                         tooltip = { PlainTooltip { Text("Drag to reorder") } },
                                         state = rememberTooltipState(),
                                     ) {
@@ -402,7 +422,10 @@ fun SchemaEditorView(
                                     if (isSection && sectionIndex > 0) {
                                         Spacer(modifier = Modifier.width(8.dp))
                                         TooltipBox(
-                                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                            positionProvider =
+                                                TooltipDefaults.rememberTooltipPositionProvider(
+                                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                                ),
                                             tooltip = { PlainTooltip { Text("Delete Section") } },
                                             state = rememberTooltipState(),
                                         ) {
@@ -421,7 +444,10 @@ fun SchemaEditorView(
                                     } else if (field.type == "spacer") {
                                         Spacer(modifier = Modifier.width(8.dp))
                                         TooltipBox(
-                                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                            positionProvider =
+                                                TooltipDefaults.rememberTooltipPositionProvider(
+                                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                                ),
                                             tooltip = { PlainTooltip { Text("Delete Spacer") } },
                                             state = rememberTooltipState(),
                                         ) {

@@ -133,7 +133,8 @@ class TimbrixJsonImporter(
                         referenceItemsRepository.insertImage(
                             itemId = itemToInsert.id,
                             imageData = bytes,
-                            imageId = img.id, // optional: keep the same ID or generate new
+                            // optional: keep the same ID or generate new
+                            imageId = img.id,
                             isPrimary = img.isPrimary,
                         )
                     }

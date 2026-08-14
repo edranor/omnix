@@ -1,4 +1,4 @@
-@file:Suppress("FunctionName", "ktlint:standard:function-naming")
+@file:Suppress("FunctionName", "ktlint:standard:function-naming", "ktlint:standard:max-line-length")
 
 package org.edranor.timbrix.feature.catalog.ui
 

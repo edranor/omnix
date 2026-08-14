@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.foundation.background
@@ -146,7 +148,10 @@ fun ReferenceItemDetailsScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                ),
                             tooltip = { PlainTooltip { Text("Edit Item") } },
                             state = rememberTooltipState(),
                         ) {
@@ -164,7 +169,10 @@ fun ReferenceItemDetailsScreen(
                             }
                         }
                         TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                ),
                             tooltip = { PlainTooltip { Text("Layout Settings") } },
                             state = rememberTooltipState(),
                         ) {
@@ -177,7 +185,10 @@ fun ReferenceItemDetailsScreen(
                             }
                         }
                         TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                ),
                             tooltip = { PlainTooltip { Text("Close") } },
                             state = rememberTooltipState(),
                         ) {
@@ -447,7 +458,7 @@ private fun DetailsTab(
                     val items = fields.map { getFieldValue(it) }
                     val secLabel = schema.firstOrNull { it.type == "section" && it.name.equals(firstSection, ignoreCase = true) }?.label ?: firstSection
                     DetailSection(
-                        title = secLabel ?: defaultSection,
+                        title = secLabel,
                         items = items,
                         columns = 2,
                         arrangeVertically = false,

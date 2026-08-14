@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 package org.edranor.timbrix.feature.catalog.presentation
 
 import androidx.lifecycle.ViewModel
@@ -107,7 +109,7 @@ class ItemDetailsViewModel(
                             }.forEach {
                                     rule ->
                                 if (rule.name.equals(org.edranor.timbrix.feature.catalog.domain.FixedFields.DENOMINATION, ignoreCase = true) && item.countryId != null) {
-                                    val denoms = referenceItemsRepository.getDenominationsByCountryId(item.countryId!!)
+                                    val denoms = referenceItemsRepository.getDenominationsByCountryId(item.countryId)
                                     autocompleteMap[rule.name] = denoms
                                     return@forEach
                                 }

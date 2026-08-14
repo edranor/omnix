@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 package org.edranor.timbrix.feature.catalog.ui
 
 import androidx.compose.foundation.background
@@ -118,9 +120,9 @@ fun EditItemDialog(
     var denominationText by remember {
         mutableStateOf(
             if (!item.denominationName.isNullOrBlank()) {
-                item.denominationName!!
+                item.denominationName
             } else if (!item.denominationSymbol.isNullOrBlank()) {
-                item.denominationSymbol!!
+                item.denominationSymbol
             } else {
                 ""
             },
@@ -292,12 +294,15 @@ fun EditItemDialog(
 
     Dialog(
         onDismissRequest = attemptClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = false,
+            ),
     ) {
         Surface(
-            // 95% of screen
-            modifier = Modifier.fillMaxSize(0.95f),
-            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.fillMaxSize(1f),
+            shape = androidx.compose.ui.graphics.RectangleShape,
             color = MaterialTheme.colorScheme.background,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -324,7 +329,10 @@ fun EditItemDialog(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                ),
                             tooltip = { PlainTooltip { Text("Toggle Layout Edit") } },
                             state = rememberTooltipState(),
                         ) {
@@ -337,7 +345,10 @@ fun EditItemDialog(
                             }
                         }
                         TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                ),
                             tooltip = { PlainTooltip { Text("Close") } },
                             state = rememberTooltipState(),
                         ) {
@@ -774,7 +785,7 @@ fun EditDetailsTab(
                                                     val allOptions = autocompleteValues[lookupKey] ?: emptyList()
                                                     val suggestions =
                                                         if (isTyping && !denominationText.isNullOrBlank()) {
-                                                            allOptions.filter { it.contains(denominationText ?: "", ignoreCase = true) }
+                                                            allOptions.filter { it.contains(denominationText, ignoreCase = true) }
                                                         } else {
                                                             allOptions
                                                         }
@@ -794,9 +805,11 @@ fun EditDetailsTab(
                                                             },
                                                             label = { Text(ruleForRemovable?.label ?: "Denomination") },
                                                             modifier =
-                                                                Modifier.menuAnchor(
-                                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
-                                                                ).fillMaxWidth(),
+                                                                Modifier
+                                                                    .menuAnchor(
+                                                                        type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
+                                                                    )
+                                                                    .fillMaxWidth(),
                                                             trailingIcon = {
                                                                 ExposedDropdownMenuDefaults.TrailingIcon(
                                                                     expanded = expanded,
@@ -961,12 +974,14 @@ fun EditDetailsTab(
                                                         value = value,
                                                         onValueChange = {},
                                                         readOnly = true,
-                                                        label = { Text(ruleForRemovable?.label ?: key) },
+                                                        label = { Text(ruleForRemovable.label ?: key) },
                                                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                                                         modifier =
-                                                            Modifier.menuAnchor(
-                                                                type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                                            ).fillMaxWidth(),
+                                                            Modifier
+                                                                .menuAnchor(
+                                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                                )
+                                                                .fillMaxWidth(),
                                                         isError = isError,
                                                         supportingText = { errorMsg?.let { Text(it) } },
                                                     )
@@ -999,7 +1014,7 @@ fun EditDetailsTab(
                                                 if (isAutocomplete) {
                                                     var expanded by remember { mutableStateOf(false) }
                                                     var isTyping by remember { mutableStateOf(false) }
-                                                    val lookupKey = rule?.name ?: key
+                                                    val lookupKey = rule.name
                                                     val allOptions = autocompleteValues[lookupKey] ?: emptyList()
                                                     val suggestions =
                                                         if (isTyping && value.isNotBlank()) {
@@ -1029,7 +1044,7 @@ fun EditDetailsTab(
                                                                 isTyping = true
                                                                 expanded = true
                                                             },
-                                                            label = { Text(ruleForRemovable?.label ?: key) },
+                                                            label = { Text(ruleForRemovable.label ?: key) },
                                                             trailingIcon = {
                                                                 if (isReadOnly) {
                                                                     Icon(
@@ -1047,13 +1062,15 @@ fun EditDetailsTab(
                                                                 if (isReadOnly) {
                                                                     Modifier.fillMaxWidth()
                                                                 } else {
-                                                                    Modifier.menuAnchor(
-                                                                        type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
-                                                                    ).fillMaxWidth()
+                                                                    Modifier
+                                                                        .menuAnchor(
+                                                                            type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
+                                                                        )
+                                                                        .fillMaxWidth()
                                                                 },
                                                             enabled = true,
                                                             readOnly = isReadOnly,
-                                                            singleLine = !(rule?.wrap ?: false),
+                                                            singleLine = !rule.wrap,
                                                             isError = isError,
                                                             supportingText = { errorMsg?.let { Text(it) } },
                                                         )
