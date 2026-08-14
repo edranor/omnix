@@ -25,6 +25,9 @@ class CountriesRepository(
      * Retrieves an existing country by name, or creates a new one if it doesn't exist.
      *
      * @param name The name of the country.
+     * @param code The country code.
+     * @param shortName A short display name for the country.
+     * @param id The optional ID to use if creating a new country.
      * @return The string ID of the retrieved or newly created country.
      */
     fun getOrCreateCountry(
@@ -170,6 +173,12 @@ class CountriesRepository(
         return newId
     }
 
+    /**
+     * Retrieves a denomination by its ID.
+     *
+     * @param id The ID of the denomination.
+     * @return The denomination model or null if not found.
+     */
     fun getDenominationById(id: String): org.edranor.timbrix.feature.referencedata.domain.DenominationModel? {
         return queries.getDenominationById(id).executeAsOneOrNull()?.toDomainModel()
     }
@@ -214,6 +223,7 @@ class CountriesRepository(
      * @param symbol The currency symbol.
      * @param displayName The full display name for the denomination.
      * @param isSymbolPrefix True if the symbol should be displayed before the value.
+     * @param baseMultiplier The multiplier to convert to a base unit.
      */
     fun updateDenominationDetails(
         id: String,
@@ -233,6 +243,7 @@ class CountriesRepository(
      * @param importMatchString The string to match during imports.
      * @param targetDenominationId The ID of the denomination to map to.
      * @param valueMultiplier The multiplier to apply to the face value.
+     * @param asFraction Whether the value should be treated as a fraction.
      */
     fun createDenominationRule(
         categoryId: String,
@@ -254,6 +265,11 @@ class CountriesRepository(
         )
     }
 
+    /**
+     * Inserts or updates a denomination in the database.
+     *
+     * @param denomination The denomination model to upsert.
+     */
     fun upsertDenomination(denomination: org.edranor.timbrix.feature.referencedata.domain.DenominationModel) {
         queries.insertCountryDenomination(
             denomination.id,

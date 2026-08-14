@@ -13,8 +13,18 @@ import kotlinx.coroutines.launch
 import org.edranor.timbrix.core.utils.getFormattedTimestamp
 import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
 
+/**
+ * Defines the supported data export formats.
+ */
 enum class ExportFormat { CSV, JSON }
 
+/**
+ * A dialog allowing users to configure and trigger a data export.
+ *
+ * @param viewModel The catalog view model to provide datasets and execute the export.
+ * @param onDismiss Callback invoked to close the dialog.
+ * @param onExportRequested Callback invoked when the export is ready, providing the file content and name.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("FunctionName")
 @Composable

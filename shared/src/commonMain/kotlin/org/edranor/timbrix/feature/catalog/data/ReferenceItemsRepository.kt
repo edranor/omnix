@@ -116,6 +116,16 @@ class ReferenceItemsRepository(
             .mapToOne(dispatcher)
     }
 
+    /**
+     * Searches for catalog items using an Abstract Syntax Tree (AST) query.
+     *
+     * @param ast The AST query expression.
+     * @param limit The maximum number of records to retrieve.
+     * @param offset The number of records to skip.
+     * @param categoryId An optional category ID to filter by.
+     * @param sortAst The sorting configuration.
+     * @return A list of matching [ReferenceItemModel] objects.
+     */
     suspend fun searchByAstPaged(
         ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr?,
         limit: Long,
@@ -205,6 +215,13 @@ class ReferenceItemsRepository(
             result.mapNotNull { itemMap[it] }
         }
 
+    /**
+     * Gets the total count of catalog items matching an AST query.
+     *
+     * @param ast The AST query expression.
+     * @param categoryId An optional category ID to filter by.
+     * @return The total number of matching records.
+     */
     suspend fun searchByAstCount(
         ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr,
         categoryId: String? = null,
@@ -251,6 +268,14 @@ class ReferenceItemsRepository(
             ).value
         }
 
+    /**
+     * Retrieves distinct values for a specific field based on an AST query.
+     *
+     * @param field The field to get distinct values for.
+     * @param ast The AST query expression.
+     * @param categoryId An optional category ID to filter by.
+     * @return A list of distinct values for the field.
+     */
     suspend fun getDistinctValues(
         field: String,
         ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr?,
@@ -354,6 +379,8 @@ class ReferenceItemsRepository(
 
     /**
      * Retrieves all unique tags/themes across all catalog items.
+     *
+     * @return A flow emitting a list of unique tags.
      */
     fun getAllTags(): Flow<List<String>> {
         return queries.getAllReferenceItemDetails(categoryId = null)
@@ -746,6 +773,9 @@ class ReferenceItemsRepository(
 
     /**
      * Retrieves the raw byte array of an image blob by its ID.
+     *
+     * @param id The ID of the image blob.
+     * @return The raw image bytes, or null if not found.
      */
     suspend fun getImageBlob(id: String): ByteArray? {
         return withContext(dispatcher) {
@@ -903,6 +933,14 @@ class ReferenceItemsRepository(
             .map { list -> list.map { it.toDomainModel() } }
     }
 
+    /**
+     * Saves a search query as a dataset for a category.
+     *
+     * @param categoryId The ID of the category.
+     * @param name The name of the dataset.
+     * @param queryString The search query string.
+     * @param sortQuery The sort query string.
+     */
     suspend fun saveDataset(
         categoryId: String,
         name: String,

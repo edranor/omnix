@@ -57,13 +57,27 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import timbrix_kmp.shared.generated.resources.*
 
 /**
- * A dialog allowing users to select which columns to display in the Catalog Table.
+ * State representing the configuration of the catalog column settings panel.
  *
- * @param visibleColumns The list of currently active columns.
- * @param availableColumns The list of all available columns to select from.
- * @param onColumnToggle Callback invoked when a column's visibility is toggled.
- * @param onColumnReorder Callback invoked when a column is dragged to reorder.
- * @param onDismiss Callback invoked to close the dialog.
+ * @property visibleColumns The list of currently active columns.
+ * @property availableColumns The list of all available columns to select from.
+ * @property columnAlignments A map of column IDs to their configured text alignment.
+ * @property columnWeights A map of column IDs to their configured width weight.
+ * @property columnAbbreviations A map of column IDs to their custom abbreviation text.
+ * @property showAdvancedSettings True to display the table layout settings; false to display the card layout settings.
+ * @property cardColumnSpacing The horizontal spacing between columns in the card layout.
+ * @property cardImageSpacing The spacing between the image and the text in the card layout.
+ * @property cardImageSize The size of the image in the card layout.
+ * @property cardMaxHeight The maximum height of a card.
+ * @property cardTitleFieldCount The number of fields at the top of the card layout to treat as title fields.
+ * @property cardTitleFontSize The font size for the card title fields.
+ * @property cardTitleSpacing The spacing between card title fields.
+ * @property cardRepeatedTitleColumnIds A set of column IDs that should be repeated in the body of the card even if they are in the title.
+ * @property tableTitleFieldCount The number of fields to treat as sticky title fields in the table layout.
+ * @property tableRepeatedTitleColumnIds A set of column IDs that should be repeated in the body of the table even if they are in the title.
+ * @property isDiscoveringFields True if dynamic fields are currently being discovered.
+ * @property cardShowImages True if images should be shown in the card layout.
+ * @property panelOnLeft True if the settings panel is docked on the left side of the screen.
  */
 data class ColumnSettingsState(
     val visibleColumns: List<CatalogColumn>,
@@ -87,6 +101,30 @@ data class ColumnSettingsState(
     val panelOnLeft: Boolean = false,
 )
 
+/**
+ * Callbacks for all user interactions within the column settings panel.
+ *
+ * @property onToggle Callback invoked to toggle a column's visibility.
+ * @property onAlignmentToggle Callback invoked to cycle a column's text alignment.
+ * @property onWeightChange Callback invoked when a column's width weight is adjusted.
+ * @property onAbbreviationChange Callback invoked when a column's custom abbreviation is changed.
+ * @property onReorder Callback invoked when a column is dragged to a new position.
+ * @property onToggleSide Callback invoked to move the settings panel to the other side of the screen.
+ * @property onClose Callback invoked to close the settings panel.
+ * @property onCardColumnSpacingChange Callback invoked to change card column spacing.
+ * @property onCardImageSpacingChange Callback invoked to change card image spacing.
+ * @property onCardImageSizeChange Callback invoked to change card image size.
+ * @property onCardMaxHeightChange Callback invoked to change card maximum height.
+ * @property onCardTitleFieldCountChange Callback invoked to change the number of title fields on cards.
+ * @property onCardTitleFontSizeChange Callback invoked to change the title font size on cards.
+ * @property onCardTitleSpacingChange Callback invoked to change the title spacing on cards.
+ * @property onToggleCardRepeatTitleColumn Callback invoked to toggle whether a title field is repeated in the card body.
+ * @property onTableTitleFieldCountChange Callback invoked to change the number of title fields in tables.
+ * @property onToggleTableRepeatTitleColumn Callback invoked to toggle whether a title field is repeated in the table body.
+ * @property onDiscoverDynamicFields Callback invoked to discover new dynamic detail fields.
+ * @property onToggleCardShowImages Callback invoked to toggle the display of images on cards.
+ * @property onSaveAsDefault Callback invoked to save the current layout as the default for the category.
+ */
 data class ColumnSettingsEvents(
     val onToggle: (CatalogColumn) -> Unit,
     val onAlignmentToggle: (CatalogColumn) -> Unit,

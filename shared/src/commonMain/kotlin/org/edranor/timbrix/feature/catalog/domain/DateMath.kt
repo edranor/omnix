@@ -1,5 +1,12 @@
 package org.edranor.timbrix.feature.catalog.domain
 
+/**
+ * Parses a date string into a numerical format YYYYMMDD.
+ * Returns null if the date cannot be parsed.
+ *
+ * @param date The date string to parse.
+ * @return A Long representing the date, or null if parsing fails.
+ */
 fun parseDateToNum(date: String?): Long? {
     if (date.isNullOrBlank()) return null
 

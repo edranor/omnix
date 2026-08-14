@@ -15,6 +15,13 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 
+/**
+ * A dialog that allows users to search the catalog for a specific reference item to set as a variant parent.
+ *
+ * @param onSearch A suspend function that executes the search query and returns matching reference items.
+ * @param onItemSelected Callback invoked when a search result is selected, providing its source ID and reference.
+ * @param onDismissRequest Callback invoked when the dialog is dismissed or canceled.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VariantSearchDialog(

@@ -2,10 +2,17 @@ package org.edranor.timbrix.feature.catalog.domain
 
 import kotlinx.serialization.json.*
 
+/**
+ * Helper object for evaluating and applying derived field templates.
+ */
 object DerivedFieldsHelper {
     /**
      * Applies template logic for all derived fields in [schema] to the provided [details] json.
      * Returns a new JsonObject with the updated derived fields.
+     *
+     * @param details The original item details as a JsonObject.
+     * @param schema The list of field definitions for the category.
+     * @return A new JsonObject containing the updated derived fields.
      */
     fun applyDerivedFields(
         details: JsonObject,

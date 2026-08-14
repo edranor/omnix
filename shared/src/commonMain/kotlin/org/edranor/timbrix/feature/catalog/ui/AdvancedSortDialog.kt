@@ -23,6 +23,14 @@ import androidx.compose.ui.window.DialogProperties
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+/**
+ * Represents a single sort condition in the advanced sort builder.
+ *
+ * @property entity The entity type being sorted (e.g., "Item").
+ * @property attribute The specific attribute of the entity to sort by.
+ * @property isAscending True if sorting in ascending order, false for descending.
+ * @property id A unique identifier for this sort condition.
+ */
 data class SortCondition(
     val entity: String = "Item",
     val attribute: String = "Title",
@@ -30,6 +38,14 @@ data class SortCondition(
     val id: Long = kotlin.random.Random.nextLong(),
 )
 
+/**
+ * A dialog for building advanced sort queries with multiple sort conditions.
+ *
+ * @param initialSortQuery The initial sort query string to parse and display.
+ * @param onDismissRequest Callback invoked when the user dismisses the dialog.
+ * @param onApplySort Callback invoked with the final sort query string when the user applies the sort.
+ * @param dynamicDetailFields A list of dynamic detail fields to include in the sort options.
+ */
 @Composable
 fun AdvancedSortDialog(
     initialSortQuery: String = "",

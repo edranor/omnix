@@ -20,6 +20,15 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
+/**
+ * Represents a single search condition in the advanced search builder.
+ *
+ * @property entity The entity type (e.g., "Item", "Country").
+ * @property attribute The specific attribute of the entity to search on.
+ * @property operator The comparison operator (e.g., "=", "LIKE").
+ * @property value The value to compare against.
+ * @property logicalOp The logical operator connecting this condition to the next one (e.g., "AND", "OR").
+ */
 data class SearchCondition(
     var entity: String = "Item",
     var attribute: String = "Title",
@@ -29,6 +38,16 @@ data class SearchCondition(
     var logicalOp: String = "AND",
 )
 
+/**
+ * A dialog for building advanced search queries with multiple conditions.
+ *
+ * @param initialQuery The initial search query string to parse and display.
+ * @param onDismissRequest Callback invoked when the user dismisses the dialog.
+ * @param onApplyQuery Callback invoked with the final query string when the user applies the search.
+ * @param fetchSuggestions Optional callback to fetch autocomplete suggestions for a given field and context.
+ * @param fetchMatchCount Optional callback to fetch the number of items matching the current query.
+ * @param dynamicDetailFields A list of dynamic detail fields to include in the search options.
+ */
 @Composable
 fun AdvancedSearchDialog(
     initialQuery: String = "",
@@ -372,6 +391,14 @@ fun AdvancedSearchDialog(
     }
 }
 
+/**
+ * A simple dropdown menu component for selecting an option from a list.
+ *
+ * @param options The list of options to display.
+ * @param selected The currently selected option.
+ * @param onSelected Callback invoked when an option is selected.
+ * @param modifier The modifier to apply to this component.
+ */
 @Composable
 fun SimpleDropdown(
     options: List<String>,
@@ -406,6 +433,17 @@ fun SimpleDropdown(
     }
 }
 
+/**
+ * A text field component with autocomplete suggestions for values.
+ *
+ * @param value The current value in the text field.
+ * @param onValueChange Callback invoked when the value changes.
+ * @param field The field being searched on (used for fetching suggestions).
+ * @param previousConditionsStr The previous query string context (used for fetching context-aware suggestions).
+ * @param fetchSuggestions Callback to fetch autocomplete suggestions.
+ * @param placeholder The placeholder text to display when empty.
+ * @param modifier The modifier to apply to this component.
+ */
 @Composable
 fun ValueFieldWithSuggestions(
     value: String,

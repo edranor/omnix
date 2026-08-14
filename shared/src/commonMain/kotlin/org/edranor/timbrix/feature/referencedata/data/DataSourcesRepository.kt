@@ -41,6 +41,11 @@ class DataSourcesRepository(
 
     /**
      * Adds a new data source.
+     *
+     * @param id The ID of the new data source.
+     * @param name The name of the data source.
+     * @param code The optional code for the data source.
+     * @param baseUrl The optional base URL for the data source.
      */
     fun addDataSource(
         id: String,
@@ -53,6 +58,11 @@ class DataSourcesRepository(
 
     /**
      * Updates an existing data source.
+     *
+     * @param id The ID of the data source to update.
+     * @param name The new name of the data source.
+     * @param code The new optional code for the data source.
+     * @param baseUrl The new optional base URL for the data source.
      */
     fun updateDataSource(
         id: String,
@@ -66,6 +76,7 @@ class DataSourcesRepository(
     /**
      * Deletes a data source.
      *
+     * @param id The ID of the data source to delete.
      * @throws IllegalStateException if there are catalog items associated with the data source.
      */
     fun deleteDataSource(id: String) {

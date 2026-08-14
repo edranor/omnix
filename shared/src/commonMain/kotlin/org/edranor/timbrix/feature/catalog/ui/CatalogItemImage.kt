@@ -58,10 +58,18 @@ import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
  * It also supports drag-and-drop actions for assigning new images to the item.
  *
  * @param item The catalog reference item model containing the image references.
+ * @param imagePath The path to the image to display, defaulting to the item's primary image.
  * @param onImageDropped Optional callback invoked when a new image file is dropped onto this component.
  * @param onLoadImageBlob Optional callback to suspend and load image byte array data from local storage.
  * @param modifier The modifier to be applied to the underlying Surface.
  * @param contentScale Determines how the image should be scaled inside its container.
+ * @param alignment The alignment of the image within its container.
+ * @param backgroundColor Optional background color for the image container.
+ * @param contentPadding Padding applied around the image content.
+ * @param enableHoverZoom Whether to zoom the image slightly when hovered.
+ * @param enableLightbox Whether clicking the image opens it in a full-screen lightbox.
+ * @param onLightboxDismissed Optional callback invoked when the lightbox is dismissed, providing the last viewed index.
+ * @param interactionSource The interaction source for handling hover and click events.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable

@@ -29,6 +29,22 @@ import org.edranor.timbrix.ui.components.CrudListEditor
 import org.jetbrains.compose.resources.stringResource
 import timbrix_kmp.shared.generated.resources.*
 
+/**
+ * A Composable that provides a UI for managing data sources.
+ *
+ * @param dataSources The list of data sources to display.
+ * @param editingDataSource The data source currently being edited, or null if none.
+ * @param deletingDataSource The data source currently staged for deletion, or null if none.
+ * @param isAdding Whether the user is currently adding a new data source.
+ * @param appError An optional error message to display in a dialog.
+ * @param onSetAdding Callback to toggle the adding state.
+ * @param onSetEditing Callback to set or clear the data source being edited.
+ * @param onAttemptDelete Callback when the user initiates a deletion of a data source.
+ * @param onConfirmDelete Callback when the user confirms the deletion.
+ * @param onCancelDelete Callback to cancel an ongoing deletion.
+ * @param onSave Callback to save a data source.
+ * @param onClearError Callback to dismiss the error dialog.
+ */
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun DataSourceEditor(

@@ -92,6 +92,11 @@ class CategoriesRepository(
         queries.insertCategory(id, name, schemaToInsert, defaultCatalogId)
     }
 
+    /**
+     * Inserts or updates a category in the database.
+     *
+     * @param category The category model to upsert.
+     */
     fun upsertCategory(category: org.edranor.timbrix.feature.referencedata.domain.CategoryModel) {
         queries.upsertCategory(
             category.id,
@@ -122,8 +127,7 @@ class CategoriesRepository(
      * Adds a new category to the database, automatically generating an ID based on the name.
      *
      * @param name The display name of the category.
-     * @param uiSchema The JSON string representing the UI schema for the category's dynamic properties.
-     * @param validationSchema The JSON string representing the validation schema for the category's dynamic properties.
+     * @param schemaDefinition The JSON string representing the schema for the category's dynamic properties.
      * @param defaultCatalogId The optional ID of a default catalog for this category.
      */
     fun addCategory(

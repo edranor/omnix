@@ -5,6 +5,13 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.edranor.timbrix.database.Reference_item
 
+/**
+ * Represents a reference to this item in a specific catalog.
+ *
+ * @property code The catalog code.
+ * @property name The name of the catalog.
+ * @property value The value/ID within that catalog.
+ */
 @Serializable
 data class CatalogReference(
     val code: String,
@@ -26,6 +33,7 @@ data class CatalogReference(
  * @property issueDate The full date the item was issued.
  * @property issueDateNum The sortable numerical representation of the issue date.
  * @property faceValue The face value string as provided in the source.
+ * @property faceValueNum The numerical representation of the face value.
  * @property denominationId The ID of the denomination for this item's face value.
  * @property denominationName The name of the denomination (e.g. "Pound").
  * @property denominationSymbol The symbol of the denomination (e.g. "£").
@@ -33,11 +41,20 @@ data class CatalogReference(
  * @property denominationIsSymbolPrefix True if the symbol should be prefixed before the value.
  * @property sourceId The ID of the external data source from which this item was imported (e.g., "src_colnect").
  * @property sourceRef The external reference or identifier for this item within the source.
+ * @property majorVariantRootSourceId The source ID of the major variant root item.
  * @property majorVariantRootSourceRef The source reference of the major variant root item, if applicable.
+ * @property minorVariantRootSourceId The source ID of the minor variant root item.
  * @property minorVariantRootSourceRef The source reference of the minor variant root item, if applicable.
+ * @property overprintRootSourceId The source ID of the overprint root item.
  * @property overprintRootSourceRef The source reference of the overprint root item, if applicable.
  * @property catalogCode The primary catalog code for this item.
  * @property defaultCatalogName The name of the default catalog.
+ * @property defaultCatalogFullName The full name of the default catalog.
+ * @property sourceCode The primary source code for this item.
+ * @property sourceFullName The full name of the primary source.
+ * @property allCatalogs A list of all catalog references associated with this item.
+ * @property primaryImage The primary image path or URL.
+ * @property images A list of all image paths or URLs associated with this item.
  * @property details Additional sparse metadata details stored as JSON.
  */
 @Serializable

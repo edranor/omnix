@@ -1,10 +1,24 @@
 package org.edranor.timbrix.feature.catalog.domain
 
+/**
+ * Represents a single sorting expression.
+ *
+ * @property field The field to sort by.
+ * @property isAscending True if sorting in ascending order, false for descending.
+ */
 data class SortExpr(
     val field: String,
     val isAscending: Boolean = true,
 )
 
+/**
+ * State representing an active catalog search query and its sorting configuration.
+ *
+ * @property query The active search query text.
+ * @property page The current page number.
+ * @property categoryId The ID of the currently selected category, or null if unselected.
+ * @property sortQuery The unparsed sort query string.
+ */
 data class SortQueryState(
     val query: String,
     val page: Int,
@@ -15,8 +29,15 @@ data class SortQueryState(
 /**
  * Parses a comma-separated string of sort fields and directions.
  * Example: "Country ASC, Year DESC, FaceValue"
+ *
+ * @param input The raw sort query string to parse.
  */
 class CatalogSortParser(private val input: String) {
+    /**
+     * Parses the input string into a list of [SortExpr].
+     *
+     * @return A list of parsed sort expressions, or an empty list if input is blank.
+     */
     fun parse(): List<SortExpr> {
         if (input.isBlank()) return emptyList()
         val expressions = mutableListOf<SortExpr>()

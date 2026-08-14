@@ -64,14 +64,19 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  * @property readOnly Whether the field is read-only (often used for templated/derived fields).
  * @property required Whether the field must not be blank before saving.
  * @property wrap Whether the text input should wrap multiple lines instead of being a single line.
+ * @property section The section where the field should be grouped.
+ * @property id The unique identifier of the field model.
+ * @property label The display label of the field.
  */
 data class DynamicFieldModel(
     val name: String,
     val label: String = "",
     val type: String = "text",
     val regex: String? = null,
-    val allowedValues: String = "", // Comma-separated
-    val importAliases: String = "", // Comma-separated
+    // Comma-separated
+    val allowedValues: String = "",
+    // Comma-separated
+    val importAliases: String = "",
     val template: String = "",
     val isIgnored: Boolean = false,
     val inLists: Boolean = true,

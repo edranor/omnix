@@ -36,6 +36,11 @@ import org.edranor.timbrix.ui.components.CodeWithInfoPopup
 
 /**
  * Represents a configured catalog column, including its layout weight and alignment.
+ *
+ * @property column The catalog column definition.
+ * @property weight The relative width layout weight for the column.
+ * @property alignment The text or content alignment for the column.
+ * @property customAbbreviation An optional custom abbreviation or label override for the column header.
  */
 data class ResolvedCatalogColumn(
     val column: CatalogColumn,

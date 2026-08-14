@@ -110,6 +110,12 @@ class DynamicQueryBuilder {
         }
     }
 
+    /**
+     * Maps a logical field name from the AST to the actual SQL column or JSON extract path.
+     *
+     * @param field The logical field name provided by the user.
+     * @return The corresponding SQL representation of the field, or null if unknown.
+     */
     fun mapFieldToColumn(field: String): String? {
         val lowerField = field.lowercase()
         // Standard columns

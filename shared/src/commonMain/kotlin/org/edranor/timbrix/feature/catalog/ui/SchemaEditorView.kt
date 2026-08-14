@@ -33,12 +33,25 @@ import org.edranor.timbrix.feature.catalog.domain.FieldDefinition
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+/**
+ * Represents a field currently being configured in the schema editor.
+ *
+ * @property id A unique identifier for the editor UI to track this field.
+ * @property field The actual field definition being edited.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 data class EditorField(
     val id: String = org.edranor.timbrix.core.utils.generateUuidString(),
     val field: FieldDefinition,
 )
 
+/**
+ * A dialog view for visually editing the validation schema and layout rules of dynamic fields.
+ *
+ * @param schema The current list of field definitions to edit.
+ * @param onUpdateSchema Callback invoked with the updated list of field definitions when changes are saved.
+ * @param onClose Callback invoked to dismiss the editor view.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SchemaEditorView(

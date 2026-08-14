@@ -45,7 +45,8 @@ import timbrix_kmp.shared.generated.resources.*
  * @param onAttemptDelete Callback when the user initiates a deletion of a category.
  * @param onConfirmDelete Callback when the user confirms the deletion.
  * @param onCancelDelete Callback to cancel an ongoing deletion.
- * @param onSave Callback to save a category with its name, UI schema, validation schema, and default catalog ID.
+ * @param onSave Callback to save a category with its name, schema definition, default catalog ID, and reapply flag.
+ * @param onInferSchema Callback to infer schema fields from existing category data.
  * @param onClearError Callback to dismiss the error dialog.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)

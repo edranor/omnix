@@ -1161,6 +1161,15 @@ fun CatalogScreen(
     }
 }
 
+/**
+ * A dialog that allows users to save the current search and sort queries as a dataset.
+ *
+ * @param existingDatasets The list of currently saved datasets.
+ * @param hasActiveSort True if the current catalog view has an active sort query.
+ * @param onDismiss Callback invoked when the dialog is dismissed.
+ * @param onSaveNew Callback invoked to save a new dataset, providing its name and whether to include the sort query.
+ * @param onUpdateExisting Callback invoked to update an existing dataset, providing its ID and whether to include the sort query.
+ */
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 @Composable
 fun SaveDatasetDialog(

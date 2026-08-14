@@ -18,6 +18,7 @@ enum class ColumnAlignment {
  * @property title Human-readable title displayed in the table header.
  * @property weight Layout weight determining how wide the column should be relative to others.
  * @property alignment Horizontal alignment of the column content (defaults to Left).
+ * @property abbreviation Optional shortened title for tight column layouts.
  */
 sealed class CatalogColumn(
     val id: String,

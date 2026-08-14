@@ -2,7 +2,16 @@ package org.edranor.timbrix.domain.utils
 
 import kotlin.math.round
 
+/**
+ * Utility object for parsing and formatting fractional numbers, including Unicode fractions.
+ */
 object FractionalMath {
+    /**
+     * Parses a string representation of a number, including fractions, to a Double.
+     *
+     * @param value The string to parse.
+     * @return The parsed Double value, or null if parsing fails.
+     */
     fun parseToDouble(value: String): Double? {
         val clean = value.replace(",", ".")
         val doubleVal = clean.toDoubleOrNull()
@@ -65,6 +74,12 @@ object FractionalMath {
         return null
     }
 
+    /**
+     * Formats a Double value into a string with Unicode fractions if applicable.
+     *
+     * @param value The Double value to format.
+     * @return The formatted string representation.
+     */
     fun formatFraction(value: Double): String {
         val rounded = round(value * 100).toInt()
         val intPart = value.toInt()

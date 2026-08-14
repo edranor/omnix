@@ -52,6 +52,9 @@ import sh.calvin.reorderable.ReorderableItem
  * @param onSetPrimaryImage Callback to set a specific image as the primary cover.
  * @param onDeleteImage Callback to remove an image.
  * @param onReorderImages Callback invoked when the image order is changed via drag-and-drop.
+ * @param onUpdateSchema Optional callback to update the validation schema rules.
+ * @param dataSources A list of data sources for fetching reference data for variants.
+ * @param onSearchReferenceItem Optional callback to search for another reference item.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,11 +130,6 @@ fun EditItemDialog(
         remember {
             item.details["_user_added_keys"]?.let {
                 if (it is JsonArray) {
-/**
-                     * A comprehensive dialog for editing a [ReferenceItemModel].
-                     * Contains tabs for modifying Details (dynamic fields with validation), Images, Catalogs, Tags, and viewing Variants.
-                     * Ensures that modifications adhere to the category-specific [org.edranor.timbrix.feature.catalog.domain.FieldDefinition]s before allowing a save.
-                     */
                     it.map { el -> if (el is JsonPrimitive) el.content else el.toString() }.toSet()
                 } else {
                     emptySet()
@@ -524,6 +522,9 @@ fun EditItemDialog(
     }
 }
 
+/**
+ * A tab content composable that renders the dynamic and fixed details fields for the item being edited.
+ */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun EditDetailsTab(
@@ -1161,6 +1162,9 @@ fun EditDetailsTab(
     }
 }
 
+/**
+ * A tab content composable that allows managing the images associated with an item.
+ */
 @Composable
 fun EditImagesTab(
     itemImages: List<org.edranor.timbrix.database.Reference_item_image>,
@@ -1503,6 +1507,9 @@ private fun EditTagsTab(
     }
 }
 
+/**
+ * A tab content composable that allows managing the catalog references for an item.
+ */
 @Composable
 fun EditCatalogsTab(
     catalogsList: MutableList<org.edranor.timbrix.feature.catalog.domain.CatalogReference>,

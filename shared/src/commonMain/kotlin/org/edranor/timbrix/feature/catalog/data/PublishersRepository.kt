@@ -71,6 +71,11 @@ class PublishersRepository(
         queries.insertPublisher(newId, code, name)
     }
 
+    /**
+     * Inserts a new publisher or updates it if it already exists.
+     *
+     * @param publisher The [PublisherModel] domain model to upsert.
+     */
     fun upsertPublisher(publisher: PublisherModel) {
         queries.upsertPublisher(publisher.id, publisher.code, publisher.name)
     }

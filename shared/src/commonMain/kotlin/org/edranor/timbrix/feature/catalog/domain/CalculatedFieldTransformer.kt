@@ -4,10 +4,19 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+/**
+ * Applies dynamic transformations to calculate derived fields based on raw item details.
+ */
 object CalculatedFieldTransformer {
     /**
      * Applies data source and category specific formatting rules to raw JSON details.
      * Use this during import, or as a batch job to retroactively format data.
+     *
+     * @param sourceId The ID of the data source for the item.
+     * @param categoryName The category name of the item.
+     * @param details The raw JSON details to transform.
+     * @param rules The list of transformation rules to evaluate.
+     * @return A new JSON object containing the transformed details.
      */
     fun applyRules(
         sourceId: String?,
