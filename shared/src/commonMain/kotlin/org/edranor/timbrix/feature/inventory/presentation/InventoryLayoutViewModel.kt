@@ -153,6 +153,7 @@ class InventoryLayoutViewModel(
                 )
             }
         } catch (e: Exception) {
+            e.printStackTrace()
             // Ignore
         }
     }

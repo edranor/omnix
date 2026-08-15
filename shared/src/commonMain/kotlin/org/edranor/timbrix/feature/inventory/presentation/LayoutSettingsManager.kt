@@ -90,7 +90,7 @@ class LayoutSettingsManager(
         isTable: Boolean,
     ): List<CatalogColumn> {
         val key = if (isTable) SETTING_VISIBLE_COLUMNS else SETTING_CARD_VISIBLE_COLUMNS
-        val saved = databaseSettingsRepository?.getSetting(getSettingKey(key, categoryId))
+        val saved = settingsRepository?.getSetting(getSettingKey(key, categoryId))
         return if (!saved.isNullOrBlank()) {
             val ids = saved.split(",")
             val loaded = ids.mapNotNull { id -> allColumns.find { it.id == id } }
