@@ -6,10 +6,11 @@ plugins {
     alias(libs.plugins.sqldelight)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.dokka)
+    jacoco
 }
 
 kotlin {
-    androidLibrary {
+    android {
         namespace = "org.edranor.timbrix.shared"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
@@ -88,4 +89,19 @@ sqldelight {
             dialect("app.cash.sqldelight:sqlite-3-38-dialect:2.0.2")
         }
     }
+}
+
+tasks.register<JacocoReport>("jacocoTestReport") {
+    dependsOn(tasks.named("jvmTest"))
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+    classDirectories.setFrom(
+        fileTree(layout.buildDirectory.dir("classes/kotlin/jvm/main")) {
+            exclude("**/*Test*.*")
+        },
+    )
+    sourceDirectories.setFrom(files("src/commonMain/kotlin", "src/jvmMain/kotlin"))
+    executionData.setFrom(files(layout.buildDirectory.file("jacoco/jvmTest.exec")))
 }
