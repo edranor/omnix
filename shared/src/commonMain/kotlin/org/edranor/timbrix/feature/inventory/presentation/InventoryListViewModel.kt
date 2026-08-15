@@ -88,40 +88,39 @@ class InventoryListViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val items =
+    val items: kotlinx.coroutines.flow.Flow<List<InventoryItemDetailsModel>> =
         combine(
-            combine(_searchQuery, _currentPage, _activeCategoryId, _sortQuery) { query, page, categoryId, sortQuery ->
-                org.edranor.timbrix.feature.catalog.domain.SortQueryState(query, page, categoryId, sortQuery)
+            combine(_searchQuery, _activeCategoryId, _sortQuery) { query, categoryId, sortQuery ->
+                org.edranor.timbrix.feature.catalog.domain.SortQueryState(query, 0, categoryId, sortQuery)
             },
             totalItems,
             refreshTrigger,
         ) { state, _, _ -> state }.flatMapLatest { state ->
-            val offset = state.page * pageSize
-            val sortAst = org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(state.sortQuery).parse()
+            _currentPage.value = 0
+            _currentPage.map { page ->
+                val offset = page * pageSize
+                val sortAst = org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(state.sortQuery).parse()
 
-            if (state.query.isBlank()) {
-                flow {
-                    emit(
+                val newItems =
+                    if (state.query.isBlank()) {
                         repository?.searchByAstPaged(null, pageSize, offset, state.categoryId, sortAst)
-                            ?: emptyList<InventoryItemDetailsModel>(),
-                    )
-                }
-            } else {
-                try {
-                    val ast =
-                        org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(state.query).parse()
-                            ?: throw IllegalArgumentException("Empty parse result")
-                    flow {
-                        emit(
-                            repository?.searchByAstPaged(
-                                ast, pageSize, offset, state.categoryId, sortAst,
-                            ) ?: emptyList<InventoryItemDetailsModel>(),
-                        )
+                            ?: emptyList<InventoryItemDetailsModel>()
+                    } else {
+                        try {
+                            val ast =
+                                org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(state.query)
+                                    .parse()
+                                    ?: throw IllegalArgumentException("Empty parse result")
+                            repository?.searchByAstPaged(ast, pageSize, offset, state.categoryId, sortAst)
+                                ?: emptyList<InventoryItemDetailsModel>()
+                        } catch (e: Exception) {
+                            println("Search parse error: ${e.message}")
+                            emptyList<InventoryItemDetailsModel>()
+                        }
                     }
-                } catch (e: Exception) {
-                    println("Search parse error: ${e.message}")
-                    flowOf(emptyList<InventoryItemDetailsModel>())
-                }
+                Pair(page, newItems)
+            }.scan(emptyList<InventoryItemDetailsModel>()) { acc, (page, newItems) ->
+                if (page == 0) newItems else acc + newItems
             }
         }
 

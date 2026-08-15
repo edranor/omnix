@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
@@ -46,12 +47,9 @@ import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 @Composable
 fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogCardView(
     items: List<T>,
-    currentPage: Int,
-    totalPages: Int,
     visibleColumns: List<CatalogColumn>,
     columnAbbreviations: Map<String, String> = emptyMap(),
     onNextPage: () -> Unit,
-    onPrevPage: () -> Unit,
     variantCache: Map<String, List<ReferenceItemModel>>,
     onLoadMajorVariants: (String, String) -> Unit,
     onLoadMinorVariants: (String, String) -> Unit,
@@ -74,6 +72,14 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogCardVie
     listState: LazyListState = rememberLazyListState(),
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
+        LaunchedEffect(listState, items.size) {
+            androidx.compose.runtime.snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+                .collect { lastVisibleIndex ->
+                    if (lastVisibleIndex != null && lastVisibleIndex >= items.size - 5 && items.isNotEmpty()) {
+                        onNextPage()
+                    }
+                }
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f),

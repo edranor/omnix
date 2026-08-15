@@ -16,6 +16,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -51,15 +52,12 @@ import org.edranor.timbrix.theme.Dimens
 @Composable
 fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableView(
     items: List<T>,
-    currentPage: Int,
-    totalPages: Int,
     visibleColumns: List<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn>,
     columnAlignments: Map<String, org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment>,
     columnWeights: Map<String, Float>,
     columnAbbreviations: Map<String, String> = emptyMap(),
     listState: LazyListState = rememberLazyListState(),
     onNextPage: () -> Unit,
-    onPrevPage: () -> Unit,
     variantCache: Map<String, List<ReferenceItemModel>>,
     onLoadMajorVariants: (String, String) -> Unit,
     onLoadMinorVariants: (String, String) -> Unit,
@@ -76,6 +74,15 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableVi
 ) {
     val titleColumns = visibleColumns.take(tableTitleFieldCount)
     val bodyColumns = visibleColumns.filter { it !in titleColumns || tableRepeatedTitleColumnIds.contains(it.id) }
+
+    LaunchedEffect(listState, items.size) {
+        androidx.compose.runtime.snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+            .collect { lastVisibleIndex ->
+                if (lastVisibleIndex != null && lastVisibleIndex >= items.size - 5 && items.isNotEmpty()) {
+                    onNextPage()
+                }
+            }
+    }
 
     val resolvedColumns =
         androidx.compose.runtime.remember(bodyColumns, columnWeights, columnAlignments, columnAbbreviations) {

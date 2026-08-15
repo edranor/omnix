@@ -331,29 +331,6 @@ fun CatalogScreen(
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        if (totalPages > 1) {
-                            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(
-                                    onClick = { if (currentPage > 0) viewModel.setPage(currentPage - 1) },
-                                    enabled = currentPage > 0,
-                                ) {
-                                    Text(stringResource(Res.string.previous))
-                                }
-                                Text(
-                                    text = "Page ${currentPage + 1} of $totalPages",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(horizontal = Dimens.paddingMedium),
-                                )
-                                TextButton(
-                                    onClick = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) },
-                                    enabled = currentPage < totalPages - 1,
-                                ) {
-                                    Text(stringResource(Res.string.next))
-                                }
-                            }
-                        }
-                    }
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                         Text(
                             text =
@@ -1035,15 +1012,12 @@ fun CatalogScreen(
                     if (isTableView) {
                         CatalogTableView(
                             items = items!!,
-                            currentPage = currentPage,
-                            totalPages = totalPages,
                             visibleColumns = tableVisibleColumns,
                             columnAlignments = columnAlignments,
                             columnWeights = columnWeights,
                             columnAbbreviations = tableColumnAbbreviations,
                             listState = listState,
                             onNextPage = onNextPage,
-                            onPrevPage = onPrevPage,
                             variantCache = variantCache,
                             onLoadMajorVariants = viewModel::loadMajorVariants,
                             onLoadMinorVariants = viewModel::loadMinorVariants,
@@ -1069,12 +1043,9 @@ fun CatalogScreen(
                     } else {
                         CatalogCardView(
                             items = items!!,
-                            currentPage = currentPage,
-                            totalPages = totalPages,
                             visibleColumns = cardVisibleColumns,
                             columnAbbreviations = cardColumnAbbreviations,
                             onNextPage = onNextPage,
-                            onPrevPage = onPrevPage,
                             variantCache = variantCache,
                             onLoadMajorVariants = viewModel::loadMajorVariants,
                             onLoadMinorVariants = viewModel::loadMinorVariants,

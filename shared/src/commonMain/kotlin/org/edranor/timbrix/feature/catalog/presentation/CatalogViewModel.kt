@@ -8,10 +8,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
@@ -112,38 +114,41 @@ class CatalogViewModel(
 
     /** Paged stream of catalog items based on current search query, page, and active category. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val items =
+    val items: kotlinx.coroutines.flow.Flow<List<ReferenceItemModel>> =
         combine(
-            combine(_searchQuery, _currentPage, _activeCategoryId, _sortQuery) { query, page, categoryId, sortQuery ->
-                org.edranor.timbrix.feature.catalog.domain.SortQueryState(query, page, categoryId, sortQuery)
+            combine(_searchQuery, _activeCategoryId, _sortQuery) { query, categoryId, sortQuery ->
+                org.edranor.timbrix.feature.catalog.domain.SortQueryState(query, 0, categoryId, sortQuery)
             },
             totalItems,
             refreshTrigger,
         ) { state, _, _ -> state }.flatMapLatest { state ->
-            val offset = state.page * pageSize
-            val sortAst = org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(state.sortQuery).parse()
+            _currentPage.value = 0
+            _currentPage.map { page ->
+                val offset = page * pageSize
+                val sortAst = org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(state.sortQuery).parse()
 
-            if (state.query.isBlank()) {
-                kotlinx.coroutines.flow.flow {
-                    emit(repository?.searchByAstPaged(null, pageSize, offset, state.categoryId, sortAst) ?: emptyList<ReferenceItemModel>())
-                }
-            } else {
-                try {
-                    val ast =
-                        org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(state.query).parse()
-                            ?: throw IllegalArgumentException("Empty parse result")
-                    kotlinx.coroutines.flow.flow {
-                        emit(
-                            repository?.searchByAstPaged(
-                                ast, pageSize, offset, state.categoryId, sortAst,
-                            ) ?: emptyList<ReferenceItemModel>(),
-                        )
+                val newItems =
+                    if (state.query.isBlank()) {
+                        repository?.searchByAstPaged(null, pageSize, offset, state.categoryId, sortAst)
+                            ?: emptyList<ReferenceItemModel>()
+                    } else {
+                        try {
+                            val ast =
+                                org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(state.query)
+                                    .parse()
+                                    ?: throw IllegalArgumentException("Empty parse result")
+                            repository?.searchByAstPaged(ast, pageSize, offset, state.categoryId, sortAst)
+                                ?: emptyList<ReferenceItemModel>()
+                        } catch (e: Exception) {
+                            println("Search parse error: ${e.message}, falling back to legacy search.")
+                            repository?.searchReferenceItemsPaged(state.query, pageSize, offset, state.categoryId)
+                                ?.first()
+                                ?: emptyList<ReferenceItemModel>()
+                        }
                     }
-                } catch (e: Exception) {
-                    println("Search parse error: ${e.message}, falling back to legacy search.")
-                    repository?.searchReferenceItemsPaged(state.query, pageSize, offset, state.categoryId)
-                        ?: kotlinx.coroutines.flow.flowOf(emptyList<ReferenceItemModel>())
-                }
+                Pair(page, newItems)
+            }.scan(emptyList<ReferenceItemModel>()) { acc, (page, newItems) ->
+                if (page == 0) newItems else acc + newItems
             }
         }
 

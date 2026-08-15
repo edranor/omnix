@@ -507,8 +507,6 @@ fun InventoryListScreen(
 
                         CatalogTableView(
                             items = items!!,
-                            currentPage = currentPage,
-                            totalPages = totalPages,
                             visibleColumns = visibleColumns,
                             columnAlignments = columnAlignments,
                             columnWeights = columnWeights,
@@ -517,7 +515,6 @@ fun InventoryListScreen(
                             tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
                             tableColumnSpacing = tableColumnSpacing,
                             onNextPage = { viewModel.setPage(currentPage + 1) },
-                            onPrevPage = { viewModel.setPage(currentPage - 1) },
                             variantCache = emptyMap(),
                             onLoadMajorVariants = { _, _ -> },
                             onLoadMinorVariants = { _, _ -> },
@@ -542,12 +539,9 @@ fun InventoryListScreen(
 
                         CatalogCardView(
                             items = items!!,
-                            currentPage = currentPage,
-                            totalPages = totalPages,
                             visibleColumns = visibleColumns,
                             columnAbbreviations = cardColumnAbbreviations,
                             onNextPage = { viewModel.setPage(currentPage + 1) },
-                            onPrevPage = { viewModel.setPage(currentPage - 1) },
                             variantCache = emptyMap(),
                             onLoadMajorVariants = { _, _ -> },
                             onLoadMinorVariants = { _, _ -> },
