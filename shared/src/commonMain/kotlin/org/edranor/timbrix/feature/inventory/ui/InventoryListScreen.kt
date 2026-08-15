@@ -56,7 +56,8 @@ fun InventoryListScreen(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val allColumns by layoutViewModel.allColumns.collectAsState()
+    val layoutState by layoutViewModel.state.collectAsState()
+    val allColumns = layoutState.allColumns
     val savedDatasets by viewModel.savedDatasets.collectAsState()
 
     var showSaveDatasetDialog by remember { mutableStateOf(false) }
@@ -322,7 +323,8 @@ fun InventoryListScreen(
                             Icon(Icons.Outlined.Dashboard, contentDescription = "Design Layout")
                         }
                     }
-                    val isTable by layoutViewModel.isTableView.collectAsState()
+                    val layoutState by layoutViewModel.state.collectAsState()
+                    val isTable = layoutState.isTableView
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
                         tooltip = { PlainTooltip { Text(if (isTable) "Switch to Cards" else "Switch to Table") } },
@@ -373,7 +375,8 @@ fun InventoryListScreen(
         },
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            val isTable by layoutViewModel.isTableView.collectAsState()
+            val layoutState by layoutViewModel.state.collectAsState()
+            val isTable = layoutState.isTableView
 
             Column(modifier = Modifier.fillMaxSize()) {
                 AnimatedVisibility(visible = showSearchBar) {
@@ -497,13 +500,13 @@ fun InventoryListScreen(
                     val totalPages = if (totalCount > 0) ((totalCount - 1) / 50).toInt() + 1 else 0
 
                     if (isTable) {
-                        val visibleColumns by layoutViewModel.tableVisibleColumns.collectAsState()
-                        val columnAlignments by layoutViewModel.columnAlignments.collectAsState()
-                        val columnWeights by layoutViewModel.columnWeights.collectAsState()
-                        val tableColumnAbbreviations by layoutViewModel.tableColumnAbbreviations.collectAsState()
-                        val tableTitleFieldCount by layoutViewModel.tableTitleFieldCount.collectAsState()
-                        val tableRepeatedTitleColumnIds by layoutViewModel.tableRepeatedTitleColumnIds.collectAsState()
-                        val tableColumnSpacing by layoutViewModel.tableColumnSpacing.collectAsState()
+                        val visibleColumns = layoutState.tableSettings.visibleColumns
+                        val columnAlignments = layoutState.columnAlignments
+                        val columnWeights = layoutState.columnWeights
+                        val tableColumnAbbreviations = layoutState.tableSettings.abbreviations
+                        val tableTitleFieldCount = layoutState.tableSettings.titleFieldCount
+                        val tableRepeatedTitleColumnIds = layoutState.tableSettings.repeatedTitleColumnIds
+                        val tableColumnSpacing = layoutState.tableSettings.columnSpacing
 
                         CatalogTableView(
                             items = items!!,
@@ -525,17 +528,17 @@ fun InventoryListScreen(
                             onViewReferenceItem = { id -> items?.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } },
                         )
                     } else {
-                        val visibleColumns by layoutViewModel.cardVisibleColumns.collectAsState()
-                        val columnSpacing by layoutViewModel.cardColumnSpacing.collectAsState()
-                        val imageSpacing by layoutViewModel.cardImageSpacing.collectAsState()
-                        val imageSize by layoutViewModel.cardImageSize.collectAsState()
-                        val maxHeight by layoutViewModel.cardMaxHeight.collectAsState()
-                        val showImages by layoutViewModel.cardShowImages.collectAsState()
-                        val titleFields by layoutViewModel.cardTitleFieldCount.collectAsState()
-                        val titleFontSize by layoutViewModel.cardTitleFontSize.collectAsState()
-                        val titleSpacing by layoutViewModel.cardTitleSpacing.collectAsState()
-                        val repeatedTitleCols by layoutViewModel.cardRepeatedTitleColumnIds.collectAsState()
-                        val cardColumnAbbreviations by layoutViewModel.cardColumnAbbreviations.collectAsState()
+                        val visibleColumns = layoutState.cardSettings.visibleColumns
+                        val columnSpacing = layoutState.cardSettings.columnSpacing
+                        val imageSpacing = layoutState.cardSettings.imageSpacing
+                        val imageSize = layoutState.cardSettings.imageSize
+                        val maxHeight = layoutState.cardSettings.maxHeight
+                        val showImages = layoutState.cardSettings.showImages
+                        val titleFields = layoutState.cardSettings.titleFieldCount
+                        val titleFontSize = layoutState.cardSettings.titleFontSize
+                        val titleSpacing = layoutState.cardSettings.titleSpacing
+                        val repeatedTitleCols = layoutState.cardSettings.repeatedTitleColumnIds
+                        val cardColumnAbbreviations = layoutState.cardSettings.abbreviations
 
                         CatalogCardView(
                             items = items!!,
@@ -565,29 +568,29 @@ fun InventoryListScreen(
             }
 
             if (showSettingsPanel) {
-                val tableVisibleColumns by layoutViewModel.tableVisibleColumns.collectAsState()
-                val cardVisibleColumns by layoutViewModel.cardVisibleColumns.collectAsState()
-                val columnAlignments by layoutViewModel.columnAlignments.collectAsState()
-                val columnWeights by layoutViewModel.columnWeights.collectAsState()
-                val tableColumnAbbreviations by layoutViewModel.tableColumnAbbreviations.collectAsState()
-                val cardColumnAbbreviations by layoutViewModel.cardColumnAbbreviations.collectAsState()
+                val tableVisibleColumns = layoutState.tableSettings.visibleColumns
+                val cardVisibleColumns = layoutState.cardSettings.visibleColumns
+                val columnAlignments = layoutState.columnAlignments
+                val columnWeights = layoutState.columnWeights
+                val tableColumnAbbreviations = layoutState.tableSettings.abbreviations
+                val cardColumnAbbreviations = layoutState.cardSettings.abbreviations
 
-                val cardColumnSpacing by layoutViewModel.cardColumnSpacing.collectAsState()
-                val cardImageSpacing by layoutViewModel.cardImageSpacing.collectAsState()
-                val cardImageSize by layoutViewModel.cardImageSize.collectAsState()
-                val cardMaxHeight by layoutViewModel.cardMaxHeight.collectAsState()
-                val cardTitleFieldCount by layoutViewModel.cardTitleFieldCount.collectAsState()
-                val cardTitleFontSize by layoutViewModel.cardTitleFontSize.collectAsState()
-                val cardTitleSpacing by layoutViewModel.cardTitleSpacing.collectAsState()
-                val cardRepeatedTitleColumnIds by layoutViewModel.cardRepeatedTitleColumnIds.collectAsState()
-                val cardShowImages by layoutViewModel.cardShowImages.collectAsState()
+                val cardColumnSpacing = layoutState.cardSettings.columnSpacing
+                val cardImageSpacing = layoutState.cardSettings.imageSpacing
+                val cardImageSize = layoutState.cardSettings.imageSize
+                val cardMaxHeight = layoutState.cardSettings.maxHeight
+                val cardTitleFieldCount = layoutState.cardSettings.titleFieldCount
+                val cardTitleFontSize = layoutState.cardSettings.titleFontSize
+                val cardTitleSpacing = layoutState.cardSettings.titleSpacing
+                val cardRepeatedTitleColumnIds = layoutState.cardSettings.repeatedTitleColumnIds
+                val cardShowImages = layoutState.cardSettings.showImages
 
-                val tableTitleFieldCount by layoutViewModel.tableTitleFieldCount.collectAsState()
-                val tableRepeatedTitleColumnIds by layoutViewModel.tableRepeatedTitleColumnIds.collectAsState()
-                val tableColumnSpacing by layoutViewModel.tableColumnSpacing.collectAsState()
-                val isDiscoveringFields by layoutViewModel.isDiscoveringFields.collectAsState()
+                val tableTitleFieldCount = layoutState.tableSettings.titleFieldCount
+                val tableRepeatedTitleColumnIds = layoutState.tableSettings.repeatedTitleColumnIds
+                val tableColumnSpacing = layoutState.tableSettings.columnSpacing
+                val isDiscoveringFields = layoutState.isDiscoveringFields
 
-                val isTableView by layoutViewModel.isTableView.collectAsState()
+                val isTableView = layoutState.isTableView
                 val currentVisibleColumns = if (isTableView) tableVisibleColumns else cardVisibleColumns
                 val currentAbbreviations = if (isTableView) tableColumnAbbreviations else cardColumnAbbreviations
 
