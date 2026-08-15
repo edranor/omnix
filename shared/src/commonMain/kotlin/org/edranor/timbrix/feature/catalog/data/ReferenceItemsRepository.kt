@@ -612,6 +612,82 @@ class ReferenceItemsRepository(
             }
         }
 
+    /**
+     * Normalizes minor variant roots by finding all items in a variant group and designating
+     * the one with the earliest issue date (or shortest title) as the true root.
+     */
+    suspend fun normalizeMinorVariantRoots() =
+        withContext(dispatcher) {
+            queries.transaction {
+                val allItems = queries.getAllReferenceItems(9999999, 0).executeAsList()
+
+                // Group items by the original Colnect variant group ID stored in details
+                val groupedByColnectId = mutableMapOf<String, MutableList<org.edranor.timbrix.database.Reference_item>>()
+
+                for (item in allItems) {
+                    if (item.details != null && item.details.contains("\"ColnectVariantGroupId\"")) {
+                        try {
+                            val detailsObj = Json.parseToJsonElement(item.details).jsonObject
+                            val colnectId = detailsObj["ColnectVariantGroupId"]?.let { it as? kotlinx.serialization.json.JsonPrimitive }?.content
+                            if (!colnectId.isNullOrBlank()) {
+                                groupedByColnectId.getOrPut(colnectId) { mutableListOf() }.add(item)
+                            }
+                        } catch (e: Exception) {
+                            // ignore parsing errors
+                        }
+                    }
+                }
+
+                for ((rootRef, itemsInGroup) in groupedByColnectId) {
+                    // Also include the item that literally HAS this Colnect ID as its own sourceRef
+                    val currentRootItem = allItems.find { it.source_ref == rootRef }
+                    val fullGroup =
+                        if (currentRootItem != null && currentRootItem !in itemsInGroup) {
+                            itemsInGroup + currentRootItem
+                        } else {
+                            itemsInGroup
+                        }
+
+                    val bestRoot =
+                        fullGroup.minWithOrNull(
+                            compareBy<org.edranor.timbrix.database.Reference_item>(
+                                { it.issue_date_num ?: Long.MAX_VALUE },
+                                { it.title.length },
+                            ),
+                        )
+
+                    if (bestRoot != null) {
+                        for (item in fullGroup) {
+                            // Point ALL items in the group (including the root) to the bestRoot's source_ref
+                            // This allows VariantBadges.kt to identify the root via item.sourceRef == item.minorVariantRootSourceRef
+                            val newRootRef = bestRoot.source_ref
+                            val newRootId = bestRoot.source_id
+
+                            // Only update if it actually changed to save time
+                            if (item.minor_variant_root_source_ref != newRootRef) {
+                                queries.updateReferenceItem(
+                                    title = item.title,
+                                    issue_year = item.issue_year,
+                                    issue_date = item.issue_date,
+                                    issue_date_num = item.issue_date_num,
+                                    face_value = item.face_value,
+                                    denomination_id = item.denomination_id,
+                                    details = item.details ?: "{}",
+                                    major_variant_root_source_id = item.major_variant_root_source_id,
+                                    major_variant_root_source_ref = item.major_variant_root_source_ref,
+                                    minor_variant_root_source_id = newRootId,
+                                    minor_variant_root_source_ref = newRootRef,
+                                    overprint_root_source_id = item.overprint_root_source_id,
+                                    overprint_root_source_ref = item.overprint_root_source_ref,
+                                    id = item.id,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
     suspend fun getDenominationsByCountryId(countryId: String): List<String> =
         withContext(dispatcher) {
             queries.getCountryDenominations(countryId).executeAsList().mapNotNull { it.name }.sorted()

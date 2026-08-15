@@ -222,6 +222,12 @@ class ColnectImporter(
                 val detailsJson =
                     buildJsonObject {
                         put("Source", source)
+                        if (minorRoot != null) {
+                            put("ColnectVariantGroupId", minorRoot)
+                        }
+                        if (majorRoot != null) {
+                            put("ColnectMajorVariantGroupId", majorRoot)
+                        }
                         rowMap.forEach { (key, value) ->
                             val excludedKeys =
                                 listOf(
@@ -315,6 +321,7 @@ class ColnectImporter(
             }
         }
 
+        referenceItemsRepository.normalizeMinorVariantRoots()
         return ImportResult(importedCount, errors)
     }
 }

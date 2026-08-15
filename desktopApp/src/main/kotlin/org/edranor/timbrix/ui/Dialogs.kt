@@ -141,6 +141,7 @@ fun SwitchDatabaseDialog(
 }
 
 @Composable
+@Suppress("CyclomaticComplexMethod", "LongMethod", "ktlint:standard:function-naming", "FunctionName")
 fun SelectFileDialog(
     title: String,
     availableFiles: List<String>,
@@ -148,45 +149,106 @@ fun SelectFileDialog(
     onFileSelected: (List<String>) -> Unit,
 ) {
     var selectedFiles by remember { mutableStateOf(setOf<String>()) }
+    var filterType by remember { mutableStateOf("All") }
 
     AlertDialog(
+        modifier = Modifier.width(600.dp),
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             if (availableFiles.isEmpty()) {
                 Text("No files found.")
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
-                ) {
-                    items(availableFiles.size) { index ->
-                        val file = availableFiles[index]
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        if (selectedFiles.contains(file)) {
-                                            selectedFiles = selectedFiles - file
-                                        } else {
-                                            selectedFiles = selectedFiles + file
-                                        }
-                                    }
-                                    .padding(vertical = 4.dp, horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            androidx.compose.material.Checkbox(
-                                checked = selectedFiles.contains(file),
-                                onCheckedChange = { checked ->
-                                    if (checked) {
-                                        selectedFiles = selectedFiles + file
-                                    } else {
-                                        selectedFiles = selectedFiles - file
-                                    }
-                                },
-                            )
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Filter: ")
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(file)
+                            listOf("All", "CSV", "JSON").forEach { type ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.clickable { filterType = type }.padding(end = 8.dp),
+                                ) {
+                                    androidx.compose.material.RadioButton(
+                                        selected = filterType == type,
+                                        onClick = { filterType = type },
+                                    )
+                                    Text(type)
+                                }
+                            }
+                        }
+
+                        val filteredFiles =
+                            availableFiles.filter {
+                                when (filterType) {
+                                    "CSV" -> it.endsWith(".csv", ignoreCase = true)
+                                    "JSON" -> it.endsWith(".json", ignoreCase = true)
+                                    else -> true
+                                }
+                            }
+
+                        TextButton(onClick = {
+                            val filteredSet = filteredFiles.toSet()
+                            if (selectedFiles.containsAll(filteredSet)) {
+                                selectedFiles = selectedFiles - filteredSet
+                            } else {
+                                selectedFiles = selectedFiles + filteredSet
+                            }
+                        }) {
+                            val filteredSet = filteredFiles.toSet()
+                            Text(if (filteredSet.isNotEmpty() && selectedFiles.containsAll(filteredSet)) "Deselect All" else "Select All")
+                        }
+                    }
+
+                    val filteredFiles =
+                        availableFiles.filter {
+                            when (filterType) {
+                                "CSV" -> it.endsWith(".csv", ignoreCase = true)
+                                "JSON" -> it.endsWith(".json", ignoreCase = true)
+                                else -> true
+                            }
+                        }
+
+                    if (filteredFiles.isEmpty()) {
+                        Text("No files match the filter.", modifier = Modifier.padding(16.dp))
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp),
+                        ) {
+                            items(filteredFiles.size) { index ->
+                                val file = filteredFiles[index]
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                if (selectedFiles.contains(file)) {
+                                                    selectedFiles = selectedFiles - file
+                                                } else {
+                                                    selectedFiles = selectedFiles + file
+                                                }
+                                            }
+                                            .padding(vertical = 4.dp, horizontal = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    androidx.compose.material.Checkbox(
+                                        checked = selectedFiles.contains(file),
+                                        onCheckedChange = { checked ->
+                                            if (checked) {
+                                                selectedFiles = selectedFiles + file
+                                            } else {
+                                                selectedFiles = selectedFiles - file
+                                            }
+                                        },
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(file)
+                                }
+                            }
                         }
                     }
                 }

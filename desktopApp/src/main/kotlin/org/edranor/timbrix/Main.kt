@@ -386,7 +386,6 @@ fun main() =
                         text = "Successfully imported $count items into your collection.",
                         onDismiss = {
                             importedCount = null
-                            showImportDialog = true // Return to select after import complete
                         },
                     )
                 }

@@ -1042,13 +1042,13 @@ private fun VariantsTab(
             verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
         ) {
             if (majorVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Major")) {
-                VariantSection("Major Variant Group", majorVariants, item.majorVariantRootSourceRef, item.id)
+                VariantSection("Major Variant Group", majorVariants, item.majorVariantRootSourceRef ?: item.sourceRef, item.id)
             }
             if (minorVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Minor")) {
-                VariantSection("Minor Variant Group", minorVariants, item.minorVariantRootSourceRef, item.id)
+                VariantSection("Minor Variant Group", minorVariants, item.minorVariantRootSourceRef ?: item.sourceRef, item.id)
             }
             if (overprintVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Overprint")) {
-                VariantSection("Overprint Variant Group", overprintVariants, item.overprintRootSourceRef, item.id)
+                VariantSection("Overprint Variant Group", overprintVariants, item.overprintRootSourceRef ?: item.sourceRef, item.id)
             }
         }
     }
