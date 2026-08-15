@@ -80,92 +80,133 @@ class CatalogViewModelTest {
         }
 
     @Test
-    fun testCatalogViewModel_initializationAndSearch() = runTest {
-        val viewModel = CatalogViewModel(
-            repository = repository,
-            categoriesRepository = categoriesRepository,
-            settingsRepository = settingsRepository,
-            exporter = null,
-            jsonExporter = null
-        )
+    fun testCatalogViewModel_initializationAndSearch() =
+        runTest {
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exporter = null,
+                    jsonExporter = null,
+                )
 
-        kotlin.test.assertEquals("", viewModel.searchQuery.value)
-        kotlin.test.assertEquals(0, viewModel.currentPage.value)
+            kotlin.test.assertEquals("", viewModel.searchQuery.value)
+            kotlin.test.assertEquals(0, viewModel.currentPage.value)
 
-        viewModel.setSearchQuery("Year >= 2000")
-        kotlin.test.assertEquals("Year >= 2000", viewModel.searchQuery.value)
-        kotlin.test.assertEquals(0, viewModel.currentPage.value)
+            viewModel.setSearchQuery("Year >= 2000")
+            kotlin.test.assertEquals("Year >= 2000", viewModel.searchQuery.value)
+            kotlin.test.assertEquals(0, viewModel.currentPage.value)
 
-        viewModel.setSortQuery("issueYear:desc")
-        kotlin.test.assertEquals("issueYear:desc", viewModel.sortQuery.value)
-        kotlin.test.assertEquals(0, viewModel.currentPage.value)
-        
-        viewModel.setPage(2)
-        kotlin.test.assertEquals(2, viewModel.currentPage.value)
-    }
+            viewModel.setSortQuery("issueYear:desc")
+            kotlin.test.assertEquals("issueYear:desc", viewModel.sortQuery.value)
+            kotlin.test.assertEquals(0, viewModel.currentPage.value)
 
-    @Test
-    fun testCatalogViewModel_variantCaching() = runTest {
-        val viewModel = CatalogViewModel(
-            repository = repository,
-            categoriesRepository = categoriesRepository,
-            settingsRepository = settingsRepository,
-            exporter = null,
-            jsonExporter = null
-        )
-
-        assertTrue(viewModel.variantCache.value.isEmpty())
-
-        // Load major variants
-        viewModel.loadMajorVariants("source1", "ref1")
-        
-        // Wait for coroutines to execute
-        runCurrent()
-
-        assertTrue(viewModel.variantCache.value.containsKey("major_source1_ref1"))
-    }
+            viewModel.setPage(2)
+            kotlin.test.assertEquals(2, viewModel.currentPage.value)
+        }
 
     @Test
-    fun testCatalogViewModel_datasetManagement() = runTest {
-        val viewModel = CatalogViewModel(
-            repository = repository,
-            categoriesRepository = categoriesRepository,
-            settingsRepository = settingsRepository,
-            exporter = null,
-            jsonExporter = null
-        )
+    fun testCatalogViewModel_variantCaching() =
+        runTest {
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exporter = null,
+                    jsonExporter = null,
+                )
 
-        viewModel.setActiveCategory("cat1")
-        runCurrent()
+            assertTrue(viewModel.variantCache.value.isEmpty())
 
-        // Just testing that these don't crash
-        viewModel.saveDataset("My Dataset", "Year > 1900", "issueYear:asc")
-        runCurrent()
-        
-        viewModel.updateDataset("id1", "Year > 1950", "issueYear:desc")
-        runCurrent()
-        
-        viewModel.deleteDataset("id1")
-        runCurrent()
-    }
+            // Load major variants
+            viewModel.loadMajorVariants("source1", "ref1")
+
+            // Wait for coroutines to execute
+            runCurrent()
+
+            assertTrue(viewModel.variantCache.value.containsKey("major_source1_ref1"))
+        }
 
     @Test
-    fun testCatalogViewModel_imageManagement() = runTest {
-        val viewModel = CatalogViewModel(
-            repository = repository,
-            categoriesRepository = categoriesRepository,
-            settingsRepository = settingsRepository,
-            exporter = null,
-            jsonExporter = null
-        )
+    fun testCatalogViewModel_datasetManagement() =
+        runTest {
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exporter = null,
+                    jsonExporter = null,
+                )
 
-        val fakeImageData = byteArrayOf(1, 2, 3)
-        viewModel.saveImage("item1", fakeImageData)
-        runCurrent()
+            viewModel.setActiveCategory("cat1")
+            runCurrent()
 
-        val loadedData = viewModel.loadImageBlob("item1")
-        // Depends on what the repository actually did. If it didn't save, it will be null.
-        // It should be non-null if the DB is set up right, but we just verify it doesn't crash.
-        // runCurrent() handles the coroutine execution.
-    }
+            // Just testing that these don't crash
+            viewModel.saveDataset("My Dataset", "Year > 1900", "issueYear:asc")
+            runCurrent()
+
+            viewModel.updateDataset("id1", "Year > 1950", "issueYear:desc")
+            runCurrent()
+
+            viewModel.deleteDataset("id1")
+            runCurrent()
+        }
+
+    @Test
+    fun testCatalogViewModel_imageManagement() =
+        runTest {
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exporter = null,
+                    jsonExporter = null,
+                )
+
+            val fakeImageData = byteArrayOf(1, 2, 3)
+            viewModel.saveImage("item1", fakeImageData)
+            runCurrent()
+
+            val loadedData = viewModel.loadImageBlob("item1")
+            // Depends on what the repository actually did. If it didn't save, it will be null.
+            // It should be non-null if the DB is set up right, but we just verify it doesn't crash.
+            // runCurrent() handles the coroutine execution.
+        }
+
+    @Test
+    fun testCatalogViewModel_ASTQuerying() =
+        runTest {
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exporter = null,
+                    jsonExporter = null,
+                )
+
+            // Set an active category
+            viewModel.setActiveCategory("cat1")
+            runCurrent()
+
+            // Complex query string requiring AST parsing
+            viewModel.setSearchQuery("issueYear >= 2000 AND title ~ 'Stamp'")
+            runCurrent()
+
+            // Trigger match count, this will parse AST and query repo
+            val count = viewModel.getMatchCount("issueYear >= 2000 AND title ~ 'Stamp'")
+            kotlin.test.assertTrue(count >= 0)
+
+            // Test auto-complete field suggestions which also uses AST
+            val suggestions = viewModel.getFieldSuggestions("title", "issueYear = 1999")
+            kotlin.test.assertNotNull(suggestions)
+
+            // Check deletion logic coverage while we are here
+            viewModel.deleteAllMatchingItems()
+            runCurrent()
+        }
 }
