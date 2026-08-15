@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -30,7 +32,6 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -182,8 +183,7 @@ fun ReferenceItemDetailsScreen(
                                 allocationStatus = org.edranor.timbrix.feature.inventory.domain.InventoryStatus.WANTED
                                 showAllocationDialog = true
                             }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Favorite,
+                                WishlistAddIcon(
                                     contentDescription = "Add to Wishlist",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -445,9 +445,9 @@ private fun DetailsTab(
         val firstSection = orderedSections.firstOrNull()
         val remainingSections = orderedSections.drop(1)
 
-        fun getFieldValue(field: org.edranor.timbrix.feature.catalog.domain.FieldDefinition): Pair<String, String?> {
+        fun getFieldValue(field: org.edranor.timbrix.feature.catalog.domain.FieldDefinition): Triple<String, String?, String> {
             val key = field.name
-            if (field.type == "spacer") return "Spacer" to null
+            if (field.type == "spacer") return Triple("Spacer", null, field.visibility.editor_width)
 
             val baseValue =
                 if (org.edranor.timbrix.feature.catalog.domain.FixedFields.isFixedField(key)) {
@@ -466,7 +466,7 @@ private fun DetailsTab(
                     val aliases = field.import_aliases ?: emptyList()
                     item.details[key]?.jsonPrimitive?.content ?: aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.content }
                 }
-            return (field.label ?: field.name) to baseValue
+            return Triple(field.label ?: field.name, baseValue, field.visibility.editor_width)
         }
 
         Row(
@@ -627,7 +627,7 @@ private fun DetailsTab(
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun DetailGrid(
-    items: List<Pair<String, String?>>,
+    items: List<Triple<String, String?, String>>,
     columns: Int = 2,
     arrangeVertically: Boolean = false,
 ) {
@@ -638,17 +638,40 @@ private fun DetailGrid(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
     ) {
-        val rows =
-            if (arrangeVertically) {
-                val numRows = (validItems.size + columns - 1) / columns
+        val rows = mutableListOf<List<Triple<String, String?, String>>>()
+
+        if (arrangeVertically) {
+            val numRows = (validItems.size + columns - 1) / columns
+            val vRows =
                 (0 until numRows).map { r ->
                     (0 until columns).mapNotNull { c ->
                         validItems.getOrNull(c * numRows + r)
                     }
                 }
-            } else {
-                validItems.chunked(columns)
+            rows.addAll(vRows)
+        } else {
+            var currentRow = mutableListOf<Triple<String, String?, String>>()
+            for (item in validItems) {
+                val isLarge = item.third.equals("large", ignoreCase = true) || item.third.equals("full", ignoreCase = true)
+                if (isLarge) {
+                    if (currentRow.isNotEmpty()) {
+                        rows.add(currentRow)
+                        currentRow = mutableListOf()
+                    }
+                    rows.add(listOf(item))
+                } else {
+                    currentRow.add(item)
+                    if (currentRow.size >= columns) {
+                        rows.add(currentRow)
+                        currentRow = mutableListOf()
+                    }
+                }
             }
+            if (currentRow.isNotEmpty()) {
+                rows.add(currentRow)
+            }
+        }
+
         rows.forEach { rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -656,11 +679,16 @@ private fun DetailGrid(
             ) {
                 rowItems.forEach { item ->
                     Box(modifier = Modifier.weight(1f)) {
-                        DetailRow(item.first, item.second)
+                        val isLarge = item.third.equals("large", ignoreCase = true) || item.third.equals("full", ignoreCase = true)
+                        DetailRow(item.first, item.second, isLarge, columns)
                     }
                 }
-                repeat(columns - rowItems.size) {
-                    Box(modifier = Modifier.weight(1f))
+
+                val hasLarge = rowItems.any { it.third.equals("large", ignoreCase = true) || it.third.equals("full", ignoreCase = true) }
+                if (!hasLarge) {
+                    repeat(columns - rowItems.size) {
+                        Box(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -671,7 +699,7 @@ private fun DetailGrid(
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun DetailSection(
     title: String,
-    items: List<Pair<String, String?>>,
+    items: List<Triple<String, String?, String>>,
     columns: Int = 2,
     arrangeVertically: Boolean = false,
     modifier: Modifier = Modifier,
@@ -706,6 +734,8 @@ private fun DetailSection(
 private fun DetailRow(
     label: String,
     value: String?,
+    isLarge: Boolean = false,
+    columns: Int = 2,
 ) {
     if (value == "BLANK_VALUE") {
         Box(modifier = Modifier.fillMaxWidth().height(24.dp))
@@ -727,7 +757,7 @@ private fun DetailRow(
             Box(
                 modifier =
                     Modifier
-                        .weight(2f)
+                        .weight(if (isLarge) (columns * 3f) - 1f else 2f)
                         .height(24.dp)
                         .border(
                             androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
@@ -740,8 +770,12 @@ private fun DetailRow(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(2f),
+                modifier = Modifier.weight(if (isLarge) (columns * 3f) - 1f else 2f),
             )
+        }
+
+        if (isLarge && columns > 1) {
+            Spacer(modifier = Modifier.width((Dimens.paddingLarge * (columns - 1).toFloat()) + (8.dp * columns.toFloat()) - 16.dp))
         }
     }
 }
@@ -825,8 +859,8 @@ private fun TagsTab(
         if (availableTags.isNotEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 shape = MaterialTheme.shapes.medium,
             ) {
                 Column(
@@ -878,7 +912,7 @@ private fun CatalogsTab(item: org.edranor.timbrix.feature.catalog.domain.Referen
         if (item.allCatalogs.isNotEmpty()) {
             DetailSection(
                 title = "Catalog References",
-                items = item.allCatalogs.sortedBy { it.name }.map { it.name to it.value },
+                items = item.allCatalogs.sortedBy { it.name }.map { Triple(it.name, it.value, "medium") },
                 columns = 3,
                 arrangeVertically = false,
             )
@@ -912,28 +946,44 @@ private fun ImagesTab(
                 Text("No images available", style = MaterialTheme.typography.bodyLarge)
             }
         } else {
-            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 200.dp),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.paddingMedium),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
-                verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = MaterialTheme.shapes.medium,
             ) {
-                items(allImages.size) { index ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().height(250.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.Black),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                Column(modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge)) {
+                    Text(
+                        text = "ITEM IMAGES",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = Dimens.paddingMedium),
+                        letterSpacing = androidx.compose.ui.unit.TextUnit(1.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    )
+                    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                        columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 200.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 800.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.paddingMedium),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
                     ) {
-                        Box(modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium), contentAlignment = Alignment.Center) {
-                            CatalogItemImage(
-                                item = item,
-                                imagePath = allImages[index],
-                                onLoadImageBlob = onLoadImageBlob,
-                                modifier = Modifier.fillMaxSize(),
-                                backgroundColor = Color.Black,
-                                enableHoverZoom = false,
-                            )
+                        items(allImages.size) { index ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().height(250.dp),
+                                colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Black),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium), contentAlignment = Alignment.Center) {
+                                    CatalogItemImage(
+                                        item = item,
+                                        imagePath = allImages[index],
+                                        onLoadImageBlob = onLoadImageBlob,
+                                        modifier = Modifier.fillMaxSize(),
+                                        backgroundColor = androidx.compose.ui.graphics.Color.Black,
+                                        enableHoverZoom = false,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

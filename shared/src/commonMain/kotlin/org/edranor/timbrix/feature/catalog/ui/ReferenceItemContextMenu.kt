@@ -87,10 +87,14 @@ fun ReferenceItemContextMenu(
                 DropdownMenuItem(
                     text = { Text(if (hasImage) "Change Image..." else "Add Image...") },
                     leadingIcon = {
-                        Icon(
-                            imageVector = if (hasImage) Icons.Outlined.Image else Icons.Outlined.Add,
-                            contentDescription = null,
-                        )
+                        if (hasImage) {
+                            Icon(
+                                imageVector = Icons.Outlined.Image,
+                                contentDescription = null,
+                            )
+                        } else {
+                            ImageAddIcon(tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                        }
                     },
                     onClick = {
                         expanded = false
@@ -135,10 +139,7 @@ fun ReferenceItemContextMenu(
                 DropdownMenuItem(
                     text = { Text("Add to Wishlist") },
                     leadingIcon = {
-                        Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Outlined.Add,
-                            contentDescription = null,
-                        )
+                        WishlistAddIcon(tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
                     },
                     onClick = {
                         expanded = false

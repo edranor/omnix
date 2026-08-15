@@ -867,31 +867,49 @@ fun SchemaEditorDialog(
                                                                     }
 
                                                                     if (field.type != "spacer" && field.type != "section") {
-                                                                        CheckboxWithTooltip(
-                                                                            checked = field.readOnly,
-                                                                            onCheckedChange = { v ->
-                                                                                val newFields = fields.toMutableList()
-                                                                                newFields[index] = field.copy(readOnly = v)
-                                                                                fields = newFields
-                                                                            },
-                                                                            label = "Read Only",
-                                                                            tooltip =
-                                                                                "Field cannot be edited by the user, " +
-                                                                                    "only populated by imports.",
-                                                                            enabled = !field.isIgnored,
-                                                                        )
+                                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                                            CheckboxWithTooltip(
+                                                                                checked = field.readOnly,
+                                                                                onCheckedChange = { v ->
+                                                                                    val newFields = fields.toMutableList()
+                                                                                    newFields[index] = field.copy(readOnly = v)
+                                                                                    fields = newFields
+                                                                                },
+                                                                                label = "Read Only",
+                                                                                tooltip =
+                                                                                    "Field cannot be edited by the user, " +
+                                                                                        "only populated by imports.",
+                                                                                enabled = !field.isIgnored,
+                                                                            )
 
-                                                                        CheckboxWithTooltip(
-                                                                            checked = field.required,
-                                                                            onCheckedChange = { v ->
-                                                                                val newFields = fields.toMutableList()
-                                                                                newFields[index] = field.copy(required = v)
-                                                                                fields = newFields
-                                                                            },
-                                                                            label = "Required",
-                                                                            tooltip = "Field must be populated when editing.",
-                                                                            enabled = !field.isIgnored && !field.readOnly,
-                                                                        )
+                                                                            Spacer(modifier = Modifier.width(Dimens.paddingMedium))
+
+                                                                            CheckboxWithTooltip(
+                                                                                checked = field.required,
+                                                                                onCheckedChange = { v ->
+                                                                                    val newFields = fields.toMutableList()
+                                                                                    newFields[index] = field.copy(required = v)
+                                                                                    fields = newFields
+                                                                                },
+                                                                                label = "Required",
+                                                                                tooltip = "Field must be populated when editing.",
+                                                                                enabled = !field.isIgnored && !field.readOnly,
+                                                                            )
+
+                                                                            Spacer(modifier = Modifier.width(Dimens.paddingMedium))
+
+                                                                            CheckboxWithTooltip(
+                                                                                checked = field.wrap,
+                                                                                onCheckedChange = { v ->
+                                                                                    val newFields = fields.toMutableList()
+                                                                                    newFields[index] = field.copy(wrap = v)
+                                                                                    fields = newFields
+                                                                                },
+                                                                                label = "Allow Wrap",
+                                                                                tooltip = "Allow text to wrap to multiple lines in the editor.",
+                                                                                enabled = !field.isIgnored,
+                                                                            )
+                                                                        }
                                                                     }
                                                                 }
 
@@ -984,6 +1002,11 @@ fun SchemaEditorDialog(
                                                                     )
 
                                                                     Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                                                                    Text(
+                                                                        text = "Catalog Visibility",
+                                                                        style = MaterialTheme.typography.labelMedium,
+                                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    )
                                                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                                                         CheckboxWithTooltip(
                                                                             checked = field.inLists,
@@ -992,19 +1015,8 @@ fun SchemaEditorDialog(
                                                                                 newFields[index] = field.copy(inLists = v)
                                                                                 fields = newFields
                                                                             },
-                                                                            label = "Show in Lists",
+                                                                            label = "Lists",
                                                                             tooltip = "Available for display in Catalog Table and Card views.",
-                                                                            enabled = !field.isIgnored,
-                                                                        )
-                                                                        CheckboxWithTooltip(
-                                                                            checked = field.inInventory,
-                                                                            onCheckedChange = { v ->
-                                                                                val newFields = fields.toMutableList()
-                                                                                newFields[index] = field.copy(inInventory = v)
-                                                                                fields = newFields
-                                                                            },
-                                                                            label = "Show in Inventory",
-                                                                            tooltip = "Available for display in Inventory Table and Card views.",
                                                                             enabled = !field.isIgnored,
                                                                         )
                                                                         Spacer(modifier = Modifier.width(Dimens.paddingMedium))
@@ -1016,7 +1028,7 @@ fun SchemaEditorDialog(
                                                                                 newFields[index] = field.copy(inDetails = v)
                                                                                 fields = newFields
                                                                             },
-                                                                            label = "Show in Details",
+                                                                            label = "Details",
                                                                             tooltip = "Display this field when viewing item details.",
                                                                             enabled = !field.isIgnored,
                                                                         )
@@ -1029,24 +1041,31 @@ fun SchemaEditorDialog(
                                                                                 newFields[index] = field.copy(inEditor = v)
                                                                                 fields = newFields
                                                                             },
-                                                                            label = "Show in Editor",
+                                                                            label = "Editor",
                                                                             tooltip = "Allow editing this field in the Item Edit dialog.",
                                                                             enabled = !field.isIgnored,
                                                                         )
-                                                                        Spacer(modifier = Modifier.width(Dimens.paddingMedium))
+                                                                    }
 
+                                                                    Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                                                                    Text(
+                                                                        text = "Inventory Visibility",
+                                                                        style = MaterialTheme.typography.labelMedium,
+                                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    )
+                                                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                                                         CheckboxWithTooltip(
-                                                                            checked = field.wrap,
+                                                                            checked = field.inInventory,
                                                                             onCheckedChange = { v ->
                                                                                 val newFields = fields.toMutableList()
-                                                                                newFields[index] = field.copy(wrap = v)
+                                                                                newFields[index] = field.copy(inInventory = v)
                                                                                 fields = newFields
                                                                             },
-                                                                            label = "Wrap",
-                                                                            tooltip = "Allow text to wrap to multiple lines in the editor.",
+                                                                            label = "Lists",
+                                                                            tooltip = "Available for display in Inventory Table and Card views.",
                                                                             enabled = !field.isIgnored,
                                                                         )
-                                                                        Spacer(modifier = Modifier.width(Dimens.paddingMedium))
                                                                     }
 
                                                                     Spacer(modifier = Modifier.height(Dimens.paddingSmall))

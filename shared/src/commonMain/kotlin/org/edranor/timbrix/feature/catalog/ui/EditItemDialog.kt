@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
@@ -1293,7 +1292,7 @@ fun EditImagesTab(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
                     ) {
-                        Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add", modifier = Modifier.size(48.dp))
+                        ImageAddIcon(contentDescription = "Add Image", iconSize = 48.dp)
                         Text(if (isDraggingOver) "Drop Image Now" else "Drop files here")
                         OutlinedButton(onClick = pickImage) {
                             Text("Open file dialog")

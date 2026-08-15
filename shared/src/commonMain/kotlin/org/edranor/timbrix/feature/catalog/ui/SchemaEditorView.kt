@@ -66,6 +66,8 @@ fun SchemaEditorView(
     val coroutineScope = rememberCoroutineScope()
     var showSavedFeedback by remember { mutableStateOf(false) }
 
+    var reorderJob: kotlinx.coroutines.Job? by remember { mutableStateOf(null) }
+
     val reorderableState =
         rememberReorderableLazyListState(listState) { from, to ->
             val item = currentSchema.removeAt(from.index)
@@ -83,6 +85,13 @@ fun SchemaEditorView(
                     }
                 }
             }
+
+            reorderJob?.cancel()
+            reorderJob =
+                coroutineScope.launch {
+                    delay(500)
+                    onUpdateSchema(currentSchema.map { it.field })
+                }
         }
 
     Column(modifier = Modifier.fillMaxSize()) {

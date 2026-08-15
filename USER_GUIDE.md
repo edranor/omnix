@@ -122,7 +122,11 @@ The visual builder allows you to effortlessly design the layout of your category
 - Define the component type (e.g., text, tag, number).
 - Control field visibility across different views (Lists, Details, Editor).
 - Configure tooltips and map tags directly to data sources using import aliases.
-- Specify the `editor_width` for each field (`small`, `medium`, or `full`) to create a more organized and space-efficient layout on the item edit screen.
+- Specify the `editorWidth` for each field to create a more organized and space-efficient layout on the item edit screen. The layout uses an **8-column grid system** where fields wrap to the next row once the 8 columns are filled:
+  - **tiny**: Takes up 1 column (1/8 of the row). You can fit up to 8 tiny fields on a single row.
+  - **small**: Takes up 2 columns (1/4 of the row). You can fit up to 4 small fields on a single row.
+  - **medium**: Takes up 4 columns (1/2 of the row). This is the default. You can fit up to 2 medium fields on a single row.
+  - **large**: Takes up all 8 columns (the full row width).
 
 **Data Validation (Regex)**
 You can optionally provide a Regular Expression (`regex`) for any field in your schema. When creating or editing items in the Catalog, the editor will validate your input against this pattern and flag any errors to prevent invalid data from being saved. This is perfect for strictly enforcing formatting rules (e.g., `^\d{4}$` for a 4-digit year, or `^Michel \d+$` for a specific catalog reference format).
