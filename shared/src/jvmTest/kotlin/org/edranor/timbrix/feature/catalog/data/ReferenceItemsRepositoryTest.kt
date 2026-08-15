@@ -2,6 +2,7 @@ package org.edranor.timbrix.feature.catalog.data
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
@@ -186,5 +187,105 @@ class ReferenceItemsRepositoryTest {
             assertEquals("DATABASE_BLOB", image?.image_path)
             assertEquals(5, image?.image_data?.size)
             assertEquals(dummyBytes.toList(), image?.image_data?.toList())
+        }
+
+    private fun createDummyItem(
+        id: String,
+        title: String,
+        categoryId: String = "cat1",
+    ) = ReferenceItemModel(
+        id = id,
+        categoryId = categoryId,
+        countryId = "co1",
+        countryName = "United Kingdom",
+        countryShortName = "UK",
+        title = title,
+        issueYear = 2000,
+        issueDate = "2000-01-01",
+        issueDateNum = 20000101L,
+        faceValue = "1.00",
+        faceValueNum = 1.0,
+        denominationId = "d1",
+        denominationName = "Pound",
+        denominationSymbol = "£",
+        denominationDisplayName = null,
+        denominationIsSymbolPrefix = false,
+        sourceId = "src_colnect",
+        sourceRef = "c_$id",
+        majorVariantRootSourceId = null,
+        majorVariantRootSourceRef = null,
+        minorVariantRootSourceId = null,
+        minorVariantRootSourceRef = null,
+        overprintRootSourceId = null,
+        overprintRootSourceRef = null,
+        catalogCode = null,
+        defaultCatalogName = null,
+        details = buildJsonObject { },
+    )
+
+    @Test
+    fun testInsertAndGetItem() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            val item = createDummyItem("item-1", "Test Stamp")
+            repository.insertReferenceItem(item)
+
+            val fetchedItem = repository.getReferenceItemById("item-1").first()
+            kotlin.test.assertNotNull(fetchedItem)
+            kotlin.test.assertEquals("Test Stamp", fetchedItem.title)
+            kotlin.test.assertEquals(2000L, fetchedItem.issueYear)
+        }
+
+    @Test
+    fun testPaginationAndCount() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat2", "Coins", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            repository.insertReferenceItem(createDummyItem("item-1", "Stamp 1", "cat1"))
+            repository.insertReferenceItem(createDummyItem("item-2", "Stamp 2", "cat1"))
+            repository.insertReferenceItem(createDummyItem("item-3", "Coin 1", "cat2"))
+
+            val totalCat1Count = repository.getReferenceItemsCount("cat1").first()
+            kotlin.test.assertEquals(2L, totalCat1Count)
+
+            val totalCat2Count = repository.getReferenceItemsCount("cat2").first()
+            kotlin.test.assertEquals(1L, totalCat2Count)
+
+            val pagedItems = repository.getReferenceItemsPaged(limit = 1, offset = 1, categoryId = "cat1").first()
+            kotlin.test.assertEquals(1, pagedItems.size)
+            // Order by issue_year ASC, title ASC by default.
+            // Stamp 1 is item-1, Stamp 2 is item-2.
+            kotlin.test.assertEquals("Stamp 2", pagedItems[0].title)
+        }
+
+    @Test
+    fun testDeleteReferenceItem() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            repository.insertReferenceItem(createDummyItem("item-to-delete", "To Delete"))
+            kotlin.test.assertNotNull(repository.getReferenceItemById("item-to-delete").first())
+
+            repository.deleteReferenceItem("item-to-delete")
+            kotlin.test.assertNull(repository.getReferenceItemById("item-to-delete").first())
+        }
+
+    @Test
+    fun testSearchBasic() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            repository.insertReferenceItem(createDummyItem("item-1", "Apple Stamp"))
+            repository.insertReferenceItem(createDummyItem("item-2", "Banana Stamp"))
+
+            val searchResult = repository.searchReferenceItemsPaged("Apple", 10, 0).first()
+            kotlin.test.assertEquals(1, searchResult.size)
+            kotlin.test.assertEquals("Apple Stamp", searchResult[0].title)
         }
 }
