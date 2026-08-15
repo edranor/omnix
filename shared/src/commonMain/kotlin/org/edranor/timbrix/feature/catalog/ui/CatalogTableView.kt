@@ -27,20 +27,17 @@ import org.edranor.timbrix.theme.Dimens
 /**
  * A composable that displays a paginated list of catalog items in a tabular format.
  *
- * @param items The list of [ReferenceItemModel] to display on the current page.
- * @param currentPage The current zero-based page index.
- * @param totalPages The total number of pages available.
- * @param visibleColumns The list of columns configured to be visible.
- * @param columnAlignments A map defining the alignment for each column ID.
- * @param columnWeights A map defining the weight for each column ID.
- * @param listState The state object to be used to control or observe the list's state.
- * @param onNextPage Callback invoked to navigate to the next page.
- * @param onPrevPage Callback invoked to navigate to the previous page.
+ * @param items The list of [ReferenceItemModel] to display.
+ * @param visibleColumns The list of [CatalogColumn] defining which properties are visible.
+ * @param columnAlignments A map defining text alignments for each column.
+ * @param columnWeights A map defining the layout weight (width) for each column.
+ * @param columnAbbreviations A map defining short header abbreviations for each column.
+ * @param listState The [LazyListState] used for scroll position.
+ * @param onNextPage Callback invoked to load the next page of items.
  * @param variantCache Cache containing loaded variants.
  * @param onLoadMajorVariants Callback to load major variants.
  * @param onLoadMinorVariants Callback to load minor variants.
  * @param onLoadOverprintVariants Callback to load overprint variants.
- * @param columnAbbreviations Map of custom column abbreviations.
  * @param tableTitleFieldCount Number of fields to show in the table title.
  * @param tableRepeatedTitleColumnIds Set of column IDs repeated in the table body.
  * @param onImageDropped Callback invoked when an image file is dropped.

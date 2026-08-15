@@ -17,12 +17,8 @@ import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 /**
  * A composable that displays a paginated list of catalog items in a card format.
  *
- * @param items The list of [ReferenceItemModel] to display on the current page.
- * @param currentPage The current zero-based page index.
- * @param totalPages The total number of pages available.
- * @param visibleColumns The list of columns configured to be visible.
- * @param onNextPage Callback invoked to navigate to the next page.
- * @param onPrevPage Callback invoked to navigate to the previous page.
+ * @param items The list of [ReferenceItemModel] to display.
+ * @param onNextPage Callback invoked to load the next page of items.
  * @param variantCache Cache containing loaded variants.
  * @param onLoadMajorVariants Callback to load major variants for a given root ID.
  * @param onLoadMinorVariants Callback to load minor variants for a given root ID.
