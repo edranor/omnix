@@ -1,6 +1,6 @@
 @file:Suppress("ktlint:standard:max-line-length")
 
-package org.edranor.timbrix.feature.inventory.presentation
+package org.edranor.timbrix.feature.catalog.presentation.layout
 
 import kotlinx.serialization.json.Json
 import org.edranor.timbrix.data.repository.DatabaseSettingsRepository

@@ -1,4 +1,4 @@
-package org.edranor.timbrix.feature.inventory.presentation
+package org.edranor.timbrix.feature.catalog.presentation.layout
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.russhwolf.settings.MapSettings

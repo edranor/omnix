@@ -29,6 +29,7 @@ class CatalogViewModelTest {
 
     @Before
     fun setup() {
+        println(org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.availableStaticColumns.size)
         val testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
 
@@ -52,17 +53,18 @@ class CatalogViewModelTest {
     fun testToggleColumn() =
         runTest {
             val layoutViewModel = CatalogLayoutViewModel(settingsRepository, databaseSettingsRepository, repository, categoriesRepository)
+            layoutViewModel.setActiveCategory("dummyId")
             val columnToToggleOff = CatalogColumn.availableStaticColumns.first()
 
             // Toggle off
             layoutViewModel.toggleColumn(columnToToggleOff)
 
-            assertFalse(layoutViewModel.tableVisibleColumns.value.contains(columnToToggleOff))
+            assertFalse(layoutViewModel.state.value.tableSettings.visibleColumns.contains(columnToToggleOff))
 
             // Toggle back on
             layoutViewModel.toggleColumn(columnToToggleOff)
 
-            assertTrue(layoutViewModel.tableVisibleColumns.value.contains(columnToToggleOff))
+            assertTrue(layoutViewModel.state.value.tableSettings.visibleColumns.contains(columnToToggleOff))
         }
 
     @Test
@@ -75,8 +77,8 @@ class CatalogViewModelTest {
             val layoutViewModel = CatalogLayoutViewModel(settingsRepository, databaseSettingsRepository, repository, categoriesRepository)
 
             // Value should gracefully fallback to empty map
-            assertTrue(layoutViewModel.columnAlignments.value.isEmpty())
-            assertTrue(layoutViewModel.columnWeights.value.isEmpty())
+            assertTrue(layoutViewModel.state.value.columnAlignments.isEmpty())
+            assertTrue(layoutViewModel.state.value.columnWeights.isEmpty())
         }
 
     @Test

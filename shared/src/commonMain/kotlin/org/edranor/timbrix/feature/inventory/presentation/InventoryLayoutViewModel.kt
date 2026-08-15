@@ -18,6 +18,8 @@ import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
+import org.edranor.timbrix.feature.catalog.presentation.layout.LayoutSettingsManager
+import org.edranor.timbrix.feature.catalog.presentation.layout.LayoutState
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 
 class InventoryLayoutViewModel(
@@ -31,15 +33,8 @@ class InventoryLayoutViewModel(
 
     private val activeCategoryId = MutableStateFlow<String?>(null)
 
-    private val _state =
-        MutableStateFlow(
-            InventoryLayoutState(
-                cardSettings = CardLayoutSettings(emptyList(), 32f, 16f, 120f, 120f, 1, 16f, 8f, true, emptySet(), emptyMap()),
-                tableSettings = TableLayoutSettings(emptyList(), 16f, 0, emptySet(), emptyMap()),
-                detailSettings = DetailLayoutSettings(emptyList(), emptyList(), emptyList(), emptyMap()),
-            ),
-        )
-    val state: StateFlow<InventoryLayoutState> = _state.asStateFlow()
+    private val _state = MutableStateFlow(LayoutState())
+    val state: StateFlow<LayoutState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {

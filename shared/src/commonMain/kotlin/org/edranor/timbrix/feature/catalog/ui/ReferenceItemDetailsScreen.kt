@@ -95,8 +95,12 @@ fun ReferenceItemDetailsScreen(
     layoutViewModel: org.edranor.timbrix.feature.catalog.presentation.CatalogLayoutViewModel = koinViewModel(),
 ) {
     val item by viewModel.item.collectAsState()
-    val detailGeneralFields by layoutViewModel.detailGeneralFields.collectAsState()
-    val detailSpecificsFields by layoutViewModel.detailSpecificsFields.collectAsState()
+    val layoutState by layoutViewModel.state.collectAsState()
+    val detailGeneralFields = layoutState.detailSettings.generalFields
+    val detailSpecificsFields = layoutState.detailSettings.specificsFields
+    val detailHiddenFields = layoutState.detailSettings.hiddenFields
+    val detailColumnAbbreviations = layoutState.detailSettings.abbreviations
+    val allColumns = layoutState.allColumns
     val imageBlob by viewModel.imageBlob.collectAsState()
     val itemImages by viewModel.itemImages.collectAsState()
     val majorVariants by viewModel.majorVariants.collectAsState()
@@ -104,7 +108,6 @@ fun ReferenceItemDetailsScreen(
     val overprintVariants by viewModel.overprintVariants.collectAsState()
     val allTags by viewModel.allTags.collectAsState()
     val tagsFieldName by viewModel.tagsFieldName.collectAsState()
-    val allColumns by layoutViewModel.allColumns.collectAsState()
 
     LaunchedEffect(itemId) {
         viewModel.loadItem(itemId)

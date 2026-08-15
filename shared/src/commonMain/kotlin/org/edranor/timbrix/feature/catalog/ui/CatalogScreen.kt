@@ -107,7 +107,28 @@ fun CatalogScreen(
     var allocationItemId by remember { mutableStateOf<String?>(null) }
     var initialAllocationStatus by remember { mutableStateOf<org.edranor.timbrix.feature.inventory.domain.InventoryStatus?>(null) }
 
-    val allColumns by layoutViewModel.allColumns.collectAsState()
+    val layoutState by layoutViewModel.state.collectAsState()
+    val isTableView = layoutState.isTableView
+    val allColumns = layoutState.allColumns
+    val tableVisibleColumns = layoutState.tableSettings.visibleColumns
+    val cardVisibleColumns = layoutState.cardSettings.visibleColumns
+    val columnAlignments = layoutState.columnAlignments
+    val columnWeights = layoutState.columnWeights
+    val tableColumnAbbreviations = layoutState.tableSettings.abbreviations
+    val cardColumnAbbreviations = layoutState.cardSettings.abbreviations
+    val cardColumnSpacing = layoutState.cardSettings.columnSpacing
+    val cardImageSpacing = layoutState.cardSettings.imageSpacing
+    val cardImageSize = layoutState.cardSettings.imageSize
+    val cardMaxHeight = layoutState.cardSettings.maxHeight
+    val cardTitleFieldCount = layoutState.cardSettings.titleFieldCount
+    val cardTitleFontSize = layoutState.cardSettings.titleFontSize
+    val cardTitleSpacing = layoutState.cardSettings.titleSpacing
+    val cardRepeatedTitleColumnIds = layoutState.cardSettings.repeatedTitleColumnIds
+    val tableTitleFieldCount = layoutState.tableSettings.titleFieldCount
+    val tableRepeatedTitleColumnIds = layoutState.tableSettings.repeatedTitleColumnIds
+    val tableColumnSpacing = layoutState.tableSettings.columnSpacing
+    val isDiscoveringFields = layoutState.isDiscoveringFields
+    val cardShowImages = layoutState.cardSettings.showImages
     val dynamicDetails =
         remember(allColumns) {
             allColumns.filterIsInstance<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail>()
@@ -245,28 +266,6 @@ fun CatalogScreen(
             },
         )
     }
-
-    val isTableView by layoutViewModel.isTableView.collectAsState()
-    val tableVisibleColumns by layoutViewModel.tableVisibleColumns.collectAsState()
-    val cardVisibleColumns by layoutViewModel.cardVisibleColumns.collectAsState()
-    val columnAlignments by layoutViewModel.columnAlignments.collectAsState()
-    val columnWeights by layoutViewModel.columnWeights.collectAsState()
-    val tableColumnAbbreviations by layoutViewModel.tableColumnAbbreviations.collectAsState()
-    val cardColumnAbbreviations by layoutViewModel.cardColumnAbbreviations.collectAsState()
-    val cardColumnSpacing by layoutViewModel.cardColumnSpacing.collectAsState()
-    val cardImageSpacing by layoutViewModel.cardImageSpacing.collectAsState()
-    val cardImageSize by layoutViewModel.cardImageSize.collectAsState()
-    val cardMaxHeight by layoutViewModel.cardMaxHeight.collectAsState()
-    val cardTitleFieldCount by layoutViewModel.cardTitleFieldCount.collectAsState()
-    val cardTitleFontSize by layoutViewModel.cardTitleFontSize.collectAsState()
-    val cardTitleSpacing by layoutViewModel.cardTitleSpacing.collectAsState()
-    val cardRepeatedTitleColumnIds by layoutViewModel.cardRepeatedTitleColumnIds.collectAsState()
-    val tableTitleFieldCount by layoutViewModel.tableTitleFieldCount.collectAsState()
-    val tableRepeatedTitleColumnIds by layoutViewModel.tableRepeatedTitleColumnIds.collectAsState()
-    val tableColumnSpacing by layoutViewModel.tableColumnSpacing.collectAsState()
-    val isDiscoveringFields by layoutViewModel.isDiscoveringFields.collectAsState()
-
-    val cardShowImages by layoutViewModel.cardShowImages.collectAsState()
 
     val variantCache by viewModel.variantCache.collectAsState()
 

@@ -1,4 +1,4 @@
-package org.edranor.timbrix.feature.inventory.presentation
+package org.edranor.timbrix.feature.catalog.presentation.layout
 
 import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
@@ -32,13 +32,13 @@ data class DetailLayoutSettings(
     val abbreviations: Map<String, String>,
 )
 
-data class InventoryLayoutState(
+data class LayoutState(
     val isTableView: Boolean = true,
     val allColumns: List<CatalogColumn> = emptyList(),
     val columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
     val columnWeights: Map<String, Float> = emptyMap(),
-    val cardSettings: CardLayoutSettings,
-    val tableSettings: TableLayoutSettings,
-    val detailSettings: DetailLayoutSettings,
+    val cardSettings: CardLayoutSettings = CardLayoutSettings(emptyList(), 32f, 16f, 120f, 120f, 1, 16f, 8f, true, emptySet(), emptyMap()),
+    val tableSettings: TableLayoutSettings = TableLayoutSettings(emptyList(), 16f, 0, emptySet(), emptyMap()),
+    val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyList(), emptyList(), emptyMap()),
     val isDiscoveringFields: Boolean = false,
 )

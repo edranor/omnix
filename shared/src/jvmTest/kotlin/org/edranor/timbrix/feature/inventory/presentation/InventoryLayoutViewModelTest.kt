@@ -36,6 +36,7 @@ class InventoryLayoutViewModelTest {
 
     @Before
     fun setup() {
+        println(org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.availableStaticColumns.size)
         val testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
 
