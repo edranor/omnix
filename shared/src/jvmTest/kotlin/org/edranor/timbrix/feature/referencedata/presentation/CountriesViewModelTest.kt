@@ -17,6 +17,7 @@ import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -92,5 +93,47 @@ class CountriesViewModelTest {
                 updatedCountries = viewModel.countries.first()
             }
             assertEquals(0, updatedCountries.size)
+        }
+
+    @Test
+    fun testSetEditingCountry() =
+        runTest {
+            assertNull(viewModel.editingCountry.value)
+            val country = org.edranor.timbrix.feature.referencedata.domain.CountryModel("id", "Name", "code", "shortName")
+            viewModel.setEditingCountry(country)
+            assertEquals(country, viewModel.editingCountry.value)
+        }
+
+    @Test
+    fun testCancelDeleteCountry() =
+        runTest {
+            viewModel.setAddingCountry(true)
+            viewModel.saveCountry("To Delete", "TD", "ToDel", emptyMap())
+
+            val countries = viewModel.countries.first { it.isNotEmpty() }
+            val country = countries[0]
+
+            viewModel.attemptDeleteCountry(country)
+
+            // Wait for background coroutine to finish
+            viewModel.deletingCountry.first { it == country }
+
+            viewModel.cancelDeleteCountry()
+            viewModel.deletingCountry.first { it == null }
+        }
+
+    @Test
+    fun testClearError() =
+        runTest {
+            assertNull(viewModel.appError.value)
+            viewModel.clearError()
+            assertNull(viewModel.appError.value)
+        }
+
+    @Test
+    fun testGetCountryDefaultPublishers() =
+        runTest {
+            val map = viewModel.getCountryDefaultPublishers("co1")
+            assertTrue(map.isEmpty())
         }
 }

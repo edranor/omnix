@@ -61,13 +61,22 @@ sealed class AppDestination {
 }
 
 /**
- * The main composable for the Timbrix application.
+ * The main entry point composable for the Timbrix application.
  *
- * It sets up the material theme, navigation drawer, and routing between
- * the primary screens (Catalog and Reference Data).
+ * It sets up the material theme, navigation drawer, DI context, and routing between
+ * the primary screens (Catalog, Inventory, Reference Data, and Settings).
  *
- * @param repository The repository for accessing collectibles data. Defaults to null.
+ * @param platformModule Platform-specific Koin module to inject dependencies.
  * @param onImportRequested Callback invoked when the user selects the import action.
+ * @param onBackupRequested Callback invoked when the user requests a database backup.
+ * @param onRestoreRequested Callback invoked when the user requests a database restore.
+ * @param onExportRequested Callback invoked when the user requests a database export.
+ * @param onSwitchDatabaseRequested Callback invoked to switch to a different database.
+ * @param onDeleteDatabaseRequested Callback invoked to delete a database.
+ * @param onDeleteDataFileRequested Callback invoked to delete an exported data file.
+ * @param onExitRequested Callback invoked to exit the application.
+ * @param onSelectDirectory Callback invoked to select a directory for settings or exports.
+ * @param koin Pre-built Koin instance to use instead of starting a new one.
  */
 @Suppress("FunctionName", "DEPRECATION")
 @Composable

@@ -16,6 +16,7 @@ import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -91,5 +92,60 @@ class CategoriesViewModelTest {
                 updatedCategories = viewModel.categories.first()
             }
             assertEquals(0, updatedCategories.size)
+        }
+
+    @Test
+    fun testSetEditingCategory() =
+        runTest {
+            assertNull(viewModel.editingCategory.value)
+            val category = org.edranor.timbrix.feature.referencedata.domain.CategoryModel("id", "Name", "[]", null)
+            viewModel.setEditingCategory(category)
+            assertEquals(category, viewModel.editingCategory.value)
+        }
+
+    @Test
+    fun testCancelDeleteCategory() =
+        runTest {
+            viewModel.setAddingCategory(true)
+            viewModel.saveCategory("To Delete", "[]", null)
+
+            val categories = viewModel.categories.first { it.isNotEmpty() }
+            val category = categories[0]
+
+            viewModel.attemptDeleteCategory(category)
+
+            // Wait for background coroutine to finish
+            viewModel.deletingCategory.first { it == category }
+
+            viewModel.cancelDeleteCategory()
+            viewModel.deletingCategory.first { it == null }
+        }
+
+    @Test
+    fun testClearError() =
+        runTest {
+            assertNull(viewModel.appError.value)
+            viewModel.clearError()
+            assertNull(viewModel.appError.value)
+        }
+
+    @Test
+    fun testInferSchemaForCategory() =
+        runTest {
+            val currentSchema = "[]"
+            val inferred = viewModel.inferSchemaForCategory("cat1", currentSchema)
+            assertEquals("[]", inferred)
+        }
+
+    @Test
+    fun testTriggerReapplySchema() =
+        runTest {
+            viewModel.setAddingCategory(true)
+            viewModel.saveCategory("Schema Category", "[]", null)
+
+            val categoryId = viewModel.categories.first { it.isNotEmpty() }[0].id
+            viewModel.triggerReapplySchema(categoryId)
+            // Hardcoded delay to let the viewModelScope.launch(Dispatchers.Default) complete before we close DB
+            kotlinx.coroutines.delay(100)
         }
 }

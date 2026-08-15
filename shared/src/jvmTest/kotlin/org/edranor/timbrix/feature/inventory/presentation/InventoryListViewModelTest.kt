@@ -3,7 +3,9 @@ package org.edranor.timbrix.feature.inventory.presentation
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -43,23 +45,56 @@ class InventoryListViewModelTest {
     }
 
     @Test
-    fun testInitializationAndSearch() = runTest {
-        val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
-        
-        // Initial state should have no items because database is empty
-        assertEquals("", viewModel.searchQuery.value)
-        assertEquals(0, viewModel.currentPage.value)
-        
-        // Test updating search query
-        viewModel.setSearchQuery("Test Query")
-        assertEquals("Test Query", viewModel.searchQuery.value)
-        assertEquals(0, viewModel.currentPage.value)
+    fun testInitializationAndSearch() =
+        runTest {
+            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
 
-        // Test updating sort query
-        viewModel.setSortQuery("issueYear:asc")
-        assertEquals("issueYear:asc", viewModel.sortQuery.value)
-        
-        // Test refresh trigger doesn't crash
-        viewModel.refresh()
-    }
+            // Initial state should have no items because database is empty
+            assertEquals("", viewModel.searchQuery.value)
+            assertEquals(0, viewModel.currentPage.value)
+
+            // Test updating search query
+            viewModel.setSearchQuery("Test Query")
+            assertEquals("Test Query", viewModel.searchQuery.value)
+            assertEquals(0, viewModel.currentPage.value)
+
+            // Test updating sort query
+            viewModel.setSortQuery("issueYear:asc")
+            assertEquals("issueYear:asc", viewModel.sortQuery.value)
+
+            // Test refresh trigger doesn't crash
+            viewModel.refresh()
+        }
+
+    @Test
+    fun testSetActiveCategoryAndCategories() =
+        runTest {
+            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+
+            categoriesRepository.addCategory("Stamps", "[]", null)
+            advanceUntilIdle()
+
+            // Wait for categories flow to emit
+            val categories = viewModel.categories.first { it.isNotEmpty() }
+            assertEquals(1, categories.size)
+
+            // Wait for active category id to be set automatically to the first one
+            val activeId = viewModel.activeCategoryId.first { it != null }
+            assertEquals(categories[0].id, activeId)
+        }
+
+    @Test
+    fun testSaveDataset() =
+        runTest {
+            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            categoriesRepository.addCategory("Stamps", "[]", null)
+            advanceUntilIdle()
+
+            viewModel.saveDataset("My Dataset", "year: 1990", null)
+            advanceUntilIdle()
+
+            val datasets = viewModel.savedDatasets.first { it.isNotEmpty() }
+            assertEquals(1, datasets.size)
+            assertEquals("My Dataset", datasets[0].name)
+        }
 }

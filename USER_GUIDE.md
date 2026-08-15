@@ -60,6 +60,7 @@ Timbrix allows you to completely customize how your items are displayed in the c
 - **Toggle Visibility**: Show or hide specific standard and dynamic columns.
 - **Reorder Columns**: Drag and drop columns to rearrange them.
 - **Adjust Layouts**: Set column weights (widths), text alignments, and custom column header abbreviations.
+- **Panel Positioning**: Dock the panel on the left or right side of the screen and seamlessly collapse it when not in use to maximize your workspace.
 - **Card View Specifics**: If you are using the Card view, you can also configure image sizes, spacing, how many fields appear in the title, and whether certain fields should repeat in the card body.
 Your layout preferences are saved automatically and travel with your dataset.
 

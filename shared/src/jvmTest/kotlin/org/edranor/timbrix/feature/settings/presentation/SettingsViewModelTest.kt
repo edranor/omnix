@@ -4,6 +4,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.edranor.timbrix.data.repository.DatabaseSettingsRepository
@@ -42,4 +43,46 @@ class SettingsViewModelTest {
     fun teardown() {
         Dispatchers.resetMain()
     }
+
+    @org.junit.Test
+    fun testUpdateFontScaleMultiplier() {
+        viewModel.updateFontScaleMultiplier(1.5f)
+        kotlin.test.assertEquals(1.5f, viewModel.fontScaleMultiplier.value)
+    }
+
+    @org.junit.Test
+    fun testUpdateDefaultBackupLocation() {
+        viewModel.updateDefaultBackupLocation("/backup")
+        kotlin.test.assertEquals("/backup", viewModel.defaultBackupLocation.value)
+    }
+
+    @org.junit.Test
+    fun testUpdateDefaultTransferLocation() {
+        viewModel.updateDefaultTransferLocation("/transfer")
+        kotlin.test.assertEquals("/transfer", viewModel.defaultTransferLocation.value)
+    }
+
+    @org.junit.Test
+    fun testUpdateDefaultDatabaseLocation() {
+        viewModel.updateDefaultDatabaseLocation("/db")
+        kotlin.test.assertEquals("/db", viewModel.defaultDatabaseLocation.value)
+    }
+
+    @org.junit.Test
+    fun testReapplyFormattingRules() =
+        kotlinx.coroutines.test.runTest {
+            kotlin.test.assertFalse(viewModel.isMigrating.value)
+            kotlin.test.assertFalse(viewModel.showMigrationCompleteDialog.value)
+
+            viewModel.reapplyFormattingRules()
+
+            advanceUntilIdle()
+
+            kotlin.test.assertFalse(viewModel.isMigrating.value)
+            kotlin.test.assertEquals(1f, viewModel.migrationProgress.value)
+            kotlin.test.assertTrue(viewModel.showMigrationCompleteDialog.value)
+
+            viewModel.dismissMigrationCompleteDialog()
+            kotlin.test.assertFalse(viewModel.showMigrationCompleteDialog.value)
+        }
 }

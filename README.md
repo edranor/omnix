@@ -6,7 +6,7 @@ Timbrix is a cross-platform (Android, Desktop, iOS) application for managing col
 - **Isolated Workspaces**: Create separate SQLite databases for different collections.
 - **Reference Data**: Centrally manage categories, countries, condition grades, and catalogs.
 - **Dynamic Schemas**: Each category defines its own dynamic fields and validation rules, which can be easily exported and imported to share configurations.
-- **Catalog Management**: View your collection with an advanced Sort Builder, Text Search, continuous scrolling, and hierarchical Variant tracking.
+- **Catalog Management**: View your collection with an advanced Sort Builder, Text Search, continuous scrolling, and hierarchical Variant tracking. Includes highly customizable catalog views with adjustable columns, flexible card layouts, and dockable, collapsible side panels.
 - **Editing Items**: Comprehensive edit screens with automatic schema validation, image reordering, and tag management.
 - **Data Transfer**: Import and export native JSON snapshots with embedded images, or CSV files for spreadsheet curation.
 

@@ -152,9 +152,10 @@ data class ColumnSettingsEvents(
 )
 
 /**
- * A dialog/panel allowing users to configure column layouts for either table or card views.
+ * A collapsible dialog/panel allowing users to configure column layouts for either table or card views.
+ * The panel supports docking on the left or right edge of the screen to maximize workspace.
  *
- * @param state The current state containing column settings and configurations.
+ * @param state The current state containing column settings, layout sizing, and dock positioning.
  * @param events The events callback interface to handle user interactions within the panel.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
