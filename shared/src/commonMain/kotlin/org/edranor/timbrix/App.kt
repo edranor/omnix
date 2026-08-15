@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DrawerValue
@@ -137,13 +137,14 @@ fun App(
                         ModalDrawerSheet(modifier = Modifier.width(Dimens.menuWidth)) {
                             androidx.compose.foundation.layout.Row(
                                 modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start,
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                             ) {
-                                Text("Timbrix Menu", style = MaterialTheme.typography.titleLarge)
                                 androidx.compose.material3.IconButton(onClick = { scope.launch { drawerState.close() } }) {
-                                    Icon(androidx.compose.material.icons.Icons.Outlined.Close, contentDescription = "Close Menu")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close Menu")
                                 }
+                                androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(Dimens.paddingMedium))
+                                Text("Timbrix Menu", style = MaterialTheme.typography.titleLarge)
                             }
                             HorizontalDivider()
                             NavigationDrawerItem(

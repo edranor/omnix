@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -95,6 +96,7 @@ fun CatalogTableRow(
     onView: (() -> Unit)? = null,
     onAddToInventory: (() -> Unit)? = null,
     onAddToWishlist: (() -> Unit)? = null,
+    columnSpacing: Float = 16f,
 ) {
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -145,6 +147,7 @@ fun CatalogTableRow(
                 .then(rowHighlightModifier)
                 .then(clickModifier),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(columnSpacing.dp),
     ) {
         for (resolved in resolvedColumns) {
             val column = resolved.column
@@ -154,7 +157,7 @@ fun CatalogTableRow(
                     ColumnAlignment.Right -> Alignment.CenterEnd
                     else -> Alignment.CenterStart
                 }
-            Box(modifier = Modifier.weight(resolved.weight).padding(horizontal = Dimens.paddingSmall), contentAlignment = align) {
+            Box(modifier = Modifier.weight(resolved.weight), contentAlignment = align) {
                 if (isHeader) {
                     val (headerText, tooltipText) =
                         if (column == CatalogColumn.CatalogCode && catalogHeaderOverride != null) {

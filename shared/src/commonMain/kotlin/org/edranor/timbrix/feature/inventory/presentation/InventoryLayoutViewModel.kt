@@ -58,6 +58,7 @@ class InventoryLayoutViewModel(
         private const val SETTING_CARD_REPEATED_TITLE_COLUMNS = "inv_card_repeated_title_cols"
         private const val SETTING_TABLE_TITLE_FIELDS = "inv_table_title_fields"
         private const val SETTING_TABLE_REPEATED_TITLE_COLUMNS = "inv_table_repeated_title_cols"
+        private const val SETTING_TABLE_COLUMN_SPACING = "inv_table_column_spacing"
         private const val SETTING_SHOW_UNMAPPED_FIELDS = "inv_show_unmapped_fields"
         private const val SETTING_CARD_SHOW_IMAGES = "inv_card_show_images"
         private const val SETTING_CARD_IMAGE_SPACING = "inv_card_image_spacing"
@@ -137,6 +138,11 @@ class InventoryLayoutViewModel(
 
     /** State representing the set of column IDs whose titles are repeated inside the table view. */
     val tableRepeatedTitleColumnIds: StateFlow<Set<String>> = _tableRepeatedTitleColumnIds.asStateFlow()
+
+    private val _tableColumnSpacing = MutableStateFlow(16f)
+
+    /** State representing the spacing between columns in the table layout. */
+    val tableColumnSpacing: StateFlow<Float> = _tableColumnSpacing.asStateFlow()
 
     private val _cardShowImages = MutableStateFlow(true)
 
@@ -247,7 +253,7 @@ class InventoryLayoutViewModel(
             var schemaDefaultCols =
                 (
                     (
-                        (CatalogColumn.defaultColumns + CatalogColumn.availableInventoryColumns).map {
+                        (listOf(CatalogColumn.Image, CatalogColumn.CatalogCode, CatalogColumn.Title, CatalogColumn.Variant) + CatalogColumn.availableInventoryColumns).map {
                             it.id
                         }
                     ) + (schemaDefaultTable ?: emptyList())
@@ -283,10 +289,16 @@ class InventoryLayoutViewModel(
                     }.filter { col ->
                         col !is CatalogColumn.DynamicDetail || schemaAvailableCols.contains(col)
                     }
+                        .distinctBy { it.id }
+                        .distinctBy { it.displayTitle }
+
                 val missing = schemaAvailableCols - loadedAll.toSet()
-                _allColumns.value = loadedAll + missing
+                _allColumns.value = loadedAll +
+                    missing.filter { missingCol ->
+                        loadedAll.none { it.displayTitle == missingCol.displayTitle }
+                    }
             } else {
-                _allColumns.value = schemaAvailableCols
+                _allColumns.value = schemaAvailableCols.distinctBy { it.displayTitle }
             }
 
             val savedTable = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_VISIBLE_COLUMNS))
@@ -545,6 +557,13 @@ class InventoryLayoutViewModel(
                 _tableRepeatedTitleColumnIds.value = emptySet()
             }
 
+            val savedTableSpacing = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_TABLE_COLUMN_SPACING))
+            if (savedTableSpacing != null && savedTableSpacing.isNotBlank()) {
+                savedTableSpacing.toFloatOrNull()?.let { _tableColumnSpacing.value = it }
+            } else {
+                _tableColumnSpacing.value = 16f
+            }
+
             val savedCardShowImages = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_CARD_SHOW_IMAGES))
             if (savedCardShowImages != null && savedCardShowImages.isNotBlank()) {
                 _cardShowImages.value = savedCardShowImages.toBoolean()
@@ -611,7 +630,10 @@ class InventoryLayoutViewModel(
                     }
 
                 if (unseenDynamic.isNotEmpty() || unseenStatic.isNotEmpty() || currentAll != updatedAll) {
-                    val finalAll = updatedAll + unseenStatic + unseenDynamic
+                    val finalAll =
+                        (updatedAll + unseenStatic + unseenDynamic)
+                            .distinctBy { it.id }
+                            .distinctBy { it.displayTitle }
                     _allColumns.value = finalAll
 
                     _tableVisibleColumns.value = _tableVisibleColumns.value.mapNotNull { col -> finalAll.find { it.id == col.id } }
@@ -897,6 +919,18 @@ class InventoryLayoutViewModel(
         _tableTitleFieldCount.value = count
         viewModelScope.launch {
             databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_TITLE_FIELDS), count.toString())
+        }
+    }
+
+    /**
+     * Sets the horizontal spacing between columns in the table layout.
+     *
+     * @param spacing The spacing in dp.
+     */
+    fun setTableColumnSpacing(spacing: Float) {
+        _tableColumnSpacing.value = spacing
+        viewModelScope.launch {
+            databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_TABLE_COLUMN_SPACING), spacing.toString())
         }
     }
 

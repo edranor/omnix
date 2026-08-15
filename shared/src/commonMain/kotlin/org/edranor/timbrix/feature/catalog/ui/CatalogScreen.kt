@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Clear
@@ -264,6 +263,7 @@ fun CatalogScreen(
     val cardRepeatedTitleColumnIds by layoutViewModel.cardRepeatedTitleColumnIds.collectAsState()
     val tableTitleFieldCount by layoutViewModel.tableTitleFieldCount.collectAsState()
     val tableRepeatedTitleColumnIds by layoutViewModel.tableRepeatedTitleColumnIds.collectAsState()
+    val tableColumnSpacing by layoutViewModel.tableColumnSpacing.collectAsState()
     val isDiscoveringFields by layoutViewModel.isDiscoveringFields.collectAsState()
 
     val cardShowImages by layoutViewModel.cardShowImages.collectAsState()
@@ -542,23 +542,6 @@ fun CatalogScreen(
                                     } else {
                                         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                                     },
-                            )
-                        }
-                    }
-
-                    TooltipBox(
-                        positionProvider =
-                            TooltipDefaults.rememberTooltipPositionProvider(
-                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                            ),
-                        tooltip = { PlainTooltip { Text("Close") } },
-                        state = rememberTooltipState(),
-                    ) {
-                        IconButton(onClick = onCloseRequest) {
-                            androidx.compose.material3.Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = "Close",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -1067,6 +1050,7 @@ fun CatalogScreen(
                             onLoadOverprintVariants = viewModel::loadOverprintVariants,
                             tableTitleFieldCount = tableTitleFieldCount,
                             tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                            tableColumnSpacing = tableColumnSpacing,
                             onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
@@ -1146,6 +1130,7 @@ fun CatalogScreen(
                                 cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
                                 tableTitleFieldCount = tableTitleFieldCount,
                                 tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                                tableColumnSpacing = tableColumnSpacing,
                                 isDiscoveringFields = isDiscoveringFields,
                                 cardShowImages = cardShowImages,
                                 panelOnLeft = panelOnLeft,
@@ -1169,6 +1154,7 @@ fun CatalogScreen(
                                 onToggleCardRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
                                 onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
                                 onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
+                                onTableColumnSpacingChange = layoutViewModel::setTableColumnSpacing,
                                 onDiscoverDynamicFields = {
                                     layoutViewModel.discoverDynamicFields { totalFields, newFieldsCount ->
                                         coroutineScope.launch {
@@ -1178,14 +1164,21 @@ fun CatalogScreen(
                                 },
                                 onToggleCardShowImages = layoutViewModel::toggleCardShowImages,
                                 onSaveAsDefault = {
-                                    layoutViewModel.saveCurrentLayoutAsDefault {
-                                        coroutineScope.launch {
-                                            val catName = categories.find { it.id == activeCategoryId }?.name ?: "category"
-                                            snackbarHostState.showSnackbar(
-                                                "Layout saved as default for $catName",
-                                            )
-                                        }
-                                    }
+                                    layoutViewModel.saveCurrentLayoutAsDefault(
+                                        onSuccess = {
+                                            coroutineScope.launch {
+                                                val catName = categories.find { it.id == activeCategoryId }?.name ?: "category"
+                                                snackbarHostState.showSnackbar(
+                                                    "Layout saved as default for $catName",
+                                                )
+                                            }
+                                        },
+                                        onError = { error ->
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar(error)
+                                            }
+                                        },
+                                    )
                                 },
                             ),
                     )

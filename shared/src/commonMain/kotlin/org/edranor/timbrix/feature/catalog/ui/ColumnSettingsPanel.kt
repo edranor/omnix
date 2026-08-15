@@ -96,41 +96,43 @@ data class ColumnSettingsState(
     val cardRepeatedTitleColumnIds: Set<String> = emptySet(),
     val tableTitleFieldCount: Int = 0,
     val tableRepeatedTitleColumnIds: Set<String> = emptySet(),
+    val tableColumnSpacing: Float = 16f,
     val isDiscoveringFields: Boolean = false,
     val cardShowImages: Boolean = true,
     val panelOnLeft: Boolean = false,
 )
 
 /**
- * Callbacks for all user interactions within the column settings panel.
+ * Callbacks for user interactions within the [ColumnSettingsPanel].
  *
- * @property onToggle Callback invoked to toggle a column's visibility.
- * @property onAlignmentToggle Callback invoked to cycle a column's text alignment.
+ * @property onToggle Callback invoked when a column is toggled on/off.
+ * @property onAlignmentToggle Callback invoked when a column's alignment is toggled.
  * @property onWeightChange Callback invoked when a column's width weight is adjusted.
- * @property onAbbreviationChange Callback invoked when a column's custom abbreviation is changed.
- * @property onReorder Callback invoked when a column is dragged to a new position.
- * @property onToggleSide Callback invoked to move the settings panel to the other side of the screen.
- * @property onClose Callback invoked to close the settings panel.
- * @property onCardColumnSpacingChange Callback invoked to change card column spacing.
- * @property onCardImageSpacingChange Callback invoked to change card image spacing.
- * @property onCardImageSizeChange Callback invoked to change card image size.
- * @property onCardMaxHeightChange Callback invoked to change card maximum height.
- * @property onCardTitleFieldCountChange Callback invoked to change the number of title fields on cards.
- * @property onCardTitleFontSizeChange Callback invoked to change the title font size on cards.
- * @property onCardTitleSpacingChange Callback invoked to change the title spacing on cards.
- * @property onToggleCardRepeatTitleColumn Callback invoked to toggle whether a title field is repeated in the card body.
- * @property onTableTitleFieldCountChange Callback invoked to change the number of title fields in tables.
- * @property onToggleTableRepeatTitleColumn Callback invoked to toggle whether a title field is repeated in the table body.
- * @property onDiscoverDynamicFields Callback invoked to discover new dynamic detail fields.
- * @property onToggleCardShowImages Callback invoked to toggle the display of images on cards.
+ * @property onAbbreviationChange Callback invoked when a column's abbreviation is modified.
+ * @property onReorder Callback invoked when a column is moved (drag and drop).
+ * @property onToggleSide Callback invoked to switch the panel to the opposite side of the screen.
+ * @property onClose Callback invoked to dismiss the panel.
+ * @property onCardColumnSpacingChange Callback invoked when card column horizontal spacing is adjusted.
+ * @property onCardImageSpacingChange Callback invoked when card image spacing is adjusted.
+ * @property onCardImageSizeChange Callback invoked when card image size is adjusted.
+ * @property onCardMaxHeightChange Callback invoked when card max height is adjusted.
+ * @property onCardTitleFieldCountChange Callback invoked when the number of card title fields is adjusted.
+ * @property onCardTitleFontSizeChange Callback invoked when card title font size is adjusted.
+ * @property onCardTitleSpacingChange Callback invoked when card title spacing is adjusted.
+ * @property onToggleCardRepeatTitleColumn Callback invoked when toggling whether a title column repeats in the card body.
+ * @property onTableTitleFieldCountChange Callback invoked when the number of table title fields is adjusted.
+ * @property onToggleTableRepeatTitleColumn Callback invoked when toggling whether a title column repeats in the table body.
+ * @property onTableColumnSpacingChange Callback invoked when the table column gap is adjusted.
+ * @property onDiscoverDynamicFields Callback invoked to discover new dynamic fields in the database.
+ * @property onToggleCardShowImages Callback invoked to toggle the display of images in the card layout.
  * @property onSaveAsDefault Callback invoked to save the current layout as the default for the category.
  */
 data class ColumnSettingsEvents(
-    val onToggle: (CatalogColumn) -> Unit,
-    val onAlignmentToggle: (CatalogColumn) -> Unit,
-    val onWeightChange: (CatalogColumn, Float) -> Unit,
+    val onToggle: (CatalogColumn) -> Unit = {},
+    val onAlignmentToggle: (CatalogColumn) -> Unit = {},
+    val onWeightChange: (CatalogColumn, Float) -> Unit = { _, _ -> },
     val onAbbreviationChange: (CatalogColumn, String) -> Unit = { _, _ -> },
-    val onReorder: (from: Int, to: Int) -> Unit,
+    val onReorder: (Int, Int) -> Unit = { _, _ -> },
     val onToggleSide: () -> Unit = {},
     val onClose: () -> Unit = {},
     val onCardColumnSpacingChange: (Float) -> Unit = {},
@@ -143,6 +145,7 @@ data class ColumnSettingsEvents(
     val onToggleCardRepeatTitleColumn: (CatalogColumn) -> Unit = {},
     val onTableTitleFieldCountChange: (Int) -> Unit = {},
     val onToggleTableRepeatTitleColumn: (CatalogColumn) -> Unit = {},
+    val onTableColumnSpacingChange: (Float) -> Unit = {},
     val onDiscoverDynamicFields: () -> Unit = {},
     val onToggleCardShowImages: () -> Unit = {},
     val onSaveAsDefault: () -> Unit = {},
@@ -351,6 +354,16 @@ fun ColumnSettingsPanel(
                             onValueChange = { events.onTableTitleFieldCountChange(it.toInt()) },
                             valueRange = 0f..5f,
                             steps = 4,
+                            modifier = Modifier.height(Dimens.sliderHeight),
+                        )
+
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+                        Text("Column Spacing: ${state.tableColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.Slider(
+                            value = state.tableColumnSpacing,
+                            onValueChange = events.onTableColumnSpacingChange,
+                            valueRange = 0f..120f,
                             modifier = Modifier.height(Dimens.sliderHeight),
                         )
 

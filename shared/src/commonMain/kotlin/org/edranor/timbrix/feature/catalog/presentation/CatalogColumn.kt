@@ -30,6 +30,33 @@ sealed class CatalogColumn(
     val displayTitle: String
         get() = abbreviation ?: title
 
+    val fieldPath: String
+        get() =
+            when (this) {
+                is Country -> "reference_item.display_country"
+                is CatalogCode -> "reference_item.default_catalog_name / reference_item.catalog_code"
+                is Issued -> "reference_item.issued"
+                is IssueYear -> "reference_item.issue_year"
+                is Title -> "reference_item.title"
+                is Variant -> "reference_item.variant"
+                is FaceValue -> "reference_item.face_value"
+                is Denomination -> "reference_item.denomination"
+                is SourceRef -> "reference_item.source_code / reference_item.source_ref"
+                is Image -> "reference_item.image"
+                is DataSource -> "reference_item.data_source"
+                is Publisher -> "reference_item.publisher"
+                is Category -> "reference_item.category"
+                is MajorVariant -> "reference_item.major_variant"
+                is MinorVariant -> "reference_item.minor_variant"
+                is Overprint -> "reference_item.overprint"
+                is InventoryStatus -> "inventory_item.status"
+                is PurchasePrice -> "inventory_item.purchase_price"
+                is AcquisitionDate -> "inventory_item.acquisition_date"
+                is Quantity -> "inventory_item.quantity"
+                is Location -> "inventory_item.location"
+                is DynamicDetail -> "reference_item.details.$jsonKey"
+            }
+
     data object Country : CatalogColumn("fix_country", "Country", 1.5f)
 
     data object CatalogCode : CatalogColumn("fix_catalog", "Catalog", 1.5f)

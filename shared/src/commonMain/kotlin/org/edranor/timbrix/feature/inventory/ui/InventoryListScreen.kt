@@ -368,16 +368,6 @@ fun InventoryListScreen(
                             )
                         }
                     }
-
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
-                        tooltip = { PlainTooltip { Text("Close") } },
-                        state = rememberTooltipState(),
-                    ) {
-                        IconButton(onClick = onCloseRequest) {
-                            Icon(Icons.Filled.Close, contentDescription = "Close")
-                        }
-                    }
                 },
             )
         },
@@ -511,6 +501,9 @@ fun InventoryListScreen(
                         val columnAlignments by layoutViewModel.columnAlignments.collectAsState()
                         val columnWeights by layoutViewModel.columnWeights.collectAsState()
                         val tableColumnAbbreviations by layoutViewModel.tableColumnAbbreviations.collectAsState()
+                        val tableTitleFieldCount by layoutViewModel.tableTitleFieldCount.collectAsState()
+                        val tableRepeatedTitleColumnIds by layoutViewModel.tableRepeatedTitleColumnIds.collectAsState()
+                        val tableColumnSpacing by layoutViewModel.tableColumnSpacing.collectAsState()
 
                         CatalogTableView(
                             items = items!!,
@@ -520,6 +513,9 @@ fun InventoryListScreen(
                             columnAlignments = columnAlignments,
                             columnWeights = columnWeights,
                             columnAbbreviations = tableColumnAbbreviations,
+                            tableTitleFieldCount = tableTitleFieldCount,
+                            tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                            tableColumnSpacing = tableColumnSpacing,
                             onNextPage = { viewModel.setPage(currentPage + 1) },
                             onPrevPage = { viewModel.setPage(currentPage - 1) },
                             variantCache = emptyMap(),
@@ -594,6 +590,7 @@ fun InventoryListScreen(
 
                 val tableTitleFieldCount by layoutViewModel.tableTitleFieldCount.collectAsState()
                 val tableRepeatedTitleColumnIds by layoutViewModel.tableRepeatedTitleColumnIds.collectAsState()
+                val tableColumnSpacing by layoutViewModel.tableColumnSpacing.collectAsState()
                 val isDiscoveringFields by layoutViewModel.isDiscoveringFields.collectAsState()
 
                 val isTableView by layoutViewModel.isTableView.collectAsState()
@@ -621,6 +618,7 @@ fun InventoryListScreen(
                                 cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
                                 tableTitleFieldCount = tableTitleFieldCount,
                                 tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                                tableColumnSpacing = tableColumnSpacing,
                                 isDiscoveringFields = isDiscoveringFields,
                                 cardShowImages = cardShowImages,
                                 panelOnLeft = panelOnLeft,
@@ -644,6 +642,7 @@ fun InventoryListScreen(
                                 onToggleCardRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
                                 onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
                                 onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
+                                onTableColumnSpacingChange = layoutViewModel::setTableColumnSpacing,
                                 onDiscoverDynamicFields = {
                                     layoutViewModel.discoverDynamicFields { totalFields, newFieldsCount ->
                                         coroutineScope.launch {

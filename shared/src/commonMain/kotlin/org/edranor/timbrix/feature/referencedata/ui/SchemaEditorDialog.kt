@@ -1065,6 +1065,26 @@ fun SchemaEditorDialog(
                                                                             modifier = Modifier.weight(1f).fillMaxWidth(),
                                                                         )
                                                                     }
+
+                                                                    if (field.type != "section" && field.type != "spacer") {
+                                                                        Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+                                                                        val pathStr =
+                                                                            if (isFixed) {
+                                                                                "reference_item.${field.name.lowercase().replace(" ", "_")}"
+                                                                            } else {
+                                                                                "reference_item.details.${field.name}"
+                                                                            }
+                                                                        Text(
+                                                                            text = pathStr,
+                                                                            style = MaterialTheme.typography.labelSmall,
+                                                                            color =
+                                                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                                                                    alpha = 0.6f,
+                                                                                ),
+                                                                            modifier = Modifier.fillMaxWidth(),
+                                                                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                                        )
+                                                                    }
                                                                 }
                                                             }
                                                         }

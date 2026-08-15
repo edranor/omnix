@@ -66,6 +66,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableVi
     onLoadOverprintVariants: (String, String) -> Unit,
     tableTitleFieldCount: Int = 0,
     tableRepeatedTitleColumnIds: Set<String> = emptySet(),
+    tableColumnSpacing: Float = 16f,
     onImageDropped: ((String, ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDeleteReferenceItem: ((String) -> Unit)? = null,
@@ -198,6 +199,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableVi
                     sourceHeaderOverride = sourceHeader,
                     sourceHeaderTooltip = sourceHeaderTooltip,
                     resolvedColumns = resolvedColumns,
+                    columnSpacing = tableColumnSpacing,
                 )
                 HorizontalDivider(modifier = Modifier.padding(top = Dimens.paddingSmall))
 
@@ -232,6 +234,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableVi
                                 isMixedSource = isMixedSource,
                                 item = item,
                                 resolvedColumns = resolvedColumns,
+                                columnSpacing = tableColumnSpacing,
                                 variantCache = variantCache,
                                 onLoadMajorVariants = onLoadMajorVariants,
                                 onLoadMinorVariants = onLoadMinorVariants,
