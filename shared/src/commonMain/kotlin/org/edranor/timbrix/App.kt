@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DrawerValue
@@ -141,7 +141,7 @@ fun App(
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                             ) {
                                 androidx.compose.material3.IconButton(onClick = { scope.launch { drawerState.close() } }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close Menu")
+                                    Icon(Icons.Filled.Close, contentDescription = "Close Menu")
                                 }
                                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(Dimens.paddingMedium))
                                 Text("Timbrix Menu", style = MaterialTheme.typography.titleLarge)

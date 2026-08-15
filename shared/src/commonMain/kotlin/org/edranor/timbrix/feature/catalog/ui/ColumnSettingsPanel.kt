@@ -175,8 +175,8 @@ fun ColumnSettingsPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (state.panelOnLeft) {
-                    TooltipIconButton(text = "Close", onClick = events.onClose) {
-                        Icon(imageVector = Icons.Outlined.ChevronLeft, contentDescription = "Close")
+                    TooltipIconButton(text = "Collapse Panel", onClick = events.onClose) {
+                        Icon(imageVector = Icons.Outlined.ChevronLeft, contentDescription = "Collapse Panel")
                     }
                 }
                 Text(
@@ -191,8 +191,8 @@ fun ColumnSettingsPanel(
                     Icon(imageVector = Icons.Outlined.SwapHoriz, contentDescription = "Switch Sides")
                 }
                 if (!state.panelOnLeft) {
-                    TooltipIconButton(text = "Close", onClick = events.onClose) {
-                        Icon(imageVector = Icons.Outlined.ChevronRight, contentDescription = "Close")
+                    TooltipIconButton(text = "Collapse Panel", onClick = events.onClose) {
+                        Icon(imageVector = Icons.Outlined.ChevronRight, contentDescription = "Collapse Panel")
                     }
                 }
             }
