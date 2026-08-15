@@ -53,7 +53,7 @@ You can easily navigate through your catalog using the intuitive list and table 
 - **Advanced Sort Builder**: Create complex, multi-field sorting rules with the visual Sort Builder. It automatically handles both standard properties and dynamic custom fields.
 - **Datasets**: Save your current Search and Sort queries as a "Dataset" so you can instantly return to a specific view of your collection later. 
 
-A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts and centralized pagination controls.
+A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts. Navigating through large catalogs is effortless with continuous scrolling—just scroll down, and more items will automatically load.
 
 ### Customizing the Catalog View (Layout Editor)
 Timbrix allows you to completely customize how your items are displayed in the catalog. By clicking the **Design Layout** (Dashboard) icon in the top app bar, you can open the Column Settings Panel. From here, you can:
