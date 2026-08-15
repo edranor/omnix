@@ -108,6 +108,7 @@ fun ReferenceItemDetailsScreen(
     val overprintVariants by viewModel.overprintVariants.collectAsState()
     val allTags by viewModel.allTags.collectAsState()
     val tagsFieldName by viewModel.tagsFieldName.collectAsState()
+    val inventorySummary by viewModel.inventorySummary.collectAsState()
 
     LaunchedEffect(itemId) {
         viewModel.loadItem(itemId)
@@ -120,7 +121,7 @@ fun ReferenceItemDetailsScreen(
     }
 
     var selectedTabIndex by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Details", "Images", "Catalogs", "Tags", "Variants")
+    val tabs = listOf("Details", "Images", "Catalogs", "Tags", "Variants", "Inventory")
 
     var showSettings by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(startInEditMode) }
@@ -300,6 +301,7 @@ fun ReferenceItemDetailsScreen(
                                         TagsTab(currentItem, allTags, viewModel::toggleTag, tagsFieldName, aliases)
                                     }
                                     4 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
+                                    5 -> InventoryTab(inventorySummary)
                                 }
                             }
                         }
@@ -1211,4 +1213,50 @@ private fun IntrinsicMeasurementBarrier(
                 ): Int = 0
             },
     )
+}
+
+@Composable
+private fun InventoryTab(
+    inventorySummary: List<org.edranor.timbrix.database.GetInventorySummaryForReferenceItem>
+) {
+    if (inventorySummary.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("No inventory items found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+
+    androidx.compose.foundation.lazy.LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(
+            count = inventorySummary.size,
+            key = { index -> inventorySummary[index].id + (inventorySummary[index].location_name ?: "") }
+        ) { index ->
+            val summary = inventorySummary[index]
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Status: ${summary.status ?: "UNKNOWN"}", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    if (summary.condition_code != null) {
+                        Text("Condition: ${summary.condition_code}")
+                    }
+                    if (summary.location_name != null) {
+                        Text("Location: ${summary.location_name} (Qty: ${summary.quantity ?: 1})")
+                    } else {
+                        Text("Location: Unassigned (Qty: ${summary.quantity ?: 1})")
+                    }
+                    if (summary.purchase_price != null) {
+                        Text("Purchase Price: ${summary.purchase_price}")
+                    }
+                    if (summary.acquisition_date != null) {
+                        Text("Acquired: ${summary.acquisition_date}")
+                    }
+                }
+            }
+        }
+    }
 }

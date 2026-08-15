@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
@@ -207,6 +208,37 @@ fun CatalogScreen(
         )
     }
 
+    var datasetToRename by remember { mutableStateOf<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel?>(null) }
+    var renameText by remember { mutableStateOf("") }
+
+    if (datasetToRename != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { datasetToRename = null },
+            title = { Text("Rename Dataset") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    label = { Text("Dataset Name") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (renameText.isNotBlank()) {
+                            viewModel.renameDataset(datasetToRename!!.id, renameText.trim())
+                            datasetToRename = null
+                        }
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { datasetToRename = null }) { Text("Cancel") }
+            },
+        )
+    }
+
     var showManageDatasetsDialog by remember { mutableStateOf(false) }
     if (showManageDatasetsDialog) {
         androidx.compose.material3.AlertDialog(
@@ -225,12 +257,25 @@ fun CatalogScreen(
                                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(dataset.name)
-                                IconButton(onClick = { datasetToDelete = dataset }) {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = Icons.Outlined.Delete,
-                                        contentDescription = "Delete Dataset",
-                                    )
+                                Text(dataset.name, modifier = Modifier.weight(1f))
+                                androidx.compose.foundation.layout.Row {
+                                    IconButton(
+                                        onClick = {
+                                            datasetToRename = dataset
+                                            renameText = dataset.name
+                                        },
+                                    ) {
+                                        androidx.compose.material3.Icon(
+                                            imageVector = Icons.Outlined.Edit,
+                                            contentDescription = "Rename Dataset",
+                                        )
+                                    }
+                                    IconButton(onClick = { datasetToDelete = dataset }) {
+                                        androidx.compose.material3.Icon(
+                                            imageVector = Icons.Outlined.Delete,
+                                            contentDescription = "Delete Dataset",
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -522,6 +567,21 @@ fun CatalogScreen(
                         }
                     }
 
+                    if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Save Dataset") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = { showSaveDatasetDialog = true }) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = Icons.Outlined.Bookmarks,
+                                    contentDescription = "Save Dataset",
+                                )
+                            }
+                        }
+                    }
+
                     Box {
                         IconButton(onClick = { showMoreActionsMenu = true }) {
                             androidx.compose.material3.Icon(
@@ -533,16 +593,6 @@ fun CatalogScreen(
                             expanded = showMoreActionsMenu,
                             onDismissRequest = { showMoreActionsMenu = false },
                         ) {
-                            if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
-                                DropdownMenuItem(
-                                    text = { Text("Save Dataset") },
-                                    leadingIcon = { androidx.compose.material3.Icon(Icons.Outlined.Bookmarks, "Save") },
-                                    onClick = {
-                                        showSaveDatasetDialog = true
-                                        showMoreActionsMenu = false
-                                    },
-                                )
-                            }
                             DropdownMenuItem(
                                 text = { Text("Export to CSV") },
                                 leadingIcon = { androidx.compose.material3.Icon(Icons.Outlined.Share, "Export") },

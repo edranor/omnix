@@ -669,6 +669,11 @@ UPDATE saved_dataset
 SET query_string = ?, sort_query = ?, target = ?
 WHERE id = ?;
 
+renameSavedDataset:
+UPDATE saved_dataset
+SET name = ?
+WHERE id = ?;
+
 CREATE TABLE system_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -686,3 +691,16 @@ DELETE FROM system_settings WHERE key = ?;
 getAllSystemSettings:
 SELECT * FROM system_settings;
 
+getInventorySummaryForReferenceItem:
+SELECT i.id,
+       cond.code AS condition_code,
+       i.status,
+       i.purchase_price,
+       i.acquisition_date,
+       loc.name AS location_name,
+       loc_q.quantity
+FROM inventory_item i
+LEFT JOIN condition_grade cond ON i.condition_id = cond.id
+LEFT JOIN inventory_item_location_quantity loc_q ON i.id = loc_q.inventory_item_id
+LEFT JOIN location loc ON loc_q.location_id = loc.id
+WHERE i.reference_item_id = ?;

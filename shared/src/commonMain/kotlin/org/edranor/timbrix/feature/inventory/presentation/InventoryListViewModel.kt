@@ -77,6 +77,15 @@ class InventoryListViewModel(
         }
     }
 
+    fun renameDataset(
+        id: String,
+        newName: String,
+    ) {
+        viewModelScope.launch {
+            referenceItemsRepository?.renameDataset(id, newName)
+        }
+    }
+
     val totalItems: StateFlow<Long> =
         combine(_searchQuery, _activeCategoryId, refreshTrigger) { query, categoryId, _ ->
             Pair(query, categoryId)

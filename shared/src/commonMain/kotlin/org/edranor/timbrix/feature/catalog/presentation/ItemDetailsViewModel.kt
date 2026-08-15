@@ -35,6 +35,9 @@ class ItemDetailsViewModel(
     private val _dataSources = MutableStateFlow<List<org.edranor.timbrix.feature.referencedata.domain.DataSourceModel>>(emptyList())
     val dataSources: StateFlow<List<org.edranor.timbrix.feature.referencedata.domain.DataSourceModel>> = _dataSources.asStateFlow()
 
+    private val _inventorySummary = MutableStateFlow<List<org.edranor.timbrix.database.GetInventorySummaryForReferenceItem>>(emptyList())
+    val inventorySummary: StateFlow<List<org.edranor.timbrix.database.GetInventorySummaryForReferenceItem>> = _inventorySummary.asStateFlow()
+
     init {
         viewModelScope.launch {
             dataSourcesRepository?.getAllDataSources()?.collect { _dataSources.value = it }
@@ -161,6 +164,11 @@ class ItemDetailsViewModel(
         viewModelScope.launch {
             referenceItemsRepository.getImagesForReferenceItem(id).collect { images ->
                 _itemImages.value = images
+            }
+        }
+        viewModelScope.launch {
+            referenceItemsRepository.getInventorySummaryForReferenceItem(id).collect { summary ->
+                _inventorySummary.value = summary
             }
         }
     }

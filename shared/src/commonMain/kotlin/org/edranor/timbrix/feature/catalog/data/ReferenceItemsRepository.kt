@@ -1078,6 +1078,13 @@ class ReferenceItemsRepository(
         queries.updateSavedDataset(query_string = newQueryString, sort_query = newSortQuery, target = target, id = id)
     }
 
+    suspend fun renameDataset(
+        id: String,
+        newName: String,
+    ) = withContext(dispatcher) {
+        queries.renameSavedDataset(name = newName, id = id)
+    }
+
     fun getImagesForReferenceItem(referenceItemId: String): Flow<List<org.edranor.timbrix.database.Reference_item_image>> {
         return queries.getImagesForReferenceItem(referenceItemId)
             .asFlow()
@@ -1097,5 +1104,11 @@ class ReferenceItemsRepository(
             queries.clearReferenceItemPrimaryImages(referenceItemId)
             queries.setReferenceItemImagePrimary(imageId)
         }
+    }
+
+    fun getInventorySummaryForReferenceItem(referenceItemId: String): Flow<List<org.edranor.timbrix.database.GetInventorySummaryForReferenceItem>> {
+        return queries.getInventorySummaryForReferenceItem(referenceItemId)
+            .asFlow()
+            .mapToList(dispatcher)
     }
 }
