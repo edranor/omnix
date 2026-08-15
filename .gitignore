@@ -18,3 +18,4 @@ captures
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
 *.db
+\n# Spreadsheet lock files\n.~lock.*
