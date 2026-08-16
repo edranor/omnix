@@ -107,6 +107,9 @@ When you export a category to a CSV, Timbrix writes all standard properties alon
 - **Timbrix JSON & CSV**: When you import a native Timbrix file, the app intelligently scans the metadata tags and rebuilds the exact database structure. If your categories, countries, or default catalogs don't exist in the current database, Timbrix will recreate them perfectly. You will also be prompted to optionally import any custom **System Settings** found in the file.
 - **Colnect CSVs**: If you have exported data from Colnect, you can import that CSV directly. Timbrix will detect that it is not a native file and map the fields accordingly.
 
+### Automating Colnect Image Downloads
+If you frequently use Colnect for reference images to manually import into your Timbrix catalog, Timbrix includes an optional, unofficial browser extension to automate this workflow. See the [Timbrix Clipper tool](tools/timbrix-clipper/README.md) documentation for setup instructions and caveats regarding its usage.
+
 ---
 
 ## 5. Dynamic Data Mapping: Category Schema vs. Transformation Rules
