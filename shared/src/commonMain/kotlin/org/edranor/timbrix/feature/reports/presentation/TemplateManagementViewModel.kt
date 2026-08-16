@@ -11,9 +11,8 @@ import org.edranor.timbrix.core.utils.ExternalToolsLauncher
 import org.edranor.timbrix.data.repository.SettingsRepository
 
 class TemplateManagementViewModel(
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
-
     private val externalToolsLauncher = ExternalToolsLauncher()
 
     private val _templates = MutableStateFlow<List<String>>(emptyList())
@@ -50,10 +49,10 @@ class TemplateManagementViewModel(
                     _errorMessage.value = "Please set a Templates Location in Settings first."
                     return@launch
                 }
-                
+
                 val finalName = if (filename.endsWith(".txt")) filename else "$filename.txt"
                 val success = externalToolsLauncher.createDefaultTemplate(path, finalName)
-                
+
                 if (success) {
                     loadTemplates()
                     openTemplate(finalName)
@@ -71,13 +70,14 @@ class TemplateManagementViewModel(
             try {
                 val dir = settingsRepository.templatesLocation.first()
                 val editor = settingsRepository.textEditorPath.first()
-                
-                val filePath = if (dir.endsWith("/") || dir.endsWith("\\")) {
-                    "$dir$filename"
-                } else {
-                    "$dir/$filename"
-                }
-                
+
+                val filePath =
+                    if (dir.endsWith("/") || dir.endsWith("\\")) {
+                        "$dir$filename"
+                    } else {
+                        "$dir/$filename"
+                    }
+
                 val success = externalToolsLauncher.launchTextEditor(editorPath = editor, filePath = filePath)
                 if (!success) {
                     _errorMessage.value = "Failed to open template. Please check your Text Editor Executable Path in Settings."

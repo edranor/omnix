@@ -26,64 +26,68 @@ class AlbumRepositoryTest {
     }
 
     @Test
-    fun testInsertAndGetAlbum() = runTest {
-        val album = Printable_album(
-            id = "album_1",
-            owner_user_id = null,
-            name = "Test Album",
-            template_filename = "test_template.txt",
-            page_width = 215.9,
-            page_height = 279.4,
-            top_margin = 20.0,
-            bottom_margin = 20.0,
-            left_margin = 20.0,
-            right_margin = 20.0,
-            horizontal_spacing = 5.0,
-            vertical_spacing = 5.0,
-            mount_border_size = 2.0,
-            default_header = "Test Album",
-            default_sub_header = null,
-            default_footer = null,
-            created_at = null
-        )
+    fun testInsertAndGetAlbum() =
+        runTest {
+            val album =
+                Printable_album(
+                    id = "album_1",
+                    owner_user_id = null,
+                    name = "Test Album",
+                    template_filename = "test_template.txt",
+                    page_width = 215.9,
+                    page_height = 279.4,
+                    top_margin = 20.0,
+                    bottom_margin = 20.0,
+                    left_margin = 20.0,
+                    right_margin = 20.0,
+                    horizontal_spacing = 5.0,
+                    vertical_spacing = 5.0,
+                    mount_border_size = 2.0,
+                    default_header = "Test Album",
+                    default_sub_header = null,
+                    default_footer = null,
+                    created_at = null,
+                )
 
-        repository.insertAlbum(album)
+            repository.insertAlbum(album)
 
-        val albums = repository.getAllAlbums()
-        assertEquals(1, albums.size)
-        
-        val retrievedAlbum = repository.getAlbumById("album_1")
-        assertNotNull(retrievedAlbum)
-        assertEquals("Test Album", retrievedAlbum.name)
-        assertEquals(215.9, retrievedAlbum.page_width)
-    }
+            val albums = repository.getAllAlbums()
+            assertEquals(1, albums.size)
+
+            val retrievedAlbum = repository.getAlbumById("album_1")
+            assertNotNull(retrievedAlbum)
+            assertEquals("Test Album", retrievedAlbum.name)
+            assertEquals(215.9, retrievedAlbum.page_width)
+        }
 
     @Test
-    fun testDeleteAlbum() = runTest {
-        val album = Printable_album(
-            id = "album_2",
-            owner_user_id = null,
-            name = "Delete Me",
-            template_filename = null,
-            page_width = 215.9,
-            page_height = 279.4,
-            top_margin = 20.0,
-            bottom_margin = 20.0,
-            left_margin = 20.0,
-            right_margin = 20.0,
-            horizontal_spacing = 5.0,
-            vertical_spacing = 5.0,
-            mount_border_size = 2.0,
-            default_header = "Delete Me",
-            default_sub_header = null,
-            default_footer = null,
-            created_at = null
-        )
+    fun testDeleteAlbum() =
+        runTest {
+            val album =
+                Printable_album(
+                    id = "album_2",
+                    owner_user_id = null,
+                    name = "Delete Me",
+                    template_filename = null,
+                    page_width = 215.9,
+                    page_height = 279.4,
+                    top_margin = 20.0,
+                    bottom_margin = 20.0,
+                    left_margin = 20.0,
+                    right_margin = 20.0,
+                    horizontal_spacing = 5.0,
+                    vertical_spacing = 5.0,
+                    mount_border_size = 2.0,
+                    default_header = "Delete Me",
+                    default_sub_header = null,
+                    default_footer = null,
+                    created_at = null,
+                )
 
-        repository.insertAlbum(album)
-        assertEquals(1, repository.getAllAlbums().size)
+            repository.insertAlbum(album)
+            assertEquals(1, repository.getAllAlbums().size)
 
-        repository.deleteAlbum("album_2")
-        assertTrue(repository.getAllAlbums().isEmpty())
-    }
+            repository.deleteAlbum("album_2")
+            assertTrue(repository.getAllAlbums().isEmpty())
+        }
 }

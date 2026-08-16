@@ -1,33 +1,34 @@
 package org.edranor.timbrix.exporter
 
-import org.edranor.timbrix.feature.inventory.domain.InventoryItemDetailsModel
 import kotlinx.serialization.json.jsonPrimitive
+import org.edranor.timbrix.feature.inventory.domain.InventoryItemDetailsModel
 
 class InventoryExporter {
-
     fun exportToCsv(items: List<InventoryItemDetailsModel>): String {
-        val allDynamicKeys = items.mapNotNull { it.referenceItem }
-            .flatMap { it.details.keys }
-            .distinct()
-            .sorted()
+        val allDynamicKeys =
+            items.mapNotNull { it.referenceItem }
+                .flatMap { it.details.keys }
+                .distinct()
+                .sorted()
 
-        val header = mutableListOf(
-            "Inventory ID",
-            "Reference ID",
-            "Title",
-            "Category",
-            "Country",
-            "Denomination",
-            "Status",
-            "Quantity",
-            "Location",
-            "Purchase Price",
-            "Acquisition Date"
-        )
+        val header =
+            mutableListOf(
+                "Inventory ID",
+                "Reference ID",
+                "Title",
+                "Category",
+                "Country",
+                "Denomination",
+                "Status",
+                "Quantity",
+                "Location",
+                "Purchase Price",
+                "Acquisition Date",
+            )
         header.addAll(allDynamicKeys)
 
         val sb = StringBuilder()
-        
+
         fun escape(value: String): String {
             if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
                 return "\"" + value.replace("\"", "\"\"") + "\""
@@ -45,7 +46,7 @@ class InventoryExporter {
             row.add(item.referenceItem?.categoryId ?: "") // Could resolve category name if needed
             row.add(item.referenceItem?.countryName ?: "")
             row.add(item.referenceItem?.denominationName ?: "")
-            
+
             row.add(item.inventoryItem.status.name)
             row.add(item.inventoryQuantity?.toString() ?: "0")
             row.add(item.locationSummaries ?: "")
@@ -63,20 +64,22 @@ class InventoryExporter {
     }
 
     fun exportToHtml(items: List<InventoryItemDetailsModel>): String {
-        val allDynamicKeys = items.mapNotNull { it.referenceItem }
-            .flatMap { it.details.keys }
-            .distinct()
-            .sorted()
+        val allDynamicKeys =
+            items.mapNotNull { it.referenceItem }
+                .flatMap { it.details.keys }
+                .distinct()
+                .sorted()
 
-        val header = mutableListOf(
-            "Title",
-            "Country",
-            "Status",
-            "Quantity",
-            "Location",
-            "Purchase Price",
-            "Acquisition Date"
-        )
+        val header =
+            mutableListOf(
+                "Title",
+                "Country",
+                "Status",
+                "Quantity",
+                "Location",
+                "Purchase Price",
+                "Acquisition Date",
+            )
         header.addAll(allDynamicKeys)
 
         val sb = StringBuilder()
@@ -93,18 +96,21 @@ class InventoryExporter {
         sb.appendLine("<body>")
         sb.appendLine("<h2>Inventory Report</h2>")
         sb.appendLine("<table>")
-        
+
         // Header
         sb.appendLine("  <tr>")
         header.forEach { h -> sb.appendLine("    <th>$h</th>") }
         sb.appendLine("  </tr>")
-        
+
         // Body
         for (item in items) {
             sb.appendLine("  <tr>")
-            
-            fun td(value: String?) = sb.appendLine("    <td>${value?.replace("&", "&amp;")?.replace("<", "&lt;")?.replace(">", "&gt;") ?: ""}</td>")
-            
+
+            fun td(value: String?) =
+                sb.appendLine(
+                    "    <td>${value?.replace("&", "&amp;")?.replace("<", "&lt;")?.replace(">", "&gt;") ?: ""}</td>",
+                )
+
             td(item.referenceItem?.title)
             td(item.referenceItem?.countryName)
             td(item.inventoryItem.status.name)
@@ -112,14 +118,14 @@ class InventoryExporter {
             td(item.locationSummaries)
             td(item.inventoryItem.purchasePrice?.toString())
             td(item.inventoryItem.acquisitionDate)
-            
+
             for (key in allDynamicKeys) {
                 td(item.referenceItem?.details?.get(key)?.jsonPrimitive?.content)
             }
-            
+
             sb.appendLine("  </tr>")
         }
-        
+
         sb.appendLine("</table>")
         sb.appendLine("</body>")
         sb.appendLine("</html>")
@@ -128,36 +134,38 @@ class InventoryExporter {
     }
 
     fun exportToMarkdown(items: List<InventoryItemDetailsModel>): String {
-        val allDynamicKeys = items.mapNotNull { it.referenceItem }
-            .flatMap { it.details.keys }
-            .distinct()
-            .sorted()
+        val allDynamicKeys =
+            items.mapNotNull { it.referenceItem }
+                .flatMap { it.details.keys }
+                .distinct()
+                .sorted()
 
-        val header = mutableListOf(
-            "Title",
-            "Country",
-            "Status",
-            "Quantity",
-            "Location",
-            "Purchase Price",
-            "Acquisition Date"
-        )
+        val header =
+            mutableListOf(
+                "Title",
+                "Country",
+                "Status",
+                "Quantity",
+                "Location",
+                "Purchase Price",
+                "Acquisition Date",
+            )
         header.addAll(allDynamicKeys)
 
         val sb = StringBuilder()
         sb.appendLine("# Inventory Report")
         sb.appendLine()
-        
+
         // Header row
         sb.appendLine("| " + header.joinToString(" | ") + " |")
         // Separator row
         sb.appendLine("| " + header.joinToString(" | ") { "---" } + " |")
-        
+
         fun escape(value: String?): String {
             if (value == null) return ""
             return value.replace("|", "\\|").replace("\n", " ")
         }
-        
+
         // Body
         for (item in items) {
             val row = mutableListOf<String>()
@@ -168,11 +176,11 @@ class InventoryExporter {
             row.add(escape(item.locationSummaries))
             row.add(escape(item.inventoryItem.purchasePrice?.toString()))
             row.add(escape(item.inventoryItem.acquisitionDate))
-            
+
             for (key in allDynamicKeys) {
                 row.add(escape(item.referenceItem?.details?.get(key)?.jsonPrimitive?.content))
             }
-            
+
             sb.appendLine("| " + row.joinToString(" | ") + " |")
         }
 

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoStories
@@ -40,15 +42,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
 import org.edranor.timbrix.feature.reports.presentation.AlbumListViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
@@ -64,7 +64,7 @@ fun AlbumListScreen(
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var newAlbumName by remember { mutableStateOf("") }
-    
+
     var albumToDelete by remember { mutableStateOf<String?>(null) }
     val message by viewModel.message.collectAsState()
     val snackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
@@ -95,18 +95,20 @@ fun AlbumListScreen(
                         singleLine = true,
                         placeholder = { Text("e.g. My Stamps 2026") },
                         modifier = Modifier.focusRequester(focusRequester),
-                        keyboardOptions = KeyboardOptions(
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = {
-                                if (newAlbumName.isNotBlank()) {
-                                    viewModel.createAlbum(newAlbumName, null)
-                                    showCreateDialog = false
-                                    newAlbumName = ""
-                                }
-                            }
-                        )
+                        keyboardOptions =
+                            KeyboardOptions(
+                                imeAction = ImeAction.Done,
+                            ),
+                        keyboardActions =
+                            KeyboardActions(
+                                onDone = {
+                                    if (newAlbumName.isNotBlank()) {
+                                        viewModel.createAlbum(newAlbumName, null)
+                                        showCreateDialog = false
+                                        newAlbumName = ""
+                                    }
+                                },
+                            ),
                     )
                 }
             },
@@ -125,7 +127,7 @@ fun AlbumListScreen(
                 TextButton(onClick = { showCreateDialog = false }) {
                     Text("Cancel")
                 }
-            }
+            },
         )
     }
 
@@ -146,18 +148,18 @@ fun AlbumListScreen(
                 TextButton(onClick = { albumToDelete = null }) {
                     Text("Cancel")
                 }
-            }
+            },
         )
     }
 
     Scaffold(
-        snackbarHost = { 
-            androidx.compose.material3.SnackbarHost(snackbarHostState) { data ->
+        snackbarHost = {
+            androidx.compose.material3.SnackbarHost(hostState = snackbarHostState) { data ->
                 androidx.compose.material3.Snackbar(
                     snackbarData = data,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = MaterialTheme.shapes.medium
+                    shape = MaterialTheme.shapes.medium,
                 )
             }
         },
@@ -174,93 +176,99 @@ fun AlbumListScreen(
                         Icon(imageVector = Icons.Outlined.Add, contentDescription = "New Album")
                     }
                 },
-                modifier = Modifier.background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.surfaceVariant,
-                        )
-                    )
-                ),
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                modifier =
+                    Modifier.background(
+                        Brush.horizontalGradient(
+                            colors =
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                ),
+                        ),
+                    ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
             )
-        }
+        },
     ) { paddingValues ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
         ) {
             if (albums.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
                     verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.AutoStories,
                         contentDescription = "No albums",
                         modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     )
                     Spacer(modifier = Modifier.size(Dimens.spacingMedium))
                     Text(
                         text = "No albums found.",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
                         text = "Click the + icon to create your first album.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                 ) {
                     items(albums) { album ->
                         Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onViewAlbum(album.id) },
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onViewAlbum(album.id) },
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.AutoStories,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
                                 Spacer(modifier = Modifier.width(Dimens.spacingMedium))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = album.name,
                                         style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
                                     )
                                     Text(
                                         text = "Template: ${album.template_filename ?: "None"}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 IconButton(onClick = { albumToDelete = album.id }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = "Delete Album",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }

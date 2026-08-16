@@ -61,7 +61,7 @@ fun TemplateManagementScreen(
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var newTemplateName by remember { mutableStateOf("") }
-    
+
     var templateToDelete by remember { mutableStateOf<String?>(null) }
 
     if (errorMessage != null) {
@@ -73,7 +73,7 @@ fun TemplateManagementScreen(
                 TextButton(onClick = { viewModel.clearError() }) {
                     Text("OK")
                 }
-            }
+            },
         )
     }
 
@@ -89,7 +89,7 @@ fun TemplateManagementScreen(
                         value = newTemplateName,
                         onValueChange = { newTemplateName = it },
                         singleLine = true,
-                        placeholder = { Text("e.g. standard_album") }
+                        placeholder = { Text("e.g. standard_album") },
                     )
                 }
             },
@@ -108,7 +108,7 @@ fun TemplateManagementScreen(
                 TextButton(onClick = { showCreateDialog = false }) {
                     Text("Cancel")
                 }
-            }
+            },
         )
     }
 
@@ -129,7 +129,7 @@ fun TemplateManagementScreen(
                 TextButton(onClick = { templateToDelete = null }) {
                     Text("Cancel")
                 }
-            }
+            },
         )
     }
 
@@ -150,94 +150,100 @@ fun TemplateManagementScreen(
                         Icon(imageVector = Icons.Outlined.Add, contentDescription = "New Template")
                     }
                 },
-                modifier = Modifier.background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.surfaceVariant,
-                        )
-                    )
-                ),
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                modifier =
+                    Modifier.background(
+                        Brush.horizontalGradient(
+                            colors =
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                ),
+                        ),
+                    ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
             )
-        }
+        },
     ) { paddingValues ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
         ) {
             if (templates.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
                     verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Description,
                         contentDescription = "No templates",
                         modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     )
                     Spacer(modifier = Modifier.size(Dimens.spacingMedium))
                     Text(
                         text = "No templates found.",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
                         text = "Check your Templates Location in Settings, or create a new one.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                 ) {
                     items(templates) { filename ->
                         Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { viewModel.openTemplate(filename) },
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.openTemplate(filename) },
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Description,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
                                 Spacer(modifier = Modifier.width(Dimens.spacingMedium))
                                 Text(
                                     text = filename,
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
                                 )
                                 IconButton(onClick = { viewModel.openTemplate(filename) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
                                         contentDescription = "Edit Template",
-                                        tint = MaterialTheme.colorScheme.primary
+                                        tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
                                 IconButton(onClick = { templateToDelete = filename }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = "Delete Template",
-                                        tint = MaterialTheme.colorScheme.error
+                                        tint = MaterialTheme.colorScheme.error,
                                     )
                                 }
                             }

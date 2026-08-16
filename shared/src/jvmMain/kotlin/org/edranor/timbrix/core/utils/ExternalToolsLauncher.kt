@@ -1,10 +1,7 @@
 package org.edranor.timbrix.core.utils
 
-import java.io.File
-import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.awt.Desktop
+import java.io.File
 
 actual class ExternalToolsLauncher {
     actual fun listTemplates(directoryPath: String): List<String> {
@@ -13,7 +10,10 @@ actual class ExternalToolsLauncher {
         return dir.listFiles { _, name -> name.endsWith(".txt") }?.map { it.name } ?: emptyList()
     }
 
-    actual fun createDefaultTemplate(directoryPath: String, filename: String): Boolean {
+    actual fun createDefaultTemplate(
+        directoryPath: String,
+        filename: String,
+    ): Boolean {
         val dir = File(directoryPath)
         if (!dir.exists()) {
             dir.mkdirs()
@@ -22,14 +22,15 @@ actual class ExternalToolsLauncher {
         if (file.exists()) return false
 
         // A basic default template for AlbumEasy. We can bundle a resource later, but this works for now.
-        val defaultContent = """
+        val defaultContent =
+            """
             ALBUM_DEF 215.9 279.4
             ALBUM_AUTHOR "Timbrix User"
             PAGE_MARGINS 20 20 20 20
             
             {{PAGE_CONTENT}}
-        """.trimIndent()
-        
+            """.trimIndent()
+
         return try {
             file.writeText(defaultContent)
             true
@@ -39,12 +40,18 @@ actual class ExternalToolsLauncher {
         }
     }
 
-    actual fun deleteFile(directoryPath: String, filename: String): Boolean {
+    actual fun deleteFile(
+        directoryPath: String,
+        filename: String,
+    ): Boolean {
         val file = File(directoryPath, filename)
         return if (file.exists()) file.delete() else false
     }
 
-    actual fun readTextFile(directoryPath: String, filename: String): String? {
+    actual fun readTextFile(
+        directoryPath: String,
+        filename: String,
+    ): String? {
         val file = File(directoryPath, filename)
         if (!file.exists() || !file.isFile) {
             return null
@@ -56,7 +63,11 @@ actual class ExternalToolsLauncher {
         }
     }
 
-    actual fun writeTextFile(directoryPath: String, filename: String, content: String): Boolean {
+    actual fun writeTextFile(
+        directoryPath: String,
+        filename: String,
+        content: String,
+    ): Boolean {
         return try {
             val file = File(directoryPath, filename)
             file.writeText(content)
@@ -66,7 +77,10 @@ actual class ExternalToolsLauncher {
         }
     }
 
-    actual fun launchTextEditor(editorPath: String, filePath: String): Boolean {
+    actual fun launchTextEditor(
+        editorPath: String,
+        filePath: String,
+    ): Boolean {
         return try {
             if (editorPath.isNotBlank() && File(editorPath).exists()) {
                 val pb = ProcessBuilder(editorPath, filePath)

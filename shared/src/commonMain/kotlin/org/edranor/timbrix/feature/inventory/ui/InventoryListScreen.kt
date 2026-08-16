@@ -238,13 +238,13 @@ fun InventoryListScreen(
     }
 
     Scaffold(
-        snackbarHost = { 
-            SnackbarHost(snackbarHostState) { data ->
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
                 androidx.compose.material3.Snackbar(
                     snackbarData = data,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = MaterialTheme.shapes.medium
+                    shape = MaterialTheme.shapes.medium,
                 )
             }
         },

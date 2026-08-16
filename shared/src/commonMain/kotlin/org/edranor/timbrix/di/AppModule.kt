@@ -18,8 +18,8 @@ import org.edranor.timbrix.feature.referencedata.presentation.ConditionsViewMode
 import org.edranor.timbrix.feature.referencedata.presentation.CountriesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.DenominationsViewModel
-import org.edranor.timbrix.feature.settings.presentation.SettingsViewModel
 import org.edranor.timbrix.feature.reports.data.AlbumRepository
+import org.edranor.timbrix.feature.settings.presentation.SettingsViewModel
 import org.koin.dsl.module
 
 /**
@@ -53,7 +53,14 @@ val appModule =
         factory { org.edranor.timbrix.feature.inventory.presentation.InventoryAllocationViewModel(get(), get()) }
         factory { org.edranor.timbrix.feature.inventory.presentation.LocationManagementViewModel(get()) }
         factory { org.edranor.timbrix.exporter.InventoryExporter() }
-        factory { org.edranor.timbrix.feature.inventory.presentation.InventoryListViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
+        factory {
+            org.edranor.timbrix.feature.inventory.presentation.InventoryListViewModel(
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+            )
+        }
         factory {
             org.edranor.timbrix.feature.inventory.presentation.InventoryLayoutViewModel(
                 getOrNull(),

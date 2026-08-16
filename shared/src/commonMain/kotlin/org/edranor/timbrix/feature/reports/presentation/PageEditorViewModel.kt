@@ -9,14 +9,12 @@ import kotlinx.coroutines.launch
 import org.edranor.timbrix.core.utils.generateUuidString
 import org.edranor.timbrix.database.Page_element
 import org.edranor.timbrix.feature.reports.data.AlbumRepository
-
 import org.edranor.timbrix.feature.reports.domain.AlbumAutoLayoutEngine
 
 class PageEditorViewModel(
     private val albumRepository: AlbumRepository,
-    private val autoLayoutEngine: AlbumAutoLayoutEngine
+    private val autoLayoutEngine: AlbumAutoLayoutEngine,
 ) : ViewModel() {
-
     private val _elements = MutableStateFlow<List<Page_element>>(emptyList())
     val elements: StateFlow<List<Page_element>> = _elements.asStateFlow()
 
@@ -30,28 +28,29 @@ class PageEditorViewModel(
     }
 
     fun addElement(
-        type: String, 
+        type: String,
         referenceItemId: String? = null,
         width: Double? = null,
         textContent: String? = null,
-        textAlignment: String? = null
+        textAlignment: String? = null,
     ) {
         val pageId = currentPageId ?: return
         viewModelScope.launch {
             val currentSeq = _elements.value.maxOfOrNull { it.sequence } ?: 0
-            val newElement = Page_element(
-                id = "elem_" + generateUuidString(),
-                page_id = pageId,
-                sequence = currentSeq + 1,
-                element_type = type,
-                inventory_item_id = null,
-                reference_item_id = referenceItemId,
-                width = width,
-                text_content = textContent,
-                text_alignment = textAlignment,
-                h_position = null,
-                v_position = null
-            )
+            val newElement =
+                Page_element(
+                    id = "elem_" + generateUuidString(),
+                    page_id = pageId,
+                    sequence = currentSeq + 1,
+                    element_type = type,
+                    inventory_item_id = null,
+                    reference_item_id = referenceItemId,
+                    width = width,
+                    text_content = textContent,
+                    text_alignment = textAlignment,
+                    h_position = null,
+                    v_position = null,
+                )
             albumRepository.insertElement(newElement)
             _elements.value = albumRepository.getElementsForPage(pageId)
         }
@@ -85,7 +84,7 @@ class PageEditorViewModel(
         val temp = list[index]
         list[index] = list[index - 1]
         list[index - 1] = temp
-        
+
         viewModelScope.launch {
             val updated = list.mapIndexed { i, elem -> elem.copy(sequence = i + 1L) }
             albumRepository.savePageElements(pageId, updated)
@@ -100,14 +99,14 @@ class PageEditorViewModel(
         val temp = list[index]
         list[index] = list[index + 1]
         list[index + 1] = temp
-        
+
         viewModelScope.launch {
             val updated = list.mapIndexed { i, elem -> elem.copy(sequence = i + 1L) }
             albumRepository.savePageElements(pageId, updated)
             _elements.value = updated
         }
     }
-    
+
     fun applyAutoLayout(albumId: String) {
         val pageId = currentPageId ?: return
         viewModelScope.launch {

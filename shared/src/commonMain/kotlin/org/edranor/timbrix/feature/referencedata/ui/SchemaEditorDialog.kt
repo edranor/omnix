@@ -431,7 +431,14 @@ fun SchemaEditorDialog(
                                     }
                                 },
                                 icon = if (isExternalEditorMode || isJsonMode) Icons.Outlined.Edit else Icons.Outlined.Code,
-                                tooltip = if (isExternalEditorMode) "Sync from external editor and return to visual mode" else if (isJsonMode) "Switch to visual editor" else "Edit in external/JSON editor",
+                                tooltip =
+                                    if (isExternalEditorMode) {
+                                        "Sync from external editor and return to visual mode"
+                                    } else if (isJsonMode) {
+                                        "Switch to visual editor"
+                                    } else {
+                                        "Edit in external/JSON editor"
+                                    },
                                 contentDescription = "Toggle Mode",
                             )
                             IconButtonWithTooltip(
@@ -1157,25 +1164,25 @@ fun SchemaEditorDialog(
                             Column(
                                 modifier = Modifier.fillMaxSize(),
                                 verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Edit,
                                     contentDescription = null,
                                     modifier = Modifier.size(64.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
                                 Spacer(modifier = Modifier.height(Dimens.paddingMedium))
                                 Text(
                                     "Editing Schema in External Editor",
-                                    style = MaterialTheme.typography.titleLarge
+                                    style = MaterialTheme.typography.titleLarge,
                                 )
                                 Spacer(modifier = Modifier.height(Dimens.paddingSmall))
                                 Text(
                                     "The schema JSON has been opened in your configured external text editor.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 )
                                 Spacer(modifier = Modifier.height(Dimens.paddingLarge))
                                 Button(onClick = {

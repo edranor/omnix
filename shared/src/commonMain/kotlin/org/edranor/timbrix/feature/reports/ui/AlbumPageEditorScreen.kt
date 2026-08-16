@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -57,21 +56,21 @@ fun AlbumPageEditorScreen(
     pageId: String,
     albumId: String,
     onBack: () -> Unit,
-    viewModel: PageEditorViewModel = koinViewModel()
+    viewModel: PageEditorViewModel = koinViewModel(),
 ) {
     val elements by viewModel.elements.collectAsState()
-    
+
     var showAddMenu by remember { mutableStateOf(false) }
-    
+
     var showAddItemDialog by remember { mutableStateOf(false) }
     var newItemId by remember { mutableStateOf("") }
-    
+
     var showAddTextDialog by remember { mutableStateOf(false) }
     var newTextContent by remember { mutableStateOf("") }
-    
+
     var showAddSpacerDialog by remember { mutableStateOf(false) }
     var newSpacerWidth by remember { mutableStateOf("10.0") }
-    
+
     var editingElementId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(pageId) {
@@ -80,8 +79,8 @@ fun AlbumPageEditorScreen(
 
     if (showAddItemDialog) {
         AlertDialog(
-            onDismissRequest = { 
-                showAddItemDialog = false 
+            onDismissRequest = {
+                showAddItemDialog = false
                 editingElementId = null
             },
             title = { Text(if (editingElementId == null) "Add Catalog Item" else "Edit Catalog Item") },
@@ -91,7 +90,7 @@ fun AlbumPageEditorScreen(
                     OutlinedTextField(
                         value = newItemId,
                         onValueChange = { newItemId = it },
-                        singleLine = true
+                        singleLine = true,
                     )
                 }
             },
@@ -113,18 +112,18 @@ fun AlbumPageEditorScreen(
                 }) { Text(if (editingElementId == null) "Add" else "Save") }
             },
             dismissButton = {
-                TextButton(onClick = { 
-                    showAddItemDialog = false 
+                TextButton(onClick = {
+                    showAddItemDialog = false
                     editingElementId = null
                 }) { Text("Cancel") }
-            }
+            },
         )
     }
-    
+
     if (showAddTextDialog) {
         AlertDialog(
-            onDismissRequest = { 
-                showAddTextDialog = false 
+            onDismissRequest = {
+                showAddTextDialog = false
                 editingElementId = null
             },
             title = { Text(if (editingElementId == null) "Add Text Area" else "Edit Text Area") },
@@ -133,7 +132,7 @@ fun AlbumPageEditorScreen(
                     Text("Enter text content:")
                     OutlinedTextField(
                         value = newTextContent,
-                        onValueChange = { newTextContent = it }
+                        onValueChange = { newTextContent = it },
                     )
                 }
             },
@@ -155,18 +154,18 @@ fun AlbumPageEditorScreen(
                 }) { Text(if (editingElementId == null) "Add" else "Save") }
             },
             dismissButton = {
-                TextButton(onClick = { 
-                    showAddTextDialog = false 
+                TextButton(onClick = {
+                    showAddTextDialog = false
                     editingElementId = null
                 }) { Text("Cancel") }
-            }
+            },
         )
     }
 
     if (showAddSpacerDialog) {
         AlertDialog(
-            onDismissRequest = { 
-                showAddSpacerDialog = false 
+            onDismissRequest = {
+                showAddSpacerDialog = false
                 editingElementId = null
             },
             title = { Text(if (editingElementId == null) "Add Spacer" else "Edit Spacer") },
@@ -176,7 +175,7 @@ fun AlbumPageEditorScreen(
                     OutlinedTextField(
                         value = newSpacerWidth,
                         onValueChange = { newSpacerWidth = it },
-                        singleLine = true
+                        singleLine = true,
                     )
                 }
             },
@@ -199,11 +198,11 @@ fun AlbumPageEditorScreen(
                 }) { Text(if (editingElementId == null) "Add" else "Save") }
             },
             dismissButton = {
-                TextButton(onClick = { 
+                TextButton(onClick = {
                     showAddSpacerDialog = false
-                    editingElementId = null 
+                    editingElementId = null
                 }) { Text("Cancel") }
-            }
+            },
         )
     }
 
@@ -226,101 +225,120 @@ fun AlbumPageEditorScreen(
                         }
                         DropdownMenu(
                             expanded = showAddMenu,
-                            onDismissRequest = { showAddMenu = false }
+                            onDismissRequest = { showAddMenu = false },
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Add Catalog Item") },
-                                onClick = { showAddMenu = false; showAddItemDialog = true }
+                                onClick = {
+                                    showAddMenu = false
+                                    showAddItemDialog = true
+                                },
                             )
                             DropdownMenuItem(
                                 text = { Text("Add Text Area") },
-                                onClick = { showAddMenu = false; showAddTextDialog = true }
+                                onClick = {
+                                    showAddMenu = false
+                                    showAddTextDialog = true
+                                },
                             )
                             DropdownMenuItem(
                                 text = { Text("Add Horizontal Spacer") },
-                                onClick = { showAddMenu = false; showAddSpacerDialog = true }
+                                onClick = {
+                                    showAddMenu = false
+                                    showAddSpacerDialog = true
+                                },
                             )
                             DropdownMenuItem(
                                 text = { Text("Add Line Break") },
-                                onClick = { 
+                                onClick = {
                                     showAddMenu = false
                                     viewModel.addElement(type = "LINE_BREAK")
-                                }
+                                },
                             )
                         }
                     }
                 },
-                modifier = Modifier.background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.surfaceVariant,
-                        )
-                    )
-                ),
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                modifier =
+                    Modifier.background(
+                        Brush.horizontalGradient(
+                            colors =
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                ),
+                        ),
+                    ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
             )
-        }
+        },
     ) { paddingValues ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
         ) {
             if (elements.isEmpty()) {
                 Text(
                     "No elements on this page.",
                     modifier = Modifier.padding(Dimens.paddingLarge),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                 ) {
                     itemsIndexed(elements) { index, element ->
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                val icon = when (element.element_type) {
-                                    "ITEM" -> Icons.Outlined.PostAdd
-                                    "TEXT" -> Icons.Outlined.Edit
-                                    "SPACER" -> Icons.Outlined.ArrowForward
-                                    "LINE_BREAK" -> Icons.Outlined.ArrowDownward
-                                    else -> Icons.Outlined.PostAdd
-                                }
+                                val icon =
+                                    when (element.element_type) {
+                                        "ITEM" -> Icons.Outlined.PostAdd
+                                        "TEXT" -> Icons.Outlined.Edit
+                                        "SPACER" -> Icons.Outlined.ArrowForward
+                                        "LINE_BREAK" -> Icons.Outlined.ArrowDownward
+                                        else -> Icons.Outlined.PostAdd
+                                    }
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = null,
                                     modifier = Modifier.padding(end = Dimens.paddingMedium),
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "${element.sequence}. ${element.element_type}",
                                         style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
                                     )
                                     when (element.element_type) {
-                                        "ITEM" -> Text("Item ID: ${element.reference_item_id ?: ""}", style = MaterialTheme.typography.bodySmall)
+                                        "ITEM" ->
+                                            Text(
+                                                "Item ID: ${element.reference_item_id ?: ""}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
                                         "TEXT" -> Text("Text: ${element.text_content ?: ""}", style = MaterialTheme.typography.bodySmall)
                                         "SPACER" -> Text("Width: ${element.width ?: ""} mm", style = MaterialTheme.typography.bodySmall)
                                         "LINE_BREAK" -> Text("Start a new line", style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
-                                
+
                                 if (element.element_type == "TEXT" || element.element_type == "SPACER" || element.element_type == "ITEM") {
                                     IconButton(onClick = {
                                         editingElementId = element.id
@@ -338,7 +356,7 @@ fun AlbumPageEditorScreen(
                                         Icon(imageVector = Icons.Outlined.Edit, contentDescription = "Edit Element")
                                     }
                                 }
-                                
+
                                 IconButton(onClick = { viewModel.moveElementUp(index) }, enabled = index > 0) {
                                     Icon(imageVector = Icons.Outlined.ArrowUpward, contentDescription = "Move Up")
                                 }
@@ -349,7 +367,7 @@ fun AlbumPageEditorScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = "Delete Element",
-                                        tint = MaterialTheme.colorScheme.error
+                                        tint = MaterialTheme.colorScheme.error,
                                     )
                                 }
                             }

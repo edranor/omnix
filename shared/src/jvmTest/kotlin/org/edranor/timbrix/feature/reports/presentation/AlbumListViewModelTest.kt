@@ -26,7 +26,7 @@ class AlbumListViewModelTest {
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
-        
+
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         TimbrixDatabase.Schema.create(driver)
         database = TimbrixDatabase(driver)
@@ -41,38 +41,41 @@ class AlbumListViewModelTest {
     }
 
     @Test
-    fun testInitialStateIsEmpty() = runTest {
-        val albums = viewModel.albums.first()
-        assertTrue(albums.isEmpty())
-        assertNull(viewModel.message.value)
-    }
+    fun testInitialStateIsEmpty() =
+        runTest {
+            val albums = viewModel.albums.first()
+            assertTrue(albums.isEmpty())
+            assertNull(viewModel.message.value)
+        }
 
     @Test
-    fun testCreateAlbumSuccess() = runTest {
-        viewModel.createAlbum("My First Album", "template.txt")
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun testCreateAlbumSuccess() =
+        runTest {
+            viewModel.createAlbum("My First Album", "template.txt")
+            testDispatcher.scheduler.advanceUntilIdle()
 
-        val albums = viewModel.albums.first()
-        assertEquals(1, albums.size)
-        assertEquals("My First Album", albums[0].name)
-        assertEquals("template.txt", albums[0].template_filename)
-        
-        assertEquals("Album created successfully.", viewModel.message.value)
-    }
+            val albums = viewModel.albums.first()
+            assertEquals(1, albums.size)
+            assertEquals("My First Album", albums[0].name)
+            assertEquals("template.txt", albums[0].template_filename)
+
+            assertEquals("Album created successfully.", viewModel.message.value)
+        }
 
     @Test
-    fun testDeleteAlbumSuccess() = runTest {
-        viewModel.createAlbum("Album To Delete", null)
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun testDeleteAlbumSuccess() =
+        runTest {
+            viewModel.createAlbum("Album To Delete", null)
+            testDispatcher.scheduler.advanceUntilIdle()
 
-        val albumsBefore = viewModel.albums.first()
-        assertEquals(1, albumsBefore.size)
-        val albumId = albumsBefore[0].id
+            val albumsBefore = viewModel.albums.first()
+            assertEquals(1, albumsBefore.size)
+            val albumId = albumsBefore[0].id
 
-        viewModel.deleteAlbum(albumId)
-        testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.deleteAlbum(albumId)
+            testDispatcher.scheduler.advanceUntilIdle()
 
-        val albumsAfter = viewModel.albums.first()
-        assertTrue(albumsAfter.isEmpty())
-    }
+            val albumsAfter = viewModel.albums.first()
+            assertTrue(albumsAfter.isEmpty())
+        }
 }

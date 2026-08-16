@@ -11,9 +11,8 @@ import org.edranor.timbrix.database.Printable_album
 import org.edranor.timbrix.feature.reports.data.AlbumRepository
 
 class AlbumListViewModel(
-    private val albumRepository: AlbumRepository
+    private val albumRepository: AlbumRepository,
 ) : ViewModel() {
-
     private val _albums = MutableStateFlow<List<Printable_album>>(emptyList())
     val albums: StateFlow<List<Printable_album>> = _albums.asStateFlow()
 
@@ -34,28 +33,34 @@ class AlbumListViewModel(
         _message.value = null
     }
 
-    fun createAlbum(name: String, templateFilename: String?) {
+    fun createAlbum(
+        name: String,
+        templateFilename: String?,
+    ) {
         viewModelScope.launch {
             try {
-                val album = Printable_album(
-                    id = "album_" + generateUuidString(),
-                    owner_user_id = null,
-                    name = name,
-                    template_filename = templateFilename,
-                    page_width = 215.9, // Default US Letter width in mm
-                    page_height = 279.4, // Default US Letter height in mm
-                    top_margin = 20.0,
-                    bottom_margin = 20.0,
-                    left_margin = 20.0,
-                    right_margin = 20.0,
-                    horizontal_spacing = 5.0,
-                    vertical_spacing = 5.0,
-                    mount_border_size = 2.0,
-                    default_header = name,
-                    default_sub_header = null,
-                    default_footer = null,
-                    created_at = null
-                )
+                val album =
+                    Printable_album(
+                        id = "album_" + generateUuidString(),
+                        owner_user_id = null,
+                        name = name,
+                        template_filename = templateFilename,
+                        // Default US Letter width in mm
+                        page_width = 215.9,
+                        // Default US Letter height in mm
+                        page_height = 279.4,
+                        top_margin = 20.0,
+                        bottom_margin = 20.0,
+                        left_margin = 20.0,
+                        right_margin = 20.0,
+                        horizontal_spacing = 5.0,
+                        vertical_spacing = 5.0,
+                        mount_border_size = 2.0,
+                        default_header = name,
+                        default_sub_header = null,
+                        default_footer = null,
+                        created_at = null,
+                    )
                 albumRepository.insertAlbum(album)
                 loadAlbums()
                 _message.value = "Album created successfully."

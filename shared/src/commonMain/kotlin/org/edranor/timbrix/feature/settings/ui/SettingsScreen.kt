@@ -467,7 +467,6 @@ fun SettingsScreen(
                                 }
                             },
                         )
-
                     }
                 }
             }

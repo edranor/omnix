@@ -10,5 +10,8 @@ expect class AlbumEasyRunner() {
      * @param sourceFilePath The path to the generated `.txt` file to compile.
      * @return true if successful, false otherwise.
      */
-    fun generatePdf(executablePath: String, sourceFilePath: String): Boolean
+    fun generatePdf(
+        executablePath: String,
+        sourceFilePath: String,
+    ): Boolean
 }

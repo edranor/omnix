@@ -58,11 +58,11 @@ sealed class AppDestination {
     data object Inventory : AppDestination()
 
     data object Templates : AppDestination()
-    
+
     data object Albums : AppDestination()
-    
+
     data class AlbumEditor(val albumId: String) : AppDestination()
-    
+
     data class PageEditor(val pageId: String, val albumId: String) : AppDestination()
 
     data class ItemDetails(val itemId: String, val startInEditMode: Boolean = false) : AppDestination()
@@ -416,7 +416,7 @@ fun App(
                             org.edranor.timbrix.feature.reports.ui.TemplateManagementScreen(
                                 onBack = {
                                     currentDestination = AppDestination.Settings
-                                }
+                                },
                             )
                         is AppDestination.TransformationRules ->
                             org.edranor.timbrix.feature.catalog.ui.TransformationRulesScreen(onBack = {
@@ -437,13 +437,13 @@ fun App(
                             org.edranor.timbrix.feature.reports.ui.AlbumEditorScreen(
                                 albumId = dest.albumId,
                                 onBack = { currentDestination = AppDestination.Albums },
-                                onOpenPage = { pageId -> currentDestination = AppDestination.PageEditor(pageId, dest.albumId) }
+                                onOpenPage = { pageId -> currentDestination = AppDestination.PageEditor(pageId, dest.albumId) },
                             )
                         is AppDestination.PageEditor ->
                             org.edranor.timbrix.feature.reports.ui.AlbumPageEditorScreen(
                                 pageId = dest.pageId,
                                 albumId = dest.albumId,
-                                onBack = { currentDestination = AppDestination.AlbumEditor(dest.albumId) }
+                                onBack = { currentDestination = AppDestination.AlbumEditor(dest.albumId) },
                             )
                     }
                 }

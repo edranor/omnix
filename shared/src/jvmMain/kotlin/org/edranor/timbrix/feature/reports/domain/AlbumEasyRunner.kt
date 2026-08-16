@@ -3,7 +3,10 @@ package org.edranor.timbrix.feature.reports.domain
 import java.io.File
 
 actual class AlbumEasyRunner {
-    actual fun generatePdf(executablePath: String, sourceFilePath: String): Boolean {
+    actual fun generatePdf(
+        executablePath: String,
+        sourceFilePath: String,
+    ): Boolean {
         if (executablePath.isBlank() || sourceFilePath.isBlank()) return false
 
         val executable = File(executablePath)

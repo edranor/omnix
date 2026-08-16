@@ -6,12 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -68,13 +65,13 @@ fun AlbumEditorScreen(
     }
 
     Scaffold(
-        snackbarHost = { 
-            androidx.compose.material3.SnackbarHost(snackbarHostState) { data ->
+        snackbarHost = {
+            androidx.compose.material3.SnackbarHost(hostState = snackbarHostState) { data ->
                 androidx.compose.material3.Snackbar(
                     snackbarData = data,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = MaterialTheme.shapes.medium
+                    shape = MaterialTheme.shapes.medium,
                 )
             }
         },
@@ -94,72 +91,78 @@ fun AlbumEditorScreen(
                         Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Page")
                     }
                 },
-                modifier = Modifier.background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.surfaceVariant,
-                        )
-                    )
-                ),
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                modifier =
+                    Modifier.background(
+                        Brush.horizontalGradient(
+                            colors =
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                ),
+                        ),
+                    ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
             )
-        }
+        },
     ) { paddingValues ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
             ) {
                 item {
                     Text(
                         "Pages",
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(bottom = Dimens.paddingSmall)
+                        modifier = Modifier.padding(bottom = Dimens.paddingSmall),
                     )
                 }
                 if (pages.isEmpty()) {
                     item {
                         Text(
                             "No pages in this album.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 } else {
                     items(pages) { page ->
                         Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenPage(page.id) },
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onOpenPage(page.id) },
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = page.title ?: "Page ${page.sequence}",
                                         style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
                                     )
                                 }
                                 IconButton(onClick = { viewModel.deletePage(page.id) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = "Delete Page",
-                                        tint = MaterialTheme.colorScheme.error
+                                        tint = MaterialTheme.colorScheme.error,
                                     )
                                 }
                             }
