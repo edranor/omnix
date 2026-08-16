@@ -3,6 +3,7 @@ package org.edranor.timbrix.feature.catalog.presentation
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -17,6 +18,7 @@ import org.edranor.timbrix.ui.components.table.TableColumn
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -214,5 +216,55 @@ class CatalogViewModelTest {
             // Check deletion logic coverage while we are here
             viewModel.deleteAllMatchingItems()
             runCurrent()
+        }
+
+    @Test
+    fun testCatalogViewModel_minorAndOverprintVariants() =
+        runTest {
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exporter = null,
+                    jsonExporter = null,
+                )
+            viewModel.loadMinorVariants("source1", "ref1")
+            runCurrent()
+            assertTrue(viewModel.variantCache.value.containsKey("minor_source1_ref1"))
+
+            viewModel.loadOverprintVariants("source1", "ref1")
+            runCurrent()
+            assertTrue(viewModel.variantCache.value.containsKey("overprint_source1_ref1"))
+        }
+
+    @Test
+    fun testCatalogViewModel_deleteReferenceItem() =
+        runTest {
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exporter = null,
+                    jsonExporter = null,
+                )
+            viewModel.deleteReferenceItem("item1")
+            runCurrent()
+        }
+
+    @Test
+    fun testCatalogViewModel_totalItems() =
+        runTest {
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exporter = null,
+                    jsonExporter = null,
+                )
+            val count = viewModel.totalItems.first()
+            assertEquals(0L, count)
         }
 }

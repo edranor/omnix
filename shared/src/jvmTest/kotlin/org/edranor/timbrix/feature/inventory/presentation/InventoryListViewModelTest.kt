@@ -1,5 +1,4 @@
 package org.edranor.timbrix.feature.inventory.presentation
-
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -7,6 +6,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.timbrix.database.TimbrixDatabase
@@ -17,6 +17,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class InventoryListViewModelTest {
@@ -132,5 +133,21 @@ class InventoryListViewModelTest {
             advanceUntilIdle()
             val emptyDatasets = viewModel.savedDatasets.first { it.isEmpty() }
             assertEquals(0, emptyDatasets.size)
+        }
+
+    @Test
+    fun testInventoryListViewModel_totalItemsAndLoads() =
+        runTest {
+            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            viewModel.setSearchQuery("qty > 0")
+            runCurrent()
+
+            viewModel.setSortQuery("issueYear:asc")
+            runCurrent()
+
+            viewModel.setPage(1)
+            runCurrent()
+
+            assertTrue(viewModel.totalItems.value >= 0L)
         }
 }

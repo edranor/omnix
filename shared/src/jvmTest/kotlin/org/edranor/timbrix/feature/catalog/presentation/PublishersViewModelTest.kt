@@ -51,7 +51,6 @@ class PublishersViewModelTest {
             Dispatchers.resetMain()
         } catch (e: IllegalStateException) {
         }
-        driver.close()
     }
 
     @Test
