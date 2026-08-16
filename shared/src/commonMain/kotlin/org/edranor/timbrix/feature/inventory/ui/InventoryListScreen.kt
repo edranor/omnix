@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Dashboard
@@ -36,6 +37,7 @@ fun InventoryListScreen(
     onOpenDrawer: () -> Unit,
     onViewItem: (String) -> Unit,
     onCloseRequest: () -> Unit = {},
+    onExportRequested: (content: String, defaultFileName: String) -> Unit = { _, _ -> },
     viewModel: InventoryListViewModel = koinViewModel(),
     layoutViewModel: InventoryLayoutViewModel = koinViewModel(),
 ) {
@@ -236,7 +238,16 @@ fun InventoryListScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { 
+            SnackbarHost(snackbarHostState) { data ->
+                androidx.compose.material3.Snackbar(
+                    snackbarData = data,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = MaterialTheme.shapes.medium
+                )
+            }
+        },
         topBar = {
             var showCategoryDropdown by remember { mutableStateOf(false) }
             TopAppBar(
@@ -403,6 +414,63 @@ fun InventoryListScreen(
                             IconButton(onClick = { showSaveDatasetDialog = true }) {
                                 Icon(Icons.Outlined.Bookmarks, contentDescription = "Save Dataset")
                             }
+                        }
+                    }
+
+                    var showMoreActionsMenu by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { showMoreActionsMenu = true }) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = "More options",
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMoreActionsMenu,
+                            onDismissRequest = { showMoreActionsMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Export to CSV") },
+                                onClick = {
+                                    showMoreActionsMenu = false
+                                    coroutineScope.launch {
+                                        val csvContent = viewModel.exportCsv()
+                                        if (csvContent != null) {
+                                            val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
+                                            val timestamp = org.edranor.timbrix.core.utils.getFormattedTimestamp()
+                                            onExportRequested(csvContent, "timbrix_inventory_${catName.lowercase()}_$timestamp.csv")
+                                        }
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Export to HTML") },
+                                onClick = {
+                                    showMoreActionsMenu = false
+                                    coroutineScope.launch {
+                                        val htmlContent = viewModel.exportHtml()
+                                        if (htmlContent != null) {
+                                            val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
+                                            val timestamp = org.edranor.timbrix.core.utils.getFormattedTimestamp()
+                                            onExportRequested(htmlContent, "timbrix_inventory_${catName.lowercase()}_$timestamp.html")
+                                        }
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Export to Markdown") },
+                                onClick = {
+                                    showMoreActionsMenu = false
+                                    coroutineScope.launch {
+                                        val mdContent = viewModel.exportMarkdown()
+                                        if (mdContent != null) {
+                                            val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
+                                            val timestamp = org.edranor.timbrix.core.utils.getFormattedTimestamp()
+                                            onExportRequested(mdContent, "timbrix_inventory_${catName.lowercase()}_$timestamp.md")
+                                        }
+                                    }
+                                },
+                            )
                         }
                     }
                 },

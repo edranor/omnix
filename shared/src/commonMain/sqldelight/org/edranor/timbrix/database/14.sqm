@@ -1,0 +1,27 @@
+ALTER TABLE printable_album ADD COLUMN template_filename TEXT;
+ALTER TABLE printable_album ADD COLUMN horizontal_spacing REAL;
+ALTER TABLE printable_album ADD COLUMN vertical_spacing REAL;
+ALTER TABLE printable_album ADD COLUMN mount_border_size REAL;
+ALTER TABLE printable_album ADD COLUMN default_header TEXT;
+ALTER TABLE printable_album ADD COLUMN default_sub_header TEXT;
+ALTER TABLE printable_album ADD COLUMN default_footer TEXT;
+
+ALTER TABLE printable_page RENAME COLUMN header_text TO header;
+ALTER TABLE printable_page ADD COLUMN sub_header TEXT;
+ALTER TABLE printable_page ADD COLUMN footer TEXT;
+
+DROP TABLE IF EXISTS page_placement;
+
+CREATE TABLE page_element (
+    id TEXT PRIMARY KEY,
+    page_id TEXT REFERENCES printable_page(id) ON DELETE CASCADE,
+    sequence INTEGER NOT NULL,
+    element_type TEXT NOT NULL,
+    inventory_item_id TEXT REFERENCES inventory_item(id) ON DELETE SET NULL,
+    reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
+    width REAL,
+    text_content TEXT,
+    text_alignment TEXT,
+    h_position REAL,
+    v_position REAL
+);

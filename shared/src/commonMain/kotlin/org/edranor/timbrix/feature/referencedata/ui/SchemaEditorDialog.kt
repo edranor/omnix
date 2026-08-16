@@ -114,11 +114,18 @@ fun SchemaEditorDialog(
     onDiscoverFields: (suspend (currentSchema: String) -> String)? = null,
 ) {
     val settings = org.koin.compose.koinInject<com.russhwolf.settings.Settings>()
+    val settingsRepository = org.koin.compose.koinInject<org.edranor.timbrix.data.repository.SettingsRepository>()
+    val externalToolsLauncher = remember { org.edranor.timbrix.core.utils.ExternalToolsLauncher() }
+    val editorPath by settingsRepository.textEditorPath.collectAsState(initial = "")
+    val templatesPath by settingsRepository.templatesLocation.collectAsState(initial = "")
+    val editorDocumentsLocation by settingsRepository.editorDocumentsLocation.collectAsState(initial = "")
+
     val dbName = settings.getString("active_database_name", "timbrix.db").removeSuffix(".db")
     val timestamp = org.edranor.timbrix.core.utils.getFormattedTimestamp()
     val defaultFileName = "${dbName}_schema_${categoryName.replace(" ", "_")}_$timestamp.json".lowercase()
 
     var isJsonMode by remember { mutableStateOf(false) }
+    var isExternalEditorMode by remember { mutableStateOf(false) }
     val prettyJson = remember { Json { prettyPrint = true } }
     val jsonParser = remember { Json { ignoreUnknownKeys = true } }
 
@@ -265,6 +272,12 @@ fun SchemaEditorDialog(
 
     var showDiscardPrompt by remember { mutableStateOf(false) }
 
+    fun cleanUpTempFile() {
+        val tempDir = editorDocumentsLocation.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() }
+        val tempFile = "timbrix_temp_schema_${categoryName.replace(" ", "_")}.json"
+        externalToolsLauncher.deleteFile(tempDir, tempFile)
+    }
+
     fun handleDismiss() {
         if (!isJsonMode) {
             if (!applyStateToJson()) return
@@ -276,6 +289,7 @@ fun SchemaEditorDialog(
         if (current != original && current != "[]") {
             showDiscardPrompt = true
         } else {
+            cleanUpTempFile()
             onDismiss()
         }
     }
@@ -288,6 +302,7 @@ fun SchemaEditorDialog(
             confirmButton = {
                 TextButton(onClick = {
                     showDiscardPrompt = false
+                    cleanUpTempFile()
                     onDismiss()
                 }) {
                     Text("Discard", color = MaterialTheme.colorScheme.error)
@@ -382,17 +397,41 @@ fun SchemaEditorDialog(
                             )
                             IconButtonWithTooltip(
                                 onClick = {
-                                    if (isJsonMode) {
+                                    if (isExternalEditorMode) {
+                                        // Load from external editor, fallback to visual
+                                        val tempDir = editorDocumentsLocation.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() }
+                                        val tempFile = "timbrix_temp_schema_${categoryName.replace(" ", "_")}.json"
+                                        val content = externalToolsLauncher.readTextFile(tempDir, tempFile)
+                                        if (content != null) {
+                                            jsonSchema = content
+                                            parseJsonToState()
+                                        }
+                                        isExternalEditorMode = false
+                                    } else if (isJsonMode) {
                                         parseJsonToState()
                                         if (jsonError == null) isJsonMode = false
                                     } else {
                                         if (applyStateToJson()) {
-                                            isJsonMode = true
+                                            // Try external editor first
+                                            if (editorPath.isNotBlank()) {
+                                                val tempDir = editorDocumentsLocation.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() }
+                                                val tempFile = "timbrix_temp_schema_${categoryName.replace(" ", "_")}.json"
+                                                externalToolsLauncher.writeTextFile(tempDir, tempFile, jsonSchema)
+                                                val fullPath = if (tempDir.endsWith("/") || tempDir.endsWith("\\")) "$tempDir$tempFile" else "$tempDir/$tempFile"
+                                                val launched = externalToolsLauncher.launchTextEditor(editorPath, fullPath)
+                                                if (launched) {
+                                                    isExternalEditorMode = true
+                                                } else {
+                                                    isJsonMode = true
+                                                }
+                                            } else {
+                                                isJsonMode = true
+                                            }
                                         }
                                     }
                                 },
-                                icon = if (isJsonMode) Icons.Outlined.Edit else Icons.Outlined.Code,
-                                tooltip = if (isJsonMode) "Switch to visual editor" else "Switch to JSON editor",
+                                icon = if (isExternalEditorMode || isJsonMode) Icons.Outlined.Edit else Icons.Outlined.Code,
+                                tooltip = if (isExternalEditorMode) "Sync from external editor and return to visual mode" else if (isJsonMode) "Switch to visual editor" else "Edit in external/JSON editor",
                                 contentDescription = "Toggle Mode",
                             )
                             IconButtonWithTooltip(
@@ -1114,6 +1153,48 @@ fun SchemaEditorDialog(
                                     }
                                 }
                             }
+                        } else if (isExternalEditorMode) {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(64.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+                                Text(
+                                    "Editing Schema in External Editor",
+                                    style = MaterialTheme.typography.titleLarge
+                                )
+                                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                                Text(
+                                    "The schema JSON has been opened in your configured external text editor.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(Dimens.paddingLarge))
+                                Button(onClick = {
+                                    val tempFile = "timbrix_temp_schema_${categoryName.replace(" ", "_")}.json"
+                                    val content = externalToolsLauncher.readTextFile(templatesPath, tempFile)
+                                    if (content != null) {
+                                        jsonSchema = content
+                                        parseJsonToState()
+                                        if (jsonError != null) {
+                                            isJsonMode = true
+                                        }
+                                    }
+                                    isExternalEditorMode = false
+                                }) {
+                                    Icon(Icons.Outlined.Download, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                                    Text("Reload from External Editor")
+                                }
+                            }
                         } else if (isJsonMode) {
                             OutlinedTextField(
                                 value = jsonSchema,
@@ -1195,6 +1276,7 @@ fun SchemaEditorDialog(
                                     }
                                     try {
                                         Json.parseToJsonElement(if (jsonSchema.isBlank()) "[]" else jsonSchema)
+                                        cleanUpTempFile()
                                         onSave(jsonSchema)
                                     } catch (e: Exception) {
                                         jsonError = "Cannot save. Invalid JSON: ${e.message}"
@@ -1214,8 +1296,8 @@ fun SchemaEditorDialog(
                 ) { data ->
                     Snackbar(
                         snackbarData = data,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                         shape = MaterialTheme.shapes.medium,
                     )
                 }

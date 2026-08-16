@@ -8,8 +8,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
@@ -52,6 +56,7 @@ import kotlin.math.roundToInt
 fun SettingsScreen(
     onBack: () -> Unit,
     onManageRules: () -> Unit = {},
+    onManageTemplates: () -> Unit = {},
     onSelectDirectory: ((current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
@@ -122,7 +127,8 @@ fun SettingsScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .padding(Dimens.paddingMedium),
+                    .padding(Dimens.paddingMedium)
+                    .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
         ) {
             Card(
@@ -322,6 +328,146 @@ fun SettingsScreen(
                                 }
                             },
                         )
+
+                        Text(
+                            text = "Editor Documents Location",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        val editorDocumentsLocation by viewModel.editorDocumentsLocation.collectAsState()
+                        androidx.compose.material3.OutlinedTextField(
+                            value = editorDocumentsLocation.ifEmpty { "Default (Documents/Timbrix/EditorTemp)" },
+                            onValueChange = { newValue ->
+                                viewModel.updateEditorDocumentsLocation(newValue)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = {
+                                        onSelectDirectory(editorDocumentsLocation) { newPath ->
+                                            viewModel.updateEditorDocumentsLocation(newPath)
+                                        }
+                                    },
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        Icons.Outlined.Folder,
+                                        contentDescription = "Browse Editor Documents Location",
+                                    )
+                                }
+                            },
+                        )
+
+                        Text(
+                            text = "Templates Directory",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        val templatesLocation by viewModel.templatesLocation.collectAsState()
+                        androidx.compose.material3.OutlinedTextField(
+                            value = templatesLocation.ifEmpty { "Default (Documents/Timbrix/Templates)" },
+                            onValueChange = { newValue ->
+                                viewModel.updateTemplatesLocation(newValue)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = {
+                                        onSelectDirectory(templatesLocation) { newPath ->
+                                            viewModel.updateTemplatesLocation(newPath)
+                                        }
+                                    },
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        Icons.Outlined.Folder,
+                                        contentDescription = "Browse Templates Location",
+                                    )
+                                }
+                            },
+                        )
+
+                        Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onManageTemplates,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            androidx.compose.material3.Icon(
+                                Icons.Outlined.Description,
+                                contentDescription = "Manage Album Templates",
+                                modifier = Modifier.padding(end = Dimens.paddingSmall),
+                            )
+                            Text("Manage Album Templates")
+                        }
+                    }
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    shape = MaterialTheme.shapes.medium,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(Dimens.paddingMedium),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                    ) {
+                        Text(
+                            text = "External Tools",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+
+                        Text(
+                            text = "AlbumEasy Executable Path",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        val albumEasyPath by viewModel.albumEasyPath.collectAsState()
+                        androidx.compose.material3.OutlinedTextField(
+                            value = albumEasyPath,
+                            onValueChange = { newValue ->
+                                viewModel.updateAlbumEasyPath(newValue)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = {
+                                        onSelectDirectory(albumEasyPath) { newPath ->
+                                            viewModel.updateAlbumEasyPath(newPath)
+                                        }
+                                    },
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        Icons.Outlined.Folder,
+                                        contentDescription = "Browse AlbumEasy Location",
+                                    )
+                                }
+                            },
+                        )
+
+                        Text(
+                            text = "Text Editor Executable Path",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        val textEditorPath by viewModel.textEditorPath.collectAsState()
+                        androidx.compose.material3.OutlinedTextField(
+                            value = textEditorPath,
+                            onValueChange = { newValue ->
+                                viewModel.updateTextEditorPath(newValue)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = {
+                                        onSelectDirectory(textEditorPath) { newPath ->
+                                            viewModel.updateTextEditorPath(newPath)
+                                        }
+                                    },
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        Icons.Outlined.Folder,
+                                        contentDescription = "Browse Text Editor Location",
+                                    )
+                                }
+                            },
+                        )
+
                     }
                 }
             }

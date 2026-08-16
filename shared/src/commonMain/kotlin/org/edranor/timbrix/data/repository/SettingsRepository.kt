@@ -45,12 +45,44 @@ class SettingsRepository(private val settings: Settings) {
         _defaultTransferLocation.value = path
     }
 
+    private val _editorDocumentsLocation = MutableStateFlow(getSetting("editor_documents_location", ""))
+    val editorDocumentsLocation: StateFlow<String> = _editorDocumentsLocation.asStateFlow()
+
+    fun updateEditorDocumentsLocation(path: String) {
+        upsertSetting("editor_documents_location", path)
+        _editorDocumentsLocation.value = path
+    }
+
     private val _defaultDatabaseLocation = MutableStateFlow(getSetting("database_workspace_dir", ""))
     val defaultDatabaseLocation: StateFlow<String> = _defaultDatabaseLocation.asStateFlow()
 
     fun updateDefaultDatabaseLocation(path: String) {
         upsertSetting("database_workspace_dir", path)
         _defaultDatabaseLocation.value = path
+    }
+
+    private val _albumEasyPath = MutableStateFlow(getSetting("album_easy_path", ""))
+    val albumEasyPath: StateFlow<String> = _albumEasyPath.asStateFlow()
+
+    fun updateAlbumEasyPath(path: String) {
+        upsertSetting("album_easy_path", path)
+        _albumEasyPath.value = path
+    }
+
+    private val _textEditorPath = MutableStateFlow(getSetting("text_editor_path", ""))
+    val textEditorPath: StateFlow<String> = _textEditorPath.asStateFlow()
+
+    fun updateTextEditorPath(path: String) {
+        upsertSetting("text_editor_path", path)
+        _textEditorPath.value = path
+    }
+
+    private val _templatesLocation = MutableStateFlow(getSetting("templates_location", ""))
+    val templatesLocation: StateFlow<String> = _templatesLocation.asStateFlow()
+
+    fun updateTemplatesLocation(path: String) {
+        upsertSetting("templates_location", path)
+        _templatesLocation.value = path
     }
 
     val keys: Set<String> get() = settings.keys

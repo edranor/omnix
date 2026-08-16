@@ -19,6 +19,7 @@ import org.edranor.timbrix.feature.referencedata.presentation.CountriesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.timbrix.feature.referencedata.presentation.DenominationsViewModel
 import org.edranor.timbrix.feature.settings.presentation.SettingsViewModel
+import org.edranor.timbrix.feature.reports.data.AlbumRepository
 import org.koin.dsl.module
 
 /**
@@ -51,7 +52,8 @@ val appModule =
         factory { TransformationRulesViewModel(get(), get(), get(), get()) }
         factory { org.edranor.timbrix.feature.inventory.presentation.InventoryAllocationViewModel(get(), get()) }
         factory { org.edranor.timbrix.feature.inventory.presentation.LocationManagementViewModel(get()) }
-        factory { org.edranor.timbrix.feature.inventory.presentation.InventoryListViewModel(getOrNull(), getOrNull(), getOrNull()) }
+        factory { org.edranor.timbrix.exporter.InventoryExporter() }
+        factory { org.edranor.timbrix.feature.inventory.presentation.InventoryListViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
         factory {
             org.edranor.timbrix.feature.inventory.presentation.InventoryLayoutViewModel(
                 getOrNull(),
@@ -60,6 +62,13 @@ val appModule =
                 getOrNull(),
             )
         }
+        factory { org.edranor.timbrix.feature.reports.domain.AlbumEasyRunner() }
+        factory { org.edranor.timbrix.feature.reports.domain.AlbumEasyGenerator(get()) }
+        factory { org.edranor.timbrix.feature.reports.presentation.TemplateManagementViewModel(get()) }
+        factory { org.edranor.timbrix.feature.reports.presentation.AlbumListViewModel(get()) }
+        factory { org.edranor.timbrix.feature.reports.presentation.AlbumEditorViewModel(get(), get(), get(), get()) }
+        factory { org.edranor.timbrix.feature.reports.domain.AlbumAutoLayoutEngine(get()) }
+        factory { org.edranor.timbrix.feature.reports.presentation.PageEditorViewModel(get(), get()) }
     }
 
 /**
@@ -69,6 +78,7 @@ val appModule =
  */
 val repositoryModule =
     module {
+        factory { AlbumRepository(get()) }
         factory { ReferenceItemsRepository(get(), get()) }
         factory { org.edranor.timbrix.feature.inventory.data.InventoryRepository(get(), get()) }
         factory { CategoriesRepository(get()) }

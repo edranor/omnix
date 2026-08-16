@@ -57,6 +57,14 @@ sealed class AppDestination {
 
     data object Inventory : AppDestination()
 
+    data object Templates : AppDestination()
+    
+    data object Albums : AppDestination()
+    
+    data class AlbumEditor(val albumId: String) : AppDestination()
+    
+    data class PageEditor(val pageId: String, val albumId: String) : AppDestination()
+
     data class ItemDetails(val itemId: String, val startInEditMode: Boolean = false) : AppDestination()
 }
 
@@ -331,6 +339,15 @@ fun App(
                             }
                             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                             NavigationDrawerItem(
+                                label = { Text("Reports & Albums") },
+                                selected = currentDestination == AppDestination.Albums,
+                                onClick = {
+                                    currentDestination = AppDestination.Albums
+                                    scope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
+                            NavigationDrawerItem(
                                 label = { Text("Reference Data") },
                                 selected = currentDestination == AppDestination.ReferenceData,
                                 onClick = {
@@ -378,6 +395,7 @@ fun App(
                             org.edranor.timbrix.feature.inventory.ui.InventoryListScreen(
                                 onOpenDrawer = { scope.launch { drawerState.open() } },
                                 onViewItem = { itemId -> currentDestination = AppDestination.ItemDetails(itemId, false) },
+                                onExportRequested = onExportRequested,
                             )
                         is AppDestination.ReferenceData ->
                             ReferenceDataScreen(
@@ -391,7 +409,14 @@ fun App(
                                     currentDestination = AppDestination.Catalog
                                 },
                                 onManageRules = { currentDestination = AppDestination.TransformationRules },
+                                onManageTemplates = { currentDestination = AppDestination.Templates },
                                 onSelectDirectory = onSelectDirectory,
+                            )
+                        is AppDestination.Templates ->
+                            org.edranor.timbrix.feature.reports.ui.TemplateManagementScreen(
+                                onBack = {
+                                    currentDestination = AppDestination.Settings
+                                }
                             )
                         is AppDestination.TransformationRules ->
                             org.edranor.timbrix.feature.catalog.ui.TransformationRulesScreen(onBack = {
@@ -402,6 +427,23 @@ fun App(
                                 itemId = dest.itemId,
                                 startInEditMode = dest.startInEditMode,
                                 onBack = { currentDestination = AppDestination.Catalog },
+                            )
+                        is AppDestination.Albums ->
+                            org.edranor.timbrix.feature.reports.ui.AlbumListScreen(
+                                onOpenDrawer = { scope.launch { drawerState.open() } },
+                                onViewAlbum = { currentDestination = AppDestination.AlbumEditor(it) },
+                            )
+                        is AppDestination.AlbumEditor ->
+                            org.edranor.timbrix.feature.reports.ui.AlbumEditorScreen(
+                                albumId = dest.albumId,
+                                onBack = { currentDestination = AppDestination.Albums },
+                                onOpenPage = { pageId -> currentDestination = AppDestination.PageEditor(pageId, dest.albumId) }
+                            )
+                        is AppDestination.PageEditor ->
+                            org.edranor.timbrix.feature.reports.ui.AlbumPageEditorScreen(
+                                pageId = dest.pageId,
+                                albumId = dest.albumId,
+                                onBack = { currentDestination = AppDestination.AlbumEditor(dest.albumId) }
                             )
                     }
                 }

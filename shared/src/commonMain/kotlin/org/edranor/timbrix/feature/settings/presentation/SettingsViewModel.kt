@@ -55,6 +55,30 @@ class SettingsViewModel(
         settingsRepository.updateDefaultDatabaseLocation(path)
     }
 
+    val albumEasyPath: StateFlow<String> = settingsRepository.albumEasyPath
+
+    fun updateAlbumEasyPath(path: String) {
+        settingsRepository.updateAlbumEasyPath(path)
+    }
+
+    val textEditorPath: StateFlow<String> = settingsRepository.textEditorPath
+
+    fun updateTextEditorPath(path: String) {
+        settingsRepository.updateTextEditorPath(path)
+    }
+
+    val templatesLocation: StateFlow<String> = settingsRepository.templatesLocation
+
+    fun updateTemplatesLocation(path: String) {
+        settingsRepository.updateTemplatesLocation(path)
+    }
+
+    val editorDocumentsLocation: StateFlow<String> = settingsRepository.editorDocumentsLocation
+
+    fun updateEditorDocumentsLocation(path: String) {
+        settingsRepository.updateEditorDocumentsLocation(path)
+    }
+
     /**
      * Dismisses the migration complete dialog.
      */

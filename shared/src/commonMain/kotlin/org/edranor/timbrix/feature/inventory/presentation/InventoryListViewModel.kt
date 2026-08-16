@@ -14,6 +14,7 @@ class InventoryListViewModel(
     private val repository: InventoryRepository?,
     private val categoriesRepository: CategoriesRepository?,
     private val referenceItemsRepository: org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository? = null,
+    private val exporter: org.edranor.timbrix.exporter.InventoryExporter? = null,
 ) : ViewModel() {
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -176,5 +177,44 @@ class InventoryListViewModel(
 
     suspend fun loadImageBlob(id: String): ByteArray? {
         return referenceItemsRepository?.getImageBlob(id)
+    }
+
+    private suspend fun getAllItemsForExport(): List<InventoryItemDetailsModel> {
+        val catId = activeCategoryId.value ?: return emptyList()
+        val query = _searchQuery.value
+        val sortQueryStr = _sortQuery.value
+        val limit = Long.MAX_VALUE
+        val sortAst = org.edranor.timbrix.domain.query.SortParser(sortQueryStr).parse()
+
+        return if (query.isBlank()) {
+            repository?.searchByAstPaged(null, limit, 0, catId, sortAst) ?: emptyList()
+        } else {
+            try {
+                val ast =
+                    org.edranor.timbrix.domain.query.QueryParser(query).parse()
+                        ?: throw IllegalArgumentException("Empty parse result")
+                repository?.searchByAstPaged(ast, limit, 0, catId, sortAst) ?: emptyList()
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+    }
+
+    suspend fun exportCsv(): String? {
+        val allItems = getAllItemsForExport()
+        if (allItems.isEmpty()) return null
+        return exporter?.exportToCsv(allItems)
+    }
+
+    suspend fun exportHtml(): String? {
+        val allItems = getAllItemsForExport()
+        if (allItems.isEmpty()) return null
+        return exporter?.exportToHtml(allItems)
+    }
+
+    suspend fun exportMarkdown(): String? {
+        val allItems = getAllItemsForExport()
+        if (allItems.isEmpty()) return null
+        return exporter?.exportToMarkdown(allItems)
     }
 }

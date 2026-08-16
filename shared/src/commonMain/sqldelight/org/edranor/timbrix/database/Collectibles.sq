@@ -172,12 +172,19 @@ CREATE TABLE printable_album (
     id TEXT PRIMARY KEY,
     owner_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
+    template_filename TEXT,
     page_width REAL,
     page_height REAL,
     top_margin REAL,
     bottom_margin REAL,
     left_margin REAL,
     right_margin REAL,
+    horizontal_spacing REAL,
+    vertical_spacing REAL,
+    mount_border_size REAL,
+    default_header TEXT,
+    default_sub_header TEXT,
+    default_footer TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -186,20 +193,24 @@ CREATE TABLE printable_page (
     album_id TEXT REFERENCES printable_album(id) ON DELETE CASCADE,
     sequence INTEGER NOT NULL,
     title TEXT,
-    header_text TEXT,
+    header TEXT,
+    sub_header TEXT,
+    footer TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE page_placement (
+CREATE TABLE page_element (
     id TEXT PRIMARY KEY,
     page_id TEXT REFERENCES printable_page(id) ON DELETE CASCADE,
+    sequence INTEGER NOT NULL,
+    element_type TEXT NOT NULL,
     inventory_item_id TEXT REFERENCES inventory_item(id) ON DELETE SET NULL,
     reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
-    h_position REAL NOT NULL,
-    v_position REAL NOT NULL,
-    CONSTRAINT chk_placement_target CHECK (
-        inventory_item_id IS NOT NULL OR reference_item_id IS NOT NULL
-    )
+    width REAL,
+    text_content TEXT,
+    text_alignment TEXT,
+    h_position REAL,
+    v_position REAL
 );
 
 -- ==============================================================================

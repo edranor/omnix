@@ -1,0 +1,160 @@
+package org.edranor.timbrix.feature.reports.data
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.edranor.timbrix.database.Page_element
+import org.edranor.timbrix.database.Printable_album
+import org.edranor.timbrix.database.Printable_page
+import org.edranor.timbrix.database.TimbrixDatabase
+
+class AlbumRepository(
+    private val database: TimbrixDatabase,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.Default
+) {
+    private val queries = database.albumsQueries
+
+    suspend fun getAllAlbums(): List<Printable_album> = withContext(ioDispatcher) {
+        queries.getAllPrintableAlbums().executeAsList()
+    }
+
+    suspend fun getAlbumById(id: String): Printable_album? = withContext(ioDispatcher) {
+        queries.getPrintableAlbumById(id).executeAsOneOrNull()
+    }
+
+    suspend fun insertAlbum(album: Printable_album) = withContext(ioDispatcher) {
+        queries.insertPrintableAlbum(
+            id = album.id,
+            owner_user_id = album.owner_user_id,
+            name = album.name,
+            template_filename = album.template_filename,
+            page_width = album.page_width,
+            page_height = album.page_height,
+            top_margin = album.top_margin,
+            bottom_margin = album.bottom_margin,
+            left_margin = album.left_margin,
+            right_margin = album.right_margin,
+            horizontal_spacing = album.horizontal_spacing,
+            vertical_spacing = album.vertical_spacing,
+            mount_border_size = album.mount_border_size,
+            default_header = album.default_header,
+            default_sub_header = album.default_sub_header,
+            default_footer = album.default_footer
+        )
+    }
+
+    suspend fun updateAlbum(album: Printable_album) = withContext(ioDispatcher) {
+        queries.updatePrintableAlbum(
+            id = album.id,
+            name = album.name,
+            template_filename = album.template_filename,
+            page_width = album.page_width,
+            page_height = album.page_height,
+            top_margin = album.top_margin,
+            bottom_margin = album.bottom_margin,
+            left_margin = album.left_margin,
+            right_margin = album.right_margin,
+            horizontal_spacing = album.horizontal_spacing,
+            vertical_spacing = album.vertical_spacing,
+            mount_border_size = album.mount_border_size,
+            default_header = album.default_header,
+            default_sub_header = album.default_sub_header,
+            default_footer = album.default_footer
+        )
+    }
+
+    suspend fun deleteAlbum(id: String) = withContext(ioDispatcher) {
+        queries.deletePrintableAlbum(id)
+    }
+
+    suspend fun getPagesForAlbum(albumId: String): List<Printable_page> = withContext(ioDispatcher) {
+        queries.getPagesForAlbum(albumId).executeAsList()
+    }
+
+    suspend fun insertPage(page: Printable_page) = withContext(ioDispatcher) {
+        queries.insertPrintablePage(
+            id = page.id,
+            album_id = page.album_id,
+            sequence = page.sequence,
+            title = page.title,
+            header_ = page.header_,
+            sub_header = page.sub_header,
+            footer = page.footer
+        )
+    }
+
+    suspend fun updatePage(page: Printable_page) = withContext(ioDispatcher) {
+        queries.updatePrintablePage(
+            id = page.id,
+            sequence = page.sequence,
+            title = page.title,
+            header_ = page.header_,
+            sub_header = page.sub_header,
+            footer = page.footer
+        )
+    }
+
+    suspend fun deletePage(id: String) = withContext(ioDispatcher) {
+        queries.deletePrintablePage(id)
+    }
+
+    suspend fun getElementsForPage(pageId: String): List<Page_element> = withContext(ioDispatcher) {
+        queries.getElementsForPage(pageId).executeAsList()
+    }
+
+    suspend fun insertElement(element: Page_element) = withContext(ioDispatcher) {
+        queries.insertPageElement(
+            id = element.id,
+            page_id = element.page_id,
+            sequence = element.sequence,
+            element_type = element.element_type,
+            inventory_item_id = element.inventory_item_id,
+            reference_item_id = element.reference_item_id,
+            width = element.width,
+            text_content = element.text_content,
+            text_alignment = element.text_alignment,
+            h_position = element.h_position,
+            v_position = element.v_position
+        )
+    }
+
+    suspend fun updateElement(element: Page_element) = withContext(ioDispatcher) {
+        queries.updatePageElement(
+            id = element.id,
+            sequence = element.sequence,
+            element_type = element.element_type,
+            inventory_item_id = element.inventory_item_id,
+            reference_item_id = element.reference_item_id,
+            width = element.width,
+            text_content = element.text_content,
+            text_alignment = element.text_alignment,
+            h_position = element.h_position,
+            v_position = element.v_position
+        )
+    }
+
+    suspend fun deleteElement(id: String) = withContext(ioDispatcher) {
+        queries.deletePageElement(id)
+    }
+
+    suspend fun savePageElements(pageId: String, elements: List<Page_element>) = withContext(ioDispatcher) {
+        database.transaction {
+            queries.deleteElementsForPage(pageId)
+            elements.forEach { element ->
+                queries.insertPageElement(
+                    id = element.id,
+                    page_id = element.page_id,
+                    sequence = element.sequence,
+                    element_type = element.element_type,
+                    inventory_item_id = element.inventory_item_id,
+                    reference_item_id = element.reference_item_id,
+                    width = element.width,
+                    text_content = element.text_content,
+                    text_alignment = element.text_alignment,
+                    h_position = element.h_position,
+                    v_position = element.v_position
+                )
+            }
+        }
+    }
+}
