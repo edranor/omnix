@@ -1,0 +1,112 @@
+package org.edranor.timbrix.feature.inventory.presentation
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.edranor.timbrix.database.TimbrixDatabase
+import org.edranor.timbrix.feature.inventory.data.InventoryRepository
+import org.edranor.timbrix.feature.inventory.domain.InventoryItemLocationQuantityModel
+import org.edranor.timbrix.feature.inventory.domain.InventoryStatus
+import org.edranor.timbrix.feature.referencedata.data.ConditionsRepository
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class InventoryAllocationViewModelTest {
+    private lateinit var driver: JdbcSqliteDriver
+    private lateinit var database: TimbrixDatabase
+    private lateinit var inventoryRepository: InventoryRepository
+    private lateinit var conditionsRepository: ConditionsRepository
+    private lateinit var viewModel: InventoryAllocationViewModel
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+        driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        TimbrixDatabase.Schema.create(driver)
+        database = TimbrixDatabase(driver)
+
+        inventoryRepository = InventoryRepository(database, driver, testDispatcher)
+        conditionsRepository = ConditionsRepository(database, testDispatcher)
+
+        viewModel =
+            InventoryAllocationViewModel(
+                inventoryRepository = inventoryRepository,
+                conditionsRepository = conditionsRepository,
+            )
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+        driver.close()
+    }
+
+    @Test
+    fun testAllocateItem() =
+        runTest {
+            // Assume reference item exists
+            database.collectiblesQueries.insertCategory("cat1", "Category", "[]", null)
+
+            val refItem =
+                org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref1",
+                    categoryId = "cat1",
+                    countryId = null,
+                    countryName = null,
+                    countryShortName = null,
+                    title = "Item 1",
+                    issueYear = 2020,
+                    faceValueNum = null,
+                    denominationId = null,
+                    denominationName = null,
+                    denominationSymbol = null,
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    sourceId = null,
+                    sourceRef = null,
+                    majorVariantRootSourceId = null,
+                    majorVariantRootSourceRef = null,
+                    minorVariantRootSourceId = null,
+                    minorVariantRootSourceRef = null,
+                    overprintRootSourceId = null,
+                    overprintRootSourceRef = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details = kotlinx.serialization.json.buildJsonObject {},
+                )
+            val refItemsRepository = org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepository.insertReferenceItem(refItem)
+
+            database.collectiblesQueries.insertLocation("loc1", null, null, "BOX", "Box 1")
+
+            viewModel.allocateItem(
+                referenceItemId = "ref1",
+                status = InventoryStatus.OWNED,
+                conditionId = null,
+                purchasePrice = 10.5,
+                acquisitionDate = "2024-01-01",
+                customAttributes = "{}",
+                locationQuantities =
+                    listOf(
+                        InventoryItemLocationQuantityModel("loc1", "Box 1", 5),
+                    ),
+            )
+            advanceUntilIdle()
+
+            // Verify it was inserted
+            val summary = refItemsRepository.getInventorySummaryForReferenceItem("ref1").first()
+            assertEquals(1, summary.size)
+            assertEquals(5L, summary[0].quantity)
+        }
+}

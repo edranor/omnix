@@ -21,6 +21,7 @@ class DenominationsViewModel(
     private val countriesRepository: CountriesRepository,
     private val categoriesRepository: CategoriesRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
+    private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : ViewModel() {
     /** Flow of all denominations across all countries. */
     val denominations =
@@ -79,7 +80,7 @@ class DenominationsViewModel(
     ) {
         viewModelScope.launch {
             try {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                kotlinx.coroutines.withContext(defaultDispatcher) {
                     countriesRepository.updateDenominationDetails(denominationId, symbol, displayName, isSymbolPrefix, baseMultiplier)
                 }
                 _editingSymbolDenomination.value = null
@@ -107,7 +108,7 @@ class DenominationsViewModel(
     ) {
         viewModelScope.launch {
             try {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                kotlinx.coroutines.withContext(defaultDispatcher) {
                     // 1. Create the rule for future imports
                     countriesRepository.createDenominationRule(
                         categoryId = categoryId,

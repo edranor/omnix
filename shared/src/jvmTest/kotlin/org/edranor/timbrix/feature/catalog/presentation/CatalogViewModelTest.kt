@@ -41,7 +41,7 @@ class CatalogViewModelTest {
         categoriesRepository = CategoriesRepository(database, testDispatcher)
         val settings = com.russhwolf.settings.MapSettings()
         settingsRepository = SettingsRepository(settings)
-        databaseSettingsRepository = DatabaseSettingsRepository(database)
+        databaseSettingsRepository = DatabaseSettingsRepository(database, testDispatcher)
     }
 
     @After
@@ -151,6 +151,9 @@ class CatalogViewModelTest {
             runCurrent()
 
             viewModel.updateDataset("id1", "Year > 1950", "issueYear:desc")
+            runCurrent()
+
+            viewModel.renameDataset("id1", "Renamed Dataset")
             runCurrent()
 
             viewModel.deleteDataset("id1")

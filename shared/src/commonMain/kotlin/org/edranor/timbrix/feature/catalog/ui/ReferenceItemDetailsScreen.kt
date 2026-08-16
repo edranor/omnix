@@ -1216,9 +1216,7 @@ private fun IntrinsicMeasurementBarrier(
 }
 
 @Composable
-private fun InventoryTab(
-    inventorySummary: List<org.edranor.timbrix.database.GetInventorySummaryForReferenceItem>
-) {
+private fun InventoryTab(inventorySummary: List<org.edranor.timbrix.database.GetInventorySummaryForReferenceItem>) {
     if (inventorySummary.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("No inventory items found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1228,16 +1226,16 @@ private fun InventoryTab(
 
     androidx.compose.foundation.lazy.LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(
             count = inventorySummary.size,
-            key = { index -> inventorySummary[index].id + (inventorySummary[index].location_name ?: "") }
+            key = { index -> inventorySummary[index].id + (inventorySummary[index].location_name ?: "") },
         ) { index ->
             val summary = inventorySummary[index]
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Status: ${summary.status ?: "UNKNOWN"}", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)

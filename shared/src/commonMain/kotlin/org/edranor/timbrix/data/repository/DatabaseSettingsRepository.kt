@@ -3,6 +3,7 @@ package org.edranor.timbrix.data.repository
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -15,7 +16,10 @@ import org.edranor.timbrix.database.TimbrixDatabase
  * is displayed, processed, or managed globally (like transformation rules or layout choices)
  * belong here so they travel with the database file during backups and transfers.
  */
-class DatabaseSettingsRepository(private val database: TimbrixDatabase) {
+class DatabaseSettingsRepository(
+    private val database: TimbrixDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
     /**
      * Retrieves a setting from the database synchronously.
      */
@@ -36,7 +40,7 @@ class DatabaseSettingsRepository(private val database: TimbrixDatabase) {
     fun getAllSettingsFlow(): Flow<Map<String, String>> {
         return database.collectiblesQueries.getAllSystemSettings()
             .asFlow()
-            .mapToList(Dispatchers.IO)
+            .mapToList(dispatcher)
             .map { list -> list.associate { it.key to it.value_ } }
     }
 
@@ -49,7 +53,7 @@ class DatabaseSettingsRepository(private val database: TimbrixDatabase) {
     ): Flow<String?> {
         return database.collectiblesQueries.getSystemSetting(key)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.IO)
+            .mapToOneOrNull(dispatcher)
             .map { it ?: defaultValue }
     }
 

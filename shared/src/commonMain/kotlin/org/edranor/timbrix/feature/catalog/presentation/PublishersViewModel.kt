@@ -3,6 +3,7 @@ package org.edranor.timbrix.feature.catalog.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +20,10 @@ import org.edranor.timbrix.feature.catalog.domain.PublisherModel
  *
  * @property repository Repository for performing CRUD operations on catalogs.
  */
-class PublishersViewModel(private val repository: PublishersRepository?) : ViewModel() {
+class PublishersViewModel(
+    private val repository: PublishersRepository?,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : ViewModel() {
     private val _appError = MutableStateFlow<String?>(null)
 
     /** State containing the current application error message, if any. */
@@ -74,7 +78,7 @@ class PublishersViewModel(private val repository: PublishersRepository?) : ViewM
      */
     fun attemptDeletePublisher(catalog: PublisherModel) {
         viewModelScope.launch {
-            val count = withContext(Dispatchers.Default) { repository?.countReferenceItems(catalog.id) ?: 0 }
+            val count = withContext(defaultDispatcher) { repository?.countReferenceItems(catalog.id) ?: 0 }
             if (count > 0) {
                 _appError.value = "Cannot delete: This catalog is used by $count item(s)."
             } else {
@@ -87,7 +91,7 @@ class PublishersViewModel(private val repository: PublishersRepository?) : ViewM
     fun confirmDeletePublisher() {
         _deletingCatalog.value?.let { cat ->
             viewModelScope.launch {
-                withContext(Dispatchers.Default) {
+                withContext(defaultDispatcher) {
                     repository?.deletePublisher(cat.id)
                 }
                 _deletingCatalog.value = null
@@ -112,7 +116,7 @@ class PublishersViewModel(private val repository: PublishersRepository?) : ViewM
     ) {
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.Default) {
+                withContext(defaultDispatcher) {
                     if (_isAddingCatalog.value) {
                         repository?.addPublisher(code, name)
                     } else {

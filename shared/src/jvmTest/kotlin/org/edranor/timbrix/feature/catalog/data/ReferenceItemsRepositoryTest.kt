@@ -288,4 +288,50 @@ class ReferenceItemsRepositoryTest {
             kotlin.test.assertEquals(1, searchResult.size)
             kotlin.test.assertEquals("Apple Stamp", searchResult[0].title)
         }
+
+    @Test
+    fun testSearchByAstCount() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            repository.insertReferenceItem(createDummyItem("ast-1", "Apple Stamp 1999").copy(issueYear = 1999))
+            repository.insertReferenceItem(createDummyItem("ast-2", "Apple Stamp 2000").copy(issueYear = 2000))
+
+            val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser("year:1999").parse()!!
+
+            val count = repository.searchByAstCount(ast, "cat1")
+            assertEquals(1L, count)
+        }
+
+    @Test
+    fun testReapplySchemaToCategory() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            repository.insertReferenceItem(
+                createDummyItem("schema-1", "Stamp 1").copy(
+                    details =
+                        buildJsonObject {
+                            put("OldKey", "Value")
+                        },
+                ),
+            )
+
+            val schema =
+                listOf(
+                    org.edranor.timbrix.feature.catalog.domain.FieldDefinition(
+                        name = "NewKey",
+                        type = "text",
+                    ),
+                )
+
+            repository.reapplySchemaToCategory("cat1", schema)
+
+            val updatedItem = repository.getReferenceItemById("schema-1").first()!!
+
+            // details object shouldn't be null
+            kotlin.test.assertNotNull(updatedItem.details)
+        }
 }

@@ -1,0 +1,368 @@
+Initialized native services in: /home/robert/.gradle/native
+Initialized jansi services in: /home/robert/.gradle/native
+The client will now receive all logging from the daemon (pid: 10732). The daemon log file: /home/robert/.gradle/daemon/9.3.1/daemon-10732.out.log
+Starting 22nd build in daemon [uptime: 27 mins 47.8 secs, performance: 100%, GC rate: 0.00/s, heap usage: 0% of 4 GiB]
+Using 22 worker leases.
+Operational build model parameters: {requiresToolingModels=false, parallelProjectExecution=false, configureOnDemand=false, configurationCache=true, configurationCacheParallelStore=false, configurationCacheParallelLoad=true, isolatedProjects=false, parallelProjectConfiguration=false, intermediateModelCache=false, parallelToolingApiActions=false, invalidateCoupledProjects=false, modelAsProjectDependency=false, resilientModelBuilding=false}
+Encryption key source: default Gradle keystore (pkcs12)
+Now considering [/home/robert/IdeaProjects/timbrix-kmp] as hierarchies to watch
+Reusing configuration cache.
+Now considering [/home/robert/IdeaProjects/timbrix-kmp] as hierarchies to watch
+Watching the file system is configured to be enabled if available
+File system watching is active
+Using local directory build cache for the root build (location = /home/robert/.gradle/caches/build-cache-1, remove unused entries = after 7 days).
+Tasks to be executed: [task ':shared:checkJvmMainComposeLibrariesCompatibility', task ':shared:kmpPartiallyResolvedDependenciesChecker', task ':shared:checkKotlinGradlePluginConfigurationErrors', task ':shared:convertXmlValueResourcesForCommonMain', task ':shared:copyNonXmlValueResourcesForCommonMain', task ':shared:prepareComposeResourcesTaskForCommonMain', task ':shared:generateResourceAccessorsForCommonMain', task ':shared:convertXmlValueResourcesForJvmMain', task ':shared:copyNonXmlValueResourcesForJvmMain', task ':shared:prepareComposeResourcesTaskForJvmMain', task ':shared:generateResourceAccessorsForJvmMain', task ':shared:generateActualResourceCollectorsForJvmMain', task ':shared:generateCommonMainTimbrixDatabaseInterface', task ':shared:generateComposeResClass', task ':shared:generateExpectResourceCollectorsForCommonMain', task ':shared:compileKotlinJvm', task ':shared:compileJvmMainJava', task ':shared:checkJvmTestComposeLibrariesCompatibility', task ':shared:convertXmlValueResourcesForCommonTest', task ':shared:copyNonXmlValueResourcesForCommonTest', task ':shared:prepareComposeResourcesTaskForCommonTest', task ':shared:generateResourceAccessorsForCommonTest', task ':shared:convertXmlValueResourcesForJvmTest', task ':shared:copyNonXmlValueResourcesForJvmTest', task ':shared:prepareComposeResourcesTaskForJvmTest', task ':shared:generateResourceAccessorsForJvmTest', task ':shared:assembleJvmMainResources', task ':shared:jvmProcessResources', task ':shared:processJvmMainResources', task ':shared:jvmMainClasses', task ':shared:jvmJar', task ':shared:compileTestKotlinJvm', task ':shared:compileJvmTestJava', task ':shared:assembleJvmTestResources', task ':shared:jvmTestProcessResources', task ':shared:processJvmTestResources', task ':shared:jvmTestClasses', task ':shared:jvmTest']
+Tasks that were excluded: []
+Resolve mutations for :shared:checkJvmMainComposeLibrariesCompatibility (Thread[#3145,Execution worker,5,main]) started.
+Resolve mutations for :shared:kmpPartiallyResolvedDependenciesChecker (Thread[#3146,Execution worker Thread 2,5,main]) started.
+Resolve mutations for :shared:convertXmlValueResourcesForCommonMain (Thread[#3147,Execution worker Thread 3,5,main]) started.
+Resolve mutations for :shared:copyNonXmlValueResourcesForCommonMain (Thread[#3148,Execution worker Thread 4,5,main]) started.
+:shared:kmpPartiallyResolvedDependenciesChecker (Thread[#3146,Execution worker Thread 2,5,main]) started.
+Resolve mutations for :shared:copyNonXmlValueResourcesForJvmMain (Thread[#3150,Execution worker Thread 6,5,main]) started.
+:shared:checkJvmMainComposeLibrariesCompatibility (Thread[#3145,Execution worker,5,main]) started.
+Resolve mutations for :shared:generateCommonMainTimbrixDatabaseInterface (Thread[#3151,Execution worker Thread 7,5,main]) started.
+Resolve mutations for :shared:convertXmlValueResourcesForJvmMain (Thread[#3149,Execution worker Thread 5,5,main]) started.
+Resolve mutations for :shared:generateComposeResClass (Thread[#3152,Execution worker Thread 8,5,main]) started.
+:shared:copyNonXmlValueResourcesForCommonMain (Thread[#3148,Execution worker Thread 4,5,main]) started.
+Resolve mutations for :shared:generateExpectResourceCollectorsForCommonMain (Thread[#3153,Execution worker Thread 9,5,main]) started.
+:shared:generateComposeResClass (Thread[#3152,Execution worker Thread 8,5,main]) started.
+:shared:generateCommonMainTimbrixDatabaseInterface (Thread[#3151,Execution worker Thread 7,5,main]) started.
+:shared:convertXmlValueResourcesForJvmMain (Thread[#3149,Execution worker Thread 5,5,main]) started.
+:shared:generateExpectResourceCollectorsForCommonMain (Thread[#3150,Execution worker Thread 6,5,main]) started.
+Resolve mutations for :shared:checkJvmTestComposeLibrariesCompatibility (Thread[#3155,Execution worker Thread 10,5,main]) started.
+Resolve mutations for :shared:convertXmlValueResourcesForCommonTest (Thread[#3147,Execution worker Thread 3,5,main]) started.
+Resolve mutations for :shared:copyNonXmlValueResourcesForCommonTest (Thread[#3153,Execution worker Thread 9,5,main]) started.
+:shared:checkJvmTestComposeLibrariesCompatibility (Thread[#3157,Execution worker Thread 12,5,main]) started.
+Resolve mutations for :shared:convertXmlValueResourcesForJvmTest (Thread[#3155,Execution worker Thread 10,5,main]) started.
+:shared:copyNonXmlValueResourcesForCommonTest (Thread[#3153,Execution worker Thread 9,5,main]) started.
+Resolve mutations for :shared:copyNonXmlValueResourcesForJvmTest (Thread[#3158,Execution worker Thread 13,5,main]) started.
+:shared:convertXmlValueResourcesForJvmTest (Thread[#3155,Execution worker Thread 10,5,main]) started.
+
+> Task :shared:copyNonXmlValueResourcesForCommonTest NO-SOURCE
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/preparedResources/commonTest/composeResources', not found
+Skipping task ':shared:copyNonXmlValueResourcesForCommonTest' as it has no source files and no previous output files.
+:shared:convertXmlValueResourcesForCommonTest (Thread[#3153,Execution worker Thread 9,5,main]) started.
+
+> Task :shared:convertXmlValueResourcesForJvmTest NO-SOURCE
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/preparedResources/jvmTest/composeResources', not found
+Skipping task ':shared:convertXmlValueResourcesForJvmTest' as it has no source files and no previous output files.
+
+> Task :shared:convertXmlValueResourcesForJvmMain NO-SOURCE
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/preparedResources/jvmMain/composeResources', not found
+Skipping task ':shared:convertXmlValueResourcesForJvmMain' as it has no source files and no previous output files.
+Build cbd1c5a5-9cf6-4ac8-88fe-33bd591d869e is started
+:shared:copyNonXmlValueResourcesForJvmTest (Thread[#3149,Execution worker Thread 5,5,main]) started.
+:shared:copyNonXmlValueResourcesForJvmMain (Thread[#3155,Execution worker Thread 10,5,main]) started.
+
+> Task :shared:copyNonXmlValueResourcesForJvmTest NO-SOURCE
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/preparedResources/jvmTest/composeResources', not found
+Skipping task ':shared:copyNonXmlValueResourcesForJvmTest' as it has no source files and no previous output files.
+Resolve mutations for :shared:prepareComposeResourcesTaskForJvmTest (Thread[#3158,Execution worker Thread 13,5,main]) started.
+
+> Task :shared:checkJvmTestComposeLibrariesCompatibility
+Caching disabled for task ':shared:checkJvmTestComposeLibrariesCompatibility' because:
+  Caching has not been enabled for the task
+Task ':shared:checkJvmTestComposeLibrariesCompatibility' is not up-to-date because:
+  Task has not declared any outputs despite executing actions.
+
+> Task :shared:convertXmlValueResourcesForCommonTest NO-SOURCE
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/preparedResources/commonTest/composeResources', not found
+Skipping task ':shared:convertXmlValueResourcesForCommonTest' as it has no source files and no previous output files.
+
+> Task :shared:kmpPartiallyResolvedDependenciesChecker
+Caching disabled for task ':shared:kmpPartiallyResolvedDependenciesChecker' because:
+  This task is not intended for execution
+Task ':shared:kmpPartiallyResolvedDependenciesChecker' is not up-to-date because:
+  Task has not declared any outputs despite executing actions.
+Execution stopped by some action with message: null
+Resolve mutations for :shared:prepareComposeResourcesTaskForCommonTest (Thread[#3153,Execution worker Thread 9,5,main]) started.
+:shared:prepareComposeResourcesTaskForJvmTest (Thread[#3158,Execution worker Thread 13,5,main]) started.
+
+> Task :shared:copyNonXmlValueResourcesForJvmMain NO-SOURCE
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/preparedResources/jvmMain/composeResources', not found
+Skipping task ':shared:copyNonXmlValueResourcesForJvmMain' as it has no source files and no previous output files.
+Resolve mutations for :shared:checkKotlinGradlePluginConfigurationErrors (Thread[#3146,Execution worker Thread 2,5,main]) started.
+Resolve mutations for :shared:prepareComposeResourcesTaskForJvmMain (Thread[#3155,Execution worker Thread 10,5,main]) started.
+:shared:checkKotlinGradlePluginConfigurationErrors (Thread[#3146,Execution worker Thread 2,5,main]) started.
+
+> Task :shared:checkJvmMainComposeLibrariesCompatibility
+Caching disabled for task ':shared:checkJvmMainComposeLibrariesCompatibility' because:
+  Caching has not been enabled for the task
+Task ':shared:checkJvmMainComposeLibrariesCompatibility' is not up-to-date because:
+  Task has not declared any outputs despite executing actions.
+
+> Task :shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+Skipping task ':shared:checkKotlinGradlePluginConfigurationErrors' as task onlyIf 'errorDiagnostics are present' is false.
+:shared:prepareComposeResourcesTaskForCommonTest (Thread[#3153,Execution worker Thread 9,5,main]) started.
+
+> Task :shared:prepareComposeResourcesTaskForJvmTest NO-SOURCE
+Skipping task ':shared:prepareComposeResourcesTaskForJvmTest' as it has no source files and no previous output files.
+:shared:prepareComposeResourcesTaskForJvmMain (Thread[#3155,Execution worker Thread 10,5,main]) started.
+Resolve mutations for :shared:generateResourceAccessorsForJvmTest (Thread[#3158,Execution worker Thread 13,5,main]) started.
+
+> Task :shared:prepareComposeResourcesTaskForCommonTest NO-SOURCE
+Skipping task ':shared:prepareComposeResourcesTaskForCommonTest' as it has no source files and no previous output files.
+Resolve mutations for :shared:generateResourceAccessorsForCommonTest (Thread[#3153,Execution worker Thread 9,5,main]) started.
+Resolve mutations for :shared:assembleJvmTestResources (Thread[#3161,Execution worker Thread 16,5,main]) started.
+:shared:generateResourceAccessorsForJvmTest (Thread[#3158,Execution worker Thread 13,5,main]) started.
+
+> Task :shared:prepareComposeResourcesTaskForJvmMain NO-SOURCE
+Skipping task ':shared:prepareComposeResourcesTaskForJvmMain' as it has no source files and no previous output files.
+:shared:generateResourceAccessorsForCommonTest (Thread[#3156,Execution worker Thread 11,5,main]) started.
+Resolve mutations for :shared:generateResourceAccessorsForJvmMain (Thread[#3153,Execution worker Thread 9,5,main]) started.
+:shared:assembleJvmTestResources (Thread[#3161,Execution worker Thread 16,5,main]) started.
+:shared:generateResourceAccessorsForJvmMain (Thread[#3163,Execution worker Thread 18,5,main]) started.
+
+> Task :shared:generateResourceAccessorsForJvmTest NO-SOURCE
+Skipping task ':shared:generateResourceAccessorsForJvmTest' as it has no source files and no previous output files.
+
+> Task :shared:generateResourceAccessorsForCommonTest NO-SOURCE
+Skipping task ':shared:generateResourceAccessorsForCommonTest' as it has no source files and no previous output files.
+
+> Task :shared:generateResourceAccessorsForJvmMain NO-SOURCE
+Skipping task ':shared:generateResourceAccessorsForJvmMain' as it has no source files and no previous output files.
+
+> Task :shared:copyNonXmlValueResourcesForCommonMain
+Caching disabled for task ':shared:copyNonXmlValueResourcesForCommonMain' because:
+  Caching has not been enabled for the task
+Task ':shared:copyNonXmlValueResourcesForCommonMain' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+:shared:convertXmlValueResourcesForCommonMain (Thread[#3148,Execution worker Thread 4,5,main]) started.
+
+> Task :shared:generateExpectResourceCollectorsForCommonMain
+Caching disabled for task ':shared:generateExpectResourceCollectorsForCommonMain' because:
+  Caching has not been enabled for the task
+Task ':shared:generateExpectResourceCollectorsForCommonMain' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+Clean directory /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonMainResourceCollectors
+Generate expect ResourceCollectors for /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonMainResourceCollectors
+
+> Task :shared:generateComposeResClass
+Caching disabled for task ':shared:generateComposeResClass' because:
+  Caching has not been enabled for the task
+Task ':shared:generateComposeResClass' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+Generate Res.kt
+
+> Task :shared:assembleJvmTestResources
+Caching disabled for task ':shared:assembleJvmTestResources' because:
+  There is no logic, just copy files
+Task ':shared:assembleJvmTestResources' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/preparedResources/jvmTest/composeResources', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/preparedResources/commonTest/composeResources', not found
+Resolve mutations for :shared:jvmTestProcessResources (Thread[#3161,Execution worker Thread 16,5,main]) started.
+:shared:jvmTestProcessResources (Thread[#3161,Execution worker Thread 16,5,main]) started.
+
+> Task :shared:jvmTestProcessResources
+Caching disabled for task ':shared:jvmTestProcessResources' because:
+  Not worth caching
+Task ':shared:jvmTestProcessResources' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/commonTest/resources', not found
+Resolve mutations for :shared:processJvmTestResources (Thread[#3161,Execution worker Thread 16,5,main]) started.
+:shared:processJvmTestResources (Thread[#3159,Execution worker Thread 14,5,main]) started.
+
+> Task :shared:processJvmTestResources SKIPPED
+Skipping task ':shared:processJvmTestResources' as task onlyIf 'Task is enabled' is false.
+
+> Task :shared:convertXmlValueResourcesForCommonMain
+Caching disabled for task ':shared:convertXmlValueResourcesForCommonMain' because:
+  Caching has not been enabled for the task
+Task ':shared:convertXmlValueResourcesForCommonMain' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+Resolve mutations for :shared:prepareComposeResourcesTaskForCommonMain (Thread[#3148,Execution worker Thread 4,5,main]) started.
+:shared:prepareComposeResourcesTaskForCommonMain (Thread[#3148,Execution worker Thread 4,5,main]) started.
+
+> Task :shared:prepareComposeResourcesTaskForCommonMain
+Caching disabled for task ':shared:prepareComposeResourcesTaskForCommonMain' because:
+  Caching has not been enabled for the task
+Task ':shared:prepareComposeResourcesTaskForCommonMain' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+Resolve mutations for :shared:generateResourceAccessorsForCommonMain (Thread[#3148,Execution worker Thread 4,5,main]) started.
+Resolve mutations for :shared:assembleJvmMainResources (Thread[#3159,Execution worker Thread 14,5,main]) started.
+:shared:generateResourceAccessorsForCommonMain (Thread[#3157,Execution worker Thread 12,5,main]) started.
+:shared:assembleJvmMainResources (Thread[#3159,Execution worker Thread 14,5,main]) started.
+
+> Task :shared:assembleJvmMainResources
+Caching disabled for task ':shared:assembleJvmMainResources' because:
+  There is no logic, just copy files
+Task ':shared:assembleJvmMainResources' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/preparedResources/jvmMain/composeResources', not found
+Resolve mutations for :shared:jvmProcessResources (Thread[#3159,Execution worker Thread 14,5,main]) started.
+:shared:jvmProcessResources (Thread[#3159,Execution worker Thread 14,5,main]) started.
+
+> Task :shared:jvmProcessResources
+Caching disabled for task ':shared:jvmProcessResources' because:
+  Not worth caching
+Task ':shared:jvmProcessResources' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/resources', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/resources', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/resources', not found
+Resolve mutations for :shared:processJvmMainResources (Thread[#3159,Execution worker Thread 14,5,main]) started.
+:shared:processJvmMainResources (Thread[#3150,Execution worker Thread 6,5,main]) started.
+
+> Task :shared:processJvmMainResources SKIPPED
+Skipping task ':shared:processJvmMainResources' as task onlyIf 'Task is enabled' is false.
+
+> Task :shared:generateResourceAccessorsForCommonMain
+Caching disabled for task ':shared:generateResourceAccessorsForCommonMain' because:
+  Caching has not been enabled for the task
+Task ':shared:generateResourceAccessorsForCommonMain' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+Clean directory /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonMainResourceAccessors
+Generate accessors for /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources
+Resolve mutations for :shared:generateActualResourceCollectorsForJvmMain (Thread[#3157,Execution worker Thread 12,5,main]) started.
+:shared:generateActualResourceCollectorsForJvmMain (Thread[#3157,Execution worker Thread 12,5,main]) started.
+
+> Task :shared:generateActualResourceCollectorsForJvmMain
+Caching disabled for task ':shared:generateActualResourceCollectorsForJvmMain' because:
+  Caching has not been enabled for the task
+Task ':shared:generateActualResourceCollectorsForJvmMain' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+Clean directory /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmMainResourceCollectors
+Generate actual ResourceCollectors for /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmMainResourceCollectors
+Found collector function: `_collectCommonMainDrawable0Resources`
+Found collector function: `_collectCommonMainString0Resources`
+This JVM does not support getting OS memory, so no OS memory status updates will be broadcast
+
+> Task :shared:generateCommonMainTimbrixDatabaseInterface
+Build cache key for task ':shared:generateCommonMainTimbrixDatabaseInterface' is 8649a14544d49d4780891f2f4c2aef3b
+Task ':shared:generateCommonMainTimbrixDatabaseInterface' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+Starting process 'Gradle Worker Daemon 20'. Working directory: /home/robert/.gradle/workers Command: /home/robert/.gradle/jdks/azul_systems__inc_-21-amd64-linux.2/bin/java @/home/robert/.gradle/.tmp/gradle-worker-classpath6424900854848450827txt -Xmx512m -Dfile.encoding=UTF-8 -Duser.country=GB -Duser.language=en -Duser.variant worker.org.gradle.process.internal.worker.GradleWorkerMain 'Gradle Worker Daemon 20'
+Successfully started process 'Gradle Worker Daemon 20'
+Started Gradle worker daemon (0.255 secs) with fork options DaemonForkOptions{executable=/home/robert/.gradle/jdks/azul_systems__inc_-21-amd64-linux.2/bin/java, minHeapSize=null, maxHeapSize=null, jvmArgs=[], keepAliveMode=SESSION}.
+----- START Collectibles.sq ms -------
+----- END Collectibles.sq in 405 ms ------
+Stored cache entry for task ':shared:generateCommonMainTimbrixDatabaseInterface' with cache key 8649a14544d49d4780891f2f4c2aef3b
+Resolve mutations for :shared:compileKotlinJvm (Thread[#3151,Execution worker Thread 7,5,main]) started.
+:shared:compileKotlinJvm (Thread[#3151,Execution worker Thread 7,5,main]) started.
+
+> Task :shared:compileKotlinJvm
+Build cache key for task ':shared:compileKotlinJvm' is 031b5bd304a4695c6392521855367e4e
+Task ':shared:compileKotlinJvm' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+The input changes require a full rebuild for incremental task ':shared:compileKotlinJvm'.
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmMainResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/java', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmMainResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/java', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmMainResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/java', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmMainResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/java', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmMainResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/java', not found
+Kotlin source files: /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/kotlin/org/edranor/timbrix/core/utils/ImageBitmapUtils.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/kotlin/org/edranor/timbrix/core/utils/PlatformDirectories.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/kotlin/org/edranor/timbrix/core/utils/UuidUtil.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/kotlin/org/edranor/timbrix/core/utils/TimeUtil.jvm.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/kotlin/org/edranor/timbrix/feature/catalog/ui/ImagePicker.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/kotlin/org/edranor/timbrix/feature/catalog/ui/ExternalImageDrop.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/kotlin/org/edranor/timbrix/feature/referencedata/ui/SchemaFilePicker.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmMainResourceCollectors/timbrix_kmp/shared/generated/resources/ActualResourceCollectors.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/theme/Theme.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/theme/Dimens.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/theme/TypographyExt.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/ui/components/TooltipIconButton.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/ui/components/PaginationControls.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/ui/components/InfoDialog.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/ui/components/RightTooltipPositionProvider.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/ui/components/ConfirmationDialog.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/ui/components/CodeWithInfoPopup.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/ui/components/CrudListEditor.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/di/AppModule.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/data/repository/DatabaseSettingsEventBus.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/data/repository/DatabaseSettingsRepository.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/data/repository/SettingsRepository.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/domain/utils/FractionalMath.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/presentation/PublishersViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/presentation/TransformationRulesViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/presentation/ItemDetailsViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/presentation/CatalogColumn.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/presentation/CatalogViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/presentation/CatalogLayoutViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/presentation/layout/LayoutSettings.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/presentation/layout/LayoutSettingsManager.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/CatalogEditor.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/ImagePicker.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/ExternalImageDrop.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/ExportDialog.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/CatalogItemImage.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/TransformationRulesScreen.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/VariantBadges.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/VariantSearchDialog.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/ColumnSettingsPanel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/AdvancedSearchDialog.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/AdvancedSortDialog.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/CatalogTableRow.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/ReferenceItemCard.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/CatalogCardView.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/CatalogTableView.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/EditItemDialog.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/ImageAddIcon.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/ReferenceItemContextMenu.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/SchemaEditorView.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/WishlistAddIcon.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/CatalogScreen.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/ReferenceItemDetailsScreen.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/data/PublishersRepository.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/data/DynamicQueryBuilder.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/data/ReferenceItemsRepository.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/PublisherModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/TransformationRulesManager.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/CatalogQueryParser.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/CatalogSortParser.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/DateMath.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/CalculatedFieldTransformer.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/DerivedFieldsHelper.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/ValidationRule.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/FixedFields.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/TransformationRule.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/FieldDefinition.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/ReferenceItemModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/SavedDatasetModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/domain/TableRowData.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/data/ConditionsRepository.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/data/DataSourcesRepository.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/data/CountriesRepository.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/data/CategoriesRepository.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/domain/ConditionModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/domain/CountryModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/domain/DataSourceModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/domain/DenominationModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/domain/CategoryModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/presentation/ConditionsViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/presentation/CountriesViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/presentation/DataSourcesViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/presentation/DenominationsViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/presentation/CategoriesViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/ui/ConditionEditor.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/ui/CountryEditor.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/ui/DataSourceEditor.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/ui/DenominationEditor.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/ui/SchemaFilePicker.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/ui/CategoryEditor.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/ui/ReferenceDataScreen.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/referencedata/ui/SchemaEditorDialog.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/settings/presentation/SettingsViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/settings/ui/SettingsScreen.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/data/InventoryRepository.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/domain/InventoryItemDetailsModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/domain/InventoryItemModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/domain/LocationModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/presentation/InventoryAllocationViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/presentation/LocationManagementViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/presentation/InventoryListViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/presentation/InventoryLayoutViewModel.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/ui/InventoryAllocationDialog.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/ui/LocationManagementScreen.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/ui/InventoryListScreen.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/importer/CsvParser.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/importer/TimbrixJsonImporter.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/importer/ColnectImporter.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/importer/TimbrixCsvImporter.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/core/utils/ImageBitmapUtils.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/core/utils/PlatformDirectories.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/core/utils/UuidUtil.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/core/utils/TimeUtil.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/exporter/CsvExporter.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/exporter/JsonExporter.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/App.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonResClass/timbrix_kmp/shared/generated/resources/Res.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonMainResourceAccessors/timbrix_kmp/shared/generated/resources/Drawable0.commonMain.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonMainResourceAccessors/timbrix_kmp/shared/generated/resources/String0.commonMain.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonMainResourceCollectors/timbrix_kmp/shared/generated/resources/ExpectResourceCollectors.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Users.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Category_schema.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Data_source.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Country.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Country_default_publisher.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Country_denomination.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Denomination_import_rule.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Reference_item.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Publisher.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Reference_item_publisher_code.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Reference_item_image.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Location.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Condition_grade.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Inventory_item.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Inventory_item_location_quantity.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Printable_album.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Printable_page.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Page_placement.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/Saved_dataset.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/System_settings.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/GetReferenceItemsPaged.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/SearchReferenceItemsPaged.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/GetReferenceItemById.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/GetReferenceItemsByIds.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/GetLocationsForInventoryItem.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/GetInventoryItemsForLocation.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/GetMinorVariants.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/GetMajorVariants.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/GetOverprintVariants.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/GetDistinctValuesForDetailKey.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/GetReferenceItemImageBlob.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/GetInventorySummaryForReferenceItem.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/CollectiblesQueries.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/TimbrixDatabase.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/sqldelight/code/TimbrixDatabase/commonMain/org/edranor/timbrix/database/shared/TimbrixDatabaseImpl.kt
+Java source files: 
+Script source files: 
+Script file extensions: 
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmMainResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmMain/java', not found
+Using Kotlin/JVM incremental compilation
+[KOTLIN] Kotlin compilation 'jdkHome' argument: /home/robert/.gradle/jdks/azul_systems__inc_-21-amd64-linux.2
+i: Options for KOTLIN DAEMON: IncrementalCompilationOptions(super=CompilationOptions(compilerMode=INCREMENTAL_COMPILER, targetPlatform=JVM, reportCategories=[0], reportSeverity=2, requestedCompilationResults=[0], kotlinScriptExtensions=[], generateCompilerRefIndex=false), sourceChanges=org.jetbrains.kotlin.buildtools.api.SourcesChanges$Unknown@297c54a7, classpathChanges=NotAvailableDueToMissingClasspathSnapshot, workingDir=/home/robert/IdeaProjects/timbrix-kmp/shared/build/kotlin/compileKotlinJvm/cacheable, multiModuleICSettings=null, icFeatures=IncrementalCompilationFeatures(usePreciseJavaTracking=true, withAbiSnapshot=false, preciseCompilationResultsBackup=true, keepIncrementalCompilationCachesInMemory=true, enableUnsafeIncrementalCompilationForMultiplatform=false, enableMonotonousIncrementalCompileSetExpansion=true), outputFiles=[/home/robert/IdeaProjects/timbrix-kmp/shared/build/classes/kotlin/jvm/main, /home/robert/IdeaProjects/timbrix-kmp/shared/build/kotlin/compileKotlinJvm/cacheable, /home/robert/IdeaProjects/timbrix-kmp/shared/build/kotlin/compileKotlinJvm/local-state])
+w: file:///home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/catalog/ui/CatalogScreen.kt:572:64 'fun rememberPlainTooltipPositionProvider(spacingBetweenTooltipAndAnchor: Dp = ...): PopupPositionProvider' is deprecated. Deprecated in favor of rememberTooltipPositionProvider API.
+w: file:///home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/presentation/InventoryListViewModel.kt:92:11 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/ui/InventoryAllocationDialog.kt:57:45 'fun Modifier.menuAnchor(): Modifier' is deprecated. Use overload that takes ExposedDropdownMenuAnchorType and enabled parameters.
+w: file:///home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/ui/InventoryAllocationDialog.kt:103:49 'fun Modifier.menuAnchor(): Modifier' is deprecated. Use overload that takes ExposedDropdownMenuAnchorType and enabled parameters.
+w: file:///home/robert/IdeaProjects/timbrix-kmp/shared/src/commonMain/kotlin/org/edranor/timbrix/feature/inventory/ui/InventoryListScreen.kt:399:64 'fun rememberPlainTooltipPositionProvider(spacingBetweenTooltipAndAnchor: Dp = ...): PopupPositionProvider' is deprecated. Deprecated in favor of rememberTooltipPositionProvider API.
+i: Finished executing kotlin compiler using DAEMON strategy
+Stored cache entry for task ':shared:compileKotlinJvm' with cache key 031b5bd304a4695c6392521855367e4e
+Resolve mutations for :shared:compileJvmMainJava (Thread[#3151,Execution worker Thread 7,5,main]) started.
+:shared:compileJvmMainJava (Thread[#3151,Execution worker Thread 7,5,main]) started.
+
+> Task :shared:compileJvmMainJava NO-SOURCE
+Skipping task ':shared:compileJvmMainJava' as it has no source files and no previous output files.
+Resolve mutations for :shared:jvmMainClasses (Thread[#3151,Execution worker Thread 7,5,main]) started.
+:shared:jvmMainClasses (Thread[#3151,Execution worker Thread 7,5,main]) started.
+
+> Task :shared:jvmMainClasses
+Skipping task ':shared:jvmMainClasses' as it has no actions.
+Resolve mutations for :shared:jvmJar (Thread[#3151,Execution worker Thread 7,5,main]) started.
+:shared:jvmJar (Thread[#3151,Execution worker Thread 7,5,main]) started.
+
+> Task :shared:jvmJar
+Caching disabled for task ':shared:jvmJar' because:
+  Not worth caching
+Task ':shared:jvmJar' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/classes/java/jvmMain', not found
+Resolve mutations for :shared:compileTestKotlinJvm (Thread[#3151,Execution worker Thread 7,5,main]) started.
+:shared:compileTestKotlinJvm (Thread[#3151,Execution worker Thread 7,5,main]) started.
+
+> Task :shared:compileTestKotlinJvm
+Build cache key for task ':shared:compileTestKotlinJvm' is ebf8b3623ba9a60ea730614b69d242b0
+Task ':shared:compileTestKotlinJvm' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+The input changes require a full rebuild for incremental task ':shared:compileTestKotlinJvm'.
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmTestResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/java', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonTestResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmTestResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/java', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonTestResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmTestResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/java', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonTestResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmTestResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/java', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonTestResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmTestResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/java', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonTestResourceAccessors', not found
+Kotlin source files: /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/SharedLogicDesktopTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/catalog/presentation/CatalogLayoutViewModelTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/catalog/presentation/CatalogViewModelTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/catalog/presentation/layout/LayoutSettingsManagerTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/catalog/data/PublishersRepositoryTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/catalog/data/ReferenceItemsRepositoryTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/catalog/domain/FieldDefinitionTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/catalog/domain/SectionTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/referencedata/data/ConditionsRepositoryTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/referencedata/data/CountriesRepositoryTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/referencedata/data/CategoriesRepositoryTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/referencedata/data/DataSourcesRepositoryTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/referencedata/presentation/CountriesViewModelTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/referencedata/presentation/CategoriesViewModelTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/referencedata/presentation/ConditionsViewModelTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/referencedata/presentation/DataSourcesViewModelTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/referencedata/presentation/DenominationsViewModelTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/referencedata/ui/ParseJsonToStateTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/settings/presentation/SettingsViewModelTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/inventory/presentation/InventoryListViewModelTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/inventory/presentation/LocationManagementViewModelTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/inventory/presentation/InventoryLayoutViewModelTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/inventory/data/InventoryRepositoryTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/importer/ColnectImporterTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/importer/TimbrixCsvImporterTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/importer/TimbrixJsonImporterTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/database/CollectiblesTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/database/DatabaseQueriesTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/exporter/CsvExporterTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/exporter/JsonExporterTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/data/repository/MigrationTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonTest/kotlin/org/edranor/timbrix/SharedCommonTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonTest/kotlin/org/edranor/timbrix/feature/catalog/domain/CatalogQueryParserTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonTest/kotlin/org/edranor/timbrix/feature/catalog/domain/CatalogSortParserTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonTest/kotlin/org/edranor/timbrix/feature/catalog/domain/ScratchTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonTest/kotlin/org/edranor/timbrix/feature/catalog/domain/ReferenceItemModelTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonTest/kotlin/org/edranor/timbrix/feature/catalog/data/DynamicQueryBuilderTest.kt, /home/robert/IdeaProjects/timbrix-kmp/shared/src/commonTest/kotlin/org/edranor/timbrix/feature/inventory/domain/InventoryItemModelTest.kt
+Java source files: 
+Script source files: 
+Script file extensions: 
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/jvmTestResourceAccessors', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/java', not found
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/generated/compose/resourceGenerator/kotlin/commonTestResourceAccessors', not found
+Using Kotlin/JVM incremental compilation
+[KOTLIN] Kotlin compilation 'jdkHome' argument: /home/robert/.gradle/jdks/azul_systems__inc_-21-amd64-linux.2
+i: Options for KOTLIN DAEMON: IncrementalCompilationOptions(super=CompilationOptions(compilerMode=INCREMENTAL_COMPILER, targetPlatform=JVM, reportCategories=[0], reportSeverity=2, requestedCompilationResults=[0], kotlinScriptExtensions=[], generateCompilerRefIndex=false), sourceChanges=org.jetbrains.kotlin.buildtools.api.SourcesChanges$Unknown@297c54a7, classpathChanges=NotAvailableDueToMissingClasspathSnapshot, workingDir=/home/robert/IdeaProjects/timbrix-kmp/shared/build/kotlin/compileTestKotlinJvm/cacheable, multiModuleICSettings=null, icFeatures=IncrementalCompilationFeatures(usePreciseJavaTracking=true, withAbiSnapshot=false, preciseCompilationResultsBackup=true, keepIncrementalCompilationCachesInMemory=true, enableUnsafeIncrementalCompilationForMultiplatform=false, enableMonotonousIncrementalCompileSetExpansion=true), outputFiles=[/home/robert/IdeaProjects/timbrix-kmp/shared/build/classes/kotlin/jvm/test, /home/robert/IdeaProjects/timbrix-kmp/shared/build/kotlin/compileTestKotlinJvm/cacheable, /home/robert/IdeaProjects/timbrix-kmp/shared/build/kotlin/compileTestKotlinJvm/local-state])
+w: file:///home/robert/IdeaProjects/timbrix-kmp/shared/src/jvmTest/kotlin/org/edranor/timbrix/feature/catalog/data/PublishersRepositoryTest.kt:24:30 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+i: Finished executing kotlin compiler using DAEMON strategy
+Stored cache entry for task ':shared:compileTestKotlinJvm' with cache key ebf8b3623ba9a60ea730614b69d242b0
+Resolve mutations for :shared:compileJvmTestJava (Thread[#3151,Execution worker Thread 7,5,main]) started.
+:shared:compileJvmTestJava (Thread[#3151,Execution worker Thread 7,5,main]) started.
+
+> Task :shared:compileJvmTestJava NO-SOURCE
+Skipping task ':shared:compileJvmTestJava' as it has no source files and no previous output files.
+Resolve mutations for :shared:jvmTestClasses (Thread[#3151,Execution worker Thread 7,5,main]) started.
+:shared:jvmTestClasses (Thread[#3151,Execution worker Thread 7,5,main]) started.
+
+> Task :shared:jvmTestClasses
+Skipping task ':shared:jvmTestClasses' as it has no actions.
+Resolve mutations for :shared:jvmTest (Thread[#3151,Execution worker Thread 7,5,main]) started.
+:shared:jvmTest (Thread[#3151,Execution worker Thread 7,5,main]) started.
+Gradle Test Executor 21 started executing tests.
+Gradle Test Executor 21 finished executing tests.
+
+> Task :shared:jvmTest
+Build cache key for task ':shared:jvmTest' is 48b0ecdfc30b625b545122e35a896b17
+Task ':shared:jvmTest' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+file or directory '/home/robert/IdeaProjects/timbrix-kmp/shared/build/classes/java/jvmTest', not found
+Starting process 'Gradle Test Executor 21'. Working directory: /home/robert/IdeaProjects/timbrix-kmp/shared Command: /home/robert/.gradle/jdks/azul_systems__inc_-21-amd64-linux.2/bin/java -Dorg.gradle.internal.worker.tmpdir=/home/robert/IdeaProjects/timbrix-kmp/shared/build/tmp/jvmTest/work -javaagent:/home/robert/IdeaProjects/timbrix-kmp/shared/build/tmp/.cache/expanded/zip_27729b840c216bdc69a9315e04b27ab1/jacocoagent.jar=destfile=build/jacoco/jvmTest.exec,append=true,inclnolocationclasses=false,dumponexit=true,output=file,jmx=false @/home/robert/.gradle/.tmp/gradle-worker-classpath8771943724691546196txt -Xmx512m -Dfile.encoding=UTF-8 -Duser.country=GB -Duser.language=en -Duser.variant -ea worker.org.gradle.process.internal.worker.GradleWorkerMain 'Gradle Test Executor 21'
+Successfully started process 'Gradle Test Executor 21'
+
+CategoriesViewModelTest[jvm] > testClearError[jvm] STANDARD_ERROR
+    SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+    SLF4J: Defaulting to no-operation (NOP) logger implementation
+    SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+Generating HTML test report...
+Finished generating test html results (0.002 secs) into: /home/robert/IdeaProjects/timbrix-kmp/shared/build/reports/tests/jvmTest
+Finished generating test XML results (0.0 secs) into: /home/robert/IdeaProjects/timbrix-kmp/shared/build/test-results/jvmTest
+Stored cache entry for task ':shared:jvmTest' with cache key 48b0ecdfc30b625b545122e35a896b17
+Build cbd1c5a5-9cf6-4ac8-88fe-33bd591d869e is closed
+
+[Incubating] Problems report is available at: file:///home/robert/IdeaProjects/timbrix-kmp/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 15s
+19 actionable tasks: 19 executed
+Configuration cache entry reused.
+Stopped 1 worker daemon(s).

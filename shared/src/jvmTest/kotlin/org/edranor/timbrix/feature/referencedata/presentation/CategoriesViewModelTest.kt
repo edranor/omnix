@@ -1,8 +1,10 @@
 package org.edranor.timbrix.feature.referencedata.presentation
 
+import androidx.lifecycle.viewModelScope
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -38,11 +40,12 @@ class CategoriesViewModelTest {
         categoriesRepository = CategoriesRepository(database, testDispatcher)
         publishersRepository = PublishersRepository(database, testDispatcher)
         val referenceItemsRepository = org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
-        viewModel = CategoriesViewModel(categoriesRepository, publishersRepository, referenceItemsRepository)
+        viewModel = CategoriesViewModel(categoriesRepository, publishersRepository, referenceItemsRepository, testDispatcher)
     }
 
     @After
     fun tearDown() {
+        viewModel.viewModelScope.cancel()
         Dispatchers.resetMain()
     }
 

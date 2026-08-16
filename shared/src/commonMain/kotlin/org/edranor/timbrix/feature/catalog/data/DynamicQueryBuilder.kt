@@ -95,7 +95,8 @@ class DynamicQueryBuilder {
                 } else if (expr.operator.equals("IS NULL", ignoreCase = true) || expr.operator.equals("IS NOT NULL", ignoreCase = true)) {
                     sql.append(column).append(" ").append(expr.operator.uppercase())
                 } else {
-                    sql.append(column).append(" ").append(expr.operator).append(" ?")
+                    val sqlOperator = if (expr.operator == ":") "=" else expr.operator
+                    sql.append(column).append(" ").append(sqlOperator).append(" ?")
                     binds.add(expr.value)
                 }
             }

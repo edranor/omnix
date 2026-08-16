@@ -1106,7 +1106,9 @@ class ReferenceItemsRepository(
         }
     }
 
-    fun getInventorySummaryForReferenceItem(referenceItemId: String): Flow<List<org.edranor.timbrix.database.GetInventorySummaryForReferenceItem>> {
+    fun getInventorySummaryForReferenceItem(
+        referenceItemId: String,
+    ): Flow<List<org.edranor.timbrix.database.GetInventorySummaryForReferenceItem>> {
         return queries.getInventorySummaryForReferenceItem(referenceItemId)
             .asFlow()
             .mapToList(dispatcher)

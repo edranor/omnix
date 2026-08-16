@@ -1,0 +1,148 @@
+package org.edranor.timbrix.feature.referencedata.presentation
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.edranor.timbrix.database.TimbrixDatabase
+import org.edranor.timbrix.feature.referencedata.data.ConditionsRepository
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ConditionsViewModelTest {
+    private lateinit var database: TimbrixDatabase
+    private lateinit var repository: ConditionsRepository
+    private lateinit var driver: JdbcSqliteDriver
+    private lateinit var viewModel: ConditionsViewModel
+
+    @Before
+    fun setup() {
+        val testDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(testDispatcher)
+
+        driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        TimbrixDatabase.Schema.create(driver)
+        database = TimbrixDatabase(driver)
+
+        repository = ConditionsRepository(database, testDispatcher)
+        viewModel = ConditionsViewModel(repository, testDispatcher)
+    }
+
+    @After
+    fun teardown() {
+        Dispatchers.resetMain()
+        driver.close()
+    }
+
+    @Test
+    fun testAddCondition() =
+        runTest {
+            viewModel.setAddingCondition(true)
+            viewModel.saveCondition("MNH", "Mint Never Hinged")
+            advanceUntilIdle()
+
+            val conditions = viewModel.conditions.first { it.isNotEmpty() }
+            assertEquals(1, conditions.size)
+            assertEquals("MNH", conditions[0].code)
+        }
+
+    @Test
+    fun testEditCondition() =
+        runTest {
+            viewModel.setAddingCondition(true)
+            viewModel.saveCondition("MNH", "Mint")
+            advanceUntilIdle()
+
+            val condition = viewModel.conditions.first { it.isNotEmpty() }[0]
+
+            viewModel.setEditingCondition(condition)
+            viewModel.saveCondition("MNH", "Mint Never Hinged")
+            advanceUntilIdle()
+
+            val updated = viewModel.conditions.first { it.isNotEmpty() }[0]
+            assertEquals("Mint Never Hinged", updated.description)
+        }
+
+    @Test
+    fun testDeleteConditionFlow() =
+        runTest {
+            viewModel.setAddingCondition(true)
+            viewModel.saveCondition("MNH", "Mint")
+            advanceUntilIdle()
+            val condition = viewModel.conditions.first { it.isNotEmpty() }[0]
+
+            viewModel.attemptDeleteCondition(condition)
+            advanceUntilIdle()
+            assertNotNull(viewModel.deletingCondition.value)
+
+            viewModel.confirmDeleteCondition()
+            advanceUntilIdle()
+
+            val remaining = viewModel.conditions.first()
+            assertEquals(0, remaining.size)
+        }
+
+    @Test
+    fun testDeleteConditionInUse() =
+        runTest {
+            viewModel.setAddingCondition(true)
+            viewModel.saveCondition("MNH", "Mint")
+            advanceUntilIdle()
+            val condition = viewModel.conditions.first { it.isNotEmpty() }[0]
+
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref1",
+                source_id = "src1",
+                source_ref = "r1",
+                category_id = "cat1",
+                country_id = "co1",
+                title = "Title",
+                issue_year = 2000,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                major_variant_root_source_id = null,
+                major_variant_root_source_ref = null,
+                minor_variant_root_source_id = null,
+                minor_variant_root_source_ref = null,
+                overprint_root_source_id = null,
+                overprint_root_source_ref = null,
+                details = "{}",
+            )
+
+            // Add inventory item pointing to this condition
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv1",
+                reference_item_id = "ref1",
+                owner_user_id = null,
+                condition_id = condition.id,
+                status = "OWNED",
+                purchase_price = null,
+                acquisition_date = null,
+                custom_attributes = "{}",
+            )
+
+            viewModel.attemptDeleteCondition(condition)
+            advanceUntilIdle()
+
+            assertNull(viewModel.deletingCondition.value)
+            assertNotNull(viewModel.appError.value)
+
+            viewModel.clearError()
+            assertNull(viewModel.appError.value)
+        }
+}

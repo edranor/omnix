@@ -1,9 +1,11 @@
 package org.edranor.timbrix.feature.catalog.presentation
 
+import androidx.lifecycle.viewModelScope
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -43,7 +45,7 @@ class CatalogLayoutViewModelTest {
         database = TimbrixDatabase(driver)
 
         settingsRepository = SettingsRepository(MapSettings())
-        databaseSettingsRepository = DatabaseSettingsRepository(database)
+        databaseSettingsRepository = DatabaseSettingsRepository(database, testDispatcher)
         categoriesRepository = CategoriesRepository(database, testDispatcher)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
 
@@ -58,6 +60,7 @@ class CatalogLayoutViewModelTest {
 
     @After
     fun teardown() {
+        viewModel.viewModelScope.cancel()
         Dispatchers.resetMain()
         driver.close()
     }
@@ -258,5 +261,59 @@ class CatalogLayoutViewModelTest {
             val col = CatalogColumn.Title
             viewModel.setColumnWeight(col, 2.5f)
             assertEquals(2.5f, viewModel.state.value.columnWeights[col.id])
+        }
+
+    @Test
+    fun testDiscoverDynamicFields() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
+            val item =
+                org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel(
+                    id = "item1",
+                    categoryId = "cat1",
+                    countryId = null,
+                    countryName = null,
+                    countryShortName = null,
+                    title = "Item 1",
+                    issueYear = 2020,
+                    faceValueNum = null,
+                    denominationId = null,
+                    denominationName = null,
+                    denominationSymbol = null,
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    sourceId = null,
+                    sourceRef = null,
+                    majorVariantRootSourceId = null,
+                    majorVariantRootSourceRef = null,
+                    minorVariantRootSourceId = null,
+                    minorVariantRootSourceRef = null,
+                    overprintRootSourceId = null,
+                    overprintRootSourceRef = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details =
+                        kotlinx.serialization.json.buildJsonObject {
+                            put("color", kotlinx.serialization.json.JsonPrimitive("Red"))
+                            put("perforation", kotlinx.serialization.json.JsonPrimitive("14"))
+                        },
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            var completeCalled = false
+            viewModel.setActiveCategory("cat1")
+            viewModel.discoverDynamicFields { total, unseen ->
+                completeCalled = true
+                assertEquals(2, total)
+                assertEquals(2, unseen)
+            }
+            advanceUntilIdle()
+
+            assertTrue(completeCalled)
+            val state = viewModel.state.first()
+            val dynamicCols = state.allColumns.filterIsInstance<CatalogColumn.DynamicDetail>()
+            assertEquals(2, dynamicCols.size)
+            assertTrue(dynamicCols.any { it.id == "dyn_color" })
+            assertTrue(dynamicCols.any { it.id == "dyn_perforation" })
         }
 }

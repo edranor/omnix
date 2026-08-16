@@ -11,6 +11,7 @@ import org.edranor.timbrix.feature.referencedata.domain.DataSourceModel
 
 class DataSourcesViewModel(
     private val repository: DataSourcesRepository,
+    private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : ViewModel() {
     val dataSources = repository.getAllDataSources()
 

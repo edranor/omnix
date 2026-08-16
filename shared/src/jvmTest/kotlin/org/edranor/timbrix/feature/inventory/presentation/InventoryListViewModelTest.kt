@@ -97,4 +97,40 @@ class InventoryListViewModelTest {
             assertEquals(1, datasets.size)
             assertEquals("My Dataset", datasets[0].name)
         }
+
+    @Test
+    fun testDatasetOperations() =
+        runTest {
+            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            categoriesRepository.addCategory("Stamps", "[]", null)
+            advanceUntilIdle()
+
+            // Save a dataset
+            viewModel.saveDataset("My Stamps", "year>2000", null)
+            advanceUntilIdle()
+
+            // Let flow emit
+            val datasets = viewModel.savedDatasets.first { it.isNotEmpty() }
+            assertEquals(1, datasets.size)
+            val datasetId = datasets[0].id
+
+            // Rename dataset
+            viewModel.renameDataset(datasetId, "Old Stamps")
+            advanceUntilIdle()
+            val renamedDatasets = viewModel.savedDatasets.first { it.isNotEmpty() && it[0].name == "Old Stamps" }
+            assertEquals("Old Stamps", renamedDatasets[0].name)
+
+            // Update dataset
+            viewModel.updateDataset(datasetId, "year<2000", "title ASC")
+            advanceUntilIdle()
+            val updatedDatasets = viewModel.savedDatasets.first { it.isNotEmpty() && it[0].queryString == "year<2000" }
+            assertEquals("year<2000", updatedDatasets[0].queryString)
+            assertEquals("title ASC", updatedDatasets[0].sortQuery)
+
+            // Delete dataset
+            viewModel.deleteDataset(datasetId)
+            advanceUntilIdle()
+            val emptyDatasets = viewModel.savedDatasets.first { it.isEmpty() }
+            assertEquals(0, emptyDatasets.size)
+        }
 }

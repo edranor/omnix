@@ -60,4 +60,27 @@ class ConditionsRepositoryTest {
             val conditions = repository.getAllConditions().first()
             assertEquals(0, conditions.size)
         }
+
+    @Test
+    fun testCountConditionItems() =
+        runTest {
+            repository.addCondition("MNH", "Mint Never Hinged")
+            val conditions = repository.getAllConditions().first()
+            val id = conditions[0].id
+
+            // Add an inventory item using this condition_id
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv1",
+                reference_item_id = "ref1",
+                owner_user_id = null,
+                condition_id = id,
+                status = "OWNED",
+                purchase_price = null,
+                acquisition_date = null,
+                custom_attributes = "{}",
+            )
+
+            val count = repository.countConditionItems(id)
+            assertEquals(1L, count)
+        }
 }

@@ -138,4 +138,53 @@ class InventoryRepositoryTest {
             locations = repository.getAllLocations().first()
             assertTrue(locations.isEmpty())
         }
+
+    @Test
+    fun testSearchByAstPaged() =
+        runTest {
+            val item =
+                InventoryItemModel(
+                    id = "item-ast-1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 10.5,
+                    acquisitionDate = "2023-01-01",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+
+            repository.insertInventoryItem(item, "user-1")
+
+            val results =
+                repository.searchByAstPaged(
+                    ast = null,
+                    limit = 10,
+                    offset = 0,
+                    categoryId = null,
+                )
+
+            assertEquals(1, results.size)
+            assertEquals("item-ast-1", results[0].inventoryItem.id)
+        }
+
+    @Test
+    fun testSearchByAstCount() =
+        runTest {
+            val item =
+                InventoryItemModel(
+                    id = "item-ast-2",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 10.5,
+                    acquisitionDate = "2023-01-01",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            repository.insertInventoryItem(item, "user-1")
+
+            val count = repository.searchByAstCount(ast = null, categoryId = null)
+            assertTrue(count >= 1L)
+        }
 }

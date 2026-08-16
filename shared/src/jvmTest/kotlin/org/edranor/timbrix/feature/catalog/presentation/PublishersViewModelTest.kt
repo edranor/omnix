@@ -1,0 +1,102 @@
+package org.edranor.timbrix.feature.catalog.presentation
+
+import androidx.lifecycle.viewModelScope
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.edranor.timbrix.database.TimbrixDatabase
+import org.edranor.timbrix.feature.catalog.data.PublishersRepository
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PublishersViewModelTest {
+    private lateinit var driver: JdbcSqliteDriver
+    private lateinit var database: TimbrixDatabase
+    private lateinit var repository: PublishersRepository
+    private lateinit var viewModel: PublishersViewModel
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+        driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        TimbrixDatabase.Schema.create(driver)
+        database = TimbrixDatabase(driver)
+
+        repository = PublishersRepository(database, testDispatcher)
+        viewModel = PublishersViewModel(repository, testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        viewModel.viewModelScope.cancel()
+        Dispatchers.resetMain()
+        driver.close()
+    }
+
+    @Test
+    fun testSavePublisher() =
+        runTest {
+            viewModel.setAddingPublisher(true)
+            viewModel.savePublisher("P1", "Publisher 1")
+            advanceUntilIdle()
+
+            var publishers = viewModel.catalogs.first { it.isNotEmpty() }
+            assertEquals(1, publishers.size)
+            assertEquals("P1", publishers[0].code)
+            assertEquals("Publisher 1", publishers[0].name)
+
+            val publisherId = publishers[0].id
+
+            viewModel.setAddingPublisher(false)
+            viewModel.setEditingPublisher(publishers[0])
+            viewModel.savePublisher("P2", "Publisher 2")
+            advanceUntilIdle()
+
+            publishers = viewModel.catalogs.first { it.isNotEmpty() && it[0].code == "P2" }
+            assertEquals(1, publishers.size)
+            assertEquals(publisherId, publishers[0].id)
+            assertEquals("P2", publishers[0].code)
+            assertEquals("Publisher 2", publishers[0].name)
+        }
+
+    @Test
+    fun testDeletePublisher() =
+        runTest {
+            viewModel.setAddingPublisher(true)
+            viewModel.savePublisher("P1", "Publisher 1")
+            advanceUntilIdle()
+
+            var publishers = viewModel.catalogs.first { it.isNotEmpty() }
+            assertEquals(1, publishers.size)
+            val publisher = publishers[0]
+
+            viewModel.attemptDeletePublisher(publisher)
+            advanceUntilIdle()
+
+            assertNotNull(viewModel.deletingCatalog.value)
+            assertEquals(publisher.id, viewModel.deletingCatalog.value?.id)
+
+            viewModel.confirmDeletePublisher()
+            advanceUntilIdle()
+
+            assertNull(viewModel.deletingCatalog.value)
+
+            publishers = viewModel.catalogs.first()
+            assertTrue(publishers.isEmpty())
+        }
+}

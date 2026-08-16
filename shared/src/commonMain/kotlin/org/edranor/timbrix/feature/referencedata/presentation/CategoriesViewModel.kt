@@ -23,6 +23,7 @@ class CategoriesViewModel(
     private val repository: CategoriesRepository?,
     private val publishersRepository: PublishersRepository?,
     private val referenceItemsRepository: org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository?,
+    private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : ViewModel() {
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
     private val prettyJson = kotlinx.serialization.json.Json { prettyPrint = true }
@@ -72,7 +73,7 @@ class CategoriesViewModel(
      */
     fun attemptDeleteCategory(category: CategoryModel) {
         viewModelScope.launch {
-            val count = withContext(Dispatchers.Default) { repository?.countCategoryItems(category.id) ?: 0 }
+            val count = withContext(defaultDispatcher) { repository?.countCategoryItems(category.id) ?: 0 }
             if (count > 0) {
                 _appError.value = "Cannot delete: This category is assigned to $count item(s)."
             } else {
@@ -85,7 +86,7 @@ class CategoriesViewModel(
     fun confirmDeleteCategory() {
         _deletingCategory.value?.let { category ->
             viewModelScope.launch {
-                withContext(Dispatchers.Default) {
+                withContext(defaultDispatcher) {
                     repository?.deleteCategory(category.id)
                 }
                 _deletingCategory.value = null
@@ -113,7 +114,7 @@ class CategoriesViewModel(
     ) {
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.Default) {
+                withContext(defaultDispatcher) {
                     if (_isAddingCategory.value) {
                         repository?.addCategory(
                             name,
@@ -172,7 +173,7 @@ class CategoriesViewModel(
         categoryId: String,
         currentSchema: String,
     ): String {
-        return kotlinx.coroutines.withContext(Dispatchers.Default) {
+        return kotlinx.coroutines.withContext(defaultDispatcher) {
             val keys = referenceItemsRepository?.inferSchemaKeysFromData(categoryId) ?: emptyList()
             if (keys.isEmpty()) return@withContext currentSchema
 

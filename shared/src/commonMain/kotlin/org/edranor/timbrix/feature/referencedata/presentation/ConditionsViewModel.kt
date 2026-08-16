@@ -18,7 +18,10 @@ import org.edranor.timbrix.feature.referencedata.domain.ConditionModel
  * It provides the state flow for the list of conditions and manages
  * the UI state for adding, editing, and deleting condition entries.
  */
-class ConditionsViewModel(private val repository: ConditionsRepository?) : ViewModel() {
+class ConditionsViewModel(
+    private val repository: ConditionsRepository?,
+    private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
+) : ViewModel() {
     private val _appError = MutableStateFlow<String?>(null)
 
     /** StateFlow containing the current application error message, or null if no error. */
@@ -61,7 +64,7 @@ class ConditionsViewModel(private val repository: ConditionsRepository?) : ViewM
      */
     fun attemptDeleteCondition(condition: ConditionModel) {
         viewModelScope.launch {
-            val count = withContext(Dispatchers.Default) { repository?.countConditionItems(condition.id) ?: 0 }
+            val count = withContext(defaultDispatcher) { repository?.countConditionItems(condition.id) ?: 0 }
             if (count > 0) {
                 _appError.value = "Cannot delete: This condition is used by $count item(s)."
             } else {
@@ -74,7 +77,7 @@ class ConditionsViewModel(private val repository: ConditionsRepository?) : ViewM
     fun confirmDeleteCondition() {
         _deletingCondition.value?.let { condition ->
             viewModelScope.launch {
-                withContext(Dispatchers.Default) {
+                withContext(defaultDispatcher) {
                     repository?.deleteCondition(condition.id)
                 }
                 _deletingCondition.value = null
@@ -99,7 +102,7 @@ class ConditionsViewModel(private val repository: ConditionsRepository?) : ViewM
     ) {
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.Default) {
+                withContext(defaultDispatcher) {
                     if (_isAddingCondition.value) {
                         repository?.addCondition(code, description.takeIf { it.isNotBlank() })
                     } else {

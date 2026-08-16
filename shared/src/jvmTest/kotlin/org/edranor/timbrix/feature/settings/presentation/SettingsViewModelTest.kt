@@ -34,7 +34,7 @@ class SettingsViewModelTest {
         repository = ReferenceItemsRepository(database, driver, testDispatcher)
         val settings = com.russhwolf.settings.MapSettings()
         settingsRepository = SettingsRepository(settings)
-        databaseSettingsRepository = DatabaseSettingsRepository(database)
+        databaseSettingsRepository = DatabaseSettingsRepository(database, testDispatcher)
         val rulesManager = org.edranor.timbrix.feature.catalog.domain.TransformationRulesManager(databaseSettingsRepository)
         viewModel = SettingsViewModel(settingsRepository, repository, rulesManager, testDispatcher)
     }
