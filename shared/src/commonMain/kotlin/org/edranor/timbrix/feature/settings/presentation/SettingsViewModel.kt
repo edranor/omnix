@@ -79,6 +79,12 @@ class SettingsViewModel(
         settingsRepository.updateEditorDocumentsLocation(path)
     }
 
+    val defaultAlbumTemplate: StateFlow<String> = settingsRepository.defaultAlbumTemplate
+
+    fun updateDefaultAlbumTemplate(template: String) {
+        settingsRepository.updateDefaultAlbumTemplate(template)
+    }
+
     /**
      * Dismisses the migration complete dialog.
      */

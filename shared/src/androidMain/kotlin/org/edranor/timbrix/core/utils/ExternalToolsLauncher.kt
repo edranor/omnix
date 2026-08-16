@@ -46,4 +46,12 @@ actual class ExternalToolsLauncher {
         }
         return dir.absolutePath
     }
+
+    actual fun getDefaultTemplatesDir(): String {
+        val dir = java.io.File("/storage/emulated/0/Documents/Timbrix/Templates")
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        return dir.absolutePath
+    }
 }

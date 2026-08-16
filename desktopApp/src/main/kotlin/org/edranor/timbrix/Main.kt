@@ -222,13 +222,30 @@ private fun handleRestore(prefs: Preferences): Boolean {
 }
 
 private fun handleDirectorySelection(
+    title: String,
     currentDir: String,
     onSelected: (String) -> Unit,
 ) {
     val fileChooser =
         JFileChooser(currentDir).apply {
             fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-            dialogTitle = "Select Default Backup Location"
+            dialogTitle = title
+        }
+    val result = fileChooser.showOpenDialog(null)
+    if (result == JFileChooser.APPROVE_OPTION) {
+        onSelected(fileChooser.selectedFile.absolutePath)
+    }
+}
+
+private fun handleFileSelection(
+    title: String,
+    currentDir: String,
+    onSelected: (String) -> Unit,
+) {
+    val fileChooser =
+        JFileChooser(currentDir).apply {
+            fileSelectionMode = JFileChooser.FILES_ONLY
+            dialogTitle = title
         }
     val result = fileChooser.showOpenDialog(null)
     if (result == JFileChooser.APPROVE_OPTION) {
@@ -245,6 +262,7 @@ private fun createPlatformModule(
     single<com.russhwolf.settings.Settings> {
         com.russhwolf.settings.PreferencesSettings(Preferences.userRoot().node("timbrix_settings"))
     }
+    single<org.edranor.timbrix.core.utils.TemplateEngine> { org.edranor.timbrix.core.utils.PebbleTemplateEngine() }
 }
 
 private fun saveWindowState(
@@ -416,9 +434,14 @@ fun main() {
                             saveWindowState(prefs, windowState)
                             exitApplication()
                         },
-                        onSelectDirectory = { current, onSelected ->
+                        onSelectDirectory = { title, current, onSelected ->
                             javax.swing.SwingUtilities.invokeLater {
-                                handleDirectorySelection(current, onSelected)
+                                handleDirectorySelection(title, current, onSelected)
+                            }
+                        },
+                        onSelectFile = { title, current, onSelected ->
+                            javax.swing.SwingUtilities.invokeLater {
+                                handleFileSelection(title, current, onSelected)
                             }
                         },
                     )

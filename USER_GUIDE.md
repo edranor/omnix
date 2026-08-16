@@ -12,8 +12,9 @@ This manual will guide you through the core features of the application.
 3. [Catalog & Items](#catalog--items)
 4. [Data Export & Import (JSON & CSV)](#data-export--import-json--csv)
 5. [Dynamic Data Mapping: Category Schema vs. Transformation Rules](#5-dynamic-data-mapping-category-schema-vs-transformation-rules)
-6. [Settings](#settings)
-7. [Appendix: Database Design Architecture](#appendix-database-design-architecture)
+6. [Album Templates & Printing](#6-album-templates--printing)
+7. [Settings](#settings)
+8. [Appendix: Database Design Architecture](#appendix-database-design-architecture)
 
 ---
 
@@ -187,9 +188,101 @@ While they serve different purposes, both systems ultimately ensure data is avai
 | **Category Schema** | During Import & Dynamically on UI load | Yes (Baked state for fast searching) | Formatting display fields, grouping UI components, instant visual retroactive changes. |
 | **Transformation Rules** | During Import & Retroactively via Settings | Yes (Permanent record) | Data mapping, source-specific fallbacks, cleaning up messy external properties. |
 
+## 6. Album Templates & Printing
+
+Timbrix integrates directly with AlbumEasy to generate professional, printable PDF albums of your collections. 
+Because AlbumEasy uses simple text files to generate its layouts, Timbrix acts as a dynamic templating engine that automatically injects your collection data into those files.
+
+### Templating Engine (Jinja/Pebble)
+Timbrix uses the Pebble templating engine (which uses standard Jinja syntax) to render your templates. This means you have full control over logic, loops, conditionals, and math directly inside your `.jinja` template files!
+
+When you generate an album, Timbrix provides a powerful data model (the `context`) to the template engine. You can access these variables using double curly braces `{{ }}` and execute logic using `{% %}`.
+
+### The Data Model
+The following variables are exposed to your template:
+
+- `album`: An object containing the album's global settings.
+  - `album.title`: The name of the album.
+  - `album.mount_border`: The default mount border size.
+  - `album.v_spacing`: The vertical spacing.
+  - `album.h_spacing`: The horizontal spacing.
+  - `album.default_header`, `album.default_sub_header`, `album.default_footer`: Default texts for the page.
+
+- `pages`: A list of page objects. Each `page` contains:
+  - `page.header`, `page.sub_header`, `page.footer`: The text for this specific page (falls back to album defaults if left empty).
+  - `page.elements`: A list of elements on the page.
+
+- `element`: An object inside `page.elements` representing a stamp, text block, spacer, or line break.
+  - `element.type`: The type of element (`ITEM`, `TEXT`, `SPACER`, `LINE_BREAK`).
+  - `element.title`: The title of the collectible (only for `ITEM`).
+  - `element.width`, `element.height`: The dimensions of the element (for `ITEM` or `SPACER`).
+  - `element.text_content`: The text content (for `TEXT`).
+  - `element.text_alignment`: The alignment (`LEFT`, `CENTER`, `RIGHT`).
+
+### Example Template
+Here is a comprehensive example demonstrating loops, conditionals, variables, and math. You can automatically generate this file by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Reports & Albums** screen, and then clicking **Create Default Template**.
+
+```jinja
+ALBUM_TITLE "{{ album.title }}"
+ALBUM_AUTHOR "Timbrix User"
+ALBUM_DEF 215.9 279.4
+PAGE_MARGINS 20 20 20 20
+
+{% for page in pages %}
+PAGE_START
+
+{# Render page headers only if they exist #}
+{% if page.header is not empty %}
+PAGE_TEXT_CENTER 14 "{{ page.header }}"
+{% endif %}
+{% if page.sub_header is not empty %}
+PAGE_TEXT_CENTER 12 "{{ page.sub_header }}"
+{% endif %}
+
+{# Start the first row #}
+ROW_START_FS {{ album.v_spacing }} {{ album.h_spacing }}
+
+{% for element in page.elements %}
+    {% if element.type == "ITEM" %}
+        {# Perform math to add the mount margin to the stamp's border #}
+        {% set final_width = element.width + (album.mount_border * 2) %}
+        {% set final_height = element.height + (album.mount_border * 2) %}
+        STAMP_ADD_BLANK {{ final_width }} {{ final_height }} "{{ element.title }}"
+        
+    {% elseif element.type == "LINE_BREAK" %}
+        {# End the current row and start a new one #}
+        ROW_START_FS {{ album.v_spacing }} {{ album.h_spacing }}
+        
+    {% elseif element.type == "SPACER" %}
+        {# Add an invisible spacer stamp (no border/text) #}
+        STAMP_ADD_BLANK {{ element.width }} 0.1 ""
+        
+    {% elseif element.type == "TEXT" %}
+        {% if element.text_alignment == "LEFT" %}
+            PAGE_TEXT_LEFT 10 "{{ element.text_content }}"
+        {% elseif element.text_alignment == "RIGHT" %}
+            PAGE_TEXT_RIGHT 10 "{{ element.text_content }}"
+        {% else %}
+            PAGE_TEXT_CENTER 10 "{{ element.text_content }}"
+        {% endif %}
+    {% endif %}
+{% endfor %}
+
+{# Render page footer #}
+{% if page.footer is not empty %}
+PAGE_TEXT_CENTER 10 "{{ page.footer }}"
+{% endif %}
+
+{% endfor %}
+```
+
+### Managing Templates
+1. **Templates Directory**: Configure where your `.jinja` templates are stored under **Settings > Location Settings > Templates Directory**.
+2. **Text Editor**: Timbrix will launch your preferred text editor (configured in **Settings > External Tools**) when you click on a template to edit it.
+
 ---
 
-## Settings
+## 7. Settings
 
 The **Settings** menu lets you configure application-wide preferences. 
 - **Auto-save**: Customize how frequently Timbrix saves your workspace state.

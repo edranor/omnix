@@ -5,7 +5,7 @@ package org.edranor.timbrix.core.utils
  */
 expect class ExternalToolsLauncher() {
     /**
-     * Lists the names of all `.txt` template files in the given directory path.
+     * Lists the names of all `.jinja` template files in the given directory path.
      */
     fun listTemplates(directoryPath: String): List<String>
 
@@ -64,4 +64,9 @@ expect class ExternalToolsLauncher() {
      * Gets the default location for editor documents (e.g., Documents/Timbrix/EditorTemp).
      */
     fun getDefaultEditorTempDir(): String
+
+    /**
+     * Gets the default location for templates (e.g., Documents/Timbrix/Templates).
+     */
+    fun getDefaultTemplatesDir(): String
 }

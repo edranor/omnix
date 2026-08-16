@@ -85,6 +85,14 @@ class SettingsRepository(private val settings: Settings) {
         _templatesLocation.value = path
     }
 
+    private val _defaultAlbumTemplate = MutableStateFlow(getSetting("default_album_template", "default.jinja"))
+    val defaultAlbumTemplate: StateFlow<String> = _defaultAlbumTemplate.asStateFlow()
+
+    fun updateDefaultAlbumTemplate(template: String) {
+        upsertSetting("default_album_template", template)
+        _defaultAlbumTemplate.value = template
+    }
+
     val keys: Set<String> get() = settings.keys
 
     fun getSetting(

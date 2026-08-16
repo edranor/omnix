@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -58,6 +59,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun AlbumListScreen(
     onOpenDrawer: () -> Unit,
     onViewAlbum: (String) -> Unit,
+    onManageTemplates: () -> Unit,
     viewModel: AlbumListViewModel = koinViewModel(),
 ) {
     val albums by viewModel.albums.collectAsState()
@@ -172,6 +174,9 @@ fun AlbumListScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onManageTemplates) {
+                        Icon(imageVector = Icons.Outlined.Description, contentDescription = "Manage Templates")
+                    }
                     IconButton(onClick = { showCreateDialog = true }) {
                         Icon(imageVector = Icons.Outlined.Add, contentDescription = "New Album")
                     }

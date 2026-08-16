@@ -60,6 +60,7 @@ kotlin {
         val jvmMain by getting {
             dependencies {
                 implementation(libs.sqldelight.jvm)
+                implementation("io.pebbletemplates:pebble:3.2.2")
             }
         }
         val jvmTest by getting {

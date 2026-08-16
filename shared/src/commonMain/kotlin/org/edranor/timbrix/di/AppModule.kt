@@ -70,7 +70,7 @@ val appModule =
             )
         }
         factory { org.edranor.timbrix.feature.reports.domain.AlbumEasyRunner() }
-        factory { org.edranor.timbrix.feature.reports.domain.AlbumEasyGenerator(get()) }
+        factory { org.edranor.timbrix.feature.reports.domain.AlbumEasyGenerator(get(), get()) }
         factory { org.edranor.timbrix.feature.reports.presentation.TemplateManagementViewModel(get()) }
         factory { org.edranor.timbrix.feature.reports.presentation.AlbumListViewModel(get()) }
         factory { org.edranor.timbrix.feature.reports.presentation.AlbumEditorViewModel(get(), get(), get(), get()) }

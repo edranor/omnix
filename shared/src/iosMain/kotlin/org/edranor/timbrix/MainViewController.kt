@@ -32,6 +32,7 @@ private val koinApp by lazy {
             single<com.russhwolf.settings.Settings> {
                 NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults)
             }
+            single<org.edranor.timbrix.core.utils.TemplateEngine> { org.edranor.timbrix.core.utils.FallbackTemplateEngine() }
         }
     koinApplication {
         modules(appModule, repositoryModule, iosPlatformModule)

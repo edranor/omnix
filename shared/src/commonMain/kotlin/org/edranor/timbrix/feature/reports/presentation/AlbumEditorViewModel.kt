@@ -87,7 +87,10 @@ class AlbumEditorViewModel(
             val currentPages = _pages.value
 
             val albumPath = settingsRepository.albumEasyPath.first()
-            val templatesLoc = settingsRepository.templatesLocation.first()
+            var templatesLoc = settingsRepository.templatesLocation.first()
+            if (templatesLoc.isBlank()) {
+                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
+            }
             val transferLoc = settingsRepository.defaultTransferLocation.first()
             val editorLoc = settingsRepository.editorDocumentsLocation.first()
 

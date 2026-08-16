@@ -28,7 +28,10 @@ class TemplateManagementViewModel(
     fun loadTemplates() {
         viewModelScope.launch {
             try {
-                val path = settingsRepository.templatesLocation.first()
+                var path = settingsRepository.templatesLocation.first()
+                if (path.isBlank()) {
+                    path = externalToolsLauncher.getDefaultTemplatesDir()
+                }
                 if (path.isNotBlank()) {
                     val files = externalToolsLauncher.listTemplates(path)
                     _templates.value = files
@@ -44,13 +47,16 @@ class TemplateManagementViewModel(
     fun createTemplate(filename: String) {
         viewModelScope.launch {
             try {
-                val path = settingsRepository.templatesLocation.first()
+                var path = settingsRepository.templatesLocation.first()
+                if (path.isBlank()) {
+                    path = externalToolsLauncher.getDefaultTemplatesDir()
+                }
                 if (path.isBlank()) {
                     _errorMessage.value = "Please set a Templates Location in Settings first."
                     return@launch
                 }
 
-                val finalName = if (filename.endsWith(".txt")) filename else "$filename.txt"
+                val finalName = if (filename.endsWith(".jinja")) filename else "$filename.jinja"
                 val success = externalToolsLauncher.createDefaultTemplate(path, finalName)
 
                 if (success) {
@@ -68,7 +74,10 @@ class TemplateManagementViewModel(
     fun openTemplate(filename: String) {
         viewModelScope.launch {
             try {
-                val dir = settingsRepository.templatesLocation.first()
+                var dir = settingsRepository.templatesLocation.first()
+                if (dir.isBlank()) {
+                    dir = externalToolsLauncher.getDefaultTemplatesDir()
+                }
                 val editor = settingsRepository.textEditorPath.first()
 
                 val filePath =
@@ -91,7 +100,10 @@ class TemplateManagementViewModel(
     fun deleteTemplate(filename: String) {
         viewModelScope.launch {
             try {
-                val path = settingsRepository.templatesLocation.first()
+                var path = settingsRepository.templatesLocation.first()
+                if (path.isBlank()) {
+                    path = externalToolsLauncher.getDefaultTemplatesDir()
+                }
                 val success = externalToolsLauncher.deleteFile(path, filename)
                 if (success) {
                     loadTemplates()

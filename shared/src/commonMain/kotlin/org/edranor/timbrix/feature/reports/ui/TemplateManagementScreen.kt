@@ -42,8 +42,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.timbrix.feature.reports.presentation.TemplateManagementViewModel
@@ -77,7 +84,12 @@ fun TemplateManagementScreen(
         )
     }
 
+    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+
     if (showCreateDialog) {
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+        }
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
             title = { Text("Create Template") },
@@ -90,6 +102,23 @@ fun TemplateManagementScreen(
                         onValueChange = { newTemplateName = it },
                         singleLine = true,
                         placeholder = { Text("e.g. standard_album") },
+                        modifier =
+                            Modifier
+                                .focusRequester(focusRequester)
+                                .onKeyEvent {
+                                    if (it.type == KeyEventType.KeyUp &&
+                                        it.key == Key.Enter
+                                    ) {
+                                        if (newTemplateName.isNotBlank()) {
+                                            viewModel.createTemplate(newTemplateName)
+                                            showCreateDialog = false
+                                            newTemplateName = ""
+                                        }
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                },
                     )
                 }
             },
@@ -137,17 +166,15 @@ fun TemplateManagementScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Manage Templates") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
-                    }
-                },
                 actions = {
                     IconButton(onClick = { viewModel.loadTemplates() }) {
                         Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Refresh")
                     }
                     IconButton(onClick = { showCreateDialog = true }) {
                         Icon(imageVector = Icons.Outlined.Add, contentDescription = "New Template")
+                    }
+                    IconButton(onClick = onBack) {
+                        Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
                     }
                 },
                 modifier =
@@ -243,7 +270,6 @@ fun TemplateManagementScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = "Delete Template",
-                                        tint = MaterialTheme.colorScheme.error,
                                     )
                                 }
                             }

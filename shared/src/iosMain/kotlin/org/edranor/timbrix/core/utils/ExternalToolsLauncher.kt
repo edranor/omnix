@@ -52,4 +52,21 @@ actual class ExternalToolsLauncher {
 
         return dir
     }
+
+    actual fun getDefaultTemplatesDir(): String {
+        val documentDirectory =
+            platform.Foundation.NSSearchPathForDirectoriesInDomains(
+                platform.Foundation.NSDocumentDirectory,
+                platform.Foundation.NSUserDomainMask,
+                true,
+            ).firstOrNull() as? String ?: "."
+        val dir = "$documentDirectory/Timbrix/Templates"
+
+        val fileManager = platform.Foundation.NSFileManager.defaultManager
+        if (!fileManager.fileExistsAtPath(dir)) {
+            fileManager.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
+        }
+
+        return dir
+    }
 }

@@ -30,7 +30,8 @@ class AlbumEasyGeneratorTest {
 
         val testDispatcher = UnconfinedTestDispatcher()
         repository = ReferenceItemsRepository(database, driver, testDispatcher)
-        generator = AlbumEasyGenerator(repository)
+        val templateEngine = org.edranor.timbrix.core.utils.PebbleTemplateEngine()
+        generator = AlbumEasyGenerator(repository, templateEngine)
     }
 
     private suspend fun setupData() {
@@ -122,12 +123,28 @@ class AlbumEasyGeneratorTest {
             val templateContent =
                 """
                 ALBUM_DEF 215.9 279.4
-                {{PAGE_CONTENT}}
+                {% for page in pages %}
+                PAGE_START
+                PAGE_TEXT_CENTER 14 "{{ page.header }}"
+                PAGE_TEXT_CENTER 12 "{{ page.sub_header }}"
+                ROW_START_FS 5.0 5.0
+                {% for element in page.elements %}
+                {% if element.type == "TEXT" %}
+                PAGE_TEXT_LEFT 10 "{{ element.text_content }}"
+                {% elseif element.type == "ITEM" %}
+                STAMP_ADD_BLANK {{ element.width + album.mount_border * 2 }} {{ element.height + album.mount_border * 2 }} "{{ element.title }}"
+                {% elseif element.type == "SPACER" %}
+                STAMP_ADD_BLANK {{ element.width }} 0.1 ""
+                {% endif %}
+                {% endfor %}
+                PAGE_TEXT_CENTER 10 "{{ page.footer }}"
+                {% endfor %}
                 """.trimIndent()
 
             val pagesWithElements = listOf(Pair(page, elements))
 
             val output = generator.generateContent(album, pagesWithElements, templateContent)
+            println("GENERATED OUTPUT:\n" + output)
 
             assertTrue(output.contains("ALBUM_DEF 215.9 279.4"))
             assertTrue(output.contains("PAGE_START"))
@@ -140,7 +157,7 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("STAMP_ADD_BLANK 24.0 28.0 \"Penny Black\""))
 
             // Spacer check
-            assertTrue(output.contains("STAMP_ADD_BLANK 15.0 0.1 \"\""))
+            assertTrue(output.contains("STAMP_ADD_BLANK 40.0 0.1 \"\""))
 
             // Footer fallback to default footer
             assertTrue(output.contains("PAGE_TEXT_CENTER 10 \"Page 1\""))

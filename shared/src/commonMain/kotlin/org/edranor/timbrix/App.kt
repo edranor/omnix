@@ -99,7 +99,8 @@ fun App(
     onDeleteDatabaseRequested: (() -> Unit)? = null,
     onDeleteDataFileRequested: (() -> Unit)? = null,
     onExitRequested: (() -> Unit)? = null,
-    onSelectDirectory: ((current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+    onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+    onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     /**
      * Pre-built Koin instance to use instead of starting a new one inside the composable.
      * Required on iOS to prevent Koin initialization exceptions from crossing the
@@ -409,13 +410,13 @@ fun App(
                                     currentDestination = AppDestination.Catalog
                                 },
                                 onManageRules = { currentDestination = AppDestination.TransformationRules },
-                                onManageTemplates = { currentDestination = AppDestination.Templates },
                                 onSelectDirectory = onSelectDirectory,
+                                onSelectFile = onSelectFile,
                             )
                         is AppDestination.Templates ->
                             org.edranor.timbrix.feature.reports.ui.TemplateManagementScreen(
                                 onBack = {
-                                    currentDestination = AppDestination.Settings
+                                    currentDestination = AppDestination.Albums
                                 },
                             )
                         is AppDestination.TransformationRules ->
@@ -432,6 +433,7 @@ fun App(
                             org.edranor.timbrix.feature.reports.ui.AlbumListScreen(
                                 onOpenDrawer = { scope.launch { drawerState.open() } },
                                 onViewAlbum = { currentDestination = AppDestination.AlbumEditor(it) },
+                                onManageTemplates = { currentDestination = AppDestination.Templates },
                             )
                         is AppDestination.AlbumEditor ->
                             org.edranor.timbrix.feature.reports.ui.AlbumEditorScreen(

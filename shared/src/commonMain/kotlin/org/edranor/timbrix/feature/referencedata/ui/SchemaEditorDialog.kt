@@ -1187,7 +1187,8 @@ fun SchemaEditorDialog(
                                 Spacer(modifier = Modifier.height(Dimens.paddingLarge))
                                 Button(onClick = {
                                     val tempFile = "timbrix_temp_schema_${categoryName.replace(" ", "_")}.json"
-                                    val content = externalToolsLauncher.readTextFile(templatesPath, tempFile)
+                                    val tempDir = editorDocumentsLocation.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() }
+                                    val content = externalToolsLauncher.readTextFile(tempDir, tempFile)
                                     if (content != null) {
                                         jsonSchema = content
                                         parseJsonToState()

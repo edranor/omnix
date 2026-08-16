@@ -26,6 +26,9 @@ class MainActivity : ComponentActivity() {
                     applicationContext.getSharedPreferences("timbrix_settings", android.content.Context.MODE_PRIVATE)
                 ) 
             }
+            single<org.edranor.timbrix.core.utils.TemplateEngine> { 
+                org.edranor.timbrix.core.utils.FallbackTemplateEngine() 
+            }
         }
 
         setContent {
