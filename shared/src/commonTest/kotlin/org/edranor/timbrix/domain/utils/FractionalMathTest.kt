@@ -1,0 +1,60 @@
+package org.edranor.timbrix.domain.utils
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class FractionalMathTest {
+    @Test
+    fun testParseToDouble_validDecimals() {
+        assertEquals(1.5, FractionalMath.parseToDouble("1.5"))
+        assertEquals(2.75, FractionalMath.parseToDouble("2,75"))
+        assertEquals(0.0, FractionalMath.parseToDouble("0.0"))
+        assertEquals(-1.5, FractionalMath.parseToDouble("-1.5"))
+    }
+
+    @Test
+    fun testParseToDouble_unicodeFractions() {
+        assertEquals(0.25, FractionalMath.parseToDouble("¼"))
+        assertEquals(0.5, FractionalMath.parseToDouble("½"))
+        assertEquals(0.75, FractionalMath.parseToDouble("¾"))
+
+        // Use a small epsilon for floating point comparison for repeating decimals
+        val oneThird = FractionalMath.parseToDouble("⅓")!!
+        assertEquals(0.333333, oneThird, 0.000001)
+    }
+
+    @Test
+    fun testParseToDouble_mixedFractions() {
+        assertEquals(1.5, FractionalMath.parseToDouble("1 ½"))
+        assertEquals(2.25, FractionalMath.parseToDouble("2 ¼"))
+        assertEquals(1.5, FractionalMath.parseToDouble("1 1/2"))
+        assertEquals(3.75, FractionalMath.parseToDouble("3 3/4"))
+    }
+
+    @Test
+    fun testParseToDouble_strictFractions() {
+        assertEquals(0.5, FractionalMath.parseToDouble("1/2"))
+        assertEquals(0.75, FractionalMath.parseToDouble("3/4"))
+    }
+
+    @Test
+    fun testParseToDouble_invalidFormats() {
+        assertNull(FractionalMath.parseToDouble("abc"))
+        assertNull(FractionalMath.parseToDouble("1/0"))
+        assertNull(FractionalMath.parseToDouble("1 1/0"))
+        assertNull(FractionalMath.parseToDouble("1 2 3/4"))
+    }
+
+    @Test
+    fun testFormatFraction() {
+        assertEquals("1 ½", FractionalMath.formatFraction(1.5))
+        assertEquals("¼", FractionalMath.formatFraction(0.25))
+        assertEquals("2 ¾", FractionalMath.formatFraction(2.75))
+
+        // Values that don't match exactly 25, 50, 75
+        assertEquals("1.33", FractionalMath.formatFraction(1.33))
+        assertEquals("2", FractionalMath.formatFraction(2.0))
+        assertEquals("0.1", FractionalMath.formatFraction(0.1))
+    }
+}
