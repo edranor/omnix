@@ -1,6 +1,6 @@
 package org.edranor.timbrix.feature.catalog.data
 
-import org.edranor.timbrix.feature.catalog.domain.QueryExpr
+import org.edranor.timbrix.domain.query.QueryExpr
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

@@ -81,7 +81,7 @@ class ItemDetailsViewModel(
     ): List<ReferenceItemModel> {
         if (query.isBlank()) return emptyList()
         return try {
-            val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(query).parse()
+            val ast = org.edranor.timbrix.domain.query.QueryParser(query).parse()
             if (ast != null) {
                 referenceItemsRepository.searchByAstPaged(ast, 50, 0, categoryId, emptyList())
             } else {

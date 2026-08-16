@@ -119,19 +119,19 @@ fun AdvancedSearchDialog(
             } else {
                 try {
                     val ast =
-                        org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(initialQuery).parse()
+                        org.edranor.timbrix.domain.query.QueryParser(initialQuery).parse()
                             ?: return@remember listOf(SearchCondition())
 
                     fun flattenToConditions(
-                        expr: org.edranor.timbrix.feature.catalog.domain.QueryExpr,
+                        expr: org.edranor.timbrix.domain.query.QueryExpr,
                         logOp: String = "",
                     ): List<SearchCondition> {
                         return when (expr) {
-                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.And ->
+                            is org.edranor.timbrix.domain.query.QueryExpr.And ->
                                 flattenToConditions(expr.left, "AND") + flattenToConditions(expr.right, logOp)
-                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Or ->
+                            is org.edranor.timbrix.domain.query.QueryExpr.Or ->
                                 flattenToConditions(expr.left, "OR") + flattenToConditions(expr.right, logOp)
-                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Condition -> {
+                            is org.edranor.timbrix.domain.query.QueryExpr.Condition -> {
                                 var foundEntity = "Item"
                                 var foundAttr = "Title"
                                 for ((entity, attrs) in fieldGroups) {
@@ -164,7 +164,7 @@ fun AdvancedSearchDialog(
                                     ),
                                 )
                             }
-                            is org.edranor.timbrix.feature.catalog.domain.QueryExpr.TextSearch -> {
+                            is org.edranor.timbrix.domain.query.QueryExpr.TextSearch -> {
                                 listOf(
                                     SearchCondition(
                                         entity = "Item",

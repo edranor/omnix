@@ -109,7 +109,7 @@ fun AdvancedSortDialog(
             if (initialSortQuery.isBlank()) {
                 listOf(SortCondition())
             } else {
-                val parsed = org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(initialSortQuery).parse()
+                val parsed = org.edranor.timbrix.domain.query.SortParser(initialSortQuery).parse()
                 if (parsed.isEmpty()) {
                     listOf(SortCondition())
                 } else {

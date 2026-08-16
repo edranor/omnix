@@ -155,11 +155,11 @@ class InventoryRepository(
     }
 
     suspend fun searchByAstPaged(
-        ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr?,
+        ast: org.edranor.timbrix.domain.query.QueryExpr?,
         limit: Long,
         offset: Long,
         categoryId: String? = null,
-        sortAst: List<org.edranor.timbrix.feature.catalog.domain.SortExpr> = emptyList(),
+        sortAst: List<org.edranor.timbrix.domain.query.SortExpr> = emptyList(),
     ): List<org.edranor.timbrix.feature.inventory.domain.InventoryItemDetailsModel> =
         withContext(dispatcher) {
             val builder = org.edranor.timbrix.feature.catalog.data.DynamicQueryBuilder()
@@ -268,7 +268,7 @@ class InventoryRepository(
         }
 
     suspend fun searchByAstCount(
-        ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr?,
+        ast: org.edranor.timbrix.domain.query.QueryExpr?,
         categoryId: String? = null,
     ): Long =
         withContext(dispatcher) {

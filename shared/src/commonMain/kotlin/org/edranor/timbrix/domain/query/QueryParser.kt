@@ -1,4 +1,4 @@
-package org.edranor.timbrix.feature.catalog.domain
+package org.edranor.timbrix.domain.query
 
 /**
  * Represents the Abstract Syntax Tree (AST) of a parsed catalog search query.
@@ -45,7 +45,7 @@ data class Token(val type: TokenType, val value: String, val start: Int)
  *
  * @param input The raw query string provided by the user.
  */
-class CatalogQueryParser(private val input: String) {
+class QueryParser(private val input: String) {
     private val tokens = mutableListOf<Token>()
     private var pos = 0
 

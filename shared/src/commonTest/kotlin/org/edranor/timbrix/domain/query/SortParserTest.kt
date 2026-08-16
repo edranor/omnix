@@ -1,12 +1,12 @@
-package org.edranor.timbrix.feature.catalog.domain
+package org.edranor.timbrix.domain.query
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class CatalogSortParserTest {
+class SortParserTest {
     @Test
     fun parseSingleFieldAscending() {
-        val parser = CatalogSortParser("title ASC")
+        val parser = SortParser("title ASC")
         val result = parser.parse()
         assertEquals(1, result.size)
         assertEquals("title", result[0].field)
@@ -15,7 +15,7 @@ class CatalogSortParserTest {
 
     @Test
     fun parseSingleFieldDescending() {
-        val parser = CatalogSortParser("year DESC")
+        val parser = SortParser("year DESC")
         val result = parser.parse()
         assertEquals(1, result.size)
         assertEquals("year", result[0].field)
@@ -24,21 +24,21 @@ class CatalogSortParserTest {
 
     @Test
     fun parseIsNotNullQuery() {
-        val parser = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser("title IS NOT NULL")
+        val parser = org.edranor.timbrix.domain.query.QueryParser("title IS NOT NULL")
         val result = parser.parse()
         println(result)
     }
 
     @Test
     fun parseIsNullQuery() {
-        val parser = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser("country.name IS NOT NULL AND year > 1990")
+        val parser = org.edranor.timbrix.domain.query.QueryParser("country.name IS NOT NULL AND year > 1990")
         val result = parser.parse()
         println(result)
     }
 
     @Test
     fun parseFieldWithSpaceAndDirection() {
-        val parser = CatalogSortParser("ord sg DESC")
+        val parser = SortParser("ord sg DESC")
         val result = parser.parse()
         assertEquals(1, result.size)
         assertEquals("ord sg", result[0].field)
@@ -47,7 +47,7 @@ class CatalogSortParserTest {
 
     @Test
     fun parseMultipleFields() {
-        val parser = CatalogSortParser("country.name ASC, issue_date DESC, title")
+        val parser = SortParser("country.name ASC, issue_date DESC, title")
         val result = parser.parse()
         assertEquals(3, result.size)
 
@@ -63,7 +63,7 @@ class CatalogSortParserTest {
 
     @Test
     fun parseEmptyString() {
-        val parser = CatalogSortParser("")
+        val parser = SortParser("")
         val result = parser.parse()
         assertEquals(0, result.size)
     }

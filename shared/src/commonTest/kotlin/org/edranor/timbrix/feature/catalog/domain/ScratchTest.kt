@@ -1,7 +1,7 @@
-import org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser
+import org.edranor.timbrix.domain.query.QueryParser
 
 fun main() {
-    val parser = CatalogQueryParser("title IS NOT NULL")
+    val parser = QueryParser("title IS NOT NULL")
     val ast = parser.parse()
     println(ast)
 }

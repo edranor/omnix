@@ -129,11 +129,11 @@ class ReferenceItemsRepository(
      * @return A list of matching [ReferenceItemModel] objects.
      */
     suspend fun searchByAstPaged(
-        ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr?,
+        ast: org.edranor.timbrix.domain.query.QueryExpr?,
         limit: Long,
         offset: Long,
         categoryId: String? = null,
-        sortAst: List<org.edranor.timbrix.feature.catalog.domain.SortExpr> = emptyList(),
+        sortAst: List<org.edranor.timbrix.domain.query.SortExpr> = emptyList(),
     ): List<ReferenceItemModel> =
         withContext(dispatcher) {
             val builder = DynamicQueryBuilder()
@@ -225,7 +225,7 @@ class ReferenceItemsRepository(
      * @return The total number of matching records.
      */
     suspend fun searchByAstCount(
-        ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr,
+        ast: org.edranor.timbrix.domain.query.QueryExpr,
         categoryId: String? = null,
     ): Long =
         withContext(dispatcher) {
@@ -280,7 +280,7 @@ class ReferenceItemsRepository(
      */
     suspend fun getDistinctValues(
         field: String,
-        ast: org.edranor.timbrix.feature.catalog.domain.QueryExpr?,
+        ast: org.edranor.timbrix.domain.query.QueryExpr?,
         categoryId: String? = null,
     ): List<String> =
         withContext(dispatcher) {
@@ -1014,22 +1014,22 @@ class ReferenceItemsRepository(
     ): String {
         val inventoryFields = setOf("status", "purchase_price", "acquisition_date", "quantity", "location_name", "condition_code")
 
-        fun checkExpr(expr: org.edranor.timbrix.feature.catalog.domain.QueryExpr): Boolean {
+        fun checkExpr(expr: org.edranor.timbrix.domain.query.QueryExpr): Boolean {
             return when (expr) {
-                is org.edranor.timbrix.feature.catalog.domain.QueryExpr.And -> checkExpr(expr.left) || checkExpr(expr.right)
-                is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Or -> checkExpr(expr.left) || checkExpr(expr.right)
-                is org.edranor.timbrix.feature.catalog.domain.QueryExpr.Condition -> inventoryFields.contains(expr.field)
-                is org.edranor.timbrix.feature.catalog.domain.QueryExpr.TextSearch -> false
+                is org.edranor.timbrix.domain.query.QueryExpr.And -> checkExpr(expr.left) || checkExpr(expr.right)
+                is org.edranor.timbrix.domain.query.QueryExpr.Or -> checkExpr(expr.left) || checkExpr(expr.right)
+                is org.edranor.timbrix.domain.query.QueryExpr.Condition -> inventoryFields.contains(expr.field)
+                is org.edranor.timbrix.domain.query.QueryExpr.TextSearch -> false
             }
         }
 
         try {
             if (queryString.isNotBlank()) {
-                val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser(queryString).parse()
+                val ast = org.edranor.timbrix.domain.query.QueryParser(queryString).parse()
                 if (ast != null && checkExpr(ast)) return "INVENTORY"
             }
             if (!sortQuery.isNullOrBlank()) {
-                val sortAst = org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(sortQuery).parse()
+                val sortAst = org.edranor.timbrix.domain.query.SortParser(sortQuery).parse()
                 if (sortAst.any { inventoryFields.contains(it.field) }) return "INVENTORY"
             }
         } catch (e: Exception) {

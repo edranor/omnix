@@ -1,6 +1,6 @@
 package org.edranor.timbrix.feature.catalog.data
 
-import org.edranor.timbrix.feature.catalog.domain.QueryExpr
+import org.edranor.timbrix.domain.query.QueryExpr
 
 /**
  * Builder class that translates a parsed [QueryExpr] AST into a parameterized SQL WHERE clause.

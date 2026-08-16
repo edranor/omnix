@@ -1,4 +1,4 @@
-package org.edranor.timbrix.feature.catalog.domain
+package org.edranor.timbrix.domain.query
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -6,17 +6,17 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-class CatalogQueryParserTest {
+class QueryParserTest {
     @Test
     fun testParseEmptyString() {
-        val parser = CatalogQueryParser("   ")
+        val parser = QueryParser("   ")
         val ast = parser.parse()
         assertNull(ast)
     }
 
     @Test
     fun testParseSimpleTextSearch() {
-        val parser = CatalogQueryParser("GB")
+        val parser = QueryParser("GB")
         val ast = parser.parse()
         assertNotNull(ast)
         assertIs<QueryExpr.TextSearch>(ast)
@@ -25,7 +25,7 @@ class CatalogQueryParserTest {
 
     @Test
     fun testParseMultipleTextSearches() {
-        val parser = CatalogQueryParser("GB 1937")
+        val parser = QueryParser("GB 1937")
         val ast = parser.parse()
         assertNotNull(ast)
         assertIs<QueryExpr.And>(ast)
@@ -37,7 +37,7 @@ class CatalogQueryParserTest {
 
     @Test
     fun testParseConditionEquals() {
-        val parser = CatalogQueryParser("country.code = GB")
+        val parser = QueryParser("country.code = GB")
         val ast = parser.parse()
         assertNotNull(ast)
         assertIs<QueryExpr.Condition>(ast)
@@ -48,7 +48,7 @@ class CatalogQueryParserTest {
 
     @Test
     fun testParseConditionWithQuotedString() {
-        val parser = CatalogQueryParser("title = \"King George\"")
+        val parser = QueryParser("title = \"King George\"")
         val ast = parser.parse()
         assertNotNull(ast)
         assertIs<QueryExpr.Condition>(ast)
@@ -59,7 +59,7 @@ class CatalogQueryParserTest {
 
     @Test
     fun testParseLogicalAnd() {
-        val parser = CatalogQueryParser("year >= 1937 AND year <= 1940")
+        val parser = QueryParser("year >= 1937 AND year <= 1940")
         val ast = parser.parse()
         assertNotNull(ast)
         assertIs<QueryExpr.And>(ast)
@@ -75,7 +75,7 @@ class CatalogQueryParserTest {
 
     @Test
     fun testParseLogicalOr() {
-        val parser = CatalogQueryParser("color = Red OR color = Blue")
+        val parser = QueryParser("color = Red OR color = Blue")
         val ast = parser.parse()
         assertNotNull(ast)
         assertIs<QueryExpr.Or>(ast)
@@ -91,7 +91,7 @@ class CatalogQueryParserTest {
 
     @Test
     fun testParseInOperator() {
-        val parser = CatalogQueryParser("country IN (GB, US, FR)")
+        val parser = QueryParser("country IN (GB, US, FR)")
         val ast = parser.parse()
         assertNotNull(ast)
         assertIs<QueryExpr.Condition>(ast)
@@ -104,7 +104,7 @@ class CatalogQueryParserTest {
     @Test
     fun testParseComplexPrecedence() {
         // AND binds tighter than OR
-        val parser = CatalogQueryParser("year = 1937 OR year = 1940 AND color = Red")
+        val parser = QueryParser("year = 1937 OR year = 1940 AND color = Red")
         val ast = parser.parse()
         assertNotNull(ast)
         assertIs<QueryExpr.Or>(ast)
@@ -120,7 +120,7 @@ class CatalogQueryParserTest {
 
     @Test
     fun testParseParentheses() {
-        val parser = CatalogQueryParser("(year = 1937 OR year = 1940) AND color = Red")
+        val parser = QueryParser("(year = 1937 OR year = 1940) AND color = Red")
         val ast = parser.parse()
         assertNotNull(ast)
         assertIs<QueryExpr.And>(ast)

@@ -55,8 +55,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser
-import org.edranor.timbrix.feature.catalog.domain.QueryExpr
+import org.edranor.timbrix.domain.query.QueryExpr
+import org.edranor.timbrix.domain.query.QueryParser
 import org.edranor.timbrix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.timbrix.theme.Dimens
@@ -748,7 +748,7 @@ fun CatalogScreen(
                                     emptyList()
                                 } else {
                                     try {
-                                        val ast = CatalogQueryParser(searchQuery).parse()
+                                        val ast = QueryParser(searchQuery).parse()
 
                                         fun flattenAst(ast: QueryExpr?): List<Any> {
                                             if (ast == null) return emptyList()
@@ -945,7 +945,7 @@ fun CatalogScreen(
                                     emptyList()
                                 } else {
                                     try {
-                                        org.edranor.timbrix.feature.catalog.domain.CatalogSortParser(sortQuery).parse()
+                                        org.edranor.timbrix.domain.query.SortParser(sortQuery).parse()
                                     } catch (e: Exception) {
                                         emptyList()
                                     }

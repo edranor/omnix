@@ -1,4 +1,4 @@
-package org.edranor.timbrix.feature.catalog.domain
+package org.edranor.timbrix.domain.query
 
 /**
  * Represents a single sorting expression.
@@ -32,7 +32,7 @@ data class SortQueryState(
  *
  * @param input The raw sort query string to parse.
  */
-class CatalogSortParser(private val input: String) {
+class SortParser(private val input: String) {
     /**
      * Parses the input string into a list of [SortExpr].
      *

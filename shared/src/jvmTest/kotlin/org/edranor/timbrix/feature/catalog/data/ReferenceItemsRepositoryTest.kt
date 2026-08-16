@@ -298,7 +298,7 @@ class ReferenceItemsRepositoryTest {
             repository.insertReferenceItem(createDummyItem("ast-1", "Apple Stamp 1999").copy(issueYear = 1999))
             repository.insertReferenceItem(createDummyItem("ast-2", "Apple Stamp 2000").copy(issueYear = 2000))
 
-            val ast = org.edranor.timbrix.feature.catalog.domain.CatalogQueryParser("year:1999").parse()!!
+            val ast = org.edranor.timbrix.domain.query.QueryParser("year:1999").parse()!!
 
             val count = repository.searchByAstCount(ast, "cat1")
             assertEquals(1L, count)
