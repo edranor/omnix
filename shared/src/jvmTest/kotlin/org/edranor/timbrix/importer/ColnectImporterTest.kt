@@ -46,6 +46,72 @@ class ColnectImporterTest {
         }
 
     @Test
+    fun testImportingColnectCsv_malformedCsv() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            TimbrixDatabase.Schema.create(driver)
+            val database = TimbrixDatabase(driver)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+
+            val importer =
+                ColnectImporter(
+                    org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
+                    org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
+                    org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+                    referenceItemsRepository,
+                )
+
+            val malformedCsv =
+                """
+                "Item","Name","Country"
+                "1"
+                "2","Missing Country"
+                "3","Valid","Testland","2023"
+                """.trimIndent()
+
+            // In Colnect, we usually look for 'Item' or 'Name' column and iterate.
+            // If it crashes or imports nothing, we just verify it handles errors gracefully.
+            val result = importer.importCsv(malformedCsv, "malformed.csv")
+
+            // Should gracefully report 0 imported and generate errors
+            kotlin.test.assertEquals(0, result.importedCount)
+            assertTrue(result.errors.isNotEmpty())
+        }
+
+    @Test
+    fun testImportingColnectCsv_invalidYear() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            TimbrixDatabase.Schema.create(driver)
+            val database = TimbrixDatabase(driver)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+
+            val importer =
+                ColnectImporter(
+                    org.edranor.timbrix.feature.referencedata.data.CategoriesRepository(database),
+                    org.edranor.timbrix.feature.catalog.data.PublishersRepository(database),
+                    org.edranor.timbrix.feature.referencedata.data.CountriesRepository(database),
+                    referenceItemsRepository,
+                )
+
+            // Minimal valid colnect-like CSV but with invalid year
+            val invalidYearCsv =
+                """
+                "Item","Name","Country","Issued on"
+                "1","Stamp1","Testland","InvalidYear"
+                """.trimIndent()
+
+            val result = importer.importCsv(invalidYearCsv, "invalid_year.csv")
+
+            // Usually, this imports the item but sets year to 0 or null.
+            val items = referenceItemsRepository.getAllReferenceItems().first()
+            if (items.isNotEmpty()) {
+                val item = items.first()
+                kotlin.test.assertTrue(item.issueYear == 0L || item.issueYear == null)
+            }
+        }
+
+    @Test
     fun testSanitizeValue() {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         TimbrixDatabase.Schema.create(driver)

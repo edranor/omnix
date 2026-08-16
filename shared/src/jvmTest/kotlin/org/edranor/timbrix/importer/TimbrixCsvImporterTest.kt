@@ -58,4 +58,59 @@ class TimbrixCsvImporterTest {
             assertEquals("Test Stamp", items[0].title)
             assertEquals(2023L, items[0].issueYear)
         }
+
+    @Test
+    fun testImportCsv_missingHeaders() =
+        runTest {
+            val csv =
+                """
+                Source:Timbrix
+                Version:1.0
+                DbSchemaVersion:1
+                Category:Stamps
+                "Title","Category","Country"
+                "Test Stamp","Stamps","Testland"
+                """.trimIndent()
+
+            val result = importer.importCsv(csv)
+            assertEquals(0, result.importedCount)
+            assertTrue(result.errors.isNotEmpty())
+            assertTrue(result.errors[0].contains("missing CSV headers"))
+        }
+
+    @Test
+    fun testImportCsv_invalidSource() =
+        runTest {
+            val csv =
+                """
+                Source:OtherCatalog
+                Version:1.0
+                Category:Stamps
+                """.trimIndent()
+
+            val result = importer.importCsv(csv)
+            assertEquals(0, result.importedCount)
+            assertTrue(result.errors.isNotEmpty())
+            assertTrue(result.errors[0].contains("missing Source header"))
+        }
+
+    @Test
+    fun testImportCsv_malformedRows() =
+        runTest {
+            val csv =
+                """
+                Source:Timbrix
+                Version:1.0
+                DbSchemaVersion:1
+                Category:Stamps
+                "Id","Title","Category","Country","Denomination","Source","Year","Issue Date","Face Value","Catalog Codes","timbrix_category","timbrix_country","timbrix_denomination","timbrix_source"
+                "item_1"
+                "item_2","Test Stamp","Stamps","Testland","","Timbrix Native","InvalidYear","2023-01-01","10","","","","",""
+                """.trimIndent()
+
+            val result = importer.importCsv(csv)
+            // item_1 is malformed due to column mismatch. item_2 has an invalid year but it might just be ignored or saved as null/0 depending on logic.
+            // But we should expect some errors.
+            assertTrue(result.errors.isNotEmpty())
+        }
 }

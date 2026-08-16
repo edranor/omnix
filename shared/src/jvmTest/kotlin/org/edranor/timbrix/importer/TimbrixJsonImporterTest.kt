@@ -98,4 +98,67 @@ class TimbrixJsonImporterTest {
             assertEquals("Test Stamp JSON", items[0].title)
             assertEquals(2023L, items[0].issueYear)
         }
+
+    @Test
+    fun testImportJson_invalidSource() =
+        runTest {
+            val json =
+                """
+                {
+                  "source": "OtherCatalog",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Stamps",
+                  "items": []
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json)
+            assertEquals(0, result.importedCount)
+            assertTrue(result.errors.isNotEmpty())
+            assertTrue(result.errors[0].contains("missing or incorrect Source"))
+        }
+
+    @Test
+    fun testImportJson_malformedJsonSyntax() =
+        runTest {
+            val json =
+                """
+                {
+                  "source": "Timbrix",
+                  "version": "1.0",
+                  "items": [
+                    { "item": { "id": "1", } // trailing comma error
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json)
+            assertEquals(0, result.importedCount)
+            assertTrue(result.errors.isNotEmpty())
+            assertTrue(result.errors[0].contains("Invalid Timbrix JSON format"))
+        }
+
+    @Test
+    fun testImportJson_missingRequiredFields() =
+        runTest {
+            val json =
+                """
+                {
+                  "source": "Timbrix",
+                  "version": "1.0",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "item_1",
+                        "title": null
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json)
+            assertTrue(result.errors.isNotEmpty())
+        }
 }
