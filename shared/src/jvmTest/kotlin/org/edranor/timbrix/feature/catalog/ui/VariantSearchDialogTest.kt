@@ -1,0 +1,126 @@
+package org.edranor.timbrix.feature.catalog.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import kotlinx.coroutines.delay
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
+import org.junit.Rule
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class VariantSearchDialogTest {
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private fun createDummyItem(
+        id: String,
+        title: String,
+    ) = ReferenceItemModel(
+        id = id,
+        categoryId = "category1",
+        countryId = "country1",
+        countryName = "Country",
+        countryShortName = "CO",
+        title = title,
+        issueYear = 2024L,
+        issueDate = null,
+        issueDateNum = null,
+        faceValue = "1",
+        faceValueNum = 1.0,
+        denominationId = null,
+        denominationName = null,
+        denominationSymbol = null,
+        denominationDisplayName = null,
+        denominationIsSymbolPrefix = false,
+        sourceId = "src_$id",
+        sourceRef = "ref_$id",
+        majorVariantRootSourceId = null,
+        majorVariantRootSourceRef = null,
+        minorVariantRootSourceId = null,
+        minorVariantRootSourceRef = null,
+        overprintRootSourceId = null,
+        overprintRootSourceRef = null,
+        catalogCode = "CC-$id",
+        defaultCatalogName = "Default",
+        defaultCatalogFullName = null,
+        sourceCode = "SC-$id",
+        sourceFullName = null,
+        allCatalogs = emptyList(),
+        primaryImage = null,
+        images = emptyList(),
+        details = kotlinx.serialization.json.JsonObject(emptyMap()),
+    )
+
+    @Test
+    fun testVariantSearchDialog_performsSearchAndSelectsItem() {
+        var selectedSourceId = ""
+        var selectedSourceRef = ""
+        var cancelClicked = false
+
+        val dummyItems =
+            listOf(
+                createDummyItem("1", "Red Stamp"),
+                createDummyItem("2", "Blue Stamp"),
+            )
+
+        composeTestRule.setContent {
+            VariantSearchDialog(
+                onSearch = { query ->
+                    // Simulate an async search delay
+                    delay(10)
+                    dummyItems.filter { it.title.contains(query, ignoreCase = true) }
+                },
+                onItemSelected = { id, ref ->
+                    selectedSourceId = id
+                    selectedSourceRef = ref
+                },
+                onDismissRequest = {
+                    cancelClicked = true
+                },
+            )
+        }
+
+        // Verify the dialog title is displayed
+        composeTestRule.onNodeWithText("Search Catalog for Variant Parent").assertIsDisplayed()
+
+        // Type a search query "Red"
+        composeTestRule.onNodeWithText("Search by title, catalog code, or ID").performTextInput("Red")
+
+        // Wait for coroutine and compose recomposition
+        composeTestRule.waitForIdle()
+
+        // Verify the filtered item is displayed
+        composeTestRule.onNodeWithText("Red Stamp").assertIsDisplayed()
+
+        // Click on the item
+        composeTestRule.onNodeWithText("Red Stamp").performClick()
+
+        // Verify selection
+        assertEquals("src_1", selectedSourceId)
+        assertEquals("ref_1", selectedSourceRef)
+
+        // Verify cancel functionality
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        assertTrue(cancelClicked)
+    }
+
+    @Test
+    fun testVariantSearchDialog_noResultsFound() {
+        composeTestRule.setContent {
+            VariantSearchDialog(
+                onSearch = { emptyList() },
+                onItemSelected = { _, _ -> },
+                onDismissRequest = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Search by title, catalog code, or ID").performTextInput("Nonexistent")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("No results found.").assertIsDisplayed()
+    }
+}

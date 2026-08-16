@@ -32,11 +32,14 @@ class PublishersViewModelTest {
 
     @Before
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
+        val testDispatcher = UnconfinedTestDispatcher()
+        try {
+            Dispatchers.setMain(testDispatcher)
+        } catch (e: IllegalStateException) {
+        }
         driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         TimbrixDatabase.Schema.create(driver)
         database = TimbrixDatabase(driver)
-
         repository = PublishersRepository(database, testDispatcher)
         viewModel = PublishersViewModel(repository, testDispatcher)
     }
@@ -44,7 +47,10 @@ class PublishersViewModelTest {
     @After
     fun tearDown() {
         viewModel.viewModelScope.cancel()
-        Dispatchers.resetMain()
+        try {
+            Dispatchers.resetMain()
+        } catch (e: IllegalStateException) {
+        }
         driver.close()
     }
 

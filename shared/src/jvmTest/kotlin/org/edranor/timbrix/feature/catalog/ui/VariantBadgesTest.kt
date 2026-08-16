@@ -1,0 +1,115 @@
+package org.edranor.timbrix.feature.catalog.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
+import org.junit.Rule
+import kotlin.test.Test
+
+class VariantBadgesTest {
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private fun createDummyItem(
+        id: String,
+        sourceRef: String? = null,
+        majorVariantRootSourceRef: String? = null,
+        minorVariantRootSourceRef: String? = null,
+        overprintRootSourceRef: String? = null,
+    ) = ReferenceItemModel(
+        id = id,
+        categoryId = "category1",
+        countryId = "country1",
+        countryName = "Country",
+        countryShortName = "CO",
+        title = "Title $id",
+        issueYear = 2024L,
+        issueDate = null,
+        issueDateNum = null,
+        faceValue = "1",
+        faceValueNum = 1.0,
+        denominationId = null,
+        denominationName = null,
+        denominationSymbol = null,
+        denominationDisplayName = null,
+        denominationIsSymbolPrefix = false,
+        sourceId = "source1",
+        sourceRef = sourceRef,
+        majorVariantRootSourceId = null,
+        majorVariantRootSourceRef = majorVariantRootSourceRef,
+        minorVariantRootSourceId = null,
+        minorVariantRootSourceRef = minorVariantRootSourceRef,
+        overprintRootSourceId = null,
+        overprintRootSourceRef = overprintRootSourceRef,
+        catalogCode = "CC-$id",
+        defaultCatalogName = "Default",
+        defaultCatalogFullName = null,
+        sourceCode = "SC-$id",
+        sourceFullName = null,
+        allCatalogs = emptyList(),
+        primaryImage = null,
+        images = emptyList(),
+        details = kotlinx.serialization.json.JsonObject(emptyMap()),
+    )
+
+    @Test
+    fun testVariantBadges_noVariants_rendersNothing() {
+        val item = createDummyItem(id = "1")
+
+        composeTestRule.setContent {
+            VariantBadges(item = item)
+        }
+
+        // Assert nothing is displayed since there are no variant roots
+        composeTestRule.onNodeWithText("Maj").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Min").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Ovp").assertDoesNotExist()
+    }
+
+    @Test
+    fun testVariantBadges_majorVariant_rendersBadge() {
+        val item =
+            createDummyItem(
+                id = "1",
+                sourceRef = "REF-2",
+                majorVariantRootSourceRef = "REF-1",
+            )
+
+        composeTestRule.setContent {
+            VariantBadges(
+                item = item,
+                onLoadMajorVariants = { _, _ -> },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Maj").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Min").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Ovp").assertDoesNotExist()
+    }
+
+    @Test
+    fun testVariantBadges_allVariants_rendersBadges() {
+        val item =
+            createDummyItem(
+                id = "1",
+                sourceRef = "REF-1",
+                majorVariantRootSourceRef = "REF-1",
+                minorVariantRootSourceRef = "REF-1",
+                overprintRootSourceRef = "REF-1",
+            )
+
+        composeTestRule.setContent {
+            VariantBadges(
+                item = item,
+                onLoadMajorVariants = { _, _ -> },
+                onLoadMinorVariants = { _, _ -> },
+                onLoadOverprintVariants = { _, _ -> },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Maj (Base)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Min (Base)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Ovp (Base)").assertIsDisplayed()
+    }
+}

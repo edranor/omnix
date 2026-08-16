@@ -31,7 +31,11 @@ class CategoriesViewModelTest {
     @Before
     fun setup() {
         val testDispatcher = UnconfinedTestDispatcher()
-        Dispatchers.setMain(testDispatcher)
+        try {
+            Dispatchers.setMain(testDispatcher)
+        } catch (e: IllegalStateException) {
+            // Ignore if already set by another test
+        }
 
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         TimbrixDatabase.Schema.create(driver)
@@ -46,7 +50,11 @@ class CategoriesViewModelTest {
     @After
     fun tearDown() {
         viewModel.viewModelScope.cancel()
-        Dispatchers.resetMain()
+        try {
+            Dispatchers.resetMain()
+        } catch (e: IllegalStateException) {
+            // Ignore
+        }
     }
 
     @Test
