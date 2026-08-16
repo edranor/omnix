@@ -82,7 +82,7 @@ private fun processImageFile(
                 database.collectiblesQueries.insertReferenceItemImage(
                     id = imageId,
                     reference_item_id = itemId,
-                    image_path = file.name,
+                    original_filename = file.name,
                     image_data = fileBytes,
                     is_primary = 1,
                     sort_order = 0L,

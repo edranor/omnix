@@ -112,6 +112,12 @@ When you export a category to a CSV, Timbrix writes all standard properties alon
 ### Automating Colnect Image Downloads
 If you frequently use Colnect for reference images to manually import into your Timbrix catalog, Timbrix includes an optional, unofficial browser extension to automate this workflow. See the [Timbrix Clipper tool](tools/timbrix-clipper/README.md) documentation for setup instructions and caveats regarding its usage.
 
+### Bulk Image Import
+Timbrix features a powerful, multi-threaded Bulk Image Importer to help you quickly associate local image files with your catalog items. 
+- **Naming Convention:** Images must be named following the pattern `<source_name>-<source_ref>-<original_filename>.<ext>` (e.g., `Colnect-12345-front.jpg`). The importer uses this to match the image to the exact item in your database.
+- **Workflow:** Navigate to the main menu and select the Bulk Image Import option. When the native file dialog opens, simply **select any single image** within your target folder—Timbrix will automatically detect this and instantly import every valid image residing in that entire folder. (If you prefer to selectively import just a few files, you can `Ctrl+click` to select multiple specific images instead).
+- **Updates:** If an image with the same original filename already exists for a matching item, the bulk importer will automatically update the existing image binary rather than creating duplicates.
+
 ---
 
 ## 5. Dynamic Data Mapping: Category Schema vs. Transformation Rules

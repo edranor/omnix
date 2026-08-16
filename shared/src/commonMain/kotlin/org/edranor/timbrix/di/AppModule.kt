@@ -82,5 +82,6 @@ val repositoryModule =
             dbRepo
         }
         factory { ConditionsRepository(get()) }
+        factory { org.edranor.timbrix.feature.catalog.domain.BulkImageImportUseCase(get()) }
         single { TransformationRulesManager(get()) }
     }

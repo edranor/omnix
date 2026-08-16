@@ -106,7 +106,7 @@ CREATE TABLE reference_item_publisher_code (
 CREATE TABLE reference_item_image (
     id TEXT PRIMARY KEY,
     reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
-    image_path TEXT,
+    original_filename TEXT,
     image_data BLOB,
     is_primary INTEGER NOT NULL DEFAULT 0,
     sort_order INTEGER NOT NULL DEFAULT 0,
@@ -603,7 +603,7 @@ FROM reference_item
 WHERE details IS NOT NULL AND json_extract(details, '$.' || :key) IS NOT NULL AND (:categoryId IS NULL OR category_id = :categoryId);
 
 insertReferenceItemImage:
-INSERT INTO reference_item_image (id, reference_item_id, image_path, image_data, is_primary, sort_order)
+INSERT INTO reference_item_image (id, reference_item_id, original_filename, image_data, is_primary, sort_order)
 VALUES (?, ?, ?, ?, ?, ?);
 
 getImagesForReferenceItem:
@@ -612,6 +612,8 @@ SELECT * FROM reference_item_image WHERE reference_item_id = ? ORDER BY sort_ord
 getPrimaryImageForReferenceItem:
 SELECT * FROM reference_item_image WHERE reference_item_id = ? ORDER BY sort_order ASC, created_at ASC LIMIT 1;
 
+getImageByOriginalFilename:
+SELECT * FROM reference_item_image WHERE reference_item_id = ? AND original_filename = ? LIMIT 1;
 
 getReferenceItemImageBlob:
 SELECT image_data FROM reference_item_image WHERE id = ?;
@@ -620,7 +622,7 @@ getAllReferenceItemImages:
 SELECT * FROM reference_item_image;
 
 updateReferenceItemImage:
-UPDATE reference_item_image SET image_path = ?, image_data = ? WHERE id = ?;
+UPDATE reference_item_image SET original_filename = ?, image_data = ? WHERE id = ?;
 deleteReferenceItemImage:
 DELETE FROM reference_item_image WHERE id = ?;
 

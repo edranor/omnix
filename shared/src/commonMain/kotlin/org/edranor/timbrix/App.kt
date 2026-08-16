@@ -83,6 +83,7 @@ sealed class AppDestination {
 fun App(
     platformModule: org.koin.core.module.Module = module { },
     onImportRequested: () -> Boolean = { false },
+    onBulkImageImportRequested: () -> Unit = {},
     onBackupRequested: () -> Unit = {},
     onRestoreRequested: () -> Unit = {},
     onExportRequested: (String, String) -> Unit = { _, _ -> },
@@ -198,6 +199,20 @@ fun App(
                                         if (!onImportRequested()) {
                                             // do nothing, import requested
                                         }
+                                    },
+                                    modifier =
+                                        Modifier.padding(
+                                            start = 32.dp,
+                                            end = Dimens.paddingSmall,
+                                            top = Dimens.paddingSmall,
+                                            bottom = Dimens.paddingSmall,
+                                        ),
+                                )
+                                NavigationDrawerItem(
+                                    label = { Text("Bulk Import Images...") },
+                                    selected = false,
+                                    onClick = {
+                                        onBulkImageImportRequested()
                                     },
                                     modifier =
                                         Modifier.padding(

@@ -862,12 +862,12 @@ class ReferenceItemsRepository(
 
     suspend fun updateReferenceItemImage(
         id: String,
-        imagePath: String?,
+        originalFilename: String?,
         imageData: ByteArray?,
     ) {
         withContext(dispatcher) {
             queries.updateReferenceItemImage(
-                image_path = imagePath,
+                original_filename = originalFilename,
                 image_data = imageData,
                 id = id,
             )
@@ -880,7 +880,7 @@ class ReferenceItemsRepository(
     fun insertImage(
         itemId: String,
         imageData: ByteArray?,
-        imagePath: String? = null,
+        originalFilename: String? = null,
         imageId: String? = null,
         isPrimary: Boolean = true,
         sortOrder: Long = 0,
@@ -889,7 +889,7 @@ class ReferenceItemsRepository(
         queries.insertReferenceItemImage(
             id = newId,
             reference_item_id = itemId,
-            image_path = imagePath,
+            original_filename = originalFilename,
             image_data = imageData,
             is_primary = if (isPrimary) 1 else 0,
             sort_order = sortOrder,

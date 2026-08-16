@@ -1,4 +1,12 @@
-@file:Suppress("LongMethod", "CyclomaticComplexMethod", "TooManyFunctions", "MaxLineLength", "FunctionNaming")
+@file:Suppress(
+    "LongMethod",
+    "CyclomaticComplexMethod",
+    "TooManyFunctions",
+    "MaxLineLength",
+    "FunctionNaming",
+    "TooGenericExceptionCaught",
+    "SwallowedException",
+)
 
 package org.edranor.timbrix
 
@@ -252,7 +260,12 @@ private fun saveWindowState(
     }
 }
 
-fun main() =
+fun main() {
+    try {
+        javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName())
+    } catch (e: Exception) {
+        // Ignore
+    }
     application {
         val appSettingsPrefs = Preferences.userRoot().node("timbrix_settings")
         var databaseRestartTrigger by remember { mutableStateOf(0) }
@@ -298,6 +311,8 @@ fun main() =
             var restoreComplete by remember { mutableStateOf(false) }
             var databaseSwitched by remember { mutableStateOf<String?>(null) }
 
+            var bulkImportFiles by remember { mutableStateOf<List<java.io.File>?>(null) }
+
             androidx.compose.runtime.key(databaseRestartTrigger) {
                 val (driver, database) = remember(databaseRestartTrigger) { initDatabase(appSettingsPrefs) }
                 val platformModule = remember(databaseRestartTrigger) { createPlatformModule(driver, database) }
@@ -339,6 +354,37 @@ fun main() =
                             showImportDialog = true
                             true
                         },
+                        onBulkImageImportRequested = {
+                            val dialog =
+                                java.awt.FileDialog(
+                                    window,
+                                    "Select ANY image to import its ENTIRE folder",
+                                    java.awt.FileDialog.LOAD,
+                                )
+                            dialog.isMultipleMode = true
+                            dialog.isVisible = true
+
+                            val selectedFiles = dialog.files ?: emptyArray()
+                            if (selectedFiles.isNotEmpty()) {
+                                val imagesToProcess =
+                                    if (selectedFiles.size == 1) {
+                                        // Workaround for Linux native dialog not supporting folder selection:
+                                        // If they pick 1 file, we import the entire parent folder.
+                                        selectedFiles.first().parentFile?.listFiles()?.filter {
+                                            it.isFile && it.extension.lowercase() in listOf("jpg", "jpeg", "png", "webp")
+                                        } ?: emptyList()
+                                    } else {
+                                        // If they selected multiple specific files, just import those.
+                                        selectedFiles.filter {
+                                            it.isFile && it.extension.lowercase() in listOf("jpg", "jpeg", "png", "webp")
+                                        }
+                                    }
+
+                                if (imagesToProcess.isNotEmpty()) {
+                                    bulkImportFiles = imagesToProcess
+                                }
+                            }
+                        },
                         onBackupRequested = {
                             javax.swing.SwingUtilities.invokeLater {
                                 backupPath = handleBackup(appSettingsPrefs)
@@ -373,6 +419,19 @@ fun main() =
                         onSelectDirectory = { current, onSelected ->
                             javax.swing.SwingUtilities.invokeLater {
                                 handleDirectorySelection(current, onSelected)
+                            }
+                        },
+                    )
+                }
+
+                bulkImportFiles?.let { files ->
+                    org.edranor.timbrix.ui.BulkImportPreviewDialog(
+                        files = files,
+                        useCase = org.koin.core.context.GlobalContext.get().get(),
+                        onDismiss = { refreshNeeded ->
+                            bulkImportFiles = null
+                            if (refreshNeeded) {
+                                databaseRestartTrigger++
                             }
                         },
                     )
@@ -598,3 +657,4 @@ fun main() =
             }
         }
     }
+}

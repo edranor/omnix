@@ -1,0 +1,70 @@
+package org.edranor.timbrix.feature.catalog.domain
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.edranor.timbrix.core.utils.generateUuidString
+import org.edranor.timbrix.database.TimbrixDatabase
+
+/**
+ * Use case responsible for processing and importing bulk images into the database.
+ * Matches incoming image filenames against known Data Sources and Reference Items,
+ * automatically updating existing images or creating new associations.
+ *
+ * @property database The Timbrix database instance to operate on.
+ */
+class BulkImageImportUseCase(private val database: TimbrixDatabase) {
+    // Regular expression to parse: source-ref-original_filename.ext
+    private val fileNameRegex = Regex("^([^-]+)-([^-]+)-(.*?)\\.([^.]+)$")
+
+    /**
+     * Processes a single image file for import.
+     *
+     * @param fileName The name of the file to parse (e.g., "Colnect-Ref123-image.jpg").
+     * @param imageData The binary data of the image.
+     * @return null if successful, or an error message string if the import failed.
+     */
+    suspend fun processImage(
+        fileName: String,
+        imageData: ByteArray,
+    ): String? =
+        withContext(Dispatchers.Default) {
+            val matchResult = fileNameRegex.matchEntire(fileName) ?: return@withContext "Invalid filename format"
+
+            val sourceStr = matchResult.groupValues[1]
+            val sourceRef = matchResult.groupValues[2]
+            val originalFilename = matchResult.groupValues[3]
+
+            // 1. Find Data Source ID by Name (Case Insensitive)
+            val dataSources = database.collectiblesQueries.getAllDataSources().executeAsList()
+            val sourceId =
+                dataSources.find {
+                    it.name.equals(sourceStr, ignoreCase = true)
+                }?.id ?: return@withContext "Data source '$sourceStr' not found"
+
+            // 2. Find Reference Item ID by source_id and source_ref
+            val itemId =
+                database.collectiblesQueries.getReferenceItemIdBySource(sourceId, sourceRef)
+                    .executeAsOneOrNull() ?: return@withContext "Item with ref '$sourceRef' not found"
+
+            // 3. Check if image with this original_filename already exists for this item
+            val existingImage = database.collectiblesQueries.getImageByOriginalFilename(itemId, originalFilename).executeAsOneOrNull()
+
+            if (existingImage != null) {
+                database.collectiblesQueries.updateReferenceItemImage(
+                    image_data = imageData,
+                    original_filename = originalFilename,
+                    id = existingImage.id,
+                )
+            } else {
+                database.collectiblesQueries.insertReferenceItemImage(
+                    id = generateUuidString(),
+                    reference_item_id = itemId,
+                    original_filename = originalFilename,
+                    image_data = imageData,
+                    is_primary = 0,
+                    sort_order = 0,
+                )
+            }
+            return@withContext null
+        }
+}
