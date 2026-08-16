@@ -79,6 +79,8 @@ To maintain a clean and focused interface, editing is accessed exclusively from 
 
 Timbrix handles your data through two distinct paradigms: **Backup/Restore** and **Data Import/Export**. Understanding the difference is key to keeping your data safe and shareable.
 
+> **Note on Copyright:** When distributing database backups, exporting JSON data, or sending data to third-party services, please ensure you have the appropriate rights and permissions to share any copyrighted images contained within those files.
+
 ### 1. Backup / Restore (Security & Snapshots)
 - **Destructive/Overwrite**: Restoring from a backup will **completely replace and destroy** your current database.
 - **Purpose**: To secure your entire database against loss or corruption.

@@ -40,7 +40,7 @@ fun ExportDialog(
     var selectedCategoryId by remember(activeCategoryId) { mutableStateOf(activeCategoryId) }
     var selectedDatasetId by remember { mutableStateOf<String?>(null) } // null means "All"
     var selectedFormat by remember { mutableStateOf(ExportFormat.CSV) }
-    var includeImages by remember { mutableStateOf(true) }
+    var includeImages by remember { mutableStateOf(false) }
 
     val category = categories.find { it.id == activeCategoryId }
     val catName = category?.name ?: "export"
@@ -102,10 +102,9 @@ fun ExportDialog(
 
                 Spacer(modifier = Modifier.height(24.dp))
                 Text("Format:")
-                Column(Modifier.selectableGroup()) {
+                Row(Modifier.fillMaxWidth().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         Modifier
-                            .fillMaxWidth()
                             .height(56.dp)
                             .selectable(
                                 selected = (selectedFormat == ExportFormat.CSV),
@@ -120,14 +119,13 @@ fun ExportDialog(
                             onClick = null,
                         )
                         Text(
-                            text = "CSV (Viewable in Spreadsheets)",
+                            text = "CSV",
                             style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 16.dp),
+                            modifier = Modifier.padding(start = 8.dp),
                         )
                     }
                     Row(
                         Modifier
-                            .fillMaxWidth()
                             .height(56.dp)
                             .selectable(
                                 selected = (selectedFormat == ExportFormat.JSON),
@@ -142,29 +140,37 @@ fun ExportDialog(
                             onClick = null,
                         )
                         Text(
-                            text = "JSON (Robust Backup / Developer)",
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 16.dp),
-                        )
-                    }
-                }
-
-                if (selectedFormat == ExportFormat.JSON) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = includeImages,
-                            onCheckedChange = { includeImages = it },
-                        )
-                        Text(
-                            text = "Include images (may increase file size)",
+                            text = "JSON",
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
+
+                    if (selectedFormat == ExportFormat.JSON) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = includeImages,
+                                onCheckedChange = { includeImages = it },
+                            )
+                            Text(
+                                text = "Include Images",
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                    }
+                }
+
+                if (selectedFormat == ExportFormat.JSON) {
+                    Text(
+                        text = "Note: Ensure you have the right to distribute any copyrighted images included in this export.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
             }
         },
