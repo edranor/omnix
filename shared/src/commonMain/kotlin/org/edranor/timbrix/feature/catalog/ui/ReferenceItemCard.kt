@@ -33,9 +33,9 @@ import androidx.compose.ui.zIndex
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CodeWithInfoPopup
+import org.edranor.timbrix.ui.components.table.TableColumn
 
 /**
  * A composable that displays a single catalog item in a card layout.
@@ -70,7 +70,7 @@ import org.edranor.timbrix.ui.components.CodeWithInfoPopup
 @Composable
 fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemCard(
     item: T,
-    visibleColumns: List<CatalogColumn>,
+    visibleColumns: List<TableColumn>,
     columnAbbreviations: Map<String, String> = emptyMap(),
     modifier: Modifier = Modifier,
     variantCache: Map<String, List<ReferenceItemModel>>,
@@ -132,10 +132,10 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
         shape = MaterialTheme.shapes.medium,
     ) {
         Box(modifier = Modifier.padding(Dimens.paddingMedium)) {
-            val titleEligibleColumns = visibleColumns.filter { it !is CatalogColumn.Variant && it !is CatalogColumn.Image }
+            val titleEligibleColumns = visibleColumns.filter { it !is TableColumn.Variant && it !is TableColumn.Image }
             val titleColumns = titleEligibleColumns.take(titleFieldCount)
             val bodyColumns = visibleColumns.filter { it !in titleColumns || repeatedTitleColumnIds.contains(it.id) }
-            val showVariants = visibleColumns.any { it is CatalogColumn.Variant }
+            val showVariants = visibleColumns.any { it is TableColumn.Variant }
 
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (titleColumns.isNotEmpty()) {
@@ -147,15 +147,15 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
                         val titleText =
                             titleColumns.mapNotNull { column ->
                                 when (column) {
-                                    is CatalogColumn.Title -> item.referenceItem?.title
-                                    is CatalogColumn.Country -> item.referenceItem?.displayCountry
-                                    is CatalogColumn.SourceRef -> item.referenceItem?.sourceRef
-                                    is CatalogColumn.CatalogCode -> item.referenceItem?.catalogCode
-                                    is CatalogColumn.Issued -> item.referenceItem?.issueDate
-                                    is CatalogColumn.IssueYear -> item.referenceItem?.issueYear?.toString()
-                                    is CatalogColumn.FaceValue -> item.referenceItem?.displayFaceValue
-                                    is CatalogColumn.Denomination -> item.referenceItem?.displayDenominationName
-                                    is CatalogColumn.DynamicDetail ->
+                                    is TableColumn.Title -> item.referenceItem?.title
+                                    is TableColumn.Country -> item.referenceItem?.displayCountry
+                                    is TableColumn.SourceRef -> item.referenceItem?.sourceRef
+                                    is TableColumn.CatalogCode -> item.referenceItem?.catalogCode
+                                    is TableColumn.Issued -> item.referenceItem?.issueDate
+                                    is TableColumn.IssueYear -> item.referenceItem?.issueYear?.toString()
+                                    is TableColumn.FaceValue -> item.referenceItem?.displayFaceValue
+                                    is TableColumn.Denomination -> item.referenceItem?.displayDenominationName
+                                    is TableColumn.DynamicDetail ->
                                         item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
                                             ?: column.aliases.firstNotNullOfOrNull {
                                                 item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
@@ -202,17 +202,17 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
                             val prefix = columnAbbreviations[column.id] ?: column.displayTitle
 
                             when (column) {
-                                is CatalogColumn.Image -> {} // Rendered separately
-                                is CatalogColumn.Variant -> {} // Rendered in header
-                                is CatalogColumn.Title -> {
+                                is TableColumn.Image -> {} // Rendered separately
+                                is TableColumn.Variant -> {} // Rendered in header
+                                is TableColumn.Title -> {
                                     CardField(label = prefix, value = item.referenceItem?.title ?: "-")
                                 }
-                                is CatalogColumn.Country -> {
+                                is TableColumn.Country -> {
                                     item.referenceItem?.displayCountry?.let { country ->
                                         CardField(label = prefix, value = country)
                                     }
                                 }
-                                is CatalogColumn.SourceRef -> {
+                                is TableColumn.SourceRef -> {
                                     item.referenceItem?.sourceRef?.let { sourceRef ->
                                         val sourceInfo = item.referenceItem?.sourceCode?.let { " ($it)" } ?: ""
                                         CardField(
@@ -222,31 +222,31 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
                                         )
                                     }
                                 }
-                                is CatalogColumn.Category -> {
+                                is TableColumn.Category -> {
                                     val catStr =
                                         item.referenceItem?.categoryId?.removePrefix(
                                             "cat_",
                                         )?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
                                     if (!catStr.isNullOrBlank()) CardField(prefix, catStr)
                                 }
-                                is CatalogColumn.DataSource -> {
+                                is TableColumn.DataSource -> {
                                     val dsStr = item.referenceItem?.sourceFullName ?: item.referenceItem?.sourceId
                                     if (!dsStr.isNullOrBlank()) CardField(prefix, dsStr)
                                 }
-                                is CatalogColumn.Publisher -> {
+                                is TableColumn.Publisher -> {
                                     val pubStr = item.referenceItem?.defaultCatalogFullName ?: item.referenceItem?.defaultCatalogName
                                     if (!pubStr.isNullOrBlank()) CardField(prefix, pubStr)
                                 }
-                                is CatalogColumn.MajorVariant -> {
+                                is TableColumn.MajorVariant -> {
                                     item.referenceItem?.majorVariantRootSourceRef?.let { if (it.isNotBlank()) CardField(prefix, it) }
                                 }
-                                is CatalogColumn.MinorVariant -> {
+                                is TableColumn.MinorVariant -> {
                                     item.referenceItem?.minorVariantRootSourceRef?.let { if (it.isNotBlank()) CardField(prefix, it) }
                                 }
-                                is CatalogColumn.Overprint -> {
+                                is TableColumn.Overprint -> {
                                     item.referenceItem?.overprintRootSourceRef?.let { if (it.isNotBlank()) CardField(prefix, it) }
                                 }
-                                is CatalogColumn.CatalogCode -> {
+                                is TableColumn.CatalogCode -> {
                                     val displayCat =
                                         item.referenceItem?.catalogCode?.let {
                                             val publisherInfo = item.referenceItem?.defaultCatalogName?.let { name -> " ($name)" } ?: ""
@@ -269,13 +269,13 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
                                         color = MaterialTheme.colorScheme.primary,
                                     )
                                 }
-                                is CatalogColumn.Issued -> {
+                                is TableColumn.Issued -> {
                                     CardField(label = prefix, value = item.referenceItem?.issueDate ?: "Unknown")
                                 }
-                                is CatalogColumn.IssueYear -> {
+                                is TableColumn.IssueYear -> {
                                     CardField(label = prefix, value = item.referenceItem?.issueYear?.toString() ?: "Unknown")
                                 }
-                                is CatalogColumn.FaceValue -> {
+                                is TableColumn.FaceValue -> {
                                     item.referenceItem?.displayFaceValue?.let { faceValue ->
                                         CardField(
                                             label = prefix,
@@ -284,7 +284,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
                                         )
                                     }
                                 }
-                                is CatalogColumn.Denomination -> {
+                                is TableColumn.Denomination -> {
                                     item.referenceItem?.displayDenominationName?.let { denominationName ->
                                         CardField(
                                             label = prefix,
@@ -293,7 +293,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
                                         )
                                     }
                                 }
-                                is CatalogColumn.DynamicDetail -> {
+                                is TableColumn.DynamicDetail -> {
                                     val rawValue =
                                         item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
                                             ?: column.aliases.firstNotNullOfOrNull {
@@ -307,19 +307,19 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
                                         )
                                     }
                                 }
-                                is CatalogColumn.InventoryStatus -> {
+                                is TableColumn.InventoryStatus -> {
                                     item.inventoryStatus?.let { CardField(prefix, it) }
                                 }
-                                is CatalogColumn.PurchasePrice -> {
+                                is TableColumn.PurchasePrice -> {
                                     item.purchasePrice?.let { CardField(prefix, it.toString()) }
                                 }
-                                is CatalogColumn.AcquisitionDate -> {
+                                is TableColumn.AcquisitionDate -> {
                                     item.acquisitionDate?.let { CardField(prefix, it) }
                                 }
-                                is CatalogColumn.Location -> {
+                                is TableColumn.Location -> {
                                     item.locationSummaries?.let { CardField(prefix, it) }
                                 }
-                                is CatalogColumn.Quantity -> {
+                                is TableColumn.Quantity -> {
                                     item.inventoryQuantity?.let { CardField(prefix, it.toString()) }
                                 }
                             }

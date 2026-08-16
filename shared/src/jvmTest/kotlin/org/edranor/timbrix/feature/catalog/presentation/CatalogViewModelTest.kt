@@ -13,6 +13,7 @@ import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.database.TimbrixDatabase
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.edranor.timbrix.ui.components.table.TableColumn
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -29,7 +30,7 @@ class CatalogViewModelTest {
 
     @Before
     fun setup() {
-        println(org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.availableStaticColumns.size)
+        println(org.edranor.timbrix.ui.components.table.TableColumn.availableStaticColumns.size)
         val testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
 
@@ -54,7 +55,7 @@ class CatalogViewModelTest {
         runTest {
             val layoutViewModel = CatalogLayoutViewModel(settingsRepository, databaseSettingsRepository, repository, categoriesRepository)
             layoutViewModel.setActiveCategory("dummyId")
-            val columnToToggleOff = CatalogColumn.availableStaticColumns.first()
+            val columnToToggleOff = TableColumn.availableStaticColumns.first()
 
             // Toggle off
             layoutViewModel.toggleColumn(columnToToggleOff)

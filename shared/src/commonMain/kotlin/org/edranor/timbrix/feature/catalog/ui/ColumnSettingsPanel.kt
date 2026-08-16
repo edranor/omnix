@@ -47,10 +47,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
-import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
-import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.TooltipIconButton
+import org.edranor.timbrix.ui.components.table.ColumnAlignment
+import org.edranor.timbrix.ui.components.table.TableColumn
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -80,8 +80,8 @@ import timbrix_kmp.shared.generated.resources.*
  * @property panelOnLeft True if the settings panel is docked on the left side of the screen.
  */
 data class ColumnSettingsState(
-    val visibleColumns: List<CatalogColumn>,
-    val availableColumns: List<CatalogColumn>,
+    val visibleColumns: List<TableColumn>,
+    val availableColumns: List<TableColumn>,
     val columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
     val columnWeights: Map<String, Float> = emptyMap(),
     val columnAbbreviations: Map<String, String> = emptyMap(),
@@ -128,10 +128,10 @@ data class ColumnSettingsState(
  * @property onSaveAsDefault Callback invoked to save the current layout as the default for the category.
  */
 data class ColumnSettingsEvents(
-    val onToggle: (CatalogColumn) -> Unit = {},
-    val onAlignmentToggle: (CatalogColumn) -> Unit = {},
-    val onWeightChange: (CatalogColumn, Float) -> Unit = { _, _ -> },
-    val onAbbreviationChange: (CatalogColumn, String) -> Unit = { _, _ -> },
+    val onToggle: (TableColumn) -> Unit = {},
+    val onAlignmentToggle: (TableColumn) -> Unit = {},
+    val onWeightChange: (TableColumn, Float) -> Unit = { _, _ -> },
+    val onAbbreviationChange: (TableColumn, String) -> Unit = { _, _ -> },
     val onReorder: (Int, Int) -> Unit = { _, _ -> },
     val onToggleSide: () -> Unit = {},
     val onClose: () -> Unit = {},
@@ -142,9 +142,9 @@ data class ColumnSettingsEvents(
     val onCardTitleFieldCountChange: (Int) -> Unit = {},
     val onCardTitleFontSizeChange: (Float) -> Unit = {},
     val onCardTitleSpacingChange: (Float) -> Unit = {},
-    val onToggleCardRepeatTitleColumn: (CatalogColumn) -> Unit = {},
+    val onToggleCardRepeatTitleColumn: (TableColumn) -> Unit = {},
     val onTableTitleFieldCountChange: (Int) -> Unit = {},
-    val onToggleTableRepeatTitleColumn: (CatalogColumn) -> Unit = {},
+    val onToggleTableRepeatTitleColumn: (TableColumn) -> Unit = {},
     val onTableColumnSpacingChange: (Float) -> Unit = {},
     val onDiscoverDynamicFields: () -> Unit = {},
     val onToggleCardShowImages: () -> Unit = {},
@@ -204,7 +204,7 @@ fun ColumnSettingsPanel(
                     val isCardLayout = !state.showAdvancedSettings
                     val displayColumns =
                         state.availableColumns.filter { col ->
-                            !isCardLayout || col != CatalogColumn.Image
+                            !isCardLayout || col != TableColumn.Image
                         }
                     val fromCol = displayColumns.getOrNull(from.index)
                     val toCol = displayColumns.getOrNull(to.index)
@@ -418,7 +418,7 @@ fun ColumnSettingsPanel(
                     val isCardLayout = !state.showAdvancedSettings
                     val displayColumns =
                         state.availableColumns.filter { col ->
-                            !isCardLayout || col != org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Image
+                            !isCardLayout || col != org.edranor.timbrix.ui.components.table.TableColumn.Image
                         }
 
                     LazyColumn(
@@ -432,10 +432,10 @@ fun ColumnSettingsPanel(
                                 // We need to find the visible index to determine if it's a title field
                                 val titleEligibleColumns =
                                     if (state.showAdvancedSettings) {
-                                        state.visibleColumns.filter { it !is CatalogColumn.Variant }
+                                        state.visibleColumns.filter { it !is TableColumn.Variant }
                                     } else {
                                         state.visibleColumns.filter {
-                                            it !is CatalogColumn.Variant && it !is CatalogColumn.Image
+                                            it !is TableColumn.Variant && it !is TableColumn.Image
                                         }
                                     }
                                 val titleEligibleIndex = titleEligibleColumns.indexOf(column)
@@ -515,7 +515,7 @@ fun ColumnSettingsPanel(
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 private fun ColumnSettingsRow(
-    column: CatalogColumn,
+    column: TableColumn,
     isChecked: Boolean,
     isTitleField: Boolean,
     isRepeatedInBody: Boolean,
@@ -525,11 +525,11 @@ private fun ColumnSettingsRow(
     isDragging: Boolean,
     showAdvancedSettings: Boolean,
     dragHandleModifier: Modifier,
-    onColumnToggle: (CatalogColumn) -> Unit,
-    onToggleRepeatInBody: (CatalogColumn) -> Unit,
-    onColumnWeightChange: (CatalogColumn, Float) -> Unit,
-    onColumnAlignmentToggle: (CatalogColumn) -> Unit,
-    onAbbreviationChange: (CatalogColumn, String) -> Unit,
+    onColumnToggle: (TableColumn) -> Unit,
+    onToggleRepeatInBody: (TableColumn) -> Unit,
+    onColumnWeightChange: (TableColumn, Float) -> Unit,
+    onColumnAlignmentToggle: (TableColumn) -> Unit,
+    onAbbreviationChange: (TableColumn, String) -> Unit,
 ) {
     var isExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 

@@ -1,6 +1,6 @@
 @file:Suppress("FunctionName", "ktlint:standard:function-naming", "ktlint:standard:max-line-length")
 
-package org.edranor.timbrix.feature.catalog.ui
+package org.edranor.timbrix.ui.components.table
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,14 +21,13 @@ import androidx.compose.ui.Modifier
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 import org.edranor.timbrix.theme.Dimens
 
 /**
  * A composable that displays a paginated list of catalog items in a tabular format.
  *
  * @param items The list of [ReferenceItemModel] to display.
- * @param visibleColumns The list of [CatalogColumn] defining which properties are visible.
+ * @param visibleColumns The list of [TableColumn] defining which properties are visible.
  * @param columnAlignments A map defining text alignments for each column.
  * @param columnWeights A map defining the layout weight (width) for each column.
  * @param columnAbbreviations A map defining short header abbreviations for each column.
@@ -47,10 +46,10 @@ import org.edranor.timbrix.theme.Dimens
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
-fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableView(
+fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> DataTableView(
     items: List<T>,
-    visibleColumns: List<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn>,
-    columnAlignments: Map<String, org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment>,
+    visibleColumns: List<org.edranor.timbrix.ui.components.table.TableColumn>,
+    columnAlignments: Map<String, org.edranor.timbrix.ui.components.table.ColumnAlignment>,
     columnWeights: Map<String, Float>,
     columnAbbreviations: Map<String, String> = emptyMap(),
     listState: LazyListState = rememberLazyListState(),
@@ -84,7 +83,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableVi
     val resolvedColumns =
         androidx.compose.runtime.remember(bodyColumns, columnWeights, columnAlignments, columnAbbreviations) {
             bodyColumns.map { column ->
-                ResolvedCatalogColumn(
+                ResolvedTableColumn(
                     column = column,
                     weight = columnWeights[column.id] ?: column.weight,
                     alignment = columnAlignments[column.id] ?: column.alignment,
@@ -99,26 +98,26 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableVi
         if (titleColumns.isNotEmpty()) {
             titleColumns.mapNotNull { column ->
                 when (column) {
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Title -> refItem?.title
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Country -> refItem?.displayCountry
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.SourceRef -> refItem?.sourceRef
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.CatalogCode -> refItem?.catalogCode
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Issued -> refItem?.issueDate
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.IssueYear -> refItem?.issueYear?.toString()
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.FaceValue -> refItem?.displayFaceValue
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Denomination -> refItem?.displayDenominationName
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Category ->
+                    is org.edranor.timbrix.ui.components.table.TableColumn.Title -> refItem?.title
+                    is org.edranor.timbrix.ui.components.table.TableColumn.Country -> refItem?.displayCountry
+                    is org.edranor.timbrix.ui.components.table.TableColumn.SourceRef -> refItem?.sourceRef
+                    is org.edranor.timbrix.ui.components.table.TableColumn.CatalogCode -> refItem?.catalogCode
+                    is org.edranor.timbrix.ui.components.table.TableColumn.Issued -> refItem?.issueDate
+                    is org.edranor.timbrix.ui.components.table.TableColumn.IssueYear -> refItem?.issueYear?.toString()
+                    is org.edranor.timbrix.ui.components.table.TableColumn.FaceValue -> refItem?.displayFaceValue
+                    is org.edranor.timbrix.ui.components.table.TableColumn.Denomination -> refItem?.displayDenominationName
+                    is org.edranor.timbrix.ui.components.table.TableColumn.Category ->
                         refItem?.categoryId?.removePrefix(
                             "cat_",
                         )?.replaceFirstChar {
                             if (it.isLowerCase()) it.titlecase() else it.toString()
                         }
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DataSource -> refItem?.sourceFullName ?: refItem?.sourceId
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Publisher -> refItem?.defaultCatalogFullName ?: refItem?.defaultCatalogName
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MajorVariant -> refItem?.majorVariantRootSourceRef
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.MinorVariant -> refItem?.minorVariantRootSourceRef
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.Overprint -> refItem?.overprintRootSourceRef
-                    is org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail -> {
+                    is org.edranor.timbrix.ui.components.table.TableColumn.DataSource -> refItem?.sourceFullName ?: refItem?.sourceId
+                    is org.edranor.timbrix.ui.components.table.TableColumn.Publisher -> refItem?.defaultCatalogFullName ?: refItem?.defaultCatalogName
+                    is org.edranor.timbrix.ui.components.table.TableColumn.MajorVariant -> refItem?.majorVariantRootSourceRef
+                    is org.edranor.timbrix.ui.components.table.TableColumn.MinorVariant -> refItem?.minorVariantRootSourceRef
+                    is org.edranor.timbrix.ui.components.table.TableColumn.Overprint -> refItem?.overprintRootSourceRef
+                    is org.edranor.timbrix.ui.components.table.TableColumn.DynamicDetail -> {
                         refItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
                             ?: column.aliases.firstNotNullOfOrNull { refItem?.details?.get(it)?.jsonPrimitive?.contentOrNull }
                     }
@@ -160,7 +159,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableVi
             Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
                 val defaultCatNames = items.mapNotNull { it.referenceItem?.defaultCatalogName }.distinct()
                 val isMixed = defaultCatNames.size > 1
-                val catalogColumn = resolvedColumns.find { it.column == CatalogColumn.CatalogCode }
+                val catalogColumn = resolvedColumns.find { it.column == TableColumn.CatalogCode }
                 val catalogBaseName = catalogColumn?.customAbbreviation ?: catalogColumn?.column?.displayTitle ?: "Catalog"
                 val catalogHeader =
                     when {
@@ -171,7 +170,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableVi
 
                 val sourceCodes = items.mapNotNull { it.referenceItem?.sourceCode }.distinct()
                 val isMixedSource = sourceCodes.size > 1
-                val sourceColumn = resolvedColumns.find { it.column == CatalogColumn.SourceRef }
+                val sourceColumn = resolvedColumns.find { it.column == TableColumn.SourceRef }
                 val sourceBaseName = sourceColumn?.customAbbreviation ?: sourceColumn?.column?.displayTitle ?: "Source Ref"
                 val sourceHeader =
                     when {
@@ -194,7 +193,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableVi
                         null
                     }
 
-                CatalogTableRow(
+                DataTableRow(
                     isHeader = true,
                     isMixedCatalog = isMixed,
                     catalogHeaderOverride = catalogHeader,
@@ -232,7 +231,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogTableVi
                             items = groupItems,
                             key = { _, item -> item.id },
                         ) { index, item ->
-                            CatalogTableRow(
+                            DataTableRow(
                                 isHeader = false,
                                 isMixedCatalog = isMixed,
                                 isMixedSource = isMixedSource,

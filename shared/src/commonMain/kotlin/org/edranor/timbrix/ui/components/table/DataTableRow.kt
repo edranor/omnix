@@ -1,4 +1,4 @@
-package org.edranor.timbrix.feature.catalog.ui
+package org.edranor.timbrix.ui.components.table
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -30,8 +30,10 @@ import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
-import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
+import org.edranor.timbrix.feature.catalog.ui.CatalogItemImage
+import org.edranor.timbrix.feature.catalog.ui.ReferenceItemContextMenu
+import org.edranor.timbrix.feature.catalog.ui.VariantBadges
+import org.edranor.timbrix.feature.catalog.ui.onExternalImageDrop
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CodeWithInfoPopup
 
@@ -43,8 +45,8 @@ import org.edranor.timbrix.ui.components.CodeWithInfoPopup
  * @property alignment The text or content alignment for the column.
  * @property customAbbreviation An optional custom abbreviation or label override for the column header.
  */
-data class ResolvedCatalogColumn(
-    val column: CatalogColumn,
+data class ResolvedTableColumn(
+    val column: TableColumn,
     val weight: Float,
     val alignment: ColumnAlignment,
     val customAbbreviation: String? = null,
@@ -76,10 +78,10 @@ data class ResolvedCatalogColumn(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 @Suppress("FunctionName", "ktlint:standard:function-naming")
-fun CatalogTableRow(
+fun DataTableRow(
     isHeader: Boolean = false,
     item: org.edranor.timbrix.feature.catalog.domain.TableRowData? = null,
-    resolvedColumns: List<ResolvedCatalogColumn>,
+    resolvedColumns: List<ResolvedTableColumn>,
     isMixedCatalog: Boolean = false,
     catalogHeaderOverride: String? = null,
     catalogHeaderTooltip: String? = null,
@@ -160,9 +162,9 @@ fun CatalogTableRow(
             Box(modifier = Modifier.weight(resolved.weight), contentAlignment = align) {
                 if (isHeader) {
                     val (headerText, tooltipText) =
-                        if (column == CatalogColumn.CatalogCode && catalogHeaderOverride != null) {
+                        if (column == TableColumn.CatalogCode && catalogHeaderOverride != null) {
                             catalogHeaderOverride to catalogHeaderTooltip
-                        } else if (column == CatalogColumn.SourceRef && sourceHeaderOverride != null) {
+                        } else if (column == TableColumn.SourceRef && sourceHeaderOverride != null) {
                             sourceHeaderOverride to sourceHeaderTooltip
                         } else {
                             (resolved.customAbbreviation ?: column.displayTitle) to null
@@ -187,7 +189,7 @@ fun CatalogTableRow(
                     }
                 } else if (item != null) {
                     when (column) {
-                        is CatalogColumn.Image -> {
+                        is TableColumn.Image -> {
                             val refItem = item.referenceItem
                             if (refItem != null) {
                                 CatalogItemImage(
@@ -205,7 +207,7 @@ fun CatalogTableRow(
                                 )
                             }
                         }
-                        is CatalogColumn.Country ->
+                        is TableColumn.Country ->
                             Text(
                                 item.referenceItem?.displayCountry ?: "-",
                                 style = textStyle,
@@ -213,7 +215,7 @@ fun CatalogTableRow(
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
-                        is CatalogColumn.CatalogCode -> {
+                        is TableColumn.CatalogCode -> {
                             val refItem = item.referenceItem
                             val displayCat =
                                 if (isMixedCatalog && refItem?.defaultCatalogName != null) {
@@ -247,21 +249,21 @@ fun CatalogTableRow(
                                 )
                             }
                         }
-                        is CatalogColumn.Issued ->
+                        is TableColumn.Issued ->
                             Text(
                                 item.referenceItem?.issueDate ?: "Unknown",
                                 style = textStyle,
                                 color = color,
                                 maxLines = 1,
                             )
-                        is CatalogColumn.IssueYear ->
+                        is TableColumn.IssueYear ->
                             Text(
                                 item.referenceItem?.issueYear?.toString() ?: "Unknown",
                                 style = textStyle,
                                 color = color,
                                 maxLines = 1,
                             )
-                        is CatalogColumn.Title ->
+                        is TableColumn.Title ->
                             Text(
                                 item.referenceItem?.title ?: "-",
                                 style = textStyle,
@@ -269,7 +271,7 @@ fun CatalogTableRow(
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
-                        is CatalogColumn.FaceValue ->
+                        is TableColumn.FaceValue ->
                             Text(
                                 item.referenceItem?.displayFaceValue ?: "-",
                                 style = textStyle,
@@ -277,14 +279,14 @@ fun CatalogTableRow(
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
-                        is CatalogColumn.Denomination ->
+                        is TableColumn.Denomination ->
                             Text(
                                 item.referenceItem?.displayDenominationName ?: "N/A",
                                 style = textStyle,
                                 color = color,
                                 maxLines = 1,
                             )
-                        is CatalogColumn.SourceRef -> {
+                        is TableColumn.SourceRef -> {
                             val refItem = item.referenceItem
                             val sourceDisplay =
                                 if (isMixedSource && refItem?.sourceCode != null) {
@@ -311,7 +313,7 @@ fun CatalogTableRow(
                                 )
                             }
                         }
-                        is CatalogColumn.Category -> {
+                        is TableColumn.Category -> {
                             val catStr =
                                 item.referenceItem?.categoryId?.removePrefix(
                                     "cat_",
@@ -324,7 +326,7 @@ fun CatalogTableRow(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
-                        is CatalogColumn.DataSource -> {
+                        is TableColumn.DataSource -> {
                             val dsStr = item.referenceItem?.sourceFullName ?: item.referenceItem?.sourceId
                             Text(
                                 dsStr ?: "-",
@@ -334,7 +336,7 @@ fun CatalogTableRow(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
-                        is CatalogColumn.Publisher -> {
+                        is TableColumn.Publisher -> {
                             val pubStr = item.referenceItem?.defaultCatalogFullName ?: item.referenceItem?.defaultCatalogName
                             Text(
                                 pubStr ?: "-",
@@ -344,7 +346,7 @@ fun CatalogTableRow(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
-                        is CatalogColumn.MajorVariant -> {
+                        is TableColumn.MajorVariant -> {
                             Text(
                                 item.referenceItem?.majorVariantRootSourceRef ?: "-",
                                 style = textStyle,
@@ -353,7 +355,7 @@ fun CatalogTableRow(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
-                        is CatalogColumn.MinorVariant -> {
+                        is TableColumn.MinorVariant -> {
                             Text(
                                 item.referenceItem?.minorVariantRootSourceRef ?: "-",
                                 style = textStyle,
@@ -362,7 +364,7 @@ fun CatalogTableRow(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
-                        is CatalogColumn.Overprint -> {
+                        is TableColumn.Overprint -> {
                             Text(
                                 item.referenceItem?.overprintRootSourceRef ?: "-",
                                 style = textStyle,
@@ -371,7 +373,7 @@ fun CatalogTableRow(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
-                        is CatalogColumn.Variant -> {
+                        is TableColumn.Variant -> {
                             if (item.referenceItem != null) {
                                 VariantBadges(
                                     item = item.referenceItem!!,
@@ -383,7 +385,7 @@ fun CatalogTableRow(
                                 )
                             }
                         }
-                        is CatalogColumn.DynamicDetail -> {
+                        is TableColumn.DynamicDetail -> {
                             val rawValue =
                                 item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
                                     ?: column.aliases.firstNotNullOfOrNull {
@@ -398,7 +400,7 @@ fun CatalogTableRow(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
-                        is CatalogColumn.InventoryStatus -> {
+                        is TableColumn.InventoryStatus -> {
                             Text(
                                 item.inventoryStatus ?: "-",
                                 style = textStyle,
@@ -407,7 +409,7 @@ fun CatalogTableRow(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
-                        is CatalogColumn.PurchasePrice -> {
+                        is TableColumn.PurchasePrice -> {
                             val priceStr = item.purchasePrice?.let { it.toString() } ?: "-"
                             Text(
                                 priceStr,
@@ -417,7 +419,7 @@ fun CatalogTableRow(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
-                        is CatalogColumn.AcquisitionDate -> {
+                        is TableColumn.AcquisitionDate -> {
                             Text(
                                 item.acquisitionDate ?: "-",
                                 style = textStyle,
@@ -426,7 +428,7 @@ fun CatalogTableRow(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
-                        is CatalogColumn.Location -> {
+                        is TableColumn.Location -> {
                             Text(
                                 item.locationSummaries ?: "-",
                                 style = textStyle,
@@ -435,7 +437,7 @@ fun CatalogTableRow(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
-                        is CatalogColumn.Quantity -> {
+                        is TableColumn.Quantity -> {
                             Text(
                                 item.inventoryQuantity?.toString() ?: "-",
                                 style = textStyle,

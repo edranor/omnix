@@ -60,6 +60,7 @@ import org.edranor.timbrix.domain.query.QueryParser
 import org.edranor.timbrix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.timbrix.theme.Dimens
+import org.edranor.timbrix.ui.components.table.DataTableView
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import timbrix_kmp.shared.generated.resources.*
@@ -132,7 +133,7 @@ fun CatalogScreen(
     val cardShowImages = layoutState.cardSettings.showImages
     val dynamicDetails =
         remember(allColumns) {
-            allColumns.filterIsInstance<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail>()
+            allColumns.filterIsInstance<org.edranor.timbrix.ui.components.table.TableColumn.DynamicDetail>()
                 .map { it.jsonKey }
                 .sorted()
         }
@@ -1059,7 +1060,7 @@ fun CatalogScreen(
                     val onPrevPage = { if (currentPage > 0) viewModel.setPage(currentPage - 1) }
 
                     if (isTableView) {
-                        CatalogTableView(
+                        DataTableView(
                             items = items!!,
                             visibleColumns = tableVisibleColumns,
                             columnAlignments = columnAlignments,

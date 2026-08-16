@@ -1,10 +1,7 @@
-package org.edranor.timbrix.feature.catalog.presentation.layout
-
-import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
-import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
+package org.edranor.timbrix.ui.components.table
 
 data class CardLayoutSettings(
-    val visibleColumns: List<CatalogColumn>,
+    val visibleColumns: List<TableColumn>,
     val columnSpacing: Float,
     val imageSpacing: Float,
     val imageSize: Float,
@@ -18,7 +15,7 @@ data class CardLayoutSettings(
 )
 
 data class TableLayoutSettings(
-    val visibleColumns: List<CatalogColumn>,
+    val visibleColumns: List<TableColumn>,
     val columnSpacing: Float,
     val titleFieldCount: Int,
     val repeatedTitleColumnIds: Set<String>,
@@ -34,7 +31,7 @@ data class DetailLayoutSettings(
 
 data class LayoutState(
     val isTableView: Boolean = true,
-    val allColumns: List<CatalogColumn> = emptyList(),
+    val allColumns: List<TableColumn> = emptyList(),
     val columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
     val columnWeights: Map<String, Float> = emptyMap(),
     val cardSettings: CardLayoutSettings = CardLayoutSettings(emptyList(), 32f, 16f, 120f, 120f, 1, 16f, 8f, true, emptySet(), emptyMap()),

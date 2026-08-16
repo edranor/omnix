@@ -1,7 +1,7 @@
-package org.edranor.timbrix.feature.catalog.presentation
+package org.edranor.timbrix.ui.components.table
 
 /**
- * Defines the horizontal alignment of the content within a [CatalogColumn].
+ * Defines the horizontal alignment of the content within a [TableColumn].
  */
 enum class ColumnAlignment {
     Left,
@@ -10,7 +10,7 @@ enum class ColumnAlignment {
 }
 
 /**
- * Represents a column that can be displayed in the CatalogTableView.
+ * Represents a column that can be displayed in the DataTableView.
  * Designed as a sealed class to support both statically defined core columns
  * and dynamic JSON-based columns (to be implemented later).
  *
@@ -20,7 +20,7 @@ enum class ColumnAlignment {
  * @property alignment Horizontal alignment of the column content (defaults to Left).
  * @property abbreviation Optional shortened title for tight column layouts.
  */
-sealed class CatalogColumn(
+sealed class TableColumn(
     val id: String,
     val title: String,
     val weight: Float,
@@ -57,48 +57,48 @@ sealed class CatalogColumn(
                 is DynamicDetail -> "reference_item.details.$jsonKey"
             }
 
-    data object Country : CatalogColumn("fix_country", "Country", 1.5f)
+    data object Country : TableColumn("fix_country", "Country", 1.5f)
 
-    data object CatalogCode : CatalogColumn("fix_catalog", "Catalog", 1.5f)
+    data object CatalogCode : TableColumn("fix_catalog", "Catalog", 1.5f)
 
-    data object Issued : CatalogColumn("fix_issued", "Issued", 1.2f)
+    data object Issued : TableColumn("fix_issued", "Issued", 1.2f)
 
-    data object IssueYear : CatalogColumn("fix_issue_year", "Year", 1.0f)
+    data object IssueYear : TableColumn("fix_issue_year", "Year", 1.0f)
 
-    data object Title : CatalogColumn("fix_title", "Title", 1.5f)
+    data object Title : TableColumn("fix_title", "Title", 1.5f)
 
-    data object Variant : CatalogColumn("fix_variant", "Variant", 1.0f)
+    data object Variant : TableColumn("fix_variant", "Variant", 1.0f)
 
-    data object FaceValue : CatalogColumn("fix_face_value", "Face Value", 0.8f)
+    data object FaceValue : TableColumn("fix_face_value", "Face Value", 0.8f)
 
-    data object Denomination : CatalogColumn("fix_denomination", "Denomination", 0.8f)
+    data object Denomination : TableColumn("fix_denomination", "Denomination", 0.8f)
 
-    data object SourceRef : CatalogColumn("fix_source_ref", "Source Ref", 1.0f)
+    data object SourceRef : TableColumn("fix_source_ref", "Source Ref", 1.0f)
 
-    data object Image : CatalogColumn("fix_image", "Image", 1.0f, ColumnAlignment.Center)
+    data object Image : TableColumn("fix_image", "Image", 1.0f, ColumnAlignment.Center)
 
-    data object DataSource : CatalogColumn("fix_data_source", "Data Source", 1.0f)
+    data object DataSource : TableColumn("fix_data_source", "Data Source", 1.0f)
 
-    data object Publisher : CatalogColumn("fix_publisher", "Publisher", 1.0f)
+    data object Publisher : TableColumn("fix_publisher", "Publisher", 1.0f)
 
-    data object Category : CatalogColumn("fix_category", "Category", 1.0f)
+    data object Category : TableColumn("fix_category", "Category", 1.0f)
 
-    data object MajorVariant : CatalogColumn("fix_major_variant", "Major Variant", 1.0f)
+    data object MajorVariant : TableColumn("fix_major_variant", "Major Variant", 1.0f)
 
-    data object MinorVariant : CatalogColumn("fix_minor_variant", "Minor Variant", 1.0f)
+    data object MinorVariant : TableColumn("fix_minor_variant", "Minor Variant", 1.0f)
 
-    data object Overprint : CatalogColumn("fix_overprint", "Overprint", 1.0f)
+    data object Overprint : TableColumn("fix_overprint", "Overprint", 1.0f)
 
     // Inventory Fields
-    data object InventoryStatus : CatalogColumn("fix_inv_status", "Status", 1.0f)
+    data object InventoryStatus : TableColumn("fix_inv_status", "Status", 1.0f)
 
-    data object PurchasePrice : CatalogColumn("fix_inv_price", "Price", 1.0f, ColumnAlignment.Right)
+    data object PurchasePrice : TableColumn("fix_inv_price", "Price", 1.0f, ColumnAlignment.Right)
 
-    data object AcquisitionDate : CatalogColumn("fix_inv_date", "Date", 1.0f)
+    data object AcquisitionDate : TableColumn("fix_inv_date", "Date", 1.0f)
 
-    data object Quantity : CatalogColumn("fix_inv_quantity", "Qty", 0.5f, ColumnAlignment.Right)
+    data object Quantity : TableColumn("fix_inv_quantity", "Qty", 0.5f, ColumnAlignment.Right)
 
-    data object Location : CatalogColumn("fix_inv_location", "Location", 1.5f)
+    data object Location : TableColumn("fix_inv_location", "Location", 1.5f)
 
     /**
      * Future-proofing for JSON-based dynamic columns.
@@ -107,10 +107,10 @@ sealed class CatalogColumn(
         val jsonKey: String,
         val abbr: String? = null,
         val aliases: List<String> = emptyList(),
-    ) : CatalogColumn("dyn_$jsonKey", jsonKey, 1.0f, abbreviation = abbr) {
+    ) : TableColumn("dyn_$jsonKey", jsonKey, 1.0f, abbreviation = abbr) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
-            if (other !is CatalogColumn) return false
+            if (other !is TableColumn) return false
             return id == other.id
         }
 
@@ -121,7 +121,7 @@ sealed class CatalogColumn(
 
     companion object {
         /** The default set of columns to display. */
-        val defaultColumns: List<CatalogColumn> =
+        val defaultColumns: List<TableColumn> =
             listOf(
                 Image,
                 Country,
@@ -135,7 +135,7 @@ sealed class CatalogColumn(
             )
 
         /** All available static columns that the user can choose from. */
-        val availableStaticColumns: List<CatalogColumn> =
+        val availableStaticColumns: List<TableColumn> =
             listOf(
                 Image,
                 Country,
@@ -156,7 +156,7 @@ sealed class CatalogColumn(
             )
 
         /** All available static inventory columns that the user can choose from. */
-        val availableInventoryColumns: List<CatalogColumn> =
+        val availableInventoryColumns: List<TableColumn> =
             listOf(
                 InventoryStatus,
                 PurchasePrice,

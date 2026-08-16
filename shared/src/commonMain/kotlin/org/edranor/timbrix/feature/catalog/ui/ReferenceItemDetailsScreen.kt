@@ -328,7 +328,7 @@ fun ReferenceItemDetailsScreen(
         if (showEditDialog && item != null) {
             val availableDynamicKeys =
                 allColumns
-                    .filterIsInstance<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail>()
+                    .filterIsInstance<org.edranor.timbrix.ui.components.table.TableColumn.DynamicDetail>()
                     .map { it.jsonKey }
             val validationRules by viewModel.validationRules.collectAsState()
             val autocompleteValues by viewModel.autocompleteValues.collectAsState()

@@ -1,12 +1,10 @@
 @file:Suppress("ktlint:standard:max-line-length")
 
-package org.edranor.timbrix.feature.catalog.presentation.layout
+package org.edranor.timbrix.ui.components.table
 
 import kotlinx.serialization.json.Json
 import org.edranor.timbrix.data.repository.DatabaseSettingsRepository
 import org.edranor.timbrix.data.repository.SettingsRepository
-import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
-import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
 
 class LayoutSettingsManager(
     private val settingsRepository: SettingsRepository?,
@@ -51,22 +49,22 @@ class LayoutSettingsManager(
     fun loadAllColumns(
         categoryId: String?,
         schemaDynamicAliases: Map<String, List<String>>,
-        schemaAvailableCols: List<CatalogColumn>,
-    ): List<CatalogColumn> {
+        schemaAvailableCols: List<TableColumn>,
+    ): List<TableColumn> {
         val allSaved = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_ALL_COLUMNS, categoryId))
         return if (!allSaved.isNullOrBlank()) {
             val ids = allSaved.split(",")
             val loadedAll =
                 ids.mapNotNull { id ->
-                    (CatalogColumn.availableStaticColumns + CatalogColumn.availableInventoryColumns).find { it.id == id }
+                    (TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns).find { it.id == id }
                         ?: if (id.startsWith("dyn_")) {
                             val key = id.removePrefix("dyn_")
-                            CatalogColumn.DynamicDetail(key, aliases = schemaDynamicAliases[key] ?: emptyList())
+                            TableColumn.DynamicDetail(key, aliases = schemaDynamicAliases[key] ?: emptyList())
                         } else {
                             null
                         }
                 }.filter { col ->
-                    col !is CatalogColumn.DynamicDetail || schemaAvailableCols.contains(col)
+                    col !is TableColumn.DynamicDetail || schemaAvailableCols.contains(col)
                 }.distinctBy { it.id }.distinctBy { it.displayTitle }
 
             val missing = schemaAvailableCols - loadedAll.toSet()
@@ -78,17 +76,17 @@ class LayoutSettingsManager(
 
     fun saveAllColumns(
         categoryId: String?,
-        columns: List<CatalogColumn>,
+        columns: List<TableColumn>,
     ) {
         databaseSettingsRepository?.upsertSetting(getSettingKey(SETTING_ALL_COLUMNS, categoryId), columns.joinToString(",") { it.id })
     }
 
     fun loadVisibleColumns(
         categoryId: String?,
-        allColumns: List<CatalogColumn>,
-        schemaDefaultCols: List<CatalogColumn>,
+        allColumns: List<TableColumn>,
+        schemaDefaultCols: List<TableColumn>,
         isTable: Boolean,
-    ): List<CatalogColumn> {
+    ): List<TableColumn> {
         val key = if (isTable) SETTING_VISIBLE_COLUMNS else SETTING_CARD_VISIBLE_COLUMNS
         val saved = settingsRepository?.getSetting(getSettingKey(key, categoryId))
         return if (!saved.isNullOrBlank()) {
@@ -102,7 +100,7 @@ class LayoutSettingsManager(
 
     fun saveVisibleColumns(
         categoryId: String?,
-        columns: List<CatalogColumn>,
+        columns: List<TableColumn>,
         isTable: Boolean,
     ) {
         val key = if (isTable) SETTING_VISIBLE_COLUMNS else SETTING_CARD_VISIBLE_COLUMNS
@@ -112,8 +110,8 @@ class LayoutSettingsManager(
 
     fun loadCardSettings(
         categoryId: String?,
-        allColumns: List<CatalogColumn>,
-        schemaDefaultCols: List<CatalogColumn>,
+        allColumns: List<TableColumn>,
+        schemaDefaultCols: List<TableColumn>,
     ): CardLayoutSettings {
         val visibleColumns = loadVisibleColumns(categoryId, allColumns, schemaDefaultCols, isTable = false)
         val spacing = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_COLUMN_SPACING, categoryId))?.toFloatOrNull() ?: 32f
@@ -146,8 +144,8 @@ class LayoutSettingsManager(
 
     fun loadTableSettings(
         categoryId: String?,
-        allColumns: List<CatalogColumn>,
-        schemaDefaultCols: List<CatalogColumn>,
+        allColumns: List<TableColumn>,
+        schemaDefaultCols: List<TableColumn>,
     ): TableLayoutSettings {
         val visibleColumns = loadVisibleColumns(categoryId, allColumns, schemaDefaultCols, isTable = true)
         val titleFieldCount = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_TABLE_TITLE_FIELDS, categoryId))?.toIntOrNull() ?: 0
@@ -172,7 +170,7 @@ class LayoutSettingsManager(
 
     fun loadDetailSettings(
         categoryId: String?,
-        allColumns: List<CatalogColumn>,
+        allColumns: List<TableColumn>,
     ): DetailLayoutSettings {
         val savedGeneral = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_DETAIL_GENERAL_FIELDS, categoryId))
         val savedSpecifics = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_DETAIL_SPECIFICS_FIELDS, categoryId))
@@ -190,21 +188,21 @@ class LayoutSettingsManager(
 
             val loadedSpecifics = if (savedSpecifics.isBlank()) emptyList() else savedSpecifics.split(",").filter { it in allColumnIds }
             val existingIds = generalList.toSet() + loadedSpecifics.toSet() + hiddenList.toSet()
-            val missingIds = allColumnIds - existingIds - CatalogColumn.Image.id
+            val missingIds = allColumnIds - existingIds - TableColumn.Image.id
 
             specificsList = loadedSpecifics + missingIds
         } else {
             val defaultGeneral =
                 listOf(
-                    CatalogColumn.Country.id, CatalogColumn.Title.id, CatalogColumn.SourceRef.id,
-                    CatalogColumn.DataSource.id, CatalogColumn.CatalogCode.id, CatalogColumn.Publisher.id,
-                    CatalogColumn.Category.id, CatalogColumn.Issued.id, CatalogColumn.FaceValue.id,
-                    CatalogColumn.Denomination.id, CatalogColumn.MajorVariant.id, CatalogColumn.MinorVariant.id,
-                    CatalogColumn.Overprint.id,
+                    TableColumn.Country.id, TableColumn.Title.id, TableColumn.SourceRef.id,
+                    TableColumn.DataSource.id, TableColumn.CatalogCode.id, TableColumn.Publisher.id,
+                    TableColumn.Category.id, TableColumn.Issued.id, TableColumn.FaceValue.id,
+                    TableColumn.Denomination.id, TableColumn.MajorVariant.id, TableColumn.MinorVariant.id,
+                    TableColumn.Overprint.id,
                 )
             generalList = allColumns.map { it.id }.filter { it in defaultGeneral }
             hiddenList = allColumns.map { it.id }.filter { it.startsWith("dyn_Ord ") || it.startsWith("dyn_Zst") }
-            specificsList = allColumns.map { it.id }.filter { it !in generalList && it !in hiddenList && it != CatalogColumn.Image.id }
+            specificsList = allColumns.map { it.id }.filter { it !in generalList && it !in hiddenList && it != TableColumn.Image.id }
         }
 
         val abbrSaved = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_DETAIL_COLUMN_ABBREVIATIONS, categoryId))

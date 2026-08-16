@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
+import org.edranor.timbrix.ui.components.table.TableColumn
 
 /**
  * A composable that displays a paginated list of catalog items in a card format.
@@ -43,7 +43,7 @@ import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
 @Composable
 fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogCardView(
     items: List<T>,
-    visibleColumns: List<CatalogColumn>,
+    visibleColumns: List<TableColumn>,
     columnAbbreviations: Map<String, String> = emptyMap(),
     onNextPage: () -> Unit,
     variantCache: Map<String, List<ReferenceItemModel>>,

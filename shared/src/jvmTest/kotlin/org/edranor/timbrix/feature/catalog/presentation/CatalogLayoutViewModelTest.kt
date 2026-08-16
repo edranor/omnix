@@ -17,6 +17,8 @@ import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.database.TimbrixDatabase
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.edranor.timbrix.ui.components.table.ColumnAlignment
+import org.edranor.timbrix.ui.components.table.TableColumn
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -36,7 +38,7 @@ class CatalogLayoutViewModelTest {
 
     @Before
     fun setup() {
-        println(org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.availableStaticColumns.size)
+        println(org.edranor.timbrix.ui.components.table.TableColumn.availableStaticColumns.size)
         val testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
 
@@ -93,7 +95,7 @@ class CatalogLayoutViewModelTest {
             // After loading, all columns should be populated with defaults
             val state = viewModel.state.value
             assertTrue(state.allColumns.isNotEmpty())
-            assertTrue(state.allColumns.contains(CatalogColumn.Image))
+            assertTrue(state.allColumns.contains(TableColumn.Image))
         }
 
     @Test
@@ -105,7 +107,7 @@ class CatalogLayoutViewModelTest {
             viewModel.setActiveCategory(categoryId)
             advanceUntilIdle()
 
-            val titleCol = CatalogColumn.Title
+            val titleCol = TableColumn.Title
             // Default is usually Left
             assertEquals(ColumnAlignment.Left, titleCol.alignment)
 
@@ -163,7 +165,7 @@ class CatalogLayoutViewModelTest {
             viewModel.setActiveCategory(categoriesRepository.getAllCategories().first().first().id)
             advanceUntilIdle()
 
-            val col = CatalogColumn.Title
+            val col = TableColumn.Title
 
             viewModel.setColumnAbbreviation(col, "Ttl")
             assertEquals("Ttl", viewModel.state.value.tableSettings.abbreviations[col.id])
@@ -238,7 +240,7 @@ class CatalogLayoutViewModelTest {
     @Test
     fun testRepeatedTitleColumns() =
         runTest {
-            val col = CatalogColumn.Title
+            val col = TableColumn.Title
 
             // Table View
             viewModel.setTableView(true)
@@ -258,7 +260,7 @@ class CatalogLayoutViewModelTest {
     @Test
     fun testSetColumnWeight() =
         runTest {
-            val col = CatalogColumn.Title
+            val col = TableColumn.Title
             viewModel.setColumnWeight(col, 2.5f)
             assertEquals(2.5f, viewModel.state.value.columnWeights[col.id])
         }
@@ -311,7 +313,7 @@ class CatalogLayoutViewModelTest {
 
             assertTrue(completeCalled)
             val state = viewModel.state.first()
-            val dynamicCols = state.allColumns.filterIsInstance<CatalogColumn.DynamicDetail>()
+            val dynamicCols = state.allColumns.filterIsInstance<TableColumn.DynamicDetail>()
             assertEquals(2, dynamicCols.size)
             assertTrue(dynamicCols.any { it.id == "dyn_color" })
             assertTrue(dynamicCols.any { it.id == "dyn_perforation" })

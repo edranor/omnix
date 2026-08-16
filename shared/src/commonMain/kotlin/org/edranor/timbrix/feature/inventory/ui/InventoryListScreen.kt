@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import org.edranor.timbrix.feature.catalog.ui.*
 import org.edranor.timbrix.feature.inventory.presentation.InventoryLayoutViewModel
 import org.edranor.timbrix.feature.inventory.presentation.InventoryListViewModel
+import org.edranor.timbrix.ui.components.table.DataTableView
 import org.koin.compose.viewmodel.koinViewModel
 import timbrix_kmp.shared.generated.resources.*
 
@@ -65,7 +66,7 @@ fun InventoryListScreen(
 
     val dynamicDetails =
         remember(allColumns) {
-            allColumns.filterIsInstance<org.edranor.timbrix.feature.catalog.presentation.CatalogColumn.DynamicDetail>()
+            allColumns.filterIsInstance<org.edranor.timbrix.ui.components.table.TableColumn.DynamicDetail>()
                 .map { it.jsonKey }
                 .sorted()
         }
@@ -542,7 +543,7 @@ fun InventoryListScreen(
                         val tableRepeatedTitleColumnIds = layoutState.tableSettings.repeatedTitleColumnIds
                         val tableColumnSpacing = layoutState.tableSettings.columnSpacing
 
-                        CatalogTableView(
+                        DataTableView(
                             items = items!!,
                             visibleColumns = visibleColumns,
                             columnAlignments = columnAlignments,

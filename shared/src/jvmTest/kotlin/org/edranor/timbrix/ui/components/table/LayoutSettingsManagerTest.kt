@@ -1,12 +1,10 @@
-package org.edranor.timbrix.feature.catalog.presentation.layout
+package org.edranor.timbrix.ui.components.table
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.russhwolf.settings.MapSettings
 import org.edranor.timbrix.data.repository.DatabaseSettingsRepository
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.database.TimbrixDatabase
-import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
-import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -39,8 +37,8 @@ class LayoutSettingsManagerTest {
 
     @Test
     fun testLoadCardSettingsDefaults() {
-        val allCols = listOf(CatalogColumn.Title, CatalogColumn.Country)
-        val defaultCols = listOf(CatalogColumn.Title)
+        val allCols = listOf(TableColumn.Title, TableColumn.Country)
+        val defaultCols = listOf(TableColumn.Title)
 
         val settings = manager.loadCardSettings("cat1", allCols, defaultCols)
 
@@ -54,15 +52,15 @@ class LayoutSettingsManagerTest {
 
     @Test
     fun testSaveAndLoadVisibleColumns() {
-        val allCols = listOf(CatalogColumn.Title, CatalogColumn.Country, CatalogColumn.Variant)
-        val defaultCols = listOf(CatalogColumn.Title)
+        val allCols = listOf(TableColumn.Title, TableColumn.Country, TableColumn.Variant)
+        val defaultCols = listOf(TableColumn.Title)
 
         // Save for table
-        val newTableCols = listOf(CatalogColumn.Country, CatalogColumn.Variant)
+        val newTableCols = listOf(TableColumn.Country, TableColumn.Variant)
         manager.saveVisibleColumns("cat2", newTableCols, isTable = true)
 
         // Save for card
-        val newCardCols = listOf(CatalogColumn.Country)
+        val newCardCols = listOf(TableColumn.Country)
         manager.saveVisibleColumns("cat2", newCardCols, isTable = false)
 
         val loadedTableCols = manager.loadVisibleColumns("cat2", allCols, defaultCols, isTable = true)
@@ -74,26 +72,26 @@ class LayoutSettingsManagerTest {
 
     @Test
     fun testLoadDetailSettingsDefaults() {
-        val allCols = listOf(CatalogColumn.Title, CatalogColumn.Country, CatalogColumn.Variant)
+        val allCols = listOf(TableColumn.Title, TableColumn.Country, TableColumn.Variant)
         val settings = manager.loadDetailSettings("cat1", allCols)
 
-        assertTrue(settings.generalFields.contains(CatalogColumn.Title.id))
-        assertTrue(settings.generalFields.contains(CatalogColumn.Country.id))
-        assertTrue(settings.specificsFields.contains(CatalogColumn.Variant.id))
+        assertTrue(settings.generalFields.contains(TableColumn.Title.id))
+        assertTrue(settings.generalFields.contains(TableColumn.Country.id))
+        assertTrue(settings.specificsFields.contains(TableColumn.Variant.id))
     }
 
     @Test
     fun testSaveAndLoadAlignments() {
-        val alignments = mapOf(CatalogColumn.Title.id to ColumnAlignment.Center)
+        val alignments = mapOf(TableColumn.Title.id to ColumnAlignment.Center)
         manager.saveSetting(
             "cat1",
             LayoutSettingsManager.SETTING_COLUMN_ALIGNMENTS,
-            "${CatalogColumn.Title.id}:Center",
+            "${TableColumn.Title.id}:Center",
             useDatabaseSettings = false,
         )
 
         val loaded = manager.loadAlignments("cat1")
-        assertEquals(ColumnAlignment.Center, loaded[CatalogColumn.Title.id])
+        assertEquals(ColumnAlignment.Center, loaded[TableColumn.Title.id])
     }
 
     @Test
@@ -101,17 +99,17 @@ class LayoutSettingsManagerTest {
         manager.saveSetting(
             "cat1",
             LayoutSettingsManager.SETTING_COLUMN_WEIGHTS,
-            "${CatalogColumn.Title.id}:2.5",
+            "${TableColumn.Title.id}:2.5",
             useDatabaseSettings = false,
         )
         val loaded = manager.loadWeights("cat1")
-        assertEquals(2.5f, loaded[CatalogColumn.Title.id])
+        assertEquals(2.5f, loaded[TableColumn.Title.id])
     }
 
     @Test
     fun testLoadTableSettingsDefaults() {
-        val allCols = listOf(CatalogColumn.Title, CatalogColumn.Country)
-        val defaultCols = listOf(CatalogColumn.Title)
+        val allCols = listOf(TableColumn.Title, TableColumn.Country)
+        val defaultCols = listOf(TableColumn.Title)
 
         val settings = manager.loadTableSettings("cat1", allCols, defaultCols)
 

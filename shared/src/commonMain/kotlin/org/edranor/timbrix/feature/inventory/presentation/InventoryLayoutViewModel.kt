@@ -16,11 +16,11 @@ import kotlinx.serialization.json.jsonArray
 import org.edranor.timbrix.data.repository.DatabaseSettingsRepository
 import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
-import org.edranor.timbrix.feature.catalog.presentation.CatalogColumn
-import org.edranor.timbrix.feature.catalog.presentation.ColumnAlignment
-import org.edranor.timbrix.feature.catalog.presentation.layout.LayoutSettingsManager
-import org.edranor.timbrix.feature.catalog.presentation.layout.LayoutState
 import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
+import org.edranor.timbrix.ui.components.table.ColumnAlignment
+import org.edranor.timbrix.ui.components.table.LayoutSettingsManager
+import org.edranor.timbrix.ui.components.table.LayoutState
+import org.edranor.timbrix.ui.components.table.TableColumn
 
 class InventoryLayoutViewModel(
     private val settingsRepository: SettingsRepository?,
@@ -81,24 +81,24 @@ class InventoryLayoutViewModel(
             }
 
             var schemaAvailableCols =
-                ((CatalogColumn.availableStaticColumns + CatalogColumn.availableInventoryColumns).map { it.id } + (schemaAvailable ?: emptyList()))
+                ((TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns).map { it.id } + (schemaAvailable ?: emptyList()))
                     .distinct().mapNotNull { id ->
-                        (CatalogColumn.availableStaticColumns + CatalogColumn.availableInventoryColumns).find { it.id == id }
-                            ?: if (id.startsWith("dyn_")) CatalogColumn.DynamicDetail(id.removePrefix("dyn_"), aliases = schemaDynamicAliases[id.removePrefix("dyn_")] ?: emptyList()) else null
+                        (TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns).find { it.id == id }
+                            ?: if (id.startsWith("dyn_")) TableColumn.DynamicDetail(id.removePrefix("dyn_"), aliases = schemaDynamicAliases[id.removePrefix("dyn_")] ?: emptyList()) else null
                     }
-            if (!schemaAvailableCols.contains(CatalogColumn.Image)) schemaAvailableCols = listOf(CatalogColumn.Image) + schemaAvailableCols
+            if (!schemaAvailableCols.contains(TableColumn.Image)) schemaAvailableCols = listOf(TableColumn.Image) + schemaAvailableCols
 
             var schemaDefaultCols =
                 (
-                    (listOf(CatalogColumn.Image, CatalogColumn.CatalogCode, CatalogColumn.Title, CatalogColumn.Variant) + CatalogColumn.availableInventoryColumns).map {
+                    (listOf(TableColumn.Image, TableColumn.CatalogCode, TableColumn.Title, TableColumn.Variant) + TableColumn.availableInventoryColumns).map {
                         it.id
                     } + (schemaDefaultTable ?: emptyList())
                 )
                     .distinct().mapNotNull { id ->
-                        (CatalogColumn.availableStaticColumns + CatalogColumn.availableInventoryColumns).find { it.id == id }
-                            ?: if (id.startsWith("dyn_")) CatalogColumn.DynamicDetail(id.removePrefix("dyn_"), aliases = schemaDynamicAliases[id.removePrefix("dyn_")] ?: emptyList()) else null
+                        (TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns).find { it.id == id }
+                            ?: if (id.startsWith("dyn_")) TableColumn.DynamicDetail(id.removePrefix("dyn_"), aliases = schemaDynamicAliases[id.removePrefix("dyn_")] ?: emptyList()) else null
                     }
-            if (!schemaDefaultCols.contains(CatalogColumn.Image)) schemaDefaultCols = listOf(CatalogColumn.Image) + schemaDefaultCols
+            if (!schemaDefaultCols.contains(TableColumn.Image)) schemaDefaultCols = listOf(TableColumn.Image) + schemaDefaultCols
 
             val allCols = settingsManager.loadAllColumns(catId, schemaDynamicAliases, schemaAvailableCols)
 
@@ -108,8 +108,8 @@ class InventoryLayoutViewModel(
             val hasMigratedImageCol = settingsRepository?.getSetting(migrationKey) == "true"
             if (!hasMigratedImageCol) {
                 val list = finalAllCols.toMutableList()
-                list.remove(CatalogColumn.Image)
-                list.add(0, CatalogColumn.Image)
+                list.remove(TableColumn.Image)
+                list.add(0, TableColumn.Image)
                 finalAllCols = list
                 settingsManager.saveAllColumns(catId, finalAllCols)
                 settingsRepository?.upsertSetting(migrationKey, "true")
@@ -125,13 +125,13 @@ class InventoryLayoutViewModel(
             if (!hasMigratedImageCol) {
                 finalCardCols =
                     finalCardCols.toMutableList().apply {
-                        remove(CatalogColumn.Image)
-                        add(0, CatalogColumn.Image)
+                        remove(TableColumn.Image)
+                        add(0, TableColumn.Image)
                     }
                 finalTableCols =
                     finalTableCols.toMutableList().apply {
-                        remove(CatalogColumn.Image)
-                        add(0, CatalogColumn.Image)
+                        remove(TableColumn.Image)
+                        add(0, TableColumn.Image)
                     }
                 settingsManager.saveVisibleColumns(catId, finalCardCols, isTable = false)
                 settingsManager.saveVisibleColumns(catId, finalTableCols, isTable = true)
@@ -179,18 +179,18 @@ class InventoryLayoutViewModel(
                 val dynamicKeys = repo.getDistinctDetailKeys(activeCategoryId.value)
                 val newDynamicColumns =
                     dynamicKeys.filter { it !in ignoredKeys }.map {
-                        CatalogColumn.DynamicDetail(it, aliases = schemaDynamicAliases[it] ?: emptyList())
+                        TableColumn.DynamicDetail(it, aliases = schemaDynamicAliases[it] ?: emptyList())
                     }
 
                 val currentAll = _state.value.allColumns
                 val updatedAll =
                     currentAll.map { existingCol ->
-                        if (existingCol is CatalogColumn.DynamicDetail) newDynamicColumns.find { it.id == existingCol.id } ?: existingCol else existingCol
+                        if (existingCol is TableColumn.DynamicDetail) newDynamicColumns.find { it.id == existingCol.id } ?: existingCol else existingCol
                     }
 
                 val unseenDynamic = newDynamicColumns.filterNot { updatedAll.contains(it) }
                 val unseenStatic =
-                    (CatalogColumn.availableStaticColumns + CatalogColumn.availableInventoryColumns).filterNot {
+                    (TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns).filterNot {
                         updatedAll.contains(
                             it,
                         )
@@ -220,14 +220,14 @@ class InventoryLayoutViewModel(
         _state.update { it.copy(isTableView = isTableView) }
     }
 
-    fun toggleColumn(column: CatalogColumn) {
+    fun toggleColumn(column: TableColumn) {
         val isTable = _state.value.isTableView
         val currentVisible = if (isTable) _state.value.tableSettings.visibleColumns else _state.value.cardSettings.visibleColumns
         val updated = if (currentVisible.contains(column)) currentVisible - column else currentVisible + column
         val ordered =
             _state.value.allColumns.filter {
                 it in updated
-            } + updated.filterIsInstance<CatalogColumn.DynamicDetail>().filterNot { it in _state.value.allColumns }
+            } + updated.filterIsInstance<TableColumn.DynamicDetail>().filterNot { it in _state.value.allColumns }
 
         _state.update {
             if (isTable) {
@@ -254,7 +254,7 @@ class InventoryLayoutViewModel(
         val orderedVisible =
             list.filter {
                 it in currentVisible
-            } + currentVisible.filterIsInstance<CatalogColumn.DynamicDetail>().filterNot { it in list }
+            } + currentVisible.filterIsInstance<TableColumn.DynamicDetail>().filterNot { it in list }
 
         _state.update {
             if (isTable) {
@@ -289,7 +289,7 @@ class InventoryLayoutViewModel(
         settingsManager.saveSetting(catId, LayoutSettingsManager.SETTING_DETAIL_COLUMN_ABBREVIATIONS, serialized)
     }
 
-    fun toggleColumnAlignment(column: CatalogColumn) {
+    fun toggleColumnAlignment(column: TableColumn) {
         val catId = activeCategoryId.value
         val currentMap = _state.value.columnAlignments.toMutableMap()
         val currentAlignment = currentMap[column.id] ?: column.alignment
@@ -308,7 +308,7 @@ class InventoryLayoutViewModel(
     }
 
     fun setColumnWeight(
-        column: CatalogColumn,
+        column: TableColumn,
         weight: Float,
     ) {
         val catId = activeCategoryId.value
@@ -321,7 +321,7 @@ class InventoryLayoutViewModel(
     }
 
     fun setColumnAbbreviation(
-        column: CatalogColumn,
+        column: TableColumn,
         abbr: String,
     ) {
         val catId = activeCategoryId.value
@@ -387,7 +387,7 @@ class InventoryLayoutViewModel(
         settingsManager.saveSetting(activeCategoryId.value, LayoutSettingsManager.SETTING_CARD_TITLE_SPACING, spacing.toString(), false)
     }
 
-    fun toggleCardRepeatedTitleColumn(column: CatalogColumn) {
+    fun toggleCardRepeatedTitleColumn(column: TableColumn) {
         val current = _state.value.cardSettings.repeatedTitleColumnIds.toMutableSet()
         if (current.contains(column.id)) current.remove(column.id) else current.add(column.id)
         _state.update { it.copy(cardSettings = it.cardSettings.copy(repeatedTitleColumnIds = current)) }
@@ -414,7 +414,7 @@ class InventoryLayoutViewModel(
         settingsManager.saveSetting(activeCategoryId.value, LayoutSettingsManager.SETTING_CARD_SHOW_IMAGES, newValue.toString())
     }
 
-    fun toggleTableRepeatedTitleColumn(column: CatalogColumn) {
+    fun toggleTableRepeatedTitleColumn(column: TableColumn) {
         val current = _state.value.tableSettings.repeatedTitleColumnIds.toMutableSet()
         if (current.contains(column.id)) current.remove(column.id) else current.add(column.id)
         _state.update { it.copy(tableSettings = it.tableSettings.copy(repeatedTitleColumnIds = current)) }
