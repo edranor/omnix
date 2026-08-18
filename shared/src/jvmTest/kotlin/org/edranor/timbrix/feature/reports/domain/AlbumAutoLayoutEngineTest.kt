@@ -137,6 +137,7 @@ class AlbumAutoLayoutEngineTest {
                     default_header = null,
                     default_sub_header = null,
                     default_footer = null,
+                    dataset_id = null,
                     created_at = "2026-01-01T00:00:00Z",
                 )
 

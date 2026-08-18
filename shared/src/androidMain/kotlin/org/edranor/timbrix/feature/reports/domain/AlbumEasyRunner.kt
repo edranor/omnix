@@ -4,5 +4,5 @@ actual class AlbumEasyRunner {
     actual fun generatePdf(
         executablePath: String,
         sourceFilePath: String,
-    ): Boolean = false
+    ): AlbumEasyResult = AlbumEasyResult(false, "Not supported on Android")
 }

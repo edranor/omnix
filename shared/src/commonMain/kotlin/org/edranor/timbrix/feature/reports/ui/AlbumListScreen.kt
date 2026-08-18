@@ -21,11 +21,16 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -78,6 +83,11 @@ fun AlbumListScreen(
         }
     }
 
+    var selectedTemplate by remember { mutableStateOf<String?>(null) }
+    var templateDropdownExpanded by remember { mutableStateOf(false) }
+    val templates by viewModel.templates.collectAsState()
+    val datasets by viewModel.datasets.collectAsState()
+
     val focusRequester = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
 
     if (showCreateDialog) {
@@ -96,7 +106,7 @@ fun AlbumListScreen(
                         onValueChange = { newAlbumName = it },
                         singleLine = true,
                         placeholder = { Text("e.g. My Stamps 2026") },
-                        modifier = Modifier.focusRequester(focusRequester),
+                        modifier = Modifier.focusRequester(focusRequester).fillMaxWidth(),
                         keyboardOptions =
                             KeyboardOptions(
                                 imeAction = ImeAction.Done,
@@ -105,21 +115,59 @@ fun AlbumListScreen(
                             KeyboardActions(
                                 onDone = {
                                     if (newAlbumName.isNotBlank()) {
-                                        viewModel.createAlbum(newAlbumName, null)
+                                        viewModel.createAlbum(newAlbumName, selectedTemplate)
                                         showCreateDialog = false
                                         newAlbumName = ""
+                                        selectedTemplate = null
                                     }
                                 },
                             ),
                     )
+                    Spacer(modifier = Modifier.size(Dimens.spacingMedium))
+                    Text("Select a Template (optional):")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    ExposedDropdownMenuBox(
+                        expanded = templateDropdownExpanded,
+                        onExpandedChange = { templateDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = selectedTemplate ?: "None",
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = templateDropdownExpanded) },
+                            modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = templateDropdownExpanded,
+                            onDismissRequest = { templateDropdownExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None") },
+                                onClick = {
+                                    selectedTemplate = null
+                                    templateDropdownExpanded = false
+                                },
+                            )
+                            templates.forEach { template ->
+                                DropdownMenuItem(
+                                    text = { Text(template) },
+                                    onClick = {
+                                        selectedTemplate = template
+                                        templateDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
                 androidx.compose.material3.Button(onClick = {
                     if (newAlbumName.isNotBlank()) {
-                        viewModel.createAlbum(newAlbumName, null)
+                        viewModel.createAlbum(newAlbumName, selectedTemplate)
                         showCreateDialog = false
                         newAlbumName = ""
+                        selectedTemplate = null
                     }
                 }) {
                     Text("Create")
@@ -132,6 +180,17 @@ fun AlbumListScreen(
             },
         )
     }
+
+    var albumToEdit by remember { mutableStateOf<org.edranor.timbrix.database.Printable_album?>(null) }
+    var editAlbumName by remember { mutableStateOf("") }
+    var editSelectedTemplate by remember { mutableStateOf<String?>(null) }
+    var editTemplateDropdownExpanded by remember { mutableStateOf(false) }
+    var editSelectedDataset by remember { mutableStateOf<String?>(null) }
+    var editDatasetDropdownExpanded by remember { mutableStateOf(false) }
+
+    var editHSpacing by remember { mutableStateOf("") }
+    var editVSpacing by remember { mutableStateOf("") }
+    var editMountBorder by remember { mutableStateOf("") }
 
     if (albumToDelete != null) {
         AlertDialog(
@@ -154,6 +213,158 @@ fun AlbumListScreen(
         )
     }
 
+    if (albumToEdit != null) {
+        androidx.compose.runtime.LaunchedEffect(albumToEdit) {
+            editAlbumName = albumToEdit?.name ?: ""
+            editSelectedTemplate = albumToEdit?.template_filename
+            editSelectedDataset = albumToEdit?.dataset_id
+            editHSpacing = albumToEdit?.horizontal_spacing?.toString() ?: "5.0"
+            editVSpacing = albumToEdit?.vertical_spacing?.toString() ?: "5.0"
+            editMountBorder = albumToEdit?.mount_border_size?.toString() ?: "2.0"
+        }
+        AlertDialog(
+            onDismissRequest = { albumToEdit = null },
+            title = { Text("Edit Album") },
+            text = {
+                Column {
+                    Text("Album Name:")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    OutlinedTextField(
+                        value = editAlbumName,
+                        onValueChange = { editAlbumName = it },
+                        singleLine = true,
+                        placeholder = { Text("e.g. My Stamps 2026") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(modifier = Modifier.size(Dimens.spacingMedium))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = editHSpacing,
+                            onValueChange = { editHSpacing = it },
+                            label = { Text("Horiz. Space (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = editVSpacing,
+                            onValueChange = { editVSpacing = it },
+                            label = { Text("Vert. Space (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    OutlinedTextField(
+                        value = editMountBorder,
+                        onValueChange = { editMountBorder = it },
+                        label = { Text("Mount Border (mm)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingMedium))
+                    Text("Select a Template (optional):")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    ExposedDropdownMenuBox(
+                        expanded = editTemplateDropdownExpanded,
+                        onExpandedChange = { editTemplateDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = editSelectedTemplate ?: "None",
+                            onValueChange = {},
+                            readOnly = true,
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editTemplateDropdownExpanded) },
+                        )
+                        ExposedDropdownMenu(
+                            expanded = editTemplateDropdownExpanded,
+                            onDismissRequest = { editTemplateDropdownExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None") },
+                                onClick = {
+                                    editSelectedTemplate = null
+                                    editTemplateDropdownExpanded = false
+                                },
+                            )
+                            templates.forEach { template ->
+                                DropdownMenuItem(
+                                    text = { Text(template) },
+                                    onClick = {
+                                        editSelectedTemplate = template
+                                        editTemplateDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingMedium))
+                    Text("Select Default Dataset (optional):")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    ExposedDropdownMenuBox(
+                        expanded = editDatasetDropdownExpanded,
+                        onExpandedChange = { editDatasetDropdownExpanded = it },
+                    ) {
+                        val datasetName = datasets.find { it.id == editSelectedDataset }?.name ?: "None"
+                        OutlinedTextField(
+                            value = datasetName,
+                            onValueChange = {},
+                            readOnly = true,
+                            modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editDatasetDropdownExpanded) },
+                        )
+                        ExposedDropdownMenu(
+                            expanded = editDatasetDropdownExpanded,
+                            onDismissRequest = { editDatasetDropdownExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None") },
+                                onClick = {
+                                    editSelectedDataset = null
+                                    editDatasetDropdownExpanded = false
+                                },
+                            )
+                            datasets.forEach { dataset ->
+                                DropdownMenuItem(
+                                    text = { Text(dataset.name) },
+                                    onClick = {
+                                        editSelectedDataset = dataset.id
+                                        editDatasetDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (editAlbumName.isNotBlank() && albumToEdit != null) {
+                        val hSpace = editHSpacing.toDoubleOrNull() ?: albumToEdit!!.horizontal_spacing
+                        val vSpace = editVSpacing.toDoubleOrNull() ?: albumToEdit!!.vertical_spacing
+                        val mBorder = editMountBorder.toDoubleOrNull() ?: albumToEdit!!.mount_border_size
+                        viewModel.updateAlbum(
+                            albumToEdit!!.copy(
+                                name = editAlbumName,
+                                template_filename = editSelectedTemplate,
+                                dataset_id = editSelectedDataset,
+                                horizontal_spacing = hSpace,
+                                vertical_spacing = vSpace,
+                                mount_border_size = mBorder,
+                            ),
+                        )
+                        albumToEdit = null
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { albumToEdit = null }) { Text("Cancel") }
+            },
+        )
+    }
+
     Scaffold(
         snackbarHost = {
             androidx.compose.material3.SnackbarHost(hostState = snackbarHostState) { data ->
@@ -167,7 +378,7 @@ fun AlbumListScreen(
         },
         topBar = {
             TopAppBar(
-                title = { Text("Reports & Albums") },
+                title = { Text("Albums") },
                 navigationIcon = {
                     IconButton(onClick = onOpenDrawer) {
                         Icon(imageVector = Icons.Outlined.Menu, contentDescription = "Menu")
@@ -267,6 +478,17 @@ fun AlbumListScreen(
                                         text = "Template: ${album.template_filename ?: "None"}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                IconButton(onClick = {
+                                    editAlbumName = album.name
+                                    editSelectedTemplate = album.template_filename
+                                    albumToEdit = album
+                                }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = "Edit Album",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 IconButton(onClick = { albumToDelete = album.id }) {

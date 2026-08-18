@@ -40,6 +40,7 @@ val appModule =
         factory { org.edranor.timbrix.exporter.JsonExporter(get(), get(), get(), get(), get(), get()) }
         factory { CatalogLayoutViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
         factory { CatalogViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
+        factory { org.edranor.timbrix.feature.catalog.presentation.AddToAlbumViewModel(get(), get()) }
         factory { PublishersViewModel(getOrNull()) }
         factory { CategoriesViewModel(getOrNull(), getOrNull(), getOrNull()) }
         factory { ConditionsViewModel(getOrNull()) }
@@ -71,11 +72,11 @@ val appModule =
         }
         factory { org.edranor.timbrix.feature.reports.domain.AlbumEasyRunner() }
         factory { org.edranor.timbrix.feature.reports.domain.AlbumEasyGenerator(get(), get()) }
-        factory { org.edranor.timbrix.feature.reports.presentation.TemplateManagementViewModel(get()) }
-        factory { org.edranor.timbrix.feature.reports.presentation.AlbumListViewModel(get()) }
+        factory { org.edranor.timbrix.feature.reports.presentation.TemplateManagementViewModel(get(), get(), get()) }
+        factory { org.edranor.timbrix.feature.reports.presentation.AlbumListViewModel(get(), getOrNull()) }
         factory { org.edranor.timbrix.feature.reports.presentation.AlbumEditorViewModel(get(), get(), get(), get()) }
         factory { org.edranor.timbrix.feature.reports.domain.AlbumAutoLayoutEngine(get()) }
-        factory { org.edranor.timbrix.feature.reports.presentation.PageEditorViewModel(get(), get()) }
+        factory { org.edranor.timbrix.feature.reports.presentation.PageEditorViewModel(get(), get(), get(), get(), get(), get(), get()) }
     }
 
 /**

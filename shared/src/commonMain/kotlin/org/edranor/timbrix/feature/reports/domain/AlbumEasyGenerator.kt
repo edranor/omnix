@@ -48,7 +48,7 @@ class AlbumEasyGenerator(
                         }
 
                         mapOf(
-                            "type" to element.element_type,
+                            "type" to element.element_type.uppercase(),
                             "title" to title,
                             "width" to w,
                             "height" to h,

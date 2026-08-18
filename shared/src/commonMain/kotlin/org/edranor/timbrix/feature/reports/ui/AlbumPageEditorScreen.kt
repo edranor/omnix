@@ -5,18 +5,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.PostAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -28,11 +32,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import org.edranor.timbrix.feature.reports.presentation.PageEditorViewModel
 import org.edranor.timbrix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,63 +69,67 @@ fun AlbumPageEditorScreen(
     viewModel: PageEditorViewModel = koinViewModel(),
 ) {
     val elements by viewModel.elements.collectAsState()
+    val itemDetails by viewModel.itemDetails.collectAsState()
+    val album by viewModel.album.collectAsState()
+    val message by viewModel.message.collectAsState()
+
+    val savedDatasets by viewModel.savedDatasets.collectAsState()
+    val pickerSearchQuery by viewModel.pickerSearchQuery.collectAsState()
+    val pickerDataset by viewModel.pickerDataset.collectAsState()
+    val pickerItems by viewModel.pickerItems.collectAsState()
+
+    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
     var showAddMenu by remember { mutableStateOf(false) }
 
     var showAddItemDialog by remember { mutableStateOf(false) }
-    var newItemId by remember { mutableStateOf("") }
 
     var showAddTextDialog by remember { mutableStateOf(false) }
     var newTextContent by remember { mutableStateOf("") }
+
+    var showAddLineBreakDialog by remember { mutableStateOf(false) }
+    var newRowAlignment by remember { mutableStateOf("ES") }
 
     var showAddSpacerDialog by remember { mutableStateOf(false) }
     var newSpacerWidth by remember { mutableStateOf("10.0") }
 
     var editingElementId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(pageId) {
-        viewModel.loadPageElements(pageId)
+    LaunchedEffect(pageId, albumId) {
+        viewModel.loadPageElements(pageId, albumId)
+    }
+
+    LaunchedEffect(message) {
+        message?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearMessage()
+        }
     }
 
     if (showAddItemDialog) {
-        AlertDialog(
-            onDismissRequest = {
+        CatalogPickerDialog(
+            savedDatasets = savedDatasets,
+            searchQuery = pickerSearchQuery,
+            selectedDataset = pickerDataset,
+            items = pickerItems,
+            onSearchQueryChange = { viewModel.searchPickerItems(it) },
+            onDatasetSelected = { viewModel.setPickerDataset(it) },
+            onAddSelected = { selectedIds ->
+                if (editingElementId == null) {
+                    viewModel.addItems(selectedIds)
+                } else {
+                    val element = elements.find { it.id == editingElementId }
+                    if (element != null && selectedIds.isNotEmpty()) {
+                        viewModel.updateElement(element.copy(reference_item_id = selectedIds.first()))
+                    }
+                }
                 showAddItemDialog = false
                 editingElementId = null
             },
-            title = { Text(if (editingElementId == null) "Add Catalog Item" else "Edit Catalog Item") },
-            text = {
-                Column {
-                    Text("Enter Reference Item ID:")
-                    OutlinedTextField(
-                        value = newItemId,
-                        onValueChange = { newItemId = it },
-                        singleLine = true,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (newItemId.isNotBlank()) {
-                        if (editingElementId == null) {
-                            viewModel.addElement(type = "ITEM", referenceItemId = newItemId)
-                        } else {
-                            val element = elements.find { it.id == editingElementId }
-                            if (element != null) {
-                                viewModel.updateElement(element.copy(reference_item_id = newItemId))
-                            }
-                        }
-                        newItemId = ""
-                    }
-                    showAddItemDialog = false
-                    editingElementId = null
-                }) { Text(if (editingElementId == null) "Add" else "Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showAddItemDialog = false
-                    editingElementId = null
-                }) { Text("Cancel") }
+            onLoadImageBlob = { viewModel.loadImageBlob(it) },
+            onDismiss = {
+                showAddItemDialog = false
+                editingElementId = null
             },
         )
     }
@@ -163,6 +177,7 @@ fun AlbumPageEditorScreen(
     }
 
     if (showAddSpacerDialog) {
+        var isAutoCenter by remember { mutableStateOf(newSpacerWidth == "-1.0") }
         AlertDialog(
             onDismissRequest = {
                 showAddSpacerDialog = false
@@ -171,17 +186,26 @@ fun AlbumPageEditorScreen(
             title = { Text(if (editingElementId == null) "Add Spacer" else "Edit Spacer") },
             text = {
                 Column {
-                    Text("Enter width (mm):")
-                    OutlinedTextField(
-                        value = newSpacerWidth,
-                        onValueChange = { newSpacerWidth = it },
-                        singleLine = true,
-                    )
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(
+                            checked = isAutoCenter,
+                            onCheckedChange = { isAutoCenter = it },
+                        )
+                        Text("Auto Center (Fill Space)")
+                    }
+                    if (!isAutoCenter) {
+                        Text("Enter width (mm):")
+                        OutlinedTextField(
+                            value = newSpacerWidth,
+                            onValueChange = { newSpacerWidth = it },
+                            singleLine = true,
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val w = newSpacerWidth.toDoubleOrNull()
+                    val w = if (isAutoCenter) -1.0 else newSpacerWidth.toDoubleOrNull()
                     if (w != null) {
                         if (editingElementId == null) {
                             viewModel.addElement(type = "SPACER", width = w)
@@ -206,23 +230,91 @@ fun AlbumPageEditorScreen(
         )
     }
 
+    if (showAddLineBreakDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showAddLineBreakDialog = false
+                editingElementId = null
+            },
+            title = { Text(if (editingElementId == null) "Add Line Break" else "Edit Line Break") },
+            text = {
+                Column {
+                    Text("Row Layout Style:", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(
+                            selected = newRowAlignment == "FS",
+                            onClick = { newRowAlignment = "FS" },
+                        )
+                        Text("Center (Fixed Gap)")
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(
+                            selected = newRowAlignment == "ES",
+                            onClick = { newRowAlignment = "ES" },
+                        )
+                        Text("Spread Equally")
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(
+                            selected = newRowAlignment == "LS",
+                            onClick = { newRowAlignment = "LS" },
+                        )
+                        Text("Left Align")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (editingElementId == null) {
+                        viewModel.addElement(type = "LINE_BREAK", textAlignment = newRowAlignment)
+                    } else {
+                        val element = elements.find { it.id == editingElementId }
+                        if (element != null) {
+                            viewModel.updateElement(element.copy(text_alignment = newRowAlignment))
+                        }
+                    }
+                    newRowAlignment = "FS"
+                    showAddLineBreakDialog = false
+                    editingElementId = null
+                }) { Text(if (editingElementId == null) "Add" else "Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showAddLineBreakDialog = false
+                    editingElementId = null
+                }) { Text("Cancel") }
+            },
+        )
+    }
+
     Scaffold(
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Page Editor") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.Outlined.ArrowBack, contentDescription = "Back")
-                    }
+                    TooltipIconButton(
+                        text = "Back",
+                        onClick = onBack,
+                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                    )
                 },
                 actions = {
+                    TooltipIconButton(
+                        text = "Generate PDF",
+                        onClick = { viewModel.generatePagePdf() },
+                        icon = Icons.Outlined.PictureAsPdf,
+                    )
                     TextButton(onClick = { viewModel.applyAutoLayout(albumId) }) {
                         Text("Auto-Layout", color = MaterialTheme.colorScheme.primary)
                     }
                     Box {
-                        IconButton(onClick = { showAddMenu = true }) {
-                            Icon(imageVector = Icons.Outlined.PostAdd, contentDescription = "Add Element")
-                        }
+                        TooltipIconButton(
+                            text = "Add Element",
+                            onClick = { showAddMenu = true },
+                            icon = Icons.Outlined.PostAdd,
+                        )
                         DropdownMenu(
                             expanded = showAddMenu,
                             onDismissRequest = { showAddMenu = false },
@@ -252,7 +344,7 @@ fun AlbumPageEditorScreen(
                                 text = { Text("Add Line Break") },
                                 onClick = {
                                     showAddMenu = false
-                                    viewModel.addElement(type = "LINE_BREAK")
+                                    showAddLineBreakDialog = true
                                 },
                             )
                         }
@@ -277,104 +369,296 @@ fun AlbumPageEditorScreen(
             )
         },
     ) { paddingValues ->
-        Box(
+        androidx.compose.foundation.layout.BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
         ) {
-            if (elements.isEmpty()) {
-                Text(
-                    "No elements on this page.",
-                    modifier = Modifier.padding(Dimens.paddingLarge),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            val isWide = maxWidth > 800.dp
+            var showPreview by remember { mutableStateOf(false) }
+
+            if (isWide) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        AlbumElementsList(
+                            elements = elements,
+                            itemDetails = itemDetails,
+                            onMoveUp = { viewModel.moveElementUp(it) },
+                            onMoveDown = { viewModel.moveElementDown(it) },
+                            onDelete = { viewModel.deleteElement(it) },
+                            onReorder = { from, to -> viewModel.reorderElements(from, to) },
+                            onEdit = { element ->
+                                editingElementId = element.id
+                                val typeUpper = element.element_type.uppercase()
+                                if (typeUpper == "TEXT") {
+                                    newTextContent = element.text_content ?: ""
+                                    showAddTextDialog = true
+                                } else if (typeUpper == "SPACER") {
+                                    newSpacerWidth = element.width?.toString() ?: "10.0"
+                                    showAddSpacerDialog = true
+                                } else if (typeUpper == "LINE_BREAK") {
+                                    newRowAlignment = element.text_alignment ?: "FS"
+                                    showAddLineBreakDialog = true
+                                } else if (typeUpper == "ITEM") {
+                                    showAddItemDialog = true
+                                }
+                            },
+                            onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                        )
+                    }
+                    org.edranor.timbrix.feature.reports.ui.components.PageVisualPreview(
+                        album = album,
+                        elements = elements,
+                        itemDetails = itemDetails,
+                        onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                ) {
-                    itemsIndexed(elements) { index, element ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                Column(modifier = Modifier.fillMaxSize()) {
+                    androidx.compose.material3.TabRow(selectedTabIndex = if (showPreview) 1 else 0) {
+                        androidx.compose.material3.Tab(
+                            selected = !showPreview,
+                            onClick = { showPreview = false },
+                            text = { Text("List") },
+                        )
+                        androidx.compose.material3.Tab(
+                            selected = showPreview,
+                            onClick = { showPreview = true },
+                            text = { Text("Preview") },
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        if (showPreview) {
+                            org.edranor.timbrix.feature.reports.ui.components.PageVisualPreview(
+                                album = album,
+                                elements = elements,
+                                itemDetails = itemDetails,
+                                onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                                modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
+                            )
+                        } else {
+                            AlbumElementsList(
+                                elements = elements,
+                                itemDetails = itemDetails,
+                                onMoveUp = { viewModel.moveElementUp(it) },
+                                onMoveDown = { viewModel.moveElementDown(it) },
+                                onDelete = { viewModel.deleteElement(it) },
+                                onReorder = { from, to -> viewModel.reorderElements(from, to) },
+                                onEdit = { element ->
+                                    editingElementId = element.id
+                                    val typeUpper = element.element_type.uppercase()
+                                    if (typeUpper == "TEXT") {
+                                        newTextContent = element.text_content ?: ""
+                                        showAddTextDialog = true
+                                    } else if (typeUpper == "SPACER") {
+                                        newSpacerWidth = element.width?.toString() ?: "10.0"
+                                        showAddSpacerDialog = true
+                                    } else if (typeUpper == "LINE_BREAK") {
+                                        newRowAlignment = element.text_alignment ?: "FS"
+                                        showAddLineBreakDialog = true
+                                    } else if (typeUpper == "ITEM") {
+                                        showAddItemDialog = true
+                                    }
+                                },
+                                onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AlbumElementsList(
+    elements: List<org.edranor.timbrix.database.Page_element>,
+    itemDetails: Map<String, org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel>,
+    onMoveUp: (Int) -> Unit,
+    onMoveDown: (Int) -> Unit,
+    onReorder: ((from: Int, to: Int) -> Unit)? = null,
+    onDelete: (String) -> Unit,
+    onEdit: (org.edranor.timbrix.database.Page_element) -> Unit,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+) {
+    if (elements.isEmpty()) {
+        Text(
+            "No elements on this page.",
+            modifier = Modifier.padding(Dimens.paddingLarge),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        var list by androidx.compose.runtime.remember(elements) { androidx.compose.runtime.mutableStateOf(elements) }
+        val lazyListState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+        var dragFrom by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(-1) }
+        var dragTo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(-1) }
+        val reorderableState =
+            sh.calvin.reorderable.rememberReorderableLazyListState(lazyListState) { from, to ->
+                list = list.toMutableList().apply { add(to.index, removeAt(from.index)) }
+                if (dragFrom == -1) dragFrom = from.index
+                dragTo = to.index
+            }
+
+        LaunchedEffect(reorderableState.isAnyItemDragging) {
+            if (!reorderableState.isAnyItemDragging && dragFrom != -1 && dragTo != -1) {
+                onReorder?.invoke(dragFrom, dragTo)
+                dragFrom = -1
+                dragTo = -1
+            }
+        }
+
+        androidx.compose.foundation.lazy.LazyColumn(
+            state = lazyListState,
+            modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+        ) {
+            items(list, key = { it.id }) { element ->
+                val index = list.indexOf(element)
+                ReorderableItem(reorderableState, key = element.id) { isDragging ->
+                    val elevation = if (isDragging) 8.dp else 1.dp
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = elevation),
+                    ) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                         ) {
-                            Row(
+                            Icon(
+                                imageVector = Icons.Filled.DragHandle,
+                                contentDescription = "Drag Handle",
                                 modifier =
                                     Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val icon =
-                                    when (element.element_type) {
-                                        "ITEM" -> Icons.Outlined.PostAdd
-                                        "TEXT" -> Icons.Outlined.Edit
-                                        "SPACER" -> Icons.Outlined.ArrowForward
-                                        "LINE_BREAK" -> Icons.Outlined.ArrowDownward
-                                        else -> Icons.Outlined.PostAdd
-                                    }
+                                        .padding(end = Dimens.paddingMedium)
+                                        .draggableHandle(),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            val typeUpper = element.element_type.uppercase()
+                            val icon =
+                                when (typeUpper) {
+                                    "ITEM" -> Icons.Outlined.PostAdd
+                                    "TEXT" -> Icons.Outlined.Edit
+                                    "SPACER" -> Icons.AutoMirrored.Outlined.ArrowForward
+                                    "LINE_BREAK" -> Icons.Outlined.ArrowDownward
+                                    else -> Icons.Outlined.PostAdd
+                                }
+                            if (typeUpper == "ITEM" && itemDetails[element.reference_item_id] != null) {
+                                val item = itemDetails[element.reference_item_id]!!
+                                org.edranor.timbrix.feature.catalog.ui.CatalogItemImage(
+                                    item = item,
+                                    modifier = Modifier.size(48.dp).padding(end = Dimens.paddingMedium),
+                                    onLoadImageBlob = onLoadImageBlob,
+                                    enableHoverZoom = false,
+                                    enableLightbox = false,
+                                )
+                            } else {
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = null,
                                     modifier = Modifier.padding(end = Dimens.paddingMedium),
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
-                                Column(modifier = Modifier.weight(1f)) {
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (typeUpper == "ITEM") {
+                                    val item = itemDetails[element.reference_item_id]
+                                    Text(
+                                        text = "${element.sequence}. Item: ${item?.catalogCode ?: "Unknown"}",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                                    )
+                                    Text(
+                                        text = "Issued: ${item?.issueDate ?: "N/A"}, Denomination: ${item?.displayFaceValue ?: "N/A"}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                } else {
                                     Text(
                                         text = "${element.sequence}. ${element.element_type}",
                                         style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                                     )
-                                    when (element.element_type) {
-                                        "ITEM" ->
-                                            Text(
-                                                "Item ID: ${element.reference_item_id ?: ""}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                            )
+                                    when (typeUpper) {
                                         "TEXT" -> Text("Text: ${element.text_content ?: ""}", style = MaterialTheme.typography.bodySmall)
-                                        "SPACER" -> Text("Width: ${element.width ?: ""} mm", style = MaterialTheme.typography.bodySmall)
-                                        "LINE_BREAK" -> Text("Start a new line", style = MaterialTheme.typography.bodySmall)
-                                    }
-                                }
-
-                                if (element.element_type == "TEXT" || element.element_type == "SPACER" || element.element_type == "ITEM") {
-                                    IconButton(onClick = {
-                                        editingElementId = element.id
-                                        if (element.element_type == "TEXT") {
-                                            newTextContent = element.text_content ?: ""
-                                            showAddTextDialog = true
-                                        } else if (element.element_type == "SPACER") {
-                                            newSpacerWidth = element.width?.toString() ?: "10.0"
-                                            showAddSpacerDialog = true
-                                        } else if (element.element_type == "ITEM") {
-                                            newItemId = element.reference_item_id ?: ""
-                                            showAddItemDialog = true
+                                        "SPACER" -> {
+                                            val w = element.width ?: 10.0
+                                            if (w < 0) {
+                                                Text("Auto Center (Fill Space)", style = MaterialTheme.typography.bodySmall)
+                                            } else {
+                                                Text("Width: $w mm", style = MaterialTheme.typography.bodySmall)
+                                            }
                                         }
-                                    }) {
-                                        Icon(imageVector = Icons.Outlined.Edit, contentDescription = "Edit Element")
+                                        "LINE_BREAK" -> {
+                                            val style =
+                                                when (element.text_alignment) {
+                                                    "ES" -> "Spread Equally"
+                                                    "LS" -> "Left Align"
+                                                    else -> "Center (Fixed Gap)"
+                                                }
+                                            Text("Start a new line ($style)", style = MaterialTheme.typography.bodySmall)
+                                        }
                                     }
-                                }
-
-                                IconButton(onClick = { viewModel.moveElementUp(index) }, enabled = index > 0) {
-                                    Icon(imageVector = Icons.Outlined.ArrowUpward, contentDescription = "Move Up")
-                                }
-                                IconButton(onClick = { viewModel.moveElementDown(index) }, enabled = index < elements.size - 1) {
-                                    Icon(imageVector = Icons.Outlined.ArrowDownward, contentDescription = "Move Down")
-                                }
-                                IconButton(onClick = { viewModel.deleteElement(element.id) }) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Delete,
-                                        contentDescription = "Delete Element",
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
                                 }
                             }
+
+                            if (typeUpper == "TEXT" || typeUpper == "SPACER" || typeUpper == "ITEM" || typeUpper == "LINE_BREAK") {
+                                TooltipIconButton(
+                                    text = "Edit Element",
+                                    onClick = { onEdit(element) },
+                                    icon = Icons.Outlined.Edit,
+                                )
+                            }
+
+                            TooltipIconButton(
+                                text = "Move Up",
+                                onClick = { onMoveUp(index) },
+                                icon = Icons.Outlined.ArrowUpward,
+                                enabled = index > 0,
+                            )
+                            TooltipIconButton(
+                                text = "Move Down",
+                                onClick = { onMoveDown(index) },
+                                icon = Icons.Outlined.ArrowDownward,
+                                enabled = index < elements.size - 1,
+                            )
+                            TooltipIconButton(
+                                text = "Delete Element",
+                                onClick = { onDelete(element.id) },
+                                icon = Icons.Outlined.Delete,
+                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TooltipIconButton(
+    text: String,
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    enabled: Boolean = true,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+        tooltip = {
+            PlainTooltip {
+                Text(text)
+            }
+        },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(onClick = onClick, enabled = enabled) {
+            Icon(imageVector = icon, contentDescription = text)
         }
     }
 }

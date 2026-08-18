@@ -61,7 +61,7 @@ expect class ExternalToolsLauncher() {
     fun getTempDir(): String
 
     /**
-     * Gets the default location for editor documents (e.g., Documents/Timbrix/EditorTemp).
+     * Gets the default location for editor documents (e.g., Documents/Timbrix/tmp).
      */
     fun getDefaultEditorTempDir(): String
 

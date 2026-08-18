@@ -28,7 +28,8 @@ class AlbumAutoLayoutEngine(
         for (element in itemsAndSpacers) {
             var elemWidth = 0.0
 
-            if (element.element_type == "ITEM") {
+            val typeUpper = element.element_type.uppercase()
+            if (typeUpper == "ITEM") {
                 val refId = element.reference_item_id
                 if (refId != null) {
                     val refItem = referenceItemsRepository.getReferenceItemById(refId).first()
@@ -48,9 +49,9 @@ class AlbumAutoLayoutEngine(
                     }
                 }
                 if (elemWidth == 0.0) elemWidth = 40.0 + (mountSize * 2) // Default fallback
-            } else if (element.element_type == "SPACER") {
+            } else if (typeUpper == "SPACER") {
                 elemWidth = element.width ?: 10.0
-            } else if (element.element_type == "TEXT") {
+            } else if (typeUpper == "TEXT") {
                 // Text areas usually take full width or their own line
                 elemWidth = usableWidth
             }
@@ -85,7 +86,7 @@ class AlbumAutoLayoutEngine(
             newElements.add(element.copy(sequence = sequence++))
 
             // If it's a full width element like TEXT, force a break after it too
-            if (element.element_type == "TEXT") {
+            if (typeUpper == "TEXT") {
                 currentRowWidth = usableWidth // force wrap next
             }
         }

@@ -98,6 +98,8 @@ fun DataTableRow(
     onView: (() -> Unit)? = null,
     onAddToInventory: (() -> Unit)? = null,
     onAddToWishlist: (() -> Unit)? = null,
+    onAddToAlbum: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
     columnSpacing: Float = 16f,
 ) {
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
@@ -463,6 +465,7 @@ fun DataTableRow(
                         onDelete = onDelete,
                         onAddToInventory = onAddToInventory,
                         onAddToWishlist = onAddToWishlist,
+                        onAddToAlbum = onAddToAlbum,
                     )
                 }
             }

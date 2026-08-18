@@ -67,6 +67,8 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> DataTableView(
     onViewReferenceItem: ((String) -> Unit)? = null,
     onAddToInventory: ((String) -> Unit)? = null,
     onAddToWishlist: ((String) -> Unit)? = null,
+    onAddToAlbum: ((String) -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val titleColumns = visibleColumns.take(tableTitleFieldCount)
     val bodyColumns = visibleColumns.filter { it !in titleColumns || tableRepeatedTitleColumnIds.contains(it.id) }
@@ -246,8 +248,10 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> DataTableView(
                                 onLoadImageBlob = onLoadImageBlob,
                                 onDelete = onDeleteReferenceItem?.let { callback -> { callback(item.id) } },
                                 onView = onViewReferenceItem?.let { callback -> { callback(item.id) } },
-                                onAddToInventory = onAddToInventory?.let { callback -> { callback(item.id) } },
-                                onAddToWishlist = onAddToWishlist?.let { callback -> { callback(item.id) } },
+                                onAddToInventory = onAddToInventory?.let { { it(item.id) } },
+                                onAddToWishlist = onAddToWishlist?.let { { it(item.id) } },
+                                onAddToAlbum = onAddToAlbum?.let { { it(item.id) } },
+                                modifier = Modifier.animateItem(),
                             )
                             if (index < groupItems.lastIndex || groupIndex < groupedItems.lastIndex) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))

@@ -29,6 +29,36 @@ class AlbumEditorViewModel(
     private val _pages = MutableStateFlow<List<Printable_page>>(emptyList())
     val pages: StateFlow<List<Printable_page>> = _pages.asStateFlow()
 
+    private val _templates = MutableStateFlow<List<String>>(emptyList())
+    val templates: StateFlow<List<String>> = _templates.asStateFlow()
+
+    private val _datasets = MutableStateFlow<List<org.edranor.timbrix.database.Saved_dataset>>(emptyList())
+    val datasets: StateFlow<List<org.edranor.timbrix.database.Saved_dataset>> = _datasets.asStateFlow()
+
+    init {
+        loadTemplates()
+        loadDatasets()
+    }
+
+    private fun loadTemplates() {
+        viewModelScope.launch {
+            val templatesLoc = settingsRepository.templatesLocation.first()
+            if (templatesLoc.isNotBlank()) {
+                _templates.value = externalToolsLauncher.listTemplates(templatesLoc)
+            } else {
+                _templates.value = externalToolsLauncher.listTemplates(externalToolsLauncher.getDefaultTemplatesDir())
+            }
+        }
+    }
+
+    private fun loadDatasets() {
+        viewModelScope.launch {
+            albumRepository.getAllSavedDatasets().collect { d ->
+                _datasets.value = d
+            }
+        }
+    }
+
     fun loadAlbum(id: String) {
         viewModelScope.launch {
             val a = albumRepository.getAlbumById(id)
@@ -58,10 +88,21 @@ class AlbumEditorViewModel(
                     header_ = null,
                     sub_header = null,
                     footer = null,
+                    dataset_id = null,
+                    template_filename = null,
                     created_at = null,
                 )
             albumRepository.insertPage(newPage)
             _pages.value = albumRepository.getPagesForAlbum(albumId)
+        }
+    }
+
+    fun updatePage(page: Printable_page) {
+        viewModelScope.launch {
+            albumRepository.updatePage(page)
+            _album.value?.id?.let { albumId ->
+                _pages.value = albumRepository.getPagesForAlbum(albumId)
+            }
         }
     }
 
@@ -99,9 +140,9 @@ class AlbumEditorViewModel(
                 return@launch
             }
 
-            val templateFile = currentAlbum.template_filename
+            val templateFile = if (currentAlbum.template_filename.isNullOrBlank()) "default.jinja" else currentAlbum.template_filename!!
             val templateContent =
-                if (templateFile != null && templateFile.isNotBlank()) {
+                if (templateFile.isNotBlank()) {
                     val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
                     if (content == null) {
                         _message.value = "Warning: Could not read template file '$templateFile' from Templates Directory."
@@ -121,7 +162,9 @@ class AlbumEditorViewModel(
 
             val txtContent = albumEasyGenerator.generateContent(currentAlbum, pagesWithElements, templateContent)
 
-            val tempDir = transferLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() } }
+            val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
+
+            val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() } }
             val tempFile = "${currentAlbum.name.replace(" ", "_")}_Album.txt"
 
             externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
@@ -133,11 +176,13 @@ class AlbumEditorViewModel(
                     "$tempDir/$tempFile"
                 }
 
-            val success = albumEasyRunner.generatePdf(albumPath, fullFilePath)
-            if (success) {
+            val result = albumEasyRunner.generatePdf(albumPath, fullFilePath)
+            if (result.success) {
                 _message.value = "Album successfully generated at: $tempDir"
+                val pdfPath = fullFilePath.replace(".txt", ".pdf")
+                externalToolsLauncher.launchTextEditor("", pdfPath)
             } else {
-                _message.value = "Error: AlbumEasy failed to generate the PDF."
+                _message.value = "Error: ${result.message}"
             }
         }
     }

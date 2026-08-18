@@ -108,6 +108,7 @@ fun CatalogScreen(
     var showBulkDeleteDialog by remember { mutableStateOf(false) }
     var allocationItemId by remember { mutableStateOf<String?>(null) }
     var initialAllocationStatus by remember { mutableStateOf<org.edranor.timbrix.feature.inventory.domain.InventoryStatus?>(null) }
+    var addToAlbumItemId by remember { mutableStateOf<String?>(null) }
 
     val layoutState by layoutViewModel.state.collectAsState()
     val isTableView = layoutState.isTableView
@@ -1089,6 +1090,10 @@ fun CatalogScreen(
                                 allocationItemId = id
                                 initialAllocationStatus = org.edranor.timbrix.feature.inventory.domain.InventoryStatus.WANTED
                             },
+                            onAddToAlbum = {
+                                    id ->
+                                addToAlbumItemId = id
+                            },
                         )
                     } else {
                         CatalogCardView(
@@ -1122,6 +1127,10 @@ fun CatalogScreen(
                                     id ->
                                 allocationItemId = id
                                 initialAllocationStatus = org.edranor.timbrix.feature.inventory.domain.InventoryStatus.WANTED
+                            },
+                            onAddToAlbum = {
+                                    id ->
+                                addToAlbumItemId = id
                             },
                             listState = listState,
                         )
@@ -1212,6 +1221,18 @@ fun CatalogScreen(
                 referenceItemId = allocationItemId!!,
                 initialStatus = initialAllocationStatus!!,
                 onDismiss = { allocationItemId = null },
+            )
+        }
+
+        if (addToAlbumItemId != null) {
+            AddToAlbumDialog(
+                referenceItemId = addToAlbumItemId!!,
+                onDismiss = { addToAlbumItemId = null },
+                onSuccess = {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Item added to album page")
+                    }
+                },
             )
         }
     }

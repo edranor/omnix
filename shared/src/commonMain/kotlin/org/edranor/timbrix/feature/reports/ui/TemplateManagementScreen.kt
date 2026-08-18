@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Preview
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -259,6 +260,13 @@ fun TemplateManagementScreen(
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.weight(1f),
                                 )
+                                IconButton(onClick = { viewModel.generateSamplePdf(filename) }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Preview,
+                                        contentDescription = "Preview Template",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                                 IconButton(onClick = { viewModel.openTemplate(filename) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,

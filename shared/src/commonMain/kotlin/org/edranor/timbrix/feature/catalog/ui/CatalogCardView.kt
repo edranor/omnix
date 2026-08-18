@@ -65,6 +65,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogCardVie
     onViewReferenceItem: ((String) -> Unit)? = null,
     onAddToInventory: ((String) -> Unit)? = null,
     onAddToWishlist: ((String) -> Unit)? = null,
+    onAddToAlbum: ((String) -> Unit)? = null,
     listState: LazyListState = rememberLazyListState(),
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -107,6 +108,8 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> CatalogCardVie
                     onView = onViewReferenceItem?.let { { it(item.id) } },
                     onAddToInventory = onAddToInventory?.let { { it(item.id) } },
                     onAddToWishlist = onAddToWishlist?.let { { it(item.id) } },
+                    onAddToAlbum = onAddToAlbum?.let { { it(item.id) } },
+                    modifier = Modifier.animateItem(),
                 )
             }
         }

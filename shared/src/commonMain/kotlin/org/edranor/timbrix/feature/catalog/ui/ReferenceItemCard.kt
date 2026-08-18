@@ -92,6 +92,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
     onView: (() -> Unit)? = null,
     onAddToInventory: (() -> Unit)? = null,
     onAddToWishlist: (() -> Unit)? = null,
+    onAddToAlbum: (() -> Unit)? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
@@ -349,6 +350,7 @@ fun <T : org.edranor.timbrix.feature.catalog.domain.TableRowData> ReferenceItemC
                     onDelete = onDelete,
                     onAddToInventory = onAddToInventory,
                     onAddToWishlist = onAddToWishlist,
+                    onAddToAlbum = onAddToAlbum,
                 )
             }
         }

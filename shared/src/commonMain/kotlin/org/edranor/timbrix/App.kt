@@ -338,16 +338,52 @@ fun App(
                                     )
                                 }
                             }
+                            var albumsMenuExpanded by remember { mutableStateOf(false) }
                             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                             NavigationDrawerItem(
-                                label = { Text("Reports & Albums") },
-                                selected = currentDestination == AppDestination.Albums,
-                                onClick = {
-                                    currentDestination = AppDestination.Albums
-                                    scope.launch { drawerState.close() }
-                                },
+                                label = { Text("Albums") },
+                                selected = false,
+                                onClick = { albumsMenuExpanded = !albumsMenuExpanded },
                                 modifier = Modifier.padding(Dimens.paddingSmall),
+                                badge = {
+                                    Icon(
+                                        imageVector = if (albumsMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                        contentDescription = null,
+                                    )
+                                },
                             )
+                            if (albumsMenuExpanded) {
+                                NavigationDrawerItem(
+                                    label = { Text("Albums") },
+                                    selected = currentDestination == AppDestination.Albums,
+                                    onClick = {
+                                        currentDestination = AppDestination.Albums
+                                        scope.launch { drawerState.close() }
+                                    },
+                                    modifier =
+                                        Modifier.padding(
+                                            start = 32.dp,
+                                            end = Dimens.paddingSmall,
+                                            top = Dimens.paddingSmall,
+                                            bottom = Dimens.paddingSmall,
+                                        ),
+                                )
+                                NavigationDrawerItem(
+                                    label = { Text("Templates") },
+                                    selected = currentDestination == AppDestination.Templates,
+                                    onClick = {
+                                        currentDestination = AppDestination.Templates
+                                        scope.launch { drawerState.close() }
+                                    },
+                                    modifier =
+                                        Modifier.padding(
+                                            start = 32.dp,
+                                            end = Dimens.paddingSmall,
+                                            top = Dimens.paddingSmall,
+                                            bottom = Dimens.paddingSmall,
+                                        ),
+                                )
+                            }
                             NavigationDrawerItem(
                                 label = { Text("Reference Data") },
                                 selected = currentDestination == AppDestination.ReferenceData,

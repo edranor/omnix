@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
@@ -45,6 +46,7 @@ fun ReferenceItemContextMenu(
     onDelete: (() -> Unit)? = null,
     onAddToInventory: (() -> Unit)? = null,
     onAddToWishlist: (() -> Unit)? = null,
+    onAddToAlbum: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val externalUrl = item.getExternalUrl()
@@ -144,6 +146,22 @@ fun ReferenceItemContextMenu(
                     onClick = {
                         expanded = false
                         onAddToWishlist()
+                    },
+                )
+            }
+
+            if (onAddToAlbum != null) {
+                DropdownMenuItem(
+                    text = { Text("Add to Album") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Outlined.CollectionsBookmark,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onAddToAlbum()
                     },
                 )
             }

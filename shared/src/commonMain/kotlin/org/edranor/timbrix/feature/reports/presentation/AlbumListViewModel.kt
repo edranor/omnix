@@ -5,24 +5,65 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.edranor.timbrix.core.utils.ExternalToolsLauncher
 import org.edranor.timbrix.core.utils.generateUuidString
+import org.edranor.timbrix.data.repository.SettingsRepository
 import org.edranor.timbrix.database.Printable_album
 import org.edranor.timbrix.feature.reports.data.AlbumRepository
 
 class AlbumListViewModel(
     private val albumRepository: AlbumRepository,
+    private val settingsRepository: SettingsRepository? = null,
 ) : ViewModel() {
+    private val externalToolsLauncher = ExternalToolsLauncher()
     private val _albums = MutableStateFlow<List<Printable_album>>(emptyList())
     val albums: StateFlow<List<Printable_album>> = _albums.asStateFlow()
 
+    private val _templates = MutableStateFlow<List<String>>(emptyList())
+    val templates: StateFlow<List<String>> = _templates.asStateFlow()
+
+    private val _datasets = MutableStateFlow<List<org.edranor.timbrix.database.Saved_dataset>>(emptyList())
+    val datasets: StateFlow<List<org.edranor.timbrix.database.Saved_dataset>> = _datasets.asStateFlow()
+
     init {
         loadAlbums()
+        loadTemplates()
+        loadDatasets()
+    }
+
+    private fun loadDatasets() {
+        viewModelScope.launch {
+            albumRepository.getAllSavedDatasets().collect { d ->
+                _datasets.value = d
+            }
+        }
     }
 
     fun loadAlbums() {
         viewModelScope.launch {
             _albums.value = albumRepository.getAllAlbums()
+        }
+    }
+
+    private fun loadTemplates() {
+        viewModelScope.launch {
+            if (settingsRepository == null) return@launch
+            try {
+                var path = settingsRepository.templatesLocation.first()
+                if (path.isBlank()) {
+                    path = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                if (path.isNotBlank()) {
+                    val files = externalToolsLauncher.listTemplates(path)
+                    _templates.value = files
+                } else {
+                    _templates.value = emptyList()
+                }
+            } catch (e: Exception) {
+                // ignore
+            }
         }
     }
 
@@ -59,6 +100,7 @@ class AlbumListViewModel(
                         default_header = name,
                         default_sub_header = null,
                         default_footer = null,
+                        dataset_id = null,
                         created_at = null,
                     )
                 albumRepository.insertAlbum(album)
@@ -78,6 +120,19 @@ class AlbumListViewModel(
                 loadAlbums()
             } catch (e: Exception) {
                 _message.value = "Error deleting album: ${e.message}"
+            }
+        }
+    }
+
+    fun updateAlbum(updatedAlbum: Printable_album) {
+        viewModelScope.launch {
+            try {
+                albumRepository.updateAlbum(updatedAlbum)
+                loadAlbums()
+                _message.value = "Album updated successfully."
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _message.value = "Error updating album: ${e.message}"
             }
         }
     }

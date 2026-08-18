@@ -1,7 +1,10 @@
 package org.edranor.timbrix.feature.reports.data
 
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import org.edranor.timbrix.database.Page_element
 import org.edranor.timbrix.database.Printable_album
@@ -87,6 +90,8 @@ class AlbumRepository(
                 header_ = page.header_,
                 sub_header = page.sub_header,
                 footer = page.footer,
+                dataset_id = page.dataset_id,
+                template_filename = page.template_filename,
             )
         }
 
@@ -99,6 +104,8 @@ class AlbumRepository(
                 header_ = page.header_,
                 sub_header = page.sub_header,
                 footer = page.footer,
+                dataset_id = page.dataset_id,
+                template_filename = page.template_filename,
             )
         }
 
@@ -106,6 +113,12 @@ class AlbumRepository(
         withContext(ioDispatcher) {
             queries.deletePrintablePage(id)
         }
+
+    fun getAllSavedDatasets(): Flow<List<org.edranor.timbrix.database.Saved_dataset>> {
+        return database.collectiblesQueries.getAllSavedDatasets()
+            .asFlow()
+            .mapToList(ioDispatcher)
+    }
 
     suspend fun getElementsForPage(pageId: String): List<Page_element> =
         withContext(ioDispatcher) {

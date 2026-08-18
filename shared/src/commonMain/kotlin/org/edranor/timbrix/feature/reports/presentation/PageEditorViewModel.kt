@@ -2,28 +2,249 @@ package org.edranor.timbrix.feature.reports.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.edranor.timbrix.core.utils.generateUuidString
 import org.edranor.timbrix.database.Page_element
+import org.edranor.timbrix.domain.query.QueryParser
+import org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.timbrix.feature.reports.data.AlbumRepository
 import org.edranor.timbrix.feature.reports.domain.AlbumAutoLayoutEngine
 
 class PageEditorViewModel(
     private val albumRepository: AlbumRepository,
     private val autoLayoutEngine: AlbumAutoLayoutEngine,
+    private val referenceItemsRepository: ReferenceItemsRepository,
+    private val settingsRepository: org.edranor.timbrix.data.repository.SettingsRepository,
+    private val albumEasyGenerator: org.edranor.timbrix.feature.reports.domain.AlbumEasyGenerator,
+    private val albumEasyRunner: org.edranor.timbrix.feature.reports.domain.AlbumEasyRunner,
+    private val categoriesRepository: org.edranor.timbrix.feature.referencedata.data.CategoriesRepository,
 ) : ViewModel() {
+    private val externalToolsLauncher = org.edranor.timbrix.core.utils.ExternalToolsLauncher()
     private val _elements = MutableStateFlow<List<Page_element>>(emptyList())
     val elements: StateFlow<List<Page_element>> = _elements.asStateFlow()
 
+    private val _itemDetails = MutableStateFlow<Map<String, ReferenceItemModel>>(emptyMap())
+    val itemDetails: StateFlow<Map<String, ReferenceItemModel>> = _itemDetails.asStateFlow()
+
     private var currentPageId: String? = null
 
-    fun loadPageElements(pageId: String) {
+    private val _album = MutableStateFlow<org.edranor.timbrix.database.Printable_album?>(null)
+    val album: StateFlow<org.edranor.timbrix.database.Printable_album?> = _album.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val savedDatasets: StateFlow<List<SavedDatasetModel>> =
+        categoriesRepository.getAllCategories().map { cats -> cats.firstOrNull()?.id }.flatMapLatest { categoryId ->
+            if (categoryId != null) {
+                referenceItemsRepository.getSavedDatasets(categoryId, listOf("CATALOG"))
+            } else {
+                flowOf(emptyList())
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _pickerSearchQuery = MutableStateFlow("")
+    val pickerSearchQuery: StateFlow<String> = _pickerSearchQuery.asStateFlow()
+
+    private val _pickerItems = MutableStateFlow<List<ReferenceItemModel>>(emptyList())
+    val pickerItems: StateFlow<List<ReferenceItemModel>> = _pickerItems.asStateFlow()
+
+    private val _pickerDataset = MutableStateFlow<SavedDatasetModel?>(null)
+    val pickerDataset: StateFlow<SavedDatasetModel?> = _pickerDataset.asStateFlow()
+
+    fun setPickerDataset(dataset: SavedDatasetModel?) {
+        _pickerDataset.value = dataset
+        searchPickerItems(dataset?.queryString ?: "")
+    }
+
+    fun searchPickerItems(query: String = _pickerSearchQuery.value) {
+        _pickerSearchQuery.value = query
+        viewModelScope.launch {
+            val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id
+            if (catId != null) {
+                val sortQuery = _pickerDataset.value?.sortQuery ?: ""
+                val sortAst = org.edranor.timbrix.domain.query.SortParser(sortQuery).parse()
+
+                val newItems =
+                    if (query.isBlank()) {
+                        referenceItemsRepository.searchByAstPaged(null, 100, 0, catId, sortAst)
+                    } else {
+                        try {
+                            val ast = QueryParser(query).parse() ?: throw IllegalArgumentException("Empty parse result")
+                            referenceItemsRepository.searchByAstPaged(ast, 100, 0, catId, sortAst)
+                        } catch (e: Exception) {
+                            println("Search parse error: ${e.message}, falling back to legacy search.")
+                            referenceItemsRepository.searchReferenceItemsPaged(query, 100, 0, catId).firstOrNull() ?: emptyList()
+                        }
+                    }
+                _pickerItems.value = newItems
+            } else {
+                _pickerItems.value = emptyList()
+            }
+        }
+    }
+
+    fun addItems(referenceItemIds: List<String>) {
+        val pageId = currentPageId ?: return
+        viewModelScope.launch {
+            val currentList = albumRepository.getElementsForPage(pageId)
+            val maxSeq = currentList.maxOfOrNull { it.sequence } ?: 0L
+            var nextSeq = maxSeq + 1
+
+            for (refId in referenceItemIds) {
+                val newElem =
+                    Page_element(
+                        id = "el_" + generateUuidString(),
+                        page_id = pageId,
+                        sequence = nextSeq++,
+                        element_type = "ITEM",
+                        inventory_item_id = null,
+                        reference_item_id = refId,
+                        width = null,
+                        text_content = null,
+                        text_alignment = null,
+                        h_position = null,
+                        v_position = null,
+                    )
+                albumRepository.insertElement(newElem)
+            }
+            loadPageElements(pageId, _album.value?.id ?: "")
+        }
+    }
+
+    suspend fun loadImageBlob(id: String): ByteArray? {
+        return referenceItemsRepository.getImageBlob(id)
+    }
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    fun generatePagePdf() {
+        val albumData = _album.value ?: return
+        val pageId = currentPageId ?: return
+        viewModelScope.launch {
+            val albumPath = settingsRepository.albumEasyPath.first()
+            var templatesLoc = settingsRepository.templatesLocation.first()
+            if (templatesLoc.isBlank()) {
+                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
+            }
+            val editorLoc = settingsRepository.editorDocumentsLocation.first()
+
+            if (albumPath.isBlank()) {
+                _message.value = "Error: AlbumEasy Executable Path is not configured in Settings."
+                return@launch
+            }
+
+            val templateFile = albumData.template_filename
+            val templateContent =
+                if (templateFile != null && templateFile.isNotBlank()) {
+                    val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
+                    if (content == null) {
+                        _message.value = "Warning: Could not read template file '$templateFile'."
+                        ""
+                    } else {
+                        content
+                    }
+                } else {
+                    ""
+                }
+
+            val page = albumRepository.getPagesForAlbum(albumData.id).find { it.id == pageId }
+            if (page == null) {
+                _message.value = "Error: Could not load page."
+                return@launch
+            }
+            val elems = albumRepository.getElementsForPage(pageId)
+
+            val txtContent =
+                albumEasyGenerator.generateContent(
+                    albumData,
+                    listOf(Pair(page, elems)),
+                    templateContent,
+                )
+
+            val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
+            val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() } }
+            val tempFile = "${albumData.name.replace(" ", "_")}_Page_${page.sequence}.txt"
+
+            externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
+
+            val fullFilePath =
+                if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
+                    "$tempDir$tempFile"
+                } else {
+                    "$tempDir/$tempFile"
+                }
+
+            val result = albumEasyRunner.generatePdf(albumPath, fullFilePath)
+            if (result.success) {
+                _message.value = "Page PDF generated successfully."
+                val pdfPath = fullFilePath.replace(".txt", ".pdf")
+                externalToolsLauncher.launchTextEditor("", pdfPath)
+            } else {
+                _message.value = "Error generating PDF: ${result.message}"
+            }
+        }
+    }
+
+    fun loadPageElements(
+        pageId: String,
+        albumId: String,
+    ) {
         currentPageId = pageId
         viewModelScope.launch {
-            _elements.value = albumRepository.getElementsForPage(pageId)
+            val a = albumRepository.getAlbumById(albumId)
+            _album.value = a
+            val elems = albumRepository.getElementsForPage(pageId)
+            _elements.value = elems
+            fetchItemDetails(elems)
+
+            // Set default dataset for Add Item dialog
+            val pages = albumRepository.getPagesForAlbum(albumId)
+            val p = pages.find { it.id == pageId }
+            val datasetId = p?.dataset_id ?: a?.dataset_id
+            if (datasetId != null) {
+                val allDatasets = albumRepository.getAllSavedDatasets().first()
+                val ds = allDatasets.find { it.id == datasetId }
+                if (ds != null) {
+                    val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id ?: return@launch
+                    val dsModel = referenceItemsRepository.getSavedDatasets(catId, listOf("CATALOG")).first().find { it.id == datasetId }
+                    if (dsModel != null) {
+                        setPickerDataset(dsModel)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun fetchItemDetails(elementsList: List<Page_element>) {
+        viewModelScope.launch {
+            val ids = elementsList.mapNotNull { it.reference_item_id }.distinct()
+            ids.forEach { id ->
+                if (!_itemDetails.value.containsKey(id)) {
+                    launch {
+                        val model = referenceItemsRepository.getReferenceItemById(id).firstOrNull()
+                        if (model != null) {
+                            _itemDetails.value = _itemDetails.value + (id to model)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -52,7 +273,9 @@ class PageEditorViewModel(
                     v_position = null,
                 )
             albumRepository.insertElement(newElement)
-            _elements.value = albumRepository.getElementsForPage(pageId)
+            val elems = albumRepository.getElementsForPage(pageId)
+            _elements.value = elems
+            fetchItemDetails(elems)
         }
     }
 
@@ -60,7 +283,9 @@ class PageEditorViewModel(
         val pageId = currentPageId ?: return
         viewModelScope.launch {
             albumRepository.deleteElement(id)
-            _elements.value = albumRepository.getElementsForPage(pageId)
+            val elems = albumRepository.getElementsForPage(pageId)
+            _elements.value = elems
+            fetchItemDetails(elems)
         }
     }
 
@@ -73,6 +298,7 @@ class PageEditorViewModel(
                 list[index] = element
                 albumRepository.savePageElements(pageId, list)
                 _elements.value = list
+                fetchItemDetails(list)
             }
         }
     }
@@ -107,14 +333,33 @@ class PageEditorViewModel(
         }
     }
 
+    fun reorderElements(
+        fromIndex: Int,
+        toIndex: Int,
+    ) {
+        val pageId = currentPageId ?: return
+        if (fromIndex !in _elements.value.indices || toIndex !in _elements.value.indices) return
+        val list = _elements.value.toMutableList()
+        val item = list.removeAt(fromIndex)
+        list.add(toIndex, item)
+
+        viewModelScope.launch {
+            val updated = list.mapIndexed { i, elem -> elem.copy(sequence = i + 1L) }
+            albumRepository.savePageElements(pageId, updated)
+            _elements.value = updated
+        }
+    }
+
     fun applyAutoLayout(albumId: String) {
         val pageId = currentPageId ?: return
         viewModelScope.launch {
             val album = albumRepository.getAlbumById(albumId) ?: return@launch
-            val currentElements = _elements.value
+            val currentElements = albumRepository.getElementsForPage(pageId)
             val newElements = autoLayoutEngine.applyAutoLayout(album, currentElements)
             albumRepository.savePageElements(pageId, newElements)
-            _elements.value = albumRepository.getElementsForPage(pageId)
+            val elems = albumRepository.getElementsForPage(pageId)
+            _elements.value = elems
+            fetchItemDetails(elems)
         }
     }
 }

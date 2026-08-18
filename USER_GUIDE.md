@@ -219,58 +219,62 @@ The following variables are exposed to your template:
   - `element.text_content`: The text content (for `TEXT`).
   - `element.text_alignment`: The alignment (`LEFT`, `CENTER`, `RIGHT`).
 
+### Page Layout Philosophy ("Dumb Templates, Smart Data")
+To ensure your visual page preview accurately reflects the final generated PDF, Timbrix encourages moving structural layout logic out of the Jinja template and into the **Page Elements** themselves. 
+
+Instead of writing complex template logic to count items and automatically wrap rows, you should use explicit `LINE_BREAK` and `SPACER` elements in the UI to define exactly where rows begin and end, and where gaps should appear. Your template then simply acts as a formatter that outputs a new `ROW_START_ES` block every time it encounters a `LINE_BREAK`. This guarantees that what you see in the Page Editor Preview is exactly what you get in the final AlbumEasy PDF!
+
 ### Example Template
-Here is a comprehensive example demonstrating loops, conditionals, variables, and math. You can automatically generate this file by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Reports & Albums** screen, and then clicking **Create Default Template**.
+Here is a comprehensive example demonstrating loops, conditionals, variables, and math. You can automatically generate this file by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Albums** screen, and then clicking **Create Default Template**.
 
 ```jinja
-ALBUM_TITLE "{{ album.title }}"
-ALBUM_AUTHOR "Timbrix User"
-ALBUM_DEF 215.9 279.4
-PAGE_MARGINS 20 20 20 20
+ALBUM_TITLE ("{{ album.title }}")
+ALBUM_AUTHOR ("Timbrix")
+ALBUM_PAGES_SIZE (215.9 279.4)
+ALBUM_PAGES_MARGINS (20 20 20 20)
+ALBUM_PAGES_SPACING ({{ album.v_spacing }} {{ album.h_spacing }})
 
 {% for page in pages %}
 PAGE_START
 
-{# Render page headers only if they exist #}
+{# Render page headers #}
 {% if page.header is not empty %}
-PAGE_TEXT_CENTER 14 "{{ page.header }}"
+PAGE_TEXT_CENTRE (HN 14 "{{ page.header }}")
 {% endif %}
 {% if page.sub_header is not empty %}
-PAGE_TEXT_CENTER 12 "{{ page.sub_header }}"
+PAGE_TEXT_CENTRE (HN 12 "{{ page.sub_header }}")
 {% endif %}
 
 {# Start the first row #}
-ROW_START_FS {{ album.v_spacing }} {{ album.h_spacing }}
+ROW_START_ES (HN 10 0.25 )
 
 {% for element in page.elements %}
-    {% if element.type == "ITEM" %}
-        {# Perform math to add the mount margin to the stamp's border #}
-        {% set final_width = element.width + (album.mount_border * 2) %}
-        {% set final_height = element.height + (album.mount_border * 2) %}
-        STAMP_ADD_BLANK {{ final_width }} {{ final_height }} "{{ element.title }}"
-        
-    {% elseif element.type == "LINE_BREAK" %}
-        {# End the current row and start a new one #}
-        ROW_START_FS {{ album.v_spacing }} {{ album.h_spacing }}
-        
-    {% elseif element.type == "SPACER" %}
-        {# Add an invisible spacer stamp (no border/text) #}
-        STAMP_ADD_BLANK {{ element.width }} 0.1 ""
-        
-    {% elseif element.type == "TEXT" %}
-        {% if element.text_alignment == "LEFT" %}
-            PAGE_TEXT_LEFT 10 "{{ element.text_content }}"
-        {% elseif element.text_alignment == "RIGHT" %}
-            PAGE_TEXT_RIGHT 10 "{{ element.text_content }}"
-        {% else %}
-            PAGE_TEXT_CENTER 10 "{{ element.text_content }}"
-        {% endif %}
-    {% endif %}
+{% if element.type == "ITEM" %}
+{# Add mount margin to stamp #}
+STAMP_ADD ({{ element.width + (album.mount_border * 2) }} {{ element.height + (album.mount_border * 2) }} "" "" "{{ element.title }}" "")
+
+{% elseif element.type == "LINE_BREAK" %}
+{# Start a new row #}
+ROW_START_ES (HN 10 0.25)
+
+{% elseif element.type == "SPACER" %}
+{# Add an invisible spacer stamp (no border/text) #}
+STAMP_ADD_BLANK ({{ element.width }} 0.1 "")
+
+{% elseif element.type == "TEXT" %}
+{% if element.text_alignment == "LEFT" %}
+PAGE_TEXT_LEFT (HN 10 "{{ element.text_content }}")
+{% elseif element.text_alignment == "RIGHT" %}
+PAGE_TEXT_RIGHT (HN 10 "{{ element.text_content }}")
+{% else %}
+PAGE_TEXT_CENTRE (HN 10 "{{ element.text_content }}")
+{% endif %}
+{% endif %}
 {% endfor %}
 
 {# Render page footer #}
 {% if page.footer is not empty %}
-PAGE_TEXT_CENTER 10 "{{ page.footer }}"
+PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
 {% endif %}
 
 {% endfor %}

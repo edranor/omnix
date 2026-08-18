@@ -1160,7 +1160,6 @@ fun EditDetailsTab(
                                                 Icon(
                                                     Icons.Outlined.Delete,
                                                     contentDescription = "Remove field",
-                                                    tint = MaterialTheme.colorScheme.error,
                                                 )
                                             }
                                         } else if (!isReadOnly && !isBlankKey) {

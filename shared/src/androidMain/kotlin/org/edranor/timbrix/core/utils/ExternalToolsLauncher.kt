@@ -40,7 +40,7 @@ actual class ExternalToolsLauncher {
     }
 
     actual fun getDefaultEditorTempDir(): String {
-        val dir = java.io.File("/storage/emulated/0/Documents/Timbrix/EditorTemp")
+        val dir = java.io.File("/storage/emulated/0/Documents/Timbrix/tmp")
         if (!dir.exists()) {
             dir.mkdirs()
         }

@@ -6,30 +6,44 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -51,6 +65,19 @@ fun AlbumEditorScreen(
     val album by viewModel.album.collectAsState()
     val pages by viewModel.pages.collectAsState()
     val message by viewModel.message.collectAsState()
+    val templates by viewModel.templates.collectAsState()
+    val datasets by viewModel.datasets.collectAsState()
+
+    var pageToEdit by remember { mutableStateOf<org.edranor.timbrix.database.Printable_page?>(null) }
+    var editPageTitle by remember { mutableStateOf("") }
+    var editPageHeader by remember { mutableStateOf("") }
+    var editPageSubHeader by remember { mutableStateOf("") }
+    var editPageFooter by remember { mutableStateOf("") }
+    var editSelectedDataset by remember { mutableStateOf<String?>(null) }
+    var editDatasetDropdownExpanded by remember { mutableStateOf(false) }
+    var editSelectedTemplate by remember { mutableStateOf<String?>(null) }
+    var editTemplateDropdownExpanded by remember { mutableStateOf(false) }
+
     val snackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
 
     LaunchedEffect(albumId) {
@@ -59,9 +86,155 @@ fun AlbumEditorScreen(
 
     LaunchedEffect(message) {
         message?.let {
-            snackbarHostState.showSnackbar(it)
+            val isError = it.startsWith("Error")
+            snackbarHostState.showSnackbar(
+                message = it,
+                withDismissAction = isError,
+                duration = if (isError) androidx.compose.material3.SnackbarDuration.Indefinite else androidx.compose.material3.SnackbarDuration.Short,
+            )
             viewModel.clearMessage()
         }
+    }
+
+    if (pageToEdit != null) {
+        androidx.compose.runtime.LaunchedEffect(pageToEdit) {
+            editPageTitle = pageToEdit?.title ?: ""
+            editPageHeader = pageToEdit?.header_ ?: ""
+            editPageSubHeader = pageToEdit?.sub_header ?: ""
+            editPageFooter = pageToEdit?.footer ?: ""
+            editSelectedDataset = pageToEdit?.dataset_id
+            editSelectedTemplate = pageToEdit?.template_filename
+        }
+        AlertDialog(
+            onDismissRequest = { pageToEdit = null },
+            title = { Text("Edit Page Attributes") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = editPageTitle,
+                        onValueChange = { editPageTitle = it },
+                        label = { Text("Page Title") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.spacingSmall),
+                    )
+                    OutlinedTextField(
+                        value = editPageHeader,
+                        onValueChange = { editPageHeader = it },
+                        label = { Text("Header") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.spacingSmall),
+                    )
+                    OutlinedTextField(
+                        value = editPageSubHeader,
+                        onValueChange = { editPageSubHeader = it },
+                        label = { Text("Sub-header") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.spacingSmall),
+                    )
+                    OutlinedTextField(
+                        value = editPageFooter,
+                        onValueChange = { editPageFooter = it },
+                        label = { Text("Footer") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.spacingSmall),
+                    )
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Text("Select Default Dataset (optional):")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    ExposedDropdownMenuBox(
+                        expanded = editDatasetDropdownExpanded,
+                        onExpandedChange = { editDatasetDropdownExpanded = it },
+                    ) {
+                        val datasetName = datasets.find { d -> d.id == editSelectedDataset }?.name ?: "None"
+                        OutlinedTextField(
+                            value = datasetName,
+                            onValueChange = {},
+                            readOnly = true,
+                            modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editDatasetDropdownExpanded) },
+                        )
+                        ExposedDropdownMenu(
+                            expanded = editDatasetDropdownExpanded,
+                            onDismissRequest = { editDatasetDropdownExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None") },
+                                onClick = {
+                                    editSelectedDataset = null
+                                    editDatasetDropdownExpanded = false
+                                },
+                            )
+                            datasets.forEach { dataset ->
+                                DropdownMenuItem(
+                                    text = { Text(dataset.name) },
+                                    onClick = {
+                                        editSelectedDataset = dataset.id
+                                        editDatasetDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingMedium))
+                    Text("Select a Template (optional):")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    ExposedDropdownMenuBox(
+                        expanded = editTemplateDropdownExpanded,
+                        onExpandedChange = { editTemplateDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = editSelectedTemplate ?: "None",
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editTemplateDropdownExpanded) },
+                            modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = editTemplateDropdownExpanded,
+                            onDismissRequest = { editTemplateDropdownExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None") },
+                                onClick = {
+                                    editSelectedTemplate = null
+                                    editTemplateDropdownExpanded = false
+                                },
+                            )
+                            templates.forEach { template ->
+                                DropdownMenuItem(
+                                    text = { Text(template) },
+                                    onClick = {
+                                        editSelectedTemplate = template
+                                        editTemplateDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pageToEdit?.let {
+                        viewModel.updatePage(
+                            it.copy(
+                                title = editPageTitle.takeIf { t -> t.isNotBlank() },
+                                header_ = editPageHeader.takeIf { t -> t.isNotBlank() },
+                                sub_header = editPageSubHeader.takeIf { t -> t.isNotBlank() },
+                                footer = editPageFooter.takeIf { t -> t.isNotBlank() },
+                                dataset_id = editSelectedDataset,
+                                template_filename = editSelectedTemplate,
+                            ),
+                        )
+                    }
+                    pageToEdit = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pageToEdit = null }) { Text("Cancel") }
+            },
+        )
     }
 
     Scaffold(
@@ -71,6 +244,8 @@ fun AlbumEditorScreen(
                     snackbarData = data,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
+                    actionColor = MaterialTheme.colorScheme.onPrimary,
+                    dismissActionContentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = MaterialTheme.shapes.medium,
                 )
             }
@@ -80,7 +255,7 @@ fun AlbumEditorScreen(
                 title = { Text(album?.name ?: "Loading Album...") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.Outlined.ArrowBack, contentDescription = "Back")
+                        Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
@@ -158,11 +333,22 @@ fun AlbumEditorScreen(
                                         fontWeight = FontWeight.Medium,
                                     )
                                 }
+                                IconButton(onClick = {
+                                    pageToEdit = page
+                                    editPageTitle = page.title ?: ""
+                                    editPageHeader = page.header_ ?: ""
+                                    editPageSubHeader = page.sub_header ?: ""
+                                    editPageFooter = page.footer ?: ""
+                                }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = "Edit Page",
+                                    )
+                                }
                                 IconButton(onClick = { viewModel.deletePage(page.id) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = "Delete Page",
-                                        tint = MaterialTheme.colorScheme.error,
                                     )
                                 }
                             }

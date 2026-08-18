@@ -12,6 +12,8 @@ import org.edranor.timbrix.data.repository.SettingsRepository
 
 class TemplateManagementViewModel(
     private val settingsRepository: SettingsRepository,
+    private val albumEasyGenerator: org.edranor.timbrix.feature.reports.domain.AlbumEasyGenerator,
+    private val albumEasyRunner: org.edranor.timbrix.feature.reports.domain.AlbumEasyRunner,
 ) : ViewModel() {
     private val externalToolsLauncher = ExternalToolsLauncher()
 
@@ -23,6 +25,105 @@ class TemplateManagementViewModel(
 
     init {
         loadTemplates()
+    }
+
+    fun generateSamplePdf(templateName: String) {
+        viewModelScope.launch {
+            try {
+                var dir = settingsRepository.templatesLocation.first()
+                if (dir.isBlank()) {
+                    dir = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                val filePath = if (dir.endsWith("/") || dir.endsWith("\\")) "$dir$templateName" else "$dir/$templateName"
+                val content = externalToolsLauncher.readTextFile(dir, templateName)
+                if (content == null) {
+                    _errorMessage.value = "Failed to read template: $templateName"
+                    return@launch
+                }
+
+                val albumPath = settingsRepository.albumEasyPath.first()
+                if (albumPath.isBlank()) {
+                    _errorMessage.value = "Please configure AlbumEasy Executable Path in Settings first."
+                    return@launch
+                }
+
+                // Create dummy data
+                val dummyAlbum =
+                    org.edranor.timbrix.database.Printable_album(
+                        id = "dummy",
+                        name = "Sample Preview",
+                        template_filename = templateName,
+                        page_width = 215.9,
+                        page_height = 279.4,
+                        left_margin = 20.0,
+                        right_margin = 20.0,
+                        top_margin = 20.0,
+                        bottom_margin = 20.0,
+                        mount_border_size = 2.0,
+                        horizontal_spacing = 5.0,
+                        vertical_spacing = 5.0,
+                        default_header = "Sample Header",
+                        default_sub_header = "Sample Sub-Header",
+                        default_footer = "Sample Footer",
+                        dataset_id = null,
+                        owner_user_id = null,
+                        created_at = null,
+                    )
+                val dummyPage =
+                    org.edranor.timbrix.database.Printable_page(
+                        id = "dummy_page",
+                        album_id = "dummy",
+                        sequence = 1,
+                        title = "Page 1",
+                        header_ = "Page Header",
+                        sub_header = "Page Sub-Header",
+                        footer = "Page Footer",
+                        dataset_id = null,
+                        template_filename = null,
+                        created_at = null,
+                    )
+
+                val dummyElements =
+                    listOf(
+                        org.edranor.timbrix.database.Page_element(
+                            id = "1",
+                            page_id = "dummy_page",
+                            sequence = 1,
+                            element_type = "TEXT",
+                            inventory_item_id = null,
+                            reference_item_id = null,
+                            width = null,
+                            text_content = "This is a sample text block",
+                            text_alignment = "CENTER",
+                            h_position = null,
+                            v_position = null,
+                        ),
+                    )
+
+                val txtContent =
+                    albumEasyGenerator.generateContent(
+                        dummyAlbum,
+                        listOf(Pair(dummyPage, dummyElements)),
+                        content,
+                    )
+
+                val tempDir = externalToolsLauncher.getTempDir()
+                val tempFile = "sample_template_preview.txt"
+                externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
+
+                val fullFilePath = if (tempDir.endsWith("/") || tempDir.endsWith("\\")) "$tempDir$tempFile" else "$tempDir/$tempFile"
+                val result = albumEasyRunner.generatePdf(albumPath, fullFilePath)
+
+                if (result.success) {
+                    val pdfPath = fullFilePath.replace(".txt", ".pdf")
+                    externalToolsLauncher.launchTextEditor("", pdfPath)
+                } else {
+                    _errorMessage.value = "Failed to generate sample PDF: ${result.message}"
+                }
+            } catch (e: Exception) {
+                _errorMessage.value = "Error generating sample: ${e.message}"
+            }
+        }
     }
 
     fun loadTemplates() {

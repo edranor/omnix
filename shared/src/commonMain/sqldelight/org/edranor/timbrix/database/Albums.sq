@@ -29,12 +29,12 @@ SELECT * FROM printable_album WHERE id = ?;
 
 insertPrintablePage:
 INSERT INTO printable_page (
-    id, album_id, sequence, title, header, sub_header, footer
-) VALUES (?, ?, ?, ?, ?, ?, ?);
+    id, album_id, sequence, title, header, sub_header, footer, dataset_id, template_filename
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePrintablePage:
 UPDATE printable_page SET
-    sequence = ?, title = ?, header = ?, sub_header = ?, footer = ?
+    sequence = ?, title = ?, header = ?, sub_header = ?, footer = ?, dataset_id = ?, template_filename = ?
 WHERE id = ?;
 
 deletePrintablePage:

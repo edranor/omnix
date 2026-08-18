@@ -109,6 +109,7 @@ class AlbumEasyGeneratorTest {
                     header_ = "Great Britain",
                     sub_header = "1840",
                     footer = null,
+                    dataset_id = null,
                     created_at = "2023-01-01",
                 )
 
@@ -122,22 +123,22 @@ class AlbumEasyGeneratorTest {
 
             val templateContent =
                 """
-                ALBUM_DEF 215.9 279.4
+                ALBUM_PAGES_SIZE (215.9 279.4)
                 {% for page in pages %}
                 PAGE_START
-                PAGE_TEXT_CENTER 14 "{{ page.header }}"
-                PAGE_TEXT_CENTER 12 "{{ page.sub_header }}"
-                ROW_START_FS 5.0 5.0
+                PAGE_TEXT_CENTRE (HN 14 "{{ page.header }}")
+                PAGE_TEXT_CENTRE (HN 12 "{{ page.sub_header }}")
+                ROW_START_FS (HN 5.0 5.0 5.0)
                 {% for element in page.elements %}
                 {% if element.type == "TEXT" %}
-                PAGE_TEXT_LEFT 10 "{{ element.text_content }}"
+                PAGE_TEXT_LEFT (HN 10 "{{ element.text_content }}")
                 {% elseif element.type == "ITEM" %}
-                STAMP_ADD_BLANK {{ element.width + album.mount_border * 2 }} {{ element.height + album.mount_border * 2 }} "{{ element.title }}"
+                STAMP_ADD_BLANK ({{ element.width + album.mount_border * 2 }} {{ element.height + album.mount_border * 2 }} "{{ element.title }}")
                 {% elseif element.type == "SPACER" %}
-                STAMP_ADD_BLANK {{ element.width }} 0.1 ""
+                STAMP_ADD_BLANK ({{ element.width }} 0.1 "")
                 {% endif %}
                 {% endfor %}
-                PAGE_TEXT_CENTER 10 "{{ page.footer }}"
+                PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
                 {% endfor %}
                 """.trimIndent()
 
@@ -146,20 +147,20 @@ class AlbumEasyGeneratorTest {
             val output = generator.generateContent(album, pagesWithElements, templateContent)
             println("GENERATED OUTPUT:\n" + output)
 
-            assertTrue(output.contains("ALBUM_DEF 215.9 279.4"))
+            assertTrue(output.contains("ALBUM_PAGES_SIZE (215.9 279.4)"))
             assertTrue(output.contains("PAGE_START"))
-            assertTrue(output.contains("PAGE_TEXT_CENTER 14 \"Great Britain\""))
-            assertTrue(output.contains("PAGE_TEXT_CENTER 12 \"1840\""))
-            assertTrue(output.contains("ROW_START_FS 5.0 5.0"))
-            assertTrue(output.contains("PAGE_TEXT_LEFT 10 \"Introduction\""))
+            assertTrue(output.contains("PAGE_TEXT_CENTRE (HN 14 \"Great Britain\")"))
+            assertTrue(output.contains("PAGE_TEXT_CENTRE (HN 12 \"1840\")"))
+            assertTrue(output.contains("ROW_START_FS (HN 5.0 5.0 5.0)"))
+            assertTrue(output.contains("PAGE_TEXT_LEFT (HN 10 \"Introduction\")"))
 
             // Item check - w=20, h=24. Mount = 2. w = 24, h = 28.
-            assertTrue(output.contains("STAMP_ADD_BLANK 24.0 28.0 \"Penny Black\""))
+            assertTrue(output.contains("STAMP_ADD_BLANK (24.0 28.0 \"Penny Black\")"))
 
             // Spacer check
-            assertTrue(output.contains("STAMP_ADD_BLANK 40.0 0.1 \"\""))
+            assertTrue(output.contains("STAMP_ADD_BLANK (40.0 0.1 \"\")"))
 
             // Footer fallback to default footer
-            assertTrue(output.contains("PAGE_TEXT_CENTER 10 \"Page 1\""))
+            assertTrue(output.contains("PAGE_TEXT_CENTRE (HN 10 \"Page 1\")"))
         }
 }

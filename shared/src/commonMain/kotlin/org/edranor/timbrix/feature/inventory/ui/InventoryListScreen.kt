@@ -194,7 +194,6 @@ fun InventoryListScreen(
                                         androidx.compose.material3.Icon(
                                             Icons.Outlined.Delete,
                                             contentDescription = "Delete dataset",
-                                            tint = MaterialTheme.colorScheme.error,
                                         )
                                     }
                                 }

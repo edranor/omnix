@@ -61,6 +61,22 @@ class SettingsRepository(private val settings: Settings) {
         _defaultDatabaseLocation.value = path
     }
 
+    private val _lastSelectedAlbumId = MutableStateFlow(getSetting("last_selected_album_id", ""))
+    val lastSelectedAlbumId: StateFlow<String> = _lastSelectedAlbumId.asStateFlow()
+
+    fun updateLastSelectedAlbumId(id: String) {
+        upsertSetting("last_selected_album_id", id)
+        _lastSelectedAlbumId.value = id
+    }
+
+    private val _lastSelectedPageId = MutableStateFlow(getSetting("last_selected_page_id", ""))
+    val lastSelectedPageId: StateFlow<String> = _lastSelectedPageId.asStateFlow()
+
+    fun updateLastSelectedPageId(id: String) {
+        upsertSetting("last_selected_page_id", id)
+        _lastSelectedPageId.value = id
+    }
+
     private val _albumEasyPath = MutableStateFlow(getSetting("album_easy_path", ""))
     val albumEasyPath: StateFlow<String> = _albumEasyPath.asStateFlow()
 
@@ -83,6 +99,14 @@ class SettingsRepository(private val settings: Settings) {
     fun updateTemplatesLocation(path: String) {
         upsertSetting("templates_location", path)
         _templatesLocation.value = path
+    }
+
+    private val _albumEasyOutputLocation = MutableStateFlow(getSetting("albumeasy_output_location", ""))
+    val albumEasyOutputLocation: StateFlow<String> = _albumEasyOutputLocation.asStateFlow()
+
+    fun updateAlbumEasyOutputLocation(path: String) {
+        upsertSetting("albumeasy_output_location", path)
+        _albumEasyOutputLocation.value = path
     }
 
     private val _defaultAlbumTemplate = MutableStateFlow(getSetting("default_album_template", "default.jinja"))

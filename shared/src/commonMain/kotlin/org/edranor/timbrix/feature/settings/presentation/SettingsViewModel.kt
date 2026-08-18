@@ -79,6 +79,12 @@ class SettingsViewModel(
         settingsRepository.updateEditorDocumentsLocation(path)
     }
 
+    val albumEasyOutputLocation: StateFlow<String> = settingsRepository.albumEasyOutputLocation
+
+    fun updateAlbumEasyOutputLocation(path: String) {
+        settingsRepository.updateAlbumEasyOutputLocation(path)
+    }
+
     val defaultAlbumTemplate: StateFlow<String> = settingsRepository.defaultAlbumTemplate
 
     fun updateDefaultAlbumTemplate(template: String) {

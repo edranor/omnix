@@ -37,13 +37,15 @@ actual class ExternalToolsLauncher {
     }
 
     actual fun getDefaultEditorTempDir(): String {
-        val documentDirectory =
+        val paths =
             platform.Foundation.NSSearchPathForDirectoriesInDomains(
                 platform.Foundation.NSDocumentDirectory,
                 platform.Foundation.NSUserDomainMask,
                 true,
-            ).firstOrNull() as? String ?: "."
-        val dir = "$documentDirectory/Timbrix/EditorTemp"
+            )
+        val documentDirectory =
+            paths.firstOrNull()?.toString() ?: platform.Foundation.NSTemporaryDirectory()
+        val dir = "$documentDirectory/Timbrix/tmp"
 
         val fileManager = platform.Foundation.NSFileManager.defaultManager
         if (!fileManager.fileExistsAtPath(dir)) {
