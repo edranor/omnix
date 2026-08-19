@@ -476,7 +476,7 @@ private fun DetailsTab(
                     when (key) {
                         org.edranor.timbrix.feature.catalog.domain.FixedFields.COUNTRY -> item.displayCountry
                         org.edranor.timbrix.feature.catalog.domain.FixedFields.TITLE -> item.title
-                        org.edranor.timbrix.feature.catalog.domain.FixedFields.CATALOG_REF -> item.sourceRef
+                        org.edranor.timbrix.feature.catalog.domain.FixedFields.CATALOG_REF -> item.catalogCode ?: item.sourceCode ?: item.sourceRef
                         org.edranor.timbrix.feature.catalog.domain.FixedFields.PUBLISHER -> item.defaultCatalogFullName ?: item.defaultCatalogName
                         org.edranor.timbrix.feature.catalog.domain.FixedFields.ISSUE_DATE -> item.issueDate
                         org.edranor.timbrix.feature.catalog.domain.FixedFields.FACE_VALUE -> item.displayFaceValue
@@ -511,10 +511,10 @@ private fun DetailsTab(
                         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
                     ) {
                         val categoryTitle =
-                            item.categoryId
-                                ?.removePrefix("cat_")
-                                ?.removeSuffix("s")
-                                ?.uppercase() ?: "ITEM"
+                            (item.categoryName?.removeSuffix("s")
+                                ?: item.categoryCode?.removePrefix("cat_")?.removeSuffix("s")
+                                ?: item.categoryId?.removePrefix("cat_")?.removeSuffix("s")
+                                ?: "ITEM").uppercase()
 
                         Text(
                             text = categoryTitle,

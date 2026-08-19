@@ -60,7 +60,7 @@ class ReferenceItemsRepositoryTest {
                 ReferenceItemModel(
                     id = "item1",
                     categoryId = "cat1",
-                    countryId = "co1",
+                    categoryCode = null, categoryName = null, countryId = "co1",
                     countryName = "United Kingdom",
                     countryShortName = "UK",
                     title = "Stamp 1",
@@ -97,7 +97,7 @@ class ReferenceItemsRepositoryTest {
                 ReferenceItemModel(
                     id = "item2",
                     categoryId = "cat1",
-                    countryId = "co1",
+                    categoryCode = null, categoryName = null, countryId = "co1",
                     countryName = "United Kingdom",
                     countryShortName = "UK",
                     title = "Stamp 2",
@@ -169,7 +169,7 @@ class ReferenceItemsRepositoryTest {
                 ReferenceItemModel(
                     id = itemId,
                     categoryId = "cat1",
-                    countryId = "co1",
+                    categoryCode = null, categoryName = null, countryId = "co1",
                     countryName = "United Kingdom",
                     countryShortName = "UK",
                     title = "Stamp with Image",
@@ -213,7 +213,7 @@ class ReferenceItemsRepositoryTest {
     ) = ReferenceItemModel(
         id = id,
         categoryId = categoryId,
-        countryId = "co1",
+        categoryCode = null, categoryName = null, countryId = "co1",
         countryName = "United Kingdom",
         countryShortName = "UK",
         title = title,

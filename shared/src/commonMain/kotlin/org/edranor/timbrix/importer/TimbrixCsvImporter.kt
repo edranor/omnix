@@ -229,6 +229,8 @@ class TimbrixCsvImporter(
                     ReferenceItemModel(
                         id = existingId ?: Uuid.random().toString(),
                         categoryId = categoryIdToUse,
+                            categoryCode = null,
+                            categoryName = null,
                         countryId = countryId,
                         countryName = countryName,
                         countryShortName = countryShortName ?: countryName,

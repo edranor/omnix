@@ -23,6 +23,54 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ReferenceItemModelTest {
+
+    private fun createTestModel(
+        id: String = "uuid123",
+        categoryId: String? = null,
+        categoryCode: String? = null,
+        categoryName: String? = null,
+        sourceId: String? = null,
+        sourceRef: String? = null
+    ): ReferenceItemModel {
+        return ReferenceItemModel(
+            id = id,
+            categoryId = categoryId,
+            categoryCode = categoryCode,
+            categoryName = categoryName,
+            countryId = null,
+            countryName = null,
+            countryShortName = null,
+            title = "",
+            issueYear = null,
+            issueDate = null,
+            issueDateNum = null,
+            faceValue = null,
+            faceValueNum = null,
+            denominationId = null,
+            denominationName = null,
+            denominationSymbol = null,
+            denominationDisplayName = null,
+            denominationIsSymbolPrefix = false,
+            sourceId = sourceId,
+            sourceRef = sourceRef,
+            majorVariantRootSourceId = null,
+            majorVariantRootSourceRef = null,
+            minorVariantRootSourceId = null,
+            minorVariantRootSourceRef = null,
+            overprintRootSourceId = null,
+            overprintRootSourceRef = null,
+            catalogCode = null,
+            defaultCatalogName = null,
+            defaultCatalogFullName = null,
+            sourceCode = null,
+            sourceFullName = null,
+            allCatalogs = emptyList(),
+            primaryImage = null,
+            images = emptyList(),
+            details = kotlinx.serialization.json.JsonObject(emptyMap())
+        )
+    }
+
     @Test
     fun `toDomainModel parses all_catalogs_string correctly`() {
         // Arrange
@@ -30,7 +78,7 @@ class ReferenceItemModelTest {
         val mockData =
             GetReferenceItemsPaged(
                 id = "1",
-                category_id = "cat1",
+                category_id = "cat1", category_code = "cat_stamps", category_name = "Stamps",
                 country_id = "country1",
                 title = "Test Stamp",
                 face_value = "1.0",
@@ -86,7 +134,7 @@ class ReferenceItemModelTest {
         val mockDataNull =
             GetReferenceItemsPaged(
                 id = "1",
-                category_id = "cat1",
+                category_id = "cat1", category_code = "cat_stamps", category_name = "Stamps",
                 country_id = "country1",
                 title = "Test Stamp",
                 face_value = null,
@@ -132,4 +180,31 @@ class ReferenceItemModelTest {
         assertTrue(domainModelNull.allCatalogs.isEmpty())
         assertTrue(domainModelEmpty.allCatalogs.isEmpty())
     }
+
+    @Test
+    fun `getExternalUrl uses categoryCode if available`() {
+        val model = createTestModel(
+            id = "uuid123",
+            categoryId = "uuid_cat",
+            categoryCode = "cat_stamps",
+            categoryName = "Stamps",
+            sourceId = "src_colnect",
+            sourceRef = "12345"
+        )
+        kotlin.test.assertEquals("https://colnect.com/en/stamps/stamp/12345", model.getExternalUrl())
+    }
+
+    @Test
+    fun `getExternalUrl falls back to categoryId if categoryCode is missing`() {
+        val model = createTestModel(
+            id = "uuid123",
+            categoryId = "cat_coins",
+            categoryCode = null,
+            categoryName = null,
+            sourceId = "src_colnect",
+            sourceRef = "54321"
+        )
+        kotlin.test.assertEquals("https://colnect.com/en/coins/coin/54321", model.getExternalUrl())
+    }
+
 }

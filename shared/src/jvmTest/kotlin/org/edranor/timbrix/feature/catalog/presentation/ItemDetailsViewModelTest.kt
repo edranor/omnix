@@ -85,7 +85,7 @@ class ItemDetailsViewModelTest {
                 ReferenceItemModel(
                     id = "item1",
                     categoryId = "cat1",
-                    countryId = null,
+                    categoryCode = null, categoryName = null, countryId = null,
                     countryName = null,
                     countryShortName = null,
                     title = "Item 1",
@@ -128,7 +128,7 @@ class ItemDetailsViewModelTest {
                 ReferenceItemModel(
                     id = "item1",
                     categoryId = "cat1",
-                    countryId = null,
+                    categoryCode = null, categoryName = null, countryId = null,
                     countryName = null,
                     countryShortName = null,
                     title = "Item 1",
@@ -206,7 +206,7 @@ class ItemDetailsViewModelTest {
                 ReferenceItemModel(
                     id = "item2",
                     categoryId = "cat1",
-                    countryId = null,
+                    categoryCode = null, categoryName = null, countryId = null,
                     countryName = null,
                     countryShortName = null,
                     title = "Old Title",
@@ -262,7 +262,7 @@ class ItemDetailsViewModelTest {
                 ReferenceItemModel(
                     id = "item3",
                     categoryId = "cat1",
-                    countryId = null,
+                    categoryCode = null, categoryName = null, countryId = null,
                     countryName = null,
                     countryShortName = null,
                     title = "Old Title",
@@ -308,7 +308,7 @@ class ItemDetailsViewModelTest {
                 ReferenceItemModel(
                     id = "item4",
                     categoryId = "cat1",
-                    countryId = null,
+                    categoryCode = null, categoryName = null, countryId = null,
                     countryName = null,
                     countryShortName = null,
                     title = "Old Title",

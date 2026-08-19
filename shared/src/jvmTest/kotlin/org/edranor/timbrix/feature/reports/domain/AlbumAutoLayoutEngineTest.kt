@@ -58,7 +58,7 @@ class AlbumAutoLayoutEngineTest {
             ReferenceItemModel(
                 id = "item1",
                 categoryId = "cat1",
-                countryId = "co1",
+                categoryCode = null, categoryName = null, countryId = "co1",
                 countryName = "United Kingdom",
                 countryShortName = "UK",
                 title = "Stamp 1",
@@ -94,7 +94,7 @@ class AlbumAutoLayoutEngineTest {
             ReferenceItemModel(
                 id = "item2",
                 categoryId = "cat1",
-                countryId = "co1",
+                categoryCode = null, categoryName = null, countryId = "co1",
                 countryName = "United Kingdom",
                 countryShortName = "UK",
                 title = "Stamp 2",

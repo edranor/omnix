@@ -60,7 +60,7 @@ class CategoriesRepositoryTest {
             repository.ensureCategoryExists("stamps", "Stamps", null)
             val categories = repository.getAllCategories().first()
             assertEquals(1, categories.size)
-            assertEquals("stamps", categories[0].id)
+            assertEquals("stamps", categories[0].code)
             assertEquals("Stamps", categories[0].name)
             assertTrue(categories[0].schemaDefinition.contains("\"Themes\""))
         }

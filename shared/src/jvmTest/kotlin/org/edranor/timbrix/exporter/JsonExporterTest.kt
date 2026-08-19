@@ -58,12 +58,12 @@ class JsonExporterTest {
     @Test
     fun testExportJson() =
         runTest {
-            categoriesRepository.ensureCategoryExists("stamps", "Stamps")
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
             val item =
                 ReferenceItemModel(
                     id = "test_item_1",
                     categoryId = "stamps",
-                    countryId = null,
+                    categoryCode = "stamps", categoryName = "Stamps", countryId = null,
                     countryName = "Test Country",
                     countryShortName = "TC",
                     title = "Test Stamp",
@@ -90,7 +90,7 @@ class JsonExporterTest {
                     details = buildJsonObject { put("Color", "Red") },
                 )
 
-            val json = exporter.exportJson(listOf(item), "stamps")
+            val json = exporter.exportJson(listOf(item), catId)
 
             assertTrue(json.contains("\"source\": \"Timbrix\""))
             assertTrue(json.contains("\"categoryName\": \"Stamps\""))

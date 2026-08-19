@@ -282,6 +282,8 @@ class ColnectImporter(
                     ReferenceItemModel(
                         id = modelId,
                         categoryId = actualCategoryId,
+                            categoryCode = categoryId,
+                            categoryName = categoryName,
                         countryId = countryId,
                         countryName = countryName,
                         countryShortName = null,

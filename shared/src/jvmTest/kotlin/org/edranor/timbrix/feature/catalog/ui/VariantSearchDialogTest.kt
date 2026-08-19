@@ -39,7 +39,7 @@ class VariantSearchDialogTest {
     ) = ReferenceItemModel(
         id = id,
         categoryId = "category1",
-        countryId = "country1",
+        categoryCode = null, categoryName = null, countryId = "country1",
         countryName = "Country",
         countryShortName = "CO",
         title = title,

@@ -59,7 +59,7 @@ class AlbumEasyGeneratorTest {
             ReferenceItemModel(
                 id = "item1",
                 categoryId = "cat1",
-                countryId = "co1",
+                categoryCode = null, categoryName = null, countryId = "co1",
                 countryName = "United Kingdom",
                 countryShortName = "UK",
                 title = "Penny Black",

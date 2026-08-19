@@ -78,6 +78,8 @@ data class CatalogReference(
 data class ReferenceItemModel(
     override val id: String,
     val categoryId: String?,
+    val categoryCode: String? = null,
+    val categoryName: String? = null,
     val countryId: String?,
     val countryName: String?,
     val countryShortName: String?,
@@ -154,7 +156,7 @@ data class ReferenceItemModel(
     fun getExternalUrl(): String? {
         return when (sourceId) {
             "src_colnect" -> {
-                val category = categoryId?.removePrefix("cat_") ?: return null
+                val category = categoryCode?.removePrefix("cat_") ?: categoryId?.removePrefix("cat_") ?: return null
                 val singular = if (category.endsWith("s")) category.dropLast(1) else category
                 "https://colnect.com/en/$category/$singular/$sourceRef"
             }
@@ -171,6 +173,8 @@ fun org.edranor.timbrix.database.Reference_item.toDomainModel(): ReferenceItemMo
     return ReferenceItemModel(
         id = id,
         categoryId = category_id,
+        categoryCode = null,
+        categoryName = null,
         countryId = country_id,
         // Raw table doesn't have the joined name
         countryName = null,
@@ -208,6 +212,8 @@ fun org.edranor.timbrix.database.GetReferenceItemsPaged.toDomainModel(): Referen
     return ReferenceItemModel(
         id = id,
         categoryId = category_id,
+        categoryCode = category_code,
+        categoryName = category_name,
         countryId = country_id,
         countryName = country_name,
         countryShortName = country_short_name,
@@ -255,6 +261,8 @@ fun org.edranor.timbrix.database.SearchReferenceItemsPaged.toDomainModel(): Refe
     return ReferenceItemModel(
         id = id,
         categoryId = category_id,
+        categoryCode = category_code,
+        categoryName = category_name,
         countryId = country_id,
         countryName = country_name,
         countryShortName = country_short_name,
@@ -302,6 +310,8 @@ fun org.edranor.timbrix.database.GetMinorVariants.toDomainModel(): ReferenceItem
     return ReferenceItemModel(
         id = id,
         categoryId = category_id,
+        categoryCode = category_code,
+        categoryName = category_name,
         countryId = country_id,
         countryName = country_name,
         countryShortName = country_short_name,
@@ -349,6 +359,8 @@ fun org.edranor.timbrix.database.GetMajorVariants.toDomainModel(): ReferenceItem
     return ReferenceItemModel(
         id = id,
         categoryId = category_id,
+        categoryCode = category_code,
+        categoryName = category_name,
         countryId = country_id,
         countryName = country_name,
         countryShortName = country_short_name,
@@ -396,6 +408,8 @@ fun org.edranor.timbrix.database.GetOverprintVariants.toDomainModel(): Reference
     return ReferenceItemModel(
         id = id,
         categoryId = category_id,
+        categoryCode = category_code,
+        categoryName = category_name,
         countryId = country_id,
         countryName = country_name,
         countryShortName = country_short_name,
@@ -443,6 +457,8 @@ fun org.edranor.timbrix.database.GetReferenceItemById.toDomainModel(): Reference
     return ReferenceItemModel(
         id = id,
         categoryId = category_id,
+        categoryCode = category_code,
+        categoryName = category_name,
         countryId = country_id,
         countryName = country_name,
         countryShortName = country_short_name,
@@ -489,6 +505,8 @@ fun org.edranor.timbrix.database.GetReferenceItemsByIds.toDomainModel(): Referen
     return ReferenceItemModel(
         id = id,
         categoryId = category_id,
+        categoryCode = category_code,
+        categoryName = category_name,
         countryId = country_id,
         countryName = country_name,
         countryShortName = country_short_name,

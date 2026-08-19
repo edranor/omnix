@@ -79,7 +79,7 @@ class InventoryAllocationViewModelTest {
                 org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel(
                     id = "ref1",
                     categoryId = "cat1",
-                    countryId = null,
+                    categoryCode = null, categoryName = null, countryId = null,
                     countryName = null,
                     countryShortName = null,
                     title = "Item 1",

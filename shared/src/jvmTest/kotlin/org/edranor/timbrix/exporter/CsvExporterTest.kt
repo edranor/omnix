@@ -57,12 +57,12 @@ class CsvExporterTest {
     @Test
     fun testExportCsv() =
         runTest {
-            categoriesRepository.ensureCategoryExists("stamps", "Stamps")
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
             val item =
                 ReferenceItemModel(
                     id = "test_item_1",
                     categoryId = "stamps",
-                    countryId = null,
+                    categoryCode = "stamps", categoryName = "Stamps", countryId = null,
                     countryName = "Test Country",
                     countryShortName = "TC",
                     title = "Test Stamp",
@@ -89,7 +89,7 @@ class CsvExporterTest {
                     details = buildJsonObject { put("Color", "Red") },
                 )
 
-            val csv = exporter.exportCsv(listOf(item), "stamps")
+            val csv = exporter.exportCsv(listOf(item), catId)
 
             assertTrue(csv.contains("Source:Timbrix"))
             assertTrue(csv.contains("Category:Stamps"))
