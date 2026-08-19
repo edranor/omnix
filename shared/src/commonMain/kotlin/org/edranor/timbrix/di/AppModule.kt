@@ -43,7 +43,7 @@ val appModule =
         factory { org.edranor.timbrix.feature.catalog.presentation.AddToAlbumViewModel(get(), get()) }
         factory { PublishersViewModel(getOrNull()) }
         factory { CategoriesViewModel(getOrNull(), getOrNull(), getOrNull()) }
-        factory { ConditionsViewModel(getOrNull()) }
+        factory { ConditionsViewModel(getOrNull(), getOrNull()) }
         factory { CountriesViewModel(getOrNull(), getOrNull(), getOrNull()) }
         // DataSourcesViewModel and DenominationsViewModel take non-nullable params — use get()
         factory { DataSourcesViewModel(get()) }

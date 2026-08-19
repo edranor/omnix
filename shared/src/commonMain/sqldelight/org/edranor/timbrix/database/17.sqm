@@ -1,0 +1,1 @@
+ALTER TABLE condition_grade ADD COLUMN category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE;

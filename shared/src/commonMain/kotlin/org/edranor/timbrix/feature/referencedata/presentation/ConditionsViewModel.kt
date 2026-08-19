@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.edranor.timbrix.feature.referencedata.data.CategoriesRepository
 import org.edranor.timbrix.feature.referencedata.data.ConditionsRepository
 import org.edranor.timbrix.feature.referencedata.domain.ConditionModel
 
@@ -20,6 +21,7 @@ import org.edranor.timbrix.feature.referencedata.domain.ConditionModel
  */
 class ConditionsViewModel(
     private val repository: ConditionsRepository?,
+    private val categoriesRepository: CategoriesRepository?,
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : ViewModel() {
     private val _appError = MutableStateFlow<String?>(null)
@@ -29,6 +31,8 @@ class ConditionsViewModel(
 
     /** Flow of all conditions available in the repository. */
     val conditions = repository?.getAllConditions() ?: flowOf(emptyList())
+
+    val categories = categoriesRepository?.getAllCategories() ?: flowOf(emptyList())
 
     private val _editingCondition = MutableStateFlow<ConditionModel?>(null)
 
@@ -95,19 +99,21 @@ class ConditionsViewModel(
      *
      * @param code The code of the condition.
      * @param description The description of the condition.
+     * @param categoryId The ID of the category this condition belongs to.
      */
     fun saveCondition(
         code: String,
         description: String,
+        categoryId: String?,
     ) {
         viewModelScope.launch {
             try {
                 withContext(defaultDispatcher) {
                     if (_isAddingCondition.value) {
-                        repository?.addCondition(code, description.takeIf { it.isNotBlank() })
+                        repository?.addCondition(code, description.takeIf { it.isNotBlank() }, categoryId)
                     } else {
                         _editingCondition.value?.let { condition ->
-                            repository?.updateCondition(condition.id, code, description.takeIf { it.isNotBlank() })
+                            repository?.updateCondition(condition.id, code, description.takeIf { it.isNotBlank() }, categoryId)
                         }
                     }
                 }

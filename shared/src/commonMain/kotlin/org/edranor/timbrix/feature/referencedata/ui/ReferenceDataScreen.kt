@@ -252,6 +252,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                     "Conditions" -> {
                         val vm: ConditionsViewModel = koinViewModel()
                         val conditions by vm.conditions.collectAsState(initial = emptyList())
+                        val categories by vm.categories.collectAsState(initial = emptyList())
                         val editingCondition by vm.editingCondition.collectAsState()
                         val deletingCondition by vm.deletingCondition.collectAsState()
                         val isAdding by vm.isAddingCondition.collectAsState()
@@ -259,6 +260,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
 
                         ConditionEditor(
                             conditions = conditions,
+                            categories = categories,
                             editingCondition = editingCondition,
                             deletingCondition = deletingCondition,
                             isAdding = isAdding,

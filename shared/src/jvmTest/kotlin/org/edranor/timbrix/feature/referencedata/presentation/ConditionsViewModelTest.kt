@@ -35,7 +35,7 @@ class ConditionsViewModelTest {
         database = TimbrixDatabase(driver)
 
         repository = ConditionsRepository(database, testDispatcher)
-        viewModel = ConditionsViewModel(repository, testDispatcher)
+        viewModel = ConditionsViewModel(repository, null, testDispatcher)
     }
 
     @After
@@ -48,7 +48,7 @@ class ConditionsViewModelTest {
     fun testAddCondition() =
         runTest {
             viewModel.setAddingCondition(true)
-            viewModel.saveCondition("MNH", "Mint Never Hinged")
+            viewModel.saveCondition("MNH", "Mint Never Hinged", null)
             advanceUntilIdle()
 
             val conditions = viewModel.conditions.first { it.isNotEmpty() }
@@ -60,13 +60,13 @@ class ConditionsViewModelTest {
     fun testEditCondition() =
         runTest {
             viewModel.setAddingCondition(true)
-            viewModel.saveCondition("MNH", "Mint")
+            viewModel.saveCondition("MNH", "Mint", null)
             advanceUntilIdle()
 
             val condition = viewModel.conditions.first { it.isNotEmpty() }[0]
 
             viewModel.setEditingCondition(condition)
-            viewModel.saveCondition("MNH", "Mint Never Hinged")
+            viewModel.saveCondition("MNH", "Mint Never Hinged", null)
             advanceUntilIdle()
 
             val updated = viewModel.conditions.first { it.isNotEmpty() }[0]
@@ -77,7 +77,7 @@ class ConditionsViewModelTest {
     fun testDeleteConditionFlow() =
         runTest {
             viewModel.setAddingCondition(true)
-            viewModel.saveCondition("MNH", "Mint")
+            viewModel.saveCondition("MNH", "Mint", null)
             advanceUntilIdle()
             val condition = viewModel.conditions.first { it.isNotEmpty() }[0]
 
@@ -96,7 +96,7 @@ class ConditionsViewModelTest {
     fun testDeleteConditionInUse() =
         runTest {
             viewModel.setAddingCondition(true)
-            viewModel.saveCondition("MNH", "Mint")
+            viewModel.saveCondition("MNH", "Mint", null)
             advanceUntilIdle()
             val condition = viewModel.conditions.first { it.isNotEmpty() }[0]
 

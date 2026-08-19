@@ -138,7 +138,8 @@ CREATE TABLE location (
 CREATE TABLE condition_grade (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     code TEXT NOT NULL,
-    description TEXT
+    description TEXT,
+    category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE
 );
 
 CREATE TABLE inventory_item (
@@ -267,11 +268,11 @@ SELECT * FROM condition_grade ORDER BY id ASC
 LIMIT :limit OFFSET :offset;
 
 insertCondition:
-INSERT INTO condition_grade (code, description)
-VALUES (?, ?);
+INSERT INTO condition_grade (code, description, category_id)
+VALUES (?, ?, ?);
 
 updateCondition:
-UPDATE condition_grade SET code = ?, description = ? WHERE id = ?;
+UPDATE condition_grade SET code = ?, description = ?, category_id = ? WHERE id = ?;
 
 deleteCondition:
 DELETE FROM condition_grade WHERE id = ?;

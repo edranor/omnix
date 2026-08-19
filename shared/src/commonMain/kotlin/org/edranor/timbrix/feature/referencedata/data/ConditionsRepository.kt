@@ -42,12 +42,14 @@ class ConditionsRepository(
      *
      * @param code The unique short code for the condition (e.g., "MNH", "VG").
      * @param description An optional full description of the condition.
+     * @param categoryId An optional category ID associated with the condition.
      */
     fun addCondition(
         code: String,
         description: String?,
+        categoryId: String?,
     ) {
-        queries.insertCondition(code, description)
+        queries.insertCondition(code, description, categoryId)
     }
 
     /**
@@ -56,13 +58,15 @@ class ConditionsRepository(
      * @param id The internal ID of the condition to update.
      * @param code The new code for the condition.
      * @param description The new description for the condition.
+     * @param categoryId An optional category ID associated with the condition.
      */
     fun updateCondition(
         id: Long,
         code: String,
         description: String?,
+        categoryId: String?,
     ) {
-        queries.updateCondition(code, description, id)
+        queries.updateCondition(code, description, categoryId, id)
     }
 
     /**

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Close
@@ -38,6 +39,7 @@ fun InventoryListScreen(
     onViewItem: (String) -> Unit,
     onCloseRequest: () -> Unit = {},
     onExportRequested: (content: String, defaultFileName: String) -> Unit = { _, _ -> },
+    onQuickSwitch: () -> Unit = {},
     viewModel: InventoryListViewModel = koinViewModel(),
     layoutViewModel: InventoryLayoutViewModel = koinViewModel(),
 ) {
@@ -432,6 +434,16 @@ fun InventoryListScreen(
                             IconButton(onClick = { showSaveDatasetDialog = true }) {
                                 Icon(Icons.Outlined.Bookmarks, contentDescription = "Save Dataset")
                             }
+                        }
+                    }
+
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                        tooltip = { PlainTooltip { Text("Switch to Catalog") } },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(onClick = onQuickSwitch) {
+                            Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Switch to Catalog")
                         }
                     }
 

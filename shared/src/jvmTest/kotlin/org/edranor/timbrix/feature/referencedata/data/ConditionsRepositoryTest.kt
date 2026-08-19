@@ -28,7 +28,7 @@ class ConditionsRepositoryTest {
     @Test
     fun testAddAndGetConditions() =
         runTest {
-            repository.addCondition("MNH", "Mint Never Hinged")
+            repository.addCondition("MNH", "Mint Never Hinged", null)
 
             val conditions = repository.getAllConditions().first()
             assertEquals(1, conditions.size)
@@ -39,10 +39,10 @@ class ConditionsRepositoryTest {
     @Test
     fun testUpdateCondition() =
         runTest {
-            repository.addCondition("MNH", "Mint")
+            repository.addCondition("MNH", "Mint", null)
             val conditionId = repository.getAllConditions().first()[0].id
 
-            repository.updateCondition(conditionId, "MNH", "Mint Never Hinged")
+            repository.updateCondition(conditionId, "MNH", "Mint Never Hinged", null)
 
             val updated = repository.getAllConditions().first()
             assertEquals(1, updated.size)
@@ -52,7 +52,7 @@ class ConditionsRepositoryTest {
     @Test
     fun testDeleteCondition() =
         runTest {
-            repository.addCondition("MNH", "Mint Never Hinged")
+            repository.addCondition("MNH", "Mint Never Hinged", null)
             val conditionId = repository.getAllConditions().first()[0].id
 
             repository.deleteCondition(conditionId)
@@ -64,7 +64,7 @@ class ConditionsRepositoryTest {
     @Test
     fun testCountConditionItems() =
         runTest {
-            repository.addCondition("MNH", "Mint Never Hinged")
+            repository.addCondition("MNH", "Mint Never Hinged", null)
             val conditions = repository.getAllConditions().first()
             val id = conditions[0].id
 

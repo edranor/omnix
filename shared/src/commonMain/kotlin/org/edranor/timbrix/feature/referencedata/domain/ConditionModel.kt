@@ -13,6 +13,7 @@ data class ConditionModel(
     val id: Long,
     val code: String,
     val description: String?,
+    val categoryId: String?,
 )
 
 /**
@@ -25,5 +26,6 @@ fun Condition_grade.toDomainModel(): ConditionModel {
         id = id,
         code = code,
         description = description,
+        categoryId = category_id,
     )
 }

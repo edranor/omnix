@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +27,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 import org.edranor.timbrix.feature.referencedata.domain.ConditionModel
 import org.edranor.timbrix.theme.Dimens
 import org.edranor.timbrix.ui.components.CrudColumn
@@ -36,6 +42,7 @@ import timbrix_kmp.shared.generated.resources.*
  * adding, editing, and deleting them through various callback functions.
  *
  * @param conditions The list of conditions to display.
+ * @param categories The list of categories to choose from.
  * @param editingCondition The condition currently being edited, or null if none.
  * @param deletingCondition The condition currently staged for deletion, or null if none.
  * @param isAdding Whether the user is currently adding a new condition.
@@ -45,13 +52,15 @@ import timbrix_kmp.shared.generated.resources.*
  * @param onAttemptDelete Callback when the user initiates a deletion of a condition.
  * @param onConfirmDelete Callback when the user confirms the deletion.
  * @param onCancelDelete Callback to cancel an ongoing deletion.
- * @param onSave Callback to save a condition with its code and description.
+ * @param onSave Callback to save a condition with its code, description, and category.
  * @param onClearError Callback to dismiss the error dialog.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConditionEditor(
     conditions: List<ConditionModel>,
+    categories: List<CategoryModel>,
     editingCondition: ConditionModel?,
     deletingCondition: ConditionModel?,
     isAdding: Boolean,
@@ -61,13 +70,16 @@ fun ConditionEditor(
     onAttemptDelete: (ConditionModel) -> Unit,
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
-    onSave: (code: String, description: String) -> Unit,
+    onSave: (code: String, description: String, categoryId: String?) -> Unit,
     onClearError: () -> Unit,
 ) {
     val columns =
         listOf(
             CrudColumn<ConditionModel>("Code", 1f) { Text(it.code) },
             CrudColumn<ConditionModel>("Description", 2f) { Text(it.description ?: "-") },
+            CrudColumn<ConditionModel>("Category", 1.5f) {
+                Text(categories.find { cat -> cat.id == it.categoryId }?.name ?: "-")
+            },
         )
 
     CrudListEditor(
@@ -81,6 +93,8 @@ fun ConditionEditor(
             if (isAdding || editingCondition != null) {
                 var code by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.code ?: "") }
                 var description by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.description ?: "") }
+                var selectedCategoryId by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.categoryId) }
+                var categoryExpanded by remember { mutableStateOf(false) }
 
                 val focusRequester = remember { FocusRequester() }
                 LaunchedEffect(Unit) {
@@ -95,6 +109,42 @@ fun ConditionEditor(
                     title = { Text(if (isAdding) "Add Condition" else "Edit Condition") },
                     text = {
                         Column {
+                            ExposedDropdownMenuBox(
+                                expanded = categoryExpanded,
+                                onExpandedChange = { categoryExpanded = !categoryExpanded },
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            ) {
+                                OutlinedTextField(
+                                    value = categories.find { it.id == selectedCategoryId }?.name ?: "Select Category (Optional)",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Category") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                    modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = categoryExpanded,
+                                    onDismissRequest = { categoryExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("None") },
+                                        onClick = {
+                                            selectedCategoryId = null
+                                            categoryExpanded = false
+                                        },
+                                    )
+                                    categories.forEach { cat ->
+                                        DropdownMenuItem(
+                                            text = { Text(cat.name) },
+                                            onClick = {
+                                                selectedCategoryId = cat.id
+                                                categoryExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                             OutlinedTextField(
                                 value = code,
                                 onValueChange = { code = it },
@@ -114,7 +164,7 @@ fun ConditionEditor(
                                 modifier =
                                     Modifier.fillMaxWidth().onKeyEvent {
                                         if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
-                                            onSave(code, description)
+                                            onSave(code, description, selectedCategoryId)
                                             true
                                         } else {
                                             false
@@ -124,7 +174,7 @@ fun ConditionEditor(
                         }
                     },
                     confirmButton = {
-                        Button(onClick = { onSave(code, description) }) { Text(stringResource(Res.string.save)) }
+                        Button(onClick = { onSave(code, description, selectedCategoryId) }) { Text(stringResource(Res.string.save)) }
                     },
                     dismissButton = {
                         TextButton(onClick = {

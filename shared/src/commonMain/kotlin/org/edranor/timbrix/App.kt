@@ -452,6 +452,7 @@ fun App(
                                     scope.launch { onImportRequested() }
                                 },
                                 onExportCsvRequested = onExportRequested,
+                                onQuickSwitch = { currentDestination = AppDestination.Inventory },
                             )
 
                         is AppDestination.Inventory ->
@@ -459,6 +460,7 @@ fun App(
                                 onOpenDrawer = { scope.launch { drawerState.open() } },
                                 onViewItem = { itemId -> currentDestination = AppDestination.ItemDetails(itemId, false) },
                                 onExportRequested = onExportRequested,
+                                onQuickSwitch = { currentDestination = AppDestination.Catalog },
                             )
                         is AppDestination.ReferenceData ->
                             ReferenceDataScreen(

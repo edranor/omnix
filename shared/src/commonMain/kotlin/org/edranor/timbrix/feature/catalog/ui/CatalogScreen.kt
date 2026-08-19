@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
@@ -87,6 +88,7 @@ fun CatalogScreen(
     onImportRequested: () -> Unit,
     onExportCsvRequested: (String, String) -> Unit,
     onCloseRequest: () -> Unit = {},
+    onQuickSwitch: () -> Unit = {},
     viewModel: CatalogViewModel = koinViewModel(),
     layoutViewModel: CatalogLayoutViewModel = koinViewModel(),
 ) {
@@ -581,6 +583,22 @@ fun CatalogScreen(
                                     contentDescription = "Save Dataset",
                                 )
                             }
+                        }
+                    }
+
+                    TooltipBox(
+                        positionProvider =
+                            TooltipDefaults.rememberTooltipPositionProvider(
+                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                            ),
+                        tooltip = { PlainTooltip { Text("Switch to Inventory") } },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(onClick = onQuickSwitch) {
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Outlined.Inventory,
+                                contentDescription = "Switch to Inventory",
+                            )
                         }
                     }
 
