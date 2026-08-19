@@ -155,8 +155,10 @@ class ColnectImporter(
                 "Zum" to "Zumstein",
             )
 
+        val actualCategoryId = categoriesRepository.ensureCategoryExists(categoryId, categoryName)
+
         // Fetch category schema for derived fields
-        val category = categoriesRepository.getCategoryById(categoryId)
+        val category = categoriesRepository.getCategoryById(actualCategoryId)
         val schemaStr = category?.schemaDefinition
         val schema =
             if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
@@ -171,7 +173,6 @@ class ColnectImporter(
 
         // Wrapping everything in a transaction is CRITICAL for bulk performance
         referenceItemsRepository.transaction {
-            val actualCategoryId = categoriesRepository.ensureCategoryExists(categoryId, categoryName)
             referenceItemsRepository.ensureDataSourceExists("src_colnect", "Colnect", "https://colnect.com", "colnect")
 
             val catalogIdMap = mutableMapOf<String, String>()
@@ -280,7 +281,7 @@ class ColnectImporter(
                 val model =
                     ReferenceItemModel(
                         id = modelId,
-                        categoryId = categoryId,
+                        categoryId = actualCategoryId,
                         countryId = countryId,
                         countryName = countryName,
                         countryShortName = null,
