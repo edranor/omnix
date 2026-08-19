@@ -1,1 +1,0 @@
-ALTER TABLE denomination_import_rule ADD COLUMN as_fraction INTEGER DEFAULT 0;

@@ -3,7 +3,7 @@
 Timbrix is a cross-platform (Android, Desktop, iOS) application designed for the modern collector to manage stamps, coins, banknotes, and more.
 
 Timbrix stands out by offering a powerful, unified experience tailored to the needs of serious collectors:
-- **Modern & Cross-Platform:** Built with Kotlin Multiplatform, Timbrix runs natively on Windows, macOS, Linux, and Android. You are never locked into a single operating system or legacy desktop environment.
+- **Modern & Cross-Platform:** Built with Kotlin Multiplatform, Timbrix runs natively on Windows, Linux, macOS, iOS and Android. You are never locked into a single operating system or legacy desktop environment.
 - **Vast Data Ecosystem:** Quickly populate your catalog by importing data directly from the massive, community-driven Colnect database, saving you from tedious manual data entry or paid proprietary updates.
 - **Built-in Album Generation:** With native AlbumEasy integration, you can programmatically generate and print beautiful, professional PDF album pages directly from your collection data without needing separate software.
 - **Dynamic & Universal:** Whether you collect stamps, coins, or postcards, Timbrix’s dynamic database schema and highly customizable UI layouts adapt perfectly to any collectible type within the exact same app.
@@ -32,3 +32,12 @@ Timbrix stands out by offering a powerful, unified experience tailored to the ne
 - Android tests: `./gradlew :shared:testAndroidHostTest`
 - Desktop tests: `./gradlew :shared:jvmTest`
 - iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
+
+## License
+
+This project is dual-licensed:
+
+- **Open Source**: The source code in this repository is licensed under the [GNU General Public License v3.0 (GPLv3)](LICENSE).
+- **Commercial/App Stores**: Official distributions of this application on platforms like the Apple App Store are distributed under a proprietary license to comply with platform Terms of Service.
+
+If you would like to contribute to this project, please read the [CONTRIBUTING.md](CONTRIBUTING.md) which includes details on our Contributor License Agreement (CLA) required to maintain this dual-licensing model.

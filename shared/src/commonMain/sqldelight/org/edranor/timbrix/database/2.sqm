@@ -1,1 +1,0 @@
-ALTER TABLE saved_dataset ADD COLUMN sort_query TEXT;

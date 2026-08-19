@@ -1,3 +1,20 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package org.edranor.timbrix
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -139,6 +156,7 @@ fun App(
             val scope = rememberCoroutineScope()
             var currentDestination by remember { mutableStateOf<AppDestination>(AppDestination.Catalog) }
             var showExportDialog by remember { mutableStateOf(false) }
+            var showAboutDialog by remember { mutableStateOf(false) }
 
             if (showExportDialog) {
                 val catalogViewModel = org.koin.compose.koinInject<org.edranor.timbrix.feature.catalog.presentation.CatalogViewModel>()
@@ -147,6 +165,10 @@ fun App(
                     onDismiss = { showExportDialog = false },
                     onExportRequested = onExportRequested,
                 )
+            }
+
+            if (showAboutDialog) {
+                AboutDialog(onDismiss = { showAboutDialog = false })
             }
 
             androidx.compose.material3.Surface(
@@ -375,6 +397,15 @@ fun App(
                                 selected = currentDestination == AppDestination.Settings,
                                 onClick = {
                                     currentDestination = AppDestination.Settings
+                                    scope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("About") },
+                                selected = false,
+                                onClick = {
+                                    showAboutDialog = true
                                     scope.launch { drawerState.close() }
                                 },
                                 modifier = Modifier.padding(Dimens.paddingSmall),
