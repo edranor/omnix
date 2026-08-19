@@ -100,7 +100,7 @@ class DataSourcesViewModelTest {
             advanceUntilIdle()
             val source = viewModel.dataSources.first { it.isNotEmpty() }[0]
 
-            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             // Add reference item pointing to this source

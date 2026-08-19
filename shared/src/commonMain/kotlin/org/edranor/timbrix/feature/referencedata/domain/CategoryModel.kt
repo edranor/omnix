@@ -14,6 +14,7 @@ import org.edranor.timbrix.database.Category_schema
 @Serializable
 data class CategoryModel(
     val id: String,
+    val code: String? = null,
     val name: String,
     val schemaDefinition: String = "[]",
     val defaultCatalogId: String?,
@@ -27,6 +28,7 @@ data class CategoryModel(
 fun Category_schema.toDomainModel(): CategoryModel {
     return CategoryModel(
         id = id,
+        code = code,
         name = name,
         schemaDefinition = schema_definition ?: "[]",
         defaultCatalogId = default_publisher_id,

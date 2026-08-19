@@ -9,11 +9,11 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Search
@@ -451,8 +451,8 @@ fun InventoryListScreen(
                     Box {
                         IconButton(onClick = { showMoreActionsMenu = true }) {
                             Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = "More options",
+                                Icons.Outlined.Download,
+                                contentDescription = "Export Inventory",
                             )
                         }
                         DropdownMenu(
@@ -464,7 +464,7 @@ fun InventoryListScreen(
                                 onClick = {
                                     showMoreActionsMenu = false
                                     coroutineScope.launch {
-                                        val csvContent = viewModel.exportCsv()
+                                        val csvContent = viewModel.exportCsv(layoutState.tableSettings.visibleColumns)
                                         if (csvContent != null) {
                                             val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
                                             val timestamp = org.edranor.timbrix.core.utils.getFormattedTimestamp()
@@ -478,7 +478,7 @@ fun InventoryListScreen(
                                 onClick = {
                                     showMoreActionsMenu = false
                                     coroutineScope.launch {
-                                        val htmlContent = viewModel.exportHtml()
+                                        val htmlContent = viewModel.exportHtml(layoutState.tableSettings.visibleColumns)
                                         if (htmlContent != null) {
                                             val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
                                             val timestamp = org.edranor.timbrix.core.utils.getFormattedTimestamp()
@@ -492,7 +492,7 @@ fun InventoryListScreen(
                                 onClick = {
                                     showMoreActionsMenu = false
                                     coroutineScope.launch {
-                                        val mdContent = viewModel.exportMarkdown()
+                                        val mdContent = viewModel.exportMarkdown(layoutState.tableSettings.visibleColumns)
                                         if (mdContent != null) {
                                             val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
                                             val timestamp = org.edranor.timbrix.core.utils.getFormattedTimestamp()

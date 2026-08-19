@@ -10,6 +10,7 @@ CREATE TABLE users (
 
 CREATE TABLE category_schema (
     id TEXT PRIMARY KEY,
+    code TEXT UNIQUE,
     name TEXT NOT NULL,
     ui_schema TEXT DEFAULT '{}',
     validation_schema TEXT DEFAULT '{}',
@@ -223,19 +224,22 @@ CREATE TABLE page_element (
 -- ==============================================================================
 
 insertCategory:
-INSERT OR IGNORE INTO category_schema (id, name, schema_definition, default_publisher_id)
-VALUES (?, ?, ?, ?);
+INSERT OR IGNORE INTO category_schema (id, code, name, schema_definition, default_publisher_id)
+VALUES (?, ?, ?, ?, ?);
 
 upsertCategory:
-INSERT OR REPLACE INTO category_schema (id, name, schema_definition, default_publisher_id)
-VALUES (?, ?, ?, ?);
+INSERT OR REPLACE INTO category_schema (id, code, name, schema_definition, default_publisher_id)
+VALUES (?, ?, ?, ?, ?);
+
+getCategoryByCode:
+SELECT * FROM category_schema WHERE code = ? LIMIT 1;
 
 getAllCategories:
 SELECT * FROM category_schema ORDER BY name ASC
 LIMIT :limit OFFSET :offset;
 
 updateCategory:
-UPDATE category_schema SET name = ?, schema_definition = ?, default_publisher_id = ? WHERE id = ?;
+UPDATE category_schema SET code = ?, name = ?, schema_definition = ?, default_publisher_id = ? WHERE id = ?;
 
 deleteCategory:
 DELETE FROM category_schema WHERE id = ?;

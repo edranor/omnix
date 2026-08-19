@@ -68,7 +68,7 @@ class CategoriesViewModelTest {
     fun testSaveCategory() =
         runTest {
             viewModel.setAddingCategory(true)
-            viewModel.saveCategory("Stamps", "[]", null)
+            viewModel.saveCategory("stamps", "Stamps", "[]", null)
 
             viewModel.isAddingCategory.first { !it }
 
@@ -81,7 +81,7 @@ class CategoriesViewModelTest {
     fun testAttemptDeleteCategoryAndConfirm() =
         runTest {
             viewModel.setAddingCategory(true)
-            viewModel.saveCategory("Stamps", "[]", null)
+            viewModel.saveCategory("stamps", "Stamps", "[]", null)
 
             viewModel.isAddingCategory.first { !it }
 
@@ -109,7 +109,7 @@ class CategoriesViewModelTest {
     fun testSetEditingCategory() =
         runTest {
             assertNull(viewModel.editingCategory.value)
-            val category = org.edranor.timbrix.feature.referencedata.domain.CategoryModel("id", "Name", "[]", null)
+            val category = org.edranor.timbrix.feature.referencedata.domain.CategoryModel("id", "code", "Name", "[]", null)
             viewModel.setEditingCategory(category)
             assertEquals(category, viewModel.editingCategory.value)
         }
@@ -118,7 +118,7 @@ class CategoriesViewModelTest {
     fun testCancelDeleteCategory() =
         runTest {
             viewModel.setAddingCategory(true)
-            viewModel.saveCategory("To Delete", "[]", null)
+            viewModel.saveCategory("to-delete", "To Delete", "[]", null)
 
             val categories = viewModel.categories.first { it.isNotEmpty() }
             val category = categories[0]
@@ -152,7 +152,7 @@ class CategoriesViewModelTest {
     fun testTriggerReapplySchema() =
         runTest {
             viewModel.setAddingCategory(true)
-            viewModel.saveCategory("Schema Category", "[]", null)
+            viewModel.saveCategory("schema-category", "Schema Category", "[]", null)
 
             val categoryId = viewModel.categories.first { it.isNotEmpty() }[0].id
             viewModel.triggerReapplySchema(categoryId)

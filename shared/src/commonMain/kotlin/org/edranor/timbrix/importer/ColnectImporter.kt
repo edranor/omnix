@@ -154,7 +154,7 @@ class ColnectImporter(
 
         // Wrapping everything in a transaction is CRITICAL for bulk performance
         referenceItemsRepository.transaction {
-            categoriesRepository.ensureCategoryExists(categoryId, categoryName)
+            val actualCategoryId = categoriesRepository.ensureCategoryExists(categoryId, categoryName)
             referenceItemsRepository.ensureDataSourceExists("src_colnect", "Colnect", "https://colnect.com", "colnect")
 
             val catalogIdMap = mutableMapOf<String, String>()
@@ -181,7 +181,7 @@ class ColnectImporter(
                 var finalDenominationId: String? = null
 
                 if (denomination != null) {
-                    val rule = countriesRepository.getDenominationImportRule(categoryId, countryId, denomination)
+                    val rule = countriesRepository.getDenominationImportRule(actualCategoryId, countryId, denomination)
                     if (rule != null) {
                         finalDenominationId = rule.target_denomination_id
 
@@ -198,7 +198,7 @@ class ColnectImporter(
                             }
                         }
                     } else {
-                        finalDenominationId = countriesRepository.getOrCreateDenomination(countryId, denomination, null)
+                        finalDenominationId = countriesRepository.getOrCreateDenomination(countryId, denomination, denomination)
                     }
                 }
 

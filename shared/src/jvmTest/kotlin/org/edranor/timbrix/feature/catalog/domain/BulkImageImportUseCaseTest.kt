@@ -25,7 +25,7 @@ class BulkImageImportUseCaseTest {
         // Setup initial data for testing
 
         // Insert category and country to satisfy constraints if needed
-        database.collectiblesQueries.insertCategory("CAT-1", "Stamps", "[]", null)
+        database.collectiblesQueries.insertCategory("CAT-1", "code", "Stamps", "[]", null)
 
         // Insert a datasource
         database.collectiblesQueries.insertDataSource("DS-1", "Colnect", "Cn", "http://colnect.com")

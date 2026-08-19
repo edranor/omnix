@@ -151,7 +151,7 @@ class DatabaseQueriesTest {
 
     @Test
     fun testGetVariants() {
-        queries.insertCategory("cat1", "Category", "[]", null)
+        queries.insertCategory("cat1", "code", "Category", "[]", null)
 
         queries.insertReferenceItem(
             id = "root1",

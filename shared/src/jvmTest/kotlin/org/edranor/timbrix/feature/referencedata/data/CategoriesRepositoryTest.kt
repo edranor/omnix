@@ -29,7 +29,7 @@ class CategoriesRepositoryTest {
     @Test
     fun testAddAndGetCategories() =
         runTest {
-            repository.addCategory("Stamps", "[]", null)
+            repository.addCategory(null, "Stamps", "[]", null)
 
             val categories = repository.getAllCategories().first()
             assertEquals(1, categories.size)
@@ -51,10 +51,10 @@ class CategoriesRepositoryTest {
     @Test
     fun testUpdateCategory() =
         runTest {
-            repository.addCategory("Stamps", "[]", null)
+            repository.addCategory(null, "Stamps", "[]", null)
             val categoryId = repository.getAllCategories().first()[0].id
 
-            repository.updateCategory(categoryId, "Coins", "[]", null)
+            repository.updateCategory(categoryId, null, "Coins", "[]", null)
 
             val updated = repository.getAllCategories().first()
             assertEquals(1, updated.size)
@@ -64,7 +64,7 @@ class CategoriesRepositoryTest {
     @Test
     fun testDeleteCategory() =
         runTest {
-            repository.addCategory("Stamps", "[]", null)
+            repository.addCategory(null, "Stamps", "[]", null)
             val categoryId = repository.getAllCategories().first()[0].id
 
             repository.deleteCategory(categoryId)

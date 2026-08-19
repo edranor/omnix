@@ -1,6 +1,12 @@
 # Timbrix
 
-Timbrix is a cross-platform (Android, Desktop, iOS) application for managing collections (stamps, coins, banknotes).
+Timbrix is a cross-platform (Android, Desktop, iOS) application designed for the modern collector to manage stamps, coins, banknotes, and more.
+
+Timbrix stands out by offering a powerful, unified experience tailored to the needs of serious collectors:
+- **Modern & Cross-Platform:** Built with Kotlin Multiplatform, Timbrix runs natively on Windows, macOS, Linux, and Android. You are never locked into a single operating system or legacy desktop environment.
+- **Vast Data Ecosystem:** Quickly populate your catalog by importing data directly from the massive, community-driven Colnect database, saving you from tedious manual data entry or paid proprietary updates.
+- **Built-in Album Generation:** With native AlbumEasy integration, you can programmatically generate and print beautiful, professional PDF album pages directly from your collection data without needing separate software.
+- **Dynamic & Universal:** Whether you collect stamps, coins, or postcards, Timbrix’s dynamic database schema and highly customizable UI layouts adapt perfectly to any collectible type within the exact same app.
 
 ## Features
 - **Isolated Workspaces**: Create separate SQLite databases for different collections.

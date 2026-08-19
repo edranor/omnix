@@ -73,6 +73,16 @@ fun ConditionEditor(
     onSave: (code: String, description: String, categoryId: String?) -> Unit,
     onClearError: () -> Unit,
 ) {
+    var selectedCategoryFilter by remember(categories) { mutableStateOf<String?>(categories.firstOrNull()?.id) }
+    val filteredConditions =
+        remember(conditions, selectedCategoryFilter) {
+            if (selectedCategoryFilter == null) {
+                conditions
+            } else {
+                conditions.filter { it.categoryId == selectedCategoryFilter }
+            }
+        }
+
     val columns =
         listOf(
             CrudColumn<ConditionModel>("Code", 1f) { Text(it.code) },
@@ -84,8 +94,38 @@ fun ConditionEditor(
 
     CrudListEditor(
         title = "Manage Conditions",
-        items = conditions,
+        items = filteredConditions,
         columns = columns,
+        headerContent = {
+            var filterExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = filterExpanded,
+                onExpandedChange = { filterExpanded = !filterExpanded },
+            ) {
+                OutlinedTextField(
+                    value = categories.find { it.id == selectedCategoryFilter }?.name ?: "Select Category",
+                    onValueChange = {},
+                    readOnly = true,
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterExpanded) },
+                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                    modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(0.5f),
+                )
+                ExposedDropdownMenu(
+                    expanded = filterExpanded,
+                    onDismissRequest = { filterExpanded = false },
+                ) {
+                    categories.forEach { cat ->
+                        DropdownMenuItem(
+                            text = { Text(cat.name) },
+                            onClick = {
+                                selectedCategoryFilter = cat.id
+                                filterExpanded = false
+                            },
+                        )
+                    }
+                }
+            }
+        },
         onAddClick = { onSetAdding(true) },
         onEditClick = { onSetEditing(it) },
         onDeleteClick = { onAttemptDelete(it) },
@@ -93,7 +133,9 @@ fun ConditionEditor(
             if (isAdding || editingCondition != null) {
                 var code by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.code ?: "") }
                 var description by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.description ?: "") }
-                var selectedCategoryId by remember(isAdding, editingCondition) { mutableStateOf(editingCondition?.categoryId) }
+                var selectedCategoryId by remember(isAdding, editingCondition, selectedCategoryFilter) {
+                    mutableStateOf(editingCondition?.categoryId ?: selectedCategoryFilter)
+                }
                 var categoryExpanded by remember { mutableStateOf(false) }
 
                 val focusRequester = remember { FocusRequester() }

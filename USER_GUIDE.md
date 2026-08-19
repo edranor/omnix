@@ -2,6 +2,12 @@
 
 Welcome to **Timbrix** — a modern, flexible, and cross-platform application for managing collectibles (stamps, coins, banknotes, and more). Timbrix allows you to store, organize, and export your entire collection securely using standard SQLite databases.
 
+Timbrix stands out by offering a powerful, unified experience tailored to the needs of serious collectors:
+- **Modern & Cross-Platform:** Built with Kotlin Multiplatform, Timbrix runs natively on Windows, macOS, Linux, and Android. You are never locked into a single operating system.
+- **Vast Data Ecosystem:** Quickly populate your catalog by importing data directly from the massive, community-driven Colnect database, saving you from tedious manual data entry.
+- **Built-in Album Generation:** With native AlbumEasy integration, you can programmatically generate and print beautiful, professional PDF album pages directly from your collection data.
+- **Dynamic & Universal:** Whether you collect stamps, coins, or postcards, Timbrix’s dynamic database schema and highly customizable UI columns adapt perfectly to any collectible type.
+
 This manual will guide you through the core features of the application.
 
 ---

@@ -68,8 +68,8 @@ class TimbrixCsvImporter(
             return ImportResult(0, listOf("Invalid Timbrix CSV format: missing CSV headers"))
         }
 
-        val categoryId = categoryName.lowercase().replace(" ", "_")
-        categoriesRepository.ensureCategoryExists(categoryId, categoryName)
+        val categoryCode = categoryName.lowercase().replace(" ", "_")
+        val actualCategoryId = categoriesRepository.ensureCategoryExists(categoryCode, categoryName)
 
         referenceItemsRepository.ensureDataSourceExists("src_timbrix", "Timbrix Native", "timbrix", "timbrix")
 
@@ -113,7 +113,7 @@ class TimbrixCsvImporter(
                     }
                 }
 
-                var categoryIdToUse = categoryId
+                var categoryIdToUse = actualCategoryId
                 if (timbrixCategoryJson != null) {
                     try {
                         val exportCategory =

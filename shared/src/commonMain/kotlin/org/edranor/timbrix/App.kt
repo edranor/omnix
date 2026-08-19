@@ -57,7 +57,7 @@ sealed class AppDestination {
 
     data object Inventory : AppDestination()
 
-    data object Templates : AppDestination()
+    data class Templates(val returnDestination: AppDestination? = null) : AppDestination()
 
     data object Albums : AppDestination()
 
@@ -128,9 +128,6 @@ fun App(
     val koinContent: @Composable () -> Unit = {
         val settingsRepository = org.koin.compose.koinInject<org.edranor.timbrix.data.repository.SettingsRepository>()
         val fontScale by settingsRepository.fontScaleMultiplier.collectAsState()
-
-        val albumRepository = org.koin.compose.koinInject<org.edranor.timbrix.feature.reports.data.AlbumRepository>()
-        val albums by albumRepository.getAllAlbumsFlow().collectAsState(emptyList())
 
         val scaledTypography =
             remember(fontScale) {
@@ -345,71 +342,25 @@ fun App(
                                     )
                                 }
                             }
-                            var albumsMenuExpanded by remember { mutableStateOf(false) }
                             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                             NavigationDrawerItem(
                                 label = { Text("Albums") },
-                                selected = false,
-                                onClick = { albumsMenuExpanded = !albumsMenuExpanded },
-                                modifier = Modifier.padding(Dimens.paddingSmall),
-                                badge = {
-                                    Icon(
-                                        imageVector = if (albumsMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                        contentDescription = null,
-                                    )
+                                selected = currentDestination == AppDestination.Albums,
+                                onClick = {
+                                    currentDestination = AppDestination.Albums
+                                    scope.launch { drawerState.close() }
                                 },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
                             )
-                            if (albumsMenuExpanded) {
-                                NavigationDrawerItem(
-                                    label = { Text("Manage Albums...") },
-                                    selected = currentDestination == AppDestination.Albums,
-                                    onClick = {
-                                        currentDestination = AppDestination.Albums
-                                        scope.launch { drawerState.close() }
-                                    },
-                                    modifier =
-                                        Modifier.padding(
-                                            start = 32.dp,
-                                            end = Dimens.paddingSmall,
-                                            top = Dimens.paddingSmall,
-                                            bottom = Dimens.paddingSmall,
-                                        ),
-                                )
-                                albums.forEach { album ->
-                                    NavigationDrawerItem(
-                                        label = { Text(album.name) },
-                                        selected =
-                                            currentDestination is AppDestination.AlbumEditor &&
-                                                (currentDestination as AppDestination.AlbumEditor).albumId == album.id,
-                                        onClick = {
-                                            currentDestination = AppDestination.AlbumEditor(album.id)
-                                            scope.launch { drawerState.close() }
-                                        },
-                                        modifier =
-                                            Modifier.padding(
-                                                start = 32.dp,
-                                                end = Dimens.paddingSmall,
-                                                top = Dimens.paddingSmall,
-                                                bottom = Dimens.paddingSmall,
-                                            ),
-                                    )
-                                }
-                                NavigationDrawerItem(
-                                    label = { Text("Templates") },
-                                    selected = currentDestination == AppDestination.Templates,
-                                    onClick = {
-                                        currentDestination = AppDestination.Templates
-                                        scope.launch { drawerState.close() }
-                                    },
-                                    modifier =
-                                        Modifier.padding(
-                                            start = 32.dp,
-                                            end = Dimens.paddingSmall,
-                                            top = Dimens.paddingSmall,
-                                            bottom = Dimens.paddingSmall,
-                                        ),
-                                )
-                            }
+                            NavigationDrawerItem(
+                                label = { Text("Templates") },
+                                selected = currentDestination is AppDestination.Templates,
+                                onClick = {
+                                    currentDestination = AppDestination.Templates(returnDestination = AppDestination.Catalog)
+                                    scope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
                             NavigationDrawerItem(
                                 label = { Text("Reference Data") },
                                 selected = currentDestination == AppDestination.ReferenceData,
@@ -480,7 +431,7 @@ fun App(
                         is AppDestination.Templates ->
                             org.edranor.timbrix.feature.reports.ui.TemplateManagementScreen(
                                 onBack = {
-                                    currentDestination = AppDestination.Albums
+                                    currentDestination = dest.returnDestination ?: AppDestination.Catalog
                                 },
                             )
                         is AppDestination.TransformationRules ->
@@ -495,9 +446,11 @@ fun App(
                             )
                         is AppDestination.Albums ->
                             org.edranor.timbrix.feature.reports.ui.AlbumListScreen(
-                                onOpenDrawer = { scope.launch { drawerState.open() } },
+                                onBack = { currentDestination = AppDestination.Catalog },
                                 onViewAlbum = { currentDestination = AppDestination.AlbumEditor(it) },
-                                onManageTemplates = { currentDestination = AppDestination.Templates },
+                                onManageTemplates = {
+                                    currentDestination = AppDestination.Templates(returnDestination = AppDestination.Albums)
+                                },
                             )
                         is AppDestination.AlbumEditor ->
                             org.edranor.timbrix.feature.reports.ui.AlbumEditorScreen(

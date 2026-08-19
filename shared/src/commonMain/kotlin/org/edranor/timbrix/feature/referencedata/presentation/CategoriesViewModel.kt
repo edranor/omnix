@@ -107,6 +107,7 @@ class CategoriesViewModel(
      * @param defaultCatalogId The optional default catalog ID for this category.
      */
     fun saveCategory(
+        code: String,
         name: String,
         schemaDefinition: String,
         defaultCatalogId: String?,
@@ -117,6 +118,7 @@ class CategoriesViewModel(
                 withContext(defaultDispatcher) {
                     if (_isAddingCategory.value) {
                         repository?.addCategory(
+                            code,
                             name,
                             schemaDefinition.takeIf { it.isNotBlank() },
                             defaultCatalogId,
@@ -125,6 +127,7 @@ class CategoriesViewModel(
                         _editingCategory.value?.let { category ->
                             repository?.updateCategory(
                                 category.id,
+                                code,
                                 name,
                                 schemaDefinition.takeIf { it.isNotBlank() },
                                 defaultCatalogId,

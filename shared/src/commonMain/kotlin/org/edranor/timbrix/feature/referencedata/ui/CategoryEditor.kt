@@ -65,6 +65,7 @@ fun CategoryEditor(
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
     onSave: (
+        code: String,
         name: String,
         schemaDefinition: String,
         defaultCatalogId: String?,
@@ -75,6 +76,7 @@ fun CategoryEditor(
 ) {
     val columns =
         listOf(
+            CrudColumn<CategoryModel>("Code", 1.5f) { Text(it.code ?: "-") },
             CrudColumn<CategoryModel>("Name", 2f) { Text(it.name) },
             CrudColumn<CategoryModel>("Schema", 1f) {
                 val text = if (it.schemaDefinition.isBlank() || it.schemaDefinition == "[]") "[]" else "[...]"
@@ -114,7 +116,7 @@ fun CategoryEditor(
                     onDismiss = { directSchemaEditCategory = null },
                     onSave = { newSchema ->
                         onSetEditing(cat)
-                        onSave(cat.name, newSchema, cat.defaultCatalogId, false)
+                        onSave(cat.code ?: "", cat.name, newSchema, cat.defaultCatalogId, false)
                         directSchemaEditCategory = null
                     },
                     onDiscoverFields = { currentSchema -> onInferSchema(cat.id, currentSchema) },
@@ -122,6 +124,7 @@ fun CategoryEditor(
             }
 
             if (isAdding || editingCategory != null) {
+                var code by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.code ?: "") }
                 var name by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.name ?: "") }
                 var schemaDefinition by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.schemaDefinition ?: "[]") }
                 var defaultCatalogId by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.defaultCatalogId) }
@@ -156,6 +159,14 @@ fun CategoryEditor(
                     title = { Text(if (isAdding) "Add Category" else "Edit Category") },
                     text = {
                         Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.paddingMedium)) {
+                            OutlinedTextField(
+                                value = code,
+                                onValueChange = { code = it },
+                                label = { Text("Code (e.g. stamps)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+
                             OutlinedTextField(
                                 value = name,
                                 onValueChange = { name = it },
@@ -248,7 +259,7 @@ fun CategoryEditor(
                                     if (schemaDefinition.isNotBlank() && schemaDefinition != "[]") {
                                         Json.parseToJsonElement(schemaDefinition)
                                     }
-                                    onSave(name, schemaDefinition, defaultCatalogId, reapplySchema)
+                                    onSave(code, name, schemaDefinition, defaultCatalogId, reapplySchema)
                                 } catch (e: SerializationException) {
                                     jsonError = "Invalid JSON: ${e.message}"
                                 }

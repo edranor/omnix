@@ -200,21 +200,21 @@ class InventoryListViewModel(
         }
     }
 
-    suspend fun exportCsv(): String? {
+    suspend fun exportCsv(columns: List<org.edranor.timbrix.ui.components.table.TableColumn>): String? {
         val allItems = getAllItemsForExport()
         if (allItems.isEmpty()) return null
-        return exporter?.exportToCsv(allItems)
+        return exporter?.exportToCsv(allItems, columns)
     }
 
-    suspend fun exportHtml(): String? {
+    suspend fun exportHtml(columns: List<org.edranor.timbrix.ui.components.table.TableColumn>): String? {
         val allItems = getAllItemsForExport()
         if (allItems.isEmpty()) return null
-        return exporter?.exportToHtml(allItems)
+        return exporter?.exportToHtml(allItems, columns)
     }
 
-    suspend fun exportMarkdown(): String? {
+    suspend fun exportMarkdown(columns: List<org.edranor.timbrix.ui.components.table.TableColumn>): String? {
         val allItems = getAllItemsForExport()
         if (allItems.isEmpty()) return null
-        return exporter?.exportToMarkdown(allItems)
+        return exporter?.exportToMarkdown(allItems, columns)
     }
 }

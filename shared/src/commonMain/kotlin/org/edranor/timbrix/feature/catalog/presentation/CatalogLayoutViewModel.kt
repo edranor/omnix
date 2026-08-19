@@ -37,6 +37,7 @@ class CatalogLayoutViewModel(
     val state: StateFlow<LayoutState> = _state.asStateFlow()
 
     init {
+        loadSettingsForCategory()
         viewModelScope.launch {
             org.edranor.timbrix.data.repository.DatabaseSettingsEventBus.importEvents.collect {
                 loadSettingsForCategory()
@@ -460,6 +461,7 @@ class CatalogLayoutViewModel(
 
             categoriesRepository.updateCategory(
                 id = category.id,
+                code = category.code,
                 name = category.name,
                 schemaDefinition =
                     kotlinx.serialization.json.Json.encodeToString(

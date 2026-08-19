@@ -396,6 +396,7 @@ class ItemDetailsViewModel(
 
         categoriesRepository.updateCategory(
             id = category.id,
+            code = category.code,
             name = category.name,
             schemaDefinition = newSchemaStr,
             defaultCatalogId = category.defaultCatalogId,

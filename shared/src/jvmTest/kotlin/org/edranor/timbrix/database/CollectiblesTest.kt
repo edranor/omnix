@@ -21,13 +21,13 @@ class CollectiblesTest {
         val queries = database.collectiblesQueries
 
         // Insert new category
-        queries.upsertCategory("cat_1", "Test Category", "[]", null)
+        queries.upsertCategory("cat_1", "code", "Test Category", "[]", null)
         var category = queries.getAllCategories(10, 0).executeAsList().find { it.id == "cat_1" }
         assertNotNull(category)
         assertEquals("Test Category", category.name)
 
         // Upsert existing category (update)
-        queries.upsertCategory("cat_1", "Updated Category", "[]", null)
+        queries.upsertCategory("cat_1", "code", "Updated Category", "[]", null)
         category = queries.getAllCategories(10, 0).executeAsList().find { it.id == "cat_1" }
         assertNotNull(category)
         assertEquals("Updated Category", category.name)

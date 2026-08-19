@@ -9,11 +9,14 @@ import kotlinx.coroutines.flow.map
 import org.edranor.timbrix.database.TimbrixDatabase
 import org.edranor.timbrix.feature.referencedata.domain.CategoryModel
 import org.edranor.timbrix.feature.referencedata.domain.toDomainModel
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /**
  * Repository for managing category reference data in the database.
  * Handles CRUD operations for categories like stamps, coins, banknotes, etc.
  */
+@OptIn(ExperimentalUuidApi::class)
 class CategoriesRepository(
     private val database: TimbrixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -21,17 +24,17 @@ class CategoriesRepository(
     private val queries = database.collectiblesQueries
 
     /**
-     * Ensures a category exists in the database. If it doesn't exist, it inserts it with the default UI schema.
-     *
-     * @param id The unique string ID for the category (e.g., "stamps").
-     * @param name The display name of the category (e.g., "Stamps").
-     * @param defaultCatalogId The optional ID of a default catalog for this category.
+     * Ensures a category exists in the database by its code. If it doesn't exist, it inserts it with a UUID and the default UI schema.
+     * Returns the category ID (either existing or newly created).
      */
     fun ensureCategoryExists(
-        id: String,
+        code: String,
         name: String,
         defaultCatalogId: String? = null,
-    ) {
+    ): String {
+        val existing = getCategoryByCode(code)
+        if (existing != null) return existing.id
+
         val defaultSchema =
             """
             [
@@ -89,30 +92,25 @@ class CategoriesRepository(
             ]
             """.trimIndent()
         val schemaToInsert = if (queries.getAllCategories(1, 0).executeAsList().isEmpty()) defaultSchema else "[]"
-        queries.insertCategory(id, name, schemaToInsert, defaultCatalogId)
+
+        val newId = Uuid.random().toString()
+        queries.insertCategory(newId, code, name, schemaToInsert, defaultCatalogId)
+        return newId
     }
 
     /**
      * Inserts or updates a category in the database.
-     *
-     * @param category The category model to upsert.
      */
     fun upsertCategory(category: org.edranor.timbrix.feature.referencedata.domain.CategoryModel) {
         queries.upsertCategory(
             category.id,
+            category.code,
             category.name,
             category.schemaDefinition,
             category.defaultCatalogId,
         )
     }
 
-    /**
-     * Retrieves a paginated flow of all categories.
-     *
-     * @param limit The maximum number of records to retrieve (default is 1000).
-     * @param offset The number of records to skip (default is 0).
-     * @return A [Flow] emitting a list of [CategoryModel] objects.
-     */
     fun getAllCategories(
         limit: Long = 1000,
         offset: Long = 0,
@@ -123,66 +121,41 @@ class CategoriesRepository(
             .map { list -> list.map { it.toDomainModel() } }
     }
 
-    /**
-     * Adds a new category to the database, automatically generating an ID based on the name.
-     *
-     * @param name The display name of the category.
-     * @param schemaDefinition The JSON string representing the schema for the category's dynamic properties.
-     * @param defaultCatalogId The optional ID of a default catalog for this category.
-     */
     fun addCategory(
+        code: String?,
         name: String,
         schemaDefinition: String? = null,
         defaultCatalogId: String? = null,
     ) {
-        val newId = "cat_${name.hashCode().toUInt()}"
+        val newId = Uuid.random().toString()
+        val finalCode = if (code.isNullOrBlank()) name.lowercase().replace(Regex("[^a-z0-9]"), "_") else code
         val finalSchema = if (schemaDefinition.isNullOrBlank()) "[]" else schemaDefinition
-        queries.insertCategory(newId, name, finalSchema, defaultCatalogId)
+        queries.insertCategory(newId, finalCode, name, finalSchema, defaultCatalogId)
     }
 
-    /**
-     * Updates an existing category in the database.
-     *
-     * @param id The ID of the category to update.
-     * @param name The new display name of the category.
-     * @param schemaDefinition The new schema definition JSON string.
-     * @param defaultCatalogId The new default catalog ID.
-     */
     fun updateCategory(
         id: String,
+        code: String?,
         name: String,
         schemaDefinition: String?,
         defaultCatalogId: String?,
     ) {
-        queries.updateCategory(name, schemaDefinition ?: "[]", defaultCatalogId, id)
+        queries.updateCategory(code, name, schemaDefinition ?: "[]", defaultCatalogId, id)
     }
 
-    /**
-     * Deletes a category from the database by its ID.
-     *
-     * @param id The ID of the category to delete.
-     */
     fun deleteCategory(id: String) {
         queries.deleteCategory(id)
     }
 
-    /**
-     * Counts the number of items associated with a specific category.
-     *
-     * @param categoryId The ID of the category.
-     * @return The number of items linked to this category.
-     */
     fun countCategoryItems(categoryId: String): Long {
         return queries.countCategoryItems(categoryId).executeAsOne()
     }
 
-    /**
-     * Retrieves a category by its ID.
-     *
-     * @param id The ID of the category.
-     * @return The [CategoryModel] or null if not found.
-     */
     fun getCategoryById(id: String): CategoryModel? {
         return queries.getAllCategories(1000, 0).executeAsList().find { it.id == id }?.toDomainModel()
+    }
+
+    fun getCategoryByCode(code: String): CategoryModel? {
+        return queries.getCategoryByCode(code).executeAsOneOrNull()?.toDomainModel()
     }
 }

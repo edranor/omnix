@@ -268,7 +268,7 @@ class CatalogLayoutViewModelTest {
     @Test
     fun testDiscoverDynamicFields() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
             val item =
                 org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel(
                     id = "item1",

@@ -1045,7 +1045,7 @@ fun CatalogScreen(
                     ) {
                         if (searchQuery.isBlank()) {
                             Text(
-                                text = "No items in the database yet.",
+                                text = if (activeCategoryId == null) "No items in the database yet." else "No items in this category yet.",
                                 style = MaterialTheme.typography.titleLarge,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 modifier = Modifier.padding(bottom = Dimens.paddingMedium),

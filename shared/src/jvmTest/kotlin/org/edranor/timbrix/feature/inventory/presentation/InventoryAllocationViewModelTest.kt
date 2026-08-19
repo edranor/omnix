@@ -56,7 +56,7 @@ class InventoryAllocationViewModelTest {
     fun testAllocateItem() =
         runTest {
             // Assume reference item exists
-            database.collectiblesQueries.insertCategory("cat1", "Category", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category", "[]", null)
 
             val refItem =
                 org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel(

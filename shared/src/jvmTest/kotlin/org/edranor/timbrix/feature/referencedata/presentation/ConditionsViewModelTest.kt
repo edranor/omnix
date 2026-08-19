@@ -100,7 +100,7 @@ class ConditionsViewModelTest {
             advanceUntilIdle()
             val condition = viewModel.conditions.first { it.isNotEmpty() }[0]
 
-            database.collectiblesQueries.insertCategory("cat1", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
             database.collectiblesQueries.insertReferenceItem(
                 id = "ref1",

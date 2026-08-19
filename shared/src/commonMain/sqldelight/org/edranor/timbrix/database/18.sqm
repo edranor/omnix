@@ -1,0 +1,19 @@
+CREATE TABLE category_schema_new (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE,
+    name TEXT NOT NULL,
+    ui_schema TEXT DEFAULT '{}',
+    validation_schema TEXT DEFAULT '{}',
+    schema_definition TEXT DEFAULT '[]',
+    default_publisher_id TEXT REFERENCES publisher(id),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO category_schema_new (id, name, ui_schema, validation_schema, schema_definition, default_publisher_id, created_at)
+SELECT id, name, ui_schema, validation_schema, schema_definition, default_publisher_id, created_at FROM category_schema;
+
+DROP TABLE category_schema;
+ALTER TABLE category_schema_new RENAME TO category_schema;
+
+UPDATE category_schema SET code = id WHERE id IN ('stamps', 'coins', 'banknotes', 'postcards');
+UPDATE category_schema SET code = lower(replace(name, ' ', '_')) WHERE code IS NULL;
