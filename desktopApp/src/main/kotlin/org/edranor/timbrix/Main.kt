@@ -354,6 +354,7 @@ fun main() {
                 val scope = rememberCoroutineScope()
                 var importedCount by remember { mutableStateOf<Int?>(null) }
                 var settingsToImport by remember { mutableStateOf<Map<String, String>?>(null) }
+                var pendingRestart by remember { mutableStateOf(false) }
                 val databaseSettingsRepo =
                     remember(databaseRestartTrigger) {
                         org.edranor.timbrix.data.repository.DatabaseSettingsRepository(database)
@@ -642,6 +643,7 @@ fun main() {
                                     if (combinedSettings.isNotEmpty()) {
                                         settingsToImport = combinedSettings
                                     }
+                                    pendingRestart = true
                                 }
                             }
                         },
@@ -675,6 +677,13 @@ fun main() {
                         text = "CSV has been successfully exported to:\n\n$pathExp",
                         onDismiss = { exportedPath = null },
                     )
+                }
+
+                if (pendingRestart && importedCount == null && settingsToImport == null) {
+                    androidx.compose.runtime.LaunchedEffect(Unit) {
+                        pendingRestart = false
+                        databaseRestartTrigger++
+                    }
                 }
             }
 
