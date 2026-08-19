@@ -22,6 +22,9 @@ class AlbumRepository(
             queries.getAllPrintableAlbums().executeAsList()
         }
 
+    fun getAllAlbumsFlow(): kotlinx.coroutines.flow.Flow<List<Printable_album>> =
+        queries.getAllPrintableAlbums().asFlow().mapToList(ioDispatcher)
+
     suspend fun getAlbumById(id: String): Printable_album? =
         withContext(ioDispatcher) {
             queries.getPrintableAlbumById(id).executeAsOneOrNull()
@@ -29,45 +32,63 @@ class AlbumRepository(
 
     suspend fun insertAlbum(album: Printable_album) =
         withContext(ioDispatcher) {
-            queries.insertPrintableAlbum(
-                id = album.id,
-                owner_user_id = album.owner_user_id,
-                name = album.name,
-                template_filename = album.template_filename,
-                page_width = album.page_width,
-                page_height = album.page_height,
-                top_margin = album.top_margin,
-                bottom_margin = album.bottom_margin,
-                left_margin = album.left_margin,
-                right_margin = album.right_margin,
-                horizontal_spacing = album.horizontal_spacing,
-                vertical_spacing = album.vertical_spacing,
-                mount_border_size = album.mount_border_size,
-                default_header = album.default_header,
-                default_sub_header = album.default_sub_header,
-                default_footer = album.default_footer,
-            )
+            database.transaction {
+                queries.insertPrintableAlbum(
+                    id = album.id,
+                    owner_user_id = album.owner_user_id,
+                    name = album.name,
+                    template_filename = album.template_filename,
+                    page_width = album.page_width,
+                    page_height = album.page_height,
+                    top_margin = album.top_margin,
+                    bottom_margin = album.bottom_margin,
+                    left_margin = album.left_margin,
+                    right_margin = album.right_margin,
+                    horizontal_spacing = album.horizontal_spacing,
+                    vertical_spacing = album.vertical_spacing,
+                    mount_border_size = album.mount_border_size,
+                    default_header = album.default_header,
+                    default_sub_header = album.default_sub_header,
+                    default_footer = album.default_footer,
+                    dataset_id = album.dataset_id,
+                )
+                database.collectiblesQueries.insertLocation(
+                    id = "loc_" + org.edranor.timbrix.core.utils.generateUuidString(),
+                    owner_user_id = album.owner_user_id,
+                    parent_location_id = null,
+                    type = "Album",
+                    name = album.name,
+                    printable_album_id = album.id,
+                )
+            }
         }
 
     suspend fun updateAlbum(album: Printable_album) =
         withContext(ioDispatcher) {
-            queries.updatePrintableAlbum(
-                id = album.id,
-                name = album.name,
-                template_filename = album.template_filename,
-                page_width = album.page_width,
-                page_height = album.page_height,
-                top_margin = album.top_margin,
-                bottom_margin = album.bottom_margin,
-                left_margin = album.left_margin,
-                right_margin = album.right_margin,
-                horizontal_spacing = album.horizontal_spacing,
-                vertical_spacing = album.vertical_spacing,
-                mount_border_size = album.mount_border_size,
-                default_header = album.default_header,
-                default_sub_header = album.default_sub_header,
-                default_footer = album.default_footer,
-            )
+            database.transaction {
+                queries.updatePrintableAlbum(
+                    id = album.id,
+                    name = album.name,
+                    template_filename = album.template_filename,
+                    page_width = album.page_width,
+                    page_height = album.page_height,
+                    top_margin = album.top_margin,
+                    bottom_margin = album.bottom_margin,
+                    left_margin = album.left_margin,
+                    right_margin = album.right_margin,
+                    horizontal_spacing = album.horizontal_spacing,
+                    vertical_spacing = album.vertical_spacing,
+                    mount_border_size = album.mount_border_size,
+                    default_header = album.default_header,
+                    default_sub_header = album.default_sub_header,
+                    default_footer = album.default_footer,
+                    dataset_id = album.dataset_id,
+                )
+                database.collectiblesQueries.updateLocationNameByAlbumId(
+                    name = album.name,
+                    printable_album_id = album.id,
+                )
+            }
         }
 
     suspend fun deleteAlbum(id: String) =
@@ -184,6 +205,16 @@ class AlbumRepository(
                     v_position = element.v_position,
                 )
             }
+        }
+    }
+
+    suspend fun unmountAndClearLocations(
+        inventoryItemId: String,
+        keepElementId: String,
+    ) = withContext(ioDispatcher) {
+        database.transaction {
+            queries.unmountInventoryItemFromAllPagesExcept(inventoryItemId, keepElementId)
+            database.collectiblesQueries.deleteAllLocationMappingsForInventoryItem(inventoryItemId)
         }
     }
 }

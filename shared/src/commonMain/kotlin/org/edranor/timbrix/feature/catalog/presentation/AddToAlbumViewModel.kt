@@ -92,6 +92,7 @@ class AddToAlbumViewModel(
 
     fun addReferenceItemToPage(
         referenceItemId: String,
+        inventoryItemId: String? = null,
         onSuccess: () -> Unit,
     ) {
         val pageId = _selectedPage.value?.id ?: return
@@ -107,7 +108,7 @@ class AddToAlbumViewModel(
                     page_id = pageId,
                     sequence = currentSeq + 1,
                     element_type = "item",
-                    inventory_item_id = null,
+                    inventory_item_id = inventoryItemId,
                     reference_item_id = referenceItemId,
                     width = 0.0,
                     text_content = null,
@@ -117,6 +118,11 @@ class AddToAlbumViewModel(
                 )
 
             albumRepository.insertElement(newElement)
+
+            // If we are adding a physical inventory item directly to an album, unmount it from previous slots and clear standard locations
+            if (inventoryItemId != null) {
+                albumRepository.unmountAndClearLocations(inventoryItemId, newElement.id)
+            }
 
             settingsRepository.updateLastSelectedAlbumId(albumId)
             settingsRepository.updateLastSelectedPageId(pageId)

@@ -76,7 +76,18 @@ val appModule =
         factory { org.edranor.timbrix.feature.reports.presentation.AlbumListViewModel(get(), getOrNull()) }
         factory { org.edranor.timbrix.feature.reports.presentation.AlbumEditorViewModel(get(), get(), get(), get()) }
         factory { org.edranor.timbrix.feature.reports.domain.AlbumAutoLayoutEngine(get()) }
-        factory { org.edranor.timbrix.feature.reports.presentation.PageEditorViewModel(get(), get(), get(), get(), get(), get(), get()) }
+        factory {
+            org.edranor.timbrix.feature.reports.presentation.PageEditorViewModel(
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+            )
+        }
     }
 
 /**

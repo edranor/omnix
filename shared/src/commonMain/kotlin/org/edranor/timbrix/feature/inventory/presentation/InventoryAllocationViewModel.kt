@@ -3,6 +3,7 @@ package org.edranor.timbrix.feature.inventory.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.edranor.timbrix.core.utils.generateUuidString
 import org.edranor.timbrix.feature.inventory.data.InventoryRepository
@@ -23,6 +24,7 @@ class InventoryAllocationViewModel(
 
     val locations: StateFlow<List<LocationModel>> =
         inventoryRepository.getAllLocations()
+            .map { list -> list.filter { it.printableAlbumId == null } }
             .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
 
     suspend fun allocateItem(

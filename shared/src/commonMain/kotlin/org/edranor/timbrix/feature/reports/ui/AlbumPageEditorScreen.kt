@@ -16,10 +16,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.PostAdd
 import androidx.compose.material3.AlertDialog
@@ -66,10 +70,13 @@ fun AlbumPageEditorScreen(
     pageId: String,
     albumId: String,
     onBack: () -> Unit,
+    onOpenPage: (String) -> Unit = {},
+    onViewItemDetail: (String) -> Unit = {},
     viewModel: PageEditorViewModel = koinViewModel(),
 ) {
     val elements by viewModel.elements.collectAsState()
     val itemDetails by viewModel.itemDetails.collectAsState()
+    val availableCounts by viewModel.availableInventoryItemCounts.collectAsState()
     val album by viewModel.album.collectAsState()
     val message by viewModel.message.collectAsState()
 
@@ -288,6 +295,47 @@ fun AlbumPageEditorScreen(
         )
     }
 
+    var mountingElementId by remember { mutableStateOf<String?>(null) }
+    if (mountingElementId != null) {
+        val element = elements.find { it.id == mountingElementId }
+        if (element != null && element.reference_item_id != null) {
+            val items by viewModel.getAvailableItemsForMounting(element.reference_item_id).collectAsState(emptyList())
+            AlertDialog(
+                onDismissRequest = { mountingElementId = null },
+                title = { Text("Mount Inventory Item") },
+                text = {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text("Select the physical item to mount in this slot:")
+                        LazyColumn(modifier = Modifier.padding(top = Dimens.paddingMedium)) {
+                            items(items, key = { it.id }) { item ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
+                                    onClick = {
+                                        viewModel.mountItem(element.id, item.id)
+                                        mountingElementId = null
+                                    },
+                                ) {
+                                    Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
+                                        Text("Status: ${item.status.name}", style = MaterialTheme.typography.bodyMedium)
+                                        Text("Purchased: ${item.acquisitionDate ?: "N/A"}", style = MaterialTheme.typography.bodySmall)
+                                        if (item.customAttributes.isNotEmpty()) {
+                                            Text("Notes: ${item.customAttributes}", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { mountingElementId = null }) { Text("Cancel") }
+                },
+            )
+        } else {
+            mountingElementId = null
+        }
+    }
+
     Scaffold(
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) },
         topBar = {
@@ -295,17 +343,36 @@ fun AlbumPageEditorScreen(
                 title = { Text("Page Editor") },
                 navigationIcon = {
                     TooltipIconButton(
-                        text = "Back",
+                        text = "Back to Album",
                         onClick = onBack,
                         icon = Icons.AutoMirrored.Outlined.ArrowBack,
                     )
                 },
                 actions = {
+                    val pages by viewModel.pages.collectAsState()
+                    val currentIndex = pages.indexOfFirst { it.id == pageId }
+                    if (currentIndex > 0) {
+                        TooltipIconButton(
+                            text = "Previous Page",
+                            onClick = { onOpenPage(pages[currentIndex - 1].id) },
+                            icon = Icons.Outlined.ChevronLeft,
+                        )
+                    }
+                    if (currentIndex != -1 && currentIndex < pages.size - 1) {
+                        TooltipIconButton(
+                            text = "Next Page",
+                            onClick = { onOpenPage(pages[currentIndex + 1].id) },
+                            icon = Icons.Outlined.ChevronRight,
+                        )
+                    }
                     TooltipIconButton(
                         text = "Generate PDF",
                         onClick = { viewModel.generatePagePdf() },
                         icon = Icons.Outlined.PictureAsPdf,
                     )
+                    TextButton(onClick = { viewModel.autoMountAllSlots() }) {
+                        Text("Auto-Mount", color = MaterialTheme.colorScheme.primary)
+                    }
                     TextButton(onClick = { viewModel.applyAutoLayout(albumId) }) {
                         Text("Auto-Layout", color = MaterialTheme.colorScheme.primary)
                     }
@@ -384,8 +451,8 @@ fun AlbumPageEditorScreen(
                         AlbumElementsList(
                             elements = elements,
                             itemDetails = itemDetails,
-                            onMoveUp = { viewModel.moveElementUp(it) },
-                            onMoveDown = { viewModel.moveElementDown(it) },
+                            availableCounts = availableCounts,
+                            onViewItemDetail = onViewItemDetail,
                             onDelete = { viewModel.deleteElement(it) },
                             onReorder = { from, to -> viewModel.reorderElements(from, to) },
                             onEdit = { element ->
@@ -403,6 +470,12 @@ fun AlbumPageEditorScreen(
                                 } else if (typeUpper == "ITEM") {
                                     showAddItemDialog = true
                                 }
+                            },
+                            onMount = { element ->
+                                mountingElementId = element.id
+                            },
+                            onUnmount = { element ->
+                                viewModel.unmountItem(element.id)
                             },
                             onLoadImageBlob = { viewModel.loadImageBlob(it) },
                         )
@@ -442,8 +515,8 @@ fun AlbumPageEditorScreen(
                             AlbumElementsList(
                                 elements = elements,
                                 itemDetails = itemDetails,
-                                onMoveUp = { viewModel.moveElementUp(it) },
-                                onMoveDown = { viewModel.moveElementDown(it) },
+                                availableCounts = availableCounts,
+                                onViewItemDetail = onViewItemDetail,
                                 onDelete = { viewModel.deleteElement(it) },
                                 onReorder = { from, to -> viewModel.reorderElements(from, to) },
                                 onEdit = { element ->
@@ -462,6 +535,12 @@ fun AlbumPageEditorScreen(
                                         showAddItemDialog = true
                                     }
                                 },
+                                onMount = { element ->
+                                    mountingElementId = element.id
+                                },
+                                onUnmount = { element ->
+                                    viewModel.unmountItem(element.id)
+                                },
                                 onLoadImageBlob = { viewModel.loadImageBlob(it) },
                             )
                         }
@@ -476,11 +555,13 @@ fun AlbumPageEditorScreen(
 fun AlbumElementsList(
     elements: List<org.edranor.timbrix.database.Page_element>,
     itemDetails: Map<String, org.edranor.timbrix.feature.catalog.domain.ReferenceItemModel>,
-    onMoveUp: (Int) -> Unit,
-    onMoveDown: (Int) -> Unit,
+    availableCounts: Map<String, Int>,
+    onViewItemDetail: (String) -> Unit,
     onReorder: ((from: Int, to: Int) -> Unit)? = null,
     onDelete: (String) -> Unit,
     onEdit: (org.edranor.timbrix.database.Page_element) -> Unit,
+    onMount: (org.edranor.timbrix.database.Page_element) -> Unit,
+    onUnmount: (org.edranor.timbrix.database.Page_element) -> Unit,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
     if (elements.isEmpty()) {
@@ -578,6 +659,20 @@ fun AlbumElementsList(
                                         text = "Issued: ${item?.issueDate ?: "N/A"}, Denomination: ${item?.displayFaceValue ?: "N/A"}",
                                         style = MaterialTheme.typography.bodySmall,
                                     )
+                                    if (element.inventory_item_id != null) {
+                                        Text(
+                                            text = "Mounted ✓",
+                                            color = MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.labelSmall,
+                                        )
+                                    } else {
+                                        val count = element.reference_item_id?.let { availableCounts[it] } ?: 0
+                                        Text(
+                                            text = if (count > 0) "Empty ($count available)" else "Empty (0 available)",
+                                            color = MaterialTheme.colorScheme.error,
+                                            style = MaterialTheme.typography.labelSmall,
+                                        )
+                                    }
                                 } else {
                                     Text(
                                         text = "${element.sequence}. ${element.element_type}",
@@ -615,18 +710,30 @@ fun AlbumElementsList(
                                 )
                             }
 
-                            TooltipIconButton(
-                                text = "Move Up",
-                                onClick = { onMoveUp(index) },
-                                icon = Icons.Outlined.ArrowUpward,
-                                enabled = index > 0,
-                            )
-                            TooltipIconButton(
-                                text = "Move Down",
-                                onClick = { onMoveDown(index) },
-                                icon = Icons.Outlined.ArrowDownward,
-                                enabled = index < elements.size - 1,
-                            )
+                            if (typeUpper == "ITEM") {
+                                TooltipIconButton(
+                                    text = "View Catalog Item Details",
+                                    onClick = { element.reference_item_id?.let { onViewItemDetail(it) } },
+                                    icon = Icons.Outlined.Info,
+                                )
+
+                                if (element.inventory_item_id == null) {
+                                    val count = element.reference_item_id?.let { availableCounts[it] } ?: 0
+                                    TooltipIconButton(
+                                        text = "Mount Inventory Item",
+                                        onClick = { onMount(element) },
+                                        icon = Icons.Outlined.Add,
+                                        enabled = count > 0,
+                                    )
+                                } else {
+                                    TooltipIconButton(
+                                        text = "Unmount Item",
+                                        onClick = { onUnmount(element) },
+                                        icon = Icons.Outlined.Clear,
+                                    )
+                                }
+                            }
+
                             TooltipIconButton(
                                 text = "Delete Element",
                                 onClick = { onDelete(element.id) },

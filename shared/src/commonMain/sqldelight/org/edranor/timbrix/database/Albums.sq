@@ -5,13 +5,13 @@
 insertPrintableAlbum:
 INSERT INTO printable_album (
     id, owner_user_id, name, template_filename, page_width, page_height, top_margin, bottom_margin, left_margin, right_margin,
-    horizontal_spacing, vertical_spacing, mount_border_size, default_header, default_sub_header, default_footer
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    horizontal_spacing, vertical_spacing, mount_border_size, default_header, default_sub_header, default_footer, dataset_id
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePrintableAlbum:
 UPDATE printable_album SET
     name = ?, template_filename = ?, page_width = ?, page_height = ?, top_margin = ?, bottom_margin = ?, left_margin = ?, right_margin = ?,
-    horizontal_spacing = ?, vertical_spacing = ?, mount_border_size = ?, default_header = ?, default_sub_header = ?, default_footer = ?
+    horizontal_spacing = ?, vertical_spacing = ?, mount_border_size = ?, default_header = ?, default_sub_header = ?, default_footer = ?, dataset_id = ?
 WHERE id = ?;
 
 deletePrintableAlbum:
@@ -65,3 +65,9 @@ DELETE FROM page_element WHERE page_id = ?;
 
 getElementsForPage:
 SELECT * FROM page_element WHERE page_id = ? ORDER BY sequence ASC;
+
+unmountInventoryItemFromAllPages:
+UPDATE page_element SET inventory_item_id = NULL WHERE inventory_item_id = ?;
+
+unmountInventoryItemFromAllPagesExcept:
+UPDATE page_element SET inventory_item_id = NULL WHERE inventory_item_id = ? AND id != ?;

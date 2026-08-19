@@ -36,6 +36,21 @@ class InventoryRepository(
             }
     }
 
+    fun getUnmountedOwnedInventoryItemsForReferenceItem(referenceItemId: String): Flow<List<InventoryItemModel>> {
+        return queries.getUnmountedOwnedInventoryItemsForReferenceItem(referenceItemId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list ->
+                list.map { item ->
+                    val mappings =
+                        queries.getLocationsForInventoryItem(item.id).executeAsList().map { mapping ->
+                            InventoryItemLocationQuantityModel(mapping.id, mapping.name, mapping.quantity?.toInt() ?: 1)
+                        }
+                    item.toDomainModel(mappings)
+                }
+            }
+    }
+
     fun getAllInventoryItems(): Flow<List<InventoryItemModel>> {
         return queries.getAllInventoryItems()
             .asFlow()
@@ -133,6 +148,7 @@ class InventoryRepository(
                 parent_location_id = location.parentLocationId,
                 type = location.type,
                 name = location.name,
+                printable_album_id = location.printableAlbumId,
             )
         }
     }
@@ -144,6 +160,7 @@ class InventoryRepository(
                 parent_location_id = location.parentLocationId,
                 type = location.type,
                 name = location.name,
+                printable_album_id = location.printableAlbumId,
             )
         }
     }

@@ -131,6 +131,7 @@ CREATE TABLE location (
     parent_location_id TEXT REFERENCES location(id) ON DELETE CASCADE,
     type TEXT NOT NULL,
     name TEXT NOT NULL,
+    printable_album_id TEXT REFERENCES printable_album(id) ON DELETE CASCADE,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -511,6 +512,13 @@ SELECT *
 FROM inventory_item
 WHERE reference_item_id = ?;
 
+getUnmountedOwnedInventoryItemsForReferenceItem:
+SELECT *
+FROM inventory_item
+WHERE reference_item_id = ? 
+  AND status = 'OWNED'
+  AND id NOT IN (SELECT inventory_item_id FROM page_element WHERE inventory_item_id IS NOT NULL);
+
 getAllInventoryItems:
 SELECT *
 FROM inventory_item;
@@ -530,11 +538,14 @@ DELETE FROM inventory_item WHERE id = ?;
 
 -- location queries
 insertLocation:
-INSERT INTO location (id, owner_user_id, parent_location_id, type, name)
-VALUES (?, ?, ?, ?, ?);
+INSERT INTO location (id, owner_user_id, parent_location_id, type, name, printable_album_id)
+VALUES (?, ?, ?, ?, ?, ?);
 
 updateLocation:
-UPDATE location SET parent_location_id = ?, type = ?, name = ? WHERE id = ?;
+UPDATE location SET parent_location_id = ?, type = ?, name = ?, printable_album_id = ? WHERE id = ?;
+
+updateLocationNameByAlbumId:
+UPDATE location SET name = ? WHERE printable_album_id = ?;
 
 deleteLocation:
 DELETE FROM location WHERE id = ?;
@@ -551,17 +562,35 @@ ON CONFLICT(inventory_item_id, location_id) DO UPDATE SET quantity = excluded.qu
 deleteLocationMapping:
 DELETE FROM inventory_item_location_quantity WHERE inventory_item_id = ? AND location_id = ?;
 
+deleteAllLocationMappingsForInventoryItem:
+DELETE FROM inventory_item_location_quantity WHERE inventory_item_id = ?;
+
 getLocationsForInventoryItem:
 SELECT location.*, inventory_item_location_quantity.quantity
 FROM location
 JOIN inventory_item_location_quantity ON location.id = inventory_item_location_quantity.location_id
-WHERE inventory_item_location_quantity.inventory_item_id = ?;
+WHERE inventory_item_location_quantity.inventory_item_id = :inventoryItemId
+UNION ALL
+SELECT location.*, 1 AS quantity
+FROM location
+JOIN printable_album ON location.printable_album_id = printable_album.id
+JOIN printable_page ON printable_album.id = printable_page.album_id
+JOIN page_element ON printable_page.id = page_element.page_id
+WHERE page_element.inventory_item_id = :inventoryItemId;
 
 getInventoryItemsForLocation:
 SELECT inventory_item.*, inventory_item_location_quantity.quantity
 FROM inventory_item
 JOIN inventory_item_location_quantity ON inventory_item.id = inventory_item_location_quantity.inventory_item_id
-WHERE inventory_item_location_quantity.location_id = ?;
+WHERE inventory_item_location_quantity.location_id = :locationId
+UNION ALL
+SELECT inventory_item.*, 1 AS quantity
+FROM inventory_item
+JOIN page_element ON inventory_item.id = page_element.inventory_item_id
+JOIN printable_page ON page_element.page_id = printable_page.id
+JOIN printable_album ON printable_page.album_id = printable_album.id
+JOIN location ON location.printable_album_id = printable_album.id
+WHERE location.id = :locationId;
 
 getMinorVariants:
 SELECT c.*, co.name AS country_name, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cat.name AS default_catalog_full_name, COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string, ds.code AS source_code, ds.name AS source_full_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path, COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string

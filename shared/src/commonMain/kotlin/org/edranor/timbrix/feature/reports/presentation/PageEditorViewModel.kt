@@ -31,6 +31,7 @@ class PageEditorViewModel(
     private val albumEasyGenerator: org.edranor.timbrix.feature.reports.domain.AlbumEasyGenerator,
     private val albumEasyRunner: org.edranor.timbrix.feature.reports.domain.AlbumEasyRunner,
     private val categoriesRepository: org.edranor.timbrix.feature.referencedata.data.CategoriesRepository,
+    private val inventoryRepository: org.edranor.timbrix.feature.inventory.data.InventoryRepository,
 ) : ViewModel() {
     private val externalToolsLauncher = org.edranor.timbrix.core.utils.ExternalToolsLauncher()
     private val _elements = MutableStateFlow<List<Page_element>>(emptyList())
@@ -39,10 +40,16 @@ class PageEditorViewModel(
     private val _itemDetails = MutableStateFlow<Map<String, ReferenceItemModel>>(emptyMap())
     val itemDetails: StateFlow<Map<String, ReferenceItemModel>> = _itemDetails.asStateFlow()
 
+    private val _availableInventoryItemCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val availableInventoryItemCounts: StateFlow<Map<String, Int>> = _availableInventoryItemCounts.asStateFlow()
+
     private var currentPageId: String? = null
 
     private val _album = MutableStateFlow<org.edranor.timbrix.database.Printable_album?>(null)
     val album: StateFlow<org.edranor.timbrix.database.Printable_album?> = _album.asStateFlow()
+
+    private val _pages = MutableStateFlow<List<org.edranor.timbrix.database.Printable_page>>(emptyList())
+    val pages: StateFlow<List<org.edranor.timbrix.database.Printable_page>> = _pages.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -210,6 +217,7 @@ class PageEditorViewModel(
         viewModelScope.launch {
             val a = albumRepository.getAlbumById(albumId)
             _album.value = a
+            _pages.value = albumRepository.getPagesForAlbum(albumId)
             val elems = albumRepository.getElementsForPage(pageId)
             _elements.value = elems
             fetchItemDetails(elems)
@@ -243,6 +251,11 @@ class PageEditorViewModel(
                             _itemDetails.value = _itemDetails.value + (id to model)
                         }
                     }
+                }
+                launch {
+                    val availableItems =
+                        inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(id).firstOrNull() ?: emptyList()
+                    _availableInventoryItemCounts.value = _availableInventoryItemCounts.value + (id to availableItems.size)
                 }
             }
         }
@@ -303,36 +316,6 @@ class PageEditorViewModel(
         }
     }
 
-    fun moveElementUp(index: Int) {
-        val pageId = currentPageId ?: return
-        if (index <= 0) return
-        val list = _elements.value.toMutableList()
-        val temp = list[index]
-        list[index] = list[index - 1]
-        list[index - 1] = temp
-
-        viewModelScope.launch {
-            val updated = list.mapIndexed { i, elem -> elem.copy(sequence = i + 1L) }
-            albumRepository.savePageElements(pageId, updated)
-            _elements.value = updated
-        }
-    }
-
-    fun moveElementDown(index: Int) {
-        val pageId = currentPageId ?: return
-        if (index >= _elements.value.size - 1) return
-        val list = _elements.value.toMutableList()
-        val temp = list[index]
-        list[index] = list[index + 1]
-        list[index + 1] = temp
-
-        viewModelScope.launch {
-            val updated = list.mapIndexed { i, elem -> elem.copy(sequence = i + 1L) }
-            albumRepository.savePageElements(pageId, updated)
-            _elements.value = updated
-        }
-    }
-
     fun reorderElements(
         fromIndex: Int,
         toIndex: Int,
@@ -360,6 +343,75 @@ class PageEditorViewModel(
             val elems = albumRepository.getElementsForPage(pageId)
             _elements.value = elems
             fetchItemDetails(elems)
+        }
+    }
+
+    fun autoMountAllSlots() {
+        viewModelScope.launch {
+            val elems = _elements.value
+            for (element in elems) {
+                if (element.element_type == "ITEM" && element.inventory_item_id == null && element.reference_item_id != null) {
+                    val availableItems =
+                        inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(
+                            element.reference_item_id,
+                        ).firstOrNull()
+                    val firstAvailable = availableItems?.firstOrNull()
+                    if (firstAvailable != null) {
+                        mountItem(element.id, firstAvailable.id)
+                    }
+                }
+            }
+        }
+    }
+
+    fun getAvailableItemsForMounting(
+        referenceItemId: String,
+    ): kotlinx.coroutines.flow.Flow<List<org.edranor.timbrix.feature.inventory.domain.InventoryItemModel>> {
+        return inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(referenceItemId)
+    }
+
+    fun autoMountSlot(elementId: String) {
+        viewModelScope.launch {
+            val element = _elements.value.find { it.id == elementId } ?: return@launch
+            if (element.element_type == "ITEM" && element.reference_item_id != null) {
+                val availableItems =
+                    inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(
+                        element.reference_item_id,
+                    ).firstOrNull()
+                val firstAvailable = availableItems?.firstOrNull()
+                if (firstAvailable != null) {
+                    mountItem(element.id, firstAvailable.id)
+                }
+            }
+        }
+    }
+
+    fun mountItem(
+        elementId: String,
+        inventoryItemId: String,
+    ) {
+        viewModelScope.launch {
+            val pageId = currentPageId ?: return@launch
+            val albumId = _album.value?.id ?: return@launch
+            val element = _elements.value.find { it.id == elementId } ?: return@launch
+
+            // Interceptor: unmount from all other pages and delete location mappings
+            albumRepository.unmountAndClearLocations(inventoryItemId, elementId)
+
+            val updatedElement = element.copy(inventory_item_id = inventoryItemId)
+            albumRepository.updateElement(updatedElement)
+            loadPageElements(pageId, albumId)
+        }
+    }
+
+    fun unmountItem(elementId: String) {
+        viewModelScope.launch {
+            val pageId = currentPageId ?: return@launch
+            val albumId = _album.value?.id ?: return@launch
+            val element = _elements.value.find { it.id == elementId } ?: return@launch
+            val updatedElement = element.copy(inventory_item_id = null)
+            albumRepository.updateElement(updatedElement)
+            loadPageElements(pageId, albumId)
         }
     }
 }

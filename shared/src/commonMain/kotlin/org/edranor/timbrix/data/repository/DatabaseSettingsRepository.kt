@@ -10,19 +10,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.edranor.timbrix.database.TimbrixDatabase
 
-/**
- * Repository responsible for managing system settings stored within the SQLite database.
- * This forms the core of the Hybrid Settings Architecture. Settings that dictate how data
- * is displayed, processed, or managed globally (like transformation rules or layout choices)
- * belong here so they travel with the database file during backups and transfers.
- */
 class DatabaseSettingsRepository(
     private val database: TimbrixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    /**
-     * Retrieves a setting from the database synchronously.
-     */
     fun getSetting(
         key: String,
         defaultValue: String? = null,

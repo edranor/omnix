@@ -26,10 +26,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Card
@@ -235,13 +235,13 @@ fun ReferenceItemDetailsScreen(
                                 TooltipDefaults.rememberTooltipPositionProvider(
                                     positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
                                 ),
-                            tooltip = { PlainTooltip { Text("Close") } },
+                            tooltip = { PlainTooltip { Text("Back") } },
                             state = rememberTooltipState(),
                         ) {
                             IconButton(onClick = onBack) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Close",
+                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = "Back",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }

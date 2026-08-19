@@ -31,6 +31,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun AddToAlbumDialog(
     referenceItemId: String,
+    inventoryItemId: String? = null,
     onDismiss: () -> Unit,
     onSuccess: () -> Unit,
     viewModel: AddToAlbumViewModel = koinViewModel(),
@@ -135,7 +136,7 @@ fun AddToAlbumDialog(
             if (isConfirmMode) {
                 Button(
                     onClick = {
-                        viewModel.addReferenceItemToPage(referenceItemId) {
+                        viewModel.addReferenceItemToPage(referenceItemId, inventoryItemId) {
                             onSuccess()
                             onDismiss()
                         }
@@ -146,7 +147,7 @@ fun AddToAlbumDialog(
             } else {
                 Button(
                     onClick = {
-                        viewModel.addReferenceItemToPage(referenceItemId) {
+                        viewModel.addReferenceItemToPage(referenceItemId, inventoryItemId) {
                             onSuccess()
                             onDismiss()
                         }

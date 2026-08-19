@@ -97,6 +97,7 @@ class AlbumEasyGeneratorTest {
                     default_header = "My Stamp Album",
                     default_sub_header = null,
                     default_footer = "Page 1",
+                    dataset_id = null,
                     created_at = "2026-01-01T00:00:00Z",
                 )
 
@@ -110,6 +111,7 @@ class AlbumEasyGeneratorTest {
                     sub_header = "1840",
                     footer = null,
                     dataset_id = null,
+                    template_filename = null,
                     created_at = "2023-01-01",
                 )
 

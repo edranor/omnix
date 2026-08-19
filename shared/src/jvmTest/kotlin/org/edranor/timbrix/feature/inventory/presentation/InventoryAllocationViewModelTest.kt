@@ -88,7 +88,7 @@ class InventoryAllocationViewModelTest {
             val refItemsRepository = org.edranor.timbrix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
             refItemsRepository.insertReferenceItem(refItem)
 
-            database.collectiblesQueries.insertLocation("loc1", null, null, "BOX", "Box 1")
+            database.collectiblesQueries.insertLocation("loc1", null, null, "BOX", "Box 1", null)
 
             viewModel.allocateItem(
                 referenceItemId = "ref1",

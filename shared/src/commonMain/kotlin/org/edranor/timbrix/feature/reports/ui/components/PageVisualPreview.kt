@@ -147,7 +147,9 @@ fun PageVisualPreview(
                                     w = 40.0
                                     h = 40.0
                                     if (item != null) {
-                                        val sizeStr = item.details["Size"]?.jsonPrimitive?.content ?: item.details["Format"]?.jsonPrimitive?.content
+                                        val sizeStr =
+                                            item.details["Size"]?.jsonPrimitive?.content
+                                                ?: item.details["Format"]?.jsonPrimitive?.content
                                         if (sizeStr != null) {
                                             val regex = Regex("""([\d.]+)\s*x\s*([\d.]+)""")
                                             val match = regex.find(sizeStr)

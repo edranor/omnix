@@ -90,7 +90,12 @@ fun AlbumEditorScreen(
             snackbarHostState.showSnackbar(
                 message = it,
                 withDismissAction = isError,
-                duration = if (isError) androidx.compose.material3.SnackbarDuration.Indefinite else androidx.compose.material3.SnackbarDuration.Short,
+                duration =
+                    if (isError) {
+                        androidx.compose.material3.SnackbarDuration.Indefinite
+                    } else {
+                        androidx.compose.material3.SnackbarDuration.Short
+                    },
             )
             viewModel.clearMessage()
         }

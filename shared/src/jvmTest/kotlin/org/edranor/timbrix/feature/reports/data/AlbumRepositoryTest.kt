@@ -46,6 +46,7 @@ class AlbumRepositoryTest {
                     default_header = "Test Album",
                     default_sub_header = null,
                     default_footer = null,
+                    dataset_id = null,
                     created_at = null,
                 )
 
@@ -81,6 +82,7 @@ class AlbumRepositoryTest {
                     default_header = "Delete Me",
                     default_sub_header = null,
                     default_footer = null,
+                    dataset_id = null,
                     created_at = null,
                 )
 

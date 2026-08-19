@@ -294,6 +294,42 @@ The **Settings** menu lets you configure application-wide preferences.
 
 ---
 
+## 8. Printable Albums & Location Sync Workflow
+
+Timbrix allows you to visually design and manage printable album pages. The workflow combines the conceptual layout of a stamp album with the physical tracking of your inventory items.
+
+### Concept: Albums as Virtual Locations
+
+In Timbrix, an Album is both a visual layout (used to generate PDFs via AlbumEasy) and a physical Location for your stamps. 
+
+When you create a new Printable Album, Timbrix automatically creates a corresponding "Location" record for it in the background.
+
+### Adding Items to Albums (Mounting)
+
+There are two primary ways to allocate your physical inventory items to a Printable Album:
+
+**1. From the Inventory List**
+When viewing your Inventory items, you can directly mount them to an Album:
+- Click the **"Add to Album"** action on an inventory item card or table row.
+- A dialog will appear asking you to select the target Album.
+- *Background Magic*: When you add an item this way, Timbrix will safely "unmount" it from any other album it was previously in, clear its previous generic locations (like a physical stockbook), and add it to the selected Album.
+
+**2. From the Album Page Editor (Auto-Mount)**
+When designing an album page, you add catalog reference items as slots. To fill those slots with actual physical stamps you own:
+- Open the Page Editor.
+- Click **"Auto-Mount"** in the top action bar. This will scan all empty slots on the page, and if you own a matching physical stamp that is currently unmounted, it will automatically allocate it to the slot.
+- Alternatively, you can click the **"Mount Inventory Item"** (+ icon) button on individual slots in the list.
+
+### Unmounting and Managing Locations
+
+When a physical item is mounted to an album slot, it cannot be manually allocated to a generic location via the normal Location dropdown in the inventory view, to prevent location conflicts.
+
+If you want to move the stamp back to a stockbook:
+- You must first **Unmount** it by clicking the "Unmount Item" (x icon) button in the Album Page Editor.
+- Once unmounted, it will be available to be assigned to a standard location again.
+
+---
+
 ## Appendix: Database Design Architecture
 
 This document outlines the architectural decisions and design patterns used in the Timbrix database (`Collectibles.sq`), which is powered by SQLDelight in a Kotlin Multiplatform environment.

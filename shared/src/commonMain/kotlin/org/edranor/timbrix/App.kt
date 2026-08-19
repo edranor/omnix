@@ -65,7 +65,11 @@ sealed class AppDestination {
 
     data class PageEditor(val pageId: String, val albumId: String) : AppDestination()
 
-    data class ItemDetails(val itemId: String, val startInEditMode: Boolean = false) : AppDestination()
+    data class ItemDetails(
+        val itemId: String,
+        val startInEditMode: Boolean = false,
+        val returnDestination: AppDestination? = null,
+    ) : AppDestination()
 }
 
 /**
@@ -124,6 +128,9 @@ fun App(
     val koinContent: @Composable () -> Unit = {
         val settingsRepository = org.koin.compose.koinInject<org.edranor.timbrix.data.repository.SettingsRepository>()
         val fontScale by settingsRepository.fontScaleMultiplier.collectAsState()
+
+        val albumRepository = org.koin.compose.koinInject<org.edranor.timbrix.feature.reports.data.AlbumRepository>()
+        val albums by albumRepository.getAllAlbumsFlow().collectAsState(emptyList())
 
         val scaledTypography =
             remember(fontScale) {
@@ -354,7 +361,7 @@ fun App(
                             )
                             if (albumsMenuExpanded) {
                                 NavigationDrawerItem(
-                                    label = { Text("Albums") },
+                                    label = { Text("Manage Albums...") },
                                     selected = currentDestination == AppDestination.Albums,
                                     onClick = {
                                         currentDestination = AppDestination.Albums
@@ -368,6 +375,25 @@ fun App(
                                             bottom = Dimens.paddingSmall,
                                         ),
                                 )
+                                albums.forEach { album ->
+                                    NavigationDrawerItem(
+                                        label = { Text(album.name) },
+                                        selected =
+                                            currentDestination is AppDestination.AlbumEditor &&
+                                                (currentDestination as AppDestination.AlbumEditor).albumId == album.id,
+                                        onClick = {
+                                            currentDestination = AppDestination.AlbumEditor(album.id)
+                                            scope.launch { drawerState.close() }
+                                        },
+                                        modifier =
+                                            Modifier.padding(
+                                                start = 32.dp,
+                                                end = Dimens.paddingSmall,
+                                                top = Dimens.paddingSmall,
+                                                bottom = Dimens.paddingSmall,
+                                            ),
+                                    )
+                                }
                                 NavigationDrawerItem(
                                     label = { Text("Templates") },
                                     selected = currentDestination == AppDestination.Templates,
@@ -463,7 +489,7 @@ fun App(
                             org.edranor.timbrix.feature.catalog.ui.ReferenceItemDetailsScreen(
                                 itemId = dest.itemId,
                                 startInEditMode = dest.startInEditMode,
-                                onBack = { currentDestination = AppDestination.Catalog },
+                                onBack = { currentDestination = dest.returnDestination ?: AppDestination.Catalog },
                             )
                         is AppDestination.Albums ->
                             org.edranor.timbrix.feature.reports.ui.AlbumListScreen(
@@ -482,6 +508,8 @@ fun App(
                                 pageId = dest.pageId,
                                 albumId = dest.albumId,
                                 onBack = { currentDestination = AppDestination.AlbumEditor(dest.albumId) },
+                                onOpenPage = { currentDestination = AppDestination.PageEditor(it, dest.albumId) },
+                                onViewItemDetail = { currentDestination = AppDestination.ItemDetails(it, false, dest) },
                             )
                     }
                 }

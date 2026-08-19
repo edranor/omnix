@@ -1,0 +1,1 @@
+ALTER TABLE location ADD COLUMN printable_album_id TEXT REFERENCES printable_album(id) ON DELETE CASCADE;

@@ -230,7 +230,7 @@ class DatabaseQueriesTest {
 
     @Test
     fun testGetInventoryItemsForLocation() {
-        queries.insertLocation("loc1", null, null, "ALBUM", "Album")
+        queries.insertLocation("loc1", null, null, "ALBUM", "Album", null)
         queries.insertInventoryItem(
             id = "inv1",
             reference_item_id = "ref1",

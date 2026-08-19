@@ -120,6 +120,25 @@ fun InventoryListScreen(
         )
     }
 
+    var itemToAddToAlbumId by remember { mutableStateOf<String?>(null) }
+    var referenceItemIdForAlbum by remember { mutableStateOf<String?>(null) }
+
+    if (itemToAddToAlbumId != null && referenceItemIdForAlbum != null) {
+        AddToAlbumDialog(
+            referenceItemId = referenceItemIdForAlbum!!,
+            inventoryItemId = itemToAddToAlbumId,
+            onDismiss = {
+                itemToAddToAlbumId = null
+                referenceItemIdForAlbum = null
+            },
+            onSuccess = {
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Item added to album")
+                }
+            },
+        )
+    }
+
     var datasetToRename by remember { mutableStateOf<org.edranor.timbrix.feature.catalog.domain.SavedDatasetModel?>(null) }
     var renameText by remember { mutableStateOf("") }
 
@@ -628,6 +647,13 @@ fun InventoryListScreen(
                             onImageDropped = { _, _ -> },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onViewReferenceItem = { id -> items?.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } },
+                            onAddToAlbum = { id ->
+                                val item = items?.find { it.id == id }
+                                item?.referenceItem?.id?.let { refId ->
+                                    itemToAddToAlbumId = id
+                                    referenceItemIdForAlbum = refId
+                                }
+                            },
                         )
                     } else {
                         val visibleColumns = layoutState.cardSettings.visibleColumns
@@ -664,6 +690,13 @@ fun InventoryListScreen(
                             onImageDropped = { _, _ -> },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                             onViewReferenceItem = { id -> items?.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } },
+                            onAddToAlbum = { id ->
+                                val item = items?.find { it.id == id }
+                                item?.referenceItem?.id?.let { refId ->
+                                    itemToAddToAlbumId = id
+                                    referenceItemIdForAlbum = refId
+                                }
+                            },
                         )
                     }
                 }
