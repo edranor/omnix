@@ -41,7 +41,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import omnix_kmp.shared.generated.resources.*
+import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel

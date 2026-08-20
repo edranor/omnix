@@ -37,7 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import omnix_kmp.shared.generated.resources.*
+import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.theme.Dimens

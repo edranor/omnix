@@ -1,4 +1,4 @@
-rootProject.name = "omnix-kmp"
+rootProject.name = "omnix"
 
 pluginManagement {
     repositories {

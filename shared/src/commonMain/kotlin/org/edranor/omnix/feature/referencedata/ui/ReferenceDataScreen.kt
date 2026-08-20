@@ -44,7 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import omnix_kmp.shared.generated.resources.*
+import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.presentation.PublishersViewModel
 import org.edranor.omnix.feature.catalog.ui.CatalogEditor
 import org.edranor.omnix.feature.referencedata.presentation.CategoriesViewModel

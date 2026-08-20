@@ -73,7 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import omnix_kmp.shared.generated.resources.*
+import omnix.shared.generated.resources.*
 import org.edranor.omnix.domain.query.QueryExpr
 import org.edranor.omnix.domain.query.QueryParser
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel

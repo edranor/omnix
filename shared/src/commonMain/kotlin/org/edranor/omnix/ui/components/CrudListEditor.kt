@@ -42,7 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import omnix_kmp.shared.generated.resources.*
+import omnix.shared.generated.resources.*
 import org.edranor.omnix.theme.Dimens
 import org.jetbrains.compose.resources.stringResource
 
