@@ -79,14 +79,14 @@ fun SchemaEditorDialog(
     onSave: (schema: String) -> Unit,
     onDiscoverFields: (suspend (currentSchema: String) -> String)? = null,
 ) {
-    val settings = org.koin.compose.koinInject<com.russhwolf.settings.Settings>()
-    val settingsRepository = org.koin.compose.koinInject<org.edranor.omnix.data.repository.SettingsRepository>()
+    val viewModel = org.koin.compose.koinInject<org.edranor.omnix.feature.referencedata.presentation.SchemaEditorViewModel>()
     val externalToolsLauncher = remember { org.edranor.omnix.core.utils.ExternalToolsLauncher() }
-    val editorPath by settingsRepository.textEditorPath.collectAsState(initial = "")
-    val templatesPath by settingsRepository.templatesLocation.collectAsState(initial = "")
-    val editorDocumentsLocation by settingsRepository.editorDocumentsLocation.collectAsState(initial = "")
+    val editorPath by viewModel.editorPath.collectAsState(initial = "")
+    val templatesPath by viewModel.templatesPath.collectAsState(initial = "")
+    val editorDocumentsLocation by viewModel.editorDocumentsLocation.collectAsState(initial = "")
 
-    val dbName = settings.getString("active_database_name", "omnix.db").removeSuffix(".db")
+    val dbNameFull by viewModel.activeDatabaseName.collectAsState(initial = "omnix.db")
+    val dbName = dbNameFull.removeSuffix(".db")
     val timestamp = org.edranor.omnix.core.utils.getFormattedTimestamp()
     val defaultFileName = "${dbName}_schema_${categoryName.replace(" ", "_")}_$timestamp.json".lowercase()
 

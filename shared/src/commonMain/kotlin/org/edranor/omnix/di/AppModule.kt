@@ -61,6 +61,7 @@ val appModule =
         factory { PublishersViewModel(getOrNull()) }
         factory { CategoriesViewModel(getOrNull(), getOrNull(), getOrNull()) }
         factory { ConditionsViewModel(getOrNull(), getOrNull()) }
+        factory { org.edranor.omnix.feature.referencedata.presentation.SchemaEditorViewModel(get()) }
         factory { CountriesViewModel(getOrNull(), getOrNull(), getOrNull()) }
         // DataSourcesViewModel and DenominationsViewModel take non-nullable params — use get()
         factory { DataSourcesViewModel(get()) }
