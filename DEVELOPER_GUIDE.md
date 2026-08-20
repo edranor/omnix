@@ -1,6 +1,6 @@
 # Omnix Developer & Architecture Guide
 
-Welcome to the **Omnix** developer guide! This document outlines the architectural patterns, technologies, and structural philosophies used to build and maintain the Omnix codebase. Whether you are fixing a bug or adding a new feature, adhering to these guidelines ensures the project remains scalable, maintainable, and robust.
+This document outlines the architectural patterns, technologies, and structural philosophies used to build and maintain the Omnix codebase. Whether you are fixing a bug or adding a new feature, adhering to these guidelines ensures the project remains scalable, maintainable, and robust.
 
 ---
 
@@ -95,6 +95,14 @@ Because a Stamp has a "Watermark" but a Coin has a "Weight", we do not create th
 *   Standard, searchable properties (Title, Year, Face Value) are standard SQLite columns.
 *   Highly variable, category-specific properties are serialized and stored in a single JSON `TEXT` blob (`details` in `reference_item`).
 *   SQLite's `json_extract()` is used when these dynamic fields need to be queried or indexed.
+
+### Hybrid Settings Architecture
+Omnix uses `com.russhwolf.settings` to intentionally split app settings:
+*   **Database Settings:** Saved to the `system_settings` table. Used for configurations that *must* travel with the user's data (like transformation rules and UI layouts).
+*   **Local Device Settings:** Saved to the host OS. Used for contextual states that should *not* be exported or backed up (like window bounds or the active database file path). These are stored natively:
+    *   **Windows:** Registry (`HKEY_CURRENT_USER\Software\JavaSoft\Prefs\omnix_settings`)
+    *   **macOS:** `~/Library/Preferences/com.apple.java.util.prefs.plist`
+    *   **Linux:** `~/.java/.userPrefs/omnix_settings/prefs.xml`
 
 ---
 

@@ -125,7 +125,6 @@ val repositoryModule =
         single { SettingsRepository(get()) }
         single {
             val dbRepo = DatabaseSettingsRepository(get())
-            dbRepo.migrateLegacySettings(get())
             dbRepo
         }
         factory { ConditionsRepository(get()) }

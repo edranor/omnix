@@ -75,35 +75,7 @@ class DatabaseSettingsRepository(
         database.collectiblesQueries.upsertSystemSetting(key, value)
     }
 
-    /**
-     * Migrates legacy local-only settings into the database automatically upon startup.
-     * Checks all keys from the old `SettingsRepository` and copies them to the database
-     * unless they are known device-specific settings (like window bounds).
-     */
-    fun migrateLegacySettings(legacySettings: SettingsRepository) {
-        if (getSetting("db_migration_complete") == "true") return
-
-        val localKeys =
-            setOf(
-                "font_scale_multiplier",
-                "default_backup_location",
-                "default_transfer_location",
-                "database_workspace_dir",
-            )
-
-        // We migrate any setting that isn't explicitly a local key.
-        legacySettings.keys.toList().forEach { key ->
-            if (key !in localKeys && !key.startsWith("window_")) {
-                val value = legacySettings.getSetting(key)
-                if (value.isNotEmpty()) {
-                    upsertSetting(key, value)
-                    legacySettings.removeSetting(key)
-                }
-            }
-        }
-
-        upsertSetting("db_migration_complete", "true")
-    }
+    // Removed migrateLegacySettings as this is a greenfield project
 
     fun deleteSetting(key: String) {
         database.collectiblesQueries.deleteSystemSetting(key)

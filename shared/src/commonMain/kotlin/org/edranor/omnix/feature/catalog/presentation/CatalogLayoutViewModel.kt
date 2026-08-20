@@ -120,48 +120,17 @@ class CatalogLayoutViewModel(
 
             val allCols = settingsManager.loadAllColumns(catId, schemaDynamicAliases, schemaAvailableCols)
 
-            // Image Migration (Legacy Support)
-            var finalAllCols = allCols
-            val migrationKey = if (catId != null) "image_col_migrated_v2_$catId" else "image_col_migrated_v2"
-            val hasMigratedImageCol = settingsRepository?.getSetting(migrationKey) == "true"
-            if (!hasMigratedImageCol) {
-                val list = finalAllCols.toMutableList()
-                list.remove(TableColumn.Image)
-                list.add(0, TableColumn.Image)
-                finalAllCols = list
-                settingsManager.saveAllColumns(catId, finalAllCols)
-                settingsRepository?.upsertSetting(migrationKey, "true")
-            }
-
-            val cardSettings = settingsManager.loadCardSettings(catId, finalAllCols, schemaDefaultCols)
-            val tableSettings = settingsManager.loadTableSettings(catId, finalAllCols, schemaDefaultCols)
-            val detailSettings = settingsManager.loadDetailSettings(catId, finalAllCols)
-
-            // Apply Image migration to visible columns
-            var finalCardCols = cardSettings.visibleColumns
-            var finalTableCols = tableSettings.visibleColumns
-            if (!hasMigratedImageCol) {
-                finalCardCols =
-                    finalCardCols.toMutableList().apply {
-                        remove(TableColumn.Image)
-                        add(0, TableColumn.Image)
-                    }
-                finalTableCols =
-                    finalTableCols.toMutableList().apply {
-                        remove(TableColumn.Image)
-                        add(0, TableColumn.Image)
-                    }
-                settingsManager.saveVisibleColumns(catId, finalCardCols, isTable = false)
-                settingsManager.saveVisibleColumns(catId, finalTableCols, isTable = true)
-            }
+            val cardSettings = settingsManager.loadCardSettings(catId, allCols, schemaDefaultCols)
+            val tableSettings = settingsManager.loadTableSettings(catId, allCols, schemaDefaultCols)
+            val detailSettings = settingsManager.loadDetailSettings(catId, allCols)
 
             _state.update {
                 it.copy(
-                    allColumns = finalAllCols,
+                    allColumns = allCols,
                     columnAlignments = settingsManager.loadAlignments(catId),
                     columnWeights = settingsManager.loadWeights(catId),
-                    cardSettings = cardSettings.copy(visibleColumns = finalCardCols),
-                    tableSettings = tableSettings.copy(visibleColumns = finalTableCols),
+                    cardSettings = cardSettings,
+                    tableSettings = tableSettings,
                     detailSettings = detailSettings,
                 )
             }
