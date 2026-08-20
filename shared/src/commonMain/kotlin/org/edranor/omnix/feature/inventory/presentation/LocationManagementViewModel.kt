@@ -54,7 +54,7 @@ class LocationManagementViewModel(
                         // Not mapped on insert
                         children = emptyList(),
                     )
-                inventoryRepository.insertLocation(location, ownerUserId = null)
+                inventoryRepository.insertLocation(location)
                 println("SUCCESSFULLY inserted location $name")
             } catch (e: Exception) {
                 println("ERROR inserting location: ${e.message}")

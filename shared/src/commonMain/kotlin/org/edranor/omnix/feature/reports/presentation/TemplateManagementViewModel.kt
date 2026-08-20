@@ -83,7 +83,6 @@ class TemplateManagementViewModel(
                         default_sub_header = "Sample Sub-Header",
                         default_footer = "Sample Footer",
                         dataset_id = null,
-                        owner_user_id = null,
                         created_at = null,
                     )
                 val dummyPage =

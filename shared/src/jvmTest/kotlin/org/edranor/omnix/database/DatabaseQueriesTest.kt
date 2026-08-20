@@ -143,7 +143,6 @@ class DatabaseQueriesTest {
         queries.insertInventoryItem(
             id = "inv1",
             reference_item_id = "ref1",
-            owner_user_id = null,
             condition_id = null,
             status = "OWNED",
             purchase_price = null,
@@ -153,7 +152,6 @@ class DatabaseQueriesTest {
         queries.insertInventoryItem(
             id = "inv2",
             reference_item_id = "ref1",
-            owner_user_id = null,
             condition_id = null,
             status = "OWNED",
             purchase_price = null,
@@ -247,11 +245,10 @@ class DatabaseQueriesTest {
 
     @Test
     fun testGetInventoryItemsForLocation() {
-        queries.insertLocation("loc1", null, null, "ALBUM", "Album", null)
+        queries.insertLocation("loc1", null, "ALBUM", "Album", null)
         queries.insertInventoryItem(
             id = "inv1",
             reference_item_id = "ref1",
-            owner_user_id = null,
             condition_id = null,
             status = "OWNED",
             purchase_price = null,

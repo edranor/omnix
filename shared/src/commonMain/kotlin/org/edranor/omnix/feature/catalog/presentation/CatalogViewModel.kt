@@ -321,12 +321,21 @@ class CatalogViewModel(
         }
     }
 
-    fun deleteAllMatchingItems() {
+    fun deleteAllMatchingItems(
+        onSuccess: (() -> Unit)? = null,
+        onError: ((String) -> Unit)? = null,
+    ) {
         val catId = activeCategoryId.value ?: return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            val allItems = getAllItemsForExport(catId)
-            repository?.deleteReferenceItems(allItems.map { it.id })
-            refreshTrigger.value += 1
+            try {
+                val allItems = getAllItemsForExport(catId)
+                repository?.deleteReferenceItems(allItems.map { it.id })
+                refreshTrigger.value += 1
+                onSuccess?.invoke()
+            } catch (e: Exception) {
+                println("[CatalogViewModel] Failed to delete some items (likely due to existing inventory): ${e.message}")
+                onError?.invoke("Cannot delete some items: they are currently in your inventory.")
+            }
         }
     }
 
@@ -409,10 +418,18 @@ class CatalogViewModel(
     /**
      * Deletes a reference item from the database.
      */
-    fun deleteReferenceItem(id: String) {
+    fun deleteReferenceItem(
+        id: String,
+        onError: ((String) -> Unit)? = null,
+    ) {
         viewModelScope.launch {
-            repository?.deleteReferenceItem(id)
-            refreshTrigger.value += 1
+            try {
+                repository?.deleteReferenceItem(id)
+                refreshTrigger.value += 1
+            } catch (e: Exception) {
+                println("[CatalogViewModel] Failed to delete reference item (likely due to existing inventory items): ${e.message}")
+                onError?.invoke("Cannot delete item: it is currently in your inventory.")
+            }
         }
     }
 }

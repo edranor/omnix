@@ -105,7 +105,7 @@ class InventoryAllocationViewModelTest {
             val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
             refItemsRepository.insertReferenceItem(refItem)
 
-            database.collectiblesQueries.insertLocation("loc1", null, null, "BOX", "Box 1", null)
+            database.collectiblesQueries.insertLocation("loc1", null, "BOX", "Box 1", null)
 
             viewModel.allocateItem(
                 referenceItemId = "ref1",

@@ -17,11 +17,7 @@
 -- 1. CATALOG LAYER (Abstract Definitions & Rules)
 -- ==============================================================================
 
-CREATE TABLE users (
-    id TEXT PRIMARY KEY,
-    username TEXT NOT NULL,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-);
+
 
 CREATE TABLE category_schema (
     id TEXT PRIMARY KEY,
@@ -62,8 +58,8 @@ CREATE TABLE country_denomination (
     name TEXT NOT NULL,
     symbol TEXT,
     display_name TEXT,
-    is_symbol_prefix INTEGER DEFAULT 0,
-    base_multiplier REAL NOT NULL DEFAULT 1.0
+    is_symbol_prefix INTEGER DEFAULT 0 CHECK (is_symbol_prefix IN (0, 1)),
+    base_multiplier REAL NOT NULL DEFAULT 1.0 CHECK (base_multiplier > 0)
 );
 
 CREATE TABLE denomination_import_rule (
@@ -72,8 +68,8 @@ CREATE TABLE denomination_import_rule (
     country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
     import_match_string TEXT NOT NULL,
     target_denomination_id TEXT NOT NULL REFERENCES country_denomination(id) ON DELETE CASCADE,
-    value_multiplier REAL NOT NULL,
-    as_fraction INTEGER DEFAULT 0
+    value_multiplier REAL NOT NULL CHECK (value_multiplier > 0),
+    as_fraction INTEGER DEFAULT 0 CHECK (as_fraction IN (0, 1))
 );
 
 CREATE TABLE reference_item (
@@ -85,7 +81,7 @@ CREATE TABLE reference_item (
     issue_date TEXT,
     issue_date_num INTEGER,
     face_value TEXT,
-    face_value_num REAL,
+    face_value_num REAL CHECK (face_value_num >= 0),
     denomination_id TEXT REFERENCES country_denomination(id) ON DELETE SET NULL,
     
     source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
@@ -124,8 +120,8 @@ CREATE TABLE reference_item_image (
     reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
     original_filename TEXT,
     image_data BLOB,
-    is_primary INTEGER NOT NULL DEFAULT 0,
-    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
+    sort_order INTEGER NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -143,7 +139,6 @@ CREATE INDEX idx_reference_item_denomination ON reference_item(denomination_id);
 
 CREATE TABLE location (
     id TEXT PRIMARY KEY,
-    owner_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
     parent_location_id TEXT REFERENCES location(id) ON DELETE CASCADE,
     type TEXT NOT NULL,
     name TEXT NOT NULL,
@@ -161,10 +156,9 @@ CREATE TABLE condition_grade (
 CREATE TABLE inventory_item (
     id TEXT PRIMARY KEY,
     reference_item_id TEXT REFERENCES reference_item(id),
-    owner_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
     condition_id INTEGER REFERENCES condition_grade(id),
-    status TEXT DEFAULT 'OWNED',
-    purchase_price REAL,
+    status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED')),
+    purchase_price REAL CHECK (purchase_price >= 0),
     acquisition_date TEXT,
     custom_attributes TEXT DEFAULT '{}',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -173,14 +167,12 @@ CREATE TABLE inventory_item (
 CREATE TABLE inventory_item_location_quantity (
     inventory_item_id TEXT REFERENCES inventory_item(id) ON DELETE CASCADE,
     location_id TEXT REFERENCES location(id) ON DELETE CASCADE,
-    quantity INTEGER DEFAULT 1,
+    quantity INTEGER DEFAULT 1 CHECK (quantity >= 1),
     PRIMARY KEY (inventory_item_id, location_id)
 );
 
 CREATE INDEX idx_inventory_item_reference_item ON inventory_item(reference_item_id);
-CREATE INDEX idx_inventory_item_owner ON inventory_item(owner_user_id);
 CREATE INDEX idx_inventory_item_status ON inventory_item(status);
-CREATE INDEX idx_location_owner ON location(owner_user_id);
 
 -- ==============================================================================
 -- 3. PRESENTATION LAYER (The Bolt-On Album Engine)
@@ -188,18 +180,17 @@ CREATE INDEX idx_location_owner ON location(owner_user_id);
 
 CREATE TABLE printable_album (
     id TEXT PRIMARY KEY,
-    owner_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     template_filename TEXT,
-    page_width REAL,
-    page_height REAL,
-    top_margin REAL,
-    bottom_margin REAL,
-    left_margin REAL,
-    right_margin REAL,
-    horizontal_spacing REAL,
-    vertical_spacing REAL,
-    mount_border_size REAL,
+    page_width REAL CHECK (page_width > 0),
+    page_height REAL CHECK (page_height > 0),
+    top_margin REAL CHECK (top_margin >= 0),
+    bottom_margin REAL CHECK (bottom_margin >= 0),
+    left_margin REAL CHECK (left_margin >= 0),
+    right_margin REAL CHECK (right_margin >= 0),
+    horizontal_spacing REAL CHECK (horizontal_spacing >= 0),
+    vertical_spacing REAL CHECK (vertical_spacing >= 0),
+    mount_border_size REAL CHECK (mount_border_size >= 0),
     default_header TEXT,
     default_sub_header TEXT,
     default_footer TEXT,
@@ -210,7 +201,7 @@ CREATE TABLE printable_album (
 CREATE TABLE printable_page (
     id TEXT PRIMARY KEY,
     album_id TEXT REFERENCES printable_album(id) ON DELETE CASCADE,
-    sequence INTEGER NOT NULL,
+    sequence INTEGER NOT NULL CHECK (sequence >= 0),
     title TEXT,
     header TEXT,
     sub_header TEXT,
@@ -223,16 +214,20 @@ CREATE TABLE printable_page (
 CREATE TABLE page_element (
     id TEXT PRIMARY KEY,
     page_id TEXT REFERENCES printable_page(id) ON DELETE CASCADE,
-    sequence INTEGER NOT NULL,
+    sequence INTEGER NOT NULL CHECK (sequence >= 0),
     element_type TEXT NOT NULL,
     inventory_item_id TEXT REFERENCES inventory_item(id) ON DELETE SET NULL,
     reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
-    width REAL,
+    width REAL CHECK (width >= 0),
     text_content TEXT,
-    text_alignment TEXT,
-    h_position REAL,
-    v_position REAL
+    text_alignment TEXT CHECK (text_alignment IN ('LEFT', 'CENTER', 'RIGHT', 'JUSTIFY')),
+    h_position REAL CHECK (h_position >= 0),
+    v_position REAL CHECK (v_position >= 0)
 );
+
+CREATE INDEX idx_page_element_inventory ON page_element(inventory_item_id);
+CREATE INDEX idx_location_parent ON location(parent_location_id);
+CREATE INDEX idx_printable_page_album ON printable_page(album_id);
 
 -- ==============================================================================
 -- BASIC QUERIES
@@ -524,8 +519,8 @@ deleteReferenceItem:
 DELETE FROM reference_item WHERE id = ?;
 
 insertInventoryItem:
-INSERT INTO inventory_item (id, reference_item_id, owner_user_id, condition_id, status, purchase_price, acquisition_date, custom_attributes)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO inventory_item (id, reference_item_id, condition_id, status, purchase_price, acquisition_date, custom_attributes)
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 getInventoryItemsForReferenceItem:
 SELECT *
@@ -558,8 +553,8 @@ DELETE FROM inventory_item WHERE id = ?;
 
 -- location queries
 insertLocation:
-INSERT INTO location (id, owner_user_id, parent_location_id, type, name, printable_album_id)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO location (id, parent_location_id, type, name, printable_album_id)
+VALUES (?, ?, ?, ?, ?);
 
 updateLocation:
 UPDATE location SET parent_location_id = ?, type = ?, name = ?, printable_album_id = ? WHERE id = ?;
@@ -705,7 +700,7 @@ CREATE TABLE saved_dataset (
     name TEXT NOT NULL,
     query_string TEXT NOT NULL,
     sort_query TEXT,
-    target TEXT NOT NULL DEFAULT 'CATALOG',
+    target TEXT NOT NULL DEFAULT 'CATALOG' CHECK (target IN ('CATALOG', 'INVENTORY')),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 

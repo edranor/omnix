@@ -89,7 +89,6 @@ class ConditionsRepositoryTest {
             database.collectiblesQueries.insertInventoryItem(
                 id = "inv1",
                 reference_item_id = "ref1",
-                owner_user_id = null,
                 condition_id = id,
                 status = "OWNED",
                 purchase_price = null,

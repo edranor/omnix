@@ -64,7 +64,6 @@ class InventoryAllocationViewModel(
                 customAttributes = customAttributes,
                 locationQuantities = locationQuantities,
             )
-        // Assume default owner is null for local apps (single user implicitly handled or managed higher up)
-        inventoryRepository.insertInventoryItem(newItem, null)
+        inventoryRepository.insertInventoryItem(newItem)
     }
 }

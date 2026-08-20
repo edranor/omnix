@@ -321,9 +321,15 @@ fun CatalogScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.deleteAllMatchingItems()
+                        viewModel.deleteAllMatchingItems(
+                            onSuccess = {
+                                coroutineScope.launch { snackbarHostState.showSnackbar("Deleted $totalCount items") }
+                            },
+                            onError = { error ->
+                                coroutineScope.launch { snackbarHostState.showSnackbar(error) }
+                            },
+                        )
                         showBulkDeleteDialog = false
-                        coroutineScope.launch { snackbarHostState.showSnackbar("Deleted $totalCount items") }
                     },
                 ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
@@ -1113,7 +1119,13 @@ fun CatalogScreen(
                             tableColumnSpacing = tableColumnSpacing,
                             onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                            onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
+                            onDeleteReferenceItem = {
+                                    id ->
+                                viewModel.deleteReferenceItem(id, onError = {
+                                        msg ->
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                })
+                            },
                             onViewReferenceItem = { id -> onViewItem(id, false) },
                             onAddToInventory = {
                                     id ->
@@ -1151,7 +1163,13 @@ fun CatalogScreen(
                             cardMaxHeight = cardMaxHeight,
                             onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                            onDeleteReferenceItem = { id -> viewModel.deleteReferenceItem(id) },
+                            onDeleteReferenceItem = {
+                                    id ->
+                                viewModel.deleteReferenceItem(id, onError = {
+                                        msg ->
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                })
+                            },
                             onViewReferenceItem = { id -> onViewItem(id, false) },
                             onAddToInventory = {
                                     id ->

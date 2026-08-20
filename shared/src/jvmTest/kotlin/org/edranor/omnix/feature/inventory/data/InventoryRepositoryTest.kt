@@ -74,7 +74,7 @@ class InventoryRepositoryTest {
                     locationQuantities = emptyList(),
                 )
 
-            repository.insertInventoryItem(item, "user-1")
+            repository.insertInventoryItem(item)
 
             val items = repository.getAllInventoryItems().first()
             assertEquals(1, items.size)
@@ -97,7 +97,7 @@ class InventoryRepositoryTest {
                     locationQuantities = emptyList(),
                 )
 
-            repository.insertInventoryItem(item, "user-1")
+            repository.insertInventoryItem(item)
 
             val updatedItem = item.copy(purchasePrice = 25.0, status = InventoryStatus.WANTED)
             repository.updateInventoryItem(updatedItem)
@@ -123,7 +123,7 @@ class InventoryRepositoryTest {
                     locationQuantities = emptyList(),
                 )
 
-            repository.insertInventoryItem(item, "user-1")
+            repository.insertInventoryItem(item)
             repository.deleteInventoryItem("item-3")
 
             val items = repository.getAllInventoryItems().first()
@@ -141,7 +141,7 @@ class InventoryRepositoryTest {
                     name = "Box A",
                 )
 
-            repository.insertLocation(location, "user-1")
+            repository.insertLocation(location)
 
             var locations = repository.getAllLocations().first()
             assertEquals(1, locations.size)
@@ -171,7 +171,7 @@ class InventoryRepositoryTest {
                     locationQuantities = emptyList(),
                 )
 
-            repository.insertInventoryItem(item, "user-1")
+            repository.insertInventoryItem(item)
 
             val results =
                 repository.searchByAstPaged(
@@ -199,7 +199,7 @@ class InventoryRepositoryTest {
                     customAttributes = "{}",
                     locationQuantities = emptyList(),
                 )
-            repository.insertInventoryItem(item, "user-1")
+            repository.insertInventoryItem(item)
 
             val count = repository.searchByAstCount(ast = null, categoryId = null)
             assertTrue(count >= 1L)

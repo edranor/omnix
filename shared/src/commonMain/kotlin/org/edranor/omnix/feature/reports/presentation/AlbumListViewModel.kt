@@ -100,7 +100,6 @@ class AlbumListViewModel(
                 val album =
                     Printable_album(
                         id = "album_" + generateUuidString(),
-                        owner_user_id = null,
                         name = name,
                         template_filename = templateFilename,
                         // Default US Letter width in mm

@@ -139,7 +139,6 @@ class AlbumAutoLayoutEngineTest {
             val album =
                 Printable_album(
                     id = "album1",
-                    owner_user_id = "user1",
                     name = "Test Album",
                     template_filename = null,
                     page_width = 210.0,
@@ -191,7 +190,6 @@ class AlbumAutoLayoutEngineTest {
             val album =
                 Printable_album(
                     id = "album1",
-                    owner_user_id = "user1",
                     name = "Test Album",
                     template_filename = null,
                     page_width = 210.0,

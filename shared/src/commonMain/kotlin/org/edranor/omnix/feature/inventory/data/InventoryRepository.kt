@@ -83,16 +83,12 @@ class InventoryRepository(
             }
     }
 
-    suspend fun insertInventoryItem(
-        item: InventoryItemModel,
-        ownerUserId: String?,
-    ) {
+    suspend fun insertInventoryItem(item: InventoryItemModel) {
         withContext(dispatcher) {
             queries.transaction {
                 queries.insertInventoryItem(
                     id = item.id,
                     reference_item_id = item.referenceItemId,
-                    owner_user_id = ownerUserId,
                     condition_id = item.conditionId,
                     status = item.status.name,
                     purchase_price = item.purchasePrice,
@@ -154,14 +150,10 @@ class InventoryRepository(
             }
     }
 
-    suspend fun insertLocation(
-        location: LocationModel,
-        ownerUserId: String?,
-    ) {
+    suspend fun insertLocation(location: LocationModel) {
         withContext(dispatcher) {
             queries.insertLocation(
                 id = location.id,
-                owner_user_id = ownerUserId,
                 parent_location_id = location.parentLocationId,
                 type = location.type,
                 name = location.name,

@@ -48,7 +48,6 @@ class AlbumRepositoryTest {
             val album =
                 Printable_album(
                     id = "album_1",
-                    owner_user_id = null,
                     name = "Test Album",
                     template_filename = "test_template.txt",
                     page_width = 215.9,
@@ -84,7 +83,6 @@ class AlbumRepositoryTest {
             val album =
                 Printable_album(
                     id = "album_2",
-                    owner_user_id = null,
                     name = "Delete Me",
                     template_filename = null,
                     page_width = 215.9,

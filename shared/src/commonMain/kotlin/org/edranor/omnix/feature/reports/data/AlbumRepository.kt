@@ -52,7 +52,6 @@ class AlbumRepository(
             database.transaction {
                 queries.insertPrintableAlbum(
                     id = album.id,
-                    owner_user_id = album.owner_user_id,
                     name = album.name,
                     template_filename = album.template_filename,
                     page_width = album.page_width,
@@ -71,7 +70,6 @@ class AlbumRepository(
                 )
                 database.collectiblesQueries.insertLocation(
                     id = "loc_" + org.edranor.omnix.core.utils.generateUuidString(),
-                    owner_user_id = album.owner_user_id,
                     parent_location_id = null,
                     type = "Album",
                     name = album.name,
