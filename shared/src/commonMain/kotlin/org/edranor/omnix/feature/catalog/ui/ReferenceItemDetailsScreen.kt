@@ -342,7 +342,8 @@ fun ReferenceItemDetailsScreen(
             }
         }
 
-        if (showEditDialog && item != null) {
+        val currentItemForEdit = item
+        if (showEditDialog && currentItemForEdit != null) {
             val availableDynamicKeys =
                 allColumns
                     .filterIsInstance<org.edranor.omnix.ui.components.table.TableColumn.DynamicDetail>()
@@ -352,7 +353,7 @@ fun ReferenceItemDetailsScreen(
             val publishers by viewModel.publishers.collectAsState()
             val dataSources by viewModel.dataSources.collectAsState()
             EditItemDialog(
-                item = item!!,
+                item = currentItemForEdit,
                 itemImages = itemImages,
                 availableDynamicKeys = availableDynamicKeys,
                 validationRules = validationRules,
@@ -402,7 +403,7 @@ fun ReferenceItemDetailsScreen(
                 onSetPrimaryImage = viewModel::setPrimaryImage,
                 onDeleteImage = viewModel::deleteImage,
                 onReorderImages = viewModel::reorderImages,
-                onSearchReferenceItem = { query -> viewModel.searchReferenceItems(query, item!!.categoryId) },
+                onSearchReferenceItem = { query -> viewModel.searchReferenceItems(query, currentItemForEdit.categoryId) },
             )
         }
 
@@ -461,7 +462,7 @@ private fun DetailsTab(
         val orderedSections = mutableListOf<String>()
         sections.forEach { if (it.lowercase() != defaultSection.lowercase()) orderedSections.add(it) }
 
-        if (fieldsBySection.containsKey(defaultSection) && fieldsBySection[defaultSection]!!.isNotEmpty()) {
+        if (!fieldsBySection[defaultSection].isNullOrEmpty()) {
             orderedSections.add(0, defaultSection)
         }
         val firstSection = orderedSections.firstOrNull()

@@ -81,7 +81,8 @@ fun getDatabasePath(): String {
             platform.Foundation.NSApplicationSupportDirectory,
             platform.Foundation.NSUserDomainMask,
         ).first() as platform.Foundation.NSURL
-    return appSupport.path!! + "/databases/omnix.db"
+    val basePath = appSupport.path ?: error("Application Support directory path not found")
+    return "$basePath/databases/omnix.db"
 }
 
 fun checkpointDatabase() {
@@ -100,6 +101,7 @@ fun closeDatabase() {
     }
 }
 
+@OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
 fun processImportedCsv(
     fileName: String,
     content: String,

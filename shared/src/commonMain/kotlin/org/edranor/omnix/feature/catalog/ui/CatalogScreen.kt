@@ -248,7 +248,7 @@ fun CatalogScreen(
                 TextButton(
                     onClick = {
                         if (renameText.isNotBlank()) {
-                            viewModel.renameDataset(datasetToRename!!.id, renameText.trim())
+                            datasetToRename?.let { viewModel.renameDataset(it.id, renameText.trim()) }
                             datasetToRename = null
                         }
                     },
@@ -596,7 +596,7 @@ fun CatalogScreen(
 
                     if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
                         TooltipBox(
-                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
                             tooltip = { PlainTooltip { Text("Save Dataset") } },
                             state = rememberTooltipState(),
                         ) {
@@ -1046,7 +1046,8 @@ fun CatalogScreen(
                     }
                 }
 
-                if (items == null) {
+                val currentItems = items
+                if (currentItems == null) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1060,7 +1061,7 @@ fun CatalogScreen(
                             style = MaterialTheme.typography.titleLarge,
                         )
                     }
-                } else if (items!!.isEmpty()) {
+                } else if (currentItems.isEmpty()) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1103,7 +1104,7 @@ fun CatalogScreen(
 
                     if (isTableView) {
                         DataTableView(
-                            items = items!!,
+                            items = currentItems,
                             visibleColumns = tableVisibleColumns,
                             columnAlignments = columnAlignments,
                             columnWeights = columnWeights,
@@ -1144,7 +1145,7 @@ fun CatalogScreen(
                         )
                     } else {
                         CatalogCardView(
-                            items = items!!,
+                            items = currentItems,
                             visibleColumns = cardVisibleColumns,
                             columnAbbreviations = cardColumnAbbreviations,
                             onNextPage = onNextPage,
@@ -1269,17 +1270,23 @@ fun CatalogScreen(
             }
         } // end Box
 
-        if (allocationItemId != null) {
+        val currentAllocationItemId = allocationItemId
+        val currentInitialStatus = initialAllocationStatus
+        if (currentAllocationItemId != null && currentInitialStatus != null) {
             org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog(
-                referenceItemId = allocationItemId!!,
-                initialStatus = initialAllocationStatus!!,
-                onDismiss = { allocationItemId = null },
+                referenceItemId = currentAllocationItemId,
+                initialStatus = currentInitialStatus,
+                onDismiss = {
+                    allocationItemId = null
+                    initialAllocationStatus = null
+                },
             )
         }
 
-        if (addToAlbumItemId != null) {
+        val currentAddToAlbumItemId = addToAlbumItemId
+        if (currentAddToAlbumItemId != null) {
             AddToAlbumDialog(
-                referenceItemId = addToAlbumItemId!!,
+                referenceItemId = currentAddToAlbumItemId,
                 onDismiss = { addToAlbumItemId = null },
                 onSuccess = {
                     coroutineScope.launch {
@@ -1380,8 +1387,8 @@ fun SaveDatasetDialog(
                 onClick = {
                     if (isNew && newName.isNotBlank()) {
                         onSaveNew(newName, includeSort)
-                    } else if (!isNew && selectedDatasetId != null) {
-                        onUpdateExisting(selectedDatasetId!!, includeSort)
+                    } else if (!isNew) {
+                        selectedDatasetId?.let { onUpdateExisting(it, includeSort) }
                     }
                 },
             ) { Text(if (isNew) "Save" else "Update") }

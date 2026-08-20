@@ -152,7 +152,11 @@ fun AlbumListScreen(
                             onValueChange = {},
                             readOnly = true,
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = templateDropdownExpanded) },
-                            modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                            modifier =
+                                Modifier.menuAnchor(
+                                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                    enabled = true,
+                                ).fillMaxWidth(),
                         )
                         ExposedDropdownMenu(
                             expanded = templateDropdownExpanded,
@@ -216,7 +220,7 @@ fun AlbumListScreen(
             text = { Text("Are you sure you want to delete this album? This cannot be undone.") },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.deleteAlbum(albumToDelete!!)
+                    albumToDelete?.let { viewModel.deleteAlbum(it) }
                     albumToDelete = null
                 }) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
@@ -291,7 +295,11 @@ fun AlbumListScreen(
                             value = editSelectedTemplate ?: "None",
                             onValueChange = {},
                             readOnly = true,
-                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            modifier =
+                                Modifier.menuAnchor(
+                                    androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                    true,
+                                ).fillMaxWidth(),
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editTemplateDropdownExpanded) },
                         )
                         ExposedDropdownMenu(
@@ -329,7 +337,11 @@ fun AlbumListScreen(
                             value = datasetName,
                             onValueChange = {},
                             readOnly = true,
-                            modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                            modifier =
+                                Modifier.menuAnchor(
+                                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                    enabled = true,
+                                ).fillMaxWidth(),
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editDatasetDropdownExpanded) },
                         )
                         ExposedDropdownMenu(
@@ -358,12 +370,13 @@ fun AlbumListScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (editAlbumName.isNotBlank() && albumToEdit != null) {
-                        val hSpace = editHSpacing.toDoubleOrNull() ?: albumToEdit!!.horizontal_spacing
-                        val vSpace = editVSpacing.toDoubleOrNull() ?: albumToEdit!!.vertical_spacing
-                        val mBorder = editMountBorder.toDoubleOrNull() ?: albumToEdit!!.mount_border_size
+                    val currentAlbum = albumToEdit
+                    if (editAlbumName.isNotBlank() && currentAlbum != null) {
+                        val hSpace = editHSpacing.toDoubleOrNull() ?: currentAlbum.horizontal_spacing
+                        val vSpace = editVSpacing.toDoubleOrNull() ?: currentAlbum.vertical_spacing
+                        val mBorder = editMountBorder.toDoubleOrNull() ?: currentAlbum.mount_border_size
                         viewModel.updateAlbum(
-                            albumToEdit!!.copy(
+                            currentAlbum.copy(
                                 name = editAlbumName,
                                 template_filename = editSelectedTemplate,
                                 dataset_id = editSelectedDataset,

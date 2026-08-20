@@ -157,7 +157,7 @@ class AlbumEditorViewModel(
                 return@launch
             }
 
-            val templateFile = if (currentAlbum.template_filename.isNullOrBlank()) "default.jinja" else currentAlbum.template_filename!!
+            val templateFile = if (currentAlbum.template_filename.isNullOrBlank()) "default.jinja" else currentAlbum.template_filename
             val templateContent =
                 if (templateFile.isNotBlank()) {
                     val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)

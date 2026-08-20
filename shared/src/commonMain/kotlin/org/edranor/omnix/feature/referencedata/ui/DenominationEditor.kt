@@ -326,11 +326,13 @@ fun DenominationEditor(
                         val parsedMultiplier = multiplierString.toDoubleOrNull()
                         Button(
                             onClick = {
-                                if (targetDenominationId != null && categoryId != null && parsedMultiplier != null) {
+                                val targetId = targetDenominationId
+                                val catId = categoryId
+                                if (targetId != null && catId != null && parsedMultiplier != null) {
                                     onCreateMappingRule(
                                         editingDenomination.id,
-                                        targetDenominationId!!,
-                                        categoryId!!,
+                                        targetId,
+                                        catId,
                                         parsedMultiplier,
                                         asFraction,
                                     )

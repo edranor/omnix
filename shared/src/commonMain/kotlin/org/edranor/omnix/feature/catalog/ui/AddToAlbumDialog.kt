@@ -67,12 +67,14 @@ fun AddToAlbumDialog(
         title = { Text("Add to Album") },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                if (isConfirmMode && selectedAlbum != null && selectedPage != null) {
-                    val pTitle = selectedPage!!.title.takeUnless { it.isNullOrBlank() } ?: "Page ${selectedPage!!.sequence}"
+                val currentAlbum = selectedAlbum
+                val currentPage = selectedPage
+                if (isConfirmMode && currentAlbum != null && currentPage != null) {
+                    val pTitle = currentPage.title.takeUnless { it.isNullOrBlank() } ?: "Page ${currentPage.sequence}"
                     Text("Add item to:")
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Album: ${selectedAlbum!!.name}\nPage: $pTitle",
+                        text = "Album: ${currentAlbum.name}\nPage: $pTitle",
                         style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     )

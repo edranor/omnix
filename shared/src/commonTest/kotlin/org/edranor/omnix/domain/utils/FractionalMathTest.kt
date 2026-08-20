@@ -19,6 +19,7 @@ package org.edranor.omnix.domain.utils
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class FractionalMathTest {
@@ -37,7 +38,7 @@ class FractionalMathTest {
         assertEquals(0.75, FractionalMath.parseToDouble("¾"))
 
         // Use a small epsilon for floating point comparison for repeating decimals
-        val oneThird = FractionalMath.parseToDouble("⅓")!!
+        val oneThird = assertNotNull(FractionalMath.parseToDouble("⅓"))
         assertEquals(0.333333, oneThird, 0.000001)
     }
 

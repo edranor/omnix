@@ -125,8 +125,7 @@ fun CategoryEditor(
             }
         },
         dialogContent = {
-            if (directSchemaEditCategory != null) {
-                val cat = directSchemaEditCategory!!
+            directSchemaEditCategory?.let { cat ->
                 SchemaEditorDialog(
                     initialSchema = cat.schemaDefinition,
                     categoryName = cat.name,
@@ -260,9 +259,9 @@ fun CategoryEditor(
                                     Text("Re-apply schema to all items", modifier = Modifier.padding(start = Dimens.paddingSmall))
                                 }
                             }
-                            if (jsonError != null) {
+                            jsonError?.let { error ->
                                 Text(
-                                    text = jsonError!!,
+                                    text = error,
                                     color = androidx.compose.material3.MaterialTheme.colorScheme.error,
                                 )
                             }

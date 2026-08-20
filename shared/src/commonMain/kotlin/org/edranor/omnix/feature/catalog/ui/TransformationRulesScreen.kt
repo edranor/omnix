@@ -90,10 +90,11 @@ fun TransformationRulesScreen(
             categories = categories,
             onDismiss = { showEditDialog = false },
             onSave = { target, expr, req, src, cat ->
-                if (editingRule == null) {
+                val currentEditingRule = editingRule
+                if (currentEditingRule == null) {
                     viewModel.addRule(target, expr, req, src, cat)
                 } else {
-                    viewModel.updateRule(editingRule!!.id, target, expr, req, src, cat)
+                    viewModel.updateRule(currentEditingRule.id, target, expr, req, src, cat)
                 }
                 showEditDialog = false
             },

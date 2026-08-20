@@ -89,11 +89,11 @@ fun TemplateManagementScreen(
 
     var templateToDelete by remember { mutableStateOf<String?>(null) }
 
-    if (errorMessage != null) {
+    errorMessage?.let { errorText ->
         AlertDialog(
             onDismissRequest = { viewModel.clearError() },
             title = { Text("Notice") },
-            text = { Text(errorMessage!!) },
+            text = { Text(errorText) },
             confirmButton = {
                 TextButton(onClick = { viewModel.clearError() }) {
                     Text("OK")
@@ -159,14 +159,14 @@ fun TemplateManagementScreen(
         )
     }
 
-    if (templateToDelete != null) {
+    templateToDelete?.let { targetTemplate ->
         AlertDialog(
             onDismissRequest = { templateToDelete = null },
             title = { Text("Confirm Deletion") },
-            text = { Text("Are you sure you want to delete '$templateToDelete'?") },
+            text = { Text("Are you sure you want to delete '$targetTemplate'?") },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.deleteTemplate(templateToDelete!!)
+                    viewModel.deleteTemplate(targetTemplate)
                     templateToDelete = null
                 }) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)

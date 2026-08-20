@@ -142,10 +142,12 @@ fun InventoryListScreen(
     var itemToAddToAlbumId by remember { mutableStateOf<String?>(null) }
     var referenceItemIdForAlbum by remember { mutableStateOf<String?>(null) }
 
-    if (itemToAddToAlbumId != null && referenceItemIdForAlbum != null) {
+    val currentItemToAddToAlbumId = itemToAddToAlbumId
+    val currentReferenceItemIdForAlbum = referenceItemIdForAlbum
+    if (currentItemToAddToAlbumId != null && currentReferenceItemIdForAlbum != null) {
         AddToAlbumDialog(
-            referenceItemId = referenceItemIdForAlbum!!,
-            inventoryItemId = itemToAddToAlbumId,
+            referenceItemId = currentReferenceItemIdForAlbum,
+            inventoryItemId = currentItemToAddToAlbumId,
             onDismiss = {
                 itemToAddToAlbumId = null
                 referenceItemIdForAlbum = null
@@ -161,7 +163,8 @@ fun InventoryListScreen(
     var datasetToRename by remember { mutableStateOf<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel?>(null) }
     var renameText by remember { mutableStateOf("") }
 
-    if (datasetToRename != null) {
+    val currentDatasetToRename = datasetToRename
+    if (currentDatasetToRename != null) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { datasetToRename = null },
             title = { Text("Rename Dataset") },
@@ -177,7 +180,7 @@ fun InventoryListScreen(
                 TextButton(
                     onClick = {
                         if (renameText.isNotBlank()) {
-                            viewModel.renameDataset(datasetToRename!!.id, renameText.trim())
+                            viewModel.renameDataset(currentDatasetToRename.id, renameText.trim())
                             datasetToRename = null
                         }
                     },
@@ -444,7 +447,7 @@ fun InventoryListScreen(
 
                     if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
                         TooltipBox(
-                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
                             tooltip = { PlainTooltip { Text("Save Dataset") } },
                             state = rememberTooltipState(),
                         ) {
@@ -639,9 +642,10 @@ fun InventoryListScreen(
                     )
                 }
 
-                if (items == null) {
+                val currentItems = items
+                if (currentItems == null) {
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
-                } else if (items?.isEmpty() == true) {
+                } else if (currentItems.isEmpty()) {
                     Text(
                         text = "No inventory items found.",
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(16.dp),
@@ -659,7 +663,7 @@ fun InventoryListScreen(
                         val tableColumnSpacing = layoutState.tableSettings.columnSpacing
 
                         DataTableView(
-                            items = items!!,
+                            items = currentItems,
                             visibleColumns = visibleColumns,
                             columnAlignments = columnAlignments,
                             columnWeights = columnWeights,
@@ -675,9 +679,9 @@ fun InventoryListScreen(
                             // Not supported yet for inventory
                             onImageDropped = { _, _ -> },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                            onViewReferenceItem = { id -> items?.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } },
+                            onViewReferenceItem = { id -> currentItems.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } },
                             onAddToAlbum = { id ->
-                                val item = items?.find { it.id == id }
+                                val item = currentItems.find { it.id == id }
                                 item?.referenceItem?.id?.let { refId ->
                                     itemToAddToAlbumId = id
                                     referenceItemIdForAlbum = refId
@@ -698,7 +702,7 @@ fun InventoryListScreen(
                         val cardColumnAbbreviations = layoutState.cardSettings.abbreviations
 
                         CatalogCardView(
-                            items = items!!,
+                            items = currentItems,
                             visibleColumns = visibleColumns,
                             columnAbbreviations = cardColumnAbbreviations,
                             onNextPage = { viewModel.setPage(currentPage + 1) },
@@ -718,9 +722,9 @@ fun InventoryListScreen(
                             // Not supported yet for inventory
                             onImageDropped = { _, _ -> },
                             onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                            onViewReferenceItem = { id -> items?.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } },
+                            onViewReferenceItem = { id -> currentItems.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } },
                             onAddToAlbum = { id ->
-                                val item = items?.find { it.id == id }
+                                val item = currentItems.find { it.id == id }
                                 item?.referenceItem?.id?.let { refId ->
                                     itemToAddToAlbumId = id
                                     referenceItemIdForAlbum = refId

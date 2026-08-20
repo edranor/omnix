@@ -71,7 +71,11 @@ fun InventoryAllocationDialog(
                         readOnly = true,
                         label = { Text("Condition (Optional)") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = conditionExpanded) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        modifier =
+                            Modifier.menuAnchor(
+                                androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                true,
+                            ).fillMaxWidth(),
                     )
                     ExposedDropdownMenu(
                         expanded = conditionExpanded,
@@ -117,7 +121,11 @@ fun InventoryAllocationDialog(
                             readOnly = true,
                             label = { Text("Location (Optional)") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationExpanded) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            modifier =
+                                Modifier.menuAnchor(
+                                    androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                    true,
+                                ).fillMaxWidth(),
                         )
                         ExposedDropdownMenu(
                             expanded = locationExpanded,
@@ -158,12 +166,10 @@ fun InventoryAllocationDialog(
                     val price = purchasePriceStr.toDoubleOrNull()
                     val qty = quantityStr.toIntOrNull() ?: 1
                     val locationQuantities =
-                        if (selectedLocationId != null) {
-                            val selectedLocName = locations.find { it.id == selectedLocationId }?.name
-                            listOf(InventoryItemLocationQuantityModel(selectedLocationId!!, selectedLocName, qty))
-                        } else {
-                            emptyList()
-                        }
+                        selectedLocationId?.let { locId ->
+                            val selectedLocName = locations.find { it.id == locId }?.name
+                            listOf(InventoryItemLocationQuantityModel(locId, selectedLocName, qty))
+                        } ?: emptyList()
 
                     coroutineScope.launch {
                         viewModel.allocateItem(

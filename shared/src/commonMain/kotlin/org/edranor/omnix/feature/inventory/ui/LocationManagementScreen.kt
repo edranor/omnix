@@ -61,25 +61,27 @@ fun LocationEditor(
                 )
             }
 
-            if (locationToEdit != null) {
+            val currentLocToEdit = locationToEdit
+            if (currentLocToEdit != null) {
                 LocationDialog(
-                    initialLocation = locationToEdit,
+                    initialLocation = currentLocToEdit,
                     onDismiss = { locationToEdit = null },
                     onSave = { name, type, parentId ->
-                        onEdit(locationToEdit!!.id, name, type, parentId)
+                        onEdit(currentLocToEdit.id, name, type, parentId)
                         locationToEdit = null
                     },
                 )
             }
 
-            if (locationToDelete != null) {
+            val currentLocToDelete = locationToDelete
+            if (currentLocToDelete != null) {
                 AlertDialog(
                     onDismissRequest = { locationToDelete = null },
                     title = { Text("Delete Location") },
-                    text = { Text("Are you sure you want to delete '${locationToDelete!!.name}'?") },
+                    text = { Text("Are you sure you want to delete '${currentLocToDelete.name}'?") },
                     confirmButton = {
                         Button(onClick = {
-                            onDelete(locationToDelete!!.id)
+                            onDelete(currentLocToDelete.id)
                             locationToDelete = null
                         }) { Text("Delete") }
                     },

@@ -470,8 +470,8 @@ fun SchemaEditorDialog(
 
                     Spacer(modifier = Modifier.height(Dimens.paddingMedium))
 
-                    if (jsonError != null) {
-                        Text(jsonError!!, color = MaterialTheme.colorScheme.error)
+                    jsonError?.let { error ->
+                        Text(error, color = MaterialTheme.colorScheme.error)
                         Spacer(modifier = Modifier.height(Dimens.paddingMedium))
                     }
 

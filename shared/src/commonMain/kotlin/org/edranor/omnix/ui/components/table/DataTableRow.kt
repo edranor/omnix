@@ -393,9 +393,9 @@ fun DataTableRow(
                             )
                         }
                         is TableColumn.Variant -> {
-                            if (item.referenceItem != null) {
+                            item.referenceItem?.let { refItem ->
                                 VariantBadges(
-                                    item = item.referenceItem!!,
+                                    item = refItem,
                                     variantCache = variantCache,
                                     onLoadMajorVariants = onLoadMajorVariants,
                                     onLoadMinorVariants = onLoadMinorVariants,
@@ -474,9 +474,9 @@ fun DataTableRow(
             Spacer(modifier = Modifier.width(48.dp))
         } else if (item != null) {
             Box(modifier = Modifier.width(48.dp), contentAlignment = Alignment.Center) {
-                if (item.referenceItem != null) {
+                item.referenceItem?.let { refItem ->
                     ReferenceItemContextMenu(
-                        item = item.referenceItem!!,
+                        item = refItem,
                         onImageDropped = onImageDropped,
                         onView = onView,
                         onDelete = onDelete,

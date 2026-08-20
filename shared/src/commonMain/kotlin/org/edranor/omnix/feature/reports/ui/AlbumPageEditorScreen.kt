@@ -507,7 +507,7 @@ fun AlbumPageEditorScreen(
                 }
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    androidx.compose.material3.TabRow(selectedTabIndex = if (showPreview) 1 else 0) {
+                    androidx.compose.material3.PrimaryTabRow(selectedTabIndex = if (showPreview) 1 else 0) {
                         androidx.compose.material3.Tab(
                             selected = !showPreview,
                             onClick = { showPreview = false },
@@ -647,10 +647,10 @@ fun AlbumElementsList(
                                     "LINE_BREAK" -> Icons.Outlined.ArrowDownward
                                     else -> Icons.Outlined.PostAdd
                                 }
-                            if (typeUpper == "ITEM" && itemDetails[element.reference_item_id] != null) {
-                                val item = itemDetails[element.reference_item_id]!!
+                            val catalogItem = if (typeUpper == "ITEM") itemDetails[element.reference_item_id] else null
+                            if (catalogItem != null) {
                                 org.edranor.omnix.feature.catalog.ui.CatalogItemImage(
-                                    item = item,
+                                    item = catalogItem,
                                     modifier = Modifier.size(48.dp).padding(end = Dimens.paddingMedium),
                                     onLoadImageBlob = onLoadImageBlob,
                                     enableHoverZoom = false,
@@ -773,7 +773,10 @@ fun TooltipIconButton(
     enabled: Boolean = true,
 ) {
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+        positionProvider =
+            TooltipDefaults.rememberTooltipPositionProvider(
+                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+            ),
         tooltip = {
             PlainTooltip {
                 Text(text)

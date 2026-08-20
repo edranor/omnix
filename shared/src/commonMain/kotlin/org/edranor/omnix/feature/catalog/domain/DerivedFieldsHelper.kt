@@ -38,7 +38,7 @@ object DerivedFieldsHelper {
         val mutableDetails = details.toMutableMap()
 
         schema.filter { it.type == "derived" && !it.template.isNullOrBlank() }.forEach { derivedField ->
-            val template = derivedField.template!!
+            val template = derivedField.template ?: return@forEach
             var result = template
 
             // Replace {FieldName} or {FieldName|FallbackValue} with the actual value from details

@@ -150,7 +150,7 @@ fun SettingsScreen(
                     .padding(paddingValues),
         ) {
             if (tabs.size > 1) {
-                androidx.compose.material3.TabRow(
+                androidx.compose.material3.PrimaryTabRow(
                     selectedTabIndex = selectedTabIndex,
                     containerColor = MaterialTheme.colorScheme.surface,
                 ) {

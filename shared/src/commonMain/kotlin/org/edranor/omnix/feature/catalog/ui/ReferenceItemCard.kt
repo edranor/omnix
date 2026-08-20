@@ -195,20 +195,22 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
 
                 Row(modifier = Modifier.fillMaxWidth()) {
                     if (cardShowImages) {
-                        CatalogItemImage(
-                            item = item.referenceItem!!,
-                            onImageDropped = onImageDropped,
-                            onLoadImageBlob = onLoadImageBlob,
-                            modifier =
-                                Modifier
-                                    .padding(end = imageSpacing.dp)
-                                    .size(imageSize.dp),
-                            contentScale = ContentScale.Fit,
-                            alignment = Alignment.Center,
-                            backgroundColor = Color(0xFF1A1A1A),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp),
-                            interactionSource = imageInteractionSource,
-                        )
+                        item.referenceItem?.let { refItem ->
+                            CatalogItemImage(
+                                item = refItem,
+                                onImageDropped = onImageDropped,
+                                onLoadImageBlob = onLoadImageBlob,
+                                modifier =
+                                    Modifier
+                                        .padding(end = imageSpacing.dp)
+                                        .size(imageSize.dp),
+                                contentScale = ContentScale.Fit,
+                                alignment = Alignment.Center,
+                                backgroundColor = Color(0xFF1A1A1A),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp),
+                                interactionSource = imageInteractionSource,
+                            )
+                        }
                     }
 
                     androidx.compose.foundation.layout.FlowColumn(
@@ -351,24 +353,26 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                 modifier = Modifier.align(Alignment.TopEnd),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (showVariants) {
-                    VariantBadges(
-                        item = item.referenceItem!!,
-                        variantCache = variantCache,
-                        onLoadMajorVariants = onLoadMajorVariants,
-                        onLoadMinorVariants = onLoadMinorVariants,
-                        onLoadOverprintVariants = onLoadOverprintVariants,
+                item.referenceItem?.let { refItem ->
+                    if (showVariants) {
+                        VariantBadges(
+                            item = refItem,
+                            variantCache = variantCache,
+                            onLoadMajorVariants = onLoadMajorVariants,
+                            onLoadMinorVariants = onLoadMinorVariants,
+                            onLoadOverprintVariants = onLoadOverprintVariants,
+                        )
+                    }
+                    ReferenceItemContextMenu(
+                        item = refItem,
+                        onImageDropped = onImageDropped,
+                        onView = onView,
+                        onDelete = onDelete,
+                        onAddToInventory = onAddToInventory,
+                        onAddToWishlist = onAddToWishlist,
+                        onAddToAlbum = onAddToAlbum,
                     )
                 }
-                ReferenceItemContextMenu(
-                    item = item.referenceItem!!,
-                    onImageDropped = onImageDropped,
-                    onView = onView,
-                    onDelete = onDelete,
-                    onAddToInventory = onAddToInventory,
-                    onAddToWishlist = onAddToWishlist,
-                    onAddToAlbum = onAddToAlbum,
-                )
             }
         }
     }

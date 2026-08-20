@@ -34,6 +34,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -101,7 +102,7 @@ class DenominationsViewModelTest {
             advanceUntilIdle()
 
             val denoms = viewModel.denominations.first { it.size == 2 }
-            val sourceDenom = denoms.find { it.id == d1Id }!!
+            val sourceDenom = assertNotNull(denoms.find { it.id == d1Id })
 
             viewModel.setEditingDenomination(sourceDenom)
             viewModel.applyRule(

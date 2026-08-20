@@ -315,7 +315,7 @@ class ReferenceItemsRepositoryTest {
             repository.insertReferenceItem(createDummyItem("ast-1", "Apple Stamp 1999").copy(issueYear = 1999))
             repository.insertReferenceItem(createDummyItem("ast-2", "Apple Stamp 2000").copy(issueYear = 2000))
 
-            val ast = org.edranor.omnix.domain.query.QueryParser("year:1999").parse()!!
+            val ast = kotlin.test.assertNotNull(org.edranor.omnix.domain.query.QueryParser("year:1999").parse())
 
             val count = repository.searchByAstCount(ast, "cat1")
             assertEquals(1L, count)
@@ -346,7 +346,7 @@ class ReferenceItemsRepositoryTest {
 
             repository.reapplySchemaToCategory("cat1", schema)
 
-            val updatedItem = repository.getReferenceItemById("schema-1").first()!!
+            val updatedItem = kotlin.test.assertNotNull(repository.getReferenceItemById("schema-1").first())
 
             // details object shouldn't be null
             kotlin.test.assertNotNull(updatedItem.details)

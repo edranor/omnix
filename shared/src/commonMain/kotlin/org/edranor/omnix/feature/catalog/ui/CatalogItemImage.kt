@@ -179,9 +179,10 @@ fun CatalogItemImage(
         border = border,
     ) {
         Box(contentAlignment = alignment, modifier = Modifier.fillMaxSize().padding(contentPadding)) {
-            if (imageResource != null) {
-                if (imageResource is ByteArray) {
-                    val bitmap = remember(imageResource) { decodeImageBitmap(imageResource as ByteArray) }
+            val currentResource = imageResource
+            if (currentResource != null) {
+                if (currentResource is ByteArray) {
+                    val bitmap = remember(currentResource) { decodeImageBitmap(currentResource) }
                     if (bitmap != null) {
                         Image(
                             bitmap = bitmap,
@@ -193,7 +194,7 @@ fun CatalogItemImage(
                     }
                 } else {
                     KamelImage(
-                        resource = asyncPainterResource(data = imageResource!!),
+                        resource = asyncPainterResource(data = currentResource),
                         contentDescription = "Item Image",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = contentScale,
@@ -385,9 +386,10 @@ private fun SingleLightboxImage(
         }
     }
 
-    if (imageResource != null) {
-        if (imageResource is ByteArray) {
-            val bitmap = remember(imageResource) { decodeImageBitmap(imageResource as ByteArray) }
+    val currentResource = imageResource
+    if (currentResource != null) {
+        if (currentResource is ByteArray) {
+            val bitmap = remember(currentResource) { decodeImageBitmap(currentResource) }
             if (bitmap != null) {
                 Image(
                     bitmap = bitmap,
@@ -398,7 +400,7 @@ private fun SingleLightboxImage(
             }
         } else {
             KamelImage(
-                resource = asyncPainterResource(data = imageResource!!),
+                resource = asyncPainterResource(data = currentResource),
                 contentDescription = "Zoomed Image",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit,

@@ -245,7 +245,7 @@ class InventoryRepository(
                     mapper = { cursor ->
                         val ids = mutableListOf<String>()
                         while (cursor.next().value) {
-                            ids.add(cursor.getString(0)!!)
+                            cursor.getString(0)?.let { ids.add(it) }
                         }
                         app.cash.sqldelight.db.QueryResult.Value(ids)
                     },
