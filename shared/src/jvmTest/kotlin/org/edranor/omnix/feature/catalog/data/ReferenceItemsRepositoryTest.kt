@@ -1,0 +1,354 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.data
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ReferenceItemsRepositoryTest {
+    private lateinit var database: OmnixDatabase
+    private lateinit var repository: ReferenceItemsRepository
+    private lateinit var categoriesRepository: CategoriesRepository
+
+    @Before
+    fun setup() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(driver)
+        database = OmnixDatabase(driver)
+
+        val testDispatcher = UnconfinedTestDispatcher()
+        repository = ReferenceItemsRepository(database, driver, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, testDispatcher)
+    }
+
+    @Test
+    fun testGetDistinctDetailKeys() =
+        runTest {
+            // First ensure a category and country exists to satisfy foreign keys
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            // Item 1
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item1",
+                    categoryId = "cat1",
+                    categoryCode = null, categoryName = null, countryId = "co1",
+                    countryName = "United Kingdom",
+                    countryShortName = "UK",
+                    title = "Stamp 1",
+                    issueYear = 2000,
+                    issueDate = "2000-01-01",
+                    issueDateNum = 20000101L,
+                    faceValue = "1.00",
+                    faceValueNum = 1.0,
+                    denominationId = "d1",
+                    denominationName = "Pound",
+                    denominationSymbol = "£",
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    sourceId = "src_colnect",
+                    sourceRef = "c1",
+                    majorVariantRootSourceId = null,
+                    majorVariantRootSourceRef = null,
+                    minorVariantRootSourceId = null,
+                    minorVariantRootSourceRef = null,
+                    overprintRootSourceId = null,
+                    overprintRootSourceRef = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details =
+                        buildJsonObject {
+                            put("Watermark", "Crown")
+                            put("Color", "Red")
+                        },
+                ),
+            )
+
+            // Item 2
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item2",
+                    categoryId = "cat1",
+                    categoryCode = null, categoryName = null, countryId = "co1",
+                    countryName = "United Kingdom",
+                    countryShortName = "UK",
+                    title = "Stamp 2",
+                    issueYear = 2001,
+                    issueDate = "2001-01-01",
+                    issueDateNum = 20010101L,
+                    faceValue = "2.00",
+                    faceValueNum = 2.0,
+                    denominationId = "d1",
+                    denominationName = "Pound",
+                    denominationSymbol = "£",
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    sourceId = "src_colnect",
+                    sourceRef = "c2",
+                    majorVariantRootSourceId = null,
+                    majorVariantRootSourceRef = null,
+                    minorVariantRootSourceId = null,
+                    minorVariantRootSourceRef = null,
+                    overprintRootSourceId = null,
+                    overprintRootSourceRef = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details =
+                        buildJsonObject {
+                            put("Color", "Blue")
+                            put("Printer", "Harrison & Sons")
+                        },
+                ),
+            )
+
+            // Call getDistinctDetailKeys
+            val keys = repository.getDistinctDetailKeys()
+
+            // Assert keys are correctly deduplicated and sorted alphabetically
+            assertEquals(listOf("Color", "Printer", "Watermark"), keys)
+        }
+
+    @Test
+    fun testDataSources() =
+        runTest {
+            // Test that ensureDataSourceExists inserts successfully
+            repository.ensureDataSourceExists("src_colnect", "Colnect", "https://colnect.com")
+
+            // Test that ensuring again with same ID does not fail
+            repository.ensureDataSourceExists("src_colnect", "Colnect Updated", "https://colnect.com/updated")
+
+            // Test that we can get all data sources
+            val sources = repository.getAllDataSources()
+            assertEquals(1, sources.size)
+            assertEquals("src_colnect", sources[0].id)
+            assertEquals("Colnect Updated", sources[0].name)
+            assertEquals("https://colnect.com/updated", sources[0].base_url)
+
+            // Test inserting another source
+            repository.ensureDataSourceExists("src_other", "Other", null)
+            val allSources = repository.getAllDataSources()
+            assertEquals(2, allSources.size)
+        }
+
+    @Test
+    fun testInsertImage() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            val itemId = "item_for_image"
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = itemId,
+                    categoryId = "cat1",
+                    categoryCode = null, categoryName = null, countryId = "co1",
+                    countryName = "United Kingdom",
+                    countryShortName = "UK",
+                    title = "Stamp with Image",
+                    issueYear = 2000,
+                    issueDate = "2000-01-01",
+                    issueDateNum = 20000101L,
+                    faceValue = "1.00",
+                    faceValueNum = 1.0,
+                    denominationId = "d1",
+                    denominationName = "Pound",
+                    denominationSymbol = "£",
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    sourceId = "src_colnect",
+                    sourceRef = "c_image",
+                    majorVariantRootSourceId = null,
+                    majorVariantRootSourceRef = null,
+                    minorVariantRootSourceId = null,
+                    minorVariantRootSourceRef = null,
+                    overprintRootSourceId = null,
+                    overprintRootSourceRef = null,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details = buildJsonObject { },
+                ),
+            )
+
+            val dummyBytes = byteArrayOf(1, 2, 3, 4, 5)
+            repository.insertImage(itemId, dummyBytes, "DATABASE_BLOB")
+
+            val image = database.collectiblesQueries.getPrimaryImageForReferenceItem(itemId).executeAsOneOrNull()
+            assertEquals("DATABASE_BLOB", image?.original_filename)
+            assertEquals(5, image?.image_data?.size)
+            assertEquals(dummyBytes.toList(), image?.image_data?.toList())
+        }
+
+    private fun createDummyItem(
+        id: String,
+        title: String,
+        categoryId: String = "cat1",
+    ) = ReferenceItemModel(
+        id = id,
+        categoryId = categoryId,
+        categoryCode = null, categoryName = null, countryId = "co1",
+        countryName = "United Kingdom",
+        countryShortName = "UK",
+        title = title,
+        issueYear = 2000,
+        issueDate = "2000-01-01",
+        issueDateNum = 20000101L,
+        faceValue = "1.00",
+        faceValueNum = 1.0,
+        denominationId = "d1",
+        denominationName = "Pound",
+        denominationSymbol = "£",
+        denominationDisplayName = null,
+        denominationIsSymbolPrefix = false,
+        sourceId = "src_colnect",
+        sourceRef = "c_$id",
+        majorVariantRootSourceId = null,
+        majorVariantRootSourceRef = null,
+        minorVariantRootSourceId = null,
+        minorVariantRootSourceRef = null,
+        overprintRootSourceId = null,
+        overprintRootSourceRef = null,
+        catalogCode = null,
+        defaultCatalogName = null,
+        details = buildJsonObject { },
+    )
+
+    @Test
+    fun testInsertAndGetItem() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            val item = createDummyItem("item-1", "Test Stamp")
+            repository.insertReferenceItem(item)
+
+            val fetchedItem = repository.getReferenceItemById("item-1").first()
+            kotlin.test.assertNotNull(fetchedItem)
+            kotlin.test.assertEquals("Test Stamp", fetchedItem.title)
+            kotlin.test.assertEquals(2000L, fetchedItem.issueYear)
+        }
+
+    @Test
+    fun testPaginationAndCount() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat2", "code", "Coins", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            repository.insertReferenceItem(createDummyItem("item-1", "Stamp 1", "cat1"))
+            repository.insertReferenceItem(createDummyItem("item-2", "Stamp 2", "cat1"))
+            repository.insertReferenceItem(createDummyItem("item-3", "Coin 1", "cat2"))
+
+            val totalCat1Count = repository.getReferenceItemsCount("cat1").first()
+            kotlin.test.assertEquals(2L, totalCat1Count)
+
+            val totalCat2Count = repository.getReferenceItemsCount("cat2").first()
+            kotlin.test.assertEquals(1L, totalCat2Count)
+
+            val pagedItems = repository.getReferenceItemsPaged(limit = 1, offset = 1, categoryId = "cat1").first()
+            kotlin.test.assertEquals(1, pagedItems.size)
+            // Order by issue_year ASC, title ASC by default.
+            // Stamp 1 is item-1, Stamp 2 is item-2.
+            kotlin.test.assertEquals("Stamp 2", pagedItems[0].title)
+        }
+
+    @Test
+    fun testDeleteReferenceItem() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            repository.insertReferenceItem(createDummyItem("item-to-delete", "To Delete"))
+            kotlin.test.assertNotNull(repository.getReferenceItemById("item-to-delete").first())
+
+            repository.deleteReferenceItem("item-to-delete")
+            kotlin.test.assertNull(repository.getReferenceItemById("item-to-delete").first())
+        }
+
+    @Test
+    fun testSearchBasic() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            repository.insertReferenceItem(createDummyItem("item-1", "Apple Stamp"))
+            repository.insertReferenceItem(createDummyItem("item-2", "Banana Stamp"))
+
+            val searchResult = repository.searchReferenceItemsPaged("Apple", 10, 0).first()
+            kotlin.test.assertEquals(1, searchResult.size)
+            kotlin.test.assertEquals("Apple Stamp", searchResult[0].title)
+        }
+
+    @Test
+    fun testSearchByAstCount() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            repository.insertReferenceItem(createDummyItem("ast-1", "Apple Stamp 1999").copy(issueYear = 1999))
+            repository.insertReferenceItem(createDummyItem("ast-2", "Apple Stamp 2000").copy(issueYear = 2000))
+
+            val ast = org.edranor.omnix.domain.query.QueryParser("year:1999").parse()!!
+
+            val count = repository.searchByAstCount(ast, "cat1")
+            assertEquals(1L, count)
+        }
+
+    @Test
+    fun testReapplySchemaToCategory() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            repository.insertReferenceItem(
+                createDummyItem("schema-1", "Stamp 1").copy(
+                    details =
+                        buildJsonObject {
+                            put("OldKey", "Value")
+                        },
+                ),
+            )
+
+            val schema =
+                listOf(
+                    org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                        name = "NewKey",
+                        type = "text",
+                    ),
+                )
+
+            repository.reapplySchemaToCategory("cat1", schema)
+
+            val updatedItem = repository.getReferenceItemById("schema-1").first()!!
+
+            // details object shouldn't be null
+            kotlin.test.assertNotNull(updatedItem.details)
+        }
+}

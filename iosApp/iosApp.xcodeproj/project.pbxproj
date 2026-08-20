@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		A622A0C1CDD166F7D4D6DAEA /* timbrix-kmp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "timbrix-kmp.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A622A0C1CDD166F7D4D6DAEA /* omnix-kmp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "omnix-kmp.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -59,7 +59,7 @@
 		743614FAF04C0AE831959082 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A622A0C1CDD166F7D4D6DAEA /* timbrix-kmp.app */,
+				A622A0C1CDD166F7D4D6DAEA /* omnix-kmp.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -87,7 +87,7 @@
 			packageProductDependencies = (
 			);
 			productName = iosApp;
-			productReference = A622A0C1CDD166F7D4D6DAEA /* timbrix-kmp.app */;
+			productReference = A622A0C1CDD166F7D4D6DAEA /* omnix-kmp.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */

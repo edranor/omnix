@@ -1,0 +1,201 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.core.utils
+
+import java.awt.Desktop
+import java.io.File
+
+actual class ExternalToolsLauncher {
+    actual fun listTemplates(directoryPath: String): List<String> {
+        val dir = File(directoryPath)
+        if (!dir.exists() || !dir.isDirectory) return emptyList()
+        return dir.listFiles { _, name -> name.endsWith(".jinja") }?.map { it.name } ?: emptyList()
+    }
+
+    actual fun createDefaultTemplate(
+        directoryPath: String,
+        filename: String,
+    ): Boolean {
+        val dir = File(directoryPath)
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        val file = File(dir, filename)
+
+        val defaultTemplateFile = File(dir, "default_template.jinja")
+        val defaultContent =
+            if (defaultTemplateFile.exists()) {
+                defaultTemplateFile.readText()
+            } else {
+                """
+                ALBUM_TITLE ("{{ album.title }}")
+                ALBUM_AUTHOR ("Omnix")
+                ALBUM_PAGES_SIZE (215.9 279.4)
+                ALBUM_PAGES_MARGINS (20 20 20 20)
+                ALBUM_PAGES_SPACING ({{ album.v_spacing }} {{ album.h_spacing }})
+                
+                {% for page in pages %}
+                PAGE_START
+                
+                {# Render page headers #}
+                {% if page.header is not empty %}
+                PAGE_TEXT_CENTRE (HN 14 "{{ page.header }}")
+                {% endif %}
+                {% if page.sub_header is not empty %}
+                PAGE_TEXT_CENTRE (HN 12 "{{ page.sub_header }}")
+                {% endif %}
+                
+                {# Start the first row #}
+                ROW_START_FS (HN 10 0.25 {{ album.h_spacing }})
+                
+                {% for element in page.elements %}
+                {% if element.type == "ITEM" %}
+                {# Add mount margin to stamp #}
+                STAMP_ADD ({{ element.width + (album.mount_border * 2) }} {{ element.height + (album.mount_border * 2) }} "" "" "{{ element.title }}" "")
+                
+                {% elseif element.type == "LINE_BREAK" %}
+                {# Start a new row #}
+                {% if element.text_alignment == "ES" %}
+                ROW_START_ES (HN 10 0.25)
+                {% elseif element.text_alignment == "LS" %}
+                ROW_START_LS (HN 10 0.25 {{ album.h_spacing }})
+                {% else %}
+                ROW_START_FS (HN 10 0.25 {{ album.h_spacing }})
+                {% endif %}
+                
+                {% elseif element.type == "SPACER" %}
+                {% if element.width < 0 %}
+                {# Auto spacer: 0 width blank stamp allows ROW_START_ES to distribute space evenly #}
+                STAMP_ADD_BLANK (0 0.1 "")
+                {% else %}
+                {# Add an invisible spacer stamp (no border/text) #}
+                STAMP_ADD_BLANK ({{ element.width }} 0.1 "")
+                {% endif %}
+
+                {% elseif element.type == "TEXT" %}
+                {% if element.text_alignment == "LEFT" %}
+                PAGE_TEXT_LEFT (HN 10 "{{ element.text_content }}")
+                {% elseif element.text_alignment == "RIGHT" %}
+                PAGE_TEXT_RIGHT (HN 10 "{{ element.text_content }}")
+                {% else %}
+                PAGE_TEXT_CENTRE (HN 10 "{{ element.text_content }}")
+                {% endif %}
+                {% endif %}
+                {% endfor %}
+
+                {# Render page footer #}
+                {% if page.footer is not empty %}
+                PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
+                {% endif %}
+
+                {% endfor %}
+                """.trimIndent()
+            }
+
+        return try {
+            file.writeText(defaultContent)
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    actual fun deleteFile(
+        directoryPath: String,
+        filename: String,
+    ): Boolean {
+        val file = File(directoryPath, filename)
+        return if (file.exists()) file.delete() else false
+    }
+
+    actual fun readTextFile(
+        directoryPath: String,
+        filename: String,
+    ): String? {
+        val file = File(directoryPath, filename)
+        if (!file.exists() || !file.isFile) {
+            return null
+        }
+        return try {
+            file.readText()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    actual fun writeTextFile(
+        directoryPath: String,
+        filename: String,
+        content: String,
+    ): Boolean {
+        return try {
+            val file = File(directoryPath, filename)
+            file.writeText(content)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    actual fun launchTextEditor(
+        editorPath: String,
+        filePath: String,
+    ): Boolean {
+        return try {
+            if (editorPath.isNotBlank() && File(editorPath).exists()) {
+                val pb = ProcessBuilder(editorPath, filePath)
+                pb.start()
+                true
+            } else {
+                // Fallback to desktop default open if editorPath not set or invalid
+                if (Desktop.isDesktopSupported()) {
+                    Desktop.getDesktop().open(File(filePath))
+                    true
+                } else {
+                    false
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    actual fun getTempDir(): String {
+        return System.getProperty("java.io.tmpdir") ?: "."
+    }
+
+    actual fun getDefaultEditorTempDir(): String {
+        val userHome = System.getProperty("user.home") ?: "."
+        val dir = File(userHome, "Documents/Omnix/tmp")
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        return dir.absolutePath
+    }
+
+    actual fun getDefaultTemplatesDir(): String {
+        val userHome = System.getProperty("user.home") ?: "."
+        val dir = File(userHome, "Documents/Omnix/Templates")
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        return dir.absolutePath
+    }
+}

@@ -97,7 +97,7 @@ struct ContentView: View {
     @State private var exportFileName = "export.csv"
     
     @State private var showBackupExporter = false
-    @State private var backupFileName = "timbrix_backup.db"
+    @State private var backupFileName = "omnix_backup.db"
     @State private var showRestoreImporter = false
 
     var body: some View {
@@ -118,7 +118,7 @@ struct ContentView: View {
                 let formatter = DateFormatter()
                 formatter.dateFormat = "yyyyMMdd.HHmmssSSS"
                 let timestamp = formatter.string(from: Date())
-                backupFileName = "timbrix_backup_\(timestamp).db"
+                backupFileName = "omnix_backup_\(timestamp).db"
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                     showBackupExporter = true
                 }
@@ -251,9 +251,9 @@ struct ContentView: View {
         .fileDialogDefaultDirectory(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
         .onAppear {
             if let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-                let dummyFileURL = documentsURL.appendingPathComponent("WelcomeToTimbrix.txt")
+                let dummyFileURL = documentsURL.appendingPathComponent("WelcomeToOmnix.txt")
                 if !FileManager.default.fileExists(atPath: dummyFileURL.path) {
-                    try? "This folder is used to store your database backups and exported CSV files from Timbrix.".write(to: dummyFileURL, atomically: true, encoding: .utf8)
+                    try? "This folder is used to store your database backups and exported CSV files from Omnix.".write(to: dummyFileURL, atomically: true, encoding: .utf8)
                 }
             }
         }

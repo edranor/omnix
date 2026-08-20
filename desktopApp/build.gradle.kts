@@ -23,11 +23,11 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "org.edranor.timbrix.MainKt"
+        mainClass = "org.edranor.omnix.MainKt"
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "org.edranor.timbrix"
+            packageName = "org.edranor.omnix"
             packageVersion = "1.0.0"
         }
     }

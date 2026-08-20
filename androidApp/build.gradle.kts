@@ -24,11 +24,11 @@ dependencies {
 }
 
 android {
-    namespace = "org.edranor.timbrix"
+    namespace = "org.edranor.omnix"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "org.edranor.timbrix"
+        applicationId = "org.edranor.omnix"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1

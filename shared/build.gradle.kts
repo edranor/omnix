@@ -11,7 +11,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "org.edranor.timbrix.shared"
+        namespace = "org.edranor.omnix.shared"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
     }
@@ -23,7 +23,7 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
-            binaryOption("bundleId", "org.edranor.timbrix.shared")
+            binaryOption("bundleId", "org.edranor.omnix.shared")
             // Required to link the system SQLite library used by SQLDelight's NativeSqliteDriver.
             // Without this, Xcode reports: Undefined symbol: _sqlite3_bind_blob
             linkerOpts("-lsqlite3")
@@ -92,8 +92,8 @@ dependencies {
 
 sqldelight {
     databases {
-        create("TimbrixDatabase") {
-            packageName.set("org.edranor.timbrix.database")
+        create("OmnixDatabase") {
+            packageName.set("org.edranor.omnix.database")
             dialect("app.cash.sqldelight:sqlite-3-38-dialect:2.0.2")
         }
     }

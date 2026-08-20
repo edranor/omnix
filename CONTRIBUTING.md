@@ -1,10 +1,10 @@
-# Contributing to Timbrix
+# Contributing to Omnix
 
-First off, thank you for considering contributing to Timbrix! It's people like you that make Timbrix such a great tool for collectors.
+First off, thank you for considering contributing to Omnix! It's people like you that make Omnix such a great tool for collectors.
 
 ## Contributor License Agreement (CLA)
 
-Timbrix is open-sourced under the GPLv3 license. However, to distribute the official application on various platforms (like the Apple App Store), the project operates under a dual-licensing model. 
+Omnix is open-sourced under the GPLv3 license. However, to distribute the official application on various platforms (like the Apple App Store), the project operates under a dual-licensing model. 
 
 By submitting a Pull Request to this repository, you agree to grant the project maintainers a non-exclusive, irrevocable license to re-license your contributions under a proprietary/commercial license for official App Store distributions. You still retain the copyright to your own contributions and they remain available to the public under the GPLv3 in this repository.
 
@@ -21,7 +21,7 @@ By submitting a Pull Request to this repository, you agree to grant the project 
 
 ## Setting up the Development Environment
 
-Timbrix is built with Kotlin Multiplatform.
+Omnix is built with Kotlin Multiplatform.
 - **Android**: Can be run via `./gradlew :androidApp:assembleDebug` or directly in Android Studio.
 - **Desktop**: Can be run via `./gradlew :desktopApp:run` or IntelliJ IDEA.
 - **iOS**: Requires a macOS environment. Open the `iosApp` directory in Xcode.

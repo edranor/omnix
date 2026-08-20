@@ -1,0 +1,656 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+@file:Suppress("ktlint:standard:max-line-length")
+
+package org.edranor.omnix.feature.catalog.ui
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material3.*
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+
+/**
+ * Represents a field currently being configured in the schema editor.
+ *
+ * @property id A unique identifier for the editor UI to track this field.
+ * @property field The actual field definition being edited.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+data class EditorField(
+    val id: String = org.edranor.omnix.core.utils.generateUuidString(),
+    val field: FieldDefinition,
+)
+
+/**
+ * A dialog view for visually editing the validation schema and layout rules of dynamic fields.
+ *
+ * @param schema The current list of field definitions to edit.
+ * @param onUpdateSchema Callback invoked with the updated list of field definitions when changes are saved.
+ * @param onClose Callback invoked to dismiss the editor view.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun SchemaEditorView(
+    schema: List<FieldDefinition>,
+    onUpdateSchema: (List<FieldDefinition>) -> Unit,
+    onClose: () -> Unit,
+) {
+    val currentSchema = remember { mutableStateListOf(*schema.map { EditorField(field = it) }.toTypedArray()) }
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    var showSavedFeedback by remember { mutableStateOf(false) }
+
+    var reorderJob: kotlinx.coroutines.Job? by remember { mutableStateOf(null) }
+
+    val reorderableState =
+        rememberReorderableLazyListState(listState) { from, to ->
+            val item = currentSchema.removeAt(from.index)
+            currentSchema.add(to.index, item)
+
+            // Update section assignments based on the new list order
+            var currentSectionName: String? = null
+            for (i in currentSchema.indices) {
+                val editorField = currentSchema[i]
+                if (editorField.field.type == "section") {
+                    currentSectionName = editorField.field.name
+                } else if (editorField.field.type != "spacer") {
+                    if (editorField.field.section != currentSectionName) {
+                        currentSchema[i] = editorField.copy(field = editorField.field.copy(section = currentSectionName))
+                    }
+                }
+            }
+
+            reorderJob?.cancel()
+            reorderJob =
+                coroutineScope.launch {
+                    delay(500)
+                    onUpdateSchema(currentSchema.map { it.field })
+                }
+        }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier =
+                Modifier.fillMaxWidth().height(64.dp).background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        colors =
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.surfaceVariant,
+                            ),
+                    ),
+                ).padding(horizontal = org.edranor.omnix.theme.Dimens.paddingLarge),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Edit Layout",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text(if (showSavedFeedback) "Saved" else "Save Schema") } },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(onClick = {
+                    onUpdateSchema(currentSchema.map { it.field })
+                    coroutineScope.launch {
+                        showSavedFeedback = true
+                        delay(2000)
+                        showSavedFeedback = false
+                    }
+                }) {
+                    Icon(
+                        imageVector = if (showSavedFeedback) Icons.Default.Check else Icons.Outlined.Save,
+                        contentDescription = if (showSavedFeedback) "Saved" else "Save Schema",
+                        tint = if (showSavedFeedback) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text("Close Layout Edit") } },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Close Layout Edit",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text("Add Spacer") } },
+                state = rememberTooltipState(),
+            ) {
+                Button(
+                    onClick = {
+                        val newSpacer =
+                            FieldDefinition(
+                                name = "Spacer_${org.edranor.omnix.core.utils.generateUuidString().take(6)}",
+                                type = "spacer",
+                                section = null,
+                                visibility = org.edranor.omnix.feature.catalog.domain.FieldVisibility(editor_width = "full"),
+                            )
+                        currentSchema.add(0, EditorField(field = newSpacer))
+                        onUpdateSchema(currentSchema.map { it.field })
+                    },
+                ) {
+                    Text("+Spacer")
+                }
+            }
+
+            var showAddField by remember { mutableStateOf(false) }
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text("Add Field") } },
+                state = rememberTooltipState(),
+            ) {
+                Button(onClick = { showAddField = true }) {
+                    Text("+Field")
+                }
+            }
+
+            var showAddSection by remember { mutableStateOf(false) }
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text("Add Section") } },
+                state = rememberTooltipState(),
+            ) {
+                Button(onClick = { showAddSection = true }) {
+                    Text("+Section")
+                }
+            }
+
+            if (showAddField) {
+                var newFieldName by remember { mutableStateOf("") }
+                AlertDialog(
+                    onDismissRequest = { showAddField = false },
+                    title = { Text("Add Field") },
+                    text = {
+                        OutlinedTextField(
+                            value = newFieldName,
+                            onValueChange = { newFieldName = it },
+                            label = { Text("Field Name") },
+                            singleLine = true,
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                if (newFieldName.isNotBlank() && currentSchema.none { it.field.name.equals(newFieldName, ignoreCase = true) }) {
+                                    val newField =
+                                        FieldDefinition(
+                                            name = newFieldName,
+                                            type = "text",
+                                            section = null,
+                                        )
+                                    currentSchema.add(0, EditorField(field = newField))
+                                    onUpdateSchema(currentSchema.map { it.field })
+                                }
+                                showAddField = false
+                            },
+                        ) { Text("Add") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAddField = false }) { Text("Cancel") }
+                    },
+                )
+            }
+
+            if (showAddSection) {
+                var newSectionName by remember { mutableStateOf("") }
+                AlertDialog(
+                    onDismissRequest = { showAddSection = false },
+                    title = { Text("Add Section") },
+                    text = {
+                        OutlinedTextField(
+                            value = newSectionName,
+                            onValueChange = { newSectionName = it },
+                            label = { Text("Section Name") },
+                            singleLine = true,
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                if (newSectionName.isNotBlank() && currentSchema.none { it.field.name.equals(newSectionName, ignoreCase = true) }) {
+                                    val newSection =
+                                        FieldDefinition(
+                                            name = newSectionName,
+                                            type = "section",
+                                            section = null,
+                                        )
+                                    currentSchema.add(0, EditorField(field = newSection))
+                                    onUpdateSchema(currentSchema.map { it.field })
+                                }
+                                showAddSection = false
+                            },
+                        ) { Text("Add") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAddSection = false }) { Text("Cancel") }
+                    },
+                )
+            }
+        }
+
+        HorizontalDivider()
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(16.dp),
+        ) {
+            items(currentSchema, key = { it.id }) { editorField ->
+                val field = editorField.field
+                ReorderableItem(reorderableState, key = editorField.id) { isDragging ->
+                    val elevation by animateDpAsState(if (isDragging) 8.dp else 2.dp)
+                    val isSection = field.type == "section"
+
+                    val sectionIndex = if (isSection) currentSchema.filter { it.field.type == "section" }.indexOf(editorField) else -1
+                    var expanded by remember { mutableStateOf(false) }
+                    var editNameValue by remember(field.name, field.label) {
+                        mutableStateOf(if (field.type == "section") field.name else (field.label ?: field.name))
+                    }
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        elevation = CardDefaults.cardElevation(defaultElevation = elevation),
+                        colors =
+                            CardDefaults.cardColors(
+                                containerColor =
+                                    if (isSection) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else if (field.visibility.in_editor) {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    },
+                            ),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                            // Main Row
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (!(isSection && sectionIndex == 0)) {
+                                    TooltipBox(
+                                        positionProvider =
+                                            TooltipDefaults.rememberTooltipPositionProvider(
+                                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                            ),
+                                        tooltip = { PlainTooltip { Text("Drag to reorder") } },
+                                        state = rememberTooltipState(),
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.DragIndicator,
+                                            contentDescription = "Reorder",
+                                            modifier = Modifier.draggableHandle(),
+                                        )
+                                    }
+                                } else {
+                                    Spacer(modifier = Modifier.width(24.dp))
+                                }
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    if (isSection) {
+                                        Text(
+                                            field.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                    } else {
+                                        Text(field.name, style = MaterialTheme.typography.bodyLarge)
+                                        if (field.type == "spacer") {
+                                            Text(
+                                                "Spacer",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                IconButton(onClick = { expanded = !expanded }) {
+                                    Icon(
+                                        if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = "Expand",
+                                    )
+                                }
+                            }
+
+                            // Accordion Content
+                            if (expanded) {
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "Label",
+                                        modifier = Modifier.width(60.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    androidx.compose.foundation.text.BasicTextField(
+                                        value = editNameValue,
+                                        onValueChange = {
+                                            editNameValue = it
+                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                            if (index != -1) {
+                                                if (field.type == "section") {
+                                                    currentSchema[index] = editorField.copy(field = field.copy(name = it))
+                                                } else {
+                                                    currentSchema[index] = editorField.copy(field = field.copy(label = it.takeIf { it.isNotBlank() }))
+                                                }
+                                                onUpdateSchema(currentSchema.map { it.field })
+                                            }
+                                        },
+                                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                                        singleLine = true,
+                                        modifier =
+                                            Modifier
+                                                .weight(1f)
+                                                .background(
+                                                    MaterialTheme.colorScheme.surfaceVariant,
+                                                    androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+                                                )
+                                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                        decorationBox = { innerTextField ->
+                                            if (editNameValue.isEmpty()) {
+                                                Text(
+                                                    text = "Field Name",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            innerTextField()
+                                        },
+                                    )
+
+                                    if (isSection && sectionIndex > 0) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        TooltipBox(
+                                            positionProvider =
+                                                TooltipDefaults.rememberTooltipPositionProvider(
+                                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                                ),
+                                            tooltip = { PlainTooltip { Text("Delete Section") } },
+                                            state = rememberTooltipState(),
+                                        ) {
+                                            IconButton(
+                                                onClick = {
+                                                    val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                    if (index != -1) {
+                                                        currentSchema.removeAt(index)
+                                                        onUpdateSchema(currentSchema.map { it.field })
+                                                    }
+                                                },
+                                            ) {
+                                                Icon(Icons.Outlined.Delete, contentDescription = "Delete Section")
+                                            }
+                                        }
+                                    } else if (field.type == "spacer") {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        TooltipBox(
+                                            positionProvider =
+                                                TooltipDefaults.rememberTooltipPositionProvider(
+                                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                                ),
+                                            tooltip = { PlainTooltip { Text("Delete Spacer") } },
+                                            state = rememberTooltipState(),
+                                        ) {
+                                            IconButton(
+                                                onClick = {
+                                                    val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                    if (index != -1) {
+                                                        currentSchema.removeAt(index)
+                                                        onUpdateSchema(currentSchema.map { it.field })
+                                                    }
+                                                },
+                                            ) {
+                                                Icon(Icons.Outlined.Delete, contentDescription = "Delete Spacer")
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (!isSection && field.type != "spacer") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            "Width",
+                                            modifier = Modifier.width(60.dp),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        var widthExpanded by remember { mutableStateOf(false) }
+                                        Box {
+                                            TextButton(
+                                                onClick = { widthExpanded = true },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                            ) {
+                                                Text(field.visibility.editor_width.replaceFirstChar { it.uppercase() })
+                                            }
+                                            DropdownMenu(expanded = widthExpanded, onDismissRequest = { widthExpanded = false }) {
+                                                listOf("tiny", "small", "medium", "large", "full").forEach { w ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(w.replaceFirstChar { it.uppercase() }) },
+                                                        onClick = {
+                                                            widthExpanded = false
+                                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                            if (index != -1) {
+                                                                currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(editor_width = w)))
+                                                                onUpdateSchema(currentSchema.map { it.field })
+                                                            }
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier =
+                                                    Modifier.weight(1f).clickable {
+                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                        if (index != -1) {
+                                                            currentSchema[index] = editorField.copy(field = field.copy(read_only = !field.read_only))
+                                                            onUpdateSchema(currentSchema.map { it.field })
+                                                        }
+                                                    },
+                                            ) {
+                                                androidx.compose.material3.Checkbox(checked = field.read_only, onCheckedChange = null)
+                                                Text(
+                                                    "Read Only",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier.padding(start = 4.dp),
+                                                )
+                                            }
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier =
+                                                    Modifier.weight(1f).clickable {
+                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                        if (index != -1) {
+                                                            currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_editor = !field.visibility.in_editor)))
+                                                            onUpdateSchema(currentSchema.map { it.field })
+                                                        }
+                                                    },
+                                            ) {
+                                                androidx.compose.material3.Checkbox(
+                                                    checked = field.visibility.in_editor,
+                                                    onCheckedChange = null,
+                                                )
+                                                Text(
+                                                    "Show in Editor",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier.padding(start = 4.dp),
+                                                )
+                                            }
+                                        }
+
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier =
+                                                    Modifier.weight(1f).clickable {
+                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                        if (index != -1) {
+                                                            currentSchema[index] = editorField.copy(field = field.copy(wrap = !field.wrap))
+                                                            onUpdateSchema(currentSchema.map { it.field })
+                                                        }
+                                                    },
+                                            ) {
+                                                androidx.compose.material3.Checkbox(checked = field.wrap, onCheckedChange = null)
+                                                Text(
+                                                    "Wrap",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier.padding(start = 4.dp),
+                                                )
+                                            }
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier =
+                                                    Modifier.weight(1f).clickable {
+                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                        if (index != -1) {
+                                                            currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_details = !field.visibility.in_details)))
+                                                            onUpdateSchema(currentSchema.map { it.field })
+                                                        }
+                                                    },
+                                            ) {
+                                                androidx.compose.material3.Checkbox(
+                                                    checked = field.visibility.in_details,
+                                                    onCheckedChange = null,
+                                                )
+                                                Text(
+                                                    "Show in Detail",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier.padding(start = 4.dp),
+                                                )
+                                            }
+                                        }
+
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier =
+                                                    Modifier.weight(1f).clickable {
+                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                        if (index != -1) {
+                                                            currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_inventory = !field.visibility.in_inventory)))
+                                                            onUpdateSchema(currentSchema.map { it.field })
+                                                        }
+                                                    },
+                                            ) {
+                                                androidx.compose.material3.Checkbox(
+                                                    checked = field.visibility.in_inventory,
+                                                    onCheckedChange = null,
+                                                )
+                                                Text(
+                                                    "Show in Inventory",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier.padding(start = 4.dp),
+                                                )
+                                            }
+
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

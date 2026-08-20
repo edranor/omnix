@@ -1,0 +1,122 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix
+
+import androidx.compose.ui.window.ComposeUIViewController
+import app.cash.sqldelight.driver.native.NativeSqliteDriver
+import com.russhwolf.settings.NSUserDefaultsSettings
+import kotlinx.coroutines.launch
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.di.appModule
+import org.edranor.omnix.di.repositoryModule
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
+import platform.Foundation.NSUserDefaults
+
+// The SQLite driver and database are process-level singletons.
+// They must NOT be created inside the composable content lambda, as that lambda can be
+// re-invoked on recomposition, hot-reload, or ViewController recreation.
+private val iosDriver by lazy { NativeSqliteDriver(OmnixDatabase.Schema, "omnix.db") }
+private val iosDatabase by lazy { OmnixDatabase(iosDriver) }
+
+// Koin is also initialized once, outside the composable.
+// Placing KoinApplication *inside* a composable means it starts via `remember`, which is
+// scoped to a single composition. If the composition is torn down and re-created (e.g., the
+// ViewController is recreated, the app returns from background, or Xcode re-sets content),
+// Koin starts a second time and throws KoinApplicationAlreadyStartedException — an unhandled
+// Kotlin exception that crosses the Kotlin/Native → ObjC boundary and triggers
+// terminateWithUnhandledException / abort().
+private val koinApp by lazy {
+    val iosPlatformModule =
+        module {
+            single<app.cash.sqldelight.db.SqlDriver> { iosDriver }
+            single { iosDatabase }
+            single<com.russhwolf.settings.Settings> {
+                NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults)
+            }
+            single<org.edranor.omnix.core.utils.TemplateEngine> { org.edranor.omnix.core.utils.FallbackTemplateEngine() }
+        }
+    koinApplication {
+        modules(appModule, repositoryModule, iosPlatformModule)
+    }
+}
+
+@Suppress("FunctionName", "FunctionNaming")
+fun MainViewController(
+    onImportRequested: () -> Boolean = { false },
+    onExportRequested: (String, String) -> Unit = { _, _ -> },
+    onBackupRequested: () -> Unit = {},
+    onRestoreRequested: () -> Unit = {},
+) = ComposeUIViewController {
+    App(
+        koin = koinApp.koin,
+        onImportRequested = onImportRequested,
+        onExportRequested = onExportRequested,
+        onBackupRequested = onBackupRequested,
+        onRestoreRequested = onRestoreRequested,
+    )
+}
+
+fun getDatabasePath(): String {
+    // NativeSqliteDriver creates the db in NSDocumentDirectory or ApplicationSupport depending on version.
+    // It's safer to just return the path directly from the platform.
+    val fileManager = platform.Foundation.NSFileManager.defaultManager
+    val appSupport =
+        fileManager.URLsForDirectory(
+            platform.Foundation.NSApplicationSupportDirectory,
+            platform.Foundation.NSUserDomainMask,
+        ).first() as platform.Foundation.NSURL
+    return appSupport.path!! + "/databases/omnix.db"
+}
+
+fun checkpointDatabase() {
+    try {
+        iosDriver.execute(null, "PRAGMA wal_checkpoint(TRUNCATE);", 0)
+    } catch (e: Exception) {
+        println("Error during WAL checkpoint: ${e.message}")
+    }
+}
+
+fun closeDatabase() {
+    try {
+        iosDriver.close()
+    } catch (e: Exception) {
+        println("Error closing database: ${e.message}")
+    }
+}
+
+fun processImportedCsv(
+    fileName: String,
+    content: String,
+) {
+    val koin = koinApp.koin
+    val importer =
+        org.edranor.omnix.importer.ColnectImporter(
+            koin.get(),
+            koin.get(),
+            koin.get(),
+            koin.get(),
+        )
+    kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+        val result = importer.importCsv(content, fileName)
+        println("Imported ${result.importedCount} items from $fileName. Errors: ${result.errors.size}")
+        if (result.errors.isNotEmpty()) {
+            println("First error: ${result.errors.first()}")
+        }
+    }
+}

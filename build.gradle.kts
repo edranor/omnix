@@ -29,12 +29,12 @@ tasks.matching { it.name == "prepareKotlinBuildScriptModel" || it.name == "build
 }
 
 tasks.register("flushDatabase", Delete::class) {
-    group = "timbrix"
+    group = "omnix"
     description = "Deletes the local SQLite database files to start fresh"
     delete(
-        "timbrix.db",
-        "desktopApp/timbrix.db",
-        "desktopApp/run/timbrix.db"
+        "omnix.db",
+        "desktopApp/omnix.db",
+        "desktopApp/run/omnix.db"
     )
     doLast {
         println("✅ Database flushed!")

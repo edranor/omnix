@@ -1,12 +1,12 @@
-# Timbrix User Manual
+# Omnix User Manual
 
-Welcome to **Timbrix** — a modern, flexible, and cross-platform application for managing collectibles (stamps, coins, banknotes, and more). Timbrix allows you to store, organize, and export your entire collection securely using standard SQLite databases.
+Welcome to **Omnix** — a modern, flexible, and cross-platform application for managing collectibles (stamps, coins, banknotes, and more). Omnix allows you to store, organize, and export your entire collection securely using standard SQLite databases.
 
-Timbrix stands out by offering a powerful, unified experience tailored to the needs of serious collectors:
-- **Modern & Cross-Platform:** Built with Kotlin Multiplatform, Timbrix runs natively on Windows, Linux, macOS, iOS and Android. You are never locked into a single operating system.
+Omnix stands out by offering a powerful, unified experience tailored to the needs of serious collectors:
+- **Modern & Cross-Platform:** Built with Kotlin Multiplatform, Omnix runs natively on Windows, Linux, macOS, iOS and Android. You are never locked into a single operating system.
 - **Vast Data Ecosystem:** Quickly populate your catalog by importing data directly from the massive, community-driven Colnect database, saving you from tedious manual data entry.
 - **Built-in Album Generation:** With native AlbumEasy integration, you can programmatically generate and print beautiful, professional PDF album pages directly from your collection data.
-- **Dynamic & Universal:** Whether you collect stamps, coins, or postcards, Timbrix’s dynamic database schema and highly customizable UI columns adapt perfectly to any collectible type.
+- **Dynamic & Universal:** Whether you collect stamps, coins, or postcards, Omnix’s dynamic database schema and highly customizable UI columns adapt perfectly to any collectible type.
 
 This manual will guide you through the core features of the application.
 
@@ -26,9 +26,9 @@ This manual will guide you through the core features of the application.
 
 ## Databases (Workspaces)
 
-Timbrix allows you to create multiple isolated environments for your collections, known as **Databases**. Each database is stored locally as an independent SQLite `.db` file on your device.
+Omnix allows you to create multiple isolated environments for your collections, known as **Databases**. Each database is stored locally as an independent SQLite `.db` file on your device.
 
-- **Create Database**: Click the **New Database** button, enter a name (press *Enter* to save), and Timbrix will generate a fresh environment.
+- **Create Database**: Click the **New Database** button, enter a name (press *Enter* to save), and Omnix will generate a fresh environment.
 - **Switch Database**: You can seamlessly switch between different databases at any time. When opening the app, it automatically reconnects to the last used database.
 - **Delete Database**: From the database selection screen, you can permanently delete a database to free up space. (Note: Deleting a database permanently removes all data within it).
 
@@ -36,7 +36,7 @@ Timbrix allows you to create multiple isolated environments for your collections
 
 ## Reference Data
 
-To maintain a clean and standardized catalog, Timbrix uses **Reference Data**. Reference Data acts as building blocks for your collection items. You can manage Reference Data in their respective tabs.
+To maintain a clean and standardized catalog, Omnix uses **Reference Data**. Reference Data acts as building blocks for your collection items. You can manage Reference Data in their respective tabs.
 
 - **Categories**: Define what types of items you are collecting (e.g., Stamps, Coins). Categories are incredibly powerful because they support custom **UI Schemas** and **Validation Schemas**. This allows you to define custom dynamic fields specifically for that category. You can also assign a **Global Default Catalog** (e.g., Michel, Scott) for the category. You can also **Import** and **Export** your schemas as JSON files to easily share or back up your configurations.
 - **Countries**: Define the countries or territories of origin for your items. Countries can also store their own default catalog overrides.
@@ -63,7 +63,7 @@ You can easily navigate through your catalog using the intuitive list and table 
 A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts. Navigating through large catalogs is effortless with continuous scrolling—just scroll down, and more items will automatically load.
 
 ### Customizing the Catalog View (Layout Editor)
-Timbrix allows you to completely customize how your items are displayed in the catalog. By clicking the **Design Layout** (Dashboard) icon in the top app bar, you can open the Column Settings Panel. From here, you can:
+Omnix allows you to completely customize how your items are displayed in the catalog. By clicking the **Design Layout** (Dashboard) icon in the top app bar, you can open the Column Settings Panel. From here, you can:
 - **Toggle Visibility**: Show or hide specific standard and dynamic columns.
 - **Reorder Columns**: Drag and drop columns to rearrange them.
 - **Adjust Layouts**: Set column weights (widths), text alignments, and custom column header abbreviations.
@@ -76,7 +76,7 @@ You can view an item's details by clicking on it in the catalog, or by opening i
 - **Details**: Displays standard and dynamic properties based on the category's UI schema.
 - **Images**: View and manage images associated with the item.
 - **Tags**: Assign and remove custom tags to organize your collection.
-- **Variants**: Explore related items (major, minor, and overprint variants). When a variant group's base item is missing from your database, Timbrix will explicitly indicate that the root item could not be found to help explain flat hierarchies.
+- **Variants**: Explore related items (major, minor, and overprint variants). When a variant group's base item is missing from your database, Omnix will explicitly indicate that the root item could not be found to help explain flat hierarchies.
 
 To maintain a clean and focused interface, editing is accessed exclusively from within the detailed view. You can edit an item by clicking the Edit (pencil) icon in the header of the Item Details Screen. The **Edit Item Dialog** allows you to seamlessly modify item properties, upload or delete images, manage catalog references, and organize tags. It features built-in validation based on the category schema to ensure data integrity.
 
@@ -84,7 +84,7 @@ To maintain a clean and focused interface, editing is accessed exclusively from 
 
 ## Data Transfer & Security (Import/Export vs Backup/Restore)
 
-Timbrix handles your data through two distinct paradigms: **Backup/Restore** and **Data Import/Export**. Understanding the difference is key to keeping your data safe and shareable.
+Omnix handles your data through two distinct paradigms: **Backup/Restore** and **Data Import/Export**. Understanding the difference is key to keeping your data safe and shareable.
 
 > **Note on Copyright:** When distributing database backups, exporting JSON data, or sending data to third-party services, please ensure you have the appropriate rights and permissions to share any copyrighted images contained within those files.
 
@@ -101,37 +101,37 @@ Timbrix handles your data through two distinct paradigms: **Backup/Restore** and
 - **Use case**: You've created a beautifully curated catalog for a specific set of stamps with custom data columns, and you want to share that catalog structure with a friend.
 
 #### Exporting to JSON (Highly Recommended)
-JSON is the native and most powerful format for data transfers in Timbrix.
+JSON is the native and most powerful format for data transfers in Omnix.
 - **Images Included**: Unlike CSVs, exporting to JSON seamlessly embeds all your item images directly into the file. When you or a friend imports this JSON, the images are automatically recreated and linked!
 - **System Settings**: Your custom rules and table layouts are automatically embedded within the file structure.
 - **Data Integrity**: JSON perfectly preserves complex hierarchical structures (like Reference Data) without any risk of spreadsheet formatting errors.
 
 #### Exporting to CSV
-When you export a category to a CSV, Timbrix writes all standard properties along with all dynamic details defined by your UI schemas.
+When you export a category to a CSV, Omnix writes all standard properties along with all dynamic details defined by your UI schemas.
 - **Images Not Included**: Due to format limitations, CSV exports cannot contain your item images.
 - **System Settings**: Custom rules and table layouts are embedded as a JSON string in the CSV header. (Tip: You can even export an *empty* dataset just to share your custom settings!)
-- **Metadata**: Timbrix seamlessly embeds its own JSON serialization representations of your Reference Data right into the CSV. These columns are grouped at the very end of the row so they don't clutter your view when editing in Excel. 
+- **Metadata**: Omnix seamlessly embeds its own JSON serialization representations of your Reference Data right into the CSV. These columns are grouped at the very end of the row so they don't clutter your view when editing in Excel. 
 
 #### Importing Data
-- **Timbrix JSON & CSV**: When you import a native Timbrix file, the app intelligently scans the metadata tags and rebuilds the exact database structure. If your categories, countries, or default catalogs don't exist in the current database, Timbrix will recreate them perfectly. You will also be prompted to optionally import any custom **System Settings** found in the file.
-- **Colnect CSVs**: If you have exported data from Colnect, you can import that CSV directly. Timbrix will detect that it is not a native file and map the fields accordingly.
+- **Omnix JSON & CSV**: When you import a native Omnix file, the app intelligently scans the metadata tags and rebuilds the exact database structure. If your categories, countries, or default catalogs don't exist in the current database, Omnix will recreate them perfectly. You will also be prompted to optionally import any custom **System Settings** found in the file.
+- **Colnect CSVs**: If you have exported data from Colnect, you can import that CSV directly. Omnix will detect that it is not a native file and map the fields accordingly.
 
 ### Automating Colnect Image Downloads
-If you frequently use Colnect for reference images to manually import into your Timbrix catalog, Timbrix includes an optional, unofficial browser extension to automate this workflow. See the [Timbrix Clipper tool](tools/timbrix-clipper/README.md) documentation for setup instructions and caveats regarding its usage.
+If you frequently use Colnect for reference images to manually import into your Omnix catalog, Omnix includes an optional, unofficial browser extension to automate this workflow. See the [Omnix Clipper tool](tools/omnix-clipper/README.md) documentation for setup instructions and caveats regarding its usage.
 
 ### Bulk Image Import
-Timbrix features a powerful, multi-threaded Bulk Image Importer to help you quickly associate local image files with your catalog items. 
+Omnix features a powerful, multi-threaded Bulk Image Importer to help you quickly associate local image files with your catalog items. 
 - **Naming Convention:** Images must be named following the pattern `<source_name>-<source_ref>-<original_filename>.<ext>` (e.g., `Colnect-12345-front.jpg`). The importer uses this to match the image to the exact item in your database.
-- **Workflow:** Navigate to the main menu and select the Bulk Image Import option. When the native file dialog opens, simply **select any single image** within your target folder—Timbrix will automatically detect this and instantly import every valid image residing in that entire folder. (If you prefer to selectively import just a few files, you can `Ctrl+click` to select multiple specific images instead).
+- **Workflow:** Navigate to the main menu and select the Bulk Image Import option. When the native file dialog opens, simply **select any single image** within your target folder—Omnix will automatically detect this and instantly import every valid image residing in that entire folder. (If you prefer to selectively import just a few files, you can `Ctrl+click` to select multiple specific images instead).
 - **Updates:** If an image with the same original filename already exists for a matching item, the bulk importer will automatically update the existing image binary rather than creating duplicates.
 
 ---
 
 ## 5. Dynamic Data Mapping: Category Schema vs. Transformation Rules
 
-Timbrix is built to be extremely flexible. Because collectibles range wildly in their properties (a Stamp has a Watermark, a Coin has a Weight, a Banknote has a Signature), Timbrix does not hardcode these properties into the database. 
+Omnix is built to be extremely flexible. Because collectibles range wildly in their properties (a Stamp has a Watermark, a Coin has a Weight, a Banknote has a Signature), Omnix does not hardcode these properties into the database. 
 
-Instead, Timbrix provides two distinct but complementary systems to handle this: **Category Schema** (for defining how data is displayed) and **Transformation Rules** (for mapping and standardizing raw imported data).
+Instead, Omnix provides two distinct but complementary systems to handle this: **Category Schema** (for defining how data is displayed) and **Transformation Rules** (for mapping and standardizing raw imported data).
 
 ### Category Schema & Derived Fields
 The **Category Schema** dictates *how* item details should be presented in the user interface. You manage this in the **Reference Data > Categories** screen by clicking the "Edit Schema" (Gear) icon to open the **Visual Schema Editor**.
@@ -158,7 +158,7 @@ You want to display a unified "Size" field, but your database only stores "Width
 In your Category Schema, you can create a derived field template:
 `"{Width} x {Height} {Units|mm}"`
 
-When an item is loaded, Timbrix will instantly calculate this string. Notice the `|mm` syntax! This is a smart fallback: if the item does not have a "Units" property, it will automatically inject "mm". If the item has a "Units" property (e.g. "cm"), it will use that instead.
+When an item is loaded, Omnix will instantly calculate this string. Notice the `|mm` syntax! This is a smart fallback: if the item does not have a "Units" property, it will automatically inject "mm". If the item has a "Units" property (e.g. "cm"), it will use that instead.
 
 **When to use Category Schema (Derived Fields):**
 - When you want to combine or format data *just for display purposes* without altering the underlying database.
@@ -167,7 +167,7 @@ When an item is loaded, Timbrix will instantly calculate this string. Notice the
 ### Data Transformation Rules
 While the Category Schema focuses heavily on display, **Transformation Rules** modify the raw data *at the time of import* (and can be reapplied retroactively). You can access this via **Settings > Manage Rules**.
 
-When you import an item from an external system (like Colnect), the incoming data is often messy or doesn't match your preferred naming conventions. Transformation Rules let you automate the cleansing and creation of calculated fields *before* they are permanently saved into the Timbrix database.
+When you import an item from an external system (like Colnect), the incoming data is often messy or doesn't match your preferred naming conventions. Transformation Rules let you automate the cleansing and creation of calculated fields *before* they are permanently saved into the Omnix database.
 
 *Example Use Case:*
 When importing from Colnect, the data might arrive with strange property names or missing defaults. You can define a Transformation Rule where:
@@ -175,7 +175,7 @@ When importing from Colnect, the data might arrive with strange property names o
 - **Expression**: `${Units|mm}`
 - **Source ID**: `src_colnect`
 
-Because this rule is configured specifically for `src_colnect`, whenever you import Colnect data, Timbrix evaluates the rule. If the raw data lacks a "Units" field, it injects "mm" permanently into the item's database record. 
+Because this rule is configured specifically for `src_colnect`, whenever you import Colnect data, Omnix evaluates the rule. If the raw data lacks a "Units" field, it injects "mm" permanently into the item's database record. 
 
 **When to use Transformation Rules:**
 - When you want to permanently map, clean, or standardize data coming from a specific external Data Source.
@@ -196,13 +196,13 @@ While they serve different purposes, both systems ultimately ensure data is avai
 
 ## 6. Album Templates & Printing
 
-Timbrix integrates directly with AlbumEasy to generate professional, printable PDF albums of your collections. 
-Because AlbumEasy uses simple text files to generate its layouts, Timbrix acts as a dynamic templating engine that automatically injects your collection data into those files.
+Omnix integrates directly with AlbumEasy to generate professional, printable PDF albums of your collections. 
+Because AlbumEasy uses simple text files to generate its layouts, Omnix acts as a dynamic templating engine that automatically injects your collection data into those files.
 
 ### Templating Engine (Jinja/Pebble)
-Timbrix uses the Pebble templating engine (which uses standard Jinja syntax) to render your templates. This means you have full control over logic, loops, conditionals, and math directly inside your `.jinja` template files!
+Omnix uses the Pebble templating engine (which uses standard Jinja syntax) to render your templates. This means you have full control over logic, loops, conditionals, and math directly inside your `.jinja` template files!
 
-When you generate an album, Timbrix provides a powerful data model (the `context`) to the template engine. You can access these variables using double curly braces `{{ }}` and execute logic using `{% %}`.
+When you generate an album, Omnix provides a powerful data model (the `context`) to the template engine. You can access these variables using double curly braces `{{ }}` and execute logic using `{% %}`.
 
 ### The Data Model
 The following variables are exposed to your template:
@@ -226,7 +226,7 @@ The following variables are exposed to your template:
   - `element.text_alignment`: The alignment (`LEFT`, `CENTER`, `RIGHT`).
 
 ### Page Layout Philosophy ("Dumb Templates, Smart Data")
-To ensure your visual page preview accurately reflects the final generated PDF, Timbrix encourages moving structural layout logic out of the Jinja template and into the **Page Elements** themselves. 
+To ensure your visual page preview accurately reflects the final generated PDF, Omnix encourages moving structural layout logic out of the Jinja template and into the **Page Elements** themselves. 
 
 Instead of writing complex template logic to count items and automatically wrap rows, you should use explicit `LINE_BREAK` and `SPACER` elements in the UI to define exactly where rows begin and end, and where gaps should appear. Your template then simply acts as a formatter that outputs a new `ROW_START_ES` block every time it encounters a `LINE_BREAK`. This guarantees that what you see in the Page Editor Preview is exactly what you get in the final AlbumEasy PDF!
 
@@ -235,7 +235,7 @@ Here is a comprehensive example demonstrating loops, conditionals, variables, an
 
 ```jinja
 ALBUM_TITLE ("{{ album.title }}")
-ALBUM_AUTHOR ("Timbrix")
+ALBUM_AUTHOR ("Omnix")
 ALBUM_PAGES_SIZE (215.9 279.4)
 ALBUM_PAGES_MARGINS (20 20 20 20)
 ALBUM_PAGES_SPACING ({{ album.v_spacing }} {{ album.h_spacing }})
@@ -288,27 +288,27 @@ PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
 
 ### Managing Templates
 1. **Templates Directory**: Configure where your `.jinja` templates are stored under **Settings > Location Settings > Templates Directory**.
-2. **Text Editor**: Timbrix will launch your preferred text editor (configured in **Settings > External Tools**) when you click on a template to edit it.
+2. **Text Editor**: Omnix will launch your preferred text editor (configured in **Settings > External Tools**) when you click on a template to edit it.
 
 ---
 
 ## 7. Settings
 
 The **Settings** menu lets you configure application-wide preferences. 
-- **Auto-save**: Customize how frequently Timbrix saves your workspace state.
+- **Auto-save**: Customize how frequently Omnix saves your workspace state.
 - **Theme**: Customize the visual appearance of your application.
 
 ---
 
 ## 8. Printable Albums & Location Sync Workflow
 
-Timbrix allows you to visually design and manage printable album pages. The workflow combines the conceptual layout of a stamp album with the physical tracking of your inventory items.
+Omnix allows you to visually design and manage printable album pages. The workflow combines the conceptual layout of a stamp album with the physical tracking of your inventory items.
 
 ### Concept: Albums as Virtual Locations
 
-In Timbrix, an Album is both a visual layout (used to generate PDFs via AlbumEasy) and a physical Location for your stamps. 
+In Omnix, an Album is both a visual layout (used to generate PDFs via AlbumEasy) and a physical Location for your stamps. 
 
-When you create a new Printable Album, Timbrix automatically creates a corresponding "Location" record for it in the background.
+When you create a new Printable Album, Omnix automatically creates a corresponding "Location" record for it in the background.
 
 ### Adding Items to Albums (Mounting)
 
@@ -318,7 +318,7 @@ There are two primary ways to allocate your physical inventory items to a Printa
 When viewing your Inventory items, you can directly mount them to an Album:
 - Click the **"Add to Album"** action on an inventory item card or table row.
 - A dialog will appear asking you to select the target Album.
-- *Background Magic*: When you add an item this way, Timbrix will safely "unmount" it from any other album it was previously in, clear its previous generic locations (like a physical stockbook), and add it to the selected Album.
+- *Background Magic*: When you add an item this way, Omnix will safely "unmount" it from any other album it was previously in, clear its previous generic locations (like a physical stockbook), and add it to the selected Album.
 
 **2. From the Album Page Editor (Auto-Mount)**
 When designing an album page, you add catalog reference items as slots. To fill those slots with actual physical stamps you own:
@@ -338,17 +338,17 @@ If you want to move the stamp back to a stockbook:
 
 ## Appendix: Database Design Architecture
 
-This document outlines the architectural decisions and design patterns used in the Timbrix database (`Collectibles.sq`), which is powered by SQLDelight in a Kotlin Multiplatform environment.
+This document outlines the architectural decisions and design patterns used in the Omnix database (`Collectibles.sq`), which is powered by SQLDelight in a Kotlin Multiplatform environment.
 
 ### 1. The Hybrid Document-Relational Model
 
-Timbrix manages a diverse catalog of collectibles (e.g., stamps, coins, banknotes). Each category of collectible has drastically different properties:
+Omnix manages a diverse catalog of collectibles (e.g., stamps, coins, banknotes). Each category of collectible has drastically different properties:
 - **Stamps** require fields like `perforation`, `watermark`, and `gum_type`.
 - **Coins** require `metal`, `edge_type`, and `weight`.
 - **Banknotes** require `signature`, `security_thread`, and `prefix`.
 
 #### Design Choice: JSON Blobs for Dynamic Attributes
-To avoid the classic **Entity-Attribute-Value (EAV)** anti-pattern—which leads to an explosion of sparse tables and complex, slow `JOIN` operations—Timbrix employs a **Hybrid Document-Relational Model**. 
+To avoid the classic **Entity-Attribute-Value (EAV)** anti-pattern—which leads to an explosion of sparse tables and complex, slow `JOIN` operations—Omnix employs a **Hybrid Document-Relational Model**. 
 
 Category-specific and highly variable attributes are stored as JSON blobs in a standard SQLite `TEXT` column (e.g., the `details` column in `catalog_item` and `custom_attributes` in `physical_item`).
 
@@ -365,7 +365,7 @@ The schema explicitly omits standard `FOREIGN KEY` constraints for variant relat
 - `overprint_root_colnect_id`
 
 #### Design Choice: Intentional Omission of Constraints
-This is **by design**. Timbrix imports its catalog data incrementally from external sources (like Colnect). Because of this asynchronous, piecemeal data ingestion, a variant might be imported into the local database *before* its root parent item is downloaded.
+This is **by design**. Omnix imports its catalog data incrementally from external sources (like Colnect). Because of this asynchronous, piecemeal data ingestion, a variant might be imported into the local database *before* its root parent item is downloaded.
 
 If strict `FOREIGN KEY` constraints were enforced, SQLite would reject the variant insertion, breaking the import process. Loose references allow the system to gracefully handle incomplete local catalogs while preserving the relational link for when the parent item is eventually fetched.
 
@@ -382,8 +382,8 @@ The database is logically divided into four distinct layers to enforce separatio
 4. **Settings Layer:** Key-Value storage for dynamic app configurations, data-driven rules (like transformation rules), and UI preferences that should travel with the user's data (`system_settings`). Local, device-specific settings (like window bounds) remain outside the database in a standard properties file to form a Hybrid Settings Architecture.
 
 ### Summary
-The Timbrix database deliberately trades some traditional strict relational normalization (like absolute referential integrity and strict column definitions) for the flexibility required to build an offline-capable, incrementally synced app dealing with highly heterogeneous data types.
+The Omnix database deliberately trades some traditional strict relational normalization (like absolute referential integrity and strict column definitions) for the flexibility required to build an offline-capable, incrementally synced app dealing with highly heterogeneous data types.
 
 ---
 
-*Thank you for using Timbrix!*
+*Thank you for using Omnix!*

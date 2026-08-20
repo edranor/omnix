@@ -1,4 +1,4 @@
-rootProject.name = "timbrix-kmp"
+rootProject.name = "omnix-kmp"
 
 pluginManagement {
     repositories {

@@ -1,0 +1,180 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.reports.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CatalogPickerDialog(
+    savedDatasets: List<SavedDatasetModel>,
+    searchQuery: String,
+    selectedDataset: SavedDatasetModel?,
+    items: List<ReferenceItemModel>,
+    onSearchQueryChange: (String) -> Unit,
+    onDatasetSelected: (SavedDatasetModel?) -> Unit,
+    onAddSelected: (List<String>) -> Unit,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    onDismiss: () -> Unit,
+) {
+    val selectedIds = remember { mutableStateListOf<String>() }
+    var expanded by remember { mutableStateOf(false) }
+    val currentDatasetName = selectedDataset?.name ?: "All Items"
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.9f).fillMaxHeight(0.9f),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                Text("Select Items to Add", style = MaterialTheme.typography.titleLarge)
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(currentDatasetName)
+                        }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            DropdownMenuItem(
+                                text = { Text("All Items") },
+                                onClick = {
+                                    expanded = false
+                                    onDatasetSelected(null)
+                                },
+                            )
+                            savedDatasets.forEach { ds ->
+                                DropdownMenuItem(
+                                    text = { Text(ds.name) },
+                                    onClick = {
+                                        expanded = false
+                                        onDatasetSelected(ds)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(16.dp))
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("Search by ID or text...") },
+                        singleLine = true,
+                    )
+                }
+
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 200.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(items) { item ->
+                        val isSelected = selectedIds.contains(item.id)
+                        Card(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (isSelected) selectedIds.remove(item.id) else selectedIds.add(item.id)
+                                    },
+                            colors =
+                                CardDefaults.cardColors(
+                                    containerColor =
+                                        if (isSelected) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant
+                                        },
+                                ),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                org.edranor.omnix.feature.catalog.ui.CatalogItemImage(
+                                    item = item,
+                                    modifier = Modifier.size(48.dp).padding(end = 8.dp),
+                                    onLoadImageBlob = onLoadImageBlob,
+                                    enableHoverZoom = false,
+                                    enableLightbox = false,
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    val displayText = item.catalogCode?.takeIf { it.isNotBlank() } ?: item.title
+                                    Text(displayText, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    if (!item.faceValue.isNullOrBlank()) {
+                                        Text(
+                                            item.faceValue,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    if (!item.issueDate.isNullOrBlank()) {
+                                        Text(
+                                            item.issueDate,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    } else if (item.issueYear != null) {
+                                        Text(
+                                            item.issueYear.toString(),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = { onAddSelected(selectedIds) }, enabled = selectedIds.isNotEmpty()) {
+                        Text("Add ${if (selectedIds.isNotEmpty()) "(${selectedIds.size})" else ""}")
+                    }
+                }
+            }
+        }
+    }
+}
