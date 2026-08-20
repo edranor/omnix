@@ -32,6 +32,12 @@ Omnix allows you to create multiple isolated environments for your collections, 
 - **Switch Database**: You can seamlessly switch between different databases at any time. When opening the app, it automatically reconnects to the last used database.
 - **Delete Database**: From the database selection screen, you can permanently delete a database to free up space. (Note: Deleting a database permanently removes all data within it).
 
+### Best Practices for Setting Up a New Database
+When you create a brand new database, it acts as a completely blank slate. To get the best experience, you should establish your Reference Data right away before importing large datasets:
+1. **Define Categories & Countries**: Head to the **Reference Data** menu to create the primary Categories (e.g., Stamps, Coins) and Countries you intend to collect.
+2. **Assign Default Catalogs**: In the Category and Country editors, you can assign a "Default Catalog" (e.g., Michel, Scott, Yvert). If you skip this step, the catalog reference codes in your table views may display as **"N/A"** because the app won't know which publisher's code to display by default.
+3. **Use Short Names**: For countries with long official names (e.g., "United Kingdom of Great Britain and Northern Ireland"), use the **Short Name** field (e.g., "UK" or "GB"). The app will automatically use this short name in table views to save valuable screen space and prevent column crowding.
+
 ---
 
 ## Reference Data
@@ -70,6 +76,10 @@ Omnix allows you to completely customize how your items are displayed in the cat
 - **Panel Positioning**: Dock the panel on the left or right side of the screen and seamlessly collapse it when not in use to maximize your workspace.
 - **Card View Specifics**: If you are using the Card view, you can also configure image sizes, spacing, how many fields appear in the title, and whether certain fields should repeat in the card body.
 Your layout preferences are saved automatically and travel with your dataset.
+
+> [!TIP]
+> **Smart Default Layouts**
+> When you view a new category for the very first time (or import one), Omnix detects common categories (e.g., Stamps, Coins, Postcards) and automatically pre-populates your table with a smart, tailored set of default columns (e.g., automatically including *Face Value* for coins, or *Publisher* for postcards). If it's an unrecognized category, it safely falls back to a universal minimum of *Image, Catalog Code, Title,* and *Variant*. You can then use the Layout Editor to add whatever else you need!
 
 ### Viewing and Editing Items
 You can view an item's details by clicking on it in the catalog, or by opening its context menu (via the three-dots icon) and selecting **Detail**. This opens the **Item Details Screen**, providing a comprehensive view of the item across several tabs:
