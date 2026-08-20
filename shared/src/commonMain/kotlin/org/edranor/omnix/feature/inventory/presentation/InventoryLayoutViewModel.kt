@@ -108,7 +108,7 @@ class InventoryLayoutViewModel(
 
             var schemaDefaultCols =
                 (
-                    (listOf(TableColumn.Image, TableColumn.CatalogCode, TableColumn.Title, TableColumn.Variant) + TableColumn.availableInventoryColumns).map {
+                    (TableColumn.getSmartDefaultsForCategory(category?.name ?: category?.code) + TableColumn.availableInventoryColumns).map {
                         it.id
                     } + (schemaDefaultTable ?: emptyList())
                 )
