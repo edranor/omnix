@@ -52,9 +52,18 @@ function extractImagesAndInjectButtons() {
             
             // Walk up the DOM tree until we find a container that holds the item_header
             while (current && current !== document.body) {
+                // Best case: find the data-xid attribute on the .ibox element
+                const ibox = current.querySelector('.ibox');
+                if (ibox && ibox.getAttribute('data-xid')) {
+                    colnectRef = ibox.getAttribute('data-xid');
+                    break;
+                }
+                
+                // Fallback: Check the header link
                 const headerLink = current.querySelector('h2.item_header a');
                 if (headerLink) {
-                    const matchHref = headerLink.getAttribute('href').match(/\/stamp\/([0-9]+)-/);
+                    // Match any category: /en/<category>/<type>/([0-9]+)-
+                    const matchHref = headerLink.getAttribute('href').match(/\/([0-9]+)-/);
                     if (matchHref) {
                         colnectRef = matchHref[1];
                         break;
@@ -65,9 +74,14 @@ function extractImagesAndInjectButtons() {
 
             // If not found in a container, check if we are on a single item page
             if (!colnectRef) {
-                const matchUrl = window.location.href.match(/\/stamp\/([0-9]+)-/);
-                if (matchUrl) {
-                    colnectRef = matchUrl[1];
+                const ibox = document.querySelector('.ibox');
+                if (ibox && ibox.getAttribute('data-xid')) {
+                    colnectRef = ibox.getAttribute('data-xid');
+                } else {
+                    const matchUrl = window.location.href.match(/\/([0-9]+)-[^/]+$/);
+                    if (matchUrl) {
+                        colnectRef = matchUrl[1];
+                    }
                 }
             }
 
