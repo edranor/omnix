@@ -52,7 +52,7 @@ class CategoriesRepository(
         val existing = getCategoryByCode(code)
         if (existing != null) return existing.id
 
-        val defaultSchema =
+        val defaultStampSchema =
             """
             [
               {
@@ -108,7 +108,8 @@ class CategoriesRepository(
               }
             ]
             """.trimIndent()
-        val schemaToInsert = if (queries.getAllCategories(1, 0).executeAsList().isEmpty()) defaultSchema else "[]"
+        val isStamp = name.lowercase().contains("stamp") || code.lowercase().contains("stamp")
+        val schemaToInsert = if (isStamp) defaultStampSchema else "[]"
 
         val newId = Uuid.random().toString()
         queries.insertCategory(newId, code, name, schemaToInsert, defaultCatalogId)
