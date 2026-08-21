@@ -54,6 +54,10 @@ class LayoutSettingsManager(
         const val SETTING_DETAIL_GENERAL_FIELDS = "inv_detail_general_fields"
         const val SETTING_DETAIL_SPECIFICS_FIELDS = "inv_detail_specifics_fields"
         const val SETTING_DETAIL_HIDDEN_FIELDS = "inv_detail_hidden_fields"
+        const val SETTING_GALLERY_ITEM_SIZE = "inv_gallery_item_size"
+        const val SETTING_GALLERY_CAPTION_FIELD = "inv_gallery_caption_field"
+        const val SETTING_GALLERY_FORCE_SQUARE_ASPECT = "inv_gallery_force_square_aspect"
+        const val SETTING_GALLERY_SHOW_IMAGES = "inv_gallery_show_images"
     }
 
     private fun getSettingKey(

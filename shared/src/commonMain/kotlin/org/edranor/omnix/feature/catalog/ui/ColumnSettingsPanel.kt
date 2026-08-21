@@ -103,7 +103,7 @@ data class ColumnSettingsState(
     val columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
     val columnWeights: Map<String, Float> = emptyMap(),
     val columnAbbreviations: Map<String, String> = emptyMap(),
-    val showAdvancedSettings: Boolean = true,
+    val layoutMode: org.edranor.omnix.ui.components.table.LayoutMode = org.edranor.omnix.ui.components.table.LayoutMode.TABLE,
     val cardColumnSpacing: Float = 32f,
     val cardImageSpacing: Float = 16f,
     val cardImageSize: Float = 120f,
@@ -115,6 +115,10 @@ data class ColumnSettingsState(
     val tableTitleFieldCount: Int = 0,
     val tableRepeatedTitleColumnIds: Set<String> = emptySet(),
     val tableColumnSpacing: Float = 16f,
+    val galleryItemSize: Float = 120f,
+    val galleryCaptionFieldId: String? = null,
+    val galleryForceSquareAspect: Boolean = false,
+    val galleryShowImages: Boolean = true,
     val isDiscoveringFields: Boolean = false,
     val cardShowImages: Boolean = true,
     val panelOnLeft: Boolean = false,
@@ -165,6 +169,10 @@ data class ColumnSettingsEvents(
     val onTableTitleFieldCountChange: (Int) -> Unit = {},
     val onToggleTableRepeatTitleColumn: (TableColumn) -> Unit = {},
     val onTableColumnSpacingChange: (Float) -> Unit = {},
+    val onGalleryItemSizeChange: (Float) -> Unit = {},
+    val onGalleryCaptionFieldIdChange: (String?) -> Unit = {},
+    val onGalleryForceSquareAspectChange: (Boolean) -> Unit = {},
+    val onGalleryShowImagesChange: (Boolean) -> Unit = {},
     val onDiscoverDynamicFields: () -> Unit = {},
     val onToggleCardShowImages: () -> Unit = {},
     val onResetToBlueprint: () -> Unit = {},
@@ -201,7 +209,12 @@ fun ColumnSettingsPanel(
                     }
                 }
                 Text(
-                    text = if (state.showAdvancedSettings) "Table Layout" else "Card Layout",
+                    text =
+                        when (state.layoutMode) {
+                            org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> "Table Layout"
+                            org.edranor.omnix.ui.components.table.LayoutMode.CARD -> "Card Layout"
+                            org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> "Gallery Layout"
+                        },
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
@@ -224,7 +237,7 @@ fun ColumnSettingsPanel(
             val lazyListState = rememberLazyListState()
             val reorderableState =
                 rememberReorderableLazyListState(lazyListState) { from, to ->
-                    val isCardLayout = !state.showAdvancedSettings
+                    val isCardLayout = state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD
                     val displayColumns =
                         state.availableColumns.filter { col ->
                             !isCardLayout || col != TableColumn.Image
@@ -239,274 +252,382 @@ fun ColumnSettingsPanel(
                     }
                 }
 
-            if (!state.showAdvancedSettings) {
-                var slidersExpanded by remember { mutableStateOf(false) }
+            when (state.layoutMode) {
+                org.edranor.omnix.ui.components.table.LayoutMode.CARD -> {
+                    var slidersExpanded by remember { mutableStateOf(false) }
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { slidersExpanded = !slidersExpanded }
-                            .padding(vertical = Dimens.paddingSmall),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(stringResource(Res.string.layout_settings), style = MaterialTheme.typography.titleSmall)
-                    Icon(
-                        imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                        contentDescription = if (slidersExpanded) "Collapse" else "Expand",
-                    )
-                }
-
-                AnimatedVisibility(visible = slidersExpanded) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
-                        Text("Title Fields (top N): ${state.cardTitleFieldCount}", style = MaterialTheme.typography.bodyMedium)
-                        androidx.compose.material3.Slider(
-                            value = state.cardTitleFieldCount.toFloat(),
-                            onValueChange = { events.onCardTitleFieldCountChange(it.toInt()) },
-                            valueRange = 0f..5f,
-                            steps = 4,
-                            modifier = Modifier.height(Dimens.sliderHeight),
+                    HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { slidersExpanded = !slidersExpanded }
+                                .padding(vertical = Dimens.paddingSmall),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(stringResource(Res.string.layout_settings), style = MaterialTheme.typography.titleSmall)
+                        Icon(
+                            imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = if (slidersExpanded) "Collapse" else "Expand",
                         )
+                    }
 
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
-
-                        Text("Title Font Size: ${state.cardTitleFontSize.toInt()} sp", style = MaterialTheme.typography.bodyMedium)
-                        androidx.compose.material3.Slider(
-                            value = state.cardTitleFontSize,
-                            onValueChange = events.onCardTitleFontSizeChange,
-                            valueRange = 10f..40f,
-                            modifier = Modifier.height(Dimens.sliderHeight),
-                        )
-
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
-
-                        Text("Title Spacing: ${state.cardTitleSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
-                        androidx.compose.material3.Slider(
-                            value = state.cardTitleSpacing,
-                            onValueChange = events.onCardTitleSpacingChange,
-                            valueRange = 0f..40f,
-                            modifier = Modifier.height(Dimens.sliderHeight),
-                        )
-
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
-
-                        Text("Max Wrap Height: ${state.cardMaxHeight.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
-                        androidx.compose.material3.Slider(
-                            value = state.cardMaxHeight,
-                            onValueChange = events.onCardMaxHeightChange,
-                            valueRange = 60f..400f,
-                            modifier = Modifier.height(Dimens.sliderHeight),
-                        )
-
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
-
-                        Text("Column Spacing: ${state.cardColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
-                        androidx.compose.material3.Slider(
-                            value = state.cardColumnSpacing,
-                            onValueChange = events.onCardColumnSpacingChange,
-                            valueRange = 8f..120f,
-                            modifier = Modifier.height(Dimens.sliderHeight),
-                        )
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth().clickable { events.onToggleCardShowImages() },
-                        ) {
-                            Text("Show Images", style = MaterialTheme.typography.bodyMedium)
-                            androidx.compose.material3.Switch(
-                                checked = state.cardShowImages,
-                                onCheckedChange = { events.onToggleCardShowImages() },
-                            )
-                        }
-
-                        if (state.cardShowImages) {
+                    AnimatedVisibility(visible = slidersExpanded) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
-                            Text("Image Spacing: ${state.cardImageSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            Text("Title Fields (top N): ${state.cardTitleFieldCount}", style = MaterialTheme.typography.bodyMedium)
                             androidx.compose.material3.Slider(
-                                value = state.cardImageSpacing,
-                                onValueChange = events.onCardImageSpacingChange,
+                                value = state.cardTitleFieldCount.toFloat(),
+                                onValueChange = { events.onCardTitleFieldCountChange(it.toInt()) },
+                                valueRange = 0f..5f,
+                                steps = 4,
+                                modifier = Modifier.height(Dimens.sliderHeight),
+                            )
+
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+                            Text("Title Font Size: ${state.cardTitleFontSize.toInt()} sp", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.cardTitleFontSize,
+                                onValueChange = events.onCardTitleFontSizeChange,
+                                valueRange = 10f..40f,
+                                modifier = Modifier.height(Dimens.sliderHeight),
+                            )
+
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+                            Text("Title Spacing: ${state.cardTitleSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.cardTitleSpacing,
+                                onValueChange = events.onCardTitleSpacingChange,
+                                valueRange = 0f..40f,
+                                modifier = Modifier.height(Dimens.sliderHeight),
+                            )
+
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+                            Text("Max Wrap Height: ${state.cardMaxHeight.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.cardMaxHeight,
+                                onValueChange = events.onCardMaxHeightChange,
+                                valueRange = 60f..400f,
+                                modifier = Modifier.height(Dimens.sliderHeight),
+                            )
+
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+                            Text("Column Spacing: ${state.cardColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.cardColumnSpacing,
+                                onValueChange = events.onCardColumnSpacingChange,
+                                valueRange = 8f..120f,
+                                modifier = Modifier.height(Dimens.sliderHeight),
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth().clickable { events.onToggleCardShowImages() },
+                            ) {
+                                Text("Show Images", style = MaterialTheme.typography.bodyMedium)
+                                androidx.compose.material3.Switch(
+                                    checked = state.cardShowImages,
+                                    onCheckedChange = { events.onToggleCardShowImages() },
+                                )
+                            }
+
+                            if (state.cardShowImages) {
+                                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                                Text("Image Spacing: ${state.cardImageSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                                androidx.compose.material3.Slider(
+                                    value = state.cardImageSpacing,
+                                    onValueChange = events.onCardImageSpacingChange,
+                                    valueRange = 0f..120f,
+                                    modifier = Modifier.height(Dimens.sliderHeight),
+                                )
+
+                                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                                Text("Image Size: ${state.cardImageSize.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                                androidx.compose.material3.Slider(
+                                    value = state.cardImageSize,
+                                    onValueChange = events.onCardImageSizeChange,
+                                    valueRange = 40f..300f,
+                                    modifier = Modifier.height(Dimens.sliderHeight),
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                }
+                org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> {
+                    var slidersExpanded by remember { mutableStateOf(false) }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { slidersExpanded = !slidersExpanded }
+                                .padding(vertical = Dimens.paddingSmall),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(stringResource(Res.string.layout_settings), style = MaterialTheme.typography.titleSmall)
+                        Icon(
+                            imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = if (slidersExpanded) "Collapse" else "Expand",
+                        )
+                    }
+
+                    AnimatedVisibility(visible = slidersExpanded) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                            Text("Title Fields (top N): ${state.tableTitleFieldCount}", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.tableTitleFieldCount.toFloat(),
+                                onValueChange = { events.onTableTitleFieldCountChange(it.toInt()) },
+                                valueRange = 0f..5f,
+                                steps = 4,
+                                modifier = Modifier.height(Dimens.sliderHeight),
+                            )
+
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+                            Text("Column Spacing: ${state.tableColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.tableColumnSpacing,
+                                onValueChange = events.onTableColumnSpacingChange,
                                 valueRange = 0f..120f,
                                 modifier = Modifier.height(Dimens.sliderHeight),
                             )
 
                             androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
-                            Text("Image Size: ${state.cardImageSize.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
-                            androidx.compose.material3.Slider(
-                                value = state.cardImageSize,
-                                onValueChange = events.onCardImageSizeChange,
-                                valueRange = 40f..300f,
-                                modifier = Modifier.height(Dimens.sliderHeight),
-                            )
                         }
                     }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
                 }
-                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-            } else {
-                var slidersExpanded by remember { mutableStateOf(false) }
+                org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> {
+                    var slidersExpanded by remember { mutableStateOf(true) }
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { slidersExpanded = !slidersExpanded }
-                            .padding(vertical = Dimens.paddingSmall),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(stringResource(Res.string.layout_settings), style = MaterialTheme.typography.titleSmall)
-                    Icon(
-                        imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                        contentDescription = if (slidersExpanded) "Collapse" else "Expand",
-                    )
-                }
-
-                AnimatedVisibility(visible = slidersExpanded) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
-                        Text("Title Fields (top N): ${state.tableTitleFieldCount}", style = MaterialTheme.typography.bodyMedium)
-                        androidx.compose.material3.Slider(
-                            value = state.tableTitleFieldCount.toFloat(),
-                            onValueChange = { events.onTableTitleFieldCountChange(it.toInt()) },
-                            valueRange = 0f..5f,
-                            steps = 4,
-                            modifier = Modifier.height(Dimens.sliderHeight),
+                    HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { slidersExpanded = !slidersExpanded }
+                                .padding(vertical = Dimens.paddingSmall),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(stringResource(Res.string.layout_settings), style = MaterialTheme.typography.titleSmall)
+                        Icon(
+                            imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = if (slidersExpanded) "Collapse" else "Expand",
                         )
-
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
-
-                        Text("Column Spacing: ${state.tableColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
-                        androidx.compose.material3.Slider(
-                            value = state.tableColumnSpacing,
-                            onValueChange = events.onTableColumnSpacingChange,
-                            valueRange = 0f..120f,
-                            modifier = Modifier.height(Dimens.sliderHeight),
-                        )
-
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
                     }
-                }
-                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-            }
 
-            var fieldsExpanded by remember { mutableStateOf(true) }
+                    AnimatedVisibility(visible = slidersExpanded) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
-            if (!state.showAdvancedSettings) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { fieldsExpanded = !fieldsExpanded }
-                            .padding(vertical = Dimens.paddingSmall),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(stringResource(Res.string.visible_fields), style = MaterialTheme.typography.titleSmall)
-                    Icon(
-                        imageVector = if (fieldsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                        contentDescription = if (fieldsExpanded) "Collapse" else "Expand",
-                    )
-                }
-            } else {
-                fieldsExpanded = true
-            }
+                            Text("Caption Field", style = MaterialTheme.typography.bodyMedium)
 
-            AnimatedVisibility(
-                visible = fieldsExpanded,
-                modifier = Modifier.weight(1f),
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall), horizontalArrangement = Arrangement.End) {
-                        TooltipIconButton(text = "Discover Dynamic Fields", onClick = events.onDiscoverDynamicFields) {
-                            if (state.isDiscoveringFields) {
-                                androidx.compose.material3.CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    strokeWidth = 2.dp,
+                            var expanded by remember { mutableStateOf(false) }
+                            val currentCaptionCol = state.availableColumns.find { it.id == state.galleryCaptionFieldId }
+                            val captionText = currentCaptionCol?.title ?: "None"
+
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = { expanded = true },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(captionText)
+                            }
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = expanded,
+                                onDismissRequest = { expanded = false },
+                            ) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text("None") },
+                                    onClick = {
+                                        events.onGalleryCaptionFieldIdChange(null)
+                                        expanded = false
+                                    },
                                 )
-                            } else {
-                                Icon(imageVector = Icons.Outlined.AutoFixHigh, contentDescription = "Discover Dynamic Fields")
+                                state.availableColumns.forEach { col ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(col.title) },
+                                        onClick = {
+                                            events.onGalleryCaptionFieldIdChange(col.id)
+                                            expanded = false
+                                        },
+                                    )
+                                }
+                            }
+
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+                            Text("Item Size: ${state.galleryItemSize.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.galleryItemSize,
+                                onValueChange = events.onGalleryItemSizeChange,
+                                valueRange = 60f..300f,
+                                modifier = Modifier.height(Dimens.sliderHeight),
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier =
+                                    Modifier.fillMaxWidth().clickable {
+                                        events.onGalleryForceSquareAspectChange(
+                                            !state.galleryForceSquareAspect,
+                                        )
+                                    },
+                            ) {
+                                Text("Force Square Aspect", style = MaterialTheme.typography.bodyMedium)
+                                androidx.compose.material3.Checkbox(
+                                    checked = state.galleryForceSquareAspect,
+                                    onCheckedChange = { events.onGalleryForceSquareAspectChange(it) },
+                                )
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth().clickable { events.onGalleryShowImagesChange(!state.galleryShowImages) },
+                            ) {
+                                Text("Show Images", style = MaterialTheme.typography.bodyMedium)
+                                androidx.compose.material3.Checkbox(
+                                    checked = state.galleryShowImages,
+                                    onCheckedChange = { events.onGalleryShowImagesChange(it) },
+                                )
                             }
                         }
                     }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                }
+            }
 
-                    val isCardLayout = !state.showAdvancedSettings
-                    val displayColumns =
-                        state.availableColumns.filter { col ->
-                            !isCardLayout || col != org.edranor.omnix.ui.components.table.TableColumn.Image
+            if (state.layoutMode != org.edranor.omnix.ui.components.table.LayoutMode.GALLERY) {
+                var fieldsExpanded by remember { mutableStateOf(true) }
+
+                if (state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { fieldsExpanded = !fieldsExpanded }
+                                .padding(vertical = Dimens.paddingSmall),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(stringResource(Res.string.visible_fields), style = MaterialTheme.typography.titleSmall)
+                        Icon(
+                            imageVector = if (fieldsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = if (fieldsExpanded) "Collapse" else "Expand",
+                        )
+                    }
+                } else {
+                    fieldsExpanded = true
+                }
+
+                AnimatedVisibility(
+                    visible = fieldsExpanded,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TooltipIconButton(text = "Discover Dynamic Fields", onClick = events.onDiscoverDynamicFields) {
+                                if (state.isDiscoveringFields) {
+                                    androidx.compose.material3.CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        strokeWidth = 2.dp,
+                                    )
+                                } else {
+                                    Icon(imageVector = Icons.Outlined.AutoFixHigh, contentDescription = "Discover Dynamic Fields")
+                                }
+                            }
                         }
 
-                    LazyColumn(
-                        state = lazyListState,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        itemsIndexed(displayColumns, key = { _, col -> col.id }) { index, column ->
-                            ReorderableItem(reorderableState, key = column.id) { isDragging ->
-                                val isChecked = state.visibleColumns.contains(column)
+                        val isCardLayout = state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD
+                        val displayColumns =
+                            state.availableColumns.filter { col ->
+                                !isCardLayout || col != org.edranor.omnix.ui.components.table.TableColumn.Image
+                            }
 
-                                // We need to find the visible index to determine if it's a title field
-                                val titleEligibleColumns =
-                                    if (state.showAdvancedSettings) {
-                                        state.visibleColumns.filter { it !is TableColumn.Variant }
-                                    } else {
-                                        state.visibleColumns.filter {
-                                            it !is TableColumn.Variant && it !is TableColumn.Image
-                                        }
-                                    }
-                                val titleEligibleIndex = titleEligibleColumns.indexOf(column)
+                        LazyColumn(
+                            state = lazyListState,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            itemsIndexed(displayColumns, key = { _, col -> col.id }) { index, column ->
+                                ReorderableItem(reorderableState, key = column.id) { isDragging ->
+                                    val isChecked = state.visibleColumns.contains(column)
 
-                                val isTitleField =
-                                    if (titleEligibleIndex >= 0) {
-                                        if (state.showAdvancedSettings) {
-                                            titleEligibleIndex < state.tableTitleFieldCount
+                                    // We need to find the visible index to determine if it's a title field
+                                    val titleEligibleColumns =
+                                        if (state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE) {
+                                            state.visibleColumns.filter { it !is TableColumn.Variant }
                                         } else {
-                                            titleEligibleIndex < state.cardTitleFieldCount
+                                            state.visibleColumns.filter {
+                                                it !is TableColumn.Variant && it !is TableColumn.Image
+                                            }
                                         }
-                                    } else {
-                                        false
-                                    }
-                                val isRepeatedInBody =
-                                    if (state.showAdvancedSettings) {
-                                        state.tableRepeatedTitleColumnIds.contains(column.id)
-                                    } else {
-                                        state.cardRepeatedTitleColumnIds.contains(column.id)
-                                    }
+                                    val titleEligibleIndex = titleEligibleColumns.indexOf(column)
 
-                                val weight = state.columnWeights[column.id] ?: column.weight
-                                val align = state.columnAlignments[column.id] ?: column.alignment
-                                val abbreviation = state.columnAbbreviations[column.id]
-
-                                ColumnSettingsRow(
-                                    column = column,
-                                    isChecked = isChecked,
-                                    isTitleField = isTitleField,
-                                    isRepeatedInBody = isRepeatedInBody,
-                                    weight = weight,
-                                    align = align,
-                                    abbreviation = abbreviation,
-                                    isDragging = isDragging,
-                                    showAdvancedSettings = state.showAdvancedSettings,
-                                    dragHandleModifier = Modifier.draggableHandle(),
-                                    onColumnToggle = events.onToggle,
-                                    onToggleRepeatInBody = { col ->
-                                        if (state.showAdvancedSettings) {
-                                            events.onToggleTableRepeatTitleColumn(col)
+                                    val isTitleField =
+                                        if (titleEligibleIndex >= 0) {
+                                            if (state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE) {
+                                                titleEligibleIndex < state.tableTitleFieldCount
+                                            } else {
+                                                titleEligibleIndex < state.cardTitleFieldCount
+                                            }
                                         } else {
-                                            events.onToggleCardRepeatTitleColumn(col)
+                                            false
                                         }
-                                    },
-                                    onColumnWeightChange = events.onWeightChange,
-                                    onColumnAlignmentToggle = events.onAlignmentToggle,
-                                    onAbbreviationChange = events.onAbbreviationChange,
-                                )
+                                    val isRepeatedInBody =
+                                        if (state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE) {
+                                            state.tableRepeatedTitleColumnIds.contains(column.id)
+                                        } else {
+                                            state.cardRepeatedTitleColumnIds.contains(column.id)
+                                        }
+
+                                    val weight = state.columnWeights[column.id] ?: column.weight
+                                    val align = state.columnAlignments[column.id] ?: column.alignment
+                                    val abbreviation = state.columnAbbreviations[column.id]
+
+                                    ColumnSettingsRow(
+                                        column = column,
+                                        isChecked = isChecked,
+                                        isTitleField = isTitleField,
+                                        isRepeatedInBody = isRepeatedInBody,
+                                        weight = weight,
+                                        align = align,
+                                        abbreviation = abbreviation,
+                                        isDragging = isDragging,
+                                        showAdvancedSettings = state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE,
+                                        dragHandleModifier = Modifier.draggableHandle(),
+                                        onColumnToggle = events.onToggle,
+                                        onToggleRepeatInBody = { col ->
+                                            if (state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE) {
+                                                events.onToggleTableRepeatTitleColumn(col)
+                                            } else {
+                                                events.onToggleCardRepeatTitleColumn(col)
+                                            }
+                                        },
+                                        onColumnWeightChange = events.onWeightChange,
+                                        onColumnAlignmentToggle = events.onAlignmentToggle,
+                                        onAbbreviationChange = events.onAbbreviationChange,
+                                    )
+                                }
                             }
                         }
                     }

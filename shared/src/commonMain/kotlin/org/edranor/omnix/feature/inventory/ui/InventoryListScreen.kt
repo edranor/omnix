@@ -844,7 +844,7 @@ fun InventoryListScreen(
                                 columnAlignments = columnAlignments,
                                 columnWeights = columnWeights,
                                 columnAbbreviations = currentAbbreviations,
-                                showAdvancedSettings = layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE,
+                                layoutMode = layoutMode,
                                 cardColumnSpacing = cardColumnSpacing,
                                 cardImageSpacing = cardImageSpacing,
                                 cardImageSize = cardImageSize,
@@ -856,6 +856,10 @@ fun InventoryListScreen(
                                 tableTitleFieldCount = tableTitleFieldCount,
                                 tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
                                 tableColumnSpacing = tableColumnSpacing,
+                                galleryItemSize = layoutState.gallerySettings.itemSize,
+                                galleryCaptionFieldId = layoutState.gallerySettings.captionFieldId,
+                                galleryForceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
+                                galleryShowImages = layoutState.gallerySettings.showImages,
                                 isDiscoveringFields = isDiscoveringFields,
                                 cardShowImages = cardShowImages,
                                 panelOnLeft = panelOnLeft,
@@ -881,6 +885,10 @@ fun InventoryListScreen(
                                 onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
                                 onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
                                 onTableColumnSpacingChange = layoutViewModel::setTableColumnSpacing,
+                                onGalleryItemSizeChange = layoutViewModel::setGalleryItemSize,
+                                onGalleryCaptionFieldIdChange = layoutViewModel::setGalleryCaptionFieldId,
+                                onGalleryForceSquareAspectChange = layoutViewModel::setGalleryForceSquareAspect,
+                                onGalleryShowImagesChange = layoutViewModel::setGalleryShowImages,
                                 onDiscoverDynamicFields = {
                                     layoutViewModel.discoverDynamicFields { totalFields, newFieldsCount ->
                                         coroutineScope.launch {

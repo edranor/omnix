@@ -469,4 +469,29 @@ class InventoryLayoutViewModel(
             }
         }
     }
+
+    fun setGalleryItemSize(size: Float) {
+        _state.update { it.copy(gallerySettings = it.gallerySettings.copy(itemSize = size)) }
+        settingsManager.saveSetting(activeCategoryId.value, LayoutSettingsManager.SETTING_GALLERY_ITEM_SIZE, size.toString(), false)
+    }
+
+    fun setGalleryCaptionFieldId(id: String?) {
+        _state.update { it.copy(gallerySettings = it.gallerySettings.copy(captionFieldId = id)) }
+        settingsManager.saveSetting(activeCategoryId.value, LayoutSettingsManager.SETTING_GALLERY_CAPTION_FIELD, id ?: "", false)
+    }
+
+    fun setGalleryForceSquareAspect(force: Boolean) {
+        _state.update { it.copy(gallerySettings = it.gallerySettings.copy(forceSquareAspect = force)) }
+        settingsManager.saveSetting(
+            activeCategoryId.value,
+            LayoutSettingsManager.SETTING_GALLERY_FORCE_SQUARE_ASPECT,
+            force.toString(),
+            false,
+        )
+    }
+
+    fun setGalleryShowImages(show: Boolean) {
+        _state.update { it.copy(gallerySettings = it.gallerySettings.copy(showImages = show)) }
+        settingsManager.saveSetting(activeCategoryId.value, LayoutSettingsManager.SETTING_GALLERY_SHOW_IMAGES, show.toString(), false)
+    }
 }
