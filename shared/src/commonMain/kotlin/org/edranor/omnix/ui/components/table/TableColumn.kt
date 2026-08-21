@@ -152,7 +152,7 @@ sealed class TableColumn(
             )
 
         /** All available static columns that the user can choose from. */
-        val availableStaticColumns: List<TableColumn> =
+        val availableStaticColumns: List<TableColumn> get() =
             listOf(
                 Image,
                 Country,
@@ -173,7 +173,7 @@ sealed class TableColumn(
             )
 
         /** All available static inventory columns that the user can choose from. */
-        val availableInventoryColumns: List<TableColumn> =
+        val availableInventoryColumns: List<TableColumn> get() =
             listOf(
                 InventoryStatus,
                 PurchasePrice,
