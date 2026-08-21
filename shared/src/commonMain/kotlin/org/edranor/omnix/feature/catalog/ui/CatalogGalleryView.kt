@@ -1,0 +1,198 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
+package org.edranor.omnix.feature.catalog.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import org.edranor.omnix.feature.catalog.domain.TableRowData
+import org.edranor.omnix.ui.components.table.TableColumn
+
+@Composable
+fun <T : TableRowData> CatalogGalleryView(
+    items: List<T>,
+    captionFieldId: String?,
+    allColumns: List<TableColumn>,
+    onNextPage: () -> Unit,
+    itemSize: Float,
+    forceSquareAspect: Boolean,
+    showImages: Boolean,
+    onImageDropped: ((String, ByteArray) -> Unit)? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    onViewReferenceItem: ((String) -> Unit)? = null,
+    gridState: LazyGridState = rememberLazyGridState(),
+) {
+    LaunchedEffect(gridState, items.size) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+            .collect { lastVisibleIndex ->
+                if (lastVisibleIndex != null && lastVisibleIndex >= items.size - 10 && items.isNotEmpty()) {
+                    onNextPage()
+                }
+            }
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = itemSize.dp),
+        state = gridState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(
+            items = items,
+            key = { it.id },
+        ) { item ->
+            ReferenceItemGalleryCard(
+                item = item,
+                captionFieldId = captionFieldId,
+                allColumns = allColumns,
+                forceSquareAspect = forceSquareAspect,
+                showImages = showImages,
+                onImageDropped = onImageDropped,
+                onLoadImageBlob = onLoadImageBlob,
+                onView = onViewReferenceItem,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun <T : TableRowData> ReferenceItemGalleryCard(
+    item: T,
+    captionFieldId: String?,
+    allColumns: List<TableColumn>,
+    forceSquareAspect: Boolean,
+    showImages: Boolean,
+    onImageDropped: ((String, ByteArray) -> Unit)? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    onView: ((String) -> Unit)? = null,
+) {
+    var isDraggingOver by remember { mutableStateOf(false) }
+
+    val dragModifier =
+        if (onImageDropped != null) {
+            Modifier.onExternalImageDrop(
+                onDragStateChanged = { isDraggingOver = it },
+                onDrop = { bytes -> onImageDropped(item.id, bytes) },
+            )
+        } else {
+            Modifier
+        }
+
+    val clickModifier =
+        if (onView != null) {
+            Modifier.combinedClickable(
+                onDoubleClick = { onView(item.id) },
+                onClick = {},
+            )
+        } else {
+            Modifier
+        }
+
+    Card(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .then(if (forceSquareAspect) Modifier.aspectRatio(1f) else Modifier)
+                .then(if (isDraggingOver) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier)
+                .then(dragModifier)
+                .then(clickModifier),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            if (showImages) {
+                item.referenceItem?.let { refItem ->
+                    CatalogItemImage(
+                        item = refItem,
+                        onLoadImageBlob = onLoadImageBlob,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                        contentScale = if (forceSquareAspect) ContentScale.Crop else ContentScale.Fit,
+                    )
+                }
+            }
+
+            if (captionFieldId != null) {
+                val column = allColumns.find { it.id == captionFieldId }
+                val captionText =
+                    when (column) {
+                        is TableColumn.Title -> item.referenceItem?.title
+                        is TableColumn.Country -> item.referenceItem?.displayCountry
+                        is TableColumn.SourceRef -> item.referenceItem?.sourceRef
+                        is TableColumn.CatalogCode -> item.referenceItem?.catalogCode
+                        is TableColumn.Issued -> item.referenceItem?.issueDate
+                        is TableColumn.IssueYear -> item.referenceItem?.issueYear?.toString()
+                        is TableColumn.FaceValue -> item.referenceItem?.displayFaceValue
+                        is TableColumn.Denomination -> item.referenceItem?.displayDenominationName
+                        is TableColumn.DynamicDetail ->
+                            item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                                ?: column.aliases.firstNotNullOfOrNull {
+                                    item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                                }
+                        else -> null
+                    }
+
+                if (!captionText.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = captionText,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}

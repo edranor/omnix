@@ -56,6 +56,7 @@ data class GalleryLayoutSettings(
     val itemSize: Float,
     val captionFieldId: String?,
     val forceSquareAspect: Boolean,
+    val showImages: Boolean = true,
 )
 
 data class LayoutState(
@@ -65,7 +66,7 @@ data class LayoutState(
     val columnWeights: Map<String, Float> = emptyMap(),
     val cardSettings: CardLayoutSettings = CardLayoutSettings(emptyList(), 32f, 16f, 120f, 120f, 1, 16f, 8f, true, emptySet(), emptyMap()),
     val tableSettings: TableLayoutSettings = TableLayoutSettings(emptyList(), 16f, 0, emptySet(), emptyMap()),
-    val gallerySettings: GalleryLayoutSettings = GalleryLayoutSettings(120f, TableColumn.CatalogCode.id, false),
+    val gallerySettings: GalleryLayoutSettings = GalleryLayoutSettings(120f, TableColumn.CatalogCode.id, false, true),
     val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyList(), emptyList(), emptyMap()),
     val isDiscoveringFields: Boolean = false,
 )

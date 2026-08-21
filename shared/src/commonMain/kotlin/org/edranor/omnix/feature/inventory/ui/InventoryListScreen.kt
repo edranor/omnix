@@ -691,84 +691,108 @@ fun InventoryListScreen(
                 } else {
                     val totalPages = if (totalCount > 0) ((totalCount - 1) / 50).toInt() + 1 else 0
 
-                    if (layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE) {
-                        val visibleColumns = layoutState.tableSettings.visibleColumns
-                        val columnAlignments = layoutState.columnAlignments
-                        val columnWeights = layoutState.columnWeights
-                        val tableColumnAbbreviations = layoutState.tableSettings.abbreviations
-                        val tableTitleFieldCount = layoutState.tableSettings.titleFieldCount
-                        val tableRepeatedTitleColumnIds = layoutState.tableSettings.repeatedTitleColumnIds
-                        val tableColumnSpacing = layoutState.tableSettings.columnSpacing
+                    when (layoutMode) {
+                        org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> {
+                            val visibleColumns = layoutState.tableSettings.visibleColumns
+                            val columnAlignments = layoutState.columnAlignments
+                            val columnWeights = layoutState.columnWeights
+                            val tableColumnAbbreviations = layoutState.tableSettings.abbreviations
+                            val tableTitleFieldCount = layoutState.tableSettings.titleFieldCount
+                            val tableRepeatedTitleColumnIds = layoutState.tableSettings.repeatedTitleColumnIds
+                            val tableColumnSpacing = layoutState.tableSettings.columnSpacing
 
-                        DataTableView(
-                            items = currentItems,
-                            visibleColumns = visibleColumns,
-                            columnAlignments = columnAlignments,
-                            columnWeights = columnWeights,
-                            columnAbbreviations = tableColumnAbbreviations,
-                            tableTitleFieldCount = tableTitleFieldCount,
-                            tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
-                            tableColumnSpacing = tableColumnSpacing,
-                            onNextPage = { viewModel.setPage(currentPage + 1) },
-                            variantCache = emptyMap(),
-                            onLoadMajorVariants = { _, _ -> },
-                            onLoadMinorVariants = { _, _ -> },
-                            onLoadOverprintVariants = { _, _ -> },
-                            // Not supported yet for inventory
-                            onImageDropped = { _, _ -> },
-                            onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                            onViewReferenceItem = { id -> currentItems.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } },
-                            onAddToAlbum = { id ->
-                                val item = currentItems.find { it.id == id }
-                                item?.referenceItem?.id?.let { refId ->
-                                    itemToAddToAlbumId = id
-                                    referenceItemIdForAlbum = refId
-                                }
-                            },
-                        )
-                    } else {
-                        val visibleColumns = layoutState.cardSettings.visibleColumns
-                        val columnSpacing = layoutState.cardSettings.columnSpacing
-                        val imageSpacing = layoutState.cardSettings.imageSpacing
-                        val imageSize = layoutState.cardSettings.imageSize
-                        val maxHeight = layoutState.cardSettings.maxHeight
-                        val showImages = layoutState.cardSettings.showImages
-                        val titleFields = layoutState.cardSettings.titleFieldCount
-                        val titleFontSize = layoutState.cardSettings.titleFontSize
-                        val titleSpacing = layoutState.cardSettings.titleSpacing
-                        val repeatedTitleCols = layoutState.cardSettings.repeatedTitleColumnIds
-                        val cardColumnAbbreviations = layoutState.cardSettings.abbreviations
+                            DataTableView(
+                                items = currentItems,
+                                visibleColumns = visibleColumns,
+                                columnAlignments = columnAlignments,
+                                columnWeights = columnWeights,
+                                columnAbbreviations = tableColumnAbbreviations,
+                                tableTitleFieldCount = tableTitleFieldCount,
+                                tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                                tableColumnSpacing = tableColumnSpacing,
+                                onNextPage = { viewModel.setPage(currentPage + 1) },
+                                variantCache = emptyMap(),
+                                onLoadMajorVariants = { _, _ -> },
+                                onLoadMinorVariants = { _, _ -> },
+                                onLoadOverprintVariants = { _, _ -> },
+                                onImageDropped = { _, _ -> },
+                                onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                                onViewReferenceItem = {
+                                        id ->
+                                    currentItems.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) }
+                                },
+                                onAddToAlbum = { id ->
+                                    val item = currentItems.find { it.id == id }
+                                    item?.referenceItem?.id?.let { refId ->
+                                        itemToAddToAlbumId = id
+                                        referenceItemIdForAlbum = refId
+                                    }
+                                },
+                            )
+                        }
+                        org.edranor.omnix.ui.components.table.LayoutMode.CARD -> {
+                            val visibleColumns = layoutState.cardSettings.visibleColumns
+                            val columnSpacing = layoutState.cardSettings.columnSpacing
+                            val imageSpacing = layoutState.cardSettings.imageSpacing
+                            val imageSize = layoutState.cardSettings.imageSize
+                            val maxHeight = layoutState.cardSettings.maxHeight
+                            val showImages = layoutState.cardSettings.showImages
+                            val titleFields = layoutState.cardSettings.titleFieldCount
+                            val titleFontSize = layoutState.cardSettings.titleFontSize
+                            val titleSpacing = layoutState.cardSettings.titleSpacing
+                            val repeatedTitleCols = layoutState.cardSettings.repeatedTitleColumnIds
+                            val cardColumnAbbreviations = layoutState.cardSettings.abbreviations
 
-                        CatalogCardView(
-                            items = currentItems,
-                            visibleColumns = visibleColumns,
-                            columnAbbreviations = cardColumnAbbreviations,
-                            onNextPage = { viewModel.setPage(currentPage + 1) },
-                            variantCache = emptyMap(),
-                            onLoadMajorVariants = { _, _ -> },
-                            onLoadMinorVariants = { _, _ -> },
-                            onLoadOverprintVariants = { _, _ -> },
-                            cardColumnSpacing = columnSpacing,
-                            cardImageSpacing = imageSpacing,
-                            cardImageSize = imageSize,
-                            cardMaxHeight = maxHeight,
-                            cardTitleFieldCount = titleFields,
-                            cardTitleFontSize = titleFontSize,
-                            cardTitleSpacing = titleSpacing,
-                            cardRepeatedTitleColumnIds = repeatedTitleCols,
-                            cardShowImages = showImages,
-                            // Not supported yet for inventory
-                            onImageDropped = { _, _ -> },
-                            onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                            onViewReferenceItem = { id -> currentItems.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) } },
-                            onAddToAlbum = { id ->
-                                val item = currentItems.find { it.id == id }
-                                item?.referenceItem?.id?.let { refId ->
-                                    itemToAddToAlbumId = id
-                                    referenceItemIdForAlbum = refId
-                                }
-                            },
-                        )
+                            CatalogCardView(
+                                items = currentItems,
+                                visibleColumns = visibleColumns,
+                                columnAbbreviations = cardColumnAbbreviations,
+                                onNextPage = { viewModel.setPage(currentPage + 1) },
+                                variantCache = emptyMap(),
+                                onLoadMajorVariants = { _, _ -> },
+                                onLoadMinorVariants = { _, _ -> },
+                                onLoadOverprintVariants = { _, _ -> },
+                                cardColumnSpacing = columnSpacing,
+                                cardImageSpacing = imageSpacing,
+                                cardImageSize = imageSize,
+                                cardMaxHeight = maxHeight,
+                                cardTitleFieldCount = titleFields,
+                                cardTitleFontSize = titleFontSize,
+                                cardTitleSpacing = titleSpacing,
+                                cardRepeatedTitleColumnIds = repeatedTitleCols,
+                                cardShowImages = showImages,
+                                onImageDropped = { _, _ -> },
+                                onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                                onViewReferenceItem = {
+                                        id ->
+                                    currentItems.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) }
+                                },
+                                onAddToAlbum = { id ->
+                                    val item = currentItems.find { it.id == id }
+                                    item?.referenceItem?.id?.let { refId ->
+                                        itemToAddToAlbumId = id
+                                        referenceItemIdForAlbum = refId
+                                    }
+                                },
+                            )
+                        }
+                        org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> {
+                            org.edranor.omnix.feature.catalog.ui.CatalogGalleryView(
+                                items = currentItems,
+                                captionFieldId = layoutState.gallerySettings.captionFieldId,
+                                allColumns = layoutState.allColumns,
+                                onNextPage = { viewModel.setPage(currentPage + 1) },
+                                itemSize = layoutState.gallerySettings.itemSize,
+                                forceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
+                                showImages = layoutState.gallerySettings.showImages,
+                                onImageDropped = { _, _ -> },
+                                onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                                onViewReferenceItem = {
+                                        id ->
+                                    currentItems.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) }
+                                },
+                            )
+                        }
                     }
                 }
             }

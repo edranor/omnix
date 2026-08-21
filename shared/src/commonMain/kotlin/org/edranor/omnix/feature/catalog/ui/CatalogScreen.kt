@@ -1155,92 +1155,109 @@ fun CatalogScreen(
                     val onNextPage = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) }
                     val onPrevPage = { if (currentPage > 0) viewModel.setPage(currentPage - 1) }
 
-                    if (layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE) {
-                        DataTableView(
-                            items = currentItems,
-                            visibleColumns = tableVisibleColumns,
-                            columnAlignments = columnAlignments,
-                            columnWeights = columnWeights,
-                            columnAbbreviations = tableColumnAbbreviations,
-                            listState = listState,
-                            onNextPage = onNextPage,
-                            variantCache = variantCache,
-                            onLoadMajorVariants = viewModel::loadMajorVariants,
-                            onLoadMinorVariants = viewModel::loadMinorVariants,
-                            onLoadOverprintVariants = viewModel::loadOverprintVariants,
-                            tableTitleFieldCount = tableTitleFieldCount,
-                            tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
-                            tableColumnSpacing = tableColumnSpacing,
-                            onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
-                            onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                            onDeleteReferenceItem = {
-                                    id ->
-                                viewModel.deleteReferenceItem(id, onError = {
-                                        msg ->
-                                    coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
-                                })
-                            },
-                            onViewReferenceItem = { id -> onViewItem(id, false) },
-                            onAddToInventory = {
-                                    id ->
-                                allocationItemId = id
-                                initialAllocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
-                            },
-                            onAddToWishlist = {
-                                    id ->
-                                allocationItemId = id
-                                initialAllocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED
-                            },
-                            onAddToAlbum = {
-                                    id ->
-                                addToAlbumItemId = id
-                            },
-                        )
-                    } else {
-                        CatalogCardView(
-                            items = currentItems,
-                            visibleColumns = cardVisibleColumns,
-                            columnAbbreviations = cardColumnAbbreviations,
-                            onNextPage = onNextPage,
-                            variantCache = variantCache,
-                            onLoadMajorVariants = viewModel::loadMajorVariants,
-                            onLoadMinorVariants = viewModel::loadMinorVariants,
-                            onLoadOverprintVariants = viewModel::loadOverprintVariants,
-                            cardShowImages = cardShowImages,
-                            cardTitleFieldCount = cardTitleFieldCount,
-                            cardTitleFontSize = cardTitleFontSize,
-                            cardTitleSpacing = cardTitleSpacing,
-                            cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
-                            cardColumnSpacing = cardColumnSpacing,
-                            cardImageSpacing = cardImageSpacing,
-                            cardImageSize = cardImageSize,
-                            cardMaxHeight = cardMaxHeight,
-                            onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
-                            onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                            onDeleteReferenceItem = {
-                                    id ->
-                                viewModel.deleteReferenceItem(id, onError = {
-                                        msg ->
-                                    coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
-                                })
-                            },
-                            onViewReferenceItem = { id -> onViewItem(id, false) },
-                            onAddToInventory = {
-                                    id ->
-                                allocationItemId = id
-                                initialAllocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
-                            },
-                            onAddToWishlist = {
-                                    id ->
-                                allocationItemId = id
-                                initialAllocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED
-                            },
-                            onAddToAlbum = {
-                                    id ->
-                                addToAlbumItemId = id
-                            },
-                            listState = listState,
-                        )
+                    when (layoutMode) {
+                        org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> {
+                            DataTableView(
+                                items = currentItems,
+                                visibleColumns = tableVisibleColumns,
+                                columnAlignments = columnAlignments,
+                                columnWeights = columnWeights,
+                                columnAbbreviations = tableColumnAbbreviations,
+                                listState = listState,
+                                onNextPage = onNextPage,
+                                variantCache = variantCache,
+                                onLoadMajorVariants = viewModel::loadMajorVariants,
+                                onLoadMinorVariants = viewModel::loadMinorVariants,
+                                onLoadOverprintVariants = viewModel::loadOverprintVariants,
+                                tableTitleFieldCount = tableTitleFieldCount,
+                                tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                                tableColumnSpacing = tableColumnSpacing,
+                                onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
+                                onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                                onDeleteReferenceItem = {
+                                        id ->
+                                    viewModel.deleteReferenceItem(id, onError = {
+                                            msg ->
+                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                    })
+                                },
+                                onViewReferenceItem = { id -> onViewItem(id, false) },
+                                onAddToInventory = {
+                                        id ->
+                                    allocationItemId = id
+                                    initialAllocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
+                                },
+                                onAddToWishlist = {
+                                        id ->
+                                    allocationItemId = id
+                                    initialAllocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED
+                                },
+                                onAddToAlbum = {
+                                        id ->
+                                    addToAlbumItemId = id
+                                },
+                            )
+                        }
+                        org.edranor.omnix.ui.components.table.LayoutMode.CARD -> {
+                            CatalogCardView(
+                                items = currentItems,
+                                visibleColumns = cardVisibleColumns,
+                                columnAbbreviations = cardColumnAbbreviations,
+                                onNextPage = onNextPage,
+                                variantCache = variantCache,
+                                onLoadMajorVariants = viewModel::loadMajorVariants,
+                                onLoadMinorVariants = viewModel::loadMinorVariants,
+                                onLoadOverprintVariants = viewModel::loadOverprintVariants,
+                                cardShowImages = cardShowImages,
+                                cardTitleFieldCount = cardTitleFieldCount,
+                                cardTitleFontSize = cardTitleFontSize,
+                                cardTitleSpacing = cardTitleSpacing,
+                                cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                                cardColumnSpacing = cardColumnSpacing,
+                                cardImageSpacing = cardImageSpacing,
+                                cardImageSize = cardImageSize,
+                                cardMaxHeight = cardMaxHeight,
+                                onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
+                                onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                                onDeleteReferenceItem = {
+                                        id ->
+                                    viewModel.deleteReferenceItem(id, onError = {
+                                            msg ->
+                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                    })
+                                },
+                                onViewReferenceItem = { id -> onViewItem(id, false) },
+                                onAddToInventory = {
+                                        id ->
+                                    allocationItemId = id
+                                    initialAllocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
+                                },
+                                onAddToWishlist = {
+                                        id ->
+                                    allocationItemId = id
+                                    initialAllocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED
+                                },
+                                onAddToAlbum = {
+                                        id ->
+                                    addToAlbumItemId = id
+                                },
+                                listState = listState,
+                            )
+                        }
+                        org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> {
+                            CatalogGalleryView(
+                                items = currentItems,
+                                captionFieldId = layoutState.gallerySettings.captionFieldId,
+                                allColumns = layoutState.allColumns,
+                                onNextPage = onNextPage,
+                                itemSize = layoutState.gallerySettings.itemSize,
+                                forceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
+                                showImages = layoutState.gallerySettings.showImages,
+                                onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
+                                onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                                onViewReferenceItem = { id -> onViewItem(id, false) },
+                            )
+                        }
                     }
                 }
             } // end Column
