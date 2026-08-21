@@ -22,7 +22,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Close
@@ -36,6 +35,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.ViewColumn
+import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -428,20 +428,58 @@ fun InventoryListScreen(
                         }
                     }
                     val layoutState by layoutViewModel.state.collectAsState()
-                    val isTable = layoutState.isTableView
+                    val layoutMode = layoutState.layoutMode
+                    var layoutDropdownExpanded by remember { mutableStateOf(false) }
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
-                        tooltip = { PlainTooltip { Text(if (isTable) "Switch to Cards" else "Switch to Table") } },
+                        tooltip = { PlainTooltip { Text("Layout Mode") } },
                         state = rememberTooltipState(),
                     ) {
-                        IconButton(onClick = {
-                            layoutViewModel.setTableView(!isTable)
-                            showSettingsPanel = false
-                        }) {
-                            Icon(
-                                if (isTable) Icons.Outlined.ViewAgenda else Icons.AutoMirrored.Filled.ViewList,
-                                contentDescription = if (isTable) "Switch to Cards" else "Switch to Table",
-                            )
+                        Box {
+                            IconButton(onClick = { layoutDropdownExpanded = true }) {
+                                Icon(
+                                    imageVector =
+                                        when (layoutMode) {
+                                            org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> Icons.AutoMirrored.Filled.ViewList
+                                            org.edranor.omnix.ui.components.table.LayoutMode.CARD -> Icons.Outlined.ViewAgenda
+                                            org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> Icons.Outlined.ViewModule
+                                        },
+                                    contentDescription = "Change Layout Mode",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = layoutDropdownExpanded,
+                                onDismissRequest = { layoutDropdownExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Table View") },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = null) },
+                                    onClick = {
+                                        layoutViewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
+                                        layoutDropdownExpanded = false
+                                        showSettingsPanel = false
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Card View") },
+                                    leadingIcon = { Icon(Icons.Outlined.ViewAgenda, contentDescription = null) },
+                                    onClick = {
+                                        layoutViewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
+                                        layoutDropdownExpanded = false
+                                        showSettingsPanel = false
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Gallery View") },
+                                    leadingIcon = { Icon(Icons.Outlined.ViewModule, contentDescription = null) },
+                                    onClick = {
+                                        layoutViewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.GALLERY)
+                                        layoutDropdownExpanded = false
+                                        showSettingsPanel = false
+                                    },
+                                )
+                            }
                         }
                     }
 
@@ -463,7 +501,7 @@ fun InventoryListScreen(
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = onQuickSwitch) {
-                            Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Switch to Catalog")
+                            Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = "Switch to Catalog")
                         }
                     }
 
@@ -529,7 +567,7 @@ fun InventoryListScreen(
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             val layoutState by layoutViewModel.state.collectAsState()
-            val isTable = layoutState.isTableView
+            val layoutMode = layoutState.layoutMode
 
             Column(modifier = Modifier.fillMaxSize()) {
                 AnimatedVisibility(visible = showSearchBar) {
@@ -653,7 +691,7 @@ fun InventoryListScreen(
                 } else {
                     val totalPages = if (totalCount > 0) ((totalCount - 1) / 50).toInt() + 1 else 0
 
-                    if (isTable) {
+                    if (layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE) {
                         val visibleColumns = layoutState.tableSettings.visibleColumns
                         val columnAlignments = layoutState.columnAlignments
                         val columnWeights = layoutState.columnWeights
@@ -758,9 +796,19 @@ fun InventoryListScreen(
                 val tableColumnSpacing = layoutState.tableSettings.columnSpacing
                 val isDiscoveringFields = layoutState.isDiscoveringFields
 
-                val isTableView = layoutState.isTableView
-                val currentVisibleColumns = if (isTableView) tableVisibleColumns else cardVisibleColumns
-                val currentAbbreviations = if (isTableView) tableColumnAbbreviations else cardColumnAbbreviations
+                val layoutMode = layoutState.layoutMode
+                val currentVisibleColumns =
+                    if (layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE) {
+                        tableVisibleColumns
+                    } else {
+                        cardVisibleColumns
+                    }
+                val currentAbbreviations =
+                    if (layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE) {
+                        tableColumnAbbreviations
+                    } else {
+                        cardColumnAbbreviations
+                    }
 
                 val panelAlignment = if (panelOnLeft) Alignment.CenterStart else Alignment.CenterEnd
                 Box(modifier = Modifier.align(panelAlignment)) {
@@ -772,7 +820,7 @@ fun InventoryListScreen(
                                 columnAlignments = columnAlignments,
                                 columnWeights = columnWeights,
                                 columnAbbreviations = currentAbbreviations,
-                                showAdvancedSettings = isTableView,
+                                showAdvancedSettings = layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE,
                                 cardColumnSpacing = cardColumnSpacing,
                                 cardImageSpacing = cardImageSpacing,
                                 cardImageSize = cardImageSize,

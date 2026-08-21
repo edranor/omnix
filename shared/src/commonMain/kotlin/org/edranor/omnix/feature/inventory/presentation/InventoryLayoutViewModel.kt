@@ -203,12 +203,12 @@ class InventoryLayoutViewModel(
         }
     }
 
-    fun setTableView(isTableView: Boolean) {
-        _state.update { it.copy(isTableView = isTableView) }
+    fun setLayoutMode(mode: org.edranor.omnix.ui.components.table.LayoutMode) {
+        _state.update { it.copy(layoutMode = mode) }
     }
 
     fun toggleColumn(column: TableColumn) {
-        val isTable = _state.value.isTableView
+        val isTable = _state.value.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE
         val currentVisible = if (isTable) _state.value.tableSettings.visibleColumns else _state.value.cardSettings.visibleColumns
         val updated = if (currentVisible.contains(column)) currentVisible - column else currentVisible + column
         val ordered =
@@ -236,7 +236,7 @@ class InventoryLayoutViewModel(
         val item = list.removeAt(fromIndex)
         list.add(toIndex, item)
 
-        val isTable = _state.value.isTableView
+        val isTable = _state.value.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE
         val currentVisible = if (isTable) _state.value.tableSettings.visibleColumns else _state.value.cardSettings.visibleColumns
         val orderedVisible =
             list.filter {
@@ -317,7 +317,7 @@ class InventoryLayoutViewModel(
         abbr: String,
     ) {
         val catId = activeCategoryId.value
-        val isTable = _state.value.isTableView
+        val isTable = _state.value.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE
         if (isTable) {
             val map = _state.value.tableSettings.abbreviations.toMutableMap()
             if (abbr.isEmpty()) map.remove(column.id) else map[column.id] = abbr
@@ -442,7 +442,7 @@ class InventoryLayoutViewModel(
                     emptyList()
                 }
 
-            val currentVisible = if (_state.value.isTableView) _state.value.tableSettings.visibleColumns else _state.value.cardSettings.visibleColumns
+            val currentVisible = if (_state.value.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE) _state.value.tableSettings.visibleColumns else _state.value.cardSettings.visibleColumns
             val newFields =
                 fields.map { field ->
                     val dynId = "dyn_${field.name}"

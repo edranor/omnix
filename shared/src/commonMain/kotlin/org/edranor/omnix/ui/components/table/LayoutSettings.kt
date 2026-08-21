@@ -46,13 +46,26 @@ data class DetailLayoutSettings(
     val abbreviations: Map<String, String>,
 )
 
+enum class LayoutMode {
+    TABLE,
+    CARD,
+    GALLERY,
+}
+
+data class GalleryLayoutSettings(
+    val itemSize: Float,
+    val captionFieldId: String?,
+    val forceSquareAspect: Boolean,
+)
+
 data class LayoutState(
-    val isTableView: Boolean = true,
+    val layoutMode: LayoutMode = LayoutMode.TABLE,
     val allColumns: List<TableColumn> = emptyList(),
     val columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
     val columnWeights: Map<String, Float> = emptyMap(),
     val cardSettings: CardLayoutSettings = CardLayoutSettings(emptyList(), 32f, 16f, 120f, 120f, 1, 16f, 8f, true, emptySet(), emptyMap()),
     val tableSettings: TableLayoutSettings = TableLayoutSettings(emptyList(), 16f, 0, emptySet(), emptyMap()),
+    val gallerySettings: GalleryLayoutSettings = GalleryLayoutSettings(120f, TableColumn.CatalogCode.id, false),
     val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyList(), emptyList(), emptyMap()),
     val isDiscoveringFields: Boolean = false,
 )

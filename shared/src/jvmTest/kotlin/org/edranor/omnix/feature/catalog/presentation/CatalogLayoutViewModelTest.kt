@@ -88,15 +88,15 @@ class CatalogLayoutViewModelTest {
     fun testInitialState() =
         runTest {
             val state = viewModel.state.value
-            assertTrue(state.isTableView)
+            assertTrue(state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
             assertTrue(true)
         }
 
     @Test
     fun testToggleTableView() =
         runTest {
-            viewModel.setTableView(false)
-            assertFalse(viewModel.state.value.isTableView)
+            viewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
+            assertFalse(viewModel.state.value.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
         }
 
     @Test
@@ -188,7 +188,7 @@ class CatalogLayoutViewModelTest {
             assertEquals("Ttl", viewModel.state.value.tableSettings.abbreviations[col.id])
 
             // Switch to card view to test card abbreviations
-            viewModel.setTableView(false)
+            viewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
             viewModel.setColumnAbbreviation(col, "TtlCard")
             assertEquals("TtlCard", viewModel.state.value.cardSettings.abbreviations[col.id])
         }
@@ -260,14 +260,14 @@ class CatalogLayoutViewModelTest {
             val col = TableColumn.Title
 
             // Table View
-            viewModel.setTableView(true)
+            viewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
             viewModel.toggleTableRepeatedTitleColumn(col)
             assertTrue(viewModel.state.value.tableSettings.repeatedTitleColumnIds.contains(col.id))
             viewModel.toggleTableRepeatedTitleColumn(col)
             assertFalse(viewModel.state.value.tableSettings.repeatedTitleColumnIds.contains(col.id))
 
             // Card View
-            viewModel.setTableView(false)
+            viewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
             viewModel.toggleCardRepeatedTitleColumn(col)
             assertTrue(viewModel.state.value.cardSettings.repeatedTitleColumnIds.contains(col.id))
             viewModel.toggleCardRepeatedTitleColumn(col)
