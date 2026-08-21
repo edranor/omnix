@@ -134,9 +134,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
 
     Card(
         modifier =
-            Modifier
-                .fillMaxWidth()
-                .then(if (forceSquareAspect) Modifier.aspectRatio(1f) else Modifier)
+            Modifier.fillMaxWidth()
                 .then(if (isDraggingOver) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier)
                 .then(dragModifier)
                 .then(clickModifier),
@@ -155,8 +153,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                         onLoadImageBlob = onLoadImageBlob,
                         modifier =
                             Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
+                                .fillMaxWidth().aspectRatio(1f),
                         contentScale = if (forceSquareAspect) ContentScale.Crop else ContentScale.Fit,
                     )
                 }
