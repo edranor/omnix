@@ -10,6 +10,8 @@ jobs:
   build-and-test:
     # Use macOS to ensure iOS targets can compile and test correctly
     runs-on: macos-latest
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx6g"
 
     steps:
       - name: Checkout repository
@@ -25,10 +27,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
 
       - name: Run Detekt & Ktlint checks
-        run: ./gradlew detekt ktlintCheck --no-daemon
+        run: ./gradlew detekt ktlintCheck --no-daemon --max-workers=2
 
       - name: Run Unit Tests
-        run: ./gradlew allTests --no-daemon
+        run: ./gradlew allTests --no-daemon --max-workers=2
 
       - name: Build Project (Dry Run)
-        run: ./gradlew assemble --no-daemon
+        run: ./gradlew assemble --no-daemon --max-workers=2
