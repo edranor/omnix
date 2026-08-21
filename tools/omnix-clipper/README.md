@@ -13,7 +13,7 @@ This extension injects a Heads-Up Display (HUD) download button directly over th
 1. Open Google Chrome and navigate to `chrome://extensions/`.
 2. Enable **Developer mode** using the toggle switch in the top right corner.
 3. Click the **Load unpacked** button in the top left.
-4. Select this directory (`omnix-kmp/tools/omnix-clipper`).
+4. Select this directory (`omnix/tools/omnix-clipper`).
 5. Navigate to any Colnect item or list page, and blue `📥` buttons will automatically appear on the images.
 
 ## Fragility & Maintenance

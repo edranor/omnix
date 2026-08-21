@@ -81,4 +81,59 @@ class InventoryItemModelTest {
         assertNull(detailsModel.inventoryQuantity)
         assertNull(detailsModel.locationSummaries)
     }
+
+    @Test
+    fun testToDomainModel_DefaultValues() {
+        val dbEntity =
+            org.edranor.omnix.database.Inventory_item(
+                id = "item1",
+                reference_item_id = "ref1",
+                condition_id = 2L,
+                status = null,
+                purchase_price = null,
+                acquisition_date = null,
+                custom_attributes = null,
+                created_at = null,
+            )
+
+        val model = dbEntity.toDomainModel()
+
+        assertEquals("item1", model.id)
+        assertEquals("ref1", model.referenceItemId)
+        assertEquals(2L, model.conditionId)
+        assertEquals(InventoryStatus.OWNED, model.status)
+        assertEquals(null, model.purchasePrice)
+        assertEquals(null, model.acquisitionDate)
+        assertEquals("{}", model.customAttributes)
+        assertEquals(emptyList<InventoryItemLocationQuantityModel>(), model.locationQuantities)
+    }
+
+    @Test
+    fun testToDomainModel_ValidStatus() {
+        val dbEntity =
+            org.edranor.omnix.database.Inventory_item(
+                id = "item2",
+                reference_item_id = null,
+                condition_id = null,
+                status = "WANTED",
+                purchase_price = 15.50,
+                acquisition_date = "2023-10-01",
+                custom_attributes = "{\"notes\":\"Test\"}",
+                created_at = null,
+            )
+
+        val locationQuantities =
+            listOf(
+                InventoryItemLocationQuantityModel("loc1", "Album 1", 2),
+            )
+
+        val model = dbEntity.toDomainModel(locationQuantities)
+
+        assertEquals(InventoryStatus.WANTED, model.status)
+        assertEquals(15.50, model.purchasePrice)
+        assertEquals("2023-10-01", model.acquisitionDate)
+        assertEquals("{\"notes\":\"Test\"}", model.customAttributes)
+        assertEquals(1, model.locationQuantities.size)
+        assertEquals("Album 1", model.locationQuantities[0].locationName)
+    }
 }

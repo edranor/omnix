@@ -29,7 +29,7 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 - iOS app: open the `/iosApp` directory in Xcode.
 
 ### Running tests
-- Android tests: `./gradlew :shared:testAndroidHostTest`
+- Android tests: `./gradlew :androidApp:test`
 - Desktop tests: `./gradlew :shared:jvmTest`
 - iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
 

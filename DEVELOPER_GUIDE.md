@@ -121,4 +121,3 @@ Omnix enforces strict static analysis to maintain a pristine codebase.
 
 *   **Ktlint:** Enforces official Kotlin styling rules. Run `./gradlew ktlintFormat` to automatically fix spacing and style violations.
 *   **Detekt:** Analyzes the code for code smells and complexity. Run `./gradlew detekt`.
-*   **GitHub Actions:** The `.github/workflows/ci.yml` pipeline automatically runs on every Push and Pull Request. It executes `ktlintCheck` and runs all Unit Tests (`./gradlew allTests`) on a macOS runner (to ensure iOS compatibility). Your PR will be rejected if these checks fail.
