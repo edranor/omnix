@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FormatAlignCenter
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Card
@@ -142,6 +143,7 @@ data class ColumnSettingsState(
  * @property onTableColumnSpacingChange Callback invoked when the table column gap is adjusted.
  * @property onDiscoverDynamicFields Callback invoked to discover new dynamic fields in the database.
  * @property onToggleCardShowImages Callback invoked to toggle the display of images in the card layout.
+ * @property onResetToBlueprint Callback invoked to reset the layout to the factory blueprint.
  * @property onSaveAsDefault Callback invoked to save the current layout as the default for the category.
  */
 data class ColumnSettingsEvents(
@@ -165,6 +167,7 @@ data class ColumnSettingsEvents(
     val onTableColumnSpacingChange: (Float) -> Unit = {},
     val onDiscoverDynamicFields: () -> Unit = {},
     val onToggleCardShowImages: () -> Unit = {},
+    val onResetToBlueprint: () -> Unit = {},
     val onSaveAsDefault: () -> Unit = {},
 )
 
@@ -202,6 +205,9 @@ fun ColumnSettingsPanel(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
+                TooltipIconButton(text = "Reset to Defaults", onClick = events.onResetToBlueprint) {
+                    Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Reset to Defaults")
+                }
                 TooltipIconButton(text = "Save as Category Default", onClick = events.onSaveAsDefault) {
                     Icon(imageVector = Icons.Outlined.Save, contentDescription = "Save as Category Default")
                 }

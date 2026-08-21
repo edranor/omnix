@@ -1,0 +1,215 @@
+package org.edranor.omnix.feature.settings.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.settings.presentation.DefaultColumnsViewModel
+import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.table.TableColumn
+import org.koin.compose.viewmodel.koinViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DefaultColumnsScreen(
+    onBack: () -> Unit,
+    onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+    onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+    viewModel: DefaultColumnsViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var editingCategory by remember { mutableStateOf<String?>(null) }
+    var showAddCategory by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Default Layouts") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        onSelectFile?.invoke("Import Default Layouts JSON", "") { path ->
+                            // In a real app we'd read the file content here.
+                            // For this MVP, we assume we can read it.
+                        }
+                    }) {
+                        Icon(Icons.Outlined.Upload, contentDescription = "Import JSON")
+                    }
+                    IconButton(onClick = {
+                        onSelectDirectory?.invoke("Export Default Layouts JSON", "") { path ->
+                            // In a real app we'd write to the path.
+                        }
+                    }) {
+                        Icon(Icons.Outlined.Download, contentDescription = "Export JSON")
+                    }
+                    IconButton(onClick = { showAddCategory = true }) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Add Category Blueprint")
+                    }
+                },
+            )
+        },
+    ) { paddingValues ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            contentPadding = PaddingValues(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+        ) {
+            items(state.defaultColumnsByCategory.entries.toList(), key = { it.key }) { (categoryStr, columns) ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { editingCategory = categoryStr },
+                ) {
+                    Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = categoryStr.replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { viewModel.removeCategory(categoryStr) }) {
+                                Icon(Icons.Outlined.Delete, contentDescription = "Delete Blueprint")
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                        Text(
+                            text = columns.joinToString(", ") { it.displayTitle },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddCategory) {
+        var newCat by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddCategory = false },
+            title = { Text("Add Category Blueprint") },
+            text = {
+                OutlinedTextField(
+                    value = newCat,
+                    onValueChange = { newCat = it },
+                    label = { Text("Category Name (e.g. comic)") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (newCat.isNotBlank()) {
+                            viewModel.updateColumnsForCategory(newCat.lowercase(), emptyList())
+                            showAddCategory = false
+                            editingCategory = newCat.lowercase()
+                        }
+                    },
+                ) {
+                    Text("Add")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddCategory = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    editingCategory?.let { category ->
+        val currentColumns = state.defaultColumnsByCategory[category] ?: emptyList()
+        var selectedColumns by remember { mutableStateOf(currentColumns) }
+        var newCustomField by remember { mutableStateOf("") }
+
+        AlertDialog(
+            onDismissRequest = { editingCategory = null },
+            title = { Text("Edit ${category.replaceFirstChar { it.uppercase() }} Columns") },
+            text = {
+                Column {
+                    Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                        val displayColumns = (state.availableColumns + selectedColumns).distinctBy { it.id }
+                        displayColumns.forEach { col ->
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedColumns =
+                                                if (selectedColumns.any { it.id == col.id }) {
+                                                    selectedColumns.filterNot { it.id == col.id }
+                                                } else {
+                                                    selectedColumns + col
+                                                }
+                                        }
+                                        .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = selectedColumns.any { it.id == col.id },
+                                    onCheckedChange = null,
+                                )
+                                Spacer(modifier = Modifier.width(Dimens.paddingMedium))
+                                Text(text = col.displayTitle + if (col is TableColumn.DynamicDetail) " (Custom)" else "")
+                            }
+                        }
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = newCustomField,
+                            onValueChange = { newCustomField = it },
+                            label = { Text("New custom field") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                        IconButton(
+                            onClick = {
+                                if (newCustomField.isNotBlank()) {
+                                    val col = TableColumn.DynamicDetail(newCustomField.trim().lowercase().replace(" ", "_"))
+                                    if (!selectedColumns.any { it.id == col.id }) {
+                                        selectedColumns = selectedColumns + col
+                                    }
+                                    newCustomField = ""
+                                }
+                            },
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = "Add custom field")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.updateColumnsForCategory(category, selectedColumns)
+                        editingCategory = null
+                    },
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingCategory = null }) { Text("Cancel") }
+            },
+        )
+    }
+}

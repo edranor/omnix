@@ -124,6 +124,11 @@ class LayoutSettingsManager(
         databaseSettingsRepository?.upsertSetting(getSettingKey(key, categoryId), columns.joinToString(",") { it.id })
     }
 
+    fun resetCategoryColumns(categoryId: String?) {
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_VISIBLE_COLUMNS, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_CARD_VISIBLE_COLUMNS, categoryId))
+    }
+
     fun loadCardSettings(
         categoryId: String?,
         allColumns: List<TableColumn>,

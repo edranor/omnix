@@ -108,7 +108,7 @@ class InventoryLayoutViewModel(
 
             var schemaDefaultCols =
                 (
-                    (TableColumn.getSmartDefaultsForCategory(category?.name ?: category?.code) + TableColumn.availableInventoryColumns).map {
+                    (org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(databaseSettingsRepository).getDefaultsForCategory(category?.name ?: category?.code) + TableColumn.availableInventoryColumns).map {
                         it.id
                     } + (schemaDefaultTable ?: emptyList())
                 )
@@ -253,6 +253,11 @@ class InventoryLayoutViewModel(
 
         settingsManager.saveAllColumns(activeCategoryId.value, list)
         settingsManager.saveVisibleColumns(activeCategoryId.value, orderedVisible, isTable)
+    }
+
+    fun resetToBlueprint() {
+        settingsManager.resetCategoryColumns(activeCategoryId.value)
+        loadSettingsForCategory()
     }
 
     fun updateDetailFields(

@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Inventory
@@ -40,6 +39,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -555,7 +555,7 @@ fun CatalogScreen(
                             enabled = activeCategoryId != null,
                         ) {
                             androidx.compose.material3.Icon(
-                                imageVector = Icons.Outlined.Dashboard,
+                                imageVector = Icons.Outlined.ViewColumn,
                                 contentDescription = "Design Layout",
                                 tint =
                                     if (activeCategoryId != null) {
@@ -1228,6 +1228,7 @@ fun CatalogScreen(
                                 onReorder = layoutViewModel::reorderColumn,
                                 onToggleSide = { panelOnLeft = !panelOnLeft },
                                 onClose = { showSettingsPanel = false },
+                                onResetToBlueprint = layoutViewModel::resetToBlueprint,
                                 onCardColumnSpacingChange = layoutViewModel::setCardColumnSpacing,
                                 onCardImageSpacingChange = layoutViewModel::setCardImageSpacing,
                                 onCardImageSizeChange = layoutViewModel::setCardImageSize,

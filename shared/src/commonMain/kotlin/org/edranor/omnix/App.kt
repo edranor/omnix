@@ -72,6 +72,8 @@ sealed class AppDestination {
 
     data object TransformationRules : AppDestination()
 
+    data object DefaultLayouts : AppDestination()
+
     data object Inventory : AppDestination()
 
     data class Templates(val returnDestination: AppDestination? = null) : AppDestination()
@@ -393,6 +395,15 @@ fun App(
                                 modifier = Modifier.padding(Dimens.paddingSmall),
                             )
                             NavigationDrawerItem(
+                                label = { Text("Default Layouts") },
+                                selected = currentDestination == AppDestination.DefaultLayouts,
+                                onClick = {
+                                    currentDestination = AppDestination.DefaultLayouts
+                                    scope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
+                            NavigationDrawerItem(
                                 label = { Text("Settings") },
                                 selected = currentDestination == AppDestination.Settings,
                                 onClick = {
@@ -449,6 +460,14 @@ fun App(
                                 onBack = {
                                     currentDestination = AppDestination.Catalog
                                 },
+                            )
+                        is AppDestination.DefaultLayouts ->
+                            org.edranor.omnix.feature.settings.ui.DefaultColumnsScreen(
+                                onBack = {
+                                    currentDestination = AppDestination.Catalog
+                                },
+                                onSelectFile = onSelectFile,
+                                onSelectDirectory = onSelectDirectory,
                             )
                         is AppDestination.Settings ->
                             SettingsScreen(

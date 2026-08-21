@@ -181,21 +181,5 @@ sealed class TableColumn(
                 Quantity,
                 Location,
             )
-
-        /** Returns a smart default list of static columns tailored to the specified category. */
-        fun getSmartDefaultsForCategory(categoryStr: String?): List<TableColumn> {
-            val cat = categoryStr?.lowercase() ?: ""
-            val base = listOf(Image, CatalogCode, Title)
-
-            return when {
-                cat.contains("stamp") -> base + listOf(Issued, Country, FaceValue)
-                cat.contains("coin") -> base + listOf(Issued, Country, FaceValue)
-                cat.contains("banknote") || cat.contains("bank note") -> base + listOf(Issued, Country, FaceValue)
-                cat.contains("postcard") -> base + listOf(Issued, Publisher, Country)
-                cat.contains("comic") -> base + listOf(Issued, Publisher, Variant)
-                cat.contains("book") -> base + listOf(Issued, Publisher, Variant)
-                else -> base + listOf(Variant)
-            }
-        }
     }
 }

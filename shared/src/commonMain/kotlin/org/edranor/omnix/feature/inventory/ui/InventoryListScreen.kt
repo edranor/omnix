@@ -28,7 +28,6 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
@@ -36,6 +35,7 @@ import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -424,7 +424,7 @@ fun InventoryListScreen(
                                 showSortBar = false
                             }
                         }) {
-                            Icon(Icons.Outlined.Dashboard, contentDescription = "Design Layout")
+                            Icon(Icons.Outlined.ViewColumn, contentDescription = "Design Layout")
                         }
                     }
                     val layoutState by layoutViewModel.state.collectAsState()
@@ -797,6 +797,7 @@ fun InventoryListScreen(
                                 onReorder = layoutViewModel::reorderColumn,
                                 onToggleSide = { panelOnLeft = !panelOnLeft },
                                 onClose = { showSettingsPanel = false },
+                                onResetToBlueprint = layoutViewModel::resetToBlueprint,
                                 onCardColumnSpacingChange = layoutViewModel::setCardColumnSpacing,
                                 onCardImageSpacingChange = layoutViewModel::setCardImageSpacing,
                                 onCardImageSizeChange = layoutViewModel::setCardImageSize,
