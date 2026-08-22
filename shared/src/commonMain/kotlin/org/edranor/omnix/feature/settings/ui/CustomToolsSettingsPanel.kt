@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
@@ -126,7 +127,7 @@ fun CustomToolEditorDialog(
     var name by remember { mutableStateOf(tool.name) }
     var type by remember { mutableStateOf(tool.type) }
     var path by remember { mutableStateOf(tool.path) }
-    var arguments by remember { mutableStateOf(tool.arguments) }
+    var arguments by remember { mutableStateOf(TextFieldValue(tool.arguments)) }
 
     var expanded by remember { mutableStateOf(false) }
 
@@ -226,7 +227,14 @@ fun CustomToolEditorDialog(
                             DropdownMenuItem(
                                 text = { Text(p, style = MaterialTheme.typography.bodyMedium) },
                                 onClick = {
-                                    arguments = if (arguments.isEmpty()) p else "$arguments $p"
+                                    val currentText = arguments.text
+                                    val cursorPosition = arguments.selection.start
+                                    val newText = currentText.substring(0, cursorPosition) + p + currentText.substring(cursorPosition)
+                                    arguments =
+                                        arguments.copy(
+                                            text = newText,
+                                            selection = androidx.compose.ui.text.TextRange(cursorPosition + p.length),
+                                        )
                                     placeholdersMenuExpanded = false
                                 },
                             )
@@ -238,7 +246,7 @@ fun CustomToolEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    onSave(tool.copy(name = name, type = type, path = path, arguments = arguments))
+                    onSave(tool.copy(name = name, type = type, path = path, arguments = arguments.text))
                 },
                 enabled = name.isNotBlank() && path.isNotBlank(),
             ) {
