@@ -47,11 +47,16 @@ class ToolExecutor(
                         try {
                             json.decodeFromString<PluginResponse>(outputJson)
                         } catch (e: Exception) {
-                            e.printStackTrace()
-                            null
+                            PluginResponse(
+                                success = false,
+                                errorMessage = "Plugin output invalid JSON:\n$outputJson",
+                            )
                         }
                     } else {
-                        null
+                        PluginResponse(
+                            success = false,
+                            errorMessage = "Plugin returned no output.",
+                        )
                     }
                 }
             }
