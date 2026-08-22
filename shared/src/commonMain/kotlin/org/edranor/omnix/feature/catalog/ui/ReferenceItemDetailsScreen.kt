@@ -171,8 +171,8 @@ fun ReferenceItemDetailsScreen(
             SnackbarHost(hostState = snackbarHostState) { data ->
                 androidx.compose.material3.Snackbar(
                     snackbarData = data,
-                    containerColor = androidx.compose.ui.graphics.Color(0xFF2196F3),
-                    contentColor = androidx.compose.ui.graphics.Color.White,
+                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                    contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onError,
                 )
             }
         },

@@ -61,8 +61,6 @@ class ItemDetailsViewModel(
             if (response != null) {
                 if (response.errorMessage != null) {
                     _uiEvents.emit("Error: ${response.errorMessage}")
-                } else if (response.displayMessage != null) {
-                    _uiEvents.emit(response.displayMessage)
                 }
                 if (response.action == "UPDATE_ITEM" && response.updates != null) {
                     val existingMap = currentItem.details.mapValues { it.value.jsonPrimitive.contentOrNull ?: "" }.toMutableMap()
