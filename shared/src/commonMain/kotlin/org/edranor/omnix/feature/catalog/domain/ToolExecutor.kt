@@ -69,13 +69,15 @@ class ToolExecutor(
             return if (urlEncodeValues) urlEncode(value) else value
         }
 
-        result = result.replace("{id}", processValue(item.id))
-        result = result.replace("{title}", processValue(item.title))
-        result = result.replace("{catalog_code}", processValue(item.catalogCode ?: ""))
-        result = result.replace("{country}", processValue(item.displayCountry ?: item.countryId ?: ""))
-        result = result.replace("{issue_year}", processValue(item.issueYear?.toString() ?: ""))
+        result = result.replace("{reference_item.id}", processValue(item.id))
+        result = result.replace("{reference_item.title}", processValue(item.title))
+        result = result.replace("{reference_item.catalog_code}", processValue(item.catalogCode ?: ""))
+        result = result.replace("{reference_item.country_id}", processValue(item.countryId ?: ""))
+        result = result.replace("{reference_item.country_name}", processValue(item.countryName ?: ""))
+        result = result.replace("{reference_item.display_country}", processValue(item.displayCountry ?: item.countryId ?: ""))
+        result = result.replace("{reference_item.issue_year}", processValue(item.issueYear?.toString() ?: ""))
 
-        val placeholderRegex = "\\{detail:([^}]+)\\}".toRegex()
+        val placeholderRegex = "\\{reference_item\\.details\\.([^}]+)\\}".toRegex()
         result =
             placeholderRegex.replace(result) { matchResult ->
                 val key = matchResult.groupValues[1]
