@@ -179,6 +179,7 @@ fun org.edranor.omnix.database.Reference_item.toDomainModel(): ReferenceItemMode
         countryId = country_id,
         // Raw table doesn't have the joined name
         countryName = null,
+        countryCode = null,
         countryShortName = null,
         title = title,
         issueYear = issue_year,
