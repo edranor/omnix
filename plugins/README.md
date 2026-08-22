@@ -26,8 +26,9 @@ To register a plugin (such as the Node.js sample) so that it appears in your ite
      - *For Node.js on Mac/Linux:* `/usr/local/bin/node` or `/usr/bin/node` (Run `which node` in your terminal to find your exact path).
      - *For Python on Mac/Linux:* `/usr/bin/python3` or your virtual environment path.
      - *For Windows:* `C:\Program Files\nodejs\node.exe` or similar.
-   - **Arguments**: Enter the absolute path to the script you want to run. 
-     - *Example:* `/absolute/path/to/omnix/plugins/samples/sample_plugin.js`
+   - **Arguments**: Enter the path to the script you want to run. 
+     - *Example:* `market_value_estimator.py`
+     - *Note:* Relative paths will automatically look inside your `Documents/Omnix/Plugins/` directory!
      - *Note:* You do not need to use `{table.column}` placeholders for "Local Plugin" types, because the plugin automatically receives the entire JSON item object via `stdin`.
 
 5. **Save**: Click **Save** to apply your changes.

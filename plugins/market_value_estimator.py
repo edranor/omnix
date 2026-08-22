@@ -57,22 +57,28 @@ def main():
             }))
             sys.exit(0)
             
-        # 5. Calculate statistics
-        median_price = statistics.median(prices)
+        # 5. Calculate realistic market value
+        prices.sort()
         
+        if len(prices) >= 5:
+            # Active listings are *asking* prices, which are often inflated dealer retail prices.
+            # They also often include highly graded copies, blocks, or sets that skew the average up.
+            # To get a realistic "street value" for a standard copy, we use the 30th percentile 
+            # (which drops the top 70% of premium/overpriced listings)
+            target_index = int(len(prices) * 0.30)
+            estimate = prices[target_index]
+        else:
+            estimate = statistics.median(prices)
+            
         # We also format a nice display message
-        # But wait, earlier we modified Omnix to IGNORE displayMessage on success to avoid annoyance.
-        # So it will just silently update the item. 
-        # If we DO want a message, we could output it, but the user won't see it (only errors are shown).
-        # We'll put it in anyway just in case they re-enable success messages later.
-        msg = f"Analyzed {len(prices)} listings for '{query}'. Median price: ${median_price:.2f}"
+        msg = f"Analyzed {len(prices)} listings for '{query}'. Estimated street value: ${estimate:.2f}"
         
         # 6. Construct the output response
         response = {
             "success": True,
             "action": "UPDATE_ITEM",
             "updates": {
-                "Market Value": f"${median_price:.2f}"
+                "Market Value": f"${estimate:.2f}"
             },
             "displayMessage": msg,
             "errorMessage": None

@@ -187,6 +187,14 @@ fun CustomToolEditorDialog(
                     label = { Text(if (type == CustomToolType.WEB_URL) "Query String / Suffix" else "Arguments") },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (type == CustomToolType.LOCAL_PLUGIN) {
+                    Text(
+                        "Relative paths automatically resolve to Documents/Omnix/Plugins/",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp),
+                    )
+                }
                 var placeholdersMenuExpanded by remember { mutableStateOf(false) }
                 val placeholders =
                     listOf(

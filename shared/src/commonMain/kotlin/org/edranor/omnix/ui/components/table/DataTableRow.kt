@@ -113,6 +113,8 @@ fun DataTableRow(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDelete: (() -> Unit)? = null,
     onView: (() -> Unit)? = null,
+    tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
+    onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
     onAddToInventory: (() -> Unit)? = null,
     onAddToWishlist: (() -> Unit)? = null,
     onAddToAlbum: (() -> Unit)? = null,
@@ -483,6 +485,8 @@ fun DataTableRow(
                         onAddToInventory = onAddToInventory,
                         onAddToWishlist = onAddToWishlist,
                         onAddToAlbum = onAddToAlbum,
+                        tools = tools,
+                        onExecuteTool = onExecuteTool,
                     )
                 }
             }

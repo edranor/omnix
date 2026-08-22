@@ -200,6 +200,15 @@ actual class ExternalToolsLauncher {
         return dir.absolutePath
     }
 
+    actual fun getDefaultPluginsDir(): String {
+        val userHome = System.getProperty("user.home") ?: "."
+        val dir = File(userHome, "Documents/Omnix/Plugins")
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        return dir.absolutePath
+    }
+
     actual fun launchUrl(url: String): Boolean {
         return try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
@@ -239,6 +248,7 @@ actual class ExternalToolsLauncher {
             commandList.addAll(args)
             val process =
                 ProcessBuilder(commandList)
+                    .directory(File(getDefaultPluginsDir()))
                     .redirectErrorStream(true) // merge stderr into stdout for simple reading, or keep separate?
                     .start()
 

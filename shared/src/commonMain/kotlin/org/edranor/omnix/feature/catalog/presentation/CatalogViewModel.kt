@@ -51,6 +51,7 @@ class CatalogViewModel(
     private val settingsRepository: org.edranor.omnix.data.repository.SettingsRepository?,
     private val exporter: org.edranor.omnix.exporter.CsvExporter?,
     private val jsonExporter: org.edranor.omnix.exporter.JsonExporter? = null,
+    private val toolExecutor: org.edranor.omnix.feature.catalog.domain.ToolExecutor? = null,
 ) : ViewModel() {
     private val _searchQuery = MutableStateFlow("")
 

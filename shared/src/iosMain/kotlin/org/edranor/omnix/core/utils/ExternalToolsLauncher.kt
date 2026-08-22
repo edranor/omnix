@@ -89,6 +89,22 @@ actual class ExternalToolsLauncher {
         return dir
     }
 
+    actual fun getDefaultPluginsDir(): String {
+        val documentDirectory =
+            platform.Foundation.NSSearchPathForDirectoriesInDomains(
+                platform.Foundation.NSDocumentDirectory,
+                platform.Foundation.NSUserDomainMask,
+                true,
+            ).firstOrNull() as? String ?: "."
+        val dir = "$documentDirectory/Omnix/Plugins"
+
+        val fileManager = platform.Foundation.NSFileManager.defaultManager
+        if (!fileManager.fileExistsAtPath(dir)) {
+            fileManager.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
+        }
+        return dir
+    }
+
     actual fun launchUrl(url: String): Boolean {
         // Implementation for iOS using UIApplication.sharedApplication().openURL() could go here
         return false

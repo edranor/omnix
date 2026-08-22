@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
@@ -42,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 
 /**
@@ -64,6 +66,8 @@ fun ReferenceItemContextMenu(
     onAddToInventory: (() -> Unit)? = null,
     onAddToWishlist: (() -> Unit)? = null,
     onAddToAlbum: (() -> Unit)? = null,
+    tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
+    onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val externalUrl = item.getExternalUrl()
@@ -181,6 +185,40 @@ fun ReferenceItemContextMenu(
                         onAddToAlbum()
                     },
                 )
+            }
+
+            if (tools.isNotEmpty() && onExecuteTool != null) {
+                androidx.compose.material3.HorizontalDivider(
+                    modifier = Modifier.padding(vertical = org.edranor.omnix.theme.Dimens.paddingSmall),
+                )
+                Text(
+                    "Tools",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+                tools.forEach { tool ->
+                    DropdownMenuItem(
+                        text = { Text(tool.name) },
+                        leadingIcon = {
+                            if (tool.type == org.edranor.omnix.core.domain.tools.CustomToolType.WEB_URL) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                    contentDescription = null,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Outlined.Build,
+                                    contentDescription = null,
+                                )
+                            }
+                        },
+                        onClick = {
+                            expanded = false
+                            onExecuteTool(tool)
+                        },
+                    )
+                }
             }
 
             if (onDelete != null) {
