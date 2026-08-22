@@ -62,6 +62,13 @@ fun <T : TableRowData> CatalogGalleryView(
     onImageDropped: ((String, ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onViewReferenceItem: ((String) -> Unit)? = null,
+    tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
+    onExecuteTool: (
+        (
+            org.edranor.omnix.core.domain.tools.CustomTool,
+            org.edranor.omnix.feature.catalog.domain.ReferenceItemModel,
+        ) -> Unit
+    )? = null,
     gridState: LazyGridState = rememberLazyGridState(),
 ) {
     LaunchedEffect(gridState, items.size) {
@@ -95,6 +102,8 @@ fun <T : TableRowData> CatalogGalleryView(
                 onImageDropped = onImageDropped,
                 onLoadImageBlob = onLoadImageBlob,
                 onView = onViewReferenceItem,
+                tools = tools,
+                onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
             )
         }
     }
@@ -112,6 +121,8 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
     onImageDropped: ((String, ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onView: ((String) -> Unit)? = null,
+    tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
+    onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
 

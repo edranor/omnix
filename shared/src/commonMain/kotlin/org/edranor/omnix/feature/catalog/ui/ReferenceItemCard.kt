@@ -110,6 +110,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
     onAddToInventory: (() -> Unit)? = null,
     onAddToWishlist: (() -> Unit)? = null,
     onAddToAlbum: (() -> Unit)? = null,
+    tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
+    onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
@@ -371,6 +373,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                         onAddToInventory = onAddToInventory,
                         onAddToWishlist = onAddToWishlist,
                         onAddToAlbum = onAddToAlbum,
+                        tools = tools,
+                        onExecuteTool = onExecuteTool,
                     )
                 }
             }

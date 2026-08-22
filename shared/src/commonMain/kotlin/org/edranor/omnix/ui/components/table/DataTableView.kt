@@ -85,6 +85,13 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
     onAddToInventory: ((String) -> Unit)? = null,
     onAddToWishlist: ((String) -> Unit)? = null,
     onAddToAlbum: ((String) -> Unit)? = null,
+    tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
+    onExecuteTool: (
+        (
+            org.edranor.omnix.core.domain.tools.CustomTool,
+            org.edranor.omnix.feature.catalog.domain.ReferenceItemModel,
+        ) -> Unit
+    )? = null,
     modifier: Modifier = Modifier,
 ) {
     val titleColumns = visibleColumns.take(tableTitleFieldCount)
@@ -268,6 +275,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
                                 onAddToInventory = onAddToInventory?.let { { it(item.id) } },
                                 onAddToWishlist = onAddToWishlist?.let { { it(item.id) } },
                                 onAddToAlbum = onAddToAlbum?.let { { it(item.id) } },
+                                tools = tools,
+                                onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
                                 modifier = Modifier.animateItem(),
                             )
                             if (index < groupItems.lastIndex || groupIndex < groupedItems.lastIndex) {

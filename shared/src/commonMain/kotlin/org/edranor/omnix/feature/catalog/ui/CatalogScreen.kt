@@ -131,6 +131,11 @@ fun CatalogScreen(
     var addToAlbumItemId by remember { mutableStateOf<String?>(null) }
 
     val layoutState by layoutViewModel.state.collectAsState()
+    LaunchedEffect(Unit) {
+        viewModel.uiEvents.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
     val layoutMode = layoutState.layoutMode
     val allColumns = layoutState.allColumns
     val tableVisibleColumns = layoutState.tableSettings.visibleColumns
@@ -341,6 +346,7 @@ fun CatalogScreen(
     }
 
     val variantCache by viewModel.variantCache.collectAsState()
+    val tools by viewModel.customTools.collectAsState()
 
     val categories by viewModel.categories.collectAsState()
     val activeCategoryId by viewModel.activeCategoryId.collectAsState()
@@ -1196,6 +1202,8 @@ fun CatalogScreen(
                                         id ->
                                     addToAlbumItemId = id
                                 },
+                                tools = tools,
+                                onExecuteTool = { tool, item -> viewModel.executeTool(tool, item) },
                             )
                         }
                         org.edranor.omnix.ui.components.table.LayoutMode.CARD -> {
@@ -1241,6 +1249,8 @@ fun CatalogScreen(
                                         id ->
                                     addToAlbumItemId = id
                                 },
+                                tools = tools,
+                                onExecuteTool = { tool, item -> viewModel.executeTool(tool, item) },
                                 listState = listState,
                             )
                         }
@@ -1257,6 +1267,8 @@ fun CatalogScreen(
                                 onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                                 onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                                 onViewReferenceItem = { id -> onViewItem(id, false) },
+                                tools = tools,
+                                onExecuteTool = { tool, item -> viewModel.executeTool(tool, item) },
                             )
                         }
                     }
