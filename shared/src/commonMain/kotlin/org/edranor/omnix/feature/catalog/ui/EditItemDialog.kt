@@ -189,7 +189,8 @@ fun EditItemDialog(
     val isTitleBlank = title.isBlank()
     val isDynamicFieldBlank =
         detailsList.any { (key, value) ->
-            if (key.isBlank() || value.isBlank()) return@any true
+            if (key.isBlank()) return@any true
+
             val rule =
                 validationRules.firstOrNull {
                     it.name.equals(key, ignoreCase = true) || it.import_aliases?.any {
@@ -197,6 +198,12 @@ fun EditItemDialog(
                         alias.equals(key, ignoreCase = true)
                     } == true
                 }
+
+            if (value.isBlank()) {
+                if (rule?.required == true) return@any true
+                return@any false
+            }
+
             if (rule != null) {
                 if (rule.type == "number" && value.toDoubleOrNull() == null) return@any true
                 if (rule.regex != null && !Regex(rule.regex).matches(value)) return@any true
