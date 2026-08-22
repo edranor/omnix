@@ -21,8 +21,12 @@ package org.edranor.omnix.feature.catalog.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
@@ -54,15 +58,52 @@ class ItemDetailsViewModel(
         val currentItem = _item.value ?: return
         viewModelScope.launch {
             val response = toolExecutor?.execute(tool, currentItem)
-            if (response != null && response.action == "UPDATE_ITEM") {
-                // Here we would apply the response updates to the item and save to repository
-                // E.g. referenceItemsRepository.updateDetails(currentItem.id, response.updates)
-                println("Plugin returned updates: ${response.updates}")
+            if (response != null) {
+                if (response.errorMessage != null) {
+                    _uiEvents.emit("Error: ${response.errorMessage}")
+                } else if (response.displayMessage != null) {
+                    _uiEvents.emit(response.displayMessage)
+                }
+                if (response.action == "UPDATE_ITEM" && response.updates != null) {
+                    val existingMap = currentItem.details.mapValues { it.value.jsonPrimitive.contentOrNull ?: "" }.toMutableMap()
+                    var newTitle = currentItem.title
+                    var newIssueDate = currentItem.issueDate
+                    var newFaceValue = currentItem.faceValue
+                    var newDenominationText = currentItem.denominationName
+
+                    response.updates.forEach { (k, v) ->
+                        when (k) {
+                            "title" -> newTitle = v
+                            "issue_date" -> newIssueDate = v
+                            "face_value" -> newFaceValue = v
+                            "denomination_name" -> newDenominationText = v
+                            else -> existingMap[k] = v
+                        }
+                    }
+
+                    updateItemDetails(
+                        title = newTitle,
+                        issueDate = newIssueDate,
+                        faceValue = newFaceValue,
+                        denominationText = newDenominationText,
+                        updatedDetailsMap = existingMap,
+                        majorVariantRootSourceId = currentItem.majorVariantRootSourceId,
+                        majorVariantRootSourceRef = currentItem.majorVariantRootSourceRef,
+                        minorVariantRootSourceId = currentItem.minorVariantRootSourceId,
+                        minorVariantRootSourceRef = currentItem.minorVariantRootSourceRef,
+                        overprintRootSourceId = currentItem.overprintRootSourceId,
+                        overprintRootSourceRef = currentItem.overprintRootSourceRef,
+                        updatedCatalogs = currentItem.allCatalogs,
+                    )
+                }
             }
         }
     }
 
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+    private val _uiEvents = MutableSharedFlow<String>()
+    val uiEvents = _uiEvents.asSharedFlow()
 
     private val _item = MutableStateFlow<ReferenceItemModel?>(null)
     val item: StateFlow<ReferenceItemModel?> = _item.asStateFlow()
