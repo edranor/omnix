@@ -65,8 +65,12 @@ actual class AlbumEasyRunner {
             } else {
                 AlbumEasyResult(false, output.ifBlank { "AlbumEasy exited with code $exitCode" })
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (e: java.io.IOException) {
+            AlbumEasyResult(false, "IO Exception occurred: ${e.message}")
+        } catch (e: InterruptedException) {
+            AlbumEasyResult(false, "Interrupted: ${e.message}")
+        } catch (e: SecurityException) {
+            // Suppress
             AlbumEasyResult(false, "Exception occurred: ${e.message}")
         }
     }

@@ -63,7 +63,9 @@ actual fun Modifier.onExternalImageDrop(
                         val dragData = event.dragData()
                         if (dragData !is DragData.FilesList) return false
 
-                        val firstFileUri = dragData.readFiles().firstOrNull() ?: return false
+                        val files = dragData.readFiles()
+                        if (files.isEmpty()) return false
+                        val firstFileUri = files.first()
 
                         coroutineScope.launch(Dispatchers.IO) {
                             try {
@@ -88,8 +90,10 @@ actual fun Modifier.onExternalImageDrop(
                                 val baos = ByteArrayOutputStream()
                                 ImageIO.write(resizedImage, "jpg", baos)
                                 onDrop(baos.toByteArray())
-                            } catch (e: Exception) {
-                                e.printStackTrace()
+                            } catch (e: java.io.IOException) {
+                                // Ignore IO exceptions during drop
+                            } catch (e: IllegalArgumentException) {
+                                // Ignore invalid image arguments
                             }
                         }
                         return true

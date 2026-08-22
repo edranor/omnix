@@ -246,7 +246,11 @@ class CatalogViewModel(
                             if (it is kotlinx.serialization.json.JsonArray) {
                                 it.map {
                                         el ->
-                                    if (el is kotlinx.serialization.json.JsonPrimitive) el.toString().replace("\"", "") else el.toString().replace("\"", "")
+                                                                        if (el is kotlinx.serialization.json.JsonPrimitive) {
+                                        el.toString().replace("\"", "")
+                                    } else {
+                                        el.toString().replace("\"", "")
+                                    }
                                 }.toSet()
                             } else {
                                 emptySet()

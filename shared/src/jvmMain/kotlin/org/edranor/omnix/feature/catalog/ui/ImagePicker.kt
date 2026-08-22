@@ -83,8 +83,9 @@ actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -> Unit): () -
                             try {
                                 val bytes = selectedFile.readBytes()
                                 currentOnImagePicked(bytes)
-                            } catch (e: Exception) {
-                                e.printStackTrace()
+                            } catch (e: java.io.IOException) {
+                            } catch (e: SecurityException) {
+                                // Suppress
                             }
                         } else {
                             setErrorPath(selectedFile.absolutePath)
