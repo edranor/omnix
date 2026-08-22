@@ -185,7 +185,7 @@ fun CustomToolEditorDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    text = "Placeholders: {id}, {title}, {catalog_code}, {country}, {issue_year}, {detail:KEY}",
+                    text = "Placeholders: {reference_item.title}, {reference_item.catalog_code}, {reference_item.display_country}, {reference_item.details.KEY}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

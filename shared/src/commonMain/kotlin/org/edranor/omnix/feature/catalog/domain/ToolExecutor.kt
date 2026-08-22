@@ -98,7 +98,10 @@ class ToolExecutor(
             } else {
                 base
             }
-        return fullUrl.replace(" ", "%20")
+        return fullUrl
+            .replace(" ", "%20")
+            .replace("{", "%7B")
+            .replace("}", "%7D")
     }
 
     private fun parseArguments(argsString: String): List<String> {
