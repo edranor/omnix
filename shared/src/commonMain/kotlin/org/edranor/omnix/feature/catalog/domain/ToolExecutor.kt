@@ -11,6 +11,7 @@ import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.PluginResponse
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.core.utils.urlEncode
 
 class ToolExecutor(
     private val launcher: ExternalToolsLauncher,
@@ -21,8 +22,9 @@ class ToolExecutor(
         tool: CustomTool,
         item: ReferenceItemModel,
     ): PluginResponse? {
-        val substitutedPath = substitutePlaceholders(tool.path, item)
-        val substitutedArgs = substitutePlaceholders(tool.arguments, item)
+        val isWebUrl = tool.type == CustomToolType.WEB_URL
+        val substitutedPath = substitutePlaceholders(tool.path, item, isWebUrl)
+        val substitutedArgs = substitutePlaceholders(tool.arguments, item, isWebUrl)
 
         return withContext(Dispatchers.Default) {
             when (tool.type) {
@@ -59,19 +61,26 @@ class ToolExecutor(
     private fun substitutePlaceholders(
         text: String,
         item: ReferenceItemModel,
+        urlEncodeValues: Boolean,
     ): String {
         var result = text
-        result = result.replace("{id}", item.id)
-        result = result.replace("{title}", item.title)
-        result = result.replace("{catalog_code}", item.catalogCode ?: "")
-        result = result.replace("{country}", item.countryId ?: "")
-        result = result.replace("{issue_year}", item.issueYear?.toString() ?: "")
+
+        fun processValue(value: String): String {
+            return if (urlEncodeValues) urlEncode(value) else value
+        }
+
+        result = result.replace("{id}", processValue(item.id))
+        result = result.replace("{title}", processValue(item.title))
+        result = result.replace("{catalog_code}", processValue(item.catalogCode ?: ""))
+        result = result.replace("{country}", processValue(item.countryId ?: ""))
+        result = result.replace("{issue_year}", processValue(item.issueYear?.toString() ?: ""))
 
         val placeholderRegex = "\\{detail:([^}]+)\\}".toRegex()
         result =
             placeholderRegex.replace(result) { matchResult ->
                 val key = matchResult.groupValues[1]
-                item.details[key]?.jsonPrimitive?.contentOrNull ?: ""
+                val value = item.details[key]?.jsonPrimitive?.contentOrNull ?: ""
+                processValue(value)
             }
 
         return result
