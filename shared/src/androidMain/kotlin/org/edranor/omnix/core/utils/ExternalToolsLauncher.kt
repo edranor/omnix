@@ -71,4 +71,18 @@ actual class ExternalToolsLauncher {
         }
         return dir.absolutePath
     }
+
+    actual fun launchUrl(url: String): Boolean {
+        // Implementation would use Context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        return false
+    }
+
+    actual fun launchCommand(executable: String, args: List<String>): Boolean {
+        return false
+    }
+
+    actual fun executePlugin(executable: String, args: List<String>, stdin: String): String? {
+        return null
+    }
+
 }

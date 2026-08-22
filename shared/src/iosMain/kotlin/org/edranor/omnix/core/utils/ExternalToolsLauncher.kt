@@ -88,4 +88,19 @@ actual class ExternalToolsLauncher {
 
         return dir
     }
+
+    actual fun launchUrl(url: String): Boolean {
+        // Implementation for iOS using UIApplication.sharedApplication().openURL() could go here
+        return false
+    }
+
+    actual fun launchCommand(executable: String, args: List<String>): Boolean {
+        return false
+    }
+
+
+    actual fun executePlugin(executable: String, args: List<String>, stdin: String): String? {
+        return null
+    }
+
 }

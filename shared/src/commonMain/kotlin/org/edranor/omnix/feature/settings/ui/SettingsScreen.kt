@@ -113,7 +113,7 @@ fun SettingsScreen(
     }
 
     var selectedTabIndex by remember { androidx.compose.runtime.mutableStateOf(0) }
-    val tabs = if (onSelectDirectory != null) listOf("General", "Locations", "AlbumEasy") else listOf("General")
+    val tabs = if (onSelectDirectory != null) listOf("General", "Locations", "AlbumEasy", "Tools") else listOf("General", "Tools")
 
     Scaffold(
         topBar = {
@@ -172,8 +172,8 @@ fun SettingsScreen(
                         .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
             ) {
-                when (selectedTabIndex) {
-                    0 -> {
+                when (tabs[selectedTabIndex]) {
+                    "General" -> {
                         // General Tab
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -318,7 +318,7 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    1 -> {
+                    "Locations" -> {
                         // Locations Tab
                         if (onSelectDirectory != null) {
                             Card(
@@ -459,7 +459,7 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    2 -> {
+                    "AlbumEasy" -> {
                         // External Tools Tab
                         if (onSelectDirectory != null) {
                             Card(
@@ -577,6 +577,9 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                    }
+                    "Tools" -> {
+                        CustomToolsSettingsPanel()
                     }
                 }
             }

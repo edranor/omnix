@@ -86,4 +86,21 @@ expect class ExternalToolsLauncher() {
      * Gets the default location for templates (e.g., Documents/Omnix/Templates).
      */
     fun getDefaultTemplatesDir(): String
+
+    /**
+     * Launches a URL in the default web browser.
+     */
+    fun launchUrl(url: String): Boolean
+
+    /**
+     * Launches an external command/executable with arguments.
+     */
+    fun launchCommand(executable: String, args: List<String>): Boolean
+
+
+    /**
+     * Executes a plugin and returns its stdout output.
+     */
+    fun executePlugin(executable: String, args: List<String>, stdin: String): String?
+
 }

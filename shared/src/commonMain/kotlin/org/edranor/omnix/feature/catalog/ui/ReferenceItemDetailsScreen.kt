@@ -44,6 +44,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -54,7 +56,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -126,6 +132,11 @@ fun ReferenceItemDetailsScreen(
     val allTags by viewModel.allTags.collectAsState()
     val tagsFieldName by viewModel.tagsFieldName.collectAsState()
     val inventorySummary by viewModel.inventorySummary.collectAsState()
+    val customTools by viewModel.customTools.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.loadCustomTools()
+    }
 
     LaunchedEffect(itemId) {
         viewModel.loadItem(itemId)
@@ -174,6 +185,47 @@ fun ReferenceItemDetailsScreen(
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        var toolsExpanded by remember { mutableStateOf(false) }
+                        if (customTools.isNotEmpty()) {
+                            Box {
+                                TooltipBox(
+                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                    ),
+                                    tooltip = { PlainTooltip { Text("External Tools") } },
+                                    state = rememberTooltipState(),
+                                ) {
+                                    IconButton(onClick = { toolsExpanded = true }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Build,
+                                            contentDescription = "External Tools",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = toolsExpanded,
+                                    onDismissRequest = { toolsExpanded = false }
+                                ) {
+                                    customTools.forEach { tool ->
+                                        DropdownMenuItem(
+                                            text = { Text(tool.name) },
+                                            onClick = {
+                                                toolsExpanded = false
+                                                viewModel.executeTool(tool)
+                                            },
+                                            leadingIcon = {
+                                                if (tool.type == org.edranor.omnix.core.domain.tools.CustomToolType.WEB_URL) {
+                                                    Icon(Icons.Outlined.Search, contentDescription = null)
+                                                } else {
+                                                    Icon(Icons.Outlined.Build, contentDescription = null)
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         TooltipBox(
                             positionProvider =
                                 TooltipDefaults.rememberTooltipPositionProvider(

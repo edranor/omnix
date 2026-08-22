@@ -1,0 +1,213 @@
+package org.edranor.omnix.feature.settings.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.core.domain.tools.CustomToolType
+import org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel
+import org.koin.compose.viewmodel.koinViewModel
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+@OptIn(ExperimentalUuidApi::class)
+@Composable
+fun CustomToolsSettingsPanel(
+    viewModel: CustomToolsViewModel = koinViewModel()
+) {
+    val tools by viewModel.tools.collectAsState()
+    var editingTool by remember { mutableStateOf<CustomTool?>(null) }
+    var isEditing by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "External Tools",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Button(
+                onClick = {
+                    editingTool = CustomTool.createNew()
+                    isEditing = true
+                }
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Add Tool")
+            }
+        }
+
+        Text(
+            text = "Configure external applications or websites that can be launched from item details.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        if (tools.isEmpty()) {
+            Text(
+                text = "No tools configured.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(vertical = 16.dp)
+            )
+        } else {
+            tools.forEach { tool ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = tool.name, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = "${tool.type}: ${tool.path}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row {
+                            IconButton(onClick = {
+                                editingTool = tool
+                                isEditing = true
+                            }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Edit")
+                            }
+                            IconButton(onClick = { viewModel.removeTool(tool.id) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (isEditing && editingTool != null) {
+        CustomToolEditorDialog(
+            tool = editingTool!!,
+            onDismiss = { isEditing = false },
+            onSave = { updatedTool ->
+                val exists = tools.any { it.id == updatedTool.id }
+                if (exists) {
+                    viewModel.updateTool(updatedTool)
+                } else {
+                    viewModel.addTool(updatedTool)
+                }
+                isEditing = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CustomToolEditorDialog(
+    tool: CustomTool,
+    onDismiss: () -> Unit,
+    onSave: (CustomTool) -> Unit
+) {
+    var name by remember { mutableStateOf(tool.name) }
+    var type by remember { mutableStateOf(tool.type) }
+    var path by remember { mutableStateOf(tool.path) }
+    var arguments by remember { mutableStateOf(tool.arguments) }
+
+    var expanded by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (tool.name == "New Tool") "Add Tool" else "Edit Tool") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                ExposedDropdownMenuBox(
+                    expanded = expanded,
+                    onExpandedChange = { expanded = !expanded }
+                ) {
+                    OutlinedTextField(
+                        value = type.name,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Tool Type") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false }
+                    ) {
+                        CustomToolType.values().forEach { t ->
+                            DropdownMenuItem(
+                                text = { Text(t.name) },
+                                onClick = {
+                                    type = t
+                                    expanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = path,
+                    onValueChange = { path = it },
+                    label = { Text(if (type == CustomToolType.WEB_URL) "Base URL" else "Executable Path") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = arguments,
+                    onValueChange = { arguments = it },
+                    label = { Text(if (type == CustomToolType.WEB_URL) "Query String / Suffix" else "Arguments") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "Placeholders: {id}, {title}, {catalog_code}, {country}, {issue_year}, {detail:KEY}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(tool.copy(name = name, type = type, path = path, arguments = arguments))
+                },
+                enabled = name.isNotBlank() && path.isNotBlank()
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
