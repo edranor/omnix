@@ -1,10 +1,12 @@
 package org.edranor.omnix.feature.settings.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -184,11 +186,53 @@ fun CustomToolEditorDialog(
                     label = { Text(if (type == CustomToolType.WEB_URL) "Query String / Suffix" else "Arguments") },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text(
-                    text = "Placeholders: {reference_item.title}, {reference_item.catalog_code}, {reference_item.display_country}, {reference_item.details.KEY}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                var placeholdersMenuExpanded by remember { mutableStateOf(false) }
+                val placeholders =
+                    listOf(
+                        "{reference_item.id}",
+                        "{reference_item.title}",
+                        "{reference_item.catalog_code}",
+                        "{reference_item.country_id}",
+                        "{reference_item.display_country}",
+                        "{reference_item.issue_year}",
+                        "{reference_item.details.KEY}",
+                    )
+
+                Box {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "Insert Placeholder",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { placeholdersMenuExpanded = true }) {
+                            Icon(
+                                Icons.Default.Info,
+                                contentDescription = "Placeholders",
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = placeholdersMenuExpanded,
+                        onDismissRequest = { placeholdersMenuExpanded = false },
+                    ) {
+                        placeholders.forEach { p ->
+                            DropdownMenuItem(
+                                text = { Text(p, style = MaterialTheme.typography.bodyMedium) },
+                                onClick = {
+                                    arguments = if (arguments.isEmpty()) p else "$arguments $p"
+                                    placeholdersMenuExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
