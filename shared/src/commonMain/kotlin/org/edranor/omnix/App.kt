@@ -242,7 +242,7 @@ fun App(
                                 NavigationDrawerItem(
                                     label = { Text("Import Data...") },
                                     selected = false,
-                                    onClick = { if (!onImportRequested()) {} },
+                                    onClick = { onImportRequested() },
                                     modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                                 )
                                 NavigationDrawerItem(
@@ -333,12 +333,19 @@ fun App(
                             var categoryDefaultsExpanded by remember { mutableStateOf(false) }
                             NavigationDrawerItem(
                                 label = { Text("Category Defaults") },
-                                selected = currentDestination == AppDestination.DefaultLayouts || currentDestination == AppDestination.DefaultGrading,
+                                selected =
+                                    currentDestination == AppDestination.DefaultLayouts ||
+                                        currentDestination == AppDestination.DefaultGrading,
                                 onClick = { categoryDefaultsExpanded = !categoryDefaultsExpanded },
                                 modifier = Modifier.padding(Dimens.paddingSmall),
                                 badge = {
                                     Icon(
-                                        imageVector = if (categoryDefaultsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                        imageVector =
+                                            if (categoryDefaultsExpanded) {
+                                                Icons.Outlined.ExpandLess
+                                            } else {
+                                                Icons.Outlined.ExpandMore
+                                            },
                                         contentDescription = null,
                                     )
                                 },
