@@ -115,7 +115,83 @@ Because Jetpack Compose makes it incredibly easy to nest UI components, files ca
 
 ---
 
-## 8. Code Quality & CI/CD
+## 8. External Tools & Plugin API Architecture
+
+Omnix supports an extensible plugin architecture using a language-agnostic **Two-Way JSON Stdio Pipeline**. This design explicitly keeps heavy, specialized operations (like OpenCV image processing, ML grading, or web scraping) out of the Kotlin core, delegating them to independent scripts (e.g., Python, Rust, Node.js).
+
+### The Pipeline Flow
+
+1. **Invocation**: When a user selects a `LOCAL_PLUGIN` from the Omnix UI, `ExternalToolsLauncher` (implemented via `ProcessBuilder` on the JVM) spawns the target executable as a background subprocess.
+2. **Standard Input (Stdin)**: Omnix immediately serializes the active `ReferenceItemModel` into a JSON string and pipes it directly into the plugin's Standard Input stream.
+3. **Processing**: The external plugin parses the JSON, performs its specialized logic, and constructs a response.
+4. **Standard Output (Stdout)**: The plugin must emit a JSON object matching the `PluginResponse` schema to its Standard Output stream.
+5. **Consumption**: Omnix reads the Stdout stream, decodes the JSON payload, and dispatches the requested actions (e.g., updating the item in the local SQLite database).
+
+*Note: On mobile targets (`iosMain`, `androidMain`), `LOCAL_APP` and `LOCAL_PLUGIN` commands gracefully return null due to native OS subprocess sandboxing restrictions. `WEB_URL` tools remain fully supported via URL Intents.*
+
+### Plugin Input Schema
+Omnix passes the full `ReferenceItemModel` via `stdin`.
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "title": "Penny Black",
+  "catalogCode": "SG2",
+  "categoryId": "stamps",
+  "countryId": "gb",
+  "details": {
+    "color": "Black",
+    "perforation": "14"
+  }
+}
+```
+
+### Plugin Output Schema (`PluginResponse`)
+The plugin must output valid JSON matching this structure:
+```json
+{
+  "action": "UPDATE_ITEM",
+  "updates": {
+    "detail:color": "Intense Black",
+    "catalogCode": "SG3"
+  },
+  "message": "Successfully identified via OpenCV"
+}
+```
+
+### Example Plugin (Python)
+
+```python
+#!/usr/bin/env python3
+import sys
+import json
+
+def process_item():
+    # 1. Read the ReferenceItemModel JSON from Omnix via Stdin
+    input_data = sys.stdin.read()
+    item = json.loads(input_data)
+    
+    # 2. Perform specialized logic (e.g. OpenCV image matching)
+    detected_color = "Intense Black" # Mock result
+    
+    # 3. Construct the PluginResponse
+    response = {
+        "action": "UPDATE_ITEM",
+        "updates": {
+            "detail:color": detected_color
+        }
+    }
+    
+    # 4. Write back to Omnix via Stdout
+    print(json.dumps(response))
+    sys.exit(0)
+
+if __name__ == "__main__":
+    process_item()
+```
+
+
+
+## 9. Code Quality & CI/CD
 
 Omnix enforces strict static analysis to maintain a pristine codebase.
 
