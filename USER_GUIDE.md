@@ -322,11 +322,12 @@ You can configure tools via **Settings > Tools**:
 3. **Local Plugins (Two-Way JSON Pipeline)**: Power-user feature! Omnix will spawn a background script (e.g., a Python script using OpenCV for Stamp Identification) and pipe the item's complete metadata to it as JSON. If the script outputs a formatted `PluginResponse`, Omnix will instantly intercept it and update the item in the database. (Desktop only).
 
 **Available Placeholders:**
-- `{id}`: Internal UUID
-- `{title}`: Item Title
-- `{catalog_code}`: Catalog Reference
-- `{country}`: Country ID
-- `{detail:X}`: Fetches any dynamic schema field (e.g., `{detail:color}` or `{detail:perforation}`)
+- `{reference_item.id}`: Internal UUID
+- `{reference_item.title}`: Item Title
+- `{reference_item.catalog_code}`: Catalog Reference
+- `{reference_item.display_country}`: Human-readable country name or code
+- `{reference_item.country_id}`: Raw internal country ID
+- `{reference_item.details.X}`: Fetches any dynamic schema field (e.g., `{reference_item.details.color}`)
 
 To trigger a tool, click the **Wrench Icon** in the top-right corner of the Item Details screen.
 

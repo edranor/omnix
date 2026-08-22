@@ -151,7 +151,7 @@ The plugin must output valid JSON matching this structure:
 {
   "action": "UPDATE_ITEM",
   "updates": {
-    "detail:color": "Intense Black",
+    "reference_item.details.color": "Intense Black",
     "catalogCode": "SG3"
   },
   "message": "Successfully identified via OpenCV"
@@ -177,7 +177,7 @@ def process_item():
     response = {
         "action": "UPDATE_ITEM",
         "updates": {
-            "detail:color": detected_color
+            "reference_item.details.color": detected_color
         }
     }
     
