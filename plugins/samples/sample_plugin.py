@@ -7,6 +7,7 @@ processes it, and writes a PluginResponse JSON to standard output (stdout).
 """
 import sys
 import json
+import datetime
 
 def main():
     # 1. Read input JSON from stdin
@@ -23,12 +24,16 @@ def main():
         country = item.get("countryName", "Unknown Country")
         
         # 3. Perform your custom logic here!
-        # (e.g., querying an API, opening a browser, parsing data)
+        now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         message = f"Successfully processed '{title}' from {country} using Python!"
 
         # 4. Construct the output response
         response = {
             "success": True,
+            "action": "UPDATE_ITEM",
+            "updates": {
+                "PluginTest": f"Python Sample Plugin run at {now}"
+            },
             "displayMessage": message,
             "errorMessage": None
         }

@@ -23,12 +23,16 @@ function main() {
         const country = item.countryName || "Unknown Country";
         
         // 3. Perform your custom logic here!
-        // (e.g., querying an API, opening a browser, parsing data)
+        const now = new Date().toLocaleString();
         const message = `Successfully processed '${title}' from ${country} using Node.js!`;
 
         // 4. Construct the output response
         const response = {
             success: true,
+            action: "UPDATE_ITEM",
+            updates: {
+                "PluginTest": `Node.js Sample Plugin run at ${now}`
+            },
             displayMessage: message,
             errorMessage: null
         };

@@ -20,11 +20,14 @@ COUNTRY=$(echo "$INPUT_JSON" | jq -r '.countryName // "Unknown Country"')
 
 # 3. Perform your custom logic here!
 MESSAGE="Successfully processed '${TITLE}' from ${COUNTRY} using Bash and jq!"
+NOW=$(date +"%Y-%m-%d %H:%M:%S")
+PLUGIN_TEST="Bash Sample Plugin run at $NOW"
 
 # 4. Construct the output response
 # 5. Output the result to stdout
 jq -n \
   --arg msg "$MESSAGE" \
-  '{ success: true, displayMessage: $msg, errorMessage: null }'
+  --arg test "$PLUGIN_TEST" \
+  '{ success: true, action: "UPDATE_ITEM", updates: { "PluginTest": $test }, displayMessage: $msg, errorMessage: null }'
 
 exit 0
