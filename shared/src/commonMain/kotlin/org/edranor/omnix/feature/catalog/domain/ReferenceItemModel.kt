@@ -82,7 +82,7 @@ data class ReferenceItemModel(
     val categoryName: String? = null,
     val countryId: String?,
     val countryName: String?,
-    val countryCode: String?,
+    val countryCode: String? = null,
     val countryShortName: String?,
     val title: String,
     val issueYear: Long? = null,
