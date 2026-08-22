@@ -63,9 +63,9 @@ def main():
         if len(prices) >= 5:
             # Active listings are *asking* prices, which are often inflated dealer retail prices.
             # They also often include highly graded copies, blocks, or sets that skew the average up.
-            # To get a realistic "street value" for a standard copy, we use the 30th percentile 
-            # (which drops the top 70% of premium/overpriced listings)
-            target_index = int(len(prices) * 0.30)
+            # To get a realistic "street value" for a standard copy, we use the 10th percentile 
+            # (which drops the top 90% of premium/overpriced listings)
+            target_index = int(len(prices) * 0.10)
             estimate = prices[target_index]
         else:
             estimate = statistics.median(prices)
