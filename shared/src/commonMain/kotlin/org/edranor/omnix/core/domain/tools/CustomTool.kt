@@ -8,7 +8,7 @@ import kotlin.uuid.Uuid
 enum class CustomToolType {
     LOCAL_APP,
     WEB_URL,
-    LOCAL_PLUGIN
+    LOCAL_PLUGIN,
 }
 
 @Serializable
@@ -16,8 +16,8 @@ data class CustomTool(
     val id: String,
     val name: String,
     val type: CustomToolType,
-    val path: String, // Executable path or Base URL
-    val arguments: String // e.g. "-i {image_path}" or "?q={catalog_code}"
+    val path: String,
+    val arguments: String,
 ) {
     companion object {
         @OptIn(ExperimentalUuidApi::class)
@@ -27,7 +27,7 @@ data class CustomTool(
                 name = "New Tool",
                 type = CustomToolType.WEB_URL,
                 path = "https://www.google.com/search",
-                arguments = "?q={title}"
+                arguments = "?q={title}",
             )
         }
     }
@@ -37,5 +37,5 @@ data class CustomTool(
 data class PluginResponse(
     val action: String? = null,
     val updates: Map<String, String>? = null,
-    val message: String? = null
+    val message: String? = null,
 )

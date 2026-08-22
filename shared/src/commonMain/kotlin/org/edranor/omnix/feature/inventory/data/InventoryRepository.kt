@@ -40,21 +40,17 @@ class InventoryRepository(
     private val queries = database.collectiblesQueries
 
     fun getInventoryItemById(id: String): kotlinx.coroutines.flow.Flow<org.edranor.omnix.feature.inventory.domain.InventoryItemModel?> {
-
         return queries.getInventoryItemById(id).asFlow().mapToOneOrNull(dispatcher).map { dbItem ->
 
             if (dbItem == null) return@map null
 
-            val locQuantities = queries.getLocationsForInventoryItem(dbItem.id).executeAsList().map {
-
-                org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel(it.id, it.name, it.quantity?.toInt() ?: 1)
-
-            }
+            val locQuantities =
+                queries.getLocationsForInventoryItem(dbItem.id).executeAsList().map {
+                    org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel(it.id, it.name, it.quantity?.toInt() ?: 1)
+                }
 
             dbItem.toDomainModel(locQuantities)
-
         }
-
     }
 
     fun getInventoryItemsForReferenceItem(referenceItemId: String): Flow<List<InventoryItemModel>> {

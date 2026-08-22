@@ -72,7 +72,15 @@ val appModule =
         factory { org.edranor.omnix.feature.catalog.domain.ToolExecutor(get()) }
         factory { org.edranor.omnix.feature.settings.presentation.DefaultColumnsViewModel(get()) }
         factory { org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel(get()) }
-        factory { org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel(get(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
+        factory {
+            org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel(
+                get(),
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+            )
+        }
         factory { TransformationRulesViewModel(get(), get(), get(), get()) }
         factory { org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel(get(), get(), get(), get()) }
         factory { org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel(get()) }

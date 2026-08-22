@@ -30,29 +30,25 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
-import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 
 class ItemDetailsViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository,
-    
     private val categoriesRepository: CategoriesRepository? = null,
     private val dataSourcesRepository: org.edranor.omnix.feature.referencedata.data.DataSourcesRepository? = null,
     private val customToolsManager: CustomToolsManager? = null,
     private val toolExecutor: ToolExecutor? = null,
-
 ) : ViewModel() {
-    
     private val _customTools = MutableStateFlow<List<CustomTool>>(emptyList())
     val customTools: StateFlow<List<CustomTool>> = _customTools.asStateFlow()
 
     fun loadCustomTools() {
         _customTools.value = customToolsManager?.getTools() ?: emptyList()
     }
-
 
     fun executeTool(tool: CustomTool) {
         val currentItem = _item.value ?: return
@@ -65,7 +61,6 @@ class ItemDetailsViewModel(
             }
         }
     }
-
 
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 

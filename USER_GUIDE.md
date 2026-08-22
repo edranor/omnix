@@ -299,6 +299,8 @@ PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
 ### Managing Templates
 1. **Templates Directory**: Configure where your `.jinja` templates are stored under **Settings > Location Settings > Templates Directory**.
 2. **Text Editor**: Omnix will launch your preferred text editor (configured in **Settings > External Tools**) when you click on a template to edit it.
+3. **External Tools / Plugins**: Configure third-party scripts or URLs (like OpenCV Stamp ID, or eBay search) that can be launched directly from an item's detail view. These run via a lightweight two-way JSON pipeline on Desktop, or as Web URL intents on Mobile.
+
 
 ---
 

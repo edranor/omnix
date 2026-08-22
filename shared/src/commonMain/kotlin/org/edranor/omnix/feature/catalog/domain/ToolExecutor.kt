@@ -13,11 +13,14 @@ import org.edranor.omnix.core.domain.tools.PluginResponse
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 
 class ToolExecutor(
-    private val launcher: ExternalToolsLauncher
+    private val launcher: ExternalToolsLauncher,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun execute(tool: CustomTool, item: ReferenceItemModel): PluginResponse? {
+    suspend fun execute(
+        tool: CustomTool,
+        item: ReferenceItemModel,
+    ): PluginResponse? {
         val substitutedPath = substitutePlaceholders(tool.path, item)
         val substitutedArgs = substitutePlaceholders(tool.arguments, item)
 
@@ -37,7 +40,7 @@ class ToolExecutor(
                     val argsList = parseArguments(substitutedArgs)
                     val inputJson = json.encodeToString(item)
                     val outputJson = launcher.executePlugin(substitutedPath, argsList, inputJson)
-                    
+
                     if (outputJson != null) {
                         try {
                             json.decodeFromString<PluginResponse>(outputJson)
@@ -53,24 +56,31 @@ class ToolExecutor(
         }
     }
 
-    private fun substitutePlaceholders(text: String, item: ReferenceItemModel): String {
+    private fun substitutePlaceholders(
+        text: String,
+        item: ReferenceItemModel,
+    ): String {
         var result = text
         result = result.replace("{id}", item.id)
         result = result.replace("{title}", item.title)
         result = result.replace("{catalog_code}", item.catalogCode ?: "")
         result = result.replace("{country}", item.countryId ?: "")
         result = result.replace("{issue_year}", item.issueYear?.toString() ?: "")
-        
+
         val placeholderRegex = "\\{detail:([^}]+)\\}".toRegex()
-        result = placeholderRegex.replace(result) { matchResult ->
-            val key = matchResult.groupValues[1]
-            item.details[key]?.jsonPrimitive?.contentOrNull ?: ""
-        }
-        
+        result =
+            placeholderRegex.replace(result) { matchResult ->
+                val key = matchResult.groupValues[1]
+                item.details[key]?.jsonPrimitive?.contentOrNull ?: ""
+            }
+
         return result
     }
 
-    private fun buildUrl(base: String, args: String): String {
+    private fun buildUrl(
+        base: String,
+        args: String,
+    ): String {
         return if (args.isNotBlank()) {
             val separator = if (base.contains("?")) "&" else "?"
             val cleanArgs = if (args.startsWith("?")) args.substring(1) else args

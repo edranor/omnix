@@ -75,7 +75,7 @@ fun InventoryAllocationDialog(
         if (item != null && !initializedFromEdit) {
             selectedConditionId = item.conditionId
             purchasePriceStr = item.purchasePrice?.toString() ?: ""
-            
+
             try {
                 val parsed = Json.parseToJsonElement(item.customAttributes).jsonObject
                 parsed.forEach { (k, v) ->
@@ -84,11 +84,11 @@ fun InventoryAllocationDialog(
             } catch (e: Exception) {
                 // Ignore parse errors
             }
-            
+
             val loc = item.locationQuantities.firstOrNull()
             selectedLocationId = loc?.locationId
             quantityStr = loc?.quantity?.toString() ?: "1"
-            
+
             initializedFromEdit = true
         }
     }
@@ -98,7 +98,15 @@ fun InventoryAllocationDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(if (inventoryItemId != null) "Edit Inventory Item" else if (initialStatus == InventoryStatus.WANTED) "Add to Wishlist" else "Add to Collection")
+            Text(
+                if (inventoryItemId != null) {
+                    "Edit Inventory Item"
+                } else if (initialStatus == InventoryStatus.WANTED) {
+                    "Add to Wishlist"
+                } else {
+                    "Add to Collection"
+                },
+            )
         },
         text = {
             val scrollState = rememberScrollState()

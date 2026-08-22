@@ -214,7 +214,10 @@ actual class ExternalToolsLauncher {
         }
     }
 
-    actual fun launchCommand(executable: String, args: List<String>): Boolean {
+    actual fun launchCommand(
+        executable: String,
+        args: List<String>,
+    ): Boolean {
         return try {
             val commandList = mutableListOf(executable)
             commandList.addAll(args)
@@ -226,20 +229,24 @@ actual class ExternalToolsLauncher {
         }
     }
 
-
-    actual fun executePlugin(executable: String, args: List<String>, stdin: String): String? {
+    actual fun executePlugin(
+        executable: String,
+        args: List<String>,
+        stdin: String,
+    ): String? {
         return try {
             val commandList = mutableListOf(executable)
             commandList.addAll(args)
-            val process = ProcessBuilder(commandList)
-                .redirectErrorStream(true) // merge stderr into stdout for simple reading, or keep separate?
-                .start()
-            
+            val process =
+                ProcessBuilder(commandList)
+                    .redirectErrorStream(true) // merge stderr into stdout for simple reading, or keep separate?
+                    .start()
+
             process.outputStream.bufferedWriter().use { writer ->
                 writer.write(stdin)
                 writer.flush()
             }
-            
+
             val output = process.inputStream.bufferedReader().use { it.readText() }
             process.waitFor()
             output
@@ -248,5 +255,4 @@ actual class ExternalToolsLauncher {
             null
         }
     }
-
 }

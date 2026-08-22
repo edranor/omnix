@@ -237,7 +237,7 @@ fun App(
                                     "IMPORT & EXPORT",
                                     style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
                                     color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(start = 32.dp, top = 8.dp, bottom = 4.dp)
+                                    modifier = Modifier.padding(start = 32.dp, top = 8.dp, bottom = 4.dp),
                                 )
                                 NavigationDrawerItem(
                                     label = { Text("Import Data...") },
@@ -265,13 +265,13 @@ fun App(
                                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                                     )
                                 }
-                                
+
                                 HorizontalDivider(modifier = Modifier.padding(start = 32.dp, end = 16.dp, top = 8.dp, bottom = 4.dp))
                                 Text(
                                     "MANAGEMENT",
                                     style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
                                     color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(start = 32.dp, top = 8.dp, bottom = 4.dp)
+                                    modifier = Modifier.padding(start = 32.dp, top = 8.dp, bottom = 4.dp),
                                 )
                                 NavigationDrawerItem(
                                     label = { Text("Backup Database...") },
@@ -343,7 +343,7 @@ fun App(
                                     )
                                 },
                             )
-                            
+
                             if (categoryDefaultsExpanded) {
                                 NavigationDrawerItem(
                                     label = { Text("Table Layouts") },

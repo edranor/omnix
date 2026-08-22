@@ -6,7 +6,7 @@ import org.edranor.omnix.data.repository.SettingsRepository
 
 class CustomToolsManager(
     private val settingsRepository: SettingsRepository,
-    private val json: Json = Json { ignoreUnknownKeys = true }
+    private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
     fun getTools(): List<CustomTool> {
         val jsonString = settingsRepository.getSetting("custom_tools_json", "[]")

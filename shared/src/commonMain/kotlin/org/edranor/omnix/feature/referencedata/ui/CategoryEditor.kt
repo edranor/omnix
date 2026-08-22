@@ -100,7 +100,8 @@ fun CategoryEditor(
                 Text(text)
             },
             CrudColumn<CategoryModel>("Default Catalog", 1f) {
-                val c = catalogs.find { cat -> cat.id == it.defaultCatalogId }; Text(if (c != null) "${c.name} (${c.code})" else "-")
+                val c = catalogs.find { cat -> cat.id == it.defaultCatalogId }
+                Text(if (c != null) "${c.name} (${c.code})" else "-")
             },
         )
 
@@ -208,7 +209,8 @@ fun CategoryEditor(
                                 expanded = dropdownExpanded,
                                 onExpandedChange = { dropdownExpanded = !dropdownExpanded },
                             ) {
-                                val c = catalogs.find { it.id == defaultCatalogId }; val selectedCode = if (c != null) "${c.name} (${c.code})" else "None"
+                                val c = catalogs.find { it.id == defaultCatalogId }
+                                val selectedCode = if (c != null) "${c.name} (${c.code})" else "None"
                                 OutlinedTextField(
                                     value = selectedCode,
                                     onValueChange = {},

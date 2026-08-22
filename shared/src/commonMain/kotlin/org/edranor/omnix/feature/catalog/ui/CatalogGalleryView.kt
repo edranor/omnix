@@ -162,10 +162,10 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                 }
             }
 
-            
             val getCaption = { id: String? ->
-                if (id == null) null
-                else {
+                if (id == null) {
+                    null
+                } else {
                     val column = allColumns.find { it.id == id }
                     when (column) {
                         is TableColumn.Title -> item.referenceItem?.title
@@ -185,7 +185,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                     }
                 }
             }
-            
+
             val caption1 = getCaption(captionFieldId)
             if (!caption1.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -197,7 +197,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                     textAlign = TextAlign.Center,
                 )
             }
-            
+
             val caption2 = getCaption(captionFieldId2)
             if (!caption2.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
@@ -210,7 +210,6 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                     textAlign = TextAlign.Center,
                 )
             }
-
         }
     }
 }

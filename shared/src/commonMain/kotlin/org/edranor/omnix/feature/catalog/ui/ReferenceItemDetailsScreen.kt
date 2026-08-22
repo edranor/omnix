@@ -44,23 +44,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -189,9 +187,10 @@ fun ReferenceItemDetailsScreen(
                         if (customTools.isNotEmpty()) {
                             Box {
                                 TooltipBox(
-                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                    ),
+                                    positionProvider =
+                                        TooltipDefaults.rememberTooltipPositionProvider(
+                                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                        ),
                                     tooltip = { PlainTooltip { Text("External Tools") } },
                                     state = rememberTooltipState(),
                                 ) {
@@ -205,7 +204,7 @@ fun ReferenceItemDetailsScreen(
                                 }
                                 DropdownMenu(
                                     expanded = toolsExpanded,
-                                    onDismissRequest = { toolsExpanded = false }
+                                    onDismissRequest = { toolsExpanded = false },
                                 ) {
                                     customTools.forEach { tool ->
                                         DropdownMenuItem(
@@ -220,7 +219,7 @@ fun ReferenceItemDetailsScreen(
                                                 } else {
                                                     Icon(Icons.Outlined.Build, contentDescription = null)
                                                 }
-                                            }
+                                            },
                                         )
                                     }
                                 }
@@ -371,13 +370,14 @@ fun ReferenceItemDetailsScreen(
                                         TagsTab(currentItem, allTags, viewModel::toggleTag, tagsFieldName, aliases)
                                     }
                                     4 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
-                                    5 -> InventoryTab(
-                                        inventorySummary = inventorySummary,
-                                        onEditItem = { id -> 
-                                            editingInventoryItemId = id
-                                            showAllocationDialog = true 
-                                        }
-                                    )
+                                    5 ->
+                                        InventoryTab(
+                                            inventorySummary = inventorySummary,
+                                            onEditItem = { id ->
+                                                editingInventoryItemId = id
+                                                showAllocationDialog = true
+                                            },
+                                        )
                                 }
                             }
                         }
@@ -471,8 +471,8 @@ fun ReferenceItemDetailsScreen(
                 referenceItemId = itemId,
                 inventoryItemId = editingInventoryItemId,
                 initialStatus = allocationStatus,
-                onDismiss = { 
-                    showAllocationDialog = false 
+                onDismiss = {
+                    showAllocationDialog = false
                     editingInventoryItemId = null
                 },
             )
@@ -1301,7 +1301,7 @@ private fun IntrinsicMeasurementBarrier(
 @Composable
 private fun InventoryTab(
     inventorySummary: List<org.edranor.omnix.database.GetInventorySummaryForReferenceItem>,
-    onEditItem: (String) -> Unit
+    onEditItem: (String) -> Unit,
 ) {
     if (inventorySummary.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1325,7 +1325,11 @@ private fun InventoryTab(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text("Status: ${summary.status ?: "UNKNOWN"}", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(
+                            "Status: ${summary.status ?: "UNKNOWN"}",
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
                         IconButton(onClick = { onEditItem(summary.id) }) {
                             Icon(androidx.compose.material.icons.Icons.Outlined.Edit, contentDescription = "Edit Item")
                         }

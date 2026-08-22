@@ -95,12 +95,17 @@ expect class ExternalToolsLauncher() {
     /**
      * Launches an external command/executable with arguments.
      */
-    fun launchCommand(executable: String, args: List<String>): Boolean
-
+    fun launchCommand(
+        executable: String,
+        args: List<String>,
+    ): Boolean
 
     /**
      * Executes a plugin and returns its stdout output.
      */
-    fun executePlugin(executable: String, args: List<String>, stdin: String): String?
-
+    fun executePlugin(
+        executable: String,
+        args: List<String>,
+        stdin: String,
+    ): String?
 }

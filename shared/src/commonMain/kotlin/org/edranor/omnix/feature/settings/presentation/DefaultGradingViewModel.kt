@@ -28,8 +28,12 @@ class DefaultGradingViewModel(
 
     private fun loadConfig() {
         val config = gradingDefaultsManager.getConfig()
-        _state.update { 
-            it.copy(config = config, error = null, isSaved = false) 
+        _state.update {
+            it.copy(
+                config = config,
+                error = null,
+                isSaved = false,
+            )
         }
     }
 

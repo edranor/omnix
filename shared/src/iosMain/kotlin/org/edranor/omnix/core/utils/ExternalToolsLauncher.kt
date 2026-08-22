@@ -94,13 +94,18 @@ actual class ExternalToolsLauncher {
         return false
     }
 
-    actual fun launchCommand(executable: String, args: List<String>): Boolean {
+    actual fun launchCommand(
+        executable: String,
+        args: List<String>,
+    ): Boolean {
         return false
     }
 
-
-    actual fun executePlugin(executable: String, args: List<String>, stdin: String): String? {
+    actual fun executePlugin(
+        executable: String,
+        args: List<String>,
+        stdin: String,
+    ): String? {
         return null
     }
-
 }

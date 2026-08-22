@@ -471,8 +471,8 @@ fun ColumnSettingsPanel(
                                 }
                             }
 
-                            androidx.compose.foundation.layout.
-                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                            androidx.compose.foundation.layout
+                                .Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
                             Text("Secondary Caption", style = MaterialTheme.typography.bodyMedium)
 

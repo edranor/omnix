@@ -46,8 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsConfig
 import org.edranor.omnix.feature.inventory.domain.ConditionGradeDefault
 import org.edranor.omnix.feature.inventory.domain.InventoryFieldDefinition
 import org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel
@@ -58,11 +56,11 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun DefaultGradingScreen(
     onNavigateBack: () -> Unit,
-    viewModel: DefaultGradingViewModel = koinViewModel()
+    viewModel: DefaultGradingViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
     val allCategories = (state.config.defaultConditionsByCategory.keys + state.config.defaultInventorySchemaByCategory.keys).distinct().sorted()
-    
+
     var editingCategory by remember { mutableStateOf<String?>(null) }
     var showAddCategory by remember { mutableStateOf(false) }
 
@@ -82,34 +80,35 @@ fun DefaultGradingScreen(
                     IconButton(onClick = { viewModel.resetToFactory() }) {
                         Icon(Icons.Outlined.RestartAlt, contentDescription = "Reset to Factory")
                     }
-                }
+                },
             )
-        }
+        },
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(paddingValues),
             contentPadding = PaddingValues(Dimens.paddingMedium),
-            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
         ) {
             items(allCategories) { categoryStr ->
                 val conditions = state.config.defaultConditionsByCategory[categoryStr] ?: emptyList()
                 val fields = state.config.defaultInventorySchemaByCategory[categoryStr] ?: emptyList()
-                
+
                 Card(
-                    modifier = Modifier.fillMaxWidth().clickable { editingCategory = categoryStr }
+                    modifier = Modifier.fillMaxWidth().clickable { editingCategory = categoryStr },
                 ) {
                     Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = categoryStr.replaceFirstChar { it.uppercase() },
                                 style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                             IconButton(onClick = {
-                                val newConfig = state.config.copy(
-                                    defaultConditionsByCategory = state.config.defaultConditionsByCategory - categoryStr,
-                                    defaultInventorySchemaByCategory = state.config.defaultInventorySchemaByCategory - categoryStr
-                                )
+                                val newConfig =
+                                    state.config.copy(
+                                        defaultConditionsByCategory = state.config.defaultConditionsByCategory - categoryStr,
+                                        defaultInventorySchemaByCategory = state.config.defaultInventorySchemaByCategory - categoryStr,
+                                    )
                                 viewModel.updateConfig(newConfig)
                                 viewModel.saveConfig()
                             }) {
@@ -120,7 +119,7 @@ fun DefaultGradingScreen(
                         Text(
                             text = "${conditions.size} Conditions, ${fields.size} Advanced Fields",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -138,16 +137,17 @@ fun DefaultGradingScreen(
                     value = newCat,
                     onValueChange = { newCat = it },
                     label = { Text("Category Name") },
-                    singleLine = true
+                    singleLine = true,
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     if (newCat.isNotBlank()) {
-                        val newConfig = state.config.copy(
-                            defaultConditionsByCategory = state.config.defaultConditionsByCategory + (newCat.lowercase() to emptyList()),
-                            defaultInventorySchemaByCategory = state.config.defaultInventorySchemaByCategory + (newCat.lowercase() to emptyList())
-                        )
+                        val newConfig =
+                            state.config.copy(
+                                defaultConditionsByCategory = state.config.defaultConditionsByCategory + (newCat.lowercase() to emptyList()),
+                                defaultInventorySchemaByCategory = state.config.defaultInventorySchemaByCategory + (newCat.lowercase() to emptyList()),
+                            )
                         viewModel.updateConfig(newConfig)
                         viewModel.saveConfig()
                         showAddCategory = false
@@ -159,14 +159,14 @@ fun DefaultGradingScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAddCategory = false }) { Text("Cancel") }
-            }
+            },
         )
     }
 
     editingCategory?.let { category ->
         val currentConditions = state.config.defaultConditionsByCategory[category] ?: emptyList()
         val currentFields = state.config.defaultInventorySchemaByCategory[category] ?: emptyList()
-        
+
         var selectedTab by remember { mutableStateOf(0) }
         var tempConditions by remember { mutableStateOf(currentConditions) }
         var tempFields by remember { mutableStateOf(currentFields) }
@@ -187,9 +187,12 @@ fun DefaultGradingScreen(
                             // Conditions Tab
                             var newCode by remember { mutableStateOf("") }
                             var newDesc by remember { mutableStateOf("") }
-                            
+
                             tempConditions.forEachIndexed { index, cond ->
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(cond.code, fontWeight = FontWeight.Bold)
                                         Text(cond.description, style = MaterialTheme.typography.bodySmall)
@@ -209,11 +212,21 @@ fun DefaultGradingScreen(
                                 }
                             }
                             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-                            
+
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    OutlinedTextField(value = newCode, onValueChange = { newCode = it }, label = { Text("Code (e.g. MNH)") }, singleLine = true)
-                                    OutlinedTextField(value = newDesc, onValueChange = { newDesc = it }, label = { Text("Description") }, singleLine = true)
+                                    OutlinedTextField(
+                                        value = newCode,
+                                        onValueChange = { newCode = it },
+                                        label = { Text("Code (e.g. MNH)") },
+                                        singleLine = true,
+                                    )
+                                    OutlinedTextField(
+                                        value = newDesc,
+                                        onValueChange = { newDesc = it },
+                                        label = { Text("Description") },
+                                        singleLine = true,
+                                    )
                                 }
                                 IconButton(onClick = {
                                     if (newCode.isNotBlank() && newDesc.isNotBlank()) {
@@ -225,18 +238,23 @@ fun DefaultGradingScreen(
                                     Icon(Icons.Outlined.Add, contentDescription = "Add Condition")
                                 }
                             }
-
                         } else {
                             // Advanced Fields Tab
                             var newName by remember { mutableStateOf("") }
                             var isDropdown by remember { mutableStateOf(false) }
                             var allowedValuesStr by remember { mutableStateOf("") }
-                            
+
                             tempFields.forEachIndexed { index, field ->
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                                ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(field.name, fontWeight = FontWeight.Bold)
-                                        Text("Type: ${field.type}${if (field.allowed_values != null) " (${field.allowed_values.joinToString()})" else ""}", style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            "Type: ${field.type}${if (field.allowed_values != null) " (${field.allowed_values.joinToString()})" else ""}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
                                     }
                                     IconButton(onClick = {
                                         newName = field.name
@@ -254,7 +272,7 @@ fun DefaultGradingScreen(
                                 }
                             }
                             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-                            
+
                             Column {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     OutlinedTextField(
@@ -262,7 +280,7 @@ fun DefaultGradingScreen(
                                         onValueChange = { newName = it },
                                         label = { Text("Field Name (e.g. Gum)") },
                                         singleLine = true,
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier.weight(1f),
                                     )
                                     Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                                     TextButton(onClick = { isDropdown = !isDropdown }) {
@@ -275,17 +293,25 @@ fun DefaultGradingScreen(
                                         onValueChange = { allowedValuesStr = it },
                                         label = { Text("Allowed Values (comma separated)") },
                                         singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     TextButton(onClick = {
                                         if (newName.isNotBlank()) {
-                                            val field = InventoryFieldDefinition(
-                                                name = newName.trim(),
-                                                type = if (isDropdown) "dropdown" else "text",
-                                                allowed_values = if (isDropdown) allowedValuesStr.split(",").map { it.trim() }.filter { it.isNotEmpty() } else null
-                                            )
+                                            val field =
+                                                InventoryFieldDefinition(
+                                                    name = newName.trim(),
+                                                    type = if (isDropdown) "dropdown" else "text",
+                                                    allowed_values =
+                                                        if (isDropdown) {
+                                                            allowedValuesStr.split(
+                                                                ",",
+                                                            ).map { it.trim() }.filter { it.isNotEmpty() }
+                                                        } else {
+                                                            null
+                                                        },
+                                                )
                                             tempFields = tempFields + field
                                             newName = ""
                                             allowedValuesStr = ""
@@ -301,10 +327,11 @@ fun DefaultGradingScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val newConfig = state.config.copy(
-                        defaultConditionsByCategory = state.config.defaultConditionsByCategory + (category to tempConditions),
-                        defaultInventorySchemaByCategory = state.config.defaultInventorySchemaByCategory + (category to tempFields)
-                    )
+                    val newConfig =
+                        state.config.copy(
+                            defaultConditionsByCategory = state.config.defaultConditionsByCategory + (category to tempConditions),
+                            defaultInventorySchemaByCategory = state.config.defaultInventorySchemaByCategory + (category to tempFields),
+                        )
                     viewModel.updateConfig(newConfig)
                     viewModel.saveConfig()
                     editingCategory = null
@@ -314,7 +341,7 @@ fun DefaultGradingScreen(
             },
             dismissButton = {
                 TextButton(onClick = { editingCategory = null }) { Text("Cancel") }
-            }
+            },
         )
     }
 }

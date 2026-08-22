@@ -42,16 +42,14 @@ fun main() {
     }
 
     val database = OmnixDatabase(driver)
-    val importer =
-        ColnectImporter(
-            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
-                database, 
-                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)
-            ),
-            org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
-            org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
-            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
-        )
+    val db = database
+    val defaultsManager = org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)
+    val categoriesRepo = org.edranor.omnix.feature.referencedata.data.CategoriesRepository(db, defaultsManager)
+    val publishersRepo = org.edranor.omnix.feature.catalog.data.PublishersRepository(db)
+    val countriesRepo = org.edranor.omnix.feature.referencedata.data.CountriesRepository(db)
+    val referenceItemsRepo = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(db, driver)
+
+    val importer = ColnectImporter(categoriesRepo, publishersRepo, countriesRepo, referenceItemsRepo)
 
     // Locate the import-data directory (assuming script runs from project root)
     val importDir = File("import-data")

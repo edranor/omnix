@@ -194,7 +194,6 @@ class LayoutSettingsManager(
         return TableLayoutSettings(visibleColumns, columnSpacing, titleFieldCount, repeatedSet, abbrMap)
     }
 
-
     fun loadGallerySettings(categoryId: String?): GalleryLayoutSettings {
         val sizeStr = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_GALLERY_ITEM_SIZE, categoryId))
         val cap1 = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_GALLERY_CAPTION_FIELD, categoryId))
@@ -203,10 +202,17 @@ class LayoutSettingsManager(
         val showImgStr = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_GALLERY_SHOW_IMAGES, categoryId))
         return GalleryLayoutSettings(
             itemSize = sizeStr?.toFloatOrNull() ?: 120f,
-            captionFieldId = if (cap1 == null) TableColumn.CatalogCode.id else if (cap1.isBlank()) null else cap1,
+            captionFieldId =
+                if (cap1 == null) {
+                    TableColumn.CatalogCode.id
+                } else if (cap1.isBlank()) {
+                    null
+                } else {
+                    cap1
+                },
             captionFieldId2 = if (cap2.isNullOrBlank()) null else cap2,
             forceSquareAspect = sqStr?.toBooleanStrictOrNull() ?: false,
-            showImages = showImgStr?.toBooleanStrictOrNull() ?: true
+            showImages = showImgStr?.toBooleanStrictOrNull() ?: true,
         )
     }
 
