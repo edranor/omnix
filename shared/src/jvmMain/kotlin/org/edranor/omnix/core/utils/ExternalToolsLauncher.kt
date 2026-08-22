@@ -212,7 +212,8 @@ actual class ExternalToolsLauncher {
     actual fun launchUrl(url: String): Boolean {
         return try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(URI(url))
+                val safeUrl = url.trim().replace(" ", "%20").replace("\n", "").replace("\r", "")
+                Desktop.getDesktop().browse(URI(safeUrl))
                 true
             } else {
                 false
