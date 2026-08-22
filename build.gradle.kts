@@ -18,6 +18,7 @@ subprojects {
 
     tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
         exclude { it.file.absolutePath.contains("/build/") }
+        config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
     }
 }
 

@@ -135,45 +135,39 @@ class DynamicQueryBuilder {
      * @return The corresponding SQL representation of the field, or null if unknown.
      */
     fun mapFieldToColumn(field: String): String? {
-        val lowerField = field.lowercase()
-        // Standard columns
-        if (lowerField == "country" || lowerField == "country.name") return "co.name"
-        if (lowerField == "country.code") return "co.code"
-        if (lowerField == "country.short_name" || lowerField == "country.shortname") return "co.short_name"
-        if (lowerField == "year" || lowerField == "issue_year") return "c.issue_year"
-        if (lowerField == "date" || lowerField == "issue_date" || lowerField == "issuedate") return "c.issue_date_num"
-        if (lowerField == "face_value" || lowerField == "face value") return "c.face_value_num"
-        if (lowerField == "title") return "c.title"
-        if (lowerField == "catalog.code") return "icc.code_value"
-        if (lowerField == "source.name") return "ds.name"
-        if (lowerField == "source.code") return "ds.code"
-        if (lowerField == "source.ref") return "c.source_ref"
-        if (lowerField == "format") return "json_extract(c.details, '$.Format')"
-        if (lowerField == "series") return "json_extract(c.details, '$.Series')"
-        if (lowerField == "emission" || lowerField == "emissions") return "json_extract(c.details, '$.Emission')"
-
-        // Common Colnect Detail fields (JSON paths are case-sensitive)
-        if (lowerField == "color" || lowerField == "colors") {
-            return "COALESCE(json_extract(c.details, '$.Color'), " +
-                "json_extract(c.details, '$.Colors'))"
+        return when (field.lowercase()) {
+            "country", "country.name" -> "co.name"
+            "country.code" -> "co.code"
+            "country.short_name", "country.shortname" -> "co.short_name"
+            "year", "issue_year" -> "c.issue_year"
+            "date", "issue_date", "issuedate" -> "c.issue_date_num"
+            "face_value", "face value" -> "c.face_value_num"
+            "title" -> "c.title"
+            "catalog.code" -> "icc.code_value"
+            "source.name" -> "ds.name"
+            "source.code" -> "ds.code"
+            "source.ref" -> "c.source_ref"
+            "format" -> "json_extract(c.details, '$.Format')"
+            "series" -> "json_extract(c.details, '$.Series')"
+            "emission", "emissions" -> "json_extract(c.details, '$.Emission')"
+            "color", "colors" -> "COALESCE(json_extract(c.details, '$.Color'), json_extract(c.details, '$.Colors'))"
+            "composition" -> "json_extract(c.details, '$.Composition')"
+            "printer" -> "json_extract(c.details, '$.Printer')"
+            "watermark" -> "json_extract(c.details, '$.Watermark')"
+            "perforation" -> "json_extract(c.details, '$.Perforation')"
+            "currency" -> "json_extract(c.details, '$.Currency')"
+            "size" -> "json_extract(c.details, '$.Size')"
+            "status" -> "i.status"
+            "purchase_price", "purchase price", "purchaseprice" -> "i.purchase_price"
+            "acquisition_date", "acquisition date", "acquisitiondate" -> "i.acquisition_date"
+            "quantity" -> "i.quantity"
+            "rating" -> "i.rating"
+            "location" -> "i.location"
+            "condition", "condition_grade" -> "i.condition_grade"
+            "dataset_id" -> "c.dataset_id"
+            "inventory_id" -> "i.id"
+            "id" -> "c.id"
+            else -> null
         }
-        if (lowerField == "composition") return "json_extract(c.details, '$.Composition')"
-        if (lowerField == "printer") return "json_extract(c.details, '$.Printer')"
-        if (lowerField == "watermark") return "json_extract(c.details, '$.Watermark')"
-        if (lowerField == "perforation") return "json_extract(c.details, '$.Perforation')"
-        if (lowerField == "currency") return "json_extract(c.details, '$.Currency')"
-        if (lowerField == "size") return "json_extract(c.details, '$.Size')"
-
-        // Inventory fields
-        if (lowerField == "status") return "i.status"
-        if (lowerField == "purchase_price" || lowerField == "purchase price" || lowerField == "purchaseprice") {
-            return "i.purchase_price"
-        }
-        if (lowerField == "acquisition_date" || lowerField == "acquisition date" || lowerField == "acquisitiondate") {
-            return "i.acquisition_date"
-        }
-
-        // Otherwise assume it's a detail field. Uses original case provided by user.
-        return "json_extract(c.details, '$.$field')"
     }
 }
