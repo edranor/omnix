@@ -14,11 +14,14 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.urlEncode
 
 class ToolExecutor(
-    private val launcher: ExternalToolsLauncher
+    private val launcher: ExternalToolsLauncher,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun execute(tool: CustomTool, item: ReferenceItemModel): PluginResponse? {
+    suspend fun execute(
+        tool: CustomTool,
+        item: ReferenceItemModel,
+    ): PluginResponse? {
         val isWebUrl = tool.type == CustomToolType.WEB_URL
         val substitutedPath = substitutePlaceholders(tool.path, item, isWebUrl)
         val substitutedArgs = substitutePlaceholders(tool.arguments, item, isWebUrl)
@@ -39,7 +42,7 @@ class ToolExecutor(
                     val argsList = parseArguments(substitutedArgs)
                     val inputJson = json.encodeToString(item)
                     val outputJson = launcher.executePlugin(substitutedPath, argsList, inputJson)
-                    
+
                     if (outputJson != null) {
                         try {
                             json.decodeFromString<PluginResponse>(outputJson)
@@ -55,9 +58,13 @@ class ToolExecutor(
         }
     }
 
-    private fun substitutePlaceholders(text: String, item: ReferenceItemModel, urlEncodeValues: Boolean): String {
+    private fun substitutePlaceholders(
+        text: String,
+        item: ReferenceItemModel,
+        urlEncodeValues: Boolean,
+    ): String {
         var result = text
-        
+
         fun processValue(value: String): String {
             return if (urlEncodeValues) urlEncode(value) else value
         }
@@ -65,27 +72,32 @@ class ToolExecutor(
         result = result.replace("{id}", processValue(item.id))
         result = result.replace("{title}", processValue(item.title))
         result = result.replace("{catalog_code}", processValue(item.catalogCode ?: ""))
-        result = result.replace("{country}", processValue(item.countryId ?: ""))
+        result = result.replace("{country}", processValue(item.displayCountry ?: item.countryId ?: ""))
         result = result.replace("{issue_year}", processValue(item.issueYear?.toString() ?: ""))
-        
+
         val placeholderRegex = "\\{detail:([^}]+)\\}".toRegex()
-        result = placeholderRegex.replace(result) { matchResult ->
-            val key = matchResult.groupValues[1]
-            val value = item.details[key]?.jsonPrimitive?.contentOrNull ?: ""
-            processValue(value)
-        }
-        
+        result =
+            placeholderRegex.replace(result) { matchResult ->
+                val key = matchResult.groupValues[1]
+                val value = item.details[key]?.jsonPrimitive?.contentOrNull ?: ""
+                processValue(value)
+            }
+
         return result
     }
 
-    private fun buildUrl(base: String, args: String): String {
-        val fullUrl = if (args.isNotBlank()) {
-            val separator = if (base.contains("?")) "&" else "?"
-            val cleanArgs = if (args.startsWith("?")) args.substring(1) else args
-            "$base$separator$cleanArgs"
-        } else {
-            base
-        }
+    private fun buildUrl(
+        base: String,
+        args: String,
+    ): String {
+        val fullUrl =
+            if (args.isNotBlank()) {
+                val separator = if (base.contains("?")) "&" else "?"
+                val cleanArgs = if (args.startsWith("?")) args.substring(1) else args
+                "$base$separator$cleanArgs"
+            } else {
+                base
+            }
         return fullUrl.replace(" ", "%20")
     }
 
