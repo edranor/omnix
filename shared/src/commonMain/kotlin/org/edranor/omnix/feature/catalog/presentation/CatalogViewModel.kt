@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.data.*
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
@@ -215,85 +216,24 @@ class CatalogViewModel(
                     _uiEvents.emit("Error: ${response.errorMessage}")
                 }
                 if (response.action == "UPDATE_ITEM" && response.updates != null) {
-                    val existingMap =
-                        item.details
-                            .filterKeys { it != "_user_added_keys" }
-                            .mapValues {
-                                if (it.value is kotlinx.serialization.json.JsonPrimitive) {
-                                    it.value.toString().replace("\"", "")
-                                } else {
-                                    it.value.toString().replace("\"", "")
-                                }
-                            }.toMutableMap()
-
-                    var newTitle = item.title
-                    var newIssueDate = item.issueDate
-                    var newFaceValue = item.faceValue
-                    var newDenominationText = item.denominationName
-
-                    response.updates.forEach { (k, v) ->
-                        when (k) {
-                            "title" -> newTitle = v
-                            "issue_date" -> newIssueDate = v
-                            "face_value" -> newFaceValue = v
-                            "denomination_name" -> newDenominationText = v
-                            else -> existingMap[k] = v
-                        }
-                    }
-
-                    val existingUserAddedKeys =
-                        item.details["_user_added_keys"]?.let {
-                            if (it is kotlinx.serialization.json.JsonArray) {
-                                it.map {
-                                        el ->
-                                                                        if (el is kotlinx.serialization.json.JsonPrimitive) {
-                                        el.toString().replace("\"", "")
-                                    } else {
-                                        el.toString().replace("\"", "")
-                                    }
-                                }.toSet()
-                            } else {
-                                emptySet()
-                            }
-                        } ?: emptySet()
-
-                    val newlyAddedKeys =
-                        response.updates.keys.filter {
-                            !item.details.containsKey(it) && it !in listOf("title", "issue_date", "face_value", "denomination_name")
-                        }
-                    val finalUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
-
-                    val updatedDetails =
-                        kotlinx.serialization.json.buildJsonObject {
-                            existingMap.forEach { (k, v) ->
-                                if (v.isNotBlank()) put(k, kotlinx.serialization.json.JsonPrimitive(v))
-                            }
-                            if (finalUserAddedKeys.isNotEmpty()) {
-                                put(
-                                    "_user_added_keys",
-                                    kotlinx.serialization.json.JsonArray(
-                                        finalUserAddedKeys.map { kotlinx.serialization.json.JsonPrimitive(it) },
-                                    ),
-                                )
-                            }
-                        }
+                    val updatedItem = ToolUpdateHelper.applyUpdates(item, response.updates)
 
                     repository?.updateReferenceItem(
-                        id = item.id,
-                        title = newTitle,
-                        issueYear = item.issueYear,
-                        issueDate = newIssueDate,
-                        issueDateNum = item.issueDateNum,
-                        faceValue = newFaceValue,
-                        denominationId = item.denominationId,
-                        detailsJson = updatedDetails.toString(),
-                        majorVariantRootSourceId = item.majorVariantRootSourceId,
-                        majorVariantRootSourceRef = item.majorVariantRootSourceRef,
-                        minorVariantRootSourceId = item.minorVariantRootSourceId,
-                        minorVariantRootSourceRef = item.minorVariantRootSourceRef,
-                        overprintRootSourceId = item.overprintRootSourceId,
-                        overprintRootSourceRef = item.overprintRootSourceRef,
-                        catalogs = item.allCatalogs,
+                        id = updatedItem.id,
+                        title = updatedItem.title,
+                        issueYear = updatedItem.issueYear,
+                        issueDate = updatedItem.issueDate,
+                        issueDateNum = updatedItem.issueDateNum,
+                        faceValue = updatedItem.faceValue,
+                        denominationId = updatedItem.denominationId,
+                        detailsJson = updatedItem.details.toString(),
+                        majorVariantRootSourceId = updatedItem.majorVariantRootSourceId,
+                        majorVariantRootSourceRef = updatedItem.majorVariantRootSourceRef,
+                        minorVariantRootSourceId = updatedItem.minorVariantRootSourceId,
+                        minorVariantRootSourceRef = updatedItem.minorVariantRootSourceRef,
+                        overprintRootSourceId = updatedItem.overprintRootSourceId,
+                        overprintRootSourceRef = updatedItem.overprintRootSourceRef,
+                        catalogs = updatedItem.allCatalogs,
                     )
                 }
             }

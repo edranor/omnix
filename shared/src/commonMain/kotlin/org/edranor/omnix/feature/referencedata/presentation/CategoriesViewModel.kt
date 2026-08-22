@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.referencedata.presentation
 
+import org.edranor.omnix.feature.catalog.data.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException

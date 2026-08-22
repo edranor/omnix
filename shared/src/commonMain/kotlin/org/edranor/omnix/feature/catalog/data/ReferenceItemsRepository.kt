@@ -43,7 +43,8 @@ class ReferenceItemsRepository(
     private val driver: SqlDriver,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    private val queries = database.collectiblesQueries
+    internal val queries = database.collectiblesQueries
+    internal val dbDispatcher = dispatcher
 
     /**
      * Retrieves a paginated flow of catalog items, optionally filtered by category.
@@ -67,23 +68,7 @@ class ReferenceItemsRepository(
     /**
      * Scans recent items for a given category and extracts all unique JSON keys from their details.
      */
-    fun inferSchemaKeysFromData(categoryId: String): List<String> {
-        val jsonParser = Json { ignoreUnknownKeys = true }
-        // We scan up to 1000 items to avoid taking forever on massive datasets.
-        val items = queries.getReferenceItemsPaged(categoryId, 1000, 0).executeAsList()
-        val allKeys = mutableSetOf<String>()
-        items.forEach { item ->
-            try {
-                if (!item.details.isNullOrBlank()) {
-                    val detailsObj = jsonParser.parseToJsonElement(item.details).jsonObject
-                    allKeys.addAll(detailsObj.keys.filter { it != "_user_added_keys" })
-                }
-            } catch (e: Exception) {
-                // Ignore parse errors
-            }
-        }
-        return allKeys.toList()
-    }
+
 
     /**
      * Retrieves a paginated flow of all catalog items.
@@ -432,17 +417,7 @@ class ReferenceItemsRepository(
      * @param offset The number of records to skip (default is 0).
      * @return A [Flow] emitting a list of minor variant [ReferenceItemModel] objects.
      */
-    fun getMinorVariants(
-        rootSourceId: String,
-        rootSourceRef: String,
-        limit: Long = 1000,
-        offset: Long = 0,
-    ): Flow<List<ReferenceItemModel>> {
-        return queries.getMinorVariants(rootSourceId, rootSourceRef, limit, offset)
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list -> list.map { it.toDomainModel() } }
-    }
+
 
     /**
      * Retrieves major variants of a catalog item based on its root source reference.
@@ -452,17 +427,7 @@ class ReferenceItemsRepository(
      * @param offset The number of records to skip (default is 0).
      * @return A [Flow] emitting a list of major variant [ReferenceItemModel] objects.
      */
-    fun getMajorVariants(
-        rootSourceId: String,
-        rootSourceRef: String,
-        limit: Long = 1000,
-        offset: Long = 0,
-    ): Flow<List<ReferenceItemModel>> {
-        return queries.getMajorVariants(rootSourceId, rootSourceRef, limit, offset)
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list -> list.map { it.toDomainModel() } }
-    }
+
 
     /**
      * Retrieves overprint variants of a catalog item based on its root source reference.
@@ -472,17 +437,7 @@ class ReferenceItemsRepository(
      * @param offset The number of records to skip (default is 0).
      * @return A [Flow] emitting a list of overprint variant [ReferenceItemModel] objects.
      */
-    fun getOverprintVariants(
-        rootSourceId: String,
-        rootSourceRef: String,
-        limit: Long = 1000,
-        offset: Long = 0,
-    ): Flow<List<ReferenceItemModel>> {
-        return queries.getOverprintVariants(rootSourceId, rootSourceRef, limit, offset)
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list -> list.map { it.toDomainModel() } }
-    }
+
 
     /**
      * Retrieves a sorted list of all distinct keys present in the 'details' JSON of catalog items.
@@ -525,23 +480,14 @@ class ReferenceItemsRepository(
      * @param name The human-readable name of the data source.
      * @param baseUrl The base URL of the data source, if applicable.
      */
-    fun ensureDataSourceExists(
-        id: String,
-        name: String,
-        baseUrl: String? = null,
-        code: String? = null,
-    ) {
-        queries.insertDataSource(id, name, code, baseUrl)
-    }
+
 
     /**
      * Retrieves all data sources from the database.
      *
      * @return A list of all [org.edranor.omnix.database.Data_source] entities.
      */
-    fun getAllDataSources(): List<org.edranor.omnix.database.Data_source> {
-        return queries.getAllDataSources().executeAsList()
-    }
+
 
     /**
      * Deletes a reference item from the database.
@@ -575,163 +521,17 @@ class ReferenceItemsRepository(
     /**
      * Iterates through all reference items and applies data transformation rules (e.g. calculated fields).
      */
-    suspend fun reapplyFormattingRules(rules: List<org.edranor.omnix.feature.catalog.domain.TransformationRule> = emptyList()) =
-        withContext(dispatcher) {
-            queries.transaction {
-                var offset = 0L
-                val limit = 500L
-                while (true) {
-                    val dbItems = queries.getAllReferenceItems(limit, offset).executeAsList()
-                    if (dbItems.isEmpty()) break
 
-                    for (dbItem in dbItems) {
-                        val model = dbItem.toDomainModel()
-
-                        val updatedDetails =
-                            org.edranor.omnix.feature.catalog.domain.CalculatedFieldTransformer.applyRules(
-                                sourceId = model.sourceId,
-                                categoryName = null,
-                                details = model.details,
-                                rules = rules,
-                            )
-
-                        val newIssueDateNum =
-                            model.issueDateNum
-                                ?: org.edranor.omnix.feature.catalog.domain.parseDateToNum(model.issueDate)
-
-                        // Check if anything actually changed
-                        if (updatedDetails.toString() != model.details.toString() || newIssueDateNum != model.issueDateNum) {
-                            queries.insertReferenceItem(
-                                id = model.id,
-                                category_id = model.categoryId,
-                                country_id = model.countryId,
-                                title = model.title,
-                                issue_year = model.issueYear,
-                                issue_date = model.issueDate,
-                                issue_date_num = newIssueDateNum,
-                                face_value = model.faceValue,
-                                face_value_num = model.faceValueNum,
-                                denomination_id = model.denominationId,
-                                source_id = model.sourceId,
-                                source_ref = model.sourceRef,
-                                major_variant_root_source_id = model.majorVariantRootSourceId,
-                                major_variant_root_source_ref = model.majorVariantRootSourceRef,
-                                minor_variant_root_source_id = model.minorVariantRootSourceId,
-                                minor_variant_root_source_ref = model.minorVariantRootSourceRef,
-                                overprint_root_source_id = model.overprintRootSourceId,
-                                overprint_root_source_ref = model.overprintRootSourceRef,
-                                details = updatedDetails.toString(),
-                            )
-                        }
-                    }
-                    offset += limit
-                }
-            }
-        }
 
     /**
      * Normalizes minor variant roots by finding all items in a variant group and designating
      * the one with the earliest issue date (or shortest title) as the true root.
      */
-    suspend fun normalizeMinorVariantRoots() =
-        withContext(dispatcher) {
-            queries.transaction {
-                val allItems = queries.getAllReferenceItems(9999999, 0).executeAsList()
 
-                // Group items by the original Colnect variant group ID stored in details
-                val groupedByColnectId = mutableMapOf<String, MutableList<org.edranor.omnix.database.Reference_item>>()
 
-                for (item in allItems) {
-                    if (item.details != null && item.details.contains("\"ColnectVariantGroupId\"")) {
-                        try {
-                            val detailsObj = Json.parseToJsonElement(item.details).jsonObject
-                            val colnectId = detailsObj["ColnectVariantGroupId"]?.let { it as? kotlinx.serialization.json.JsonPrimitive }?.content
-                            if (!colnectId.isNullOrBlank()) {
-                                groupedByColnectId.getOrPut(colnectId) { mutableListOf() }.add(item)
-                            }
-                        } catch (e: Exception) {
-                            // ignore parsing errors
-                        }
-                    }
-                }
 
-                for ((rootRef, itemsInGroup) in groupedByColnectId) {
-                    // Also include the item that literally HAS this Colnect ID as its own sourceRef
-                    val currentRootItem = allItems.find { it.source_ref == rootRef }
-                    val fullGroup =
-                        if (currentRootItem != null && currentRootItem !in itemsInGroup) {
-                            itemsInGroup + currentRootItem
-                        } else {
-                            itemsInGroup
-                        }
 
-                    val bestRoot =
-                        fullGroup.minWithOrNull(
-                            compareBy<org.edranor.omnix.database.Reference_item>(
-                                { it.issue_date_num ?: Long.MAX_VALUE },
-                                { it.title.length },
-                            ),
-                        )
 
-                    if (bestRoot != null) {
-                        for (item in fullGroup) {
-                            // Point ALL items in the group (including the root) to the bestRoot's source_ref
-                            // This allows VariantBadges.kt to identify the root via item.sourceRef == item.minorVariantRootSourceRef
-                            val newRootRef = bestRoot.source_ref
-                            val newRootId = bestRoot.source_id
-
-                            // Only update if it actually changed to save time
-                            if (item.minor_variant_root_source_ref != newRootRef) {
-                                queries.updateReferenceItem(
-                                    title = item.title,
-                                    issue_year = item.issue_year,
-                                    issue_date = item.issue_date,
-                                    issue_date_num = item.issue_date_num,
-                                    face_value = item.face_value,
-                                    denomination_id = item.denomination_id,
-                                    details = item.details ?: "{}",
-                                    major_variant_root_source_id = item.major_variant_root_source_id,
-                                    major_variant_root_source_ref = item.major_variant_root_source_ref,
-                                    minor_variant_root_source_id = newRootId,
-                                    minor_variant_root_source_ref = newRootRef,
-                                    overprint_root_source_id = item.overprint_root_source_id,
-                                    overprint_root_source_ref = item.overprint_root_source_ref,
-                                    id = item.id,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-    suspend fun getDenominationsByCountryId(countryId: String): List<String> =
-        withContext(dispatcher) {
-            queries.getCountryDenominations(countryId).executeAsList().mapNotNull { it.name }.sorted()
-        }
-
-    suspend fun getOrCreateDenominationId(
-        denom: String,
-        countryId: String,
-    ): String =
-        withContext(dispatcher) {
-            val existing = queries.getDenominationByNameAndCountry(denom, countryId).executeAsOneOrNull()
-            if (existing != null) {
-                existing.id
-            } else {
-                val newId = "denom_" + org.edranor.omnix.core.utils.generateUuidString()
-                queries.insertCountryDenomination(
-                    id = newId,
-                    country_id = countryId,
-                    name = denom,
-                    symbol = denom,
-                    display_name = denom,
-                    is_symbol_prefix = 0,
-                    base_multiplier = 1.0,
-                )
-                newId
-            }
-        }
 
     suspend fun updateReferenceItem(
         id: String,
@@ -807,52 +607,7 @@ class ReferenceItemsRepository(
         )
     }
 
-    suspend fun reapplySchemaToCategory(
-        categoryId: String,
-        schema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
-    ) {
-        withContext(Dispatchers.Default) {
-            queries.transaction {
-                var offset = 0L
-                val limit = 1000L
-                while (true) {
-                    val items = queries.getReferenceItemsPaged(categoryId = categoryId, limit = limit, offset = offset).executeAsList()
-                    if (items.isEmpty()) break
 
-                    for (item in items) {
-                        try {
-                            val detailsObj = kotlinx.serialization.json.Json.parseToJsonElement(item.details ?: "{}").jsonObject
-                            val newDetails =
-                                org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
-                                    detailsObj,
-                                    schema,
-                                )
-
-                            queries.updateReferenceItem(
-                                title = item.title,
-                                issue_year = item.issue_year,
-                                issue_date = item.issue_date,
-                                issue_date_num = item.issue_date_num,
-                                face_value = item.face_value,
-                                denomination_id = item.denomination_id,
-                                details = newDetails.toString(),
-                                major_variant_root_source_id = item.major_variant_root_source_id,
-                                major_variant_root_source_ref = item.major_variant_root_source_ref,
-                                minor_variant_root_source_id = item.minor_variant_root_source_id,
-                                minor_variant_root_source_ref = item.minor_variant_root_source_ref,
-                                overprint_root_source_id = item.overprint_root_source_id,
-                                overprint_root_source_ref = item.overprint_root_source_ref,
-                                id = item.id,
-                            )
-                        } catch (e: Exception) {
-                            // Skip items with invalid json
-                        }
-                    }
-                    offset += limit
-                }
-            }
-        }
-    }
 
     /**
      * Retrieves the raw byte array of an image blob by its ID.
@@ -860,66 +615,20 @@ class ReferenceItemsRepository(
      * @param id The ID of the image blob.
      * @return The raw image bytes, or null if not found.
      */
-    suspend fun getImageBlob(id: String): ByteArray? {
-        return withContext(dispatcher) {
-            queries.getReferenceItemImageBlob(id).executeAsOneOrNull()?.image_data
-        }
-    }
 
-    suspend fun getAllPublishers(): List<org.edranor.omnix.database.Publisher> =
-        withContext(Dispatchers.Default) {
-            queries.getAllPublishers(-1, 0).executeAsList()
-        }
 
-    suspend fun getAllReferenceItemImages(): List<org.edranor.omnix.database.Reference_item_image> {
-        return withContext(dispatcher) {
-            queries.getAllReferenceItemImages().executeAsList()
-        }
-    }
 
-    suspend fun updateReferenceItemImage(
-        id: String,
-        originalFilename: String?,
-        imageData: ByteArray?,
-    ) {
-        withContext(dispatcher) {
-            queries.updateReferenceItemImage(
-                original_filename = originalFilename,
-                image_data = imageData,
-                id = id,
-            )
-        }
-    }
+
+
+
+
 
     /**
      * Inserts an image for a catalog item.
      */
-    fun insertImage(
-        itemId: String,
-        imageData: ByteArray?,
-        originalFilename: String? = null,
-        imageId: String? = null,
-        isPrimary: Boolean = true,
-        sortOrder: Long = 0,
-    ): String {
-        val newId = imageId ?: org.edranor.omnix.core.utils.generateUuidString()
-        queries.insertReferenceItemImage(
-            id = newId,
-            reference_item_id = itemId,
-            original_filename = originalFilename,
-            image_data = imageData,
-            is_primary = if (isPrimary) 1 else 0,
-            sort_order = sortOrder,
-        )
-        return newId
-    }
 
-    fun updateImageSortOrder(
-        imageId: String,
-        sortOrder: Long,
-    ) {
-        queries.updateImageSortOrder(sortOrder, imageId)
-    }
+
+
 
     /**
      * Inserts a catalog code mapping for a specific catalog item.
@@ -928,13 +637,7 @@ class ReferenceItemsRepository(
      * @param catalogId The ID of the catalog system.
      * @param code The specific code in that catalog.
      */
-    fun insertPublisherCode(
-        itemId: String,
-        catalogId: String,
-        code: String,
-    ) {
-        queries.insertPublisherCode(itemId, catalogId, code)
-    }
+
 
     /**
      * Executes a block of code within a database transaction.
@@ -957,103 +660,11 @@ class ReferenceItemsRepository(
      * @param targetDenominationId The ID of the new denomination to apply.
      * @param multiplier The multiplier to apply to the item's face value.
      */
-    fun applyDenominationRuleRetroactively(
-        sourceDenominationId: String,
-        targetDenominationId: String,
-        multiplier: Double,
-        asFraction: Boolean,
-    ) {
-        transaction {
-            val items = queries.getItemsByDenominationId(sourceDenominationId).executeAsList()
-            for (item in items) {
-                var newFaceValueStr: String? = null
-                var newFaceValueNum: Double? = null
-                if (item.face_value != null) {
-                    val parsedValue = org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(item.face_value)
-                    if (parsedValue != null) {
-                        val multiplied = parsedValue * multiplier
-                        newFaceValueNum = multiplied
-                        newFaceValueStr =
-                            if (asFraction) {
-                                org.edranor.omnix.domain.utils.FractionalMath.formatFraction(multiplied)
-                            } else {
-                                multiplied.toString()
-                            }
-                    }
-                }
-                val newFaceValue = newFaceValueStr ?: item.face_value
-                val finalFaceValueNum = newFaceValueNum ?: item.face_value_num
 
-                queries.insertReferenceItem(
-                    id = item.id,
-                    category_id = item.category_id,
-                    country_id = item.country_id,
-                    title = item.title,
-                    issue_year = item.issue_year,
-                    issue_date = item.issue_date,
-                    issue_date_num = item.issue_date_num,
-                    face_value = newFaceValue,
-                    face_value_num = finalFaceValueNum,
-                    denomination_id = targetDenominationId,
-                    source_id = item.source_id,
-                    source_ref = item.source_ref,
-                    major_variant_root_source_id = item.major_variant_root_source_id,
-                    major_variant_root_source_ref = item.major_variant_root_source_ref,
-                    minor_variant_root_source_id = item.minor_variant_root_source_id,
-                    minor_variant_root_source_ref = item.minor_variant_root_source_ref,
-                    overprint_root_source_id = item.overprint_root_source_id,
-                    overprint_root_source_ref = item.overprint_root_source_ref,
-                    details = item.details,
-                )
-            }
-        }
-    }
 
-    fun getSavedDatasets(
-        categoryId: String,
-        targets: List<String>? = null,
-    ): Flow<List<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel>> {
-        val query =
-            if (targets == null) {
-                queries.getSavedDatasetsByCategory(categoryId)
-            } else {
-                queries.getSavedDatasetsByCategoryAndTarget(categoryId, targets)
-            }
-        return query
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list -> list.map { it.toDomainModel() } }
-    }
 
-    private fun determineDatasetTarget(
-        queryString: String,
-        sortQuery: String?,
-    ): String {
-        val inventoryFields = setOf("status", "purchase_price", "acquisition_date", "quantity", "location_name", "condition_code")
 
-        fun checkExpr(expr: org.edranor.omnix.domain.query.QueryExpr): Boolean {
-            return when (expr) {
-                is org.edranor.omnix.domain.query.QueryExpr.And -> checkExpr(expr.left) || checkExpr(expr.right)
-                is org.edranor.omnix.domain.query.QueryExpr.Or -> checkExpr(expr.left) || checkExpr(expr.right)
-                is org.edranor.omnix.domain.query.QueryExpr.Condition -> inventoryFields.contains(expr.field)
-                is org.edranor.omnix.domain.query.QueryExpr.TextSearch -> false
-            }
-        }
 
-        try {
-            if (queryString.isNotBlank()) {
-                val ast = org.edranor.omnix.domain.query.QueryParser(queryString).parse()
-                if (ast != null && checkExpr(ast)) return "INVENTORY"
-            }
-            if (!sortQuery.isNullOrBlank()) {
-                val sortAst = org.edranor.omnix.domain.query.SortParser(sortQuery).parse()
-                if (sortAst.any { inventoryFields.contains(it.field) }) return "INVENTORY"
-            }
-        } catch (e: Exception) {
-            // Ignore parsing errors and assume CATALOG if malformed
-        }
-        return "CATALOG"
-    }
 
     /**
      * Saves a search query as a dataset for a category.
@@ -1063,65 +674,19 @@ class ReferenceItemsRepository(
      * @param queryString The search query string.
      * @param sortQuery The sort query string.
      */
-    suspend fun saveDataset(
-        categoryId: String,
-        name: String,
-        queryString: String,
-        sortQuery: String?,
-    ) = withContext(dispatcher) {
-        val id = kotlin.random.Random.nextLong().toString()
-        val target = determineDatasetTarget(queryString, sortQuery)
-        queries.insertSavedDataset(
-            id = id,
-            category_id = categoryId,
-            name = name,
-            query_string = queryString,
-            sort_query = sortQuery,
-            target = target,
-        )
-    }
 
-    suspend fun deleteDataset(id: String) =
-        withContext(dispatcher) {
-            queries.deleteSavedDataset(id)
-        }
 
-    suspend fun updateDataset(
-        id: String,
-        newQueryString: String,
-        newSortQuery: String?,
-    ) = withContext(dispatcher) {
-        val target = determineDatasetTarget(newQueryString, newSortQuery)
-        queries.updateSavedDataset(query_string = newQueryString, sort_query = newSortQuery, target = target, id = id)
-    }
 
-    suspend fun renameDataset(
-        id: String,
-        newName: String,
-    ) = withContext(dispatcher) {
-        queries.renameSavedDataset(name = newName, id = id)
-    }
 
-    fun getImagesForReferenceItem(referenceItemId: String): Flow<List<org.edranor.omnix.database.Reference_item_image>> {
-        return queries.getImagesForReferenceItem(referenceItemId)
-            .asFlow()
-            .mapToList(dispatcher)
-    }
 
-    suspend fun deleteReferenceItemImage(id: String) =
-        withContext(dispatcher) {
-            queries.deleteReferenceItemImage(id)
-        }
 
-    suspend fun setReferenceItemImagePrimary(
-        referenceItemId: String,
-        imageId: String,
-    ) = withContext(dispatcher) {
-        queries.transaction {
-            queries.clearReferenceItemPrimaryImages(referenceItemId)
-            queries.setReferenceItemImagePrimary(imageId)
-        }
-    }
+
+
+
+
+
+
+
 
     fun getInventorySummaryForReferenceItem(
         referenceItemId: String,
