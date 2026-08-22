@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *

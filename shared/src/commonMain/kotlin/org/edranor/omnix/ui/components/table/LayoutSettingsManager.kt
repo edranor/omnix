@@ -56,6 +56,7 @@ class LayoutSettingsManager(
         const val SETTING_DETAIL_HIDDEN_FIELDS = "inv_detail_hidden_fields"
         const val SETTING_GALLERY_ITEM_SIZE = "inv_gallery_item_size"
         const val SETTING_GALLERY_CAPTION_FIELD = "inv_gallery_caption_field"
+        const val SETTING_GALLERY_CAPTION_FIELD2 = "inv_gallery_caption_field2"
         const val SETTING_GALLERY_FORCE_SQUARE_ASPECT = "inv_gallery_force_square_aspect"
         const val SETTING_GALLERY_SHOW_IMAGES = "inv_gallery_show_images"
     }
@@ -191,6 +192,22 @@ class LayoutSettingsManager(
             }
 
         return TableLayoutSettings(visibleColumns, columnSpacing, titleFieldCount, repeatedSet, abbrMap)
+    }
+
+
+    fun loadGallerySettings(categoryId: String?): GalleryLayoutSettings {
+        val sizeStr = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_GALLERY_ITEM_SIZE, categoryId))
+        val cap1 = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_GALLERY_CAPTION_FIELD, categoryId))
+        val cap2 = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_GALLERY_CAPTION_FIELD2, categoryId))
+        val sqStr = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_GALLERY_FORCE_SQUARE_ASPECT, categoryId))
+        val showImgStr = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_GALLERY_SHOW_IMAGES, categoryId))
+        return GalleryLayoutSettings(
+            itemSize = sizeStr?.toFloatOrNull() ?: 120f,
+            captionFieldId = if (cap1 == null) TableColumn.CatalogCode.id else if (cap1.isBlank()) null else cap1,
+            captionFieldId2 = if (cap2.isNullOrBlank()) null else cap2,
+            forceSquareAspect = sqStr?.toBooleanStrictOrNull() ?: false,
+            showImages = showImgStr?.toBooleanStrictOrNull() ?: true
+        )
     }
 
     fun loadDetailSettings(

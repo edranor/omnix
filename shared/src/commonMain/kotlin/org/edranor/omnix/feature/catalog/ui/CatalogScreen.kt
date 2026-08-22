@@ -1248,6 +1248,7 @@ fun CatalogScreen(
                             CatalogGalleryView(
                                 items = currentItems,
                                 captionFieldId = layoutState.gallerySettings.captionFieldId,
+                                captionFieldId2 = layoutState.gallerySettings.captionFieldId2,
                                 allColumns = layoutState.allColumns,
                                 onNextPage = onNextPage,
                                 itemSize = layoutState.gallerySettings.itemSize,
@@ -1287,6 +1288,7 @@ fun CatalogScreen(
                                 tableColumnSpacing = tableColumnSpacing,
                                 galleryItemSize = layoutState.gallerySettings.itemSize,
                                 galleryCaptionFieldId = layoutState.gallerySettings.captionFieldId,
+                                galleryCaptionFieldId2 = layoutState.gallerySettings.captionFieldId2,
                                 galleryForceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
                                 galleryShowImages = layoutState.gallerySettings.showImages,
                                 isDiscoveringFields = isDiscoveringFields,
@@ -1316,6 +1318,7 @@ fun CatalogScreen(
                                 onTableColumnSpacingChange = layoutViewModel::setTableColumnSpacing,
                                 onGalleryItemSizeChange = layoutViewModel::setGalleryItemSize,
                                 onGalleryCaptionFieldIdChange = layoutViewModel::setGalleryCaptionFieldId,
+                                onGalleryCaptionFieldIdChange2 = layoutViewModel::setGalleryCaptionFieldId2,
                                 onGalleryForceSquareAspectChange = layoutViewModel::setGalleryForceSquareAspect,
                                 onGalleryShowImagesChange = layoutViewModel::setGalleryShowImages,
                                 onDiscoverDynamicFields = {

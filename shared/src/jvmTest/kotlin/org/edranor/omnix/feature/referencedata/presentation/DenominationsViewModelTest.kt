@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -56,7 +58,7 @@ class DenominationsViewModelTest {
         database = OmnixDatabase(driver)
 
         countriesRepository = CountriesRepository(database, testDispatcher)
-        categoriesRepository = CategoriesRepository(database, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), testDispatcher)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
 
         viewModel = DenominationsViewModel(countriesRepository, categoriesRepository, referenceItemsRepository, testDispatcher)

@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -59,7 +61,7 @@ class ItemDetailsViewModelTest {
         database = OmnixDatabase(driver)
 
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
-        categoriesRepository = CategoriesRepository(database, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), testDispatcher)
         dataSourcesRepository = DataSourcesRepository(database, testDispatcher)
 
         viewModel =
@@ -79,7 +81,7 @@ class ItemDetailsViewModelTest {
     @Test
     fun testLoadItem() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", "[]", null)
 
             val item =
                 ReferenceItemModel(
@@ -122,7 +124,7 @@ class ItemDetailsViewModelTest {
     @Test
     fun testToggleTag() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", "[]", null)
 
             val item =
                 ReferenceItemModel(
@@ -201,7 +203,7 @@ class ItemDetailsViewModelTest {
     @Test
     fun testUpdateItemDetails() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", "[]", null)
             val item =
                 ReferenceItemModel(
                     id = "item2",
@@ -257,7 +259,7 @@ class ItemDetailsViewModelTest {
     @Test
     fun testImageManagement() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", "[]", null)
             val item =
                 ReferenceItemModel(
                     id = "item3",
@@ -303,7 +305,7 @@ class ItemDetailsViewModelTest {
     @Test
     fun testUpdateCategorySchema() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", "[]", null)
             val item =
                 ReferenceItemModel(
                     id = "item4",

@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -56,7 +58,7 @@ class CountriesViewModelTest {
 
         countriesRepository = CountriesRepository(database, testDispatcher)
         publishersRepository = PublishersRepository(database, testDispatcher)
-        categoriesRepository = CategoriesRepository(database, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), testDispatcher)
         viewModel = CountriesViewModel(countriesRepository, publishersRepository, categoriesRepository)
     }
 

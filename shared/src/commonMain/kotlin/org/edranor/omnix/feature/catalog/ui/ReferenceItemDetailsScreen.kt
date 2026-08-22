@@ -144,6 +144,7 @@ fun ReferenceItemDetailsScreen(
     var showEditDialog by remember { mutableStateOf(startInEditMode) }
     var panelOnLeft by remember { mutableStateOf(false) }
     var showAllocationDialog by remember { mutableStateOf(false) }
+    var editingInventoryItemId by remember { mutableStateOf<String?>(null) }
     var allocationStatus by remember { mutableStateOf(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED) }
 
     Scaffold { paddingValues ->
@@ -318,7 +319,13 @@ fun ReferenceItemDetailsScreen(
                                         TagsTab(currentItem, allTags, viewModel::toggleTag, tagsFieldName, aliases)
                                     }
                                     4 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
-                                    5 -> InventoryTab(inventorySummary)
+                                    5 -> InventoryTab(
+                                        inventorySummary = inventorySummary,
+                                        onEditItem = { id -> 
+                                            editingInventoryItemId = id
+                                            showAllocationDialog = true 
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -410,8 +417,12 @@ fun ReferenceItemDetailsScreen(
         if (showAllocationDialog) {
             org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog(
                 referenceItemId = itemId,
+                inventoryItemId = editingInventoryItemId,
                 initialStatus = allocationStatus,
-                onDismiss = { showAllocationDialog = false },
+                onDismiss = { 
+                    showAllocationDialog = false 
+                    editingInventoryItemId = null
+                },
             )
         }
     }
@@ -1236,7 +1247,10 @@ private fun IntrinsicMeasurementBarrier(
 }
 
 @Composable
-private fun InventoryTab(inventorySummary: List<org.edranor.omnix.database.GetInventorySummaryForReferenceItem>) {
+private fun InventoryTab(
+    inventorySummary: List<org.edranor.omnix.database.GetInventorySummaryForReferenceItem>,
+    onEditItem: (String) -> Unit
+) {
     if (inventorySummary.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("No inventory items found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1258,7 +1272,12 @@ private fun InventoryTab(inventorySummary: List<org.edranor.omnix.database.GetIn
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Status: ${summary.status ?: "UNKNOWN"}", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("Status: ${summary.status ?: "UNKNOWN"}", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { onEditItem(summary.id) }) {
+                            Icon(androidx.compose.material.icons.Icons.Outlined.Edit, contentDescription = "Edit Item")
+                        }
+                    }
                     if (summary.condition_code != null) {
                         Text("Condition: ${summary.condition_code}")
                     }

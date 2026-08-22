@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -44,7 +46,7 @@ class OmnixJsonImporterTest {
 
         importer =
             OmnixJsonImporter(
-                CategoriesRepository(database),
+                CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
                 CountriesRepository(database),
                 PublishersRepository(database),
                 ReferenceItemsRepository(database, driver),
@@ -55,7 +57,10 @@ class OmnixJsonImporterTest {
     @Test
     fun testImportJson() =
         runTest {
-            CategoriesRepository(database).ensureCategoryExists("stamps", "Stamps")
+            CategoriesRepository(
+                database,
+                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+            ).ensureCategoryExists("stamps", "Stamps")
             val json =
                 """
                 {

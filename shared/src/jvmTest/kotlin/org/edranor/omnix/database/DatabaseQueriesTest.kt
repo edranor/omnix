@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -166,7 +168,7 @@ class DatabaseQueriesTest {
 
     @Test
     fun testGetVariants() {
-        queries.insertCategory("cat1", "code", "Category", "[]", null)
+        queries.insertCategory("cat1", "code", "Category", "[]", "[]", null)
 
         queries.insertReferenceItem(
             id = "root1",

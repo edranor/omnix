@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -58,7 +60,7 @@ class CatalogViewModelTest {
         database = OmnixDatabase(driver)
 
         repository = ReferenceItemsRepository(database, driver, testDispatcher)
-        categoriesRepository = CategoriesRepository(database, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), testDispatcher)
         val settings = com.russhwolf.settings.MapSettings()
         settingsRepository = SettingsRepository(settings)
         databaseSettingsRepository = DatabaseSettingsRepository(database, testDispatcher)

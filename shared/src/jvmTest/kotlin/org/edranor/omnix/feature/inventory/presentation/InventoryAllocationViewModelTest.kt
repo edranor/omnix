@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -55,11 +57,20 @@ class InventoryAllocationViewModelTest {
 
         inventoryRepository = InventoryRepository(database, driver, testDispatcher)
         conditionsRepository = ConditionsRepository(database, testDispatcher)
+        val categoriesRepository =
+            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                database,
+                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                testDispatcher,
+            )
+        val referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
 
         viewModel =
             InventoryAllocationViewModel(
                 inventoryRepository = inventoryRepository,
                 conditionsRepository = conditionsRepository,
+                referenceItemsRepository = referenceItemsRepository,
+                categoriesRepository = categoriesRepository,
             )
     }
 
@@ -73,7 +84,7 @@ class InventoryAllocationViewModelTest {
     fun testAllocateItem() =
         runTest {
             // Assume reference item exists
-            database.collectiblesQueries.insertCategory("cat1", "code", "Category", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category", "[]", "[]", null)
 
             val refItem =
                 org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
@@ -113,7 +124,7 @@ class InventoryAllocationViewModelTest {
                 conditionId = null,
                 purchasePrice = 10.5,
                 acquisitionDate = "2024-01-01",
-                customAttributes = "{}",
+                customAttributesMap = emptyMap(),
                 locationQuantities =
                     listOf(
                         InventoryItemLocationQuantityModel("loc1", "Box 1", 5),

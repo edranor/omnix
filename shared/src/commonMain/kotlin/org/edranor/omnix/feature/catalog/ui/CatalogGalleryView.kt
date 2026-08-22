@@ -53,6 +53,7 @@ import org.edranor.omnix.ui.components.table.TableColumn
 fun <T : TableRowData> CatalogGalleryView(
     items: List<T>,
     captionFieldId: String?,
+    captionFieldId2: String? = null,
     allColumns: List<TableColumn>,
     onNextPage: () -> Unit,
     itemSize: Float,
@@ -87,6 +88,7 @@ fun <T : TableRowData> CatalogGalleryView(
             ReferenceItemGalleryCard(
                 item = item,
                 captionFieldId = captionFieldId,
+                captionFieldId2 = captionFieldId2,
                 allColumns = allColumns,
                 forceSquareAspect = forceSquareAspect,
                 showImages = showImages,
@@ -103,6 +105,7 @@ fun <T : TableRowData> CatalogGalleryView(
 fun <T : TableRowData> ReferenceItemGalleryCard(
     item: T,
     captionFieldId: String?,
+    captionFieldId2: String? = null,
     allColumns: List<TableColumn>,
     forceSquareAspect: Boolean,
     showImages: Boolean,
@@ -126,7 +129,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
         if (onView != null) {
             Modifier.combinedClickable(
                 onDoubleClick = { onView(item.id) },
-                onClick = {},
+                onClick = { onView(item.id) },
             )
         } else {
             Modifier
@@ -159,9 +162,11 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                 }
             }
 
-            if (captionFieldId != null) {
-                val column = allColumns.find { it.id == captionFieldId }
-                val captionText =
+            
+            val getCaption = { id: String? ->
+                if (id == null) null
+                else {
+                    val column = allColumns.find { it.id == id }
                     when (column) {
                         is TableColumn.Title -> item.referenceItem?.title
                         is TableColumn.Country -> item.referenceItem?.displayCountry
@@ -178,18 +183,34 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                                 }
                         else -> null
                     }
-
-                if (!captionText.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = captionText,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
                 }
             }
+            
+            val caption1 = getCaption(captionFieldId)
+            if (!caption1.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = caption1,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            
+            val caption2 = getCaption(captionFieldId2)
+            if (!caption2.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = caption2,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
         }
     }
 }

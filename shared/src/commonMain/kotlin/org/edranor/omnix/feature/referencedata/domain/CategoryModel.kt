@@ -34,6 +34,7 @@ data class CategoryModel(
     val code: String? = null,
     val name: String,
     val schemaDefinition: String = "[]",
+    val inventorySchemaDefinition: String = "[]",
     val defaultCatalogId: String?,
 )
 
@@ -42,12 +43,17 @@ data class CategoryModel(
  *
  * @return The domain representation of the category.
  */
-fun Category_schema.toDomainModel(): CategoryModel {
+fun Category_schema.toDomainModel(
+    gradingDefaultsManager: org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager,
+): CategoryModel {
     return CategoryModel(
         id = id,
         code = code,
         name = name,
         schemaDefinition = schema_definition ?: "[]",
+        inventorySchemaDefinition =
+            inventory_schema_definition?.takeIf { it != "[]" }
+                ?: gradingDefaultsManager.getDefaultInventorySchemaJson(code),
         defaultCatalogId = default_publisher_id,
     )
 }

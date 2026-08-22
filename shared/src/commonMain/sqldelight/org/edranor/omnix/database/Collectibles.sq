@@ -26,6 +26,7 @@ CREATE TABLE category_schema (
     ui_schema TEXT DEFAULT '{}',
     validation_schema TEXT DEFAULT '{}',
     schema_definition TEXT DEFAULT '[]',
+    inventory_schema_definition TEXT DEFAULT '[]',
     default_publisher_id TEXT REFERENCES publisher(id),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -234,12 +235,12 @@ CREATE INDEX idx_printable_page_album ON printable_page(album_id);
 -- ==============================================================================
 
 insertCategory:
-INSERT OR IGNORE INTO category_schema (id, code, name, schema_definition, default_publisher_id)
-VALUES (?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO category_schema (id, code, name, schema_definition, inventory_schema_definition, default_publisher_id)
+VALUES (?, ?, ?, ?, ?, ?);
 
 upsertCategory:
-INSERT OR REPLACE INTO category_schema (id, code, name, schema_definition, default_publisher_id)
-VALUES (?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO category_schema (id, code, name, schema_definition, inventory_schema_definition, default_publisher_id)
+VALUES (?, ?, ?, ?, ?, ?);
 
 getCategoryByCode:
 SELECT * FROM category_schema WHERE code = ? LIMIT 1;
@@ -249,7 +250,7 @@ SELECT * FROM category_schema ORDER BY name ASC
 LIMIT :limit OFFSET :offset;
 
 updateCategory:
-UPDATE category_schema SET code = ?, name = ?, schema_definition = ?, default_publisher_id = ? WHERE id = ?;
+UPDATE category_schema SET code = ?, name = ?, schema_definition = ?, inventory_schema_definition = ?, default_publisher_id = ? WHERE id = ?;
 
 deleteCategory:
 DELETE FROM category_schema WHERE id = ?;
@@ -537,6 +538,11 @@ WHERE reference_item_id = ?
 getAllInventoryItems:
 SELECT *
 FROM inventory_item;
+
+getInventoryItemById:
+SELECT *
+FROM inventory_item
+WHERE id = :id;
 
 getInventoryItemsByIds:
 SELECT *

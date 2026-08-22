@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -45,14 +47,14 @@ class ReferenceItemsRepositoryTest {
 
         val testDispatcher = UnconfinedTestDispatcher()
         repository = ReferenceItemsRepository(database, driver, testDispatcher)
-        categoriesRepository = CategoriesRepository(database, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), testDispatcher)
     }
 
     @Test
     fun testGetDistinctDetailKeys() =
         runTest {
             // First ensure a category and country exists to satisfy foreign keys
-            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             // Item 1
@@ -161,7 +163,7 @@ class ReferenceItemsRepositoryTest {
     @Test
     fun testInsertImage() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             val itemId = "item_for_image"
@@ -243,7 +245,7 @@ class ReferenceItemsRepositoryTest {
     @Test
     fun testInsertAndGetItem() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             val item = createDummyItem("item-1", "Test Stamp")
@@ -258,8 +260,8 @@ class ReferenceItemsRepositoryTest {
     @Test
     fun testPaginationAndCount() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
-            database.collectiblesQueries.insertCategory("cat2", "code", "Coins", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat2", "code", "Coins", "[]", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             repository.insertReferenceItem(createDummyItem("item-1", "Stamp 1", "cat1"))
@@ -282,7 +284,7 @@ class ReferenceItemsRepositoryTest {
     @Test
     fun testDeleteReferenceItem() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             repository.insertReferenceItem(createDummyItem("item-to-delete", "To Delete"))
@@ -295,7 +297,7 @@ class ReferenceItemsRepositoryTest {
     @Test
     fun testSearchBasic() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             repository.insertReferenceItem(createDummyItem("item-1", "Apple Stamp"))
@@ -309,7 +311,7 @@ class ReferenceItemsRepositoryTest {
     @Test
     fun testSearchByAstCount() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             repository.insertReferenceItem(createDummyItem("ast-1", "Apple Stamp 1999").copy(issueYear = 1999))
@@ -324,7 +326,7 @@ class ReferenceItemsRepositoryTest {
     @Test
     fun testReapplySchemaToCategory() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
             repository.insertReferenceItem(

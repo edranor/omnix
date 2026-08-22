@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 package org.edranor.omnix.feature.catalog.domain
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver

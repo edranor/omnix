@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -52,7 +54,7 @@ class AlbumEasyGeneratorTest {
     }
 
     private suspend fun setupData() {
-        database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", null)
+        database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
         database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
 
         repository.insertReferenceItem(

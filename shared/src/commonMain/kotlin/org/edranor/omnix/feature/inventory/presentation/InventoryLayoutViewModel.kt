@@ -123,6 +123,7 @@ class InventoryLayoutViewModel(
             val cardSettings = settingsManager.loadCardSettings(catId, allCols, schemaDefaultCols)
             val tableSettings = settingsManager.loadTableSettings(catId, allCols, schemaDefaultCols)
             val detailSettings = settingsManager.loadDetailSettings(catId, allCols)
+            val gallerySettings = settingsManager.loadGallerySettings(catId)
 
             _state.update {
                 it.copy(
@@ -132,6 +133,7 @@ class InventoryLayoutViewModel(
                     cardSettings = cardSettings,
                     tableSettings = tableSettings,
                     detailSettings = detailSettings,
+                    gallerySettings = gallerySettings,
                 )
             }
         } catch (e: Exception) {
@@ -479,6 +481,11 @@ class InventoryLayoutViewModel(
         _state.update { it.copy(gallerySettings = it.gallerySettings.copy(captionFieldId = id)) }
         settingsManager.saveSetting(activeCategoryId.value, LayoutSettingsManager.SETTING_GALLERY_CAPTION_FIELD, id ?: "", false)
     }
+    fun setGalleryCaptionFieldId2(id: String?) {
+        _state.update { it.copy(gallerySettings = it.gallerySettings.copy(captionFieldId2 = id)) }
+        settingsManager.saveSetting(activeCategoryId.value, LayoutSettingsManager.SETTING_GALLERY_CAPTION_FIELD2, id ?: "", false)
+    }
+
 
     fun setGalleryForceSquareAspect(force: Boolean) {
         _state.update { it.copy(gallerySettings = it.gallerySettings.copy(forceSquareAspect = force)) }

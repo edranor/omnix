@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -58,7 +60,7 @@ class CategoriesViewModelTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
-        categoriesRepository = CategoriesRepository(database, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), testDispatcher)
         publishersRepository = PublishersRepository(database, testDispatcher)
         val referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
         viewModel = CategoriesViewModel(categoriesRepository, publishersRepository, referenceItemsRepository, testDispatcher)
@@ -126,7 +128,7 @@ class CategoriesViewModelTest {
     fun testSetEditingCategory() =
         runTest {
             assertNull(viewModel.editingCategory.value)
-            val category = org.edranor.omnix.feature.referencedata.domain.CategoryModel("id", "code", "Name", "[]", null)
+            val category = org.edranor.omnix.feature.referencedata.domain.CategoryModel("id", "code", "Name", "[]", "[]", null)
             viewModel.setEditingCategory(category)
             assertEquals(category, viewModel.editingCategory.value)
         }

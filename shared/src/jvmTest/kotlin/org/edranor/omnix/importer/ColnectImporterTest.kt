@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -38,7 +40,10 @@ class ColnectImporterTest {
 
             val importer =
                 ColnectImporter(
-                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(database),
+                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                        database,
+                        org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                    ),
                     org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                     org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
                     referenceItemsRepository,
@@ -72,7 +77,10 @@ class ColnectImporterTest {
 
             val importer =
                 ColnectImporter(
-                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(database),
+                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                        database,
+                        org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                    ),
                     org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                     org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
                     referenceItemsRepository,
@@ -105,7 +113,10 @@ class ColnectImporterTest {
 
             val importer =
                 ColnectImporter(
-                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(database),
+                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                        database,
+                        org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                    ),
                     org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                     org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
                     referenceItemsRepository,
@@ -135,7 +146,10 @@ class ColnectImporterTest {
         val database = OmnixDatabase(driver)
         val importer =
             ColnectImporter(
-                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(database),
+                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                ),
                 org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                 org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
                 org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),

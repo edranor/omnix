@@ -68,9 +68,10 @@ val appModule =
         factory { DenominationsViewModel(get(), get(), get()) }
         factory { SettingsViewModel(get(), get(), get()) }
         factory { org.edranor.omnix.feature.settings.presentation.DefaultColumnsViewModel(get()) }
+        factory { org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel(get(), getOrNull(), getOrNull()) }
         factory { TransformationRulesViewModel(get(), get(), get(), get()) }
-        factory { org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel(get(), get()) }
+        factory { org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel(get(), get(), get(), get()) }
         factory { org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel(get()) }
         factory { org.edranor.omnix.exporter.InventoryExporter() }
         factory {
@@ -119,7 +120,8 @@ val repositoryModule =
         factory { AlbumRepository(get()) }
         factory { ReferenceItemsRepository(get(), get()) }
         factory { org.edranor.omnix.feature.inventory.data.InventoryRepository(get(), get()) }
-        factory { CategoriesRepository(get()) }
+        single { org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(get()) }
+        factory { CategoriesRepository(get(), get()) }
         factory { PublishersRepository(get()) }
         factory { CountriesRepository(get()) }
         factory { DataSourcesRepository(get()) }

@@ -604,7 +604,7 @@ fun main() {
                                         if (file.extension == "json") {
                                             val importer =
                                                 org.edranor.omnix.importer.OmnixJsonImporter(
-                                                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(database),
+                                                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
                                                     org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
                                                     org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                                                     org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
@@ -614,7 +614,7 @@ fun main() {
                                         } else if (content.startsWith("Source:Omnix")) {
                                             val importer =
                                                 org.edranor.omnix.importer.OmnixCsvImporter(
-                                                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(database),
+                                                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
                                                     org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
                                                     org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                                                     org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
@@ -624,7 +624,7 @@ fun main() {
                                         } else {
                                             val importer =
                                                 ColnectImporter(
-                                                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(database),
+                                                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
                                                     org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                                                     org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
                                                     org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),

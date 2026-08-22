@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -43,7 +45,7 @@ class JsonExporterTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
-        categoriesRepository = CategoriesRepository(database)
+        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null))
         exporter =
             JsonExporter(
                 categoriesRepository,

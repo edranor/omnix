@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -65,7 +67,7 @@ class CatalogLayoutViewModelTest {
 
         settingsRepository = SettingsRepository(MapSettings())
         databaseSettingsRepository = DatabaseSettingsRepository(database, testDispatcher)
-        categoriesRepository = CategoriesRepository(database, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), testDispatcher)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
 
         viewModel =
@@ -285,7 +287,7 @@ class CatalogLayoutViewModelTest {
     @Test
     fun testDiscoverDynamicFields() =
         runTest {
-            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", null)
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
             val item =
                 org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
                     id = "item1",

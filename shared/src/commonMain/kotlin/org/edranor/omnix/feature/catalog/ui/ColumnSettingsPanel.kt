@@ -117,6 +117,7 @@ data class ColumnSettingsState(
     val tableColumnSpacing: Float = 16f,
     val galleryItemSize: Float = 120f,
     val galleryCaptionFieldId: String? = null,
+    val galleryCaptionFieldId2: String? = null,
     val galleryForceSquareAspect: Boolean = false,
     val galleryShowImages: Boolean = true,
     val isDiscoveringFields: Boolean = false,
@@ -171,6 +172,7 @@ data class ColumnSettingsEvents(
     val onTableColumnSpacingChange: (Float) -> Unit = {},
     val onGalleryItemSizeChange: (Float) -> Unit = {},
     val onGalleryCaptionFieldIdChange: (String?) -> Unit = {},
+    val onGalleryCaptionFieldIdChange2: (String?) -> Unit = {},
     val onGalleryForceSquareAspectChange: (Boolean) -> Unit = {},
     val onGalleryShowImagesChange: (Boolean) -> Unit = {},
     val onDiscoverDynamicFields: () -> Unit = {},
@@ -275,7 +277,7 @@ fun ColumnSettingsPanel(
 
                     AnimatedVisibility(visible = slidersExpanded) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
                             Text("Title Fields (top N): ${state.cardTitleFieldCount}", style = MaterialTheme.typography.bodyMedium)
                             androidx.compose.material3.Slider(
@@ -339,7 +341,7 @@ fun ColumnSettingsPanel(
                             }
 
                             if (state.cardShowImages) {
-                                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
                                 Text("Image Spacing: ${state.cardImageSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
                                 androidx.compose.material3.Slider(
@@ -349,7 +351,7 @@ fun ColumnSettingsPanel(
                                     modifier = Modifier.height(Dimens.sliderHeight),
                                 )
 
-                                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
                                 Text("Image Size: ${state.cardImageSize.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
                                 androidx.compose.material3.Slider(
@@ -385,7 +387,7 @@ fun ColumnSettingsPanel(
 
                     AnimatedVisibility(visible = slidersExpanded) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
                             Text("Title Fields (top N): ${state.tableTitleFieldCount}", style = MaterialTheme.typography.bodyMedium)
                             androidx.compose.material3.Slider(
@@ -406,7 +408,7 @@ fun ColumnSettingsPanel(
                                 modifier = Modifier.height(Dimens.sliderHeight),
                             )
 
-                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
                         }
                     }
                     HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
@@ -433,9 +435,9 @@ fun ColumnSettingsPanel(
 
                     AnimatedVisibility(visible = slidersExpanded) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
-                            Text("Caption Field", style = MaterialTheme.typography.bodyMedium)
+                            Text("Primary Caption", style = MaterialTheme.typography.bodyMedium)
 
                             var expanded by remember { mutableStateOf(false) }
                             val currentCaptionCol = state.availableColumns.find { it.id == state.galleryCaptionFieldId }
@@ -464,6 +466,43 @@ fun ColumnSettingsPanel(
                                         onClick = {
                                             events.onGalleryCaptionFieldIdChange(col.id)
                                             expanded = false
+                                        },
+                                    )
+                                }
+                            }
+
+                            androidx.compose.foundation.layout.
+                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                            Text("Secondary Caption", style = MaterialTheme.typography.bodyMedium)
+
+                            var expanded2 by remember { mutableStateOf(false) }
+                            val currentCaptionCol2 = state.availableColumns.find { it.id == state.galleryCaptionFieldId2 }
+                            val captionText2 = currentCaptionCol2?.title ?: "None"
+
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = { expanded2 = true },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(captionText2)
+                            }
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = expanded2,
+                                onDismissRequest = { expanded2 = false },
+                            ) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text("None") },
+                                    onClick = {
+                                        events.onGalleryCaptionFieldIdChange2(null)
+                                        expanded2 = false
+                                    },
+                                )
+                                state.availableColumns.forEach { col ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(col.title) },
+                                        onClick = {
+                                            events.onGalleryCaptionFieldIdChange2(col.id)
+                                            expanded2 = false
                                         },
                                     )
                                 }

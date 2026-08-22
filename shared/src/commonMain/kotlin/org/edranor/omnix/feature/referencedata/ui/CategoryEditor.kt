@@ -99,8 +99,8 @@ fun CategoryEditor(
                 val text = if (it.schemaDefinition.isBlank() || it.schemaDefinition == "[]") "[]" else "[...]"
                 Text(text)
             },
-            CrudColumn<CategoryModel>("Def Catalog", 1f) {
-                Text(catalogs.find { cat -> cat.id == it.defaultCatalogId }?.code ?: "-")
+            CrudColumn<CategoryModel>("Default Catalog", 1f) {
+                val c = catalogs.find { cat -> cat.id == it.defaultCatalogId }; Text(if (c != null) "${c.name} (${c.code})" else "-")
             },
         )
 
@@ -208,12 +208,12 @@ fun CategoryEditor(
                                 expanded = dropdownExpanded,
                                 onExpandedChange = { dropdownExpanded = !dropdownExpanded },
                             ) {
-                                val selectedCode = catalogs.find { it.id == defaultCatalogId }?.code ?: "None"
+                                val c = catalogs.find { it.id == defaultCatalogId }; val selectedCode = if (c != null) "${c.name} (${c.code})" else "None"
                                 OutlinedTextField(
                                     value = selectedCode,
                                     onValueChange = {},
                                     readOnly = true,
-                                    label = { Text("Global Default Catalog") },
+                                    label = { Text("Default Catalog") },
                                     trailingIcon = {
                                         androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(
                                             expanded = dropdownExpanded,
@@ -238,7 +238,7 @@ fun CategoryEditor(
                                     )
                                     catalogs.forEach { cat ->
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("${cat.code} - ${cat.name}") },
+                                            text = { Text("${cat.name} (${cat.code})") },
                                             onClick = {
                                                 defaultCatalogId = cat.id
                                                 dropdownExpanded = false
