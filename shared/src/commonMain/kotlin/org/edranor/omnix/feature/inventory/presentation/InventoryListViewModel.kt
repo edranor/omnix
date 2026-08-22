@@ -22,11 +22,11 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.catalog.data.*
 import org.edranor.omnix.feature.inventory.data.InventoryRepository
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
-import org.edranor.omnix.feature.catalog.data.*
 
 class InventoryListViewModel(
     private val repository: InventoryRepository?,

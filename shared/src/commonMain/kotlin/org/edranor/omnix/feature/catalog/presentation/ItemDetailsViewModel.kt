@@ -34,8 +34,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.data.*
+import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ToolExecutor
@@ -51,8 +51,16 @@ class ItemDetailsViewModel(
     private val _customTools = MutableStateFlow<List<CustomTool>>(emptyList())
     val customTools: StateFlow<List<CustomTool>> = _customTools.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            customToolsManager?.tools?.collect { tools ->
+                _customTools.value = tools
+            }
+        }
+    }
+
     fun loadCustomTools() {
-        _customTools.value = customToolsManager?.getTools() ?: emptyList()
+        // Handled by init block collection
     }
 
     fun executeTool(tool: CustomTool) {

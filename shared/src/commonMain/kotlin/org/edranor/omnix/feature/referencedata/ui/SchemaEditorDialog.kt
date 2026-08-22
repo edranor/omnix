@@ -217,7 +217,7 @@ fun SchemaEditorDialog(
                         org.edranor.omnix.feature.catalog.domain.FieldVisibility(
                             ignored = field.isIgnored,
                             in_lists = field.inLists,
-                            in_inventory = field.inInventory,
+                            in_inventory_raw = field.inInventory,
                             in_details = field.inDetails,
                             in_editor = field.inEditor,
                             editor_width = field.editorWidth,

@@ -34,8 +34,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.data.*
+import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
@@ -60,7 +60,11 @@ class CatalogViewModel(
     val customTools: kotlinx.coroutines.flow.StateFlow<List<org.edranor.omnix.core.domain.tools.CustomTool>> = _customTools.asStateFlow()
 
     init {
-        _customTools.value = customToolsManager?.getTools() ?: emptyList()
+        viewModelScope.launch {
+            customToolsManager?.tools?.collect { tools ->
+                _customTools.value = tools
+            }
+        }
     }
 
     private val _searchQuery = MutableStateFlow("")

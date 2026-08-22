@@ -69,7 +69,6 @@ class ReferenceItemsRepository(
      * Scans recent items for a given category and extracts all unique JSON keys from their details.
      */
 
-
     /**
      * Retrieves a paginated flow of all catalog items.
      *
@@ -418,7 +417,6 @@ class ReferenceItemsRepository(
      * @return A [Flow] emitting a list of minor variant [ReferenceItemModel] objects.
      */
 
-
     /**
      * Retrieves major variants of a catalog item based on its root source reference.
      *
@@ -428,7 +426,6 @@ class ReferenceItemsRepository(
      * @return A [Flow] emitting a list of major variant [ReferenceItemModel] objects.
      */
 
-
     /**
      * Retrieves overprint variants of a catalog item based on its root source reference.
      *
@@ -437,7 +434,6 @@ class ReferenceItemsRepository(
      * @param offset The number of records to skip (default is 0).
      * @return A [Flow] emitting a list of overprint variant [ReferenceItemModel] objects.
      */
-
 
     /**
      * Retrieves a sorted list of all distinct keys present in the 'details' JSON of catalog items.
@@ -481,13 +477,11 @@ class ReferenceItemsRepository(
      * @param baseUrl The base URL of the data source, if applicable.
      */
 
-
     /**
      * Retrieves all data sources from the database.
      *
      * @return A list of all [org.edranor.omnix.database.Data_source] entities.
      */
-
 
     /**
      * Deletes a reference item from the database.
@@ -522,16 +516,10 @@ class ReferenceItemsRepository(
      * Iterates through all reference items and applies data transformation rules (e.g. calculated fields).
      */
 
-
     /**
      * Normalizes minor variant roots by finding all items in a variant group and designating
      * the one with the earliest issue date (or shortest title) as the true root.
      */
-
-
-
-
-
 
     suspend fun updateReferenceItem(
         id: String,
@@ -607,8 +595,6 @@ class ReferenceItemsRepository(
         )
     }
 
-
-
     /**
      * Retrieves the raw byte array of an image blob by its ID.
      *
@@ -616,19 +602,9 @@ class ReferenceItemsRepository(
      * @return The raw image bytes, or null if not found.
      */
 
-
-
-
-
-
-
-
     /**
      * Inserts an image for a catalog item.
      */
-
-
-
 
     /**
      * Inserts a catalog code mapping for a specific catalog item.
@@ -637,7 +613,6 @@ class ReferenceItemsRepository(
      * @param catalogId The ID of the catalog system.
      * @param code The specific code in that catalog.
      */
-
 
     /**
      * Executes a block of code within a database transaction.
@@ -661,11 +636,6 @@ class ReferenceItemsRepository(
      * @param multiplier The multiplier to apply to the item's face value.
      */
 
-
-
-
-
-
     /**
      * Saves a search query as a dataset for a category.
      *
@@ -674,19 +644,6 @@ class ReferenceItemsRepository(
      * @param queryString The search query string.
      * @param sortQuery The sort query string.
      */
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     fun getInventorySummaryForReferenceItem(
         referenceItemId: String,

@@ -1,9 +1,11 @@
 package org.edranor.omnix.feature.settings.presentation
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
 
@@ -14,11 +16,15 @@ class CustomToolsViewModel(
     val tools: StateFlow<List<CustomTool>> = _tools.asStateFlow()
 
     init {
-        loadTools()
+        viewModelScope.launch {
+            manager.tools.collect {
+                _tools.value = it
+            }
+        }
     }
 
     private fun loadTools() {
-        _tools.value = manager.getTools()
+        // Handled by init block collection
     }
 
     fun addTool(tool: CustomTool) {

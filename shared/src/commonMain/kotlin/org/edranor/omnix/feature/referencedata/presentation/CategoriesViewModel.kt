@@ -17,7 +17,6 @@
 
 package org.edranor.omnix.feature.referencedata.presentation
 
-import org.edranor.omnix.feature.catalog.data.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -28,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.feature.catalog.data.*
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel

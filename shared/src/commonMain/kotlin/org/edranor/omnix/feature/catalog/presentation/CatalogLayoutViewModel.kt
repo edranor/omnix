@@ -449,7 +449,7 @@ class CatalogLayoutViewModel(
                 fields.map { field ->
                     val dynId = "dyn_${field.name}"
                     val inLists = currentVisible.any { it.id == dynId }
-                    field.copy(visibility = field.visibility.copy(in_lists = inLists))
+                    field.copy(visibility = field.visibility.copy(in_lists = inLists, in_inventory_raw = inLists))
                 }
 
             categoriesRepository.updateCategory(

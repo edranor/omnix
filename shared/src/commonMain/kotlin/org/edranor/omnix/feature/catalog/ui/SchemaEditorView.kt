@@ -626,7 +626,7 @@ fun SchemaEditorView(
                                                     Modifier.weight(1f).clickable {
                                                         val index = currentSchema.indexOfFirst { it.id == editorField.id }
                                                         if (index != -1) {
-                                                            currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_inventory = !field.visibility.in_inventory)))
+                                                            currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_inventory_raw = !field.visibility.in_inventory)))
                                                             onUpdateSchema(currentSchema.map { it.field })
                                                         }
                                                     },

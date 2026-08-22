@@ -69,6 +69,10 @@ data class FieldVisibility(
     val in_lists: Boolean = true,
     val in_details: Boolean = true,
     val in_editor: Boolean = true,
-    val in_inventory: Boolean = true,
+    @kotlinx.serialization.SerialName("in_inventory")
+    val in_inventory_raw: Boolean? = null,
     val editor_width: String = "medium",
-)
+) {
+    val in_inventory: Boolean
+        get() = in_inventory_raw ?: in_lists
+}

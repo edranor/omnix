@@ -64,6 +64,7 @@ class CategoriesRepository(
                 "visibility": {
                     "ignored": false,
                     "in_lists": false,
+                    "in_inventory": false,
                     "in_details": true,
                     "in_editor": true
                 }
@@ -74,6 +75,7 @@ class CategoriesRepository(
                 "visibility": {
                     "ignored": false,
                     "in_lists": false,
+                    "in_inventory": false,
                     "in_details": true,
                     "in_editor": true
                 }
@@ -84,6 +86,7 @@ class CategoriesRepository(
                 "visibility": {
                     "ignored": false,
                     "in_lists": false,
+                    "in_inventory": false,
                     "in_details": true,
                     "in_editor": true
                 }
@@ -94,6 +97,7 @@ class CategoriesRepository(
                 "visibility": {
                     "ignored": false,
                     "in_lists": false,
+                    "in_inventory": false,
                     "in_details": true,
                     "in_editor": true
                 }
@@ -105,6 +109,7 @@ class CategoriesRepository(
                 "visibility": {
                     "ignored": false,
                     "in_lists": false,
+                    "in_inventory": false,
                     "in_details": true,
                     "in_editor": false
                 }
