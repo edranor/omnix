@@ -299,7 +299,6 @@ PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
 ### Managing Templates
 1. **Templates Directory**: Configure where your `.jinja` templates are stored under **Settings > Location Settings > Templates Directory**.
 2. **Text Editor**: Omnix will launch your preferred text editor (configured in **Settings > External Tools**) when you click on a template to edit it.
-3. **External Tools / Plugins**: Configure third-party scripts or URLs (like OpenCV Stamp ID, or eBay search) that can be launched directly from an item's detail view. These run via a lightweight two-way JSON pipeline on Desktop, or as Web URL intents on Mobile.
 
 
 ---
@@ -311,6 +310,26 @@ The **Settings** menu lets you configure application-wide preferences.
 - **Theme**: Customize the visual appearance of your application.
 
 ---
+
+
+### External Tools & Plugins
+Omnix supports an advanced **Two-Way Plugin Architecture**, allowing you to execute external scripts, applications, and web searches seamlessly from any item's detail view without bloating the core application. 
+
+You can configure tools via **Settings > Tools**:
+
+1. **Web URL Tools**: Launch a web search using placeholders. Example: `https://ebay.com/search?q={title}`. (Supported on both Desktop and Mobile).
+2. **Local App Tools**: Execute local binaries. Example: Launching an external image editor or a PDF generator, passing the `{id}` or `{image_path}` as a command-line argument. (Desktop only).
+3. **Local Plugins (Two-Way JSON Pipeline)**: Power-user feature! Omnix will spawn a background script (e.g., a Python script using OpenCV for Stamp Identification) and pipe the item's complete metadata to it as JSON. If the script outputs a formatted `PluginResponse`, Omnix will instantly intercept it and update the item in the database. (Desktop only).
+
+**Available Placeholders:**
+- `{id}`: Internal UUID
+- `{title}`: Item Title
+- `{catalog_code}`: Catalog Reference
+- `{country}`: Country ID
+- `{detail:X}`: Fetches any dynamic schema field (e.g., `{detail:color}` or `{detail:perforation}`)
+
+To trigger a tool, click the **Wrench Icon** in the top-right corner of the Item Details screen.
+
 
 ## 8. Printable Albums & Location Sync Workflow
 
