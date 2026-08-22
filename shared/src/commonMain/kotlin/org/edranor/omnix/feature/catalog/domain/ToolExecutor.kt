@@ -69,22 +69,41 @@ class ToolExecutor(
             return if (urlEncodeValues) urlEncode(value) else value
         }
 
+        // Base reference_item
         result = result.replace("{reference_item.id}", processValue(item.id))
         result = result.replace("{reference_item.title}", processValue(item.title))
         result = result.replace("{reference_item.catalog_code}", processValue(item.catalogCode ?: ""))
-        result = result.replace("{reference_item.country_id}", processValue(item.countryId ?: ""))
-        result = result.replace("{reference_item.country_name}", processValue(item.countryName ?: ""))
-        result = result.replace("{reference_item.display_country}", processValue(item.displayCountry ?: item.countryId ?: ""))
         result = result.replace("{reference_item.issue_year}", processValue(item.issueYear?.toString() ?: ""))
-
-        // Extended fields
-        result = result.replace("{reference_item.category_id}", processValue(item.categoryId ?: ""))
-        result = result.replace("{reference_item.category_name}", processValue(item.categoryName ?: ""))
         result = result.replace("{reference_item.issue_date}", processValue(item.issueDate ?: ""))
         result = result.replace("{reference_item.face_value}", processValue(item.faceValue ?: ""))
-        result = result.replace("{reference_item.denomination}", processValue(item.displayDenominationName ?: ""))
-        result = result.replace("{reference_item.source_id}", processValue(item.sourceId ?: ""))
-        result = result.replace("{reference_item.source_ref}", processValue(item.sourceRef ?: ""))
+
+        // country
+        result = result.replace("{country.id}", processValue(item.countryId ?: ""))
+        result = result.replace("{country.name}", processValue(item.countryName ?: ""))
+        result = result.replace("{country.short_name}", processValue(item.countryShortName ?: ""))
+        // Retain display_country for backwards compatibility/convenience
+        result = result.replace("{country.display_name}", processValue(item.displayCountry ?: item.countryId ?: ""))
+
+        // category
+        result = result.replace("{category.id}", processValue(item.categoryId ?: ""))
+        result = result.replace("{category.code}", processValue(item.categoryCode ?: ""))
+        result = result.replace("{category.name}", processValue(item.categoryName ?: ""))
+
+        // denomination
+        result = result.replace("{denomination.id}", processValue(item.denominationId ?: ""))
+        result = result.replace("{denomination.name}", processValue(item.denominationName ?: ""))
+        result = result.replace("{denomination.symbol}", processValue(item.denominationSymbol ?: ""))
+        result = result.replace("{denomination.display_name}", processValue(item.displayDenominationName ?: ""))
+
+        // data_source
+        result = result.replace("{data_source.id}", processValue(item.sourceId ?: ""))
+        result = result.replace("{data_source.ref}", processValue(item.sourceRef ?: ""))
+        result = result.replace("{data_source.code}", processValue(item.sourceCode ?: ""))
+        result = result.replace("{data_source.name}", processValue(item.sourceFullName ?: ""))
+
+        // publisher (catalog)
+        result = result.replace("{publisher.code}", processValue(item.defaultCatalogName ?: ""))
+        result = result.replace("{publisher.name}", processValue(item.defaultCatalogFullName ?: ""))
 
         val placeholderRegex = "\\{reference_item\\.details\\.([^}]+)\\}".toRegex()
         result =
