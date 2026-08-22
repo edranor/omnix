@@ -3,13 +3,14 @@ package org.edranor.omnix.feature.settings.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.domain.tools.CustomTool
@@ -45,7 +46,7 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
                     isEditing = true
                 },
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add")
+                Icon(Icons.Outlined.Add, contentDescription = "Add", tint = Color.Black)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Add Tool")
             }
@@ -87,10 +88,10 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
                                 editingTool = tool
                                 isEditing = true
                             }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = Color.Black)
                             }
                             IconButton(onClick = { viewModel.removeTool(tool.id) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                                Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = Color.Black)
                             }
                         }
                     }
@@ -210,10 +211,10 @@ fun CustomToolEditorDialog(
                         )
                         IconButton(onClick = { placeholdersMenuExpanded = true }) {
                             Icon(
-                                Icons.Default.Add,
+                                Icons.Outlined.Add,
                                 contentDescription = "Placeholders",
                                 modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = Color.Black,
                             )
                         }
                     }

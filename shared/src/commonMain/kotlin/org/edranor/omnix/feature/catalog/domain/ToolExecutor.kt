@@ -77,6 +77,15 @@ class ToolExecutor(
         result = result.replace("{reference_item.display_country}", processValue(item.displayCountry ?: item.countryId ?: ""))
         result = result.replace("{reference_item.issue_year}", processValue(item.issueYear?.toString() ?: ""))
 
+        // Extended fields
+        result = result.replace("{reference_item.category_id}", processValue(item.categoryId ?: ""))
+        result = result.replace("{reference_item.category_name}", processValue(item.categoryName ?: ""))
+        result = result.replace("{reference_item.issue_date}", processValue(item.issueDate ?: ""))
+        result = result.replace("{reference_item.face_value}", processValue(item.faceValue ?: ""))
+        result = result.replace("{reference_item.denomination}", processValue(item.displayDenominationName ?: ""))
+        result = result.replace("{reference_item.source_id}", processValue(item.sourceId ?: ""))
+        result = result.replace("{reference_item.source_ref}", processValue(item.sourceRef ?: ""))
+
         val placeholderRegex = "\\{reference_item\\.details\\.([^}]+)\\}".toRegex()
         result =
             placeholderRegex.replace(result) { matchResult ->
