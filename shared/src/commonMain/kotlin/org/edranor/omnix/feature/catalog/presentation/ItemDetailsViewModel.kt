@@ -63,15 +63,16 @@ class ItemDetailsViewModel(
                     _uiEvents.emit("Error: ${response.errorMessage}")
                 }
                 if (response.action == "UPDATE_ITEM" && response.updates != null) {
-                    val existingMap = currentItem.details
-                        .filterKeys { it != "_user_added_keys" }
-                        .mapValues { 
-                            if (it.value is kotlinx.serialization.json.JsonPrimitive) {
-                                it.value.jsonPrimitive.contentOrNull ?: ""
-                            } else {
-                                it.value.toString().replace("\"", "")
-                            }
-                        }.toMutableMap()
+                    val existingMap =
+                        currentItem.details
+                            .filterKeys { it != "_user_added_keys" }
+                            .mapValues {
+                                if (it.value is kotlinx.serialization.json.JsonPrimitive) {
+                                    it.value.jsonPrimitive.contentOrNull ?: ""
+                                } else {
+                                    it.value.toString().replace("\"", "")
+                                }
+                            }.toMutableMap()
                     var newTitle = currentItem.title
                     var newIssueDate = currentItem.issueDate
                     var newFaceValue = currentItem.faceValue
