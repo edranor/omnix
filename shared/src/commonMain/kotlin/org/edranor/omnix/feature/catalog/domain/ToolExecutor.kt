@@ -79,6 +79,7 @@ class ToolExecutor(
 
         // country
         result = result.replace("{country.id}", processValue(item.countryId ?: ""))
+        result = result.replace("{country.code}", processValue(item.countryCode ?: ""))
         result = result.replace("{country.name}", processValue(item.countryName ?: ""))
         result = result.replace("{country.short_name}", processValue(item.countryShortName ?: ""))
         // Retain display_country for backwards compatibility/convenience

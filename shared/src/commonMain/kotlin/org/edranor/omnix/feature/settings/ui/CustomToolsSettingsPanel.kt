@@ -197,6 +197,7 @@ fun CustomToolEditorDialog(
                         "{reference_item.issue_date}",
                         "{reference_item.face_value}",
                         "{country.id}",
+                        "{country.code}",
                         "{country.name}",
                         "{country.short_name}",
                         "{country.display_name}",
