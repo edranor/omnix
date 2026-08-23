@@ -15,6 +15,7 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 - **Catalog Management**: View your collection with an advanced Sort Builder, Text Search, continuous scrolling, and hierarchical Variant tracking. Includes highly customizable catalog views with adjustable columns, flexible card layouts, and dockable, collapsible side panels.
 - **Editing Items**: Comprehensive edit screens with automatic schema validation, image reordering, and tag management.
 - **Data Transfer**: Import and export native JSON snapshots with embedded images, or CSV files for spreadsheet curation.
+- **Plugins**: Extend functionality with local scripts or external tools (e.g., the [Mobile Capture Plugin](plugins/mobile_bridge/README.md) allows you to capture item images directly from your smartphone).
 
 ## Project Structure
 * [/iosApp](./iosApp/iosApp) contains the iOS application entry point.

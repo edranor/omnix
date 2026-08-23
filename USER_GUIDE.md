@@ -320,6 +320,7 @@ You can configure tools via **Settings > Tools**:
 1. **Web URL Tools**: Launch a web search using placeholders. Example: `https://ebay.com/search?q={title}`. (Supported on both Desktop and Mobile).
 2. **Local App Tools**: Execute local binaries. Example: Launching an external image editor or a PDF generator, passing the `{id}` or `{image_path}` as a command-line argument. (Desktop only).
 3. **Local Plugins (Two-Way JSON Pipeline)**: Power-user feature! Omnix will spawn a background script (e.g., a Python script using OpenCV for Stamp Identification) and pipe the item's complete metadata to it as JSON. If the script outputs a formatted `PluginResponse`, Omnix will instantly intercept it and update the item in the database. (Desktop only).
+    - Check out the officially supported [Mobile Capture Plugin](plugins/mobile_bridge/README.md) which uses this architecture to let you capture and auto-crop items directly with your phone camera!
 
 **Available Placeholders:**
 - `{reference_item.id}`: Internal UUID
