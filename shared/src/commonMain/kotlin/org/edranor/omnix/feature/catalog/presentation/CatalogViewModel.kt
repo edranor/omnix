@@ -239,7 +239,7 @@ class CatalogViewModel(
                         overprintRootSourceRef = updatedItem.overprintRootSourceRef,
                         catalogs = updatedItem.allCatalogs,
                     )
-                    
+
                     val newImageBase64 = response.updates["new_image_base64"]
                     newImageBase64?.let { base64String ->
                         try {
@@ -249,14 +249,14 @@ class CatalogViewModel(
                                 itemId = updatedItem.id,
                                 imageData = imageBytes,
                                 isPrimary = false,
-                                sortOrder = 0
+                                sortOrder = 0,
                             )
                         } catch (e: Exception) {
                             _uiEvents.emit("Failed to process returned image: ${e.message}")
                         }
                     }
                 }
-                
+
                 if (response.displayMessage != null) {
                     _uiEvents.emit(response.displayMessage)
                 }

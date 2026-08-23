@@ -113,7 +113,7 @@ class ItemDetailsViewModel(
                         overprintRootSourceRef = currentItem.overprintRootSourceRef,
                         updatedCatalogs = currentItem.allCatalogs,
                     )
-                    
+
                     newImageBase64?.let { base64String ->
                         try {
                             @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
@@ -124,7 +124,7 @@ class ItemDetailsViewModel(
                         }
                     }
                 }
-                
+
                 if (response.displayMessage != null) {
                     _uiEvents.emit(response.displayMessage)
                 }
