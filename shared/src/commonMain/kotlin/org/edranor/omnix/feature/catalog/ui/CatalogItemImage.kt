@@ -273,7 +273,7 @@ fun CatalogItemImage(
                     shape = RoundedCornerShape(8.dp),
                     color = Color.Black.copy(alpha = 0.8f),
                     modifier =
-                        Modifier.padding(32.dp).fillMaxWidth().wrapContentHeight()
+                        Modifier.padding(32.dp).fillMaxSize()
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
                     // Consume clicks
                 ) {

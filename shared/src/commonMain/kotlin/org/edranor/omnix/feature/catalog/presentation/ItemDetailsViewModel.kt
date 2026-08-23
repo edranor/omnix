@@ -86,6 +86,7 @@ class ItemDetailsViewModel(
                     var newIssueDate = currentItem.issueDate
                     var newFaceValue = currentItem.faceValue
                     var newDenominationText = currentItem.denominationName
+                    var newImageBase64: String? = null
 
                     response.updates.forEach { (k, v) ->
                         when (k) {
@@ -93,6 +94,7 @@ class ItemDetailsViewModel(
                             "issue_date" -> newIssueDate = v
                             "face_value" -> newFaceValue = v
                             "denomination_name" -> newDenominationText = v
+                            "new_image_base64" -> newImageBase64 = v
                             else -> existingMap[k] = v
                         }
                     }
@@ -111,6 +113,20 @@ class ItemDetailsViewModel(
                         overprintRootSourceRef = currentItem.overprintRootSourceRef,
                         updatedCatalogs = currentItem.allCatalogs,
                     )
+                    
+                    newImageBase64?.let { base64String ->
+                        try {
+                            @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+                            val imageBytes = kotlin.io.encoding.Base64.decode(base64String)
+                            addImage(imageBytes)
+                        } catch (e: Exception) {
+                            _uiEvents.emit("Failed to process returned image: ${e.message}")
+                        }
+                    }
+                }
+                
+                if (response.displayMessage != null) {
+                    _uiEvents.emit(response.displayMessage)
                 }
             }
         }
@@ -440,7 +456,7 @@ class ItemDetailsViewModel(
                 )
                 loadItem(currentItem.id)
             } catch (e: Exception) {
-                println("[ItemDetailsViewModel] Error adding image: ${e.message}")
+                _uiEvents.emit("Error adding image to DB: ${e.message}")
             }
         }
     }
