@@ -59,7 +59,7 @@ suspend fun ReferenceItemsRepository.normalizeMinorVariantRoots() =
                 if (item.details != null && item.details.contains("\"ColnectVariantGroupId\"")) {
                     try {
                         val detailsObj = Json.parseToJsonElement(item.details).jsonObject
-                        val colnectId = detailsObj["ColnectVariantGroupId"]?.let { it as? kotlinx.serialization.json.JsonPrimitive }?.content
+                        val colnectId = (detailsObj["ColnectVariantGroupId"] as? kotlinx.serialization.json.JsonPrimitive)?.content
                         if (!colnectId.isNullOrBlank()) {
                             groupedByColnectId.getOrPut(colnectId) { mutableListOf() }.add(item)
                         }

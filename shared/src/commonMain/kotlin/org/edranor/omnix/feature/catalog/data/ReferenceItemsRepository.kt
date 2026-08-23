@@ -66,10 +66,6 @@ class ReferenceItemsRepository(
     }
 
     /**
-     * Scans recent items for a given category and extracts all unique JSON keys from their details.
-     */
-
-    /**
      * Retrieves a paginated flow of all catalog items.
      *
      * @param limit The maximum number of records to retrieve (default is 1000).
@@ -409,33 +405,6 @@ class ReferenceItemsRepository(
     }
 
     /**
-     * Retrieves minor variants of a catalog item based on its root source reference.
-     *
-     * @param rootSourceRef The source reference of the root item.
-     * @param limit The maximum number of records to retrieve (default is 1000).
-     * @param offset The number of records to skip (default is 0).
-     * @return A [Flow] emitting a list of minor variant [ReferenceItemModel] objects.
-     */
-
-    /**
-     * Retrieves major variants of a catalog item based on its root source reference.
-     *
-     * @param rootSourceRef The source reference of the root item.
-     * @param limit The maximum number of records to retrieve (default is 1000).
-     * @param offset The number of records to skip (default is 0).
-     * @return A [Flow] emitting a list of major variant [ReferenceItemModel] objects.
-     */
-
-    /**
-     * Retrieves overprint variants of a catalog item based on its root source reference.
-     *
-     * @param rootSourceRef The source reference of the root item.
-     * @param limit The maximum number of records to retrieve (default is 1000).
-     * @param offset The number of records to skip (default is 0).
-     * @return A [Flow] emitting a list of overprint variant [ReferenceItemModel] objects.
-     */
-
-    /**
      * Retrieves a sorted list of all distinct keys present in the 'details' JSON of catalog items.
      *
      * @param categoryId An optional category ID to filter by.
@@ -470,20 +439,6 @@ class ReferenceItemsRepository(
         }
 
     /**
-     * Inserts or replaces a data source in the database.
-     *
-     * @param id The unique identifier of the data source (e.g. "src_colnect").
-     * @param name The human-readable name of the data source.
-     * @param baseUrl The base URL of the data source, if applicable.
-     */
-
-    /**
-     * Retrieves all data sources from the database.
-     *
-     * @return A list of all [org.edranor.omnix.database.Data_source] entities.
-     */
-
-    /**
      * Deletes a reference item from the database.
      *
      * @param id The unique identifier of the item to delete.
@@ -511,15 +466,6 @@ class ReferenceItemsRepository(
     fun deleteCategory(id: String) {
         queries.deleteCategory(id)
     }
-
-    /**
-     * Iterates through all reference items and applies data transformation rules (e.g. calculated fields).
-     */
-
-    /**
-     * Normalizes minor variant roots by finding all items in a variant group and designating
-     * the one with the earliest issue date (or shortest title) as the true root.
-     */
 
     suspend fun updateReferenceItem(
         id: String,
@@ -596,25 +542,6 @@ class ReferenceItemsRepository(
     }
 
     /**
-     * Retrieves the raw byte array of an image blob by its ID.
-     *
-     * @param id The ID of the image blob.
-     * @return The raw image bytes, or null if not found.
-     */
-
-    /**
-     * Inserts an image for a catalog item.
-     */
-
-    /**
-     * Inserts a catalog code mapping for a specific catalog item.
-     *
-     * @param itemId The ID of the catalog item.
-     * @param catalogId The ID of the catalog system.
-     * @param code The specific code in that catalog.
-     */
-
-    /**
      * Executes a block of code within a database transaction.
      * This is useful for grouping multiple operations to ensure atomicity and performance.
      *
@@ -625,25 +552,6 @@ class ReferenceItemsRepository(
             block()
         }
     }
-
-    /**
-     * Retroactively applies a denomination rule to existing catalog items.
-     * This updates the face value and denomination ID of all items matching a source denomination,
-     * multiplying their existing face values by the given multiplier. It executes within a transaction.
-     *
-     * @param sourceDenominationId The ID of the denomination to replace.
-     * @param targetDenominationId The ID of the new denomination to apply.
-     * @param multiplier The multiplier to apply to the item's face value.
-     */
-
-    /**
-     * Saves a search query as a dataset for a category.
-     *
-     * @param categoryId The ID of the category.
-     * @param name The name of the dataset.
-     * @param queryString The search query string.
-     * @param sortQuery The sort query string.
-     */
 
     fun getInventorySummaryForReferenceItem(
         referenceItemId: String,
