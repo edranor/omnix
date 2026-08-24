@@ -126,13 +126,15 @@ class ToolExecutor(
         base: String,
         args: String,
     ): String {
+        val cleanBase = base.trim()
+        val trimmedArgs = args.trim()
         val fullUrl =
-            if (args.isNotBlank()) {
-                val separator = if (base.contains("?")) "&" else "?"
-                val cleanArgs = if (args.startsWith("?")) args.substring(1) else args
-                "$base$separator$cleanArgs"
+            if (trimmedArgs.isNotBlank()) {
+                val separator = if (cleanBase.contains("?")) "&" else "?"
+                val cleanArgs = if (trimmedArgs.startsWith("?")) trimmedArgs.substring(1) else trimmedArgs
+                "$cleanBase$separator$cleanArgs"
             } else {
-                base
+                cleanBase
             }
         return fullUrl
             .replace(" ", "%20")
