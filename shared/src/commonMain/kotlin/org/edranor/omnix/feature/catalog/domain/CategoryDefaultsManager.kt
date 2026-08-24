@@ -76,22 +76,29 @@ class CategoryDefaultsManager(
 
     fun getDefaultsForCategory(categoryStr: String?): List<TableColumn> {
         val config = getConfig()
-        val cat = categoryStr?.lowercase() ?: ""
+
+        // 1. First try to find an exact match (case-insensitive) in the saved config
+        val exactMatch =
+            config.defaultColumnsByCategory.entries.firstOrNull {
+                it.key.equals(categoryStr, ignoreCase = true)
+            }?.value
 
         val columnIds =
-            when {
-                cat.contains("stamp") -> config.defaultColumnsByCategory["stamp"]
-                cat.contains("coin") -> config.defaultColumnsByCategory["coin"]
-                cat.contains("banknote") || cat.contains("bank note") -> config.defaultColumnsByCategory["banknote"]
-                cat.contains("postcard") -> config.defaultColumnsByCategory["postcard"]
-                cat.contains("comic") -> config.defaultColumnsByCategory["comic"]
-                cat.contains("book") -> config.defaultColumnsByCategory["book"]
-                else -> {
-                    // Look for an exact match in the keys if it wasn't one of the hardcoded keywords,
-                    // otherwise fallback to "default".
-                    config.defaultColumnsByCategory[cat] ?: config.defaultColumnsByCategory["default"]
-                }
-            } ?: fallbackConfig.defaultColumnsByCategory["default"]!!
+            if (exactMatch != null) {
+                exactMatch
+            } else {
+                // 2. If no exact match, fallback to fuzzy keyword matching
+                val cat = categoryStr?.lowercase() ?: ""
+                when {
+                    cat.contains("stamp") -> config.defaultColumnsByCategory["stamp"]
+                    cat.contains("coin") -> config.defaultColumnsByCategory["coin"]
+                    cat.contains("banknote") || cat.contains("bank note") -> config.defaultColumnsByCategory["banknote"]
+                    cat.contains("postcard") -> config.defaultColumnsByCategory["postcard"]
+                    cat.contains("comic") -> config.defaultColumnsByCategory["comic"]
+                    cat.contains("book") -> config.defaultColumnsByCategory["book"]
+                    else -> config.defaultColumnsByCategory["default"]
+                } ?: fallbackConfig.defaultColumnsByCategory["default"]!!
+            }
 
         return columnIds.mapNotNull { id ->
             (TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns).find { it.id == id }

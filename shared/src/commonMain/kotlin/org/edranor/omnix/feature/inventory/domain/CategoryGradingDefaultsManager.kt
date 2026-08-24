@@ -83,25 +83,42 @@ class CategoryGradingDefaultsManager(
     fun getDefaultConditions(categoryCode: String?): List<ConditionGradeDefault> {
         if (categoryCode == null) return emptyList()
         val config = getConfig()
+
+        val exactMatch =
+            config.defaultConditionsByCategory.entries.firstOrNull {
+                it.key.equals(categoryCode, ignoreCase = true)
+            }?.value
+
+        if (exactMatch != null) return exactMatch
+
         val normalizedCode = categoryCode.lowercase()
         return when {
             normalizedCode.contains("stamp") -> config.defaultConditionsByCategory["stamp"]
             normalizedCode.contains("coin") -> config.defaultConditionsByCategory["coin"]
-            else -> config.defaultConditionsByCategory[normalizedCode]
+            else -> null
         } ?: emptyList()
     }
 
     fun getDefaultInventorySchemaJson(categoryCode: String?): String {
         if (categoryCode == null) return "[]"
         val config = getConfig()
-        val normalizedCode = categoryCode.lowercase()
+
+        val exactMatch =
+            config.defaultInventorySchemaByCategory.entries.firstOrNull {
+                it.key.equals(categoryCode, ignoreCase = true)
+            }?.value
 
         val schema =
-            when {
-                normalizedCode.contains("stamp") -> config.defaultInventorySchemaByCategory["stamp"]
-                normalizedCode.contains("coin") -> config.defaultInventorySchemaByCategory["coin"]
-                else -> config.defaultInventorySchemaByCategory[normalizedCode]
-            } ?: emptyList()
+            if (exactMatch != null) {
+                exactMatch
+            } else {
+                val normalizedCode = categoryCode.lowercase()
+                when {
+                    normalizedCode.contains("stamp") -> config.defaultInventorySchemaByCategory["stamp"]
+                    normalizedCode.contains("coin") -> config.defaultInventorySchemaByCategory["coin"]
+                    else -> null
+                } ?: emptyList()
+            }
 
         return if (schema.isEmpty()) {
             "[]"

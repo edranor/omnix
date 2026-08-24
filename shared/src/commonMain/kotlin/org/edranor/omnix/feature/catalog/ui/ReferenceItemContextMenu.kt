@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
@@ -72,7 +71,6 @@ fun ReferenceItemContextMenu(
 ) {
     val externalUrl = item.getExternalUrl()
     val hasImage = !item.primaryImage.isNullOrBlank()
-    val pickImage = if (onImageDropped != null) rememberImagePickerLauncher(onImageDropped) else null
 
     var expanded by remember { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
@@ -102,26 +100,6 @@ fun ReferenceItemContextMenu(
                     onClick = {
                         expanded = false
                         onView()
-                    },
-                )
-            }
-
-            if (pickImage != null) {
-                DropdownMenuItem(
-                    text = { Text(if (hasImage) "Change Image..." else "Add Image...") },
-                    leadingIcon = {
-                        if (hasImage) {
-                            Icon(
-                                imageVector = Icons.Outlined.Image,
-                                contentDescription = null,
-                            )
-                        } else {
-                            ImageAddIcon(tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                        }
-                    },
-                    onClick = {
-                        expanded = false
-                        pickImage()
                     },
                 )
             }
@@ -187,7 +165,8 @@ fun ReferenceItemContextMenu(
                 )
             }
 
-            if (tools.isNotEmpty() && onExecuteTool != null) {
+            val visibleTools = tools.filter { it.showInRowMenu }
+            if (visibleTools.isNotEmpty() && onExecuteTool != null) {
                 androidx.compose.material3.HorizontalDivider(
                     modifier = Modifier.padding(vertical = org.edranor.omnix.theme.Dimens.paddingSmall),
                 )
@@ -197,7 +176,7 @@ fun ReferenceItemContextMenu(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 )
-                tools.forEach { tool ->
+                visibleTools.forEach { tool ->
                     DropdownMenuItem(
                         text = { Text(tool.name) },
                         leadingIcon = {

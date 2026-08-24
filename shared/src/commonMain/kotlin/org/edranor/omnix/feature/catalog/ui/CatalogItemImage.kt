@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -272,7 +273,9 @@ fun CatalogItemImage(
                     shape = RoundedCornerShape(8.dp),
                     color = Color.Black.copy(alpha = 0.8f),
                     modifier =
-                        Modifier.padding(32.dp).fillMaxSize()
+                        Modifier.padding(32.dp)
+                            .fillMaxWidth()
+                            .wrapContentHeight()
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
                     // Consume clicks
                 ) {

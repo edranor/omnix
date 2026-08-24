@@ -18,6 +18,7 @@ data class CustomTool(
     val type: CustomToolType,
     val path: String,
     val arguments: String,
+    val showInRowMenu: Boolean = true,
 ) {
     companion object {
         @OptIn(ExperimentalUuidApi::class)
@@ -28,6 +29,7 @@ data class CustomTool(
                 type = CustomToolType.WEB_URL,
                 path = "https://www.google.com/search",
                 arguments = "?q={title}",
+                showInRowMenu = true,
             )
         }
     }

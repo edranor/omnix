@@ -132,6 +132,41 @@ class LayoutSettingsManager(
     fun resetCategoryColumns(categoryId: String?) {
         databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_VISIBLE_COLUMNS, categoryId))
         databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_CARD_VISIBLE_COLUMNS, categoryId))
+
+        // Reset Card Settings
+        settingsRepository?.removeSetting(getSettingKey(SETTING_CARD_COLUMN_SPACING, categoryId))
+        settingsRepository?.removeSetting(getSettingKey(SETTING_CARD_IMAGE_SPACING, categoryId))
+        settingsRepository?.removeSetting(getSettingKey(SETTING_CARD_IMAGE_SIZE, categoryId))
+        settingsRepository?.removeSetting(getSettingKey(SETTING_CARD_MAX_HEIGHT, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_CARD_TITLE_FIELDS, categoryId))
+        settingsRepository?.removeSetting(getSettingKey(SETTING_CARD_TITLE_FONT_SIZE, categoryId))
+        settingsRepository?.removeSetting(getSettingKey(SETTING_CARD_TITLE_SPACING, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_CARD_SHOW_IMAGES, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_CARD_REPEATED_TITLE_COLUMNS, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_CARD_COLUMN_ABBREVIATIONS, categoryId))
+
+        // Reset Table Settings
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_TABLE_TITLE_FIELDS, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_TABLE_COLUMN_SPACING, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_TABLE_REPEATED_TITLE_COLUMNS, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_TABLE_COLUMN_ABBREVIATIONS, categoryId))
+
+        // Reset Gallery Settings
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_GALLERY_ITEM_SIZE, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_GALLERY_CAPTION_FIELD, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_GALLERY_CAPTION_FIELD2, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_GALLERY_FORCE_SQUARE_ASPECT, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_GALLERY_SHOW_IMAGES, categoryId))
+
+        // Reset Detail Settings
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_DETAIL_COLUMN_ABBREVIATIONS, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_DETAIL_GENERAL_FIELDS, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_DETAIL_SPECIFICS_FIELDS, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_DETAIL_HIDDEN_FIELDS, categoryId))
+
+        // Reset Columns Properties
+        settingsRepository?.removeSetting(getSettingKey(SETTING_COLUMN_WEIGHTS, categoryId))
+        settingsRepository?.removeSetting(getSettingKey(SETTING_COLUMN_ALIGNMENTS, categoryId))
     }
 
     fun loadCardSettings(

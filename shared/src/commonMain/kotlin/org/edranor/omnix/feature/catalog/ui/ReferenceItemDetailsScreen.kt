@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +37,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -124,6 +124,92 @@ fun ReferenceItemDetailsScreen(
     val detailHiddenFields = layoutState.detailSettings.hiddenFields
     val detailColumnAbbreviations = layoutState.detailSettings.abbreviations
     val allColumns = layoutState.allColumns
+
+    val currentValidationRules by viewModel.validationRules.collectAsState()
+    val fullSchema =
+        remember(currentValidationRules, allColumns, item?.details) {
+            val rules = currentValidationRules.toMutableList()
+            val existingNames = rules.map { it.name.lowercase() }.toSet()
+            val existingAliases = rules.flatMap { it.import_aliases ?: emptyList() }.map { it.lowercase() }.toSet()
+
+            org.edranor.omnix.feature.catalog.domain.FixedFields.ALL.forEach { fixedName ->
+                if (fixedName.lowercase() !in existingNames && fixedName.lowercase() !in existingAliases) {
+                    rules.add(
+                        org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                            name = fixedName,
+                            type = org.edranor.omnix.feature.catalog.domain.FixedFields.getDefaultType(fixedName),
+                            section = null,
+                            visibility =
+                                org.edranor.omnix.feature.catalog.domain.FieldVisibility(
+                                    in_editor = true,
+                                    in_details = true,
+                                    in_lists = true,
+                                    in_inventory_raw = true,
+                                ),
+                        ),
+                    )
+                }
+            }
+
+            val updatedNames = rules.map { it.name.lowercase() }.toMutableSet()
+            val itemDetailKeys = item?.details?.keys?.map { it.lowercase() }?.toSet() ?: emptySet()
+
+            allColumns.forEach { col ->
+                val colName = if (col is org.edranor.omnix.ui.components.table.TableColumn.DynamicDetail) col.jsonKey else col.title
+                val isStaticButHandled =
+                    col is org.edranor.omnix.ui.components.table.TableColumn.Title ||
+                        col is org.edranor.omnix.ui.components.table.TableColumn.Country ||
+                        col is org.edranor.omnix.ui.components.table.TableColumn.Publisher ||
+                        col is org.edranor.omnix.ui.components.table.TableColumn.FaceValue ||
+                        col is org.edranor.omnix.ui.components.table.TableColumn.Denomination ||
+                        col is org.edranor.omnix.ui.components.table.TableColumn.Issued ||
+                        col is org.edranor.omnix.ui.components.table.TableColumn.Variant ||
+                        col is org.edranor.omnix.ui.components.table.TableColumn.CatalogCode ||
+                        col is org.edranor.omnix.ui.components.table.TableColumn.IssueYear
+
+                if (!isStaticButHandled && colName.lowercase() !in updatedNames && colName.lowercase() !in existingAliases) {
+                    val isPresentInItem = colName.lowercase() in itemDetailKeys
+                    rules.add(
+                        org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                            name = colName,
+                            type = "text",
+                            section = null,
+                            visibility =
+                                org.edranor.omnix.feature.catalog.domain.FieldVisibility(
+                                    in_editor = isPresentInItem,
+                                    in_details = isPresentInItem,
+                                    in_lists = false,
+                                    in_inventory_raw = false,
+                                ),
+                        ),
+                    )
+                    updatedNames.add(colName.lowercase())
+                }
+            }
+
+            item?.details?.keys?.forEach { colName ->
+                if (colName != "_user_added_keys" && colName.lowercase() !in updatedNames && colName.lowercase() !in existingAliases) {
+                    rules.add(
+                        org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                            name = colName,
+                            type = "text",
+                            section = null,
+                            visibility =
+                                org.edranor.omnix.feature.catalog.domain.FieldVisibility(
+                                    in_editor = true,
+                                    in_details = true,
+                                    in_lists = false,
+                                    in_inventory_raw = false,
+                                ),
+                        ),
+                    )
+                    updatedNames.add(colName.lowercase())
+                }
+            }
+
+            rules
+        }
+
     val imageBlob by viewModel.imageBlob.collectAsState()
     val itemImages by viewModel.itemImages.collectAsState()
     val majorVariants by viewModel.majorVariants.collectAsState()
@@ -348,7 +434,7 @@ fun ReferenceItemDetailsScreen(
                             shadowElevation = 8.dp,
                         ) {
                             SchemaEditorView(
-                                schema = viewModel.validationRules.collectAsState().value.toList(),
+                                schema = fullSchema,
                                 onUpdateSchema = viewModel::updateCategorySchema,
                                 onClose = { showSettings = false },
                             )
@@ -411,7 +497,7 @@ fun ReferenceItemDetailsScreen(
                             shadowElevation = 8.dp,
                         ) {
                             SchemaEditorView(
-                                schema = viewModel.validationRules.collectAsState().value.toList(),
+                                schema = fullSchema,
                                 onUpdateSchema = viewModel::updateCategorySchema,
                                 onClose = { showSettings = false },
                             )
@@ -424,9 +510,11 @@ fun ReferenceItemDetailsScreen(
         val currentItemForEdit = item
         if (showEditDialog && currentItemForEdit != null) {
             val availableDynamicKeys =
-                allColumns
-                    .filterIsInstance<org.edranor.omnix.ui.components.table.TableColumn.DynamicDetail>()
-                    .map { it.jsonKey }
+                (
+                    allColumns
+                        .filterIsInstance<org.edranor.omnix.ui.components.table.TableColumn.DynamicDetail>()
+                        .map { it.jsonKey } + (currentItemForEdit.details.keys.filter { it != "_user_added_keys" })
+                ).distinct()
             val validationRules by viewModel.validationRules.collectAsState()
             val autocompleteValues by viewModel.autocompleteValues.collectAsState()
             val publishers by viewModel.publishers.collectAsState()
@@ -435,7 +523,7 @@ fun ReferenceItemDetailsScreen(
                 item = currentItemForEdit,
                 itemImages = itemImages,
                 availableDynamicKeys = availableDynamicKeys,
-                validationRules = validationRules,
+                validationRules = fullSchema,
                 autocompleteValues = autocompleteValues,
                 allTags = allTags,
                 publishers = publishers,
@@ -576,7 +664,7 @@ private fun DetailsTab(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
             verticalAlignment = Alignment.Top,
         ) {
@@ -620,13 +708,12 @@ private fun DetailsTab(
                         items = items,
                         columns = 2,
                         arrangeVertically = false,
-                        modifier = Modifier.fillMaxHeight(),
                     )
                 }
             }
 
             Card(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
+                modifier = Modifier.weight(1f).wrapContentHeight(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 shape = MaterialTheme.shapes.medium,

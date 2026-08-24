@@ -128,6 +128,7 @@ fun CustomToolEditorDialog(
     var type by remember { mutableStateOf(tool.type) }
     var path by remember { mutableStateOf(tool.path) }
     var arguments by remember { mutableStateOf(TextFieldValue(tool.arguments)) }
+    var showInRowMenu by remember { mutableStateOf(tool.showInRowMenu) }
 
     var expanded by remember { mutableStateOf(false) }
 
@@ -195,6 +196,18 @@ fun CustomToolEditorDialog(
                         modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp),
                     )
                 }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = showInRowMenu,
+                        onCheckedChange = { showInRowMenu = it },
+                    )
+                    Text("Show in Row Context Menu")
+                }
+
                 var placeholdersMenuExpanded by remember { mutableStateOf(false) }
                 val placeholders =
                     listOf(
@@ -267,7 +280,7 @@ fun CustomToolEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    onSave(tool.copy(name = name, type = type, path = path, arguments = arguments.text))
+                    onSave(tool.copy(name = name, type = type, path = path, arguments = arguments.text, showInRowMenu = showInRowMenu))
                 },
                 enabled = name.isNotBlank() && path.isNotBlank(),
             ) {

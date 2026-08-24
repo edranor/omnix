@@ -107,11 +107,9 @@ class CatalogLayoutViewModel(
             if (!schemaAvailableCols.contains(TableColumn.Image)) schemaAvailableCols = listOf(TableColumn.Image) + schemaAvailableCols
 
             var schemaDefaultCols =
-                (
-                    (org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(databaseSettingsRepository).getDefaultsForCategory(category?.name ?: category?.code) + TableColumn.availableInventoryColumns).map {
-                        it.id
-                    } + (schemaDefaultTable ?: emptyList())
-                )
+                org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(databaseSettingsRepository)
+                    .getDefaultsForCategory(category?.name ?: category?.code)
+                    .map { it.id }
                     .distinct().mapNotNull { id ->
                         TableColumn.availableStaticColumns.find { it.id == id }
                             ?: if (id.startsWith("dyn_")) TableColumn.DynamicDetail(id.removePrefix("dyn_"), aliases = schemaDynamicAliases[id.removePrefix("dyn_")] ?: emptyList()) else null
