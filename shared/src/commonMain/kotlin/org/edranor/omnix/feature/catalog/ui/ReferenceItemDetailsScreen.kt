@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -36,7 +37,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -86,9 +86,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -425,23 +427,8 @@ fun ReferenceItemDetailsScreen(
                 }
                 HorizontalDivider()
 
-                Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    if (showSettings && panelOnLeft) {
-                        Surface(
-                            modifier = Modifier.width(Dimens.settingsPanelWidth + 30.dp).fillMaxHeight(),
-                            color = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 2.dp,
-                            shadowElevation = 8.dp,
-                        ) {
-                            SchemaEditorView(
-                                schema = fullSchema,
-                                onUpdateSchema = viewModel::updateCategorySchema,
-                                onClose = { showSettings = false },
-                            )
-                        }
-                    }
-
-                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    Column(modifier = Modifier.fillMaxSize()) {
                         PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
                             tabs.forEachIndexed { index, title ->
                                 Tab(
@@ -489,18 +476,22 @@ fun ReferenceItemDetailsScreen(
                         }
                     }
 
-                    if (showSettings && !panelOnLeft) {
-                        Surface(
-                            modifier = Modifier.width(Dimens.settingsPanelWidth + 30.dp).fillMaxHeight(),
-                            color = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 2.dp,
-                            shadowElevation = 8.dp,
-                        ) {
-                            SchemaEditorView(
-                                schema = fullSchema,
-                                onUpdateSchema = viewModel::updateCategorySchema,
-                                onClose = { showSettings = false },
-                            )
+                    if (showSettings) {
+                        val panelAlignment = if (panelOnLeft) Alignment.CenterStart else Alignment.CenterEnd
+                        Box(modifier = Modifier.align(panelAlignment)) {
+                            Surface(
+                                modifier = Modifier.width(Dimens.settingsPanelWidth + 30.dp).fillMaxHeight(),
+                                color = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 2.dp,
+                                shadowElevation = 8.dp,
+                            ) {
+                                SchemaEditorView(
+                                    schema = fullSchema,
+                                    onUpdateSchema = viewModel::updateCategorySchema,
+                                    onToggleSide = { panelOnLeft = !panelOnLeft },
+                                    onClose = { showSettings = false },
+                                )
+                            }
                         }
                     }
                 }
@@ -633,15 +624,23 @@ private fun DetailsTab(
         val orderedSections = mutableListOf<String>()
         sections.forEach { if (it.lowercase() != defaultSection.lowercase()) orderedSections.add(it) }
 
-        if (!fieldsBySection[defaultSection].isNullOrEmpty()) {
+        if (sections.isNotEmpty() || !fieldsBySection[defaultSection].isNullOrEmpty()) {
             orderedSections.add(0, defaultSection)
         }
-        val firstSection = orderedSections.firstOrNull()
-        val remainingSections = orderedSections.drop(1)
+        val hasImages = orderedSections.any { it.equals("Images", ignoreCase = true) } || schema.any { it.type == "image" }
+        val finalSections = orderedSections.toMutableList()
+        if (!hasImages) {
+            if (finalSections.isNotEmpty()) {
+                finalSections.add(1, "Images")
+            } else {
+                finalSections.add("Images")
+            }
+        }
 
         fun getFieldValue(field: org.edranor.omnix.feature.catalog.domain.FieldDefinition): Triple<String, String?, String> {
             val key = field.name
             if (field.type == "spacer") return Triple("Spacer", null, field.visibility.editor_width)
+            if (field.type == "image") return Triple(field.name, "__IMAGE_GALLERY__", field.visibility.editor_width)
 
             val baseValue =
                 if (org.edranor.omnix.feature.catalog.domain.FixedFields.isFixedField(key)) {
@@ -663,157 +662,133 @@ private fun DetailsTab(
             return Triple(field.label ?: field.name, baseValue, field.visibility.editor_width)
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(
-                modifier = Modifier.weight(2.5f),
-                verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
-            ) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-                    ) {
-                        val categoryTitle =
-                            (
-                                item.categoryName?.removeSuffix("s")
-                                    ?: item.categoryCode?.removePrefix("cat_")?.removeSuffix("s")
-                                    ?: item.categoryId?.removePrefix("cat_")?.removeSuffix("s")
-                                    ?: "ITEM"
-                            ).uppercase()
+        fun resolveTitle(template: String): String {
+            var result = template
+            val regex = Regex("\\{([^}]+)\\}")
+            regex.findAll(template).forEach { match ->
+                val fieldName = match.groupValues[1].trim()
+                val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
 
-                        Text(
-                            text = categoryTitle,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
-                        )
+                val normalizedName =
+                    when (cleanFieldName.lowercase().replace("_", " ")) {
+                        "catalog ref", "catalog code", "source ref" -> org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF
+                        "issue date" -> org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE
+                        "face value" -> org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE
+                        "variant description" -> org.edranor.omnix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION
+                        else -> cleanFieldName
                     }
-                }
 
-                if (firstSection != null) {
-                    val fields = fieldsBySection[firstSection] ?: emptyList()
-                    val items = fields.map { getFieldValue(it) }
-                    val secLabel = schema.firstOrNull { it.type == "section" && it.name.equals(firstSection, ignoreCase = true) }?.label ?: firstSection
-                    DetailSection(
-                        title = secLabel,
-                        items = items,
-                        columns = 2,
-                        arrangeVertically = false,
-                    )
-                }
+                val fieldDef =
+                    schema.firstOrNull { it.name.equals(normalizedName, ignoreCase = true) }
+                        ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = normalizedName, type = "text")
+                val value = getFieldValue(fieldDef).second ?: ""
+                result = result.replace(match.value, value)
             }
+            return result
+        }
 
-            Card(
-                modifier = Modifier.weight(1f).wrapContentHeight(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = MaterialTheme.shapes.medium,
+        val panelRows = mutableListOf<List<Pair<org.edranor.omnix.feature.catalog.domain.FieldDefinition, String>>>()
+        var currentRow = mutableListOf<Pair<org.edranor.omnix.feature.catalog.domain.FieldDefinition, String>>()
+        var currentRowCols = 0
+
+        finalSections.forEach { secName ->
+            val isImages = secName.equals("Images", ignoreCase = true)
+            val defaultWidth = if (isImages) "small" else "large"
+
+            val secDef =
+                schema.firstOrNull { it.type == "section" && it.name.equals(secName, ignoreCase = true) }
+                    ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = secName, type = "section", visibility = org.edranor.omnix.feature.catalog.domain.FieldVisibility(editor_width = defaultWidth))
+
+            val widthStr = secDef.visibility.editor_width
+            val cols =
+                when (widthStr.lowercase()) {
+                    "tiny" -> 3
+                    "small" -> 4
+                    "medium" -> 6
+                    "large" -> 8
+                    "x-large" -> 9
+                    "full" -> 12
+                    else -> 6
+                }
+
+            if (currentRowCols + cols > 12 && currentRow.isNotEmpty()) {
+                panelRows.add(currentRow)
+                currentRow = mutableListOf()
+                currentRowCols = 0
+            }
+            currentRow.add(Pair(secDef, secName))
+            currentRowCols += cols
+        }
+        if (currentRow.isNotEmpty()) {
+            panelRows.add(currentRow)
+        }
+
+        panelRows.forEach { rowPanels ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+                verticalAlignment = Alignment.Top,
             ) {
-                IntrinsicMeasurementBarrier(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val allImages =
-                            buildList {
-                                item.primaryImage?.let { add(it) }
-                                addAll(item.images)
-                            }.distinct()
+                var rowTotalCols = 0
+                rowPanels.forEach { (secDef, secName) ->
+                    val isImages = secName.equals("Images", ignoreCase = true)
 
-                        if (allImages.isEmpty()) {
-                            CatalogItemImage(
-                                item = item,
-                                onLoadImageBlob = onLoadImageBlob,
-                                modifier = Modifier.fillMaxSize(),
-                                backgroundColor = null,
-                                enableHoverZoom = false,
-                            )
-                        } else {
-                            val pagerState = rememberPagerState(pageCount = { allImages.size })
-                            val coroutineScope = rememberCoroutineScope()
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                HorizontalPager(
-                                    state = pagerState,
-                                    modifier = Modifier.fillMaxSize(),
-                                ) { page ->
-                                    CatalogItemImage(
-                                        item = item,
-                                        imagePath = allImages[page],
-                                        onLoadImageBlob = onLoadImageBlob,
-                                        modifier = Modifier.fillMaxSize(),
-                                        backgroundColor = Color.Black,
-                                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
-                                        enableHoverZoom = false,
-                                        onLightboxDismissed = { newPage ->
-                                            coroutineScope.launch {
-                                                pagerState.scrollToPage(newPage)
-                                            }
-                                        },
-                                    )
-                                }
+                    val wStr = secDef.visibility.editor_width
+                    val cols =
+                        when (wStr.lowercase()) {
+                            "tiny" -> 3
+                            "small" -> 4
+                            "medium" -> 6
+                            "large" -> 8
+                            "x-large" -> 9
+                            "full" -> 12
+                            else -> 6
+                        }
+                    rowTotalCols += cols
 
-                                if (allImages.size > 1) {
-                                    if (pagerState.currentPage > 0) {
-                                        IconButton(
-                                            onClick = {
-                                                coroutineScope.launch {
-                                                    pagerState.animateScrollToPage(
-                                                        pagerState.currentPage - 1,
-                                                    )
-                                                }
-                                            },
-                                            modifier = Modifier.align(Alignment.CenterStart),
-                                        ) {
-                                            Icon(Icons.Outlined.ChevronLeft, "Previous", tint = Color.White)
-                                        }
+                    Box(modifier = Modifier.weight(cols.toFloat())) {
+                        if (isImages) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                                shape = MaterialTheme.shapes.medium,
+                            ) {
+                                IntrinsicMeasurementBarrier(modifier = Modifier.fillMaxSize()) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        EmbeddedImageGallery(item, onLoadImageBlob, Modifier.fillMaxSize())
                                     }
-                                    if (pagerState.currentPage < allImages.size - 1) {
-                                        IconButton(
-                                            onClick = {
-                                                coroutineScope.launch {
-                                                    pagerState.animateScrollToPage(
-                                                        pagerState.currentPage + 1,
-                                                    )
-                                                }
-                                            },
-                                            modifier = Modifier.align(Alignment.CenterEnd),
-                                        ) {
-                                            Icon(Icons.Outlined.ChevronRight, "Next", tint = Color.White)
-                                        }
-                                    }
-                                    Text(
-                                        text = "${pagerState.currentPage + 1} of ${allImages.size}",
-                                        color = Color.White,
-                                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
-                                    )
                                 }
                             }
+                        } else {
+                            val fields = fieldsBySection[secName] ?: emptyList()
+                            val items = fields.map { getFieldValue(it) }
+                            val secLabel = secDef.label ?: secName
+                            DetailSection(
+                                title = resolveTitle(secLabel),
+                                items = items,
+                                refItem = item,
+                                onLoadImageBlob = onLoadImageBlob,
+                                columns =
+                                    if (cols >= 8) {
+                                        3
+                                    } else if (cols >= 6) {
+                                        2
+                                    } else {
+                                        1
+                                    },
+                                arrangeVertically = false,
+                            )
                         }
                     }
                 }
-            }
-        }
 
-        remainingSections.forEach { sectionName ->
-            val fields = fieldsBySection[sectionName] ?: emptyList()
-            if (fields.isNotEmpty()) {
-                val items = fields.map { getFieldValue(it) }
-                val secLabel = schema.firstOrNull { it.type == "section" && it.name.equals(sectionName, ignoreCase = true) }?.label ?: sectionName
-                DetailSection(
-                    title = secLabel,
-                    items = items,
-                    columns = 3,
-                    arrangeVertically = false,
-                )
+                if (rowTotalCols < 12) {
+                    Spacer(modifier = Modifier.weight((12 - rowTotalCols).toFloat()))
+                }
             }
         }
     }
@@ -823,68 +798,41 @@ private fun DetailsTab(
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun DetailGrid(
     items: List<Triple<String, String?, String>>,
+    refItem: ReferenceItemModel? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     columns: Int = 2,
     arrangeVertically: Boolean = false,
 ) {
     val validItems = items.filter { !it.second.isNullOrBlank() }
     if (validItems.isEmpty()) return
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-    ) {
-        val rows = mutableListOf<List<Triple<String, String?, String>>>()
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val sectionWidth = maxWidth
+        val labelWidth = maxOf(90.dp, sectionWidth * (1.8f / 12f))
 
-        if (arrangeVertically) {
-            val numRows = (validItems.size + columns - 1) / columns
-            val vRows =
-                (0 until numRows).map { r ->
-                    (0 until columns).mapNotNull { c ->
-                        validItems.getOrNull(c * numRows + r)
-                    }
-                }
-            rows.addAll(vRows)
-        } else {
-            var currentRow = mutableListOf<Triple<String, String?, String>>()
-            for (item in validItems) {
-                val isLarge = item.third.equals("large", ignoreCase = true) || item.third.equals("full", ignoreCase = true)
-                if (isLarge) {
-                    if (currentRow.isNotEmpty()) {
-                        rows.add(currentRow)
-                        currentRow = mutableListOf()
-                    }
-                    rows.add(listOf(item))
-                } else {
-                    currentRow.add(item)
-                    if (currentRow.size >= columns) {
-                        rows.add(currentRow)
-                        currentRow = mutableListOf()
-                    }
+        val itemSpans =
+            validItems.map { item ->
+                val fieldWidth = item.third.lowercase()
+                when (fieldWidth) {
+                    "tiny" -> 3
+                    "small" -> 4
+                    "medium" -> 6
+                    "large" -> 8
+                    "x-large" -> 9
+                    "full" -> 12
+                    else -> 6 // defaults to medium
                 }
             }
-            if (currentRow.isNotEmpty()) {
-                rows.add(currentRow)
-            }
-        }
 
-        rows.forEach { rowItems ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
-            ) {
-                rowItems.forEach { item ->
-                    Box(modifier = Modifier.weight(1f)) {
-                        val isLarge = item.third.equals("large", ignoreCase = true) || item.third.equals("full", ignoreCase = true)
-                        DetailRow(item.first, item.second, isLarge, columns)
-                    }
-                }
-
-                val hasLarge = rowItems.any { it.third.equals("large", ignoreCase = true) || it.third.equals("full", ignoreCase = true) }
-                if (!hasLarge) {
-                    repeat(columns - rowItems.size) {
-                        Box(modifier = Modifier.weight(1f))
-                    }
-                }
+        DetailGridLayout(
+            modifier = Modifier.fillMaxWidth(),
+            columns = 12,
+            horizontalSpacing = Dimens.paddingLarge,
+            verticalSpacing = Dimens.paddingMedium,
+            columnSpans = itemSpans,
+        ) {
+            validItems.forEachIndexed { index, item ->
+                DetailRow(item.first, item.second, itemSpans[index], labelWidth, refItem, onLoadImageBlob)
             }
         }
     }
@@ -895,12 +843,14 @@ private fun DetailGrid(
 private fun DetailSection(
     title: String,
     items: List<Triple<String, String?, String>>,
+    refItem: ReferenceItemModel? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     columns: Int = 2,
     arrangeVertically: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val validItems = items.filter { !it.second.isNullOrBlank() }
-    if (validItems.isEmpty()) return
+    if (validItems.isEmpty() && items.isNotEmpty()) return
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -913,12 +863,12 @@ private fun DetailSection(
                 text = title.uppercase(),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = Dimens.paddingMedium),
+                modifier = Modifier.padding(bottom = if (validItems.isNotEmpty()) Dimens.paddingMedium else 0.dp),
                 letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
             )
 
             if (validItems.isNotEmpty()) {
-                DetailGrid(validItems, columns, arrangeVertically)
+                DetailGrid(validItems, refItem, onLoadImageBlob, columns, arrangeVertically)
             }
         }
     }
@@ -929,15 +879,30 @@ private fun DetailSection(
 private fun DetailRow(
     label: String,
     value: String?,
-    isLarge: Boolean = false,
-    columns: Int = 2,
+    fieldCols: Int,
+    labelWidth: Dp,
+    refItem: ReferenceItemModel? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
+    if (value == "__IMAGE_GALLERY__" && refItem != null && onLoadImageBlob != null) {
+        Card(
+            modifier = Modifier.fillMaxWidth().height(250.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxSize())
+        }
+        return
+    }
+
     if (value == "BLANK_VALUE") {
         Box(modifier = Modifier.fillMaxWidth().height(24.dp))
         return
     }
+
     Row(
-        modifier = Modifier.widthIn(min = 120.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -946,13 +911,13 @@ private fun DetailRow(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.width(labelWidth),
         )
         if (value.isNullOrBlank()) {
             Box(
                 modifier =
                     Modifier
-                        .weight(if (isLarge) (columns * 3f) - 1f else 2f)
+                        .weight(1f)
                         .height(24.dp)
                         .border(
                             androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
@@ -965,12 +930,8 @@ private fun DetailRow(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(if (isLarge) (columns * 3f) - 1f else 2f),
+                modifier = Modifier.weight(1f),
             )
-        }
-
-        if (isLarge && columns > 1) {
-            Spacer(modifier = Modifier.width((Dimens.paddingLarge * (columns - 1).toFloat()) + (8.dp * columns.toFloat()) - 16.dp))
         }
     }
 }
@@ -1456,6 +1417,85 @@ private fun InventoryTab(
                         Text("Acquired: ${summary.acquisition_date}")
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun EmbeddedImageGallery(
+    item: ReferenceItemModel,
+    onLoadImageBlob: suspend (String) -> ByteArray?,
+    modifier: Modifier = Modifier,
+) {
+    val allImages =
+        buildList {
+            item.primaryImage?.let { add(it) }
+            addAll(item.images)
+        }.distinct()
+
+    if (allImages.isEmpty()) {
+        CatalogItemImage(
+            item = item,
+            onLoadImageBlob = onLoadImageBlob,
+            modifier = modifier,
+            backgroundColor = null,
+            enableHoverZoom = false,
+        )
+    } else {
+        val pagerState = rememberPagerState(pageCount = { allImages.size })
+        val coroutineScope = rememberCoroutineScope()
+        Box(modifier = modifier) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                CatalogItemImage(
+                    item = item,
+                    imagePath = allImages[page],
+                    onLoadImageBlob = onLoadImageBlob,
+                    modifier = Modifier.fillMaxSize(),
+                    backgroundColor = Color.Black,
+                    contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
+                    enableHoverZoom = false,
+                    onLightboxDismissed = { newPage ->
+                        coroutineScope.launch {
+                            pagerState.scrollToPage(newPage)
+                        }
+                    },
+                )
+            }
+
+            if (allImages.size > 1) {
+                if (pagerState.currentPage > 0) {
+                    IconButton(
+                        onClick = {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.CenterStart),
+                    ) {
+                        Icon(Icons.Outlined.ChevronLeft, "Previous", tint = Color.White)
+                    }
+                }
+                if (pagerState.currentPage < allImages.size - 1) {
+                    IconButton(
+                        onClick = {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    ) {
+                        Icon(Icons.Outlined.ChevronRight, "Next", tint = Color.White)
+                    }
+                }
+                Text(
+                    text = "${pagerState.currentPage + 1} of ${allImages.size}",
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+                )
             }
         }
     }

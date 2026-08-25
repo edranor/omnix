@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.*
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
@@ -76,6 +77,7 @@ data class EditorField(
 fun SchemaEditorView(
     schema: List<FieldDefinition>,
     onUpdateSchema: (List<FieldDefinition>) -> Unit,
+    onToggleSide: (() -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val currentSchema = remember { mutableStateListOf(*schema.map { EditorField(field = it) }.toTypedArray()) }
@@ -155,6 +157,24 @@ fun SchemaEditorView(
                     )
                 }
             }
+            if (onToggleSide != null) {
+                TooltipBox(
+                    positionProvider =
+                        TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                        ),
+                    tooltip = { PlainTooltip { Text("Toggle Side") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = onToggleSide) {
+                        Icon(
+                            imageVector = Icons.Outlined.SwapHoriz,
+                            contentDescription = "Toggle Side",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(
@@ -173,10 +193,10 @@ fun SchemaEditorView(
             }
         }
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TooltipBox(
                 positionProvider =
@@ -228,6 +248,31 @@ fun SchemaEditorView(
             ) {
                 Button(onClick = { showAddSection = true }) {
                     Text("+Section")
+                }
+            }
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text("Add Image Gallery") } },
+                state = rememberTooltipState(),
+            ) {
+                Button(
+                    onClick = {
+                        val newImage =
+                            FieldDefinition(
+                                name = "Images_${org.edranor.omnix.core.utils.generateUuidString().take(6)}",
+                                label = "Images",
+                                type = "image",
+                                section = null,
+                                visibility = org.edranor.omnix.feature.catalog.domain.FieldVisibility(editor_width = "small"),
+                            )
+                        currentSchema.add(0, EditorField(field = newImage))
+                        onUpdateSchema(currentSchema.map { it.field })
+                    },
+                ) {
+                    Text("+Image")
                 }
             }
 
@@ -492,7 +537,7 @@ fun SchemaEditorView(
                                     }
                                 }
 
-                                if (!isSection && field.type != "spacer") {
+                                if (field.type != "spacer") {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -512,7 +557,7 @@ fun SchemaEditorView(
                                                 Text(field.visibility.editor_width.replaceFirstChar { it.uppercase() })
                                             }
                                             DropdownMenu(expanded = widthExpanded, onDismissRequest = { widthExpanded = false }) {
-                                                listOf("tiny", "small", "medium", "large", "full").forEach { w ->
+                                                listOf("tiny", "small", "medium", "large", "x-large", "full").forEach { w ->
                                                     DropdownMenuItem(
                                                         text = { Text(w.replaceFirstChar { it.uppercase() }) },
                                                         onClick = {
@@ -529,120 +574,122 @@ fun SchemaEditorView(
                                         }
                                     }
 
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier =
-                                                    Modifier.weight(1f).clickable {
-                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                        if (index != -1) {
-                                                            currentSchema[index] = editorField.copy(field = field.copy(read_only = !field.read_only))
-                                                            onUpdateSchema(currentSchema.map { it.field })
-                                                        }
-                                                    },
-                                            ) {
-                                                androidx.compose.material3.Checkbox(checked = field.read_only, onCheckedChange = null)
-                                                Text(
-                                                    "Read Only",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    modifier = Modifier.padding(start = 4.dp),
-                                                )
+                                    if (!isSection && field.type != "image") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier =
+                                                        Modifier.weight(1f).clickable {
+                                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                            if (index != -1) {
+                                                                currentSchema[index] = editorField.copy(field = field.copy(read_only = !field.read_only))
+                                                                onUpdateSchema(currentSchema.map { it.field })
+                                                            }
+                                                        },
+                                                ) {
+                                                    androidx.compose.material3.Checkbox(checked = field.read_only, onCheckedChange = null)
+                                                    Text(
+                                                        "Read Only",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        modifier = Modifier.padding(start = 4.dp),
+                                                    )
+                                                }
+
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier =
+                                                        Modifier.weight(1f).clickable {
+                                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                            if (index != -1) {
+                                                                currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_editor = !field.visibility.in_editor)))
+                                                                onUpdateSchema(currentSchema.map { it.field })
+                                                            }
+                                                        },
+                                                ) {
+                                                    androidx.compose.material3.Checkbox(
+                                                        checked = field.visibility.in_editor,
+                                                        onCheckedChange = null,
+                                                    )
+                                                    Text(
+                                                        "Show in Editor",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        modifier = Modifier.padding(start = 4.dp),
+                                                    )
+                                                }
                                             }
 
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier =
-                                                    Modifier.weight(1f).clickable {
-                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                        if (index != -1) {
-                                                            currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_editor = !field.visibility.in_editor)))
-                                                            onUpdateSchema(currentSchema.map { it.field })
-                                                        }
-                                                    },
-                                            ) {
-                                                androidx.compose.material3.Checkbox(
-                                                    checked = field.visibility.in_editor,
-                                                    onCheckedChange = null,
-                                                )
-                                                Text(
-                                                    "Show in Editor",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    modifier = Modifier.padding(start = 4.dp),
-                                                )
-                                            }
-                                        }
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier =
+                                                        Modifier.weight(1f).clickable {
+                                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                            if (index != -1) {
+                                                                currentSchema[index] = editorField.copy(field = field.copy(wrap = !field.wrap))
+                                                                onUpdateSchema(currentSchema.map { it.field })
+                                                            }
+                                                        },
+                                                ) {
+                                                    androidx.compose.material3.Checkbox(checked = field.wrap, onCheckedChange = null)
+                                                    Text(
+                                                        "Wrap",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        modifier = Modifier.padding(start = 4.dp),
+                                                    )
+                                                }
 
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier =
-                                                    Modifier.weight(1f).clickable {
-                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                        if (index != -1) {
-                                                            currentSchema[index] = editorField.copy(field = field.copy(wrap = !field.wrap))
-                                                            onUpdateSchema(currentSchema.map { it.field })
-                                                        }
-                                                    },
-                                            ) {
-                                                androidx.compose.material3.Checkbox(checked = field.wrap, onCheckedChange = null)
-                                                Text(
-                                                    "Wrap",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    modifier = Modifier.padding(start = 4.dp),
-                                                )
-                                            }
-
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier =
-                                                    Modifier.weight(1f).clickable {
-                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                        if (index != -1) {
-                                                            currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_details = !field.visibility.in_details)))
-                                                            onUpdateSchema(currentSchema.map { it.field })
-                                                        }
-                                                    },
-                                            ) {
-                                                androidx.compose.material3.Checkbox(
-                                                    checked = field.visibility.in_details,
-                                                    onCheckedChange = null,
-                                                )
-                                                Text(
-                                                    "Show in Detail",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    modifier = Modifier.padding(start = 4.dp),
-                                                )
-                                            }
-                                        }
-
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier =
-                                                    Modifier.weight(1f).clickable {
-                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                        if (index != -1) {
-                                                            currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_inventory_raw = !field.visibility.in_inventory)))
-                                                            onUpdateSchema(currentSchema.map { it.field })
-                                                        }
-                                                    },
-                                            ) {
-                                                androidx.compose.material3.Checkbox(
-                                                    checked = field.visibility.in_inventory,
-                                                    onCheckedChange = null,
-                                                )
-                                                Text(
-                                                    "Show in Inventory",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    modifier = Modifier.padding(start = 4.dp),
-                                                )
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier =
+                                                        Modifier.weight(1f).clickable {
+                                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                            if (index != -1) {
+                                                                currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_details = !field.visibility.in_details)))
+                                                                onUpdateSchema(currentSchema.map { it.field })
+                                                            }
+                                                        },
+                                                ) {
+                                                    androidx.compose.material3.Checkbox(
+                                                        checked = field.visibility.in_details,
+                                                        onCheckedChange = null,
+                                                    )
+                                                    Text(
+                                                        "Show in Detail",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        modifier = Modifier.padding(start = 4.dp),
+                                                    )
+                                                }
                                             }
 
-                                            Spacer(modifier = Modifier.weight(1f))
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier =
+                                                        Modifier.weight(1f).clickable {
+                                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                            if (index != -1) {
+                                                                currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_inventory_raw = !field.visibility.in_inventory)))
+                                                                onUpdateSchema(currentSchema.map { it.field })
+                                                            }
+                                                        },
+                                                ) {
+                                                    androidx.compose.material3.Checkbox(
+                                                        checked = field.visibility.in_inventory,
+                                                        onCheckedChange = null,
+                                                    )
+                                                    Text(
+                                                        "Show in Inventory",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        modifier = Modifier.padding(start = 4.dp),
+                                                    )
+                                                }
+
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
                                         }
                                     }
                                 }
