@@ -15,11 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-@file:Suppress("ktlint:standard:max-line-length")
+@file:Suppress("ktlint:standard:max-line-length", "SpellCheckingInspection")
 
 package org.edranor.omnix.ui.components.table
 
-import kotlinx.serialization.json.Json
 import org.edranor.omnix.data.repository.DatabaseSettingsRepository
 import org.edranor.omnix.data.repository.SettingsRepository
 
@@ -27,8 +26,6 @@ class LayoutSettingsManager(
     private val settingsRepository: SettingsRepository?,
     private val databaseSettingsRepository: DatabaseSettingsRepository?,
 ) {
-    private val jsonParser = Json { ignoreUnknownKeys = true }
-
     companion object {
         const val SETTING_ALL_COLUMNS = "inv_all_columns"
         const val SETTING_VISIBLE_COLUMNS = "inv_visible_columns"
@@ -45,7 +42,6 @@ class LayoutSettingsManager(
         const val SETTING_TABLE_TITLE_FIELDS = "inv_table_title_fields"
         const val SETTING_TABLE_REPEATED_TITLE_COLUMNS = "inv_table_repeated_title_cols"
         const val SETTING_TABLE_COLUMN_SPACING = "inv_table_column_spacing"
-        const val SETTING_SHOW_UNMAPPED_FIELDS = "inv_show_unmapped_fields"
         const val SETTING_CARD_SHOW_IMAGES = "inv_card_show_images"
         const val SETTING_CARD_IMAGE_SPACING = "inv_card_image_spacing"
         const val SETTING_CARD_IMAGE_SIZE = "inv_card_image_size"
@@ -114,7 +110,7 @@ class LayoutSettingsManager(
         return if (!saved.isNullOrBlank()) {
             val ids = saved.split(",")
             val loaded = ids.mapNotNull { id -> allColumns.find { it.id == id } }
-            if (loaded.isNotEmpty()) loaded else schemaDefaultCols
+            loaded.ifEmpty { schemaDefaultCols }
         } else {
             schemaDefaultCols
         }
@@ -169,6 +165,21 @@ class LayoutSettingsManager(
         settingsRepository?.removeSetting(getSettingKey(SETTING_COLUMN_ALIGNMENTS, categoryId))
     }
 
+    private fun loadAbbreviations(
+        key: String,
+        categoryId: String?,
+    ): Map<String, String> {
+        val abbrSaved = databaseSettingsRepository?.getSetting(getSettingKey(key, categoryId))
+        return if (!abbrSaved.isNullOrBlank()) {
+            abbrSaved.split(",").mapNotNull { part ->
+                val parts = part.split(":")
+                if (parts.size >= 2) parts[0] to parts.drop(1).joinToString(":") else null
+            }.toMap()
+        } else {
+            emptyMap()
+        }
+    }
+
     fun loadCardSettings(
         categoryId: String?,
         allColumns: List<TableColumn>,
@@ -184,21 +195,12 @@ class LayoutSettingsManager(
         val titleSpacing = settingsRepository?.getSetting(getSettingKey(SETTING_CARD_TITLE_SPACING, categoryId))?.toFloatOrNull() ?: 8f
 
         val showImagesSaved = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_CARD_SHOW_IMAGES, categoryId))
-        val showImages = if (!showImagesSaved.isNullOrBlank()) showImagesSaved.toBoolean() else true
+        val showImages = showImagesSaved?.toBooleanStrictOrNull() ?: true
 
         val repeatedCols = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_CARD_REPEATED_TITLE_COLUMNS, categoryId))
         val repeatedSet = if (!repeatedCols.isNullOrBlank()) repeatedCols.split(",").filter { it.isNotBlank() }.toSet() else emptySet()
 
-        val abbrSaved = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_CARD_COLUMN_ABBREVIATIONS, categoryId))
-        val abbrMap =
-            if (!abbrSaved.isNullOrBlank()) {
-                abbrSaved.split(",").mapNotNull { part ->
-                    val parts = part.split(":")
-                    if (parts.size == 2) parts[0] to parts[1] else null
-                }.toMap()
-            } else {
-                emptyMap()
-            }
+        val abbrMap = loadAbbreviations(SETTING_CARD_COLUMN_ABBREVIATIONS, categoryId)
 
         return CardLayoutSettings(visibleColumns, spacing, imageSpacing, imageSize, maxHeight, titleFieldCount, titleFontSize, titleSpacing, showImages, repeatedSet, abbrMap)
     }
@@ -215,16 +217,7 @@ class LayoutSettingsManager(
         val repeatedCols = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_TABLE_REPEATED_TITLE_COLUMNS, categoryId))
         val repeatedSet = if (!repeatedCols.isNullOrBlank()) repeatedCols.split(",").filter { it.isNotBlank() }.toSet() else emptySet()
 
-        val abbrSaved = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_TABLE_COLUMN_ABBREVIATIONS, categoryId))
-        val abbrMap =
-            if (!abbrSaved.isNullOrBlank()) {
-                abbrSaved.split(",").mapNotNull { part ->
-                    val parts = part.split(":")
-                    if (parts.size >= 2) parts[0] to parts.drop(1).joinToString(":") else null
-                }.toMap()
-            } else {
-                emptyMap()
-            }
+        val abbrMap = loadAbbreviations(SETTING_TABLE_COLUMN_ABBREVIATIONS, categoryId)
 
         return TableLayoutSettings(visibleColumns, columnSpacing, titleFieldCount, repeatedSet, abbrMap)
     }
@@ -237,15 +230,8 @@ class LayoutSettingsManager(
         val showImgStr = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_GALLERY_SHOW_IMAGES, categoryId))
         return GalleryLayoutSettings(
             itemSize = sizeStr?.toFloatOrNull() ?: 120f,
-            captionFieldId =
-                if (cap1 == null) {
-                    TableColumn.CatalogCode.id
-                } else if (cap1.isBlank()) {
-                    null
-                } else {
-                    cap1
-                },
-            captionFieldId2 = if (cap2.isNullOrBlank()) null else cap2,
+            captionFieldId = if (cap1 == null) TableColumn.CatalogCode.id else cap1.ifBlank { null },
+            captionFieldId2 = cap2?.ifBlank { null },
             forceSquareAspect = sqStr?.toBooleanStrictOrNull() ?: false,
             showImages = showImgStr?.toBooleanStrictOrNull() ?: true,
         )
@@ -259,9 +245,9 @@ class LayoutSettingsManager(
         val savedSpecifics = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_DETAIL_SPECIFICS_FIELDS, categoryId))
         val savedHidden = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_DETAIL_HIDDEN_FIELDS, categoryId))
 
-        var generalList = emptyList<String>()
-        var specificsList = emptyList<String>()
-        var hiddenList = emptyList<String>()
+        val generalList: List<String>
+        val specificsList: List<String>
+        val hiddenList: List<String>
 
         val allColumnIds = allColumns.map { it.id }.toSet()
 
@@ -288,16 +274,7 @@ class LayoutSettingsManager(
             specificsList = allColumns.map { it.id }.filter { it !in generalList && it !in hiddenList && it != TableColumn.Image.id }
         }
 
-        val abbrSaved = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_DETAIL_COLUMN_ABBREVIATIONS, categoryId))
-        val abbrMap =
-            if (!abbrSaved.isNullOrBlank()) {
-                abbrSaved.split(",").mapNotNull { part ->
-                    val parts = part.split(":")
-                    if (parts.size == 2) parts[0] to parts[1] else null
-                }.toMap()
-            } else {
-                emptyMap()
-            }
+        val abbrMap = loadAbbreviations(SETTING_DETAIL_COLUMN_ABBREVIATIONS, categoryId)
 
         return DetailLayoutSettings(generalList, specificsList, hiddenList, abbrMap)
     }
