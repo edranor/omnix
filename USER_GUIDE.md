@@ -126,9 +126,6 @@ When you export a category to a CSV, Omnix writes all standard properties along 
 - **Omnix JSON & CSV**: When you import a native Omnix file, the app intelligently scans the metadata tags and rebuilds the exact database structure. If your categories, countries, or default catalogs don't exist in the current database, Omnix will recreate them perfectly. You will also be prompted to optionally import any custom **System Settings** found in the file.
 - **Colnect CSVs**: If you have exported data from Colnect, you can import that CSV directly. Omnix will detect that it is not a native file and map the fields accordingly.
 
-### Automating Colnect Image Downloads
-If you frequently use Colnect for reference images to manually import into your Omnix catalog, Omnix includes an optional, unofficial browser extension to automate this workflow. See the [Omnix Clipper tool](tools/omnix-clipper/README.md) documentation for setup instructions and caveats regarding its usage.
-
 ### Bulk Image Import
 Omnix features a powerful, multi-threaded Bulk Image Importer to help you quickly associate local image files with your catalog items. 
 - **Naming Convention:** Images must be named following the pattern `<source_name>-<source_ref>-<original_filename>.<ext>` (e.g., `Colnect-12345-front.jpg`). The importer uses this to match the image to the exact item in your database.
