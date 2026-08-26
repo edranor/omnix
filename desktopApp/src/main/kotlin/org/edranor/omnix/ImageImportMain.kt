@@ -21,6 +21,8 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import org.edranor.omnix.database.OmnixDatabase
 import java.io.File
 import java.util.UUID
+import javax.imageio.ImageIO
+import java.awt.Color
 
 /**
  * A utility script to link local images to items in your omnix.db database.
@@ -81,7 +83,7 @@ private fun processImageFile(
     database: org.edranor.omnix.database.OmnixDatabase,
     driver: app.cash.sqldelight.db.SqlDriver,
 ): Boolean {
-    val sourceRef = file.nameWithoutExtension
+    val sourceRef = file.nameWithoutExtension.replace(Regex("-(?i)back"), "").replace(Regex("-(?i)watermark"), "")
     var found = false
 
     val query = "SELECT id FROM reference_item WHERE source_ref = ?"
@@ -102,7 +104,7 @@ private fun processImageFile(
                     original_filename = file.name,
                     image_data = fileBytes,
                     is_primary = 1,
-                    is_watermark = if (file.name.contains("watermark", ignoreCase = true)) 1 else 0,
+                    is_watermark = if (isWatermarkImage(file)) 1L else 0L,
                     sort_order = 0L,
                 )
                 println("Linked ${file.name} to item ID: $itemId")
@@ -117,4 +119,36 @@ private fun processImageFile(
         },
     )
     return found
+}
+
+private fun isWatermarkImage(file: File): Boolean {
+    val nameLower = file.name.lowercase()
+    if (nameLower.contains("watermark") || nameLower.contains("-back")) return true
+    
+    try {
+        val img = ImageIO.read(file) ?: return false
+        var colorPixels = 0
+        var totalPixels = 0
+        val step = maxOf(1, img.width / 100) // sample to save time
+        
+        for (x in 0 until img.width step step) {
+            for (y in 0 until img.height step step) {
+                val rgb = img.getRGB(x, y)
+                val r = (rgb shr 16) and 0xFF
+                val g = (rgb shr 8) and 0xFF
+                val b = rgb and 0xFF
+                
+                val max = maxOf(r, g, b)
+                val min = minOf(r, g, b)
+                if (max - min > 20) {
+                    colorPixels++
+                }
+                totalPixels++
+            }
+        }
+        val colorRatio = colorPixels.toDouble() / totalPixels
+        return colorRatio < 0.1 // Less than 10% color = watermark
+    } catch (e: Exception) {
+        return false
+    }
 }

@@ -13,6 +13,7 @@ from omnix_bridge import start_bridge
 
 app = FastAPI()
 result_image_base64 = None
+result_is_watermark = False
 server_instance = None
 tunnel_process = None
 ui_instance = None
@@ -308,7 +309,7 @@ def get_ui():
 
 @app.post("/upload_b64")
 async def upload_b64(data: ImageData):
-    global result_image_base64, ui_instance
+    global result_image_base64, result_is_watermark, ui_instance
     
     if ui_instance:
         ui_instance.root.after(0, lambda: ui_instance.set_status("Processing Image..."))
@@ -317,6 +318,16 @@ async def upload_b64(data: ImageData):
     image_bytes = base64.b64decode(encoded)
     
     processed_img = process_image(image_bytes)
+    
+    import numpy as np
+    b, g, r = cv2.split(processed_img)
+    rgb_min = np.minimum(np.minimum(r, g), b)
+    rgb_max = np.maximum(np.maximum(r, g), b)
+    diff = rgb_max.astype(np.int16) - rgb_min.astype(np.int16)
+    color_pixels = np.sum(diff > 20)
+    total_pixels = processed_img.shape[0] * processed_img.shape[1]
+    color_ratio = color_pixels / total_pixels
+    result_is_watermark = bool(color_ratio < 0.1)
     
     _, buffer = cv2.imencode('.jpg', processed_img)
     result_image_base64 = base64.b64encode(buffer).decode('utf-8')
@@ -351,7 +362,8 @@ def main():
         "success": True,
         "action": "UPDATE_ITEM",
         "updates": {
-            "new_image_base64": result_image_base64
+            "new_image_base64": result_image_base64,
+            "new_image_is_watermark": "1" if result_is_watermark else "0"
         },
         "displayMessage": "Image captured seamlessly!"
     }

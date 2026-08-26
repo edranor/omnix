@@ -241,6 +241,7 @@ class CatalogViewModel(
                     )
 
                     val newImageBase64 = response.updates["new_image_base64"]
+                    val isWatermark = response.updates["new_image_is_watermark"] == "1"
                     newImageBase64?.let { base64String ->
                         try {
                             @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
@@ -249,6 +250,7 @@ class CatalogViewModel(
                                 itemId = updatedItem.id,
                                 imageData = imageBytes,
                                 isPrimary = false,
+                                isWatermark = if (isWatermark) 1L else 0L,
                                 sortOrder = 0,
                             )
                         } catch (e: Exception) {

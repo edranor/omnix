@@ -37,6 +37,7 @@ fun ReferenceItemsRepository.insertImage(
     originalFilename: String? = null,
     imageId: String? = null,
     isPrimary: Boolean = true,
+    isWatermark: Long = 0L,
     sortOrder: Long = 0,
 ): String {
     val newId = imageId ?: org.edranor.omnix.core.utils.generateUuidString()
@@ -46,7 +47,7 @@ fun ReferenceItemsRepository.insertImage(
         original_filename = originalFilename,
         image_data = imageData,
         is_primary = if (isPrimary) 1 else 0,
-        is_watermark = 0L,
+        is_watermark = isWatermark,
         sort_order = sortOrder,
     )
     return newId

@@ -87,6 +87,7 @@ class ItemDetailsViewModel(
                     var newFaceValue = currentItem.faceValue
                     var newDenominationText = currentItem.denominationName
                     var newImageBase64: String? = null
+                    var newImageIsWatermark = false
 
                     response.updates.forEach { (k, v) ->
                         when (k) {
@@ -95,6 +96,7 @@ class ItemDetailsViewModel(
                             "face_value" -> newFaceValue = v
                             "denomination_name" -> newDenominationText = v
                             "new_image_base64" -> newImageBase64 = v
+                            "new_image_is_watermark" -> newImageIsWatermark = (v == "1")
                             else -> existingMap[k] = v
                         }
                     }
@@ -118,7 +120,7 @@ class ItemDetailsViewModel(
                         try {
                             @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
                             val imageBytes = kotlin.io.encoding.Base64.decode(base64String)
-                            addImage(imageBytes)
+                            addImage(imageBytes, newImageIsWatermark)
                         } catch (e: Exception) {
                             _uiEvents.emit("Failed to process returned image: ${e.message}")
                         }
@@ -447,7 +449,7 @@ class ItemDetailsViewModel(
         }
     }
 
-    fun addImage(imageData: ByteArray) {
+    fun addImage(imageData: ByteArray, isWatermark: Boolean = false) {
         val currentItem = item.value ?: return
         viewModelScope.launch {
             try {
@@ -457,6 +459,7 @@ class ItemDetailsViewModel(
                     itemId = currentItem.id,
                     imageData = imageData,
                     isPrimary = images.isEmpty(),
+                    isWatermark = if (isWatermark) 1L else 0L,
                     sortOrder = maxSort + 1,
                 )
                 loadItem(currentItem.id)
