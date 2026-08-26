@@ -239,8 +239,8 @@ class ColnectImporter(
 
                 val rawCatalogCodes = rowMap["Catalog Codes"] ?: ""
 
-                val majorRoot = extractColnectId(rowMap["Parent Item"])
-                val minorRoot = extractColnectId(rowMap["Variant"])
+                val majorRoot = extractColnectId(rowMap["Variant"])
+                val minorRoot = extractColnectId(rowMap["Parent Item"])
                 val overprintRoot = extractColnectId(rowMap["Overprint Variant"])
 
                 val detailsJson =
