@@ -52,6 +52,8 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -121,6 +123,7 @@ fun ReferenceItemDetailsScreen(
     layoutViewModel: org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel = koinViewModel(),
     settingsViewModel: org.edranor.omnix.feature.settings.presentation.SettingsViewModel = koinViewModel(),
 ) {
+    val uriHandler = LocalUriHandler.current
     val item by viewModel.item.collectAsState()
     val layoutState by layoutViewModel.state.collectAsState()
     val detailGeneralFields = layoutState.detailSettings.generalFields
@@ -344,6 +347,26 @@ fun ReferenceItemDetailsScreen(
                                 }
                             }
                         }
+                        val externalUrl = item?.getExternalUrl()
+                        if (externalUrl != null) {
+                            TooltipBox(
+                                positionProvider =
+                                    TooltipDefaults.rememberTooltipPositionProvider(
+                                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                    ),
+                                tooltip = { PlainTooltip { Text("Open in Browser") } },
+                                state = rememberTooltipState(),
+                            ) {
+                                IconButton(onClick = { uriHandler.openUri(externalUrl) }) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                        contentDescription = "Open in Browser",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        
                         TooltipBox(
                             positionProvider =
                                 TooltipDefaults.rememberTooltipPositionProvider(
