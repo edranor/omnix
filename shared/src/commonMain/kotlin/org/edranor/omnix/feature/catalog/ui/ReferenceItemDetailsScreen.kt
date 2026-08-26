@@ -90,6 +90,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -1502,8 +1503,9 @@ private fun VariantRow(
     isChild: Boolean,
     onLoadImageBlob: suspend (String) -> ByteArray?,
 ) {
+    var isImageHovered by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
+        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall).zIndex(if (isImageHovered) 1f else 0f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -1586,18 +1588,20 @@ private fun VariantRow(
                 CatalogItemImage(
                     item = variant,
                     imagePath = variant.primaryImage,
-                    modifier = Modifier.size(96.dp).clip(MaterialTheme.shapes.small),
+                    modifier = Modifier.size(96.dp),
                     enableHoverZoom = true,
-                    onLoadImageBlob = onLoadImageBlob
+                    onLoadImageBlob = onLoadImageBlob,
+                    onHoverChange = { isImageHovered = it }
                 )
             }
             if (variant.watermarkImage != null) {
                 CatalogItemImage(
                     item = variant,
                     imagePath = variant.watermarkImage,
-                    modifier = Modifier.size(96.dp).clip(MaterialTheme.shapes.small),
+                    modifier = Modifier.size(96.dp),
                     enableHoverZoom = true,
-                    onLoadImageBlob = onLoadImageBlob
+                    onLoadImageBlob = onLoadImageBlob,
+                    onHoverChange = { isImageHovered = it }
                 )
             }
         }

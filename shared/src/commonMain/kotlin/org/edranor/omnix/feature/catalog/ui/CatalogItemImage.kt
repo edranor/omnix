@@ -101,6 +101,7 @@ fun CatalogItemImage(
     backgroundColor: Color? = null,
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
     enableHoverZoom: Boolean = true,
+    onHoverChange: ((Boolean) -> Unit)? = null,
     enableLightbox: Boolean = true,
     onLightboxDismissed: ((Int) -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
@@ -111,6 +112,11 @@ fun CatalogItemImage(
     var showLightbox by remember { mutableStateOf(false) }
 
     val isHovered by interactionSource.collectIsHoveredAsState()
+    
+    LaunchedEffect(isHovered) {
+        onHoverChange?.invoke(isHovered)
+    }
+
     val scale by animateFloatAsState(
         targetValue = if (isHovered && enableHoverZoom && imageResource != null) 1.5f else 1.0f,
         animationSpec = tween(durationMillis = 300),
