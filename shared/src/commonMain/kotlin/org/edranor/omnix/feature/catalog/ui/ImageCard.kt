@@ -80,40 +80,46 @@ fun ImageCard(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             ) {
                 CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentEnforcement provides false) {
-                    Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)
-                    ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
                         if (onMoveLeft != null) {
-                            IconButton(onClick = onMoveLeft, modifier = Modifier.size(28.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Move Left", modifier = Modifier.size(18.dp)) }
+                            IconButton(onClick = onMoveLeft, modifier = Modifier.align(Alignment.CenterStart)) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Move Left", modifier = Modifier.size(20.dp))
+                            }
                         }
+                        
+                        Row(
+                            modifier = Modifier.align(Alignment.Center),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (onToggleWatermark != null) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onToggleWatermark() }) {
+                                    Checkbox(
+                                        checked = isWatermark,
+                                        onCheckedChange = { onToggleWatermark() },
+                                        modifier = Modifier.scale(0.7f).size(24.dp)
+                                    )
+                                    Text("Watermark", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            if (!isPrimary) {
+                                TextButton(
+                                    onClick = onSetPrimary, 
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(28.dp)
+                                ) {
+                                    Text("Primary", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                                Icon(imageVector = androidx.compose.material.icons.Icons.Outlined.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        
                         if (onMoveRight != null) {
-                            IconButton(
-                                onClick = onMoveRight, modifier = Modifier.size(28.dp)
-                            ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Move Right", modifier = Modifier.size(18.dp)) }
-                        }
-                        if (onToggleWatermark != null) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onToggleWatermark() }) {
-                                Checkbox(
-                                    checked = isWatermark,
-                                    onCheckedChange = { onToggleWatermark() },
-                                    modifier = Modifier.scale(0.7f).size(24.dp)
-                                )
-                                Text("Watermark", style = MaterialTheme.typography.labelSmall)
+                            IconButton(onClick = onMoveRight, modifier = Modifier.align(Alignment.CenterEnd)) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Move Right", modifier = Modifier.size(20.dp))
                             }
-                        }
-                        if (!isPrimary) {
-                            TextButton(
-                                onClick = onSetPrimary, 
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                modifier = Modifier.height(28.dp)
-                            ) {
-                                Text("Primary", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                            Icon(imageVector = androidx.compose.material.icons.Icons.Outlined.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp))
                         }
                     }
                 }

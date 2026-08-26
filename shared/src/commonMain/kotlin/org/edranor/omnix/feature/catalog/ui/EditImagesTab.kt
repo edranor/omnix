@@ -141,7 +141,7 @@ fun EditImagesTab(
             val border = if (isDraggingOver) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 
             Card(
-                modifier = dragModifier.fillMaxWidth().aspectRatio(1.33f),
+                modifier = dragModifier.fillMaxWidth().aspectRatio(1f),
                 colors = CardDefaults.cardColors(containerColor = containerColor),
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                 border = border,
