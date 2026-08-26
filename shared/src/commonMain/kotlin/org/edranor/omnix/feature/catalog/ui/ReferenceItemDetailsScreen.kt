@@ -927,7 +927,7 @@ private fun DetailsTab(
 
                     Box(modifier = Modifier.weight(cols.toFloat())) {
                         if (isImages) {
-                            EmbeddedImageGallery(item, onLoadImageBlob, Modifier.fillMaxWidth())
+                            EmbeddedImageGallery(item, onLoadImageBlob, Modifier.fillMaxWidth().aspectRatio(1f))
                         } else {
                             val fields = fieldsBySection[secName] ?: emptyList()
                             val items = fields.map { getFieldValue(it) }
@@ -1082,7 +1082,7 @@ private fun DetailRow(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = align
         ) {
-            EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxWidth(), align)
+            EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxWidth().aspectRatio(1f), align)
         }
         return
     }
@@ -1635,25 +1635,17 @@ fun EmbeddedImageGallery(
             addAll(item.images)
         }.distinct()
 
-    Card(
-        modifier = modifier.fillMaxWidth().aspectRatio(1f),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        shape = MaterialTheme.shapes.medium,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
+    Box(modifier = modifier, contentAlignment = alignment) {
         if (allImages.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = alignment) {
-                Surface(color = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.wrapContentSize().padding(2.dp)) {
-                    CatalogItemImage(
-                        item = item,
-                        onLoadImageBlob = onLoadImageBlob,
-                        modifier = Modifier.fillMaxSize(),
-                        alignment = alignment,
-                        backgroundColor = null,
-                        enableHoverZoom = false,
-                    )
-                }
+            Surface(color = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.wrapContentSize().padding(2.dp)) {
+                CatalogItemImage(
+                    item = item,
+                    onLoadImageBlob = onLoadImageBlob,
+                    modifier = Modifier.fillMaxSize(),
+                    alignment = alignment,
+                    backgroundColor = null,
+                    enableHoverZoom = false,
+                )
             }
         } else {
             var currentPage by remember(item.id) { mutableStateOf(0) }
