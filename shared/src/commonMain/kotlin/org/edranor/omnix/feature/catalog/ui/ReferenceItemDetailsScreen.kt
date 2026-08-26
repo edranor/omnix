@@ -1523,32 +1523,32 @@ fun EmbeddedImageGallery(
         )
     } else {
         var currentPage by remember(item.id) { mutableStateOf(0) }
-        Row(
+        Column(
             modifier = modifier.padding(vertical = 12.dp, horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            if (allImages.size > 1) {
-                IconButton(
-                    onClick = { if (currentPage > 0) currentPage-- },
-                    modifier = Modifier.padding(end = 4.dp)
-                ) {
-                    if (currentPage > 0) {
-                        Icon(Icons.Outlined.ChevronLeft, "Previous", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.weight(1f, fill = false)
+            ) {
+                if (allImages.size > 1) {
+                    IconButton(
+                        onClick = { if (currentPage > 0) currentPage-- },
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        if (currentPage > 0) {
+                            Icon(Icons.Outlined.ChevronLeft, "Previous", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
-            }
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxHeight()
-            ) {
                 CatalogItemImage(
                     item = item,
                     imagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)],
                     onLoadImageBlob = onLoadImageBlob,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.fillMaxHeight(),
                     backgroundColor = Color.Black,
                     contentPadding = PaddingValues(12.dp),
                     enableHoverZoom = false,
@@ -1556,26 +1556,26 @@ fun EmbeddedImageGallery(
                         currentPage = newPage
                     },
                 )
-                
-                if (allImages.size > 1) {
-                    Text(
-                        text = "${currentPage + 1} of ${allImages.size}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-                    )
-                }
-            }
 
-            if (allImages.size > 1) {
-                IconButton(
-                    onClick = { if (currentPage < allImages.size - 1) currentPage++ },
-                    modifier = Modifier.padding(start = 4.dp)
-                ) {
-                    if (currentPage < allImages.size - 1) {
-                        Icon(Icons.Outlined.ChevronRight, "Next", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (allImages.size > 1) {
+                    IconButton(
+                        onClick = { if (currentPage < allImages.size - 1) currentPage++ },
+                        modifier = Modifier.padding(start = 4.dp)
+                    ) {
+                        if (currentPage < allImages.size - 1) {
+                            Icon(Icons.Outlined.ChevronRight, "Next", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
+            }
+            
+            if (allImages.size > 1) {
+                Text(
+                    text = "${currentPage + 1} of ${allImages.size}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                )
             }
         }
     }
