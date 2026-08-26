@@ -20,10 +20,33 @@ package org.edranor.omnix.core.utils
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import org.jetbrains.skia.Image
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
 
-actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap? {
+actual fun decodeImageBitmap(bytes: ByteArray, targetSize: Int?): ImageBitmap? {
     return try {
-        Image.makeFromEncoded(bytes).toComposeImageBitmap()
+        if (targetSize != null) {
+            val original = ImageIO.read(ByteArrayInputStream(bytes)) ?: return null
+            val scale = minOf(targetSize.toDouble() / original.width, targetSize.toDouble() / original.height)
+            if (scale < 1.0) {
+                val newWidth = (original.width * scale).toInt()
+                val newHeight = (original.height * scale).toInt()
+                val resized = original.getScaledInstance(newWidth, newHeight, java.awt.Image.SCALE_SMOOTH)
+                val buffered = BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_ARGB)
+                val g = buffered.createGraphics()
+                g.drawImage(resized, 0, 0, null)
+                g.dispose()
+                val baos = ByteArrayOutputStream()
+                ImageIO.write(buffered, "png", baos)
+                Image.makeFromEncoded(baos.toByteArray()).toComposeImageBitmap()
+            } else {
+                Image.makeFromEncoded(bytes).toComposeImageBitmap()
+            }
+        } else {
+            Image.makeFromEncoded(bytes).toComposeImageBitmap()
+        }
     } catch (e: Exception) {
         null
     }

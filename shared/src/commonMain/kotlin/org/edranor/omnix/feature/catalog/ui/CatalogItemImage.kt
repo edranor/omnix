@@ -182,7 +182,7 @@ fun CatalogItemImage(
             val currentResource = imageResource
             if (currentResource != null) {
                 if (currentResource is ByteArray) {
-                    val bitmap = remember(currentResource) { decodeImageBitmap(currentResource) }
+                    val bitmap = remember(currentResource) { decodeImageBitmap(currentResource, targetSize = 256) }
                     if (bitmap != null) {
                         Image(
                             bitmap = bitmap,
@@ -386,7 +386,7 @@ private fun SingleLightboxImage(
     val currentResource = imageResource
     if (currentResource != null) {
         if (currentResource is ByteArray) {
-            val bitmap = remember(currentResource) { decodeImageBitmap(currentResource) }
+            val bitmap = remember(currentResource) { decodeImageBitmap(currentResource, targetSize = null) }
             if (bitmap != null) {
                 Image(
                     bitmap = bitmap,
