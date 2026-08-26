@@ -1,0 +1,63 @@
+--- shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/ui/ReferenceItemDetailsScreen.kt
++++ shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/ui/ReferenceItemDetailsScreen.kt
+@@ -881,13 +881,20 @@
+     labelWidth: Dp,
+     refItem: ReferenceItemModel? = null,
+     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+     wrapValue: Boolean = true,
++    alignmentValue: String = "center",
+ ) {
+     if (value == "__IMAGE_GALLERY__" && refItem != null && onLoadImageBlob != null) {
++        val align = when (alignmentValue.lowercase()) {
++            "start" -> Alignment.CenterStart
++            "end" -> Alignment.CenterEnd
++            else -> Alignment.Center
++        }
++        
+         Card(
+             modifier = Modifier.fillMaxWidth().height(250.dp),
+             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+             shape = MaterialTheme.shapes.medium,
+         ) {
+-            EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxSize())
++            EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxSize(), align)
+         }
+         return
+     }
+@@ -1429,12 +1436,14 @@
+ fun EmbeddedImageGallery(
+     item: ReferenceItemModel,
+     onLoadImageBlob: suspend (String) -> ByteArray?,
+     modifier: Modifier = Modifier,
++    alignment: Alignment = Alignment.Center,
+ ) {
+     val allImages =
+         buildList {
+             item.primaryImage?.let { add(it) }
+             addAll(item.images)
+         }.distinct()
+ 
+     if (allImages.isEmpty()) {
+         CatalogItemImage(
+             item = item,
+             onLoadImageBlob = onLoadImageBlob,
+             modifier = modifier,
++            alignment = alignment,
+             backgroundColor = null,
+             enableHoverZoom = false,
+         )
+     } else {
+         val pagerState = rememberPagerState(pageCount = { allImages.size })
+@@ -1445,8 +1454,9 @@
+             ) { page ->
+                 CatalogItemImage(
+                     item = item,
+                     imagePath = allImages[page],
+                     onLoadImageBlob = onLoadImageBlob,
+                     modifier = Modifier.fillMaxSize(),
++                    alignment = alignment,
+                     backgroundColor = null,
+                     enableHoverZoom = false,
+                 )
+             }

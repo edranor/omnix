@@ -1,0 +1,40 @@
+--- shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/ui/ReferenceItemDetailsScreen.kt
++++ shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/ui/ReferenceItemDetailsScreen.kt
+@@ -101,6 +101,14 @@
+ import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+ import org.edranor.omnix.feature.catalog.domain.FieldVisibility
+ 
++data class DetailFieldData(
++    val label: String,
++    val value: String?,
++    val widthCols: String = "medium",
++    val wrap: Boolean = true,
++    val alignment: String = "center"
++)
++
+ @OptIn(ExperimentalFoundationApi::class)
+ @Composable
+ fun ReferenceItemDetailsScreen(
+@@ -637,10 +645,10 @@
+             }
+         }
+ 
+-        fun getFieldValue(field: org.edranor.omnix.feature.catalog.domain.FieldDefinition): Pair<org.edranor.omnix.feature.catalog.domain.FieldDefinition, String?> {
++        fun getFieldValue(field: org.edranor.omnix.feature.catalog.domain.FieldDefinition): DetailFieldData {
+             val key = field.name
+-            if (field.type == "spacer") return Pair(field, null)
+-            if (field.type == "image") return Pair(field, "__IMAGE_GALLERY__")
++            if (field.type == "spacer") return DetailFieldData("Spacer", null, field.visibility.editor_width, field.wrap, field.visibility.alignment)
++            if (field.type == "image") return DetailFieldData(field.name, "__IMAGE_GALLERY__", field.visibility.editor_width, field.wrap, field.visibility.alignment)
+ 
+             val baseValue =
+                 if (org.edranor.omnix.feature.catalog.domain.FixedFields.isFixedField(key)) {
+@@ -733,7 +741,7 @@
+                     if (fields.isEmpty()) {
+                         null
+                     } else {
+-                        fields.map { getFieldValue(it) }.filter { !it.second.isNullOrBlank() }
++                        fields.map { getFieldValue(it) }.filter { !it.value.isNullOrBlank() }
+                     }
+                 }
+             }

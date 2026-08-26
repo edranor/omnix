@@ -1,0 +1,11 @@
+--- shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/ui/ReferenceItemDetailsScreen.kt
++++ shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/ui/ReferenceItemDetailsScreen.kt
+@@ -733,7 +733,7 @@
+                     if (fields.isEmpty()) {
+                         null
+                     } else {
+-                        fields.map { getFieldValue(it) }.filter { !it.second.isNullOrBlank() }
++                        fields.map { getFieldValue(it) }.filter { !it.second.isNullOrBlank() }
+                     }
+                 }
+             }

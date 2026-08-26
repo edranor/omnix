@@ -459,7 +459,13 @@ fun SchemaEditorView(
                                             val index = currentSchema.indexOfFirst { it.id == editorField.id }
                                             if (index != -1) {
                                                 if (field.type == "section") {
+                                                    val oldName = field.name
                                                     currentSchema[index] = editorField.copy(field = field.copy(name = it))
+                                                    for (i in currentSchema.indices) {
+                                                        if (currentSchema[i].field.section == oldName) {
+                                                            currentSchema[i] = currentSchema[i].copy(field = currentSchema[i].field.copy(section = it))
+                                                        }
+                                                    }
                                                 } else {
                                                     currentSchema[index] = editorField.copy(field = field.copy(label = it.takeIf { it.isNotBlank() }))
                                                 }
@@ -569,6 +575,43 @@ fun SchemaEditorView(
                                                             }
                                                         },
                                                     )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (field.type == "image") {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                "Align",
+                                                modifier = Modifier.width(60.dp),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            var alignExpanded by remember { mutableStateOf(false) }
+                                            Box {
+                                                TextButton(
+                                                    onClick = { alignExpanded = true },
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                                ) {
+                                                    Text(field.visibility.alignment.replaceFirstChar { it.uppercase() })
+                                                }
+                                                DropdownMenu(expanded = alignExpanded, onDismissRequest = { alignExpanded = false }) {
+                                                    listOf("start", "center", "end").forEach { a ->
+                                                        DropdownMenuItem(
+                                                            text = { Text(a.replaceFirstChar { it.uppercase() }) },
+                                                            onClick = {
+                                                                alignExpanded = false
+                                                                val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                                if (index != -1) {
+                                                                    currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(alignment = a)))
+                                                                    onUpdateSchema(currentSchema.map { it.field })
+                                                                }
+                                                            },
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }

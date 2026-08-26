@@ -637,10 +637,26 @@ private fun DetailsTab(
             }
         }
 
-        fun getFieldValue(field: org.edranor.omnix.feature.catalog.domain.FieldDefinition): Triple<String, String?, String> {
+        fun getFieldValue(field: org.edranor.omnix.feature.catalog.domain.FieldDefinition): DetailFieldData {
             val key = field.name
-            if (field.type == "spacer") return Triple("Spacer", null, field.visibility.editor_width)
-            if (field.type == "image") return Triple(field.name, "__IMAGE_GALLERY__", field.visibility.editor_width)
+            if (field.type == "spacer") {
+                return DetailFieldData(
+                    "Spacer",
+                    null,
+                    field.visibility.editor_width,
+                    field.wrap,
+                    field.visibility.alignment,
+                )
+            }
+            if (field.type == "image") {
+                return DetailFieldData(
+                    field.name,
+                    "__IMAGE_GALLERY__",
+                    field.visibility.editor_width,
+                    field.wrap,
+                    field.visibility.alignment,
+                )
+            }
 
             val baseValue =
                 if (org.edranor.omnix.feature.catalog.domain.FixedFields.isFixedField(key)) {
@@ -659,7 +675,13 @@ private fun DetailsTab(
                     val aliases = field.import_aliases ?: emptyList()
                     item.details[key]?.jsonPrimitive?.content ?: aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.content }
                 }
-            return Triple(field.label ?: field.name, baseValue, field.visibility.editor_width)
+            return DetailFieldData(
+                field.label ?: field.name,
+                baseValue,
+                field.visibility.editor_width,
+                field.wrap,
+                field.visibility.alignment,
+            )
         }
 
         fun resolveTitle(template: String): String {
@@ -681,7 +703,7 @@ private fun DetailsTab(
                 val fieldDef =
                     schema.firstOrNull { it.name.equals(normalizedName, ignoreCase = true) }
                         ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = normalizedName, type = "text")
-                val value = getFieldValue(fieldDef).second ?: ""
+                val value = getFieldValue(fieldDef).value ?: ""
                 result = result.replace(match.value, value)
             }
             return result
@@ -797,13 +819,13 @@ private fun DetailsTab(
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun DetailGrid(
-    items: List<Triple<String, String?, String>>,
+    items: List<DetailFieldData>,
     refItem: ReferenceItemModel? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     columns: Int = 2,
     arrangeVertically: Boolean = false,
 ) {
-    val validItems = items.filter { !it.second.isNullOrBlank() }
+    val validItems = items.filter { !it.value.isNullOrBlank() }
     if (validItems.isEmpty()) return
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -812,7 +834,7 @@ private fun DetailGrid(
 
         val itemSpans =
             validItems.map { item ->
-                val fieldWidth = item.third.lowercase()
+                val fieldWidth = item.widthCols.lowercase()
                 when (fieldWidth) {
                     "tiny" -> 3
                     "small" -> 4
@@ -832,7 +854,7 @@ private fun DetailGrid(
             columnSpans = itemSpans,
         ) {
             validItems.forEachIndexed { index, item ->
-                DetailRow(item.first, item.second, itemSpans[index], labelWidth, refItem, onLoadImageBlob)
+                DetailRow(item.label, item.value, itemSpans[index], labelWidth, refItem, onLoadImageBlob, item.wrap, item.alignment)
             }
         }
     }
@@ -842,14 +864,15 @@ private fun DetailGrid(
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun DetailSection(
     title: String,
-    items: List<Triple<String, String?, String>>,
+    items: List<DetailFieldData>,
     refItem: ReferenceItemModel? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     columns: Int = 2,
     arrangeVertically: Boolean = false,
     modifier: Modifier = Modifier,
+    alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center,
 ) {
-    val validItems = items.filter { !it.second.isNullOrBlank() }
+    val validItems = items.filter { !it.value.isNullOrBlank() }
     if (validItems.isEmpty() && items.isNotEmpty()) return
 
     Card(
@@ -883,6 +906,8 @@ private fun DetailRow(
     labelWidth: Dp,
     refItem: ReferenceItemModel? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    wrapValue: Boolean = true,
+    alignmentValue: String = "center",
 ) {
     if (value == "__IMAGE_GALLERY__" && refItem != null && onLoadImageBlob != null) {
         Card(
@@ -891,7 +916,13 @@ private fun DetailRow(
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             shape = MaterialTheme.shapes.medium,
         ) {
-            EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxSize())
+            val align =
+                when (alignmentValue.lowercase()) {
+                    "start" -> androidx.compose.ui.Alignment.CenterStart
+                    "end" -> androidx.compose.ui.Alignment.CenterEnd
+                    else -> androidx.compose.ui.Alignment.Center
+                }
+            EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxSize(), align)
         }
         return
     }
@@ -931,6 +962,8 @@ private fun DetailRow(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
+                maxLines = if (wrapValue) Int.MAX_VALUE else 1,
+                overflow = if (wrapValue) androidx.compose.ui.text.style.TextOverflow.Clip else androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
     }
@@ -1068,7 +1101,7 @@ private fun CatalogsTab(item: org.edranor.omnix.feature.catalog.domain.Reference
         if (item.allCatalogs.isNotEmpty()) {
             DetailSection(
                 title = "Catalog References",
-                items = item.allCatalogs.sortedBy { it.name }.map { Triple(it.name, it.value, "medium") },
+                items = item.allCatalogs.sortedBy { it.name }.map { DetailFieldData(it.name, it.value, "medium") },
                 columns = 3,
                 arrangeVertically = false,
             )
@@ -1427,6 +1460,7 @@ fun EmbeddedImageGallery(
     item: ReferenceItemModel,
     onLoadImageBlob: suspend (String) -> ByteArray?,
     modifier: Modifier = Modifier,
+    alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center,
 ) {
     val allImages =
         buildList {
@@ -1439,6 +1473,7 @@ fun EmbeddedImageGallery(
             item = item,
             onLoadImageBlob = onLoadImageBlob,
             modifier = modifier,
+            alignment = alignment,
             backgroundColor = null,
             enableHoverZoom = false,
         )

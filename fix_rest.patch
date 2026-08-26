@@ -1,0 +1,61 @@
+--- shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/ui/ReferenceItemDetailsScreen.kt
++++ shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/ui/ReferenceItemDetailsScreen.kt
+@@ -883,16 +883,23 @@
+     labelWidth: Dp,
+     refItem: ReferenceItemModel? = null,
+     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
++    wrapValue: Boolean = true,
++    alignmentValue: String = "center",
+ ) {
+     if (value == "__IMAGE_GALLERY__" && refItem != null && onLoadImageBlob != null) {
++        val align = when (alignmentValue.lowercase()) {
++            "start" -> Alignment.CenterStart
++            "end" -> Alignment.CenterEnd
++            else -> Alignment.Center
++        }
++
+         Card(
+             modifier = Modifier.fillMaxWidth().height(250.dp),
+             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+             shape = MaterialTheme.shapes.medium,
+         ) {
+-            EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxSize())
++            EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxSize(), align)
+         }
+         return
+     }
+@@ -933,7 +940,9 @@
+                 style = MaterialTheme.typography.bodyMedium,
+                 color = MaterialTheme.colorScheme.onSurface,
+                 fontWeight = FontWeight.Medium,
+                 modifier = Modifier.weight(1f),
++                maxLines = if (wrapValue) Int.MAX_VALUE else 1,
++                overflow = if (wrapValue) TextOverflow.Clip else TextOverflow.Ellipsis,
+             )
+         }
+     }
+@@ -1436,6 +1445,7 @@
+     item: ReferenceItemModel,
+     onLoadImageBlob: suspend (String) -> ByteArray?,
+     modifier: Modifier = Modifier,
++    alignment: Alignment = Alignment.Center,
+ ) {
+     val allImages =
+         buildList {
+@@ -1447,6 +1457,7 @@
+             item = item,
+             onLoadImageBlob = onLoadImageBlob,
+             modifier = modifier,
++            alignment = alignment,
+             backgroundColor = null,
+             enableHoverZoom = false,
+         )
+@@ -1458,6 +1469,7 @@
+                     imagePath = allImages[page],
+                     onLoadImageBlob = onLoadImageBlob,
+                     modifier = Modifier.fillMaxSize(),
++                    alignment = alignment,
+                     backgroundColor = null,
+                     enableHoverZoom = false,
+                 )

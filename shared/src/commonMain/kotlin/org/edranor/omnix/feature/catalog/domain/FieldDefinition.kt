@@ -62,6 +62,7 @@ data class FieldDefinition(
  * @property in_details If true, visible in the detailed view.
  * @property in_editor If true, visible in the item editor.
  * @property editor_width The layout width in the editor ("small", "medium", "full").
+ * @property alignment The alignment of the field in its column ("start", "center", "end").
  */
 @Serializable
 data class FieldVisibility(
@@ -72,6 +73,7 @@ data class FieldVisibility(
     @kotlinx.serialization.SerialName("in_inventory")
     val in_inventory_raw: Boolean? = null,
     val editor_width: String = "medium",
+    val alignment: String = "center",
 ) {
     val in_inventory: Boolean
         get() = in_inventory_raw ?: in_lists

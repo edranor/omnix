@@ -1,0 +1,47 @@
+--- shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/ui/SchemaEditorView.kt
++++ shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/ui/SchemaEditorView.kt
+@@ -580,6 +580,36 @@
+                                         }
+                                     }
+ 
++                                    if (field.type == "image") {
++                                        Row(
++                                            modifier = Modifier.fillMaxWidth(),
++                                            verticalAlignment = Alignment.CenterVertically,
++                                        ) {
++                                            Text(
++                                                "Align",
++                                                modifier = Modifier.width(60.dp),
++                                                style = MaterialTheme.typography.bodySmall,
++                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
++                                            )
++                                            var alignExpanded by remember { mutableStateOf(false) }
++                                            Box {
++                                                TextButton(
++                                                    onClick = { alignExpanded = true },
++                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
++                                                ) {
++                                                    Text(field.visibility.alignment.replaceFirstChar { it.uppercase() })
++                                                }
++                                                DropdownMenu(expanded = alignExpanded, onDismissRequest = { alignExpanded = false }) {
++                                                    listOf("start", "center", "end").forEach { a ->
++                                                        DropdownMenuItem(
++                                                            text = { Text(a.replaceFirstChar { it.uppercase() }) },
++                                                            onClick = {
++                                                                alignExpanded = false
++                                                                val index = currentSchema.indexOfFirst { it.id == editorField.id }
++                                                                if (index != -1) {
++                                                                    currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(alignment = a)))
++                                                                    onUpdateSchema(currentSchema.map { it.field })
++                                                                }
++                                                            },
++                                                        )
++                                                    }
++                                                }
++                                            }
++                                        }
++                                    }
++
+                                     if (!isSection && field.type != "image") {
+                                         Column(
+                                             modifier = Modifier.fillMaxWidth(),
