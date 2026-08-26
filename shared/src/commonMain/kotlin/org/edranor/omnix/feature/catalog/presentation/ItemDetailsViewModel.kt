@@ -41,6 +41,12 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 
+data class NavigationState(
+    val currentIndex: Int = -1,
+    val total: Int = 0,
+    val itemIds: List<String> = emptyList()
+)
+
 class ItemDetailsViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val categoriesRepository: CategoriesRepository? = null,
@@ -213,10 +219,42 @@ class ItemDetailsViewModel(
         }
     }
 
+    private val _navigationState = MutableStateFlow(NavigationState())
+    val navigationState: StateFlow<NavigationState> = _navigationState.asStateFlow()
+
+    fun initNavigation(query: String, sortQuery: String, categoryId: String?) {
+        viewModelScope.launch {
+            val ids = referenceItemsRepository.getMatchingItemIds(query, sortQuery, categoryId)
+            val currentItem = _item.value
+            val idx = if (currentItem != null) ids.indexOf(currentItem.id) else -1
+            _navigationState.value = NavigationState(currentIndex = idx, total = ids.size, itemIds = ids)
+        }
+    }
+
+    fun navigateToNext() {
+        val state = _navigationState.value
+        if (state.currentIndex in 0 until state.total - 1) {
+            loadItem(state.itemIds[state.currentIndex + 1])
+        }
+    }
+
+    fun navigateToPrevious() {
+        val state = _navigationState.value
+        if (state.currentIndex > 0) {
+            loadItem(state.itemIds[state.currentIndex - 1])
+        }
+    }
+
     fun loadItem(id: String) {
         viewModelScope.launch {
             referenceItemsRepository.getReferenceItemById(id).collect { item ->
                 _item.value = item
+                if (item != null) {
+                    val navState = _navigationState.value
+                    if (navState.itemIds.isNotEmpty()) {
+                        _navigationState.value = navState.copy(currentIndex = navState.itemIds.indexOf(item.id))
+                    }
+                }
 
                 if (item?.categoryId != null) {
                     val category = categoriesRepository?.getCategoryById(item.categoryId)

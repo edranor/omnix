@@ -22,6 +22,7 @@ package org.edranor.omnix.feature.catalog.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -122,7 +123,21 @@ fun ReferenceItemDetailsScreen(
     viewModel: ItemDetailsViewModel = koinViewModel(),
     layoutViewModel: org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel = koinViewModel(),
     settingsViewModel: org.edranor.omnix.feature.settings.presentation.SettingsViewModel = koinViewModel(),
+    catalogViewModel: org.edranor.omnix.feature.catalog.presentation.CatalogViewModel = koinViewModel(),
 ) {
+    val searchQuery by catalogViewModel.searchQuery.collectAsState()
+    val sortQuery by catalogViewModel.sortQuery.collectAsState()
+    val activeCategoryId by catalogViewModel.activeCategoryId.collectAsState()
+    val activeDatabaseName by catalogViewModel.activeDatabaseName.collectAsState()
+    val categories by catalogViewModel.categories.collectAsState()
+    val savedDatasets by catalogViewModel.savedDatasets.collectAsState()
+    val totalCount = catalogViewModel.totalItems.collectAsState(initial = 0L).value
+    val databaseTotalItems by catalogViewModel.databaseTotalItems.collectAsState()
+
+    LaunchedEffect(searchQuery, sortQuery, activeCategoryId) {
+        viewModel.initNavigation(searchQuery, sortQuery, activeCategoryId)
+    }
+
     val uriHandler = LocalUriHandler.current
     val item by viewModel.item.collectAsState()
     val layoutState by layoutViewModel.state.collectAsState()
@@ -269,7 +284,79 @@ fun ReferenceItemDetailsScreen(
     var editingInventoryItemId by remember { mutableStateOf<String?>(null) }
     var allocationStatus by remember { mutableStateOf(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED) }
 
+    val navState by viewModel.navigationState.collectAsState()
+
     Scaffold(
+        bottomBar = {
+            androidx.compose.material3.Surface(
+                color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
+                    val activeCat = categories.find { it.id == activeCategoryId }
+                    
+                    // LHS
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        val leftText = buildString {
+                            append("Data: $activeDatabaseName")
+                            if (activeCat != null) append(" | ${activeCat.name}")
+                            if (currentDataset != null) append(" | ${currentDataset.name}")
+                        }
+                        androidx.compose.material3.Text(
+                            text = leftText,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        )
+                    }
+
+                    // Center (Navigation)
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        if (navState.total > 1 && navState.currentIndex >= 0) {
+                            androidx.compose.foundation.layout.Row(
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                androidx.compose.material3.IconButton(
+                                    onClick = { viewModel.navigateToPrevious() },
+                                    enabled = navState.currentIndex > 0
+                                ) {
+                                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.ChevronLeft, "Previous")
+                                }
+                                androidx.compose.material3.Text(
+                                    "${navState.currentIndex + 1} of ${navState.total}",
+                                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                                androidx.compose.material3.IconButton(
+                                    onClick = { viewModel.navigateToNext() },
+                                    enabled = navState.currentIndex < navState.total - 1
+                                ) {
+                                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.ChevronRight, "Next")
+                                }
+                            }
+                        }
+                    }
+
+                    // RHS
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        androidx.compose.material3.Text(
+                            text = if (searchQuery.isNotBlank() || currentDataset != null) {
+                                "Dataset: $totalCount  Total: $databaseTotalItems"
+                            } else {
+                                "Total: $databaseTotalItems"
+                            },
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        },
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 androidx.compose.material3.Snackbar(
@@ -838,21 +925,7 @@ private fun DetailsTab(
 
                     Box(modifier = Modifier.weight(cols.toFloat())) {
                         if (isImages) {
-                            Card(
-                                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                                shape = MaterialTheme.shapes.medium,
-                            ) {
-                                IntrinsicMeasurementBarrier(modifier = Modifier.fillMaxSize()) {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        EmbeddedImageGallery(item, onLoadImageBlob, Modifier.fillMaxSize())
-                                    }
-                                }
-                            }
+                            EmbeddedImageGallery(item, onLoadImageBlob, Modifier.fillMaxWidth())
                         } else {
                             val fields = fieldsBySection[secName] ?: emptyList()
                             val items = fields.map { getFieldValue(it) }
@@ -1007,14 +1080,7 @@ private fun DetailRow(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = align
         ) {
-            Card(
-                modifier = Modifier.wrapContentWidth().height(250.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.wrapContentWidth().fillMaxHeight(), align)
-            }
+            EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxWidth(), align)
         }
         return
     }
@@ -1258,66 +1324,11 @@ private fun ImagesTab(
     item: ReferenceItemModel,
     onLoadImageBlob: suspend (String) -> ByteArray?,
 ) {
-    val allImages =
-        buildList {
-            item.primaryImage?.let { add(it) }
-            addAll(item.images)
-        }.distinct()
-
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(Dimens.paddingLarge),
-        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
-    ) {
-        if (allImages.isEmpty()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("No images available", style = MaterialTheme.typography.bodyLarge)
-            }
-        } else {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge)) {
-                    Text(
-                        text = "ITEM IMAGES",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = Dimens.paddingMedium),
-                        letterSpacing = androidx.compose.ui.unit.TextUnit(1.5f, androidx.compose.ui.unit.TextUnitType.Sp),
-                    )
-                    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                        columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 200.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 800.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.paddingMedium),
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
-                    ) {
-                        items(allImages.size) { index ->
-                            Box(
-                                modifier = Modifier.fillMaxWidth().height(250.dp), 
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CatalogItemImage(
-                                    item = item,
-                                    imagePath = allImages[index],
-                                    onLoadImageBlob = onLoadImageBlob,
-                                    modifier = Modifier.wrapContentWidth().fillMaxHeight(),
-                                    backgroundColor = androidx.compose.ui.graphics.Color.Black,
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-                                    enableHoverZoom = false,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    EmbeddedImageGallery(
+        item = item,
+        onLoadImageBlob = onLoadImageBlob,
+        modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
+    )
 }
 
 @Composable
@@ -1623,69 +1634,68 @@ fun EmbeddedImageGallery(
         }.distinct()
 
     if (allImages.isEmpty()) {
-        CatalogItemImage(
-            item = item,
-            onLoadImageBlob = onLoadImageBlob,
-            modifier = modifier,
-            alignment = alignment,
-            backgroundColor = null,
-            enableHoverZoom = false,
-        )
-    } else {
-        var currentPage by remember(item.id) { mutableStateOf(0) }
-        Column(
-            modifier = modifier.padding(vertical = 12.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        Card(
+            modifier = modifier.fillMaxWidth().aspectRatio(1f),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            shape = MaterialTheme.shapes.medium,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.weight(1f, fill = false)
-            ) {
-                if (allImages.size > 1) {
-                    IconButton(
-                        onClick = { if (currentPage > 0) currentPage-- },
-                        modifier = Modifier.padding(end = 4.dp)
-                    ) {
-                        if (currentPage > 0) {
-                            Icon(Icons.Outlined.ChevronLeft, "Previous", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = alignment) {
                 CatalogItemImage(
                     item = item,
-                    imagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)],
                     onLoadImageBlob = onLoadImageBlob,
-                    modifier = Modifier.fillMaxHeight(),
-                    backgroundColor = Color.Black,
-                    contentPadding = PaddingValues(12.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    alignment = alignment,
+                    backgroundColor = null,
                     enableHoverZoom = false,
-                    onLightboxDismissed = { newPage ->
-                        currentPage = newPage
-                    },
                 )
-
-                if (allImages.size > 1) {
-                    IconButton(
-                        onClick = { if (currentPage < allImages.size - 1) currentPage++ },
-                        modifier = Modifier.padding(start = 4.dp)
+            }
+        }
+    } else {
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+            val minSize = 200.dp
+            val spacing = Dimens.paddingLarge
+            
+            // Calculate how many columns can fit. At least 1.
+            val cols = maxOf(1, ((maxWidth + spacing) / (minSize + spacing)).toInt())
+            
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacing)
+            ) {
+                allImages.chunked(cols).forEach { rowImages ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing)
                     ) {
-                        if (currentPage < allImages.size - 1) {
-                            Icon(Icons.Outlined.ChevronRight, "Next", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        for (imagePath in rowImages) {
+                            Card(
+                                modifier = Modifier.weight(1f).aspectRatio(1f),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                                shape = MaterialTheme.shapes.medium,
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = alignment) {
+                                    CatalogItemImage(
+                                        item = item,
+                                        imagePath = imagePath,
+                                        onLoadImageBlob = onLoadImageBlob,
+                                        modifier = Modifier.fillMaxSize(),
+                                        backgroundColor = null,
+                                        contentPadding = PaddingValues(12.dp),
+                                        enableHoverZoom = false,
+                                    )
+                                }
+                            }
+                        }
+                        
+                        // Add empty spacers to fill the remaining columns in the last row
+                        val remaining = cols - rowImages.size
+                        for (i in 0 until remaining) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
-            }
-            
-            if (allImages.size > 1) {
-                Text(
-                    text = "${currentPage + 1} of ${allImages.size}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-                )
             }
         }
     }

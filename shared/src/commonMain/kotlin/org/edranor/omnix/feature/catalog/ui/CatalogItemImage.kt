@@ -209,16 +209,16 @@ fun CatalogItemImage(
                 ) {
                     Icon(
                         imageVector = if (isDraggingOver) Icons.Outlined.Add else Icons.Outlined.Image,
-                        contentDescription = if (supportsExternalImageDrop) "Drop Image Here" else "Image Placeholder",
+                        contentDescription = "Image Placeholder",
                         tint =
                             if (isDraggingOver) {
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             },
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(24.dp),
                     )
-                    if (supportsExternalImageDrop) {
+                    if (supportsExternalImageDrop && onImageDropped != null) {
                         Text(
                             text = if (isDraggingOver) "Drop" else "Drop Image",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),

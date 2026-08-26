@@ -46,28 +46,35 @@ fun ImageCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth().aspectRatio(1.33f),
-        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Black),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = if (isPrimary) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        border = if (isPrimary) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (image.image_data != null) {
                     val bitmap = remember(image.image_data) { org.edranor.omnix.core.utils.decodeImageBitmap(image.image_data) }
                     if (bitmap != null) {
-                        androidx.compose.foundation.Image(
-                            bitmap = bitmap,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize().padding(Dimens.paddingSmall),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                        )
+                        Surface(
+                            modifier = Modifier
+                                .padding(Dimens.paddingSmall)
+                                .wrapContentSize(),
+                            color = androidx.compose.ui.graphics.Color.Black,
+                        ) {
+                            androidx.compose.foundation.Image(
+                                bitmap = bitmap,
+                                contentDescription = null,
+                                modifier = Modifier.padding(2.dp),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            )
+                        }
                     }
                 } else {
-                    Text("No image data", color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.align(Alignment.Center))
+                    Text("No image data", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.Center))
                 }
             }
             Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = androidx.compose.ui.graphics.Color.Transparent,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             ) {
                 Row(
