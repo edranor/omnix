@@ -69,7 +69,7 @@ You can easily navigate through your catalog using the intuitive list and table 
 A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts. Navigating through large catalogs is effortless with continuous scrolling—just scroll down, and more items will automatically load.
 
 ### Customizing the Catalog View (Layout Editor)
-Omnix allows you to completely customize how your items are displayed in the catalog. By clicking the **Design Layout** (Dashboard) icon in the top app bar, you can open the Column Settings Panel. From here, you can:
+Omnix allows you to completely customize how your items are displayed in the catalog. By clicking the **Layout Settings** (ViewQuilt) icon in the top app bar, you can open the Column Settings Panel. From here, you can:
 - **Toggle Visibility**: Show or hide specific standard and dynamic columns.
 - **Reorder Columns**: Drag and drop columns to rearrange them.
 - **Adjust Layouts**: Set column weights (widths), text alignments, and custom column header abbreviations.
