@@ -84,7 +84,8 @@ private fun processImageFile(
     driver: app.cash.sqldelight.db.SqlDriver,
 ): Boolean {
     val sourceRef = file.nameWithoutExtension.replace(Regex("-(?i)back"), "").replace(Regex("-(?i)watermark"), "")
-    var found = false
+    var itemId: String? = null
+    var categoryId: String = ""
 
     val query = "SELECT id, category_id FROM reference_item WHERE source_ref = ?"
     driver.executeQuery(
@@ -92,25 +93,8 @@ private fun processImageFile(
         sql = query,
         mapper = { cursor ->
             if (cursor.next().value) {
-                found = true
-                val itemId = cursor.getString(0)!!
-                val categoryId = cursor.getString(1) ?: ""
-                val imageId = java.util.UUID.randomUUID().toString()
-
-                val fileBytes = file.readBytes()
-
-                database.collectiblesQueries.insertReferenceItemImage(
-                    id = imageId,
-                    reference_item_id = itemId,
-                    original_filename = file.name,
-                    image_data = fileBytes,
-                    is_primary = 1,
-                    is_watermark = if ((categoryId.contains("stamp", true) || file.name.contains("watermark", true) || file.name.contains("-back", true)) && isWatermarkImage(file)) 1L else 0L,
-                    sort_order = 0L,
-                )
-                println("Linked ${file.name} to item ID: $itemId")
-            } else {
-                println("Warning: No catalog item found for sourceRef = $sourceRef (${file.name})")
+                itemId = cursor.getString(0)!!
+                categoryId = cursor.getString(1) ?: ""
             }
             app.cash.sqldelight.db.QueryResult.Value(Unit)
         },
@@ -119,7 +103,36 @@ private fun processImageFile(
             bindString(0, sourceRef)
         },
     )
-    return found
+
+    if (itemId != null) {
+        val existingImages = database.collectiblesQueries.getImagesForReferenceItem(itemId!!).executeAsList()
+        if (existingImages.any { it.original_filename == file.name }) {
+            println("Skipped ${file.name} (already exists)")
+            return true
+        }
+
+        val imageId = java.util.UUID.randomUUID().toString()
+        val fileBytes = file.readBytes()
+        
+        val maxSortOrder = existingImages.maxOfOrNull { it.sort_order } ?: -1L
+        val newSortOrder = maxSortOrder + 1L
+        val isPrimary = if (existingImages.isEmpty()) 1L else 0L
+
+        database.collectiblesQueries.insertReferenceItemImage(
+            id = imageId,
+            reference_item_id = itemId!!,
+            original_filename = file.name,
+            image_data = fileBytes,
+            is_primary = isPrimary,
+            is_watermark = if ((categoryId.contains("stamp", true) || file.name.contains("watermark", true) || file.name.contains("-back", true)) && isWatermarkImage(file)) 1L else 0L,
+            sort_order = newSortOrder,
+        )
+        println("Linked ${file.name} to item ID: $itemId")
+        return true
+    } else {
+        println("Warning: No catalog item found for sourceRef = $sourceRef (${file.name})")
+        return false
+    }
 }
 
 private fun isWatermarkImage(file: File): Boolean {
