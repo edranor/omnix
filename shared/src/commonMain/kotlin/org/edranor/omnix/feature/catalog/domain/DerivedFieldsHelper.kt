@@ -34,6 +34,7 @@ object DerivedFieldsHelper {
     fun applyDerivedFields(
         details: JsonObject,
         schema: List<FieldDefinition>,
+        nativeFields: Map<String, String> = emptyMap(),
     ): JsonObject {
         val mutableDetails = details.toMutableMap()
 
@@ -51,10 +52,19 @@ object DerivedFieldsHelper {
                 val fieldName = parts[0]
                 val fallbackValue = if (parts.size > 1) parts[1] else ""
 
-                var fieldValue =
-                    details[fieldName]?.let {
-                        if (it is JsonPrimitive && it.isString) it.content else it.toString()
+                val normalizedKey = FixedFields.ALL.firstOrNull { it.equals(fieldName, ignoreCase = true) }
+                
+                var fieldValue = ""
+                if (normalizedKey != null && nativeFields.containsKey(normalizedKey)) {
+                    fieldValue = nativeFields[normalizedKey] ?: ""
+                } else {
+                    val matchingKey = details.keys.firstOrNull { it.equals(fieldName, ignoreCase = true) }
+                    fieldValue = matchingKey?.let { key ->
+                        details[key]?.let {
+                            if (it is JsonPrimitive && it.isString) it.content else it.toString()
+                        }
                     } ?: ""
+                }
 
                 if (fieldValue.isBlank()) {
                     fieldValue = fallbackValue
