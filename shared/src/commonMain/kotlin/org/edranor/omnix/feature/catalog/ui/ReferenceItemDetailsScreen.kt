@@ -1504,6 +1504,7 @@ private fun VariantRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (isChild) {
             Text(
@@ -1549,7 +1550,7 @@ private fun VariantRow(
                 if (details.isNotEmpty()) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
                     ) {
                         details.forEach { detail ->
                             Text(
