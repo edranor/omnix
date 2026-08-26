@@ -897,6 +897,7 @@ private fun DetailSection(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun DetailRow(
@@ -956,15 +957,51 @@ private fun DetailRow(
                         ),
             )
         } else {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(1f),
-                maxLines = if (wrapValue) Int.MAX_VALUE else 1,
-                overflow = if (wrapValue) androidx.compose.ui.text.style.TextOverflow.Clip else androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
+            var isTruncated by remember(value) { mutableStateOf(false) }
+            val modifier = Modifier.weight(1f)
+
+            if (isTruncated) {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                    tooltip = {
+                        PlainTooltip {
+                            Text(value)
+                        }
+                    },
+                    state = rememberTooltipState(),
+                    modifier = modifier
+                ) {
+                    Text(
+                        text = value,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = if (wrapValue) Int.MAX_VALUE else 1,
+                        overflow = if (wrapValue) androidx.compose.ui.text.style.TextOverflow.Clip else androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        onTextLayout = { textLayoutResult ->
+                            if (textLayoutResult.hasVisualOverflow != isTruncated) {
+                                isTruncated = textLayoutResult.hasVisualOverflow
+                            }
+                        }
+                    )
+                }
+            } else {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Medium,
+                    modifier = modifier,
+                    maxLines = if (wrapValue) Int.MAX_VALUE else 1,
+                    overflow = if (wrapValue) androidx.compose.ui.text.style.TextOverflow.Clip else androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    onTextLayout = { textLayoutResult ->
+                        if (textLayoutResult.hasVisualOverflow != isTruncated) {
+                            isTruncated = textLayoutResult.hasVisualOverflow
+                        }
+                    }
+                )
+            }
         }
     }
 }
