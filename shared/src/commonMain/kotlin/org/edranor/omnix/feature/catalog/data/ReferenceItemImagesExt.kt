@@ -46,6 +46,7 @@ fun ReferenceItemsRepository.insertImage(
         original_filename = originalFilename,
         image_data = imageData,
         is_primary = if (isPrimary) 1 else 0,
+        is_watermark = 0L,
         sort_order = sortOrder,
     )
     return newId

@@ -102,6 +102,7 @@ private fun processImageFile(
                     original_filename = file.name,
                     image_data = fileBytes,
                     is_primary = 1,
+                    is_watermark = if (file.name.contains("watermark", ignoreCase = true)) 1 else 0,
                     sort_order = 0L,
                 )
                 println("Linked ${file.name} to item ID: $itemId")

@@ -78,8 +78,9 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                     reference_item_id = itemId,
                     original_filename = originalFilename,
                     image_data = imageData,
-                    is_primary = 0,
-                    sort_order = 0,
+                    is_primary = 0L,
+                    is_watermark = 0L,
+                    sort_order = 0L,
                 )
             }
             return@withContext null

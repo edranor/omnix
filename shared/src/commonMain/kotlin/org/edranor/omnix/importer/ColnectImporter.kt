@@ -72,8 +72,8 @@ class ColnectImporter(
         cleaned = cleaned.replace(Regex("(?i)<br\\s*/?>"), " ")
         // Strip HTML tags
         cleaned = cleaned.replace(Regex("<[^>]*>"), "")
-        // Strip BBCode tags
-        cleaned = cleaned.replace(Regex("\\[/?.*?\\]"), "")
+        // Strip BBCode tags but preserve Colnect specific bracketed values like [Up], [Inv], [SR], etc.
+        cleaned = cleaned.replace(Regex("(?i)\\[/?(b|i|u|url|img|color|size|font|quote|code|list|\\\\*)[^\\]]*\\]"), "")
         // Clean up excessive spaces
         cleaned = cleaned.replace(Regex("\\s{2,}"), " ").trim()
         return cleaned
