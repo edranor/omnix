@@ -583,6 +583,59 @@ fun SchemaEditorView(
                                     }
                                 }
 
+                                if (field.type != "spacer" && !isSection) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            "Type",
+                                            modifier = Modifier.width(60.dp),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        var typeExpanded by remember { mutableStateOf(false) }
+                                        Box {
+                                            TextButton(
+                                                onClick = { typeExpanded = true },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                            ) {
+                                                Text(field.type.replaceFirstChar { it.uppercase() })
+                                            }
+                                            DropdownMenu(expanded = typeExpanded, onDismissRequest = { typeExpanded = false }) {
+                                                listOf("text", "number", "date", "boolean", "derived").forEach { t ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(t.replaceFirstChar { it.uppercase() }) },
+                                                        onClick = {
+                                                            typeExpanded = false
+                                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                            if (index != -1) {
+                                                                currentSchema[index] = editorField.copy(field = field.copy(type = t))
+                                                                onUpdateSchema(currentSchema.map { it.field })
+                                                            }
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (field.type == "derived") {
+                                        OutlinedTextField(
+                                            value = field.template ?: "",
+                                            onValueChange = {
+                                                val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                if (index != -1) {
+                                                    currentSchema[index] = editorField.copy(field = field.copy(template = it))
+                                                    onUpdateSchema(currentSchema.map { f -> f.field })
+                                                }
+                                            },
+                                            label = { Text("Formula Template") },
+                                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                            singleLine = true,
+                                            textStyle = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                }
                                 if (field.type != "spacer") {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
