@@ -349,13 +349,7 @@ fun CatalogItemImage(
                                 }
                             }
 
-                            if (allImages.size > 1) {
-                                Text(
-                                    text = "${pagerState.currentPage + 1} of ${allImages.size}",
-                                    color = Color.White,
-                                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp),
-                                )
-                            }
+
                         }
                     }
                 }
