@@ -190,6 +190,7 @@ fun CatalogItemImage(
                             modifier = Modifier.fillMaxSize(),
                             contentScale = contentScale,
                             alignment = alignment,
+                            filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                         )
                     }
                 } else {
