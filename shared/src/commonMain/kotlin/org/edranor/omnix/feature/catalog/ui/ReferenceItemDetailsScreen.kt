@@ -1515,7 +1515,7 @@ private fun VariantRow(
         }
 
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
             val catalogCodeStr = variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it] " } ?: ""
@@ -1544,12 +1544,10 @@ private fun VariantRow(
                 }
 
             Column(
-                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 if (details.isNotEmpty()) {
                     FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
                         verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                     ) {
