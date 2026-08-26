@@ -47,7 +47,7 @@ fun ImageCard(
     onMoveRight: (() -> Unit)? = null,
 ) {
     Card(
-        modifier = modifier.fillMaxWidth().aspectRatio(1.33f),
+        modifier = modifier.fillMaxWidth().aspectRatio(1f),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         border = if (isPrimary) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -81,19 +81,18 @@ fun ImageCard(
             ) {
                 CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentEnforcement provides false) {
                     Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)
                     ) {
                         if (onMoveLeft != null) {
-                            IconButton(onClick = onMoveLeft, modifier = Modifier.size(32.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Move Left", modifier = Modifier.size(20.dp)) }
+                            IconButton(onClick = onMoveLeft, modifier = Modifier.size(28.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Move Left", modifier = Modifier.size(18.dp)) }
                         }
                         if (onMoveRight != null) {
                             IconButton(
-                                onClick = onMoveRight, modifier = Modifier.size(32.dp)
-                            ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Move Right", modifier = Modifier.size(20.dp)) }
+                                onClick = onMoveRight, modifier = Modifier.size(28.dp)
+                            ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Move Right", modifier = Modifier.size(18.dp)) }
                         }
-                        Spacer(Modifier.weight(1f))
                         if (onToggleWatermark != null) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onToggleWatermark() }) {
                                 Checkbox(
@@ -113,8 +112,8 @@ fun ImageCard(
                                 Text("Primary", style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                            Icon(imageVector = androidx.compose.material.icons.Icons.Outlined.Delete, contentDescription = "Delete", modifier = Modifier.size(20.dp))
+                        IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                            Icon(imageVector = androidx.compose.material.icons.Icons.Outlined.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp))
                         }
                     }
                 }
