@@ -79,8 +79,7 @@ suspend fun ReferenceItemsRepository.normalizeMinorVariantRoots() =
                         itemsInGroup
                     }
 
-                val bestRoot =
-                    fullGroup.minWithOrNull(
+                val bestRoot = currentRootItem ?: fullGroup.minWithOrNull(
                         compareBy<org.edranor.omnix.database.Reference_item>(
                             { it.issue_date_num ?: Long.MAX_VALUE },
                             { it.title.length },
