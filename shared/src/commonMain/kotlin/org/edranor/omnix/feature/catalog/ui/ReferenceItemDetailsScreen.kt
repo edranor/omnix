@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -911,19 +912,25 @@ private fun DetailRow(
     alignmentValue: String = "center",
 ) {
     if (value == "__IMAGE_GALLERY__" && refItem != null && onLoadImageBlob != null) {
-        Card(
-            modifier = Modifier.fillMaxWidth().height(250.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            shape = MaterialTheme.shapes.medium,
+        val align =
+            when (alignmentValue.lowercase()) {
+                "start" -> androidx.compose.ui.Alignment.CenterStart
+                "end" -> androidx.compose.ui.Alignment.CenterEnd
+                else -> androidx.compose.ui.Alignment.Center
+            }
+
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = align
         ) {
-            val align =
-                when (alignmentValue.lowercase()) {
-                    "start" -> androidx.compose.ui.Alignment.CenterStart
-                    "end" -> androidx.compose.ui.Alignment.CenterEnd
-                    else -> androidx.compose.ui.Alignment.Center
-                }
-            EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxSize(), align)
+            Card(
+                modifier = Modifier.wrapContentWidth().height(250.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.wrapContentWidth().fillMaxHeight(), align)
+            }
         }
         return
     }
@@ -1520,13 +1527,13 @@ fun EmbeddedImageGallery(
         Box(modifier = modifier) {
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.wrapContentWidth().fillMaxHeight(),
             ) { page ->
                 CatalogItemImage(
                     item = item,
                     imagePath = allImages[page],
                     onLoadImageBlob = onLoadImageBlob,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.wrapContentWidth().fillMaxHeight(),
                     backgroundColor = Color.Black,
                     contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
                     enableHoverZoom = false,
