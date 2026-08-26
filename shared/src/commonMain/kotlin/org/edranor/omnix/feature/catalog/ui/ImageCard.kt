@@ -59,7 +59,7 @@ fun ImageCard(
                     if (bitmap != null) {
                         Surface(
                             modifier = Modifier
-                                .padding(Dimens.paddingSmall)
+                                .padding(top = 24.dp, bottom = 8.dp, start = 8.dp, end = 8.dp)
                                 .wrapContentSize(),
                             color = androidx.compose.ui.graphics.Color.Black,
                         ) {
