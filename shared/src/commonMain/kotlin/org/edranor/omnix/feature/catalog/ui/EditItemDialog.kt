@@ -76,6 +76,8 @@ fun EditItemDialog(
     publishers: List<org.edranor.omnix.database.Publisher>,
     detailGeneralFields: List<String> = emptyList(),
     detailSpecificsFields: List<String> = emptyList(),
+    initialTab: String = "Details",
+    onTabChanged: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
     dataSources: List<org.edranor.omnix.feature.referencedata.domain.DataSourceModel>,
     onSave: (
@@ -222,8 +224,8 @@ fun EditItemDialog(
             (hardcoded + fromSchema + aliases).distinct()
         }
 
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
     val tabs = listOf("Details", "Images", "Catalogs", "Tags", "Variants")
+    var selectedTabIndex by remember { mutableIntStateOf(tabs.indexOf(initialTab).coerceAtLeast(0)) }
     val catalogsList = remember { mutableStateListOf(*item.allCatalogs.toTypedArray()) }
 
     var majorVariantSourceId by remember { mutableStateOf(item.majorVariantRootSourceId ?: item.sourceId ?: "") }
@@ -383,7 +385,10 @@ fun EditItemDialog(
                             tabs.forEachIndexed { index, tabTitle ->
                                 Tab(
                                     selected = selectedTabIndex == index,
-                                    onClick = { selectedTabIndex = index },
+                                    onClick = {
+                                        selectedTabIndex = index
+                                        onTabChanged?.invoke(tabs[index])
+                                    },
                                     text = { Text(tabTitle) },
                                     enabled = !isSchemaEditMode,
                                 )

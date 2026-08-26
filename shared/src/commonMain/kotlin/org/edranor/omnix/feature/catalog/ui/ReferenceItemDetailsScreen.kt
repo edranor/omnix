@@ -249,7 +249,6 @@ fun ReferenceItemDetailsScreen(
         }
     }
 
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
     val showCatalogsAsTab by settingsViewModel.showCatalogsAsTab.collectAsState()
     val showTagsAsTab by settingsViewModel.showTagsAsTab.collectAsState()
     val tabs = buildList {
@@ -260,6 +259,8 @@ fun ReferenceItemDetailsScreen(
         add("Variants")
         add("Inventory")
     }
+    var selectedTabName by remember { mutableStateOf("Details") }
+    val selectedTabIndex = tabs.indexOf(selectedTabName).coerceAtLeast(0)
 
     var showSettings by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(startInEditMode) }
@@ -467,7 +468,7 @@ fun ReferenceItemDetailsScreen(
                             tabs.forEachIndexed { index, title ->
                                 Tab(
                                     selected = selectedTabIndex == index,
-                                    onClick = { selectedTabIndex = index },
+                                    onClick = { selectedTabName = tabs[index] },
                                     text = { Text(title) },
                                     enabled = !showSettings,
                                 )
@@ -571,6 +572,12 @@ fun ReferenceItemDetailsScreen(
                 dataSources = dataSources,
                 detailGeneralFields = detailGeneralFields,
                 detailSpecificsFields = detailSpecificsFields,
+                initialTab = selectedTabName,
+                onTabChanged = { newTab -> 
+                    if (tabs.contains(newTab)) {
+                        selectedTabName = newTab
+                    }
+                },
                 onUpdateSchema = viewModel::updateCategorySchema,
                 onDismiss = {
                     showEditDialog = false
