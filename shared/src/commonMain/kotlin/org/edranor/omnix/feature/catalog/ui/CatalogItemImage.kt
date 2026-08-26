@@ -295,7 +295,7 @@ fun CatalogItemImage(
                                         modifier =
                                             Modifier.fillMaxWidth().heightIn(
                                                 max = 500.dp,
-                                            ).padding(horizontal = 64.dp, vertical = 48.dp),
+                                            ).padding(start = 64.dp, end = 64.dp, top = 48.dp, bottom = 0.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         SingleLightboxImage(allImages[page], onLoadImageBlob)
