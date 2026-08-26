@@ -1476,6 +1476,15 @@ private fun VariantRow(
                     }
                 }
             }
+            
+            variant.details["Description"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { desc ->
+                Text(
+                    text = desc,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = Dimens.paddingSmall)
+                )
+            }
         }
     }
 }
