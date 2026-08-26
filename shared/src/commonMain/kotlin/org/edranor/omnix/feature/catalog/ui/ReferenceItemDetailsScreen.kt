@@ -1326,11 +1326,62 @@ private fun ImagesTab(
     item: ReferenceItemModel,
     onLoadImageBlob: suspend (String) -> ByteArray?,
 ) {
-    EmbeddedImageGallery(
-        item = item,
-        onLoadImageBlob = onLoadImageBlob,
-        modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
-    )
+    val allImages =
+        buildList {
+            item.primaryImage?.let { add(it) }
+            addAll(item.images)
+        }.distinct()
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(Dimens.paddingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+    ) {
+        if (allImages.isEmpty()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("No images available", style = MaterialTheme.typography.bodyLarge)
+            }
+        } else {
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 300.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.paddingMedium),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+            ) {
+                items(allImages.size) { index ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1.33f),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium), 
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                color = androidx.compose.ui.graphics.Color.Black,
+                                modifier = Modifier.wrapContentSize()
+                            ) {
+                                CatalogItemImage(
+                                    item = item,
+                                    imagePath = allImages[index],
+                                    onLoadImageBlob = onLoadImageBlob,
+                                    modifier = Modifier.padding(2.dp),
+                                    backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                                    enableHoverZoom = false,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
