@@ -86,7 +86,7 @@ private fun processImageFile(
     val sourceRef = file.nameWithoutExtension.replace(Regex("-(?i)back"), "").replace(Regex("-(?i)watermark"), "")
     var found = false
 
-    val query = "SELECT id FROM reference_item WHERE source_ref = ?"
+    val query = "SELECT id, category_id FROM reference_item WHERE source_ref = ?"
     driver.executeQuery(
         identifier = null,
         sql = query,
@@ -94,6 +94,7 @@ private fun processImageFile(
             if (cursor.next().value) {
                 found = true
                 val itemId = cursor.getString(0)!!
+                val categoryId = cursor.getString(1) ?: ""
                 val imageId = java.util.UUID.randomUUID().toString()
 
                 val fileBytes = file.readBytes()
@@ -104,7 +105,7 @@ private fun processImageFile(
                     original_filename = file.name,
                     image_data = fileBytes,
                     is_primary = 1,
-                    is_watermark = if (isWatermarkImage(file)) 1L else 0L,
+                    is_watermark = if ((categoryId.contains("stamp", true) || file.name.contains("watermark", true) || file.name.contains("-back", true)) && isWatermarkImage(file)) 1L else 0L,
                     sort_order = 0L,
                 )
                 println("Linked ${file.name} to item ID: $itemId")

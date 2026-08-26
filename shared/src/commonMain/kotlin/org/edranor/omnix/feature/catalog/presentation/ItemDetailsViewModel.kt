@@ -96,7 +96,12 @@ class ItemDetailsViewModel(
                             "face_value" -> newFaceValue = v
                             "denomination_name" -> newDenominationText = v
                             "new_image_base64" -> newImageBase64 = v
-                            "new_image_is_watermark" -> newImageIsWatermark = (v == "1")
+                            "new_image_is_watermark" -> {
+                                val isStamp = currentItem.categoryId?.contains("stamp", ignoreCase = true) == true || 
+                                              currentItem.categoryCode?.contains("stamp", ignoreCase = true) == true ||
+                                              currentItem.categoryName?.contains("stamp", ignoreCase = true) == true
+                                if (isStamp) newImageIsWatermark = (v == "1")
+                            }
                             else -> existingMap[k] = v
                         }
                     }
