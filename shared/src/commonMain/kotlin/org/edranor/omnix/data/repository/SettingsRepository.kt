@@ -126,6 +126,14 @@ class SettingsRepository(private val settings: Settings) {
         _albumEasyOutputLocation.value = path
     }
 
+    private val _showTagsAsTab = MutableStateFlow(getSetting("show_tags_as_tab", "true").toBooleanStrictOrNull() ?: true)
+    val showTagsAsTab: StateFlow<Boolean> = _showTagsAsTab.asStateFlow()
+
+    fun updateShowTagsAsTab(show: Boolean) {
+        upsertSetting("show_tags_as_tab", show.toString())
+        _showTagsAsTab.value = show
+    }
+
     private val _showCatalogsAsTab = MutableStateFlow(getSetting("show_catalogs_as_tab", "true").toBooleanStrictOrNull() ?: true)
     val showCatalogsAsTab: StateFlow<Boolean> = _showCatalogsAsTab.asStateFlow()
 

@@ -79,6 +79,8 @@ fun SchemaEditorView(
     onUpdateSchema: (List<FieldDefinition>) -> Unit,
     showCatalogsAsTab: Boolean = true,
     onUpdateShowCatalogsAsTab: ((Boolean) -> Unit)? = null,
+    showTagsAsTab: Boolean = true,
+    onUpdateShowTagsAsTab: ((Boolean) -> Unit)? = null,
     onToggleSide: (() -> Unit)? = null,
     onClose: () -> Unit,
 ) {
@@ -209,6 +211,23 @@ fun SchemaEditorView(
                 Switch(
                     checked = showCatalogsAsTab,
                     onCheckedChange = onUpdateShowCatalogsAsTab
+                )
+            }
+        }
+        if (onUpdateShowTagsAsTab != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Show Tags as Tab",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Switch(
+                    checked = showTagsAsTab,
+                    onCheckedChange = onUpdateShowTagsAsTab
                 )
             }
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))

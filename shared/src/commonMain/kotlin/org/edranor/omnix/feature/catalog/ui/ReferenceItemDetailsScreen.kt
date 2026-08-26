@@ -248,11 +248,12 @@ fun ReferenceItemDetailsScreen(
 
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     val showCatalogsAsTab by settingsViewModel.showCatalogsAsTab.collectAsState()
+    val showTagsAsTab by settingsViewModel.showTagsAsTab.collectAsState()
     val tabs = buildList {
         add("Details")
         add("Images")
         if (showCatalogsAsTab) add("Catalogs")
-        add("Tags")
+        if (showTagsAsTab) add("Tags")
         add("Variants")
         add("Inventory")
     }
@@ -456,13 +457,24 @@ fun ReferenceItemDetailsScreen(
                                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                             } else {
                                 when (tabs.getOrNull(selectedTabIndex)) {
-                                    "Details" ->
+                                    "Details" -> {
+                                        val validationRulesMap = viewModel.validationRules.collectAsState().value.associateBy { it.name }
+                                        val aliases =
+                                            validationRulesMap.entries.firstOrNull {
+                                                it.key.equals(tagsFieldName, ignoreCase = true)
+                                            }?.value?.import_aliases ?: emptyList()
                                         DetailsTab(
                                             currentItem,
                                             viewModel::loadImageBlob,
                                             viewModel.validationRules.collectAsState().value,
-                                            showCatalogsSection = !showCatalogsAsTab
+                                            showCatalogsSection = !showCatalogsAsTab,
+                                            showTagsSection = !showTagsAsTab,
+                                            allTags = allTags,
+                                            onToggleTag = viewModel::toggleTag,
+                                            tagsFieldName = tagsFieldName,
+                                            aliases = aliases
                                         )
+                                    }
                                     "Images" -> ImagesTab(currentItem, viewModel::loadImageBlob)
                                     "Catalogs" -> CatalogsTab(currentItem)
                                     "Tags" -> {
@@ -501,6 +513,8 @@ fun ReferenceItemDetailsScreen(
                                     onUpdateSchema = viewModel::updateCategorySchema,
                                     showCatalogsAsTab = showCatalogsAsTab,
                                     onUpdateShowCatalogsAsTab = settingsViewModel::updateShowCatalogsAsTab,
+                                    showTagsAsTab = showTagsAsTab,
+                                    onUpdateShowTagsAsTab = settingsViewModel::updateShowTagsAsTab,
                                     onToggleSide = { panelOnLeft = !panelOnLeft },
                                     onClose = { showSettings = false },
                                 )
@@ -600,6 +614,11 @@ private fun DetailsTab(
     onLoadImageBlob: suspend (String) -> ByteArray?,
     schema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
     showCatalogsSection: Boolean = false,
+    showTagsSection: Boolean = false,
+    allTags: List<String> = emptyList(),
+    onToggleTag: ((String, Boolean) -> Unit)? = null,
+    tagsFieldName: String = "",
+    aliases: List<String> = emptyList(),
 ) {
     Column(
         modifier =
@@ -840,6 +859,10 @@ private fun DetailsTab(
                 Text("No catalog references available", style = MaterialTheme.typography.bodyLarge)
             }
         }
+        
+        if (showTagsSection) {
+            TagsSection(item, allTags, onToggleTag, tagsFieldName, aliases)
+        }
     }
 }
 
@@ -1051,13 +1074,34 @@ private fun PlaceholderTab(title: String) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun TagsTab(
     item: ReferenceItemModel,
     allTags: List<String>,
     onToggleTag: (String, Boolean) -> Unit,
+    tagsFieldName: String,
+    aliases: List<String> = emptyList(),
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(Dimens.paddingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+    ) {
+        TagsSection(item, allTags, onToggleTag, tagsFieldName, aliases)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun TagsSection(
+    item: ReferenceItemModel,
+    allTags: List<String>,
+    onToggleTag: ((String, Boolean) -> Unit)? = null,
     tagsFieldName: String,
     aliases: List<String> = emptyList(),
 ) {
@@ -1073,86 +1117,77 @@ private fun TagsTab(
 
     val availableTags = allTags.filter { it !in assignedTags }
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(Dimens.paddingLarge),
-        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
-    ) {
-        if (assignedTags.isNotEmpty()) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = MaterialTheme.shapes.medium,
+    if (assignedTags.isNotEmpty()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                Text(
+                    text = "ASSIGNED TAGS",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                 ) {
-                    Text(
-                        text = "ASSIGNED TAGS",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
-                    )
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-                    ) {
-                        assignedTags.forEach { tag ->
-                            androidx.compose.material3.FilterChip(
-                                selected = true,
-                                onClick = { onToggleTag(tag, false) },
-                                label = { Text(tag) },
-                            )
-                        }
+                    assignedTags.forEach { tag ->
+                        androidx.compose.material3.FilterChip(
+                            selected = true,
+                            onClick = { onToggleTag?.invoke(tag, false) },
+                            label = { Text(tag) },
+                        )
                     }
                 }
             }
         }
+    }
 
-        if (availableTags.isNotEmpty()) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = MaterialTheme.shapes.medium,
+    if (availableTags.isNotEmpty()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                Text(
+                    text = "UNASSIGNED TAGS",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                 ) {
-                    Text(
-                        text = "UNASSIGNED TAGS",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
-                    )
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
-                    ) {
-                        availableTags.forEach { tag ->
-                            androidx.compose.material3.FilterChip(
-                                selected = false,
-                                onClick = { /* Future edit functionality */ },
-                                label = { Text(tag) },
-                            )
-                        }
+                    availableTags.forEach { tag ->
+                        androidx.compose.material3.FilterChip(
+                            selected = false,
+                            onClick = { /* Future edit functionality */ },
+                            label = { Text(tag) },
+                        )
                     }
                 }
             }
         }
+    }
 
-        if (assignedTags.isEmpty() && availableTags.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No tags available", style = MaterialTheme.typography.bodyLarge)
-            }
+    if (assignedTags.isEmpty() && availableTags.isEmpty()) {
+        Box(modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge), contentAlignment = Alignment.Center) {
+            Text("No tags available", style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

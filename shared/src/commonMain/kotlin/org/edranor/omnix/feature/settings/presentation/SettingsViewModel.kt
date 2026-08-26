@@ -103,6 +103,12 @@ class SettingsViewModel(
         settingsRepository.updateAlbumEasyOutputLocation(path)
     }
 
+    val showTagsAsTab: StateFlow<Boolean> = settingsRepository.showTagsAsTab
+
+    fun updateShowTagsAsTab(show: Boolean) {
+        settingsRepository.updateShowTagsAsTab(show)
+    }
+
     val showCatalogsAsTab: StateFlow<Boolean> = settingsRepository.showCatalogsAsTab
 
     fun updateShowCatalogsAsTab(show: Boolean) {
