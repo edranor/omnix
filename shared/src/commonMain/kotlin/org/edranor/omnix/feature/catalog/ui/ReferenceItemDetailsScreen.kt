@@ -1504,6 +1504,7 @@ private fun VariantRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (isChild) {
             Text(
@@ -1574,7 +1575,7 @@ private fun VariantRow(
         }
         
         Row(
-            modifier = Modifier.padding(start = Dimens.paddingMedium),
+            modifier = Modifier.padding(start = Dimens.paddingSmall),
             horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)
         ) {
             if (variant.primaryImage != null) {
