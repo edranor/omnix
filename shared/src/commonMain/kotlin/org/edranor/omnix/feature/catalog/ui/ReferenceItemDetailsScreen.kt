@@ -1634,68 +1634,69 @@ fun EmbeddedImageGallery(
         }.distinct()
 
     if (allImages.isEmpty()) {
-        Card(
-            modifier = modifier.fillMaxWidth().aspectRatio(1f),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = alignment) {
-                CatalogItemImage(
-                    item = item,
-                    onLoadImageBlob = onLoadImageBlob,
-                    modifier = Modifier.fillMaxSize(),
-                    alignment = alignment,
-                    backgroundColor = null,
-                    enableHoverZoom = false,
-                )
-            }
-        }
+        CatalogItemImage(
+            item = item,
+            onLoadImageBlob = onLoadImageBlob,
+            modifier = modifier,
+            alignment = alignment,
+            backgroundColor = null,
+            enableHoverZoom = false,
+        )
     } else {
-        androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-            val minSize = 200.dp
-            val spacing = Dimens.paddingLarge
-            
-            // Calculate how many columns can fit. At least 1.
-            val cols = maxOf(1, ((maxWidth + spacing) / (minSize + spacing)).toInt())
-            
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(spacing)
+        var currentPage by remember(item.id) { mutableStateOf(0) }
+        Column(
+            modifier = modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.weight(1f, fill = false)
             ) {
-                allImages.chunked(cols).forEach { rowImages ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing)
+                if (allImages.size > 1) {
+                    IconButton(
+                        onClick = { if (currentPage > 0) currentPage-- },
+                        modifier = Modifier.padding(end = 4.dp)
                     ) {
-                        for (imagePath in rowImages) {
-                            Card(
-                                modifier = Modifier.weight(1f).aspectRatio(1f),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                                shape = MaterialTheme.shapes.medium,
-                            ) {
-                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = alignment) {
-                                    CatalogItemImage(
-                                        item = item,
-                                        imagePath = imagePath,
-                                        onLoadImageBlob = onLoadImageBlob,
-                                        modifier = Modifier.fillMaxSize(),
-                                        backgroundColor = null,
-                                        contentPadding = PaddingValues(12.dp),
-                                        enableHoverZoom = false,
-                                    )
-                                }
-                            }
-                        }
-                        
-                        // Add empty spacers to fill the remaining columns in the last row
-                        val remaining = cols - rowImages.size
-                        for (i in 0 until remaining) {
-                            Spacer(modifier = Modifier.weight(1f))
+                        if (currentPage > 0) {
+                            Icon(Icons.Outlined.ChevronLeft, "Previous", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
+
+                CatalogItemImage(
+                    item = item,
+                    imagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)],
+                    onLoadImageBlob = onLoadImageBlob,
+                    modifier = Modifier.fillMaxHeight(),
+                    backgroundColor = Color.Black,
+                    contentPadding = PaddingValues(2.dp),
+                    enableHoverZoom = false,
+                    onLightboxDismissed = { newPage ->
+                        currentPage = newPage
+                    },
+                )
+
+                if (allImages.size > 1) {
+                    IconButton(
+                        onClick = { if (currentPage < allImages.size - 1) currentPage++ },
+                        modifier = Modifier.padding(start = 4.dp)
+                    ) {
+                        if (currentPage < allImages.size - 1) {
+                            Icon(Icons.Outlined.ChevronRight, "Next", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            
+            if (allImages.size > 1) {
+                Text(
+                    text = "${currentPage + 1} of ${allImages.size}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                )
             }
         }
     }
