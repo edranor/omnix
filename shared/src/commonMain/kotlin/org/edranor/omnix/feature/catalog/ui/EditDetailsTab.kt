@@ -217,7 +217,8 @@ fun EditDetailsTab(
                                         horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        when (key) {
+                                        val normalizedKey = org.edranor.omnix.feature.catalog.domain.FixedFields.ALL.firstOrNull { it.equals(key, ignoreCase = true) } ?: key
+                                        when (normalizedKey) {
                                             org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE -> {
                                                 OutlinedTextField(
                                                     value = title,

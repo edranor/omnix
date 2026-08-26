@@ -51,7 +51,7 @@ object FixedFields {
      * @return True if it is a fixed field, false otherwise.
      */
     fun isFixedField(name: String): Boolean {
-        return ALL.contains(name)
+        return ALL.any { it.equals(name, ignoreCase = true) }
     }
 
     /**

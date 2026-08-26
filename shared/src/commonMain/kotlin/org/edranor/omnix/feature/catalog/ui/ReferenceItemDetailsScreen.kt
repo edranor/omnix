@@ -722,9 +722,10 @@ private fun DetailsTab(
                 )
             }
 
+            val normalizedKey = org.edranor.omnix.feature.catalog.domain.FixedFields.ALL.firstOrNull { it.equals(key, ignoreCase = true) } ?: key
             val baseValue =
-                if (org.edranor.omnix.feature.catalog.domain.FixedFields.isFixedField(key)) {
-                    when (key) {
+                if (org.edranor.omnix.feature.catalog.domain.FixedFields.isFixedField(normalizedKey)) {
+                    when (normalizedKey) {
                         org.edranor.omnix.feature.catalog.domain.FixedFields.COUNTRY -> item.displayCountry
                         org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE -> item.title
                         org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF -> item.catalogCode ?: item.sourceCode ?: item.sourceRef
