@@ -1523,42 +1523,59 @@ fun EmbeddedImageGallery(
         )
     } else {
         var currentPage by remember(item.id) { mutableStateOf(0) }
-        Box(modifier = modifier) {
-            CatalogItemImage(
-                item = item,
-                imagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)],
-                onLoadImageBlob = onLoadImageBlob,
-                modifier = Modifier.wrapContentWidth().fillMaxHeight(),
-                backgroundColor = Color.Transparent,
-                contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
-                enableHoverZoom = false,
-                onLightboxDismissed = { newPage ->
-                    currentPage = newPage
-                },
-            )
-
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
             if (allImages.size > 1) {
-                if (currentPage > 0) {
-                    IconButton(
-                        onClick = { currentPage-- },
-                        modifier = Modifier.align(Alignment.CenterStart),
-                    ) {
+                IconButton(
+                    onClick = { if (currentPage > 0) currentPage-- },
+                    modifier = Modifier.padding(end = 4.dp)
+                ) {
+                    if (currentPage > 0) {
                         Icon(Icons.Outlined.ChevronLeft, "Previous", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (currentPage < allImages.size - 1) {
-                    IconButton(
-                        onClick = { currentPage++ },
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                    ) {
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxHeight()
+            ) {
+                CatalogItemImage(
+                    item = item,
+                    imagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)],
+                    onLoadImageBlob = onLoadImageBlob,
+                    modifier = Modifier.weight(1f, fill = false),
+                    backgroundColor = Color.Black,
+                    contentPadding = PaddingValues(12.dp),
+                    enableHoverZoom = false,
+                    onLightboxDismissed = { newPage ->
+                        currentPage = newPage
+                    },
+                )
+                
+                if (allImages.size > 1) {
+                    Text(
+                        text = "${currentPage + 1} of ${allImages.size}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                    )
+                }
+            }
+
+            if (allImages.size > 1) {
+                IconButton(
+                    onClick = { if (currentPage < allImages.size - 1) currentPage++ },
+                    modifier = Modifier.padding(start = 4.dp)
+                ) {
+                    if (currentPage < allImages.size - 1) {
                         Icon(Icons.Outlined.ChevronRight, "Next", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Text(
-                    text = "${currentPage + 1} of ${allImages.size}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
-                )
             }
         }
     }
