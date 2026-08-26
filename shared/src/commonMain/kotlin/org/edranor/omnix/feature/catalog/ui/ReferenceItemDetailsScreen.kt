@@ -1637,44 +1637,47 @@ fun EmbeddedImageGallery(
 
     Box(modifier = modifier, contentAlignment = alignment) {
         if (allImages.isEmpty()) {
-            Surface(color = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.wrapContentSize().padding(2.dp)) {
+            Surface(color = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.wrapContentSize()) {
                 CatalogItemImage(
                     item = item,
                     onLoadImageBlob = onLoadImageBlob,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.padding(2.dp),
                     alignment = alignment,
-                    backgroundColor = null,
+                    backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
                     enableHoverZoom = false,
                 )
             }
         } else {
             var currentPage by remember(item.id) { mutableStateOf(0) }
-            Column(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = alignment) {
-                    Surface(color = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.wrapContentSize().padding(2.dp)) {
-                        CatalogItemImage(
-                            item = item,
-                            imagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)],
-                            onLoadImageBlob = onLoadImageBlob,
-                            modifier = Modifier.fillMaxSize(),
-                            backgroundColor = null,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                            enableHoverZoom = false,
-                            onLightboxDismissed = { newPage ->
-                                currentPage = newPage
-                            },
-                        )
-                    }
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Surface(color = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.wrapContentSize().weight(1f, fill = false)) {
+                    CatalogItemImage(
+                        item = item,
+                        imagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)],
+                        onLoadImageBlob = onLoadImageBlob,
+                        modifier = Modifier.padding(2.dp),
+                        backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                        enableHoverZoom = false,
+                        onLightboxDismissed = { newPage ->
+                            currentPage = newPage
+                        },
+                    )
                 }
                 
                 if (allImages.size > 1) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
                         IconButton(
                             onClick = { if (currentPage > 0) currentPage-- },
+                            
                         ) {
                             if (currentPage > 0) Icon(Icons.Outlined.ChevronLeft, "Previous", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -1688,6 +1691,7 @@ fun EmbeddedImageGallery(
                         
                         IconButton(
                             onClick = { if (currentPage < allImages.size - 1) currentPage++ },
+                            
                         ) {
                             if (currentPage < allImages.size - 1) Icon(Icons.Outlined.ChevronRight, "Next", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
