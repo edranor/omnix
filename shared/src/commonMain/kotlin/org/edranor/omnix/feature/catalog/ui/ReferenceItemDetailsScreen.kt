@@ -1524,7 +1524,7 @@ fun EmbeddedImageGallery(
     } else {
         var currentPage by remember(item.id) { mutableStateOf(0) }
         Row(
-            modifier = modifier,
+            modifier = modifier.padding(vertical = 12.dp, horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
