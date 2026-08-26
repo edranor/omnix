@@ -1201,21 +1201,19 @@ private fun ImagesTab(
                         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
                     ) {
                         items(allImages.size) { index ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth().height(250.dp),
-                                colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Black),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            Box(
+                                modifier = Modifier.fillMaxWidth().height(250.dp), 
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium), contentAlignment = Alignment.Center) {
-                                    CatalogItemImage(
-                                        item = item,
-                                        imagePath = allImages[index],
-                                        onLoadImageBlob = onLoadImageBlob,
-                                        modifier = Modifier.fillMaxSize(),
-                                        backgroundColor = androidx.compose.ui.graphics.Color.Black,
-                                        enableHoverZoom = false,
-                                    )
-                                }
+                                CatalogItemImage(
+                                    item = item,
+                                    imagePath = allImages[index],
+                                    onLoadImageBlob = onLoadImageBlob,
+                                    modifier = Modifier.wrapContentWidth().fillMaxHeight(),
+                                    backgroundColor = androidx.compose.ui.graphics.Color.Black,
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                                    enableHoverZoom = false,
+                                )
                             }
                         }
                     }
