@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -598,7 +600,7 @@ fun ReferenceItemDetailsScreen(
                                             }?.value?.import_aliases ?: emptyList()
                                         TagsTab(currentItem, allTags, viewModel::toggleTag, tagsFieldName, aliases)
                                     }
-                                    "Variants" -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
+                                    "Variants" -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants, viewModel::loadImageBlob)
                                     "Inventory" ->
                                         InventoryTab(
                                             inventorySummary = inventorySummary,
@@ -1391,6 +1393,7 @@ private fun VariantsTab(
     majorVariants: List<ReferenceItemModel>,
     minorVariants: List<ReferenceItemModel>,
     overprintVariants: List<ReferenceItemModel>,
+    onLoadImageBlob: suspend (String) -> ByteArray?,
 ) {
     if (majorVariants.size <= 1 && minorVariants.size <= 1 && overprintVariants.size <= 1) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1434,13 +1437,13 @@ private fun VariantsTab(
             verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
         ) {
             if (majorVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Major")) {
-                VariantSection("Major Variant Group", majorVariants, item.majorVariantRootSourceRef ?: item.sourceRef, item.id)
+                VariantSection("Major Variant Group", majorVariants, item.majorVariantRootSourceRef ?: item.sourceRef, item.id, onLoadImageBlob)
             }
             if (minorVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Minor")) {
-                VariantSection("Minor Variant Group", minorVariants, item.minorVariantRootSourceRef ?: item.sourceRef, item.id)
+                VariantSection("Minor Variant Group", minorVariants, item.minorVariantRootSourceRef ?: item.sourceRef, item.id, onLoadImageBlob)
             }
             if (overprintVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Overprint")) {
-                VariantSection("Overprint Variant Group", overprintVariants, item.overprintRootSourceRef ?: item.sourceRef, item.id)
+                VariantSection("Overprint Variant Group", overprintVariants, item.overprintRootSourceRef ?: item.sourceRef, item.id, onLoadImageBlob)
             }
         }
     }
@@ -1453,6 +1456,7 @@ private fun VariantSection(
     variants: List<ReferenceItemModel>,
     rootSourceRef: String?,
     currentItemId: String,
+    onLoadImageBlob: suspend (String) -> ByteArray?,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1477,11 +1481,11 @@ private fun VariantSection(
                 val children = variants.filter { it.id != baseItem?.id }
 
                 if (baseItem != null) {
-                    VariantRow(baseItem, rootSourceRef, baseItem.id == currentItemId, isChild = false)
+                    VariantRow(baseItem, rootSourceRef, baseItem.id == currentItemId, isChild = false, onLoadImageBlob)
                 }
 
                 children.forEachIndexed { index, variant ->
-                    VariantRow(variant, rootSourceRef, variant.id == currentItemId, isChild = baseItem != null)
+                    VariantRow(variant, rootSourceRef, variant.id == currentItemId, isChild = baseItem != null, onLoadImageBlob)
                 }
             }
         }
@@ -1496,6 +1500,7 @@ private fun VariantRow(
     rootSourceRef: String?,
     isCurrentItem: Boolean,
     isChild: Boolean,
+    onLoadImageBlob: suspend (String) -> ByteArray?,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
@@ -1567,6 +1572,30 @@ private fun VariantRow(
                         fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                     )
                 }
+            }
+        }
+        
+        Row(
+            modifier = Modifier.padding(start = Dimens.paddingMedium),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)
+        ) {
+            if (variant.primaryImage != null) {
+                CatalogItemImage(
+                    item = variant,
+                    imagePath = variant.primaryImage,
+                    modifier = Modifier.size(64.dp).clip(MaterialTheme.shapes.small),
+                    enableHoverZoom = true,
+                    onLoadImageBlob = onLoadImageBlob
+                )
+            }
+            if (variant.watermarkImage != null) {
+                CatalogItemImage(
+                    item = variant,
+                    imagePath = variant.watermarkImage,
+                    modifier = Modifier.size(64.dp).clip(MaterialTheme.shapes.small),
+                    enableHoverZoom = true,
+                    onLoadImageBlob = onLoadImageBlob
+                )
             }
         }
     }
