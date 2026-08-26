@@ -285,6 +285,7 @@ fun CatalogItemImage(
                                 Text("No image available", color = Color.White)
                             }
                         } else {
+                            val coroutineScope = rememberCoroutineScope()
                             Box(modifier = Modifier.fillMaxWidth()) {
                                 androidx.compose.foundation.pager.HorizontalPager(
                                     state = pagerState,
@@ -301,50 +302,49 @@ fun CatalogItemImage(
                                     }
                                 }
 
-                                val coroutineScope = rememberCoroutineScope()
-
                                 IconButton(
                                     onClick = closeLightbox,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
                                 ) {
                                     Icon(Icons.Outlined.Close, contentDescription = "Close", tint = Color.White)
                                 }
-
-                                if (allImages.size > 1) {
-                                    if (pagerState.currentPage > 0) {
-                                        IconButton(
-                                            onClick = {
-                                                coroutineScope.launch {
+                            }
+                            
+                            if (allImages.size > 1) {
+                                androidx.compose.foundation.layout.Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    IconButton(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                if (pagerState.currentPage > 0) {
                                                     pagerState.animateScrollToPage(pagerState.currentPage - 1)
                                                 }
-                                            },
-                                            modifier = Modifier.align(Alignment.CenterStart).padding(4.dp),
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.ChevronLeft,
-                                                contentDescription = "Previous",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(36.dp),
-                                            )
+                                            }
                                         }
+                                    ) {
+                                        if (pagerState.currentPage > 0) Icon(Icons.Outlined.ChevronLeft, "Previous", tint = Color.White)
                                     }
-
-                                    if (pagerState.currentPage < allImages.size - 1) {
-                                        IconButton(
-                                            onClick = {
-                                                coroutineScope.launch {
+                                    
+                                    androidx.compose.material3.Text(
+                                        text = "${pagerState.currentPage + 1} of ${allImages.size}",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                    )
+                                    
+                                    IconButton(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                if (pagerState.currentPage < allImages.size - 1) {
                                                     pagerState.animateScrollToPage(pagerState.currentPage + 1)
                                                 }
-                                            },
-                                            modifier = Modifier.align(Alignment.CenterEnd).padding(4.dp),
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.ChevronRight,
-                                                contentDescription = "Next",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(36.dp),
-                                            )
+                                            }
                                         }
+                                    ) {
+                                        if (pagerState.currentPage < allImages.size - 1) Icon(Icons.Outlined.ChevronRight, "Next", tint = Color.White)
                                     }
                                 }
                             }
