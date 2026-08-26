@@ -20,12 +20,15 @@ package org.edranor.omnix.core.utils
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import org.jetbrains.skia.Image
+import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 
-actual fun decodeImageBitmap(bytes: ByteArray, targetSize: Int?): ImageBitmap? {
+actual fun decodeImageBitmap(
+    bytes: ByteArray,
+    targetSize: Int?,
+): ImageBitmap? {
     return try {
         if (targetSize != null) {
             val original = ImageIO.read(ByteArrayInputStream(bytes)) ?: return null

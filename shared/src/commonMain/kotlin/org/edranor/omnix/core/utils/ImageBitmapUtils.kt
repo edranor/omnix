@@ -25,4 +25,7 @@ import androidx.compose.ui.graphics.ImageBitmap
  * @param bytes The raw image byte array.
  * @return The decoded [ImageBitmap], or null if the decoding failed.
  */
-expect fun decodeImageBitmap(bytes: ByteArray, targetSize: Int? = null): ImageBitmap?
+expect fun decodeImageBitmap(
+    bytes: ByteArray,
+    targetSize: Int? = null,
+): ImageBitmap?

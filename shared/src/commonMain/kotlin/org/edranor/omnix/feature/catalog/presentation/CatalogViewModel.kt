@@ -241,9 +241,10 @@ class CatalogViewModel(
                     )
 
                     val newImageBase64 = response.updates["new_image_base64"]
-                    val isStamp = updatedItem.categoryId?.contains("stamp", ignoreCase = true) == true || 
-                                  updatedItem.categoryCode?.contains("stamp", ignoreCase = true) == true ||
-                                  updatedItem.categoryName?.contains("stamp", ignoreCase = true) == true
+                    val isStamp =
+                        updatedItem.categoryId?.contains("stamp", ignoreCase = true) == true ||
+                            updatedItem.categoryCode?.contains("stamp", ignoreCase = true) == true ||
+                            updatedItem.categoryName?.contains("stamp", ignoreCase = true) == true
                     val isWatermark = isStamp && response.updates["new_image_is_watermark"] == "1"
                     newImageBase64?.let { base64String ->
                         try {

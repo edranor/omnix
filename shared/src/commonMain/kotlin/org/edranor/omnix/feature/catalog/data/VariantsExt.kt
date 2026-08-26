@@ -79,7 +79,8 @@ suspend fun ReferenceItemsRepository.normalizeMinorVariantRoots() =
                         itemsInGroup
                     }
 
-                val bestRoot = currentRootItem ?: fullGroup.minWithOrNull(
+                val bestRoot =
+                    currentRootItem ?: fullGroup.minWithOrNull(
                         compareBy<org.edranor.omnix.database.Reference_item>(
                             { it.issue_date_num ?: Long.MAX_VALUE },
                             { it.title.length },
@@ -312,23 +313,24 @@ suspend fun ReferenceItemsRepository.reapplySchemaToCategory(
                 for (item in items) {
                     try {
                         val detailsObj = kotlinx.serialization.json.Json.parseToJsonElement(item.details ?: "{}").jsonObject
-                        val nativeFields = mapOf(
-                            org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE to (item.title ?: ""),
-                            org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE to (item.issue_date ?: ""),
-                            org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE to (item.face_value?.toString() ?: ""),
-                            org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION to (item.denomination_name ?: item.denomination_symbol ?: ""),
-                            org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF to (item.catalog_code ?: item.source_code ?: item.source_ref ?: ""),
-                            org.edranor.omnix.feature.catalog.domain.FixedFields.SOURCE_REF to (item.source_ref ?: ""),
-                            org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE to (item.source_full_name ?: item.source_code ?: ""),
-                            org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE_CODE to (item.source_code ?: ""),
-                            org.edranor.omnix.feature.catalog.domain.FixedFields.COUNTRY to (item.country_name ?: ""),
-                            org.edranor.omnix.feature.catalog.domain.FixedFields.PUBLISHER to (item.default_catalog_full_name ?: item.default_catalog_name ?: "")
-                        )
+                        val nativeFields =
+                            mapOf(
+                                org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE to (item.title ?: ""),
+                                org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE to (item.issue_date ?: ""),
+                                org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE to (item.face_value?.toString() ?: ""),
+                                org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION to (item.denomination_name ?: item.denomination_symbol ?: ""),
+                                org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF to (item.catalog_code ?: item.source_code ?: item.source_ref ?: ""),
+                                org.edranor.omnix.feature.catalog.domain.FixedFields.SOURCE_REF to (item.source_ref ?: ""),
+                                org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE to (item.source_full_name ?: item.source_code ?: ""),
+                                org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE_CODE to (item.source_code ?: ""),
+                                org.edranor.omnix.feature.catalog.domain.FixedFields.COUNTRY to (item.country_name ?: ""),
+                                org.edranor.omnix.feature.catalog.domain.FixedFields.PUBLISHER to (item.default_catalog_full_name ?: item.default_catalog_name ?: ""),
+                            )
                         val newDetails =
                             org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
                                 detailsObj,
                                 schema,
-                                nativeFields
+                                nativeFields,
                             )
 
                         queries.updateReferenceItem(

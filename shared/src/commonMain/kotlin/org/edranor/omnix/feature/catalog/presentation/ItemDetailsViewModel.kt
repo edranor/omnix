@@ -44,7 +44,7 @@ import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 data class NavigationState(
     val currentIndex: Int = -1,
     val total: Int = 0,
-    val itemIds: List<String> = emptyList()
+    val itemIds: List<String> = emptyList(),
 )
 
 class ItemDetailsViewModel(
@@ -103,9 +103,10 @@ class ItemDetailsViewModel(
                             "denomination_name" -> newDenominationText = v
                             "new_image_base64" -> newImageBase64 = v
                             "new_image_is_watermark" -> {
-                                val isStamp = currentItem.categoryId?.contains("stamp", ignoreCase = true) == true || 
-                                              currentItem.categoryCode?.contains("stamp", ignoreCase = true) == true ||
-                                              currentItem.categoryName?.contains("stamp", ignoreCase = true) == true
+                                val isStamp =
+                                    currentItem.categoryId?.contains("stamp", ignoreCase = true) == true ||
+                                        currentItem.categoryCode?.contains("stamp", ignoreCase = true) == true ||
+                                        currentItem.categoryName?.contains("stamp", ignoreCase = true) == true
                                 if (isStamp) newImageIsWatermark = (v == "1")
                             }
                             else -> existingMap[k] = v
@@ -222,7 +223,11 @@ class ItemDetailsViewModel(
     private val _navigationState = MutableStateFlow(NavigationState())
     val navigationState: StateFlow<NavigationState> = _navigationState.asStateFlow()
 
-    fun initNavigation(query: String, sortQuery: String, categoryId: String?) {
+    fun initNavigation(
+        query: String,
+        sortQuery: String,
+        categoryId: String?,
+    ) {
         viewModelScope.launch {
             val ids = referenceItemsRepository.getMatchingItemIds(query, sortQuery, categoryId)
             val currentItem = _item.value
@@ -304,7 +309,7 @@ class ItemDetailsViewModel(
                         referenceItemsRepository.getMajorVariants(srcId, majorRef, 50, 0).collect { _majorVariants.value = it }
                     }
                 }
-                
+
                 val minorRef = item?.minorVariantRootSourceRef ?: item?.sourceRef
                 if (minorRef != null) {
                     val srcId = item?.minorVariantRootSourceId ?: item?.sourceId ?: ""
@@ -312,7 +317,7 @@ class ItemDetailsViewModel(
                         referenceItemsRepository.getMinorVariants(srcId, minorRef, 50, 0).collect { _minorVariants.value = it }
                     }
                 }
-                
+
                 val overprintRef = item?.overprintRootSourceRef ?: item?.sourceRef
                 if (overprintRef != null) {
                     val srcId = item?.overprintRootSourceId ?: item?.sourceId ?: ""
@@ -401,23 +406,24 @@ class ItemDetailsViewModel(
                 }
             }
 
-        val nativeFields = mapOf(
-            org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE to title,
-            org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE to (issueDate ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE to (faceValue ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION to (denominationText ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF to (item.value?.catalogCode ?: item.value?.sourceCode ?: item.value?.sourceRef ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.SOURCE_REF to (item.value?.sourceRef ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE to (item.value?.sourceFullName ?: item.value?.sourceCode ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE_CODE to (item.value?.sourceCode ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.COUNTRY to (item.value?.displayCountry ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.PUBLISHER to (item.value?.defaultCatalogFullName ?: item.value?.defaultCatalogName ?: "")
-        )
+        val nativeFields =
+            mapOf(
+                org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE to title,
+                org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE to (issueDate ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE to (faceValue ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION to (denominationText ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF to (item.value?.catalogCode ?: item.value?.sourceCode ?: item.value?.sourceRef ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.SOURCE_REF to (item.value?.sourceRef ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE to (item.value?.sourceFullName ?: item.value?.sourceCode ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE_CODE to (item.value?.sourceCode ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.COUNTRY to (item.value?.displayCountry ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.PUBLISHER to (item.value?.defaultCatalogFullName ?: item.value?.defaultCatalogName ?: ""),
+            )
         val finalDetailsWithDerived =
             org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
                 updatedDetails,
                 _validationRules.value,
-                nativeFields
+                nativeFields,
             )
 
         val issueYear = issueDate?.take(4)?.toLongOrNull()
@@ -484,23 +490,24 @@ class ItemDetailsViewModel(
                 }
             }
 
-        val nativeFields = mapOf(
-            org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE to currentItem.title,
-            org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE to (currentItem.issueDate ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE to (currentItem.faceValue?.toString() ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION to (currentItem.denominationName ?: currentItem.denominationSymbol ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF to (currentItem.catalogCode ?: currentItem.sourceCode ?: currentItem.sourceRef ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.SOURCE_REF to (currentItem.sourceRef ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE to (currentItem.sourceFullName ?: currentItem.sourceCode ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE_CODE to (currentItem.sourceCode ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.COUNTRY to (currentItem.displayCountry ?: ""),
-            org.edranor.omnix.feature.catalog.domain.FixedFields.PUBLISHER to (currentItem.defaultCatalogFullName ?: currentItem.defaultCatalogName ?: "")
-        )
+        val nativeFields =
+            mapOf(
+                org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE to currentItem.title,
+                org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE to (currentItem.issueDate ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE to (currentItem.faceValue?.toString() ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION to (currentItem.denominationName ?: currentItem.denominationSymbol ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF to (currentItem.catalogCode ?: currentItem.sourceCode ?: currentItem.sourceRef ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.SOURCE_REF to (currentItem.sourceRef ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE to (currentItem.sourceFullName ?: currentItem.sourceCode ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE_CODE to (currentItem.sourceCode ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.COUNTRY to (currentItem.displayCountry ?: ""),
+                org.edranor.omnix.feature.catalog.domain.FixedFields.PUBLISHER to (currentItem.defaultCatalogFullName ?: currentItem.defaultCatalogName ?: ""),
+            )
         val finalDetailsWithDerived =
             org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
                 updatedDetails,
                 _validationRules.value,
-                nativeFields
+                nativeFields,
             )
 
         viewModelScope.launch {
@@ -518,7 +525,10 @@ class ItemDetailsViewModel(
         }
     }
 
-    fun addImage(imageData: ByteArray, isWatermark: Boolean = false) {
+    fun addImage(
+        imageData: ByteArray,
+        isWatermark: Boolean = false,
+    ) {
         val currentItem = item.value ?: return
         viewModelScope.launch {
             try {
@@ -538,7 +548,10 @@ class ItemDetailsViewModel(
         }
     }
 
-    fun toggleImageWatermark(imageId: String, isWatermark: Boolean) {
+    fun toggleImageWatermark(
+        imageId: String,
+        isWatermark: Boolean,
+    ) {
         viewModelScope.launch {
             try {
                 referenceItemsRepository.setImageWatermark(imageId, isWatermark)

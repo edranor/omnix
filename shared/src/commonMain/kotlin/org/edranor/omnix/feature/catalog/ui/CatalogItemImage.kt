@@ -104,6 +104,7 @@ fun CatalogItemImage(
     onHoverChange: ((Boolean) -> Unit)? = null,
     enableLightbox: Boolean = true,
     onLightboxDismissed: ((Int) -> Unit)? = null,
+    targetSize: Int? = 128,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
@@ -112,7 +113,7 @@ fun CatalogItemImage(
     var showLightbox by remember { mutableStateOf(false) }
 
     val isHovered by interactionSource.collectIsHoveredAsState()
-    
+
     LaunchedEffect(isHovered) {
         onHoverChange?.invoke(isHovered)
     }
@@ -188,7 +189,7 @@ fun CatalogItemImage(
             val currentResource = imageResource
             if (currentResource != null) {
                 if (currentResource is ByteArray) {
-                    val bitmap = remember(currentResource) { decodeImageBitmap(currentResource, targetSize = 128) }
+                    val bitmap = remember(currentResource) { decodeImageBitmap(currentResource, targetSize = targetSize) }
                     if (bitmap != null) {
                         Image(
                             bitmap = bitmap,
@@ -316,12 +317,12 @@ fun CatalogItemImage(
                                     Icon(Icons.Outlined.Close, contentDescription = "Close", tint = Color.White)
                                 }
                             }
-                            
+
                             if (allImages.size > 1) {
                                 androidx.compose.foundation.layout.Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
+                                    horizontalArrangement = Arrangement.Center,
                                 ) {
                                     IconButton(
                                         onClick = {
@@ -330,18 +331,18 @@ fun CatalogItemImage(
                                                     pagerState.animateScrollToPage(pagerState.currentPage - 1)
                                                 }
                                             }
-                                        }
+                                        },
                                     ) {
                                         if (pagerState.currentPage > 0) Icon(Icons.Outlined.ChevronLeft, "Previous", tint = Color.White)
                                     }
-                                    
+
                                     androidx.compose.material3.Text(
                                         text = "${pagerState.currentPage + 1} of ${allImages.size}",
                                         color = Color.White,
                                         style = MaterialTheme.typography.labelMedium,
                                         modifier = Modifier.padding(horizontal = 8.dp),
                                     )
-                                    
+
                                     IconButton(
                                         onClick = {
                                             coroutineScope.launch {
@@ -349,14 +350,18 @@ fun CatalogItemImage(
                                                     pagerState.animateScrollToPage(pagerState.currentPage + 1)
                                                 }
                                             }
-                                        }
+                                        },
                                     ) {
-                                        if (pagerState.currentPage < allImages.size - 1) Icon(Icons.Outlined.ChevronRight, "Next", tint = Color.White)
+                                        if (pagerState.currentPage < allImages.size - 1) {
+                                            Icon(
+                                                Icons.Outlined.ChevronRight,
+                                                "Next",
+                                                tint = Color.White,
+                                            )
+                                        }
                                     }
                                 }
                             }
-
-
                         }
                     }
                 }

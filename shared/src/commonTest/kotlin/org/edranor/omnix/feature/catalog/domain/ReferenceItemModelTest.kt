@@ -112,6 +112,7 @@ class ReferenceItemModelTest {
                 created_at = "2020-01-01",
                 updated_at = "2020-01-01",
                 all_images_string = "[]",
+                watermark_image_path = null,
             )
 
         // Act
@@ -169,6 +170,7 @@ class ReferenceItemModelTest {
                 all_images_string = "",
                 created_at = "2020-01-01",
                 updated_at = "2020-01-01",
+                watermark_image_path = null,
             )
 
         val mockDataEmpty = mockDataNull.copy(all_catalogs_string = "")

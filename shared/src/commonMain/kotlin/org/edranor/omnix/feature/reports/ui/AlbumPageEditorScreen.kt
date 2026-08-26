@@ -37,7 +37,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
@@ -746,7 +746,7 @@ fun AlbumElementsList(
                                     TooltipIconButton(
                                         text = "Unmount Item",
                                         onClick = { onUnmount(element) },
-                                        icon = Icons.Outlined.Clear,
+                                        icon = Icons.Outlined.Close,
                                     )
                                 }
                             }

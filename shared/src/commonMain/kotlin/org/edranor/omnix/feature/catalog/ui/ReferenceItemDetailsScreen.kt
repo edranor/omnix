@@ -19,46 +19,40 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
-import androidx.compose.foundation.layout.wrapContentSize
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.ViewQuilt
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -84,15 +78,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -100,7 +92,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
-import kotlinx.coroutines.launch
+import androidx.compose.ui.zIndex
 import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
@@ -271,14 +263,15 @@ fun ReferenceItemDetailsScreen(
 
     val showCatalogsAsTab by settingsViewModel.showCatalogsAsTab.collectAsState()
     val showTagsAsTab by settingsViewModel.showTagsAsTab.collectAsState()
-    val tabs = buildList {
-        add("Details")
-        add("Images")
-        if (showCatalogsAsTab) add("Catalogs")
-        add("Tags")
-        add("Variants")
-        add("Inventory")
-    }
+    val tabs =
+        buildList {
+            add("Details")
+            add("Images")
+            if (showCatalogsAsTab) add("Catalogs")
+            add("Tags")
+            add("Variants")
+            add("Inventory")
+        }
     var selectedTabName by remember { mutableStateOf("Details") }
     val selectedTabIndex = tabs.indexOf(selectedTabName).coerceAtLeast(0)
 
@@ -297,22 +290,23 @@ fun ReferenceItemDetailsScreen(
                 color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                 shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 androidx.compose.foundation.layout.Row(
                     modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
                     val activeCat = categories.find { it.id == activeCategoryId }
-                    
+
                     // LHS
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        val leftText = buildString {
-                            append("Data: $activeDatabaseName")
-                            if (activeCat != null) append(" | ${activeCat.name}")
-                            if (currentDataset != null) append(" | ${currentDataset.name}")
-                        }
+                        val leftText =
+                            buildString {
+                                append("Data: $activeDatabaseName")
+                                if (activeCat != null) append(" | ${activeCat.name}")
+                                if (currentDataset != null) append(" | ${currentDataset.name}")
+                            }
                         androidx.compose.material3.Text(
                             text = leftText,
                             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
@@ -324,11 +318,11 @@ fun ReferenceItemDetailsScreen(
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         if (navState.total > 1 && navState.currentIndex >= 0) {
                             androidx.compose.foundation.layout.Row(
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 androidx.compose.material3.IconButton(
                                     onClick = { viewModel.navigateToPrevious() },
-                                    enabled = navState.currentIndex > 0
+                                    enabled = navState.currentIndex > 0,
                                 ) {
                                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.ChevronLeft, "Previous")
                                 }
@@ -336,11 +330,11 @@ fun ReferenceItemDetailsScreen(
                                     "${navState.currentIndex + 1} of ${navState.total}",
                                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                    modifier = Modifier.padding(horizontal = 16.dp),
                                 )
                                 androidx.compose.material3.IconButton(
                                     onClick = { viewModel.navigateToNext() },
-                                    enabled = navState.currentIndex < navState.total - 1
+                                    enabled = navState.currentIndex < navState.total - 1,
                                 ) {
                                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.ChevronRight, "Next")
                                 }
@@ -351,11 +345,12 @@ fun ReferenceItemDetailsScreen(
                     // RHS
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                         androidx.compose.material3.Text(
-                            text = if (searchQuery.isNotBlank() || currentDataset != null) {
-                                "Dataset: $totalCount  Total: $databaseTotalItems"
-                            } else {
-                                "Total: $databaseTotalItems"
-                            },
+                            text =
+                                if (searchQuery.isNotBlank() || currentDataset != null) {
+                                    "Dataset: $totalCount  Total: $databaseTotalItems"
+                                } else {
+                                    "Total: $databaseTotalItems"
+                                },
                             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -459,7 +454,7 @@ fun ReferenceItemDetailsScreen(
                                 }
                             }
                         }
-                        
+
                         TooltipBox(
                             positionProvider =
                                 TooltipDefaults.rememberTooltipPositionProvider(
@@ -473,7 +468,7 @@ fun ReferenceItemDetailsScreen(
                                 showAllocationDialog = true
                             }) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Add,
+                                    imageVector = Icons.Outlined.LibraryAdd,
                                     contentDescription = "Add to Collection",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -528,7 +523,7 @@ fun ReferenceItemDetailsScreen(
                         ) {
                             IconButton(onClick = { showSettings = true }) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Dashboard,
+                                    imageVector = Icons.Outlined.ViewQuilt,
                                     contentDescription = "Layout Settings",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -588,7 +583,7 @@ fun ReferenceItemDetailsScreen(
                                             allTags = allTags,
                                             onToggleTag = viewModel::toggleTag,
                                             tagsFieldName = tagsFieldName,
-                                            aliases = aliases
+                                            aliases = aliases,
                                         )
                                     }
                                     "Images" -> ImagesTab(currentItem, viewModel::loadImageBlob)
@@ -601,7 +596,14 @@ fun ReferenceItemDetailsScreen(
                                             }?.value?.import_aliases ?: emptyList()
                                         TagsTab(currentItem, allTags, viewModel::toggleTag, tagsFieldName, aliases)
                                     }
-                                    "Variants" -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants, viewModel::loadImageBlob)
+                                    "Variants" ->
+                                        VariantsTab(
+                                            currentItem,
+                                            majorVariants,
+                                            minorVariants,
+                                            overprintVariants,
+                                            viewModel::loadImageBlob,
+                                        )
                                     "Inventory" ->
                                         InventoryTab(
                                             inventorySummary = inventorySummary,
@@ -665,7 +667,7 @@ fun ReferenceItemDetailsScreen(
                 detailGeneralFields = detailGeneralFields,
                 detailSpecificsFields = detailSpecificsFields,
                 initialTab = selectedTabName,
-                onTabChanged = { newTab -> 
+                onTabChanged = { newTab ->
                     if (tabs.contains(newTab)) {
                         selectedTabName = newTab
                     }
@@ -959,7 +961,7 @@ private fun DetailsTab(
                 }
             }
         }
-        
+
         if (showCatalogsSection) {
             if (item.allCatalogs.isNotEmpty()) {
                 DetailSection(
@@ -972,7 +974,7 @@ private fun DetailsTab(
                 Text("No catalog references available", style = MaterialTheme.typography.bodyLarge)
             }
         }
-        
+
         if (showTagsSection) {
             TagsSection(item, allTags, onToggleTag, tagsFieldName, aliases, showUnassigned = false)
         }
@@ -1083,9 +1085,19 @@ private fun DetailRow(
 
         Box(
             modifier = Modifier.fillMaxWidth(),
-            contentAlignment = align
+            contentAlignment = align,
         ) {
-            EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxWidth().aspectRatio(1f), align)
+            Card(
+                modifier = Modifier.wrapContentWidth().heightIn(max = 250.dp),
+                colors =
+                    androidx.compose.material3.CardDefaults.cardColors(
+                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = androidx.compose.material3.MaterialTheme.shapes.medium,
+            ) {
+                EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxWidth().heightIn(max = 250.dp), align)
+            }
         }
         return
     }
@@ -1131,7 +1143,7 @@ private fun DetailRow(
                         }
                     },
                     state = rememberTooltipState(),
-                    modifier = modifier
+                    modifier = modifier,
                 ) {
                     Text(
                         text = value,
@@ -1145,7 +1157,7 @@ private fun DetailRow(
                             if (textLayoutResult.hasVisualOverflow != isTruncated) {
                                 isTruncated = textLayoutResult.hasVisualOverflow
                             }
-                        }
+                        },
                     )
                 }
             } else {
@@ -1161,7 +1173,7 @@ private fun DetailRow(
                         if (textLayoutResult.hasVisualOverflow != isTruncated) {
                             isTruncated = textLayoutResult.hasVisualOverflow
                         }
-                    }
+                    },
                 )
             }
         }
@@ -1362,12 +1374,12 @@ private fun ImagesTab(
                         shape = MaterialTheme.shapes.medium,
                     ) {
                         Box(
-                            modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium), 
-                            contentAlignment = Alignment.Center
+                            modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Surface(
                                 color = androidx.compose.ui.graphics.Color.Black,
-                                modifier = Modifier.wrapContentSize()
+                                modifier = Modifier.wrapContentSize(),
                             ) {
                                 CatalogItemImage(
                                     item = item,
@@ -1438,13 +1450,31 @@ private fun VariantsTab(
             verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
         ) {
             if (majorVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Major")) {
-                VariantSection("Major Variant Group", majorVariants, item.majorVariantRootSourceRef ?: item.sourceRef, item.id, onLoadImageBlob)
+                VariantSection(
+                    "Major Variant Group",
+                    majorVariants,
+                    item.majorVariantRootSourceRef ?: item.sourceRef,
+                    item.id,
+                    onLoadImageBlob,
+                )
             }
             if (minorVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Minor")) {
-                VariantSection("Minor Variant Group", minorVariants, item.minorVariantRootSourceRef ?: item.sourceRef, item.id, onLoadImageBlob)
+                VariantSection(
+                    "Minor Variant Group",
+                    minorVariants,
+                    item.minorVariantRootSourceRef ?: item.sourceRef,
+                    item.id,
+                    onLoadImageBlob,
+                )
             }
             if (overprintVariants.size > 1 && (selectedFilter == "All" || selectedFilter == "Overprint")) {
-                VariantSection("Overprint Variant Group", overprintVariants, item.overprintRootSourceRef ?: item.sourceRef, item.id, onLoadImageBlob)
+                VariantSection(
+                    "Overprint Variant Group",
+                    overprintVariants,
+                    item.overprintRootSourceRef ?: item.sourceRef,
+                    item.id,
+                    onLoadImageBlob,
+                )
             }
         }
     }
@@ -1509,7 +1539,7 @@ private fun VariantRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         ) {
             if (isChild) {
                 Text(
@@ -1519,70 +1549,70 @@ private fun VariantRow(
                     modifier = Modifier.padding(end = Dimens.paddingSmall),
                 )
             }
-    
+
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
             ) {
-            val catalogCodeStr = variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it] " } ?: ""
-            val currentStr = if (isCurrentItem) " (Current)" else ""
-            val titleText = catalogCodeStr + variant.title + currentStr
+                val catalogCodeStr = variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it] " } ?: ""
+                val currentStr = if (isCurrentItem) " (Current)" else ""
+                val titleText = catalogCodeStr + variant.title + currentStr
 
-            Text(
-                text = titleText,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isCurrentItem) FontWeight.Bold else FontWeight.SemiBold,
-                color =
-                    if (isCurrentItem) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        androidx.compose.material3.LocalContentColor.current
-                    },
-            )
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isCurrentItem) FontWeight.Bold else FontWeight.SemiBold,
+                    color =
+                        if (isCurrentItem) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            androidx.compose.material3.LocalContentColor.current
+                        },
+                )
 
-            val details =
-                buildList {
-                    variant.issueDate?.let { add("Issued: $it") }
-                    variant.faceValue?.let { add("Face Value: $it") }
-                    variant.details["Watermark"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Wmk: $it") }
-                    variant.details["Colors"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Colour: $it") }
-                    variant.details["Perforation"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Perf: $it") }
-                }
+                val details =
+                    buildList {
+                        variant.issueDate?.let { add("Issued: $it") }
+                        variant.faceValue?.let { add("Face Value: $it") }
+                        variant.details["Watermark"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Wmk: $it") }
+                        variant.details["Colors"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Colour: $it") }
+                        variant.details["Perforation"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Perf: $it") }
+                    }
 
-            Column(
-                verticalArrangement = Arrangement.spacedBy(0.dp)
-            ) {
-                if (details.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-                        verticalArrangement = Arrangement.spacedBy(0.dp),
-                    ) {
-                        details.forEach { detail ->
-                            Text(
-                                text = detail,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    if (details.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                            verticalArrangement = Arrangement.spacedBy(0.dp),
+                        ) {
+                            details.forEach { detail ->
+                                Text(
+                                    text = detail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
-                }
-                
-                variant.details["Description"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { desc ->
-                    val formattedDesc = desc.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                    Text(
-                        text = formattedDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
-                    )
+
+                    variant.details["Description"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { desc ->
+                        val formattedDesc = desc.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                        Text(
+                            text = formattedDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                        )
+                    }
                 }
             }
         }
-        }
-        
+
         Row(
             modifier = Modifier.padding(start = Dimens.paddingSmall),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall)
+            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
             if (variant.primaryImage != null) {
                 CatalogItemImage(
@@ -1591,7 +1621,7 @@ private fun VariantRow(
                     modifier = Modifier.size(96.dp),
                     enableHoverZoom = true,
                     onLoadImageBlob = onLoadImageBlob,
-                    onHoverChange = { isImageHovered = it }
+                    onHoverChange = { isImageHovered = it },
                 )
             }
             if (variant.watermarkImage != null) {
@@ -1601,11 +1631,11 @@ private fun VariantRow(
                     modifier = Modifier.size(96.dp),
                     enableHoverZoom = true,
                     onLoadImageBlob = onLoadImageBlob,
-                    onHoverChange = { isImageHovered = it }
+                    onHoverChange = { isImageHovered = it },
                 )
             }
         }
-        
+
         Spacer(modifier = Modifier.weight(1f))
     }
 }
@@ -1738,34 +1768,74 @@ fun EmbeddedImageGallery(
             }
         } else {
             var currentPage by remember(item.id) { mutableStateOf(0) }
+            val currentImagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)]
+
+            // Load bitmap directly to get aspect ratio for perfect shrink-wrapping of upscaled images!
+            var loadedBitmap by remember(currentImagePath) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+            LaunchedEffect(currentImagePath) {
+                if (currentImagePath.startsWith("db://image/")) {
+                    val id = currentImagePath.removePrefix("db://image/")
+                    val blob = onLoadImageBlob?.invoke(id)
+                    if (blob != null) {
+                        loadedBitmap = org.edranor.omnix.core.utils.decodeImageBitmap(blob, targetSize = 512)
+                    }
+                }
+            }
+
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.Center,
             ) {
-                Surface(color = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.wrapContentSize().weight(1f, fill = false)) {
-                    CatalogItemImage(
-                        item = item,
-                        imagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)],
-                        onLoadImageBlob = onLoadImageBlob,
-                        modifier = Modifier.padding(2.dp),
-                        backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                        enableHoverZoom = false,
-                        onLightboxDismissed = { newPage ->
-                            currentPage = newPage
-                        },
-                    )
+                Box(modifier = Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val aspect =
+                        if (loadedBitmap != null && loadedBitmap!!.height > 0) {
+                            loadedBitmap!!.width.toFloat() / loadedBitmap!!.height.toFloat()
+                        } else {
+                            null
+                        }
+
+                    val surfaceModifier =
+                        if (aspect != null) {
+                            Modifier.aspectRatio(aspect, matchHeightConstraintsFirst = aspect < 1f)
+                        } else {
+                            Modifier.wrapContentSize()
+                        }
+
+                    Surface(
+                        color = androidx.compose.ui.graphics.Color.Black,
+                        modifier = surfaceModifier,
+                    ) {
+                        CatalogItemImage(
+                            item = item,
+                            imagePath = currentImagePath,
+                            onLoadImageBlob = onLoadImageBlob,
+                            modifier = Modifier.fillMaxSize().padding(2.dp),
+                            backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                            enableHoverZoom = false,
+                            targetSize = 512,
+                            onLightboxDismissed = { newPage ->
+                                currentPage = newPage
+                            },
+                        )
+                    }
                 }
-                
+
                 if (allImages.size > 1) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                        horizontalArrangement = Arrangement.Center,
                     ) {
                         IconButton(onClick = { if (currentPage > 0) currentPage-- }) {
-                            if (currentPage > 0) Icon(Icons.Outlined.ChevronLeft, "Previous", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (currentPage > 0) {
+                                Icon(
+                                    Icons.Outlined.ChevronLeft,
+                                    "Previous",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                         Text(
                             text = "${currentPage + 1} of ${allImages.size}",
@@ -1774,7 +1844,13 @@ fun EmbeddedImageGallery(
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
                         IconButton(onClick = { if (currentPage < allImages.size - 1) currentPage++ }) {
-                            if (currentPage < allImages.size - 1) Icon(Icons.Outlined.ChevronRight, "Next", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (currentPage < allImages.size - 1) {
+                                Icon(
+                                    Icons.Outlined.ChevronRight,
+                                    "Next",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }

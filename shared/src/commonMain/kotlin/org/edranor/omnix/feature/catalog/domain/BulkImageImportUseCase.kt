@@ -24,7 +24,7 @@ import org.edranor.omnix.database.OmnixDatabase
 
 enum class ImportConflictResolution {
     REPLACE,
-    IGNORE
+    IGNORE,
 }
 
 /**
@@ -49,7 +49,7 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
     suspend fun processImage(
         fileName: String,
         imageData: ByteArray,
-        conflictResolution: ImportConflictResolution = ImportConflictResolution.IGNORE
+        conflictResolution: ImportConflictResolution = ImportConflictResolution.IGNORE,
     ): String? =
         withContext(Dispatchers.Default) {
             val matchResult = fileNameRegex.matchEntire(fileName) ?: return@withContext "Invalid filename format"
@@ -87,7 +87,6 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                     }
                 }
             } else {
-                
                 val lowerName = originalFilename.lowercase()
                 val isWatermark = if (lowerName.contains("watermark") || lowerName.endsWith("back") || lowerName.contains("-back")) 1L else 0L
                 val maxSort = database.collectiblesQueries.getImagesForReferenceItem(itemId).executeAsList().maxOfOrNull { it.sort_order } ?: -1L

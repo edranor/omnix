@@ -278,74 +278,81 @@ class ReferenceItemsRepository(
     suspend fun getMatchingItemIds(
         query: String,
         sortQuery: String,
-        categoryId: String?
-    ): List<String> = withContext(dispatcher) {
-        val sortAst = org.edranor.omnix.domain.query.SortParser(sortQuery).parse()
-        val builder = DynamicQueryBuilder()
-        
-        val whereClause = if (query.isNotBlank()) {
-            val ast = org.edranor.omnix.domain.query.QueryParser(query).parse()
-            if (ast != null) builder.buildWhereClause(ast, categoryId) else "WHERE 1=1"
-        } else {
-            if (categoryId != null) {
-                builder.binds.add(categoryId)
-                "WHERE c.category_id = ?"
-            } else {
-                "WHERE 1=1"
-            }
-        }
-        
-        val orderByClause = if (sortAst.isNotEmpty()) {
-            val columns = sortAst.mapNotNull { sortExpr ->
-                val col = builder.mapFieldToColumn(sortExpr.field)
-                if (col != null) {
-                    val dir = if (sortExpr.isAscending) "ASC" else "DESC"
-                    "($col IS NULL OR $col = '') ASC, $col $dir"
-                } else null
-            }
-            if (columns.isNotEmpty()) "ORDER BY ${columns.joinToString(", ")}" else "ORDER BY c.issue_year ASC, c.title ASC"
-        } else {
-            "ORDER BY c.issue_year ASC, c.title ASC"
-        }
+        categoryId: String?,
+    ): List<String> =
+        withContext(dispatcher) {
+            val sortAst = org.edranor.omnix.domain.query.SortParser(sortQuery).parse()
+            val builder = DynamicQueryBuilder()
 
-        val sql = """
-            SELECT c.id
-            FROM reference_item c
-            LEFT JOIN country co ON co.id = c.country_id
-            LEFT JOIN category_schema cs ON cs.id = c.category_id
-            LEFT JOIN data_source ds ON ds.id = c.source_id
-            LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-            LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-            $whereClause
-            $orderByClause
-        """.trimIndent()
-
-        val result = mutableListOf<String>()
-        driver.executeQuery(
-            identifier = null,
-            sql = sql,
-            mapper = { cursor ->
-                while (cursor.next().value) {
-                    cursor.getString(0)?.let { result.add(it) }
-                }
-                app.cash.sqldelight.db.QueryResult.Value(Unit)
-            },
-            parameters = builder.binds.size,
-            binders = {
-                builder.binds.forEachIndexed { index, bind ->
-                    when (bind) {
-                        is String -> bindString(index, bind)
-                        is Long -> bindLong(index, bind)
-                        is Double -> bindDouble(index, bind)
-                        is Int -> bindLong(index, bind.toLong())
-                        is Boolean -> bindLong(index, if (bind) 1L else 0L)
-                        else -> bindString(index, bind.toString())
+            val whereClause =
+                if (query.isNotBlank()) {
+                    val ast = org.edranor.omnix.domain.query.QueryParser(query).parse()
+                    if (ast != null) builder.buildWhereClause(ast, categoryId) else "WHERE 1=1"
+                } else {
+                    if (categoryId != null) {
+                        builder.binds.add(categoryId)
+                        "WHERE c.category_id = ?"
+                    } else {
+                        "WHERE 1=1"
                     }
                 }
-            }
-        )
-        result
-    }
+
+            val orderByClause =
+                if (sortAst.isNotEmpty()) {
+                    val columns =
+                        sortAst.mapNotNull { sortExpr ->
+                            val col = builder.mapFieldToColumn(sortExpr.field)
+                            if (col != null) {
+                                val dir = if (sortExpr.isAscending) "ASC" else "DESC"
+                                "($col IS NULL OR $col = '') ASC, $col $dir"
+                            } else {
+                                null
+                            }
+                        }
+                    if (columns.isNotEmpty()) "ORDER BY ${columns.joinToString(", ")}" else "ORDER BY c.issue_year ASC, c.title ASC"
+                } else {
+                    "ORDER BY c.issue_year ASC, c.title ASC"
+                }
+
+            val sql =
+                """
+                SELECT c.id
+                FROM reference_item c
+                LEFT JOIN country co ON co.id = c.country_id
+                LEFT JOIN category_schema cs ON cs.id = c.category_id
+                LEFT JOIN data_source ds ON ds.id = c.source_id
+                LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+                LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                $whereClause
+                $orderByClause
+                """.trimIndent()
+
+            val result = mutableListOf<String>()
+            driver.executeQuery(
+                identifier = null,
+                sql = sql,
+                mapper = { cursor ->
+                    while (cursor.next().value) {
+                        cursor.getString(0)?.let { result.add(it) }
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(Unit)
+                },
+                parameters = builder.binds.size,
+                binders = {
+                    builder.binds.forEachIndexed { index, bind ->
+                        when (bind) {
+                            is String -> bindString(index, bind)
+                            is Long -> bindLong(index, bind)
+                            is Double -> bindDouble(index, bind)
+                            is Int -> bindLong(index, bind.toLong())
+                            is Boolean -> bindLong(index, if (bind) 1L else 0L)
+                            else -> bindString(index, bind.toString())
+                        }
+                    }
+                },
+            )
+            result
+        }
 
     /**
 

@@ -23,7 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.ViewQuilt
 import androidx.compose.material3.*
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
@@ -348,13 +348,13 @@ fun EditItemDialog(
                                 TooltipDefaults.rememberTooltipPositionProvider(
                                     positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
                                 ),
-                            tooltip = { PlainTooltip { Text("Toggle Layout Edit") } },
+                            tooltip = { PlainTooltip { Text("Layout Settings") } },
                             state = rememberTooltipState(),
                         ) {
                             androidx.compose.material3.IconButton(onClick = { isSchemaEditMode = !isSchemaEditMode }) {
                                 androidx.compose.material3.Icon(
-                                    androidx.compose.material.icons.Icons.Outlined.Dashboard,
-                                    contentDescription = "Toggle Layout Edit",
+                                    androidx.compose.material.icons.Icons.Outlined.ViewQuilt,
+                                    contentDescription = "Layout Settings",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -440,7 +440,15 @@ fun EditItemDialog(
                                         readOnlyKeys = readOnlyKeys,
                                         userAddedKeys = userAddedKeys,
                                     )
-                                1 -> EditImagesTab(itemImages, onAddImage, onSetPrimaryImage, onDeleteImage, onToggleWatermark, onReorderImages)
+                                1 ->
+                                    EditImagesTab(
+                                        itemImages,
+                                        onAddImage,
+                                        onSetPrimaryImage,
+                                        onDeleteImage,
+                                        onToggleWatermark,
+                                        onReorderImages,
+                                    )
                                 2 -> EditCatalogsTab(catalogsList, publishers)
                                 3 -> EditTagsTab(detailsList, autocompleteValues, validationRules)
                                 4 ->

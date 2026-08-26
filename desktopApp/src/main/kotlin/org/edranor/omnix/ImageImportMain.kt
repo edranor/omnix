@@ -22,7 +22,6 @@ import org.edranor.omnix.database.OmnixDatabase
 import java.io.File
 import java.util.UUID
 import javax.imageio.ImageIO
-import java.awt.Color
 
 /**
  * A utility script to link local images to items in your omnix.db database.
@@ -109,7 +108,7 @@ private fun processImageFile(
 
     if (itemId != null) {
         var existingImages = database.collectiblesQueries.getImagesForReferenceItem(itemId!!).executeAsList()
-        
+
         if (REPLACE_EXISTING_IMAGES && existingImages.isNotEmpty()) {
             database.collectiblesQueries.deleteReferenceItemImages(itemId!!)
             existingImages = emptyList() // Cleared out
@@ -120,10 +119,16 @@ private fun processImageFile(
 
         val imageId = java.util.UUID.randomUUID().toString()
         val fileBytes = file.readBytes()
-        
+
         val maxSortOrder = existingImages.maxOfOrNull { it.sort_order } ?: -1L
         val newSortOrder = maxSortOrder + 1L
         val isPrimary = if (existingImages.isEmpty()) 1L else 0L
+
+        val hasWatermarkKeywords =
+            categoryId.contains("stamp", true) ||
+                file.name.contains("watermark", true) ||
+                file.name.contains("-back", true)
+        val isWatermark = hasWatermarkKeywords && isWatermarkImage(file)
 
         database.collectiblesQueries.insertReferenceItemImage(
             id = imageId,
@@ -131,7 +136,7 @@ private fun processImageFile(
             original_filename = file.name,
             image_data = fileBytes,
             is_primary = isPrimary,
-            is_watermark = if ((categoryId.contains("stamp", true) || file.name.contains("watermark", true) || file.name.contains("-back", true)) && isWatermarkImage(file)) 1L else 0L,
+            is_watermark = if (isWatermark) 1L else 0L,
             sort_order = newSortOrder,
         )
         println("Linked ${file.name} to item ID: $itemId")
@@ -145,31 +150,33 @@ private fun processImageFile(
 private fun isWatermarkImage(file: File): Boolean {
     val nameLower = file.name.lowercase()
     if (nameLower.contains("watermark") || nameLower.contains("-back")) return true
-    
-    try {
-        val img = ImageIO.read(file) ?: return false
-        var colorPixels = 0
-        var totalPixels = 0
-        val step = maxOf(1, img.width / 100) // sample to save time
-        
-        for (x in 0 until img.width step step) {
-            for (y in 0 until img.height step step) {
-                val rgb = img.getRGB(x, y)
-                val r = (rgb shr 16) and 0xFF
-                val g = (rgb shr 8) and 0xFF
-                val b = rgb and 0xFF
-                
-                val max = maxOf(r, g, b)
-                val min = minOf(r, g, b)
-                if (max - min > 20) {
-                    colorPixels++
-                }
-                totalPixels++
+
+    val img =
+        try {
+            ImageIO.read(file)
+        } catch (e: Exception) {
+            null
+        } ?: return false
+
+    var colorPixels = 0
+    var totalPixels = 0
+    val step = maxOf(1, img.width / 100) // sample to save time
+
+    for (x in 0 until img.width step step) {
+        for (y in 0 until img.height step step) {
+            val rgb = img.getRGB(x, y)
+            val r = (rgb shr 16) and 0xFF
+            val g = (rgb shr 8) and 0xFF
+            val b = rgb and 0xFF
+
+            val max = maxOf(r, g, b)
+            val min = minOf(r, g, b)
+            if (max - min > 20) {
+                colorPixels++
             }
+            totalPixels++
         }
-        val colorRatio = colorPixels.toDouble() / totalPixels
-        return colorRatio < 0.1 // Less than 10% color = watermark
-    } catch (e: Exception) {
-        return false
     }
+    val colorRatio = colorPixels.toDouble() / totalPixels
+    return colorRatio < 0.1 // Less than 10% color = watermark
 }

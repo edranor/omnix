@@ -138,7 +138,15 @@ fun EditImagesTab(
                 } else {
                     MaterialTheme.colorScheme.surfaceVariant
                 }
-            val border = if (isDraggingOver) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            val border =
+                if (isDraggingOver) {
+                    androidx.compose.foundation.BorderStroke(
+                        2.dp,
+                        MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                }
 
             Card(
                 modifier = dragModifier.fillMaxWidth().aspectRatio(1f),

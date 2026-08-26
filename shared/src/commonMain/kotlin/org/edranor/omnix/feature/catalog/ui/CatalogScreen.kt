@@ -39,7 +39,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewAgenda
-import androidx.compose.material.icons.outlined.ViewColumn
+import androidx.compose.material.icons.outlined.ViewQuilt
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -558,7 +558,7 @@ fun CatalogScreen(
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
                             ),
-                        tooltip = { PlainTooltip { Text("Design Layout") } },
+                        tooltip = { PlainTooltip { Text("Layout Settings") } },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(
@@ -572,8 +572,8 @@ fun CatalogScreen(
                             enabled = activeCategoryId != null,
                         ) {
                             androidx.compose.material3.Icon(
-                                imageVector = Icons.Outlined.ViewColumn,
-                                contentDescription = "Design Layout",
+                                imageVector = Icons.Outlined.ViewQuilt,
+                                contentDescription = "Layout Settings",
                                 tint =
                                     if (activeCategoryId != null) {
                                         MaterialTheme.colorScheme.onPrimaryContainer

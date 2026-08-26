@@ -19,19 +19,18 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
-import androidx.compose.foundation.clickable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
-import org.edranor.omnix.theme.Dimens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,7 +49,15 @@ fun ImageCard(
         modifier = modifier.fillMaxWidth().aspectRatio(1f),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        border = if (isPrimary) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border =
+            if (isPrimary) {
+                androidx.compose.foundation.BorderStroke(
+                    2.dp,
+                    MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -58,9 +65,10 @@ fun ImageCard(
                     val bitmap = remember(image.image_data) { org.edranor.omnix.core.utils.decodeImageBitmap(image.image_data) }
                     if (bitmap != null) {
                         Surface(
-                            modifier = Modifier
-                                .padding(top = 24.dp, bottom = 8.dp, start = 8.dp, end = 8.dp)
-                                .wrapContentSize(),
+                            modifier =
+                                Modifier
+                                    .padding(top = 24.dp, bottom = 8.dp, start = 8.dp, end = 8.dp)
+                                    .wrapContentSize(),
                             color = androidx.compose.ui.graphics.Color.Black,
                         ) {
                             androidx.compose.foundation.Image(
@@ -83,42 +91,67 @@ fun ImageCard(
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (onMoveLeft != null) {
                             IconButton(onClick = onMoveLeft, modifier = Modifier.align(Alignment.CenterStart)) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Move Left", modifier = Modifier.size(20.dp))
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Move Left", modifier = Modifier.size(20.dp))
                             }
                         }
-                        
+
                         Row(
                             modifier = Modifier.align(Alignment.Center),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             if (onToggleWatermark != null) {
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onToggleWatermark() }) {
-                                    Checkbox(
-                                        checked = isWatermark,
-                                        onCheckedChange = { onToggleWatermark() },
-                                        modifier = Modifier.scale(0.7f).size(24.dp)
-                                    )
-                                    Text("Watermark", style = MaterialTheme.typography.labelSmall)
+                                TooltipBox(
+                                    positionProvider =
+                                        TooltipDefaults.rememberTooltipPositionProvider(
+                                            positioning = TooltipAnchorPosition.Above,
+                                        ),
+                                    tooltip = {
+                                        PlainTooltip(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        ) { Text("Watermark") }
+                                    },
+                                    state = rememberTooltipState(),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.clickable { onToggleWatermark() },
+                                    ) {
+                                        Checkbox(
+                                            checked = isWatermark,
+                                            onCheckedChange = { onToggleWatermark() },
+                                            modifier = Modifier.scale(0.7f).size(24.dp),
+                                        )
+                                        Text("Wmk", style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                             }
                             if (!isPrimary) {
                                 TextButton(
-                                    onClick = onSetPrimary, 
+                                    onClick = onSetPrimary,
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                    modifier = Modifier.height(28.dp)
+                                    modifier = Modifier.height(28.dp),
                                 ) {
                                     Text("Primary", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                             IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                                Icon(imageVector = androidx.compose.material.icons.Icons.Outlined.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp))
+                                Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Outlined.Delete,
+                                    contentDescription = "Delete",
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                         }
-                        
+
                         if (onMoveRight != null) {
                             IconButton(onClick = onMoveRight, modifier = Modifier.align(Alignment.CenterEnd)) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Move Right", modifier = Modifier.size(20.dp))
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.ArrowForward,
+                                    contentDescription = "Move Right",
+                                    modifier = Modifier.size(20.dp),
+                                )
                             }
                         }
                     }

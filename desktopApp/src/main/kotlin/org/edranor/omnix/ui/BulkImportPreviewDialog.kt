@@ -182,33 +182,33 @@ fun BulkImportPreviewDialog(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = if (!isProcessing && !isFinished) Arrangement.SpaceBetween else Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (!isProcessing && !isFinished) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 "If exists:",
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
                             )
                             RadioButton(
                                 selected = conflictResolution == ImportConflictResolution.IGNORE,
-                                onClick = { conflictResolution = ImportConflictResolution.IGNORE }
+                                onClick = { conflictResolution = ImportConflictResolution.IGNORE },
                             )
                             Text(
                                 "Ignore",
                                 modifier = Modifier.clickable { conflictResolution = ImportConflictResolution.IGNORE },
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             RadioButton(
                                 selected = conflictResolution == ImportConflictResolution.REPLACE,
-                                onClick = { conflictResolution = ImportConflictResolution.REPLACE }
+                                onClick = { conflictResolution = ImportConflictResolution.REPLACE },
                             )
                             Text(
                                 "Replace",
                                 modifier = Modifier.clickable { conflictResolution = ImportConflictResolution.REPLACE },
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         }
 
