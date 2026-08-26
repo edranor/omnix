@@ -255,7 +255,7 @@ fun ReferenceItemDetailsScreen(
         add("Details")
         add("Images")
         if (showCatalogsAsTab) add("Catalogs")
-        if (showTagsAsTab) add("Tags")
+        add("Tags")
         add("Variants")
         add("Inventory")
     }
@@ -892,7 +892,7 @@ private fun DetailsTab(
         }
         
         if (showTagsSection) {
-            TagsSection(item, allTags, onToggleTag, tagsFieldName, aliases)
+            TagsSection(item, allTags, onToggleTag, tagsFieldName, aliases, showUnassigned = false)
         }
     }
 }
@@ -1135,6 +1135,7 @@ private fun TagsSection(
     onToggleTag: ((String, Boolean) -> Unit)? = null,
     tagsFieldName: String,
     aliases: List<String> = emptyList(),
+    showUnassigned: Boolean = true,
 ) {
     val assignedThemesStr =
         item.details[tagsFieldName]?.let {
@@ -1182,7 +1183,7 @@ private fun TagsSection(
         }
     }
 
-    if (availableTags.isNotEmpty()) {
+    if (showUnassigned && availableTags.isNotEmpty()) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),

@@ -221,13 +221,13 @@ fun SchemaEditorView(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Show Tags as Tab",
+                    text = "Show Assigned Tags in Details",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Switch(
-                    checked = showTagsAsTab,
-                    onCheckedChange = onUpdateShowTagsAsTab
+                    checked = !showTagsAsTab,
+                    onCheckedChange = { onUpdateShowTagsAsTab?.invoke(!it) }
                 )
             }
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
