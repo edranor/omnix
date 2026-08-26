@@ -182,7 +182,7 @@ fun CatalogItemImage(
             val currentResource = imageResource
             if (currentResource != null) {
                 if (currentResource is ByteArray) {
-                    val bitmap = remember(currentResource) { decodeImageBitmap(currentResource, targetSize = 256) }
+                    val bitmap = remember(currentResource) { decodeImageBitmap(currentResource, targetSize = 128) }
                     if (bitmap != null) {
                         Image(
                             bitmap = bitmap,

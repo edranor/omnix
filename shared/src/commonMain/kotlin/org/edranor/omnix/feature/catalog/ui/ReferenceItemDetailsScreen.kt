@@ -1586,7 +1586,7 @@ private fun VariantRow(
                 CatalogItemImage(
                     item = variant,
                     imagePath = variant.primaryImage,
-                    modifier = Modifier.size(64.dp).clip(MaterialTheme.shapes.small),
+                    modifier = Modifier.size(96.dp).clip(MaterialTheme.shapes.small),
                     enableHoverZoom = true,
                     onLoadImageBlob = onLoadImageBlob
                 )
@@ -1595,7 +1595,7 @@ private fun VariantRow(
                 CatalogItemImage(
                     item = variant,
                     imagePath = variant.watermarkImage,
-                    modifier = Modifier.size(64.dp).clip(MaterialTheme.shapes.small),
+                    modifier = Modifier.size(96.dp).clip(MaterialTheme.shapes.small),
                     enableHoverZoom = true,
                     onLoadImageBlob = onLoadImageBlob
                 )
