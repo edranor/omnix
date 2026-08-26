@@ -1649,24 +1649,53 @@ fun EmbeddedImageGallery(
             }
         } else {
             var currentPage by remember(item.id) { mutableStateOf(0) }
+            val currentImagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)]
+            
+            // Load bitmap directly to get aspect ratio for perfect shrink-wrapping of upscaled images!
+            var loadedBitmap by remember(currentImagePath) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+            LaunchedEffect(currentImagePath) {
+                if (currentImagePath.startsWith("db://image/")) {
+                    val id = currentImagePath.removePrefix("db://image/")
+                    val blob = onLoadImageBlob?.invoke(id)
+                    if (blob != null) {
+                        loadedBitmap = org.edranor.omnix.core.utils.decodeImageBitmap(blob)
+                    }
+                }
+            }
+
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Surface(color = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.wrapContentSize().weight(1f, fill = false)) {
-                    CatalogItemImage(
-                        item = item,
-                        imagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)],
-                        onLoadImageBlob = onLoadImageBlob,
-                        modifier = Modifier.padding(2.dp),
-                        backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                        enableHoverZoom = false,
-                        onLightboxDismissed = { newPage ->
-                            currentPage = newPage
-                        },
-                    )
+                Box(modifier = Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val aspect = if (loadedBitmap != null && loadedBitmap!!.height > 0) {
+                        loadedBitmap!!.width.toFloat() / loadedBitmap!!.height.toFloat()
+                    } else null
+
+                    val surfaceModifier = if (aspect != null) {
+                        Modifier.fillMaxSize().aspectRatio(aspect, matchHeightConstraintsFirst = false)
+                    } else {
+                        Modifier.wrapContentSize()
+                    }
+
+                    Surface(
+                        color = androidx.compose.ui.graphics.Color.Black, 
+                        modifier = surfaceModifier
+                    ) {
+                        CatalogItemImage(
+                            item = item,
+                            imagePath = currentImagePath,
+                            onLoadImageBlob = onLoadImageBlob,
+                            modifier = Modifier.fillMaxSize().padding(2.dp),
+                            backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                            enableHoverZoom = false,
+                            onLightboxDismissed = { newPage ->
+                                currentPage = newPage
+                            },
+                        )
+                    }
                 }
                 
                 if (allImages.size > 1) {
@@ -1675,24 +1704,16 @@ fun EmbeddedImageGallery(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        IconButton(
-                            onClick = { if (currentPage > 0) currentPage-- },
-                            
-                        ) {
+                        IconButton(onClick = { if (currentPage > 0) currentPage-- }) {
                             if (currentPage > 0) Icon(Icons.Outlined.ChevronLeft, "Previous", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        
                         Text(
                             text = "${currentPage + 1} of ${allImages.size}",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
-                        
-                        IconButton(
-                            onClick = { if (currentPage < allImages.size - 1) currentPage++ },
-                            
-                        ) {
+                        IconButton(onClick = { if (currentPage < allImages.size - 1) currentPage++ }) {
                             if (currentPage < allImages.size - 1) Icon(Icons.Outlined.ChevronRight, "Next", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
