@@ -1529,7 +1529,7 @@ fun EmbeddedImageGallery(
                 imagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)],
                 onLoadImageBlob = onLoadImageBlob,
                 modifier = Modifier.wrapContentWidth().fillMaxHeight(),
-                backgroundColor = Color.Black,
+                backgroundColor = Color.Transparent,
                 contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
                 enableHoverZoom = false,
                 onLightboxDismissed = { newPage ->
@@ -1543,7 +1543,7 @@ fun EmbeddedImageGallery(
                         onClick = { currentPage-- },
                         modifier = Modifier.align(Alignment.CenterStart),
                     ) {
-                        Icon(Icons.Outlined.ChevronLeft, "Previous", tint = Color.White)
+                        Icon(Icons.Outlined.ChevronLeft, "Previous", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (currentPage < allImages.size - 1) {
@@ -1551,12 +1551,12 @@ fun EmbeddedImageGallery(
                         onClick = { currentPage++ },
                         modifier = Modifier.align(Alignment.CenterEnd),
                     ) {
-                        Icon(Icons.Outlined.ChevronRight, "Next", tint = Color.White)
+                        Icon(Icons.Outlined.ChevronRight, "Next", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Text(
                     text = "${currentPage + 1} of ${allImages.size}",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
                 )
             }
