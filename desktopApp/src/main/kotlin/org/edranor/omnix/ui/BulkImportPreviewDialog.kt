@@ -28,6 +28,8 @@
 package org.edranor.omnix.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +46,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +69,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase
+import org.edranor.omnix.feature.catalog.domain.ImportConflictResolution
 import java.io.File
 
 enum class ImportStatus {
@@ -102,6 +106,7 @@ fun BulkImportPreviewDialog(
     var isProcessing by remember { mutableStateOf(false) }
     var isFinished by remember { mutableStateOf(false) }
     var hasProcessedAny by remember { mutableStateOf(false) }
+    var conflictResolution by remember { mutableStateOf(ImportConflictResolution.IGNORE) }
     val coroutineScope = rememberCoroutineScope()
 
     Dialog(
@@ -174,55 +179,88 @@ fun BulkImportPreviewDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (!isProcessing && !isFinished) Arrangement.SpaceBetween else Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     if (!isProcessing && !isFinished) {
-                        TextButton(onClick = { onDismiss(false) }) {
-                            Text("Cancel")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "If exists:",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            RadioButton(
+                                selected = conflictResolution == ImportConflictResolution.IGNORE,
+                                onClick = { conflictResolution = ImportConflictResolution.IGNORE }
+                            )
+                            Text(
+                                "Ignore",
+                                modifier = Modifier.clickable { conflictResolution = ImportConflictResolution.IGNORE },
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            RadioButton(
+                                selected = conflictResolution == ImportConflictResolution.REPLACE,
+                                onClick = { conflictResolution = ImportConflictResolution.REPLACE }
+                            )
+                            Text(
+                                "Replace",
+                                modifier = Modifier.clickable { conflictResolution = ImportConflictResolution.REPLACE },
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(onClick = {
-                            isProcessing = true
-                            coroutineScope.launch {
-                                importFiles.map { importFile ->
-                                    async(Dispatchers.Default) {
-                                        importFile.status = ImportStatus.PROCESSING
-                                        val ext = importFile.file.extension.lowercase()
-                                        if (ext !in listOf("jpg", "jpeg", "png", "webp")) {
-                                            importFile.status = ImportStatus.FAILED
-                                            importFile.reason = "Unsupported file extension: $ext"
-                                            return@async
-                                        }
 
-                                        val bytes =
-                                            withContext(Dispatchers.IO) {
-                                                try {
-                                                    importFile.file.readBytes()
-                                                } catch (e: Exception) {
-                                                    null
-                                                }
+                        Row {
+                            TextButton(onClick = { onDismiss(false) }) {
+                                Text("Cancel")
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(onClick = {
+                                isProcessing = true
+                                coroutineScope.launch {
+                                    importFiles.map { importFile ->
+                                        async(Dispatchers.Default) {
+                                            importFile.status = ImportStatus.PROCESSING
+                                            val ext = importFile.file.extension.lowercase()
+                                            if (ext !in listOf("jpg", "jpeg", "png", "webp")) {
+                                                importFile.status = ImportStatus.FAILED
+                                                importFile.reason = "Unsupported file extension: $ext"
+                                                return@async
                                             }
 
-                                        if (bytes == null) {
-                                            importFile.status = ImportStatus.FAILED
-                                            importFile.reason = "Failed to read file"
-                                            return@async
-                                        }
+                                            val bytes =
+                                                withContext(Dispatchers.IO) {
+                                                    try {
+                                                        importFile.file.readBytes()
+                                                    } catch (e: Exception) {
+                                                        null
+                                                    }
+                                                }
 
-                                        val errorReason = useCase.processImage(importFile.file.name, bytes)
-                                        if (errorReason == null) {
-                                            importFile.status = ImportStatus.SUCCESS
-                                        } else {
-                                            importFile.status = ImportStatus.FAILED
-                                            importFile.reason = errorReason
+                                            if (bytes == null) {
+                                                importFile.status = ImportStatus.FAILED
+                                                importFile.reason = "Failed to read file"
+                                                return@async
+                                            }
+
+                                            val errorReason = useCase.processImage(importFile.file.name, bytes, conflictResolution)
+                                            if (errorReason == null) {
+                                                importFile.status = ImportStatus.SUCCESS
+                                            } else {
+                                                importFile.status = ImportStatus.FAILED
+                                                importFile.reason = errorReason
+                                            }
                                         }
-                                    }
-                                }.awaitAll()
-                                isProcessing = false
-                                isFinished = true
-                                hasProcessedAny = true
+                                    }.awaitAll()
+                                    isProcessing = false
+                                    isFinished = true
+                                    hasProcessedAny = true
+                                }
+                            }) {
+                                Text("Import")
                             }
-                        }) {
-                            Text("Import")
                         }
                     } else if (isFinished) {
                         Button(onClick = { onDismiss(hasProcessedAny) }) {

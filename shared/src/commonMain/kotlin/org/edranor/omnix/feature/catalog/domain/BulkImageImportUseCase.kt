@@ -22,6 +22,11 @@ import kotlinx.coroutines.withContext
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.database.OmnixDatabase
 
+enum class ImportConflictResolution {
+    REPLACE,
+    IGNORE
+}
+
 /**
  * Use case responsible for processing and importing bulk images into the database.
  * Matches incoming image filenames against known Data Sources and Reference Items,
@@ -38,11 +43,13 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
      *
      * @param fileName The name of the file to parse (e.g., "Colnect-Ref123-image.jpg").
      * @param imageData The binary data of the image.
+     * @param conflictResolution How to handle the image if it already exists.
      * @return null if successful, or an error message string if the import failed.
      */
     suspend fun processImage(
         fileName: String,
         imageData: ByteArray,
+        conflictResolution: ImportConflictResolution = ImportConflictResolution.IGNORE
     ): String? =
         withContext(Dispatchers.Default) {
             val matchResult = fileNameRegex.matchEntire(fileName) ?: return@withContext "Invalid filename format"
@@ -67,20 +74,32 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
             val existingImage = database.collectiblesQueries.getImageByOriginalFilename(itemId, originalFilename).executeAsOneOrNull()
 
             if (existingImage != null) {
-                database.collectiblesQueries.updateReferenceItemImage(
-                    image_data = imageData,
-                    original_filename = originalFilename,
-                    id = existingImage.id,
-                )
+                when (conflictResolution) {
+                    ImportConflictResolution.REPLACE -> {
+                        database.collectiblesQueries.updateReferenceItemImage(
+                            image_data = imageData,
+                            original_filename = originalFilename,
+                            id = existingImage.id,
+                        )
+                    }
+                    ImportConflictResolution.IGNORE -> {
+                        return@withContext "Skipped (already exists)"
+                    }
+                }
             } else {
+                
+                val lowerName = originalFilename.lowercase()
+                val isWatermark = if (lowerName.contains("watermark") || lowerName.endsWith("back") || lowerName.contains("-back")) 1L else 0L
+                val maxSort = database.collectiblesQueries.getImagesForReferenceItem(itemId).executeAsList().maxOfOrNull { it.sort_order } ?: -1L
+
                 database.collectiblesQueries.insertReferenceItemImage(
                     id = generateUuidString(),
                     reference_item_id = itemId,
                     original_filename = originalFilename,
                     image_data = imageData,
-                    is_primary = 0L,
-                    is_watermark = 0L,
-                    sort_order = 0L,
+                    is_primary = if (maxSort == -1L) 1L else 0L,
+                    is_watermark = isWatermark,
+                    sort_order = maxSort + 1,
                 )
             }
             return@withContext null
