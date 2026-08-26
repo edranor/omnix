@@ -30,8 +30,11 @@ import java.awt.Color
  * The filename (without extension) should match the sourceRef of the item (e.g., 516235.jpg -> sourceRef 516235).
  */
 @Suppress("ReturnCount", "LongMethod", "ktlint:standard:max-line-length")
+// Set this to true if you want to completely wipe out all existing images for an item before importing new ones.
+const val REPLACE_EXISTING_IMAGES = false
+
 fun main() {
-    println("Starting Local Image Import...")
+    println("Starting Local Image Import (Replace mode: $REPLACE_EXISTING_IMAGES)...")
 
     val dbFile = File("omnix.db")
     if (!dbFile.exists()) {
@@ -105,8 +108,12 @@ private fun processImageFile(
     )
 
     if (itemId != null) {
-        val existingImages = database.collectiblesQueries.getImagesForReferenceItem(itemId!!).executeAsList()
-        if (existingImages.any { it.original_filename == file.name }) {
+        var existingImages = database.collectiblesQueries.getImagesForReferenceItem(itemId!!).executeAsList()
+        
+        if (REPLACE_EXISTING_IMAGES && existingImages.isNotEmpty()) {
+            database.collectiblesQueries.deleteReferenceItemImages(itemId!!)
+            existingImages = emptyList() // Cleared out
+        } else if (!REPLACE_EXISTING_IMAGES && existingImages.any { it.original_filename == file.name }) {
             println("Skipped ${file.name} (already exists)")
             return true
         }

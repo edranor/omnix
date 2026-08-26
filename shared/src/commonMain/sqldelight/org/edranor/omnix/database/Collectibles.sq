@@ -691,6 +691,9 @@ UPDATE reference_item_image SET original_filename = ?, image_data = ? WHERE id =
 deleteReferenceItemImage:
 DELETE FROM reference_item_image WHERE id = ?;
 
+deleteReferenceItemImages:
+DELETE FROM reference_item_image WHERE reference_item_id = ?;
+
 updateImageSortOrder:
 UPDATE reference_item_image SET sort_order = ? WHERE id = ?;
 
