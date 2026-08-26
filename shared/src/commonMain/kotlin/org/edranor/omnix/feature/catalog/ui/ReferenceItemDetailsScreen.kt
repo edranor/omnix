@@ -1504,7 +1504,6 @@ private fun VariantRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (isChild) {
             Text(
@@ -1516,7 +1515,7 @@ private fun VariantRow(
         }
 
         Column(
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
             val catalogCodeStr = variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it] " } ?: ""
@@ -1597,6 +1596,8 @@ private fun VariantRow(
                 )
             }
         }
+        
+        Spacer(modifier = Modifier.weight(1f))
     }
 }
 
