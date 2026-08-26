@@ -91,7 +91,11 @@ fun ImageCard(
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (onMoveLeft != null) {
                             IconButton(onClick = onMoveLeft, modifier = Modifier.align(Alignment.CenterStart)) {
-                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Move Left", modifier = Modifier.size(20.dp))
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = "Move Left",
+                                    modifier = Modifier.size(20.dp),
+                                )
                             }
                         }
 
