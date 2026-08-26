@@ -74,7 +74,7 @@ fun EditImagesTab(
 
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         state = gridState,
-        columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 300.dp),
+        columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 220.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(Dimens.paddingMedium),
         horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
@@ -134,18 +134,16 @@ fun EditImagesTab(
         item {
             val containerColor =
                 if (isDraggingOver) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(
-                        alpha = 0.8f,
-                    )
+                    MaterialTheme.colorScheme.primaryContainer
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    MaterialTheme.colorScheme.surfaceVariant
                 }
-            val border = if (isDraggingOver) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+            val border = if (isDraggingOver) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 
             Card(
                 modifier = dragModifier.fillMaxWidth().aspectRatio(1.33f),
                 colors = CardDefaults.cardColors(containerColor = containerColor),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                 border = border,
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
