@@ -267,6 +267,26 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
+                                            org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE -> {
+                                                OutlinedTextField(
+                                                    value = item.sourceFullName ?: item.sourceCode ?: "",
+                                                    onValueChange = { },
+                                                    label = { Text(ruleForRemovable?.label ?: key) },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    readOnly = true,
+                                                    singleLine = true,
+                                                )
+                                            }
+                                            org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE_CODE -> {
+                                                OutlinedTextField(
+                                                    value = item.sourceCode ?: "",
+                                                    onValueChange = { },
+                                                    label = { Text(ruleForRemovable?.label ?: key) },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    readOnly = true,
+                                                    singleLine = true,
+                                                )
+                                            }
                                             org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE -> {
                                                 OutlinedTextField(
                                                     value = issueDate,
