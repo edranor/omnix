@@ -55,6 +55,11 @@ class ColnectImporter(
 ) {
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
+    private fun extractColnectId(urlOrId: String?): String? {
+        if (urlOrId.isNullOrBlank() || urlOrId == "0") return null
+        return Regex("\\d+").find(urlOrId.substringAfterLast("/"))?.value
+    }
+
     internal fun sanitizeValue(input: String): String {
         var cleaned = input
         // Decode common HTML entities first (Colnect uses &amp;, &quot;, &lt;, &gt;)
@@ -230,13 +235,13 @@ class ColnectImporter(
                     }?.times(baseMultiplier)
 
                 val issueYear = Regex("\\d{4}").find(issuedOn)?.value?.toLongOrNull()
-                val colnectId = link.substringAfterLast("/").takeIf { it.isNotBlank() }
+                val colnectId = extractColnectId(link)
 
                 val rawCatalogCodes = rowMap["Catalog Codes"] ?: ""
 
-                val majorRoot = rowMap["Parent Item"]?.takeIf { it != "0" && it.isNotBlank() }
-                val minorRoot = rowMap["Variant"]?.takeIf { it != "0" && it.isNotBlank() }
-                val overprintRoot = rowMap["Overprint Variant"]?.takeIf { it != "0" && it.isNotBlank() }
+                val majorRoot = extractColnectId(rowMap["Parent Item"])
+                val minorRoot = extractColnectId(rowMap["Variant"])
+                val overprintRoot = extractColnectId(rowMap["Overprint Variant"])
 
                 val detailsJson =
                     buildJsonObject {
