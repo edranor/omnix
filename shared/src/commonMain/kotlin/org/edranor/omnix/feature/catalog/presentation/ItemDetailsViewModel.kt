@@ -252,22 +252,27 @@ class ItemDetailsViewModel(
                     }
                 }
 
-                item?.majorVariantRootSourceRef?.let { ref ->
-                    val srcId = item.majorVariantRootSourceId ?: item.sourceId ?: ""
+                val majorRef = item?.majorVariantRootSourceRef ?: item?.sourceRef
+                if (majorRef != null) {
+                    val srcId = item?.majorVariantRootSourceId ?: item?.sourceId ?: ""
                     viewModelScope.launch {
-                        referenceItemsRepository.getMajorVariants(srcId, ref, 50, 0).collect { _majorVariants.value = it }
+                        referenceItemsRepository.getMajorVariants(srcId, majorRef, 50, 0).collect { _majorVariants.value = it }
                     }
                 }
-                item?.minorVariantRootSourceRef?.let { ref ->
-                    val srcId = item.minorVariantRootSourceId ?: item.sourceId ?: ""
+                
+                val minorRef = item?.minorVariantRootSourceRef ?: item?.sourceRef
+                if (minorRef != null) {
+                    val srcId = item?.minorVariantRootSourceId ?: item?.sourceId ?: ""
                     viewModelScope.launch {
-                        referenceItemsRepository.getMinorVariants(srcId, ref, 50, 0).collect { _minorVariants.value = it }
+                        referenceItemsRepository.getMinorVariants(srcId, minorRef, 50, 0).collect { _minorVariants.value = it }
                     }
                 }
-                item?.overprintRootSourceRef?.let { ref ->
-                    val srcId = item.overprintRootSourceId ?: item.sourceId ?: ""
+                
+                val overprintRef = item?.overprintRootSourceRef ?: item?.sourceRef
+                if (overprintRef != null) {
+                    val srcId = item?.overprintRootSourceId ?: item?.sourceId ?: ""
                     viewModelScope.launch {
-                        referenceItemsRepository.getOverprintVariants(srcId, ref, 50, 0).collect { _overprintVariants.value = it }
+                        referenceItemsRepository.getOverprintVariants(srcId, overprintRef, 50, 0).collect { _overprintVariants.value = it }
                     }
                 }
             }
