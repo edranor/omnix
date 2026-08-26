@@ -1345,7 +1345,7 @@ private fun ImagesTab(
             }
         } else {
             androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 300.dp),
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 220.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.paddingMedium),
                 horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
