@@ -694,6 +694,9 @@ DELETE FROM reference_item_image WHERE id = ?;
 updateImageSortOrder:
 UPDATE reference_item_image SET sort_order = ? WHERE id = ?;
 
+updateImageWatermark:
+UPDATE reference_item_image SET is_watermark = ? WHERE id = ?;
+
 updatePrimaryImage:
 UPDATE reference_item_image SET is_primary = ? WHERE id = ?;
 setReferenceItemImagePrimary:

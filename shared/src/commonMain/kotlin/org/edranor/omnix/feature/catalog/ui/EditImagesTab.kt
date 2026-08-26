@@ -39,6 +39,7 @@ fun EditImagesTab(
     onAddImage: (ByteArray) -> Unit,
     onSetPrimaryImage: (String) -> Unit,
     onDeleteImage: (String) -> Unit,
+    onToggleWatermark: ((String, Boolean) -> Unit)? = null,
     onReorderImages: (List<String>) -> Unit,
     onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
 ) {
@@ -92,8 +93,16 @@ fun EditImagesTab(
                             onDragStopped = { },
                         ),
                     image = image,
-                    isPrimary = image.is_primary == 1L,
-                    onSetPrimary = { onSetPrimaryImage(image.id) },
+                    isPrimary = index == 0,
+                    isWatermark = image.is_watermark == 1L,
+                    onToggleWatermark = onToggleWatermark?.let { { it(image.id, image.is_watermark != 1L) } },
+                    onSetPrimary = {
+                        // Move to index 0 instantly if "Set Primary" is clicked
+                        val newList = localImages.map { it.id }.toMutableList()
+                        newList.remove(image.id)
+                        newList.add(0, image.id)
+                        onReorderImages(newList)
+                    },
                     onDelete = { onDeleteImage(image.id) },
                     onMoveLeft =
                         if (index > 0) {

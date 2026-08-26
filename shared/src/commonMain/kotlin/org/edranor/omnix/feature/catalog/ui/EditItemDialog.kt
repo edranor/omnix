@@ -95,6 +95,7 @@ fun EditItemDialog(
     onAddImage: (ByteArray) -> Unit,
     onSetPrimaryImage: (String) -> Unit,
     onDeleteImage: (String) -> Unit,
+    onToggleWatermark: (String, Boolean) -> Unit,
     onReorderImages: (List<String>) -> Unit,
     onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
 ) {
@@ -433,7 +434,7 @@ fun EditItemDialog(
                                         readOnlyKeys = readOnlyKeys,
                                         userAddedKeys = userAddedKeys,
                                     )
-                                1 -> EditImagesTab(itemImages, onAddImage, onSetPrimaryImage, onDeleteImage, onReorderImages)
+                                1 -> EditImagesTab(itemImages, onAddImage, onSetPrimaryImage, onDeleteImage, onToggleWatermark, onReorderImages)
                                 2 -> EditCatalogsTab(catalogsList, publishers)
                                 3 -> EditTagsTab(detailsList, autocompleteValues, validationRules)
                                 4 ->

@@ -68,6 +68,11 @@ fun ReferenceItemsRepository.getImagesForReferenceItem(
         .mapToList(dbDispatcher)
 }
 
+suspend fun ReferenceItemsRepository.setImageWatermark(imageId: String, isWatermark: Boolean) =
+    withContext(dbDispatcher) {
+        queries.updateImageWatermark(if (isWatermark) 1L else 0L, imageId)
+    }
+
 suspend fun ReferenceItemsRepository.deleteReferenceItemImage(id: String) =
     withContext(dbDispatcher) {
         queries.deleteReferenceItemImage(id)

@@ -28,6 +28,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.theme.Dimens
 
@@ -36,7 +37,9 @@ fun ImageCard(
     modifier: Modifier = Modifier,
     image: org.edranor.omnix.database.Reference_item_image,
     isPrimary: Boolean,
+    isWatermark: Boolean = false,
     onSetPrimary: () -> Unit,
+    onToggleWatermark: (() -> Unit)? = null,
     onDelete: () -> Unit,
     onMoveLeft: (() -> Unit)? = null,
     onMoveRight: (() -> Unit)? = null,
@@ -80,6 +83,16 @@ fun ImageCard(
                         ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Move Right") }
                     }
                     Spacer(Modifier.weight(1f))
+                    if (onToggleWatermark != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = isWatermark,
+                                onCheckedChange = { onToggleWatermark() },
+                                modifier = Modifier.scale(0.8f)
+                            )
+                            Text("Watermark", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                     if (!isPrimary) {
                         TextButton(onClick = onSetPrimary) {
                             Text("Set Primary")

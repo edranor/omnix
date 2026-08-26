@@ -610,6 +610,7 @@ fun ReferenceItemDetailsScreen(
                 onAddImage = viewModel::addImage,
                 onSetPrimaryImage = viewModel::setPrimaryImage,
                 onDeleteImage = viewModel::deleteImage,
+                onToggleWatermark = viewModel::toggleImageWatermark,
                 onReorderImages = viewModel::reorderImages,
                 onSearchReferenceItem = { query -> viewModel.searchReferenceItems(query, currentItemForEdit.categoryId) },
             )

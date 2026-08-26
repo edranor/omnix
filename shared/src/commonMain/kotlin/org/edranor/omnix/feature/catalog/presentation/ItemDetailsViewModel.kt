@@ -288,7 +288,7 @@ class ItemDetailsViewModel(
             _imageBlob.value = referenceItemsRepository.getImageBlob(id)
         }
         viewModelScope.launch {
-            referenceItemsRepository.getImagesForReferenceItem(id).collect { images ->
+            referenceItemsRepository.getImagesForReferenceItem(item.value?.id ?: "").collect { images ->
                 _itemImages.value = images
             }
         }
@@ -470,6 +470,18 @@ class ItemDetailsViewModel(
                 loadItem(currentItem.id)
             } catch (e: Exception) {
                 _uiEvents.emit("Error adding image to DB: ${e.message}")
+            }
+        }
+    }
+
+    fun toggleImageWatermark(imageId: String, isWatermark: Boolean) {
+        viewModelScope.launch {
+            try {
+                referenceItemsRepository.setImageWatermark(imageId, isWatermark)
+                val images = referenceItemsRepository.getImagesForReferenceItem(item.value?.id ?: "").firstOrNull() ?: emptyList()
+                _itemImages.value = images
+            } catch (e: Exception) {
+                _uiEvents.emit("Failed to update watermark: ${e.message}")
             }
         }
     }
