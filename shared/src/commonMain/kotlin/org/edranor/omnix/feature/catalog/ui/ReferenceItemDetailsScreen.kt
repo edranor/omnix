@@ -1522,56 +1522,40 @@ fun EmbeddedImageGallery(
             enableHoverZoom = false,
         )
     } else {
-        val pagerState = rememberPagerState(pageCount = { allImages.size })
-        val coroutineScope = rememberCoroutineScope()
+        var currentPage by remember(item.id) { mutableStateOf(0) }
         Box(modifier = modifier) {
-            HorizontalPager(
-                state = pagerState,
+            CatalogItemImage(
+                item = item,
+                imagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)],
+                onLoadImageBlob = onLoadImageBlob,
                 modifier = Modifier.wrapContentWidth().fillMaxHeight(),
-            ) { page ->
-                CatalogItemImage(
-                    item = item,
-                    imagePath = allImages[page],
-                    onLoadImageBlob = onLoadImageBlob,
-                    modifier = Modifier.wrapContentWidth().fillMaxHeight(),
-                    backgroundColor = Color.Black,
-                    contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
-                    enableHoverZoom = false,
-                    onLightboxDismissed = { newPage ->
-                        coroutineScope.launch {
-                            pagerState.scrollToPage(newPage)
-                        }
-                    },
-                )
-            }
+                backgroundColor = Color.Black,
+                contentPadding = PaddingValues(horizontal = 48.dp, vertical = 40.dp),
+                enableHoverZoom = false,
+                onLightboxDismissed = { newPage ->
+                    currentPage = newPage
+                },
+            )
 
             if (allImages.size > 1) {
-                if (pagerState.currentPage > 0) {
+                if (currentPage > 0) {
                     IconButton(
-                        onClick = {
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(pagerState.currentPage - 1)
-                            }
-                        },
+                        onClick = { currentPage-- },
                         modifier = Modifier.align(Alignment.CenterStart),
                     ) {
                         Icon(Icons.Outlined.ChevronLeft, "Previous", tint = Color.White)
                     }
                 }
-                if (pagerState.currentPage < allImages.size - 1) {
+                if (currentPage < allImages.size - 1) {
                     IconButton(
-                        onClick = {
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                            }
-                        },
+                        onClick = { currentPage++ },
                         modifier = Modifier.align(Alignment.CenterEnd),
                     ) {
                         Icon(Icons.Outlined.ChevronRight, "Next", tint = Color.White)
                     }
                 }
                 Text(
-                    text = "${pagerState.currentPage + 1} of ${allImages.size}",
+                    text = "${currentPage + 1} of ${allImages.size}",
                     color = Color.White,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
                 )

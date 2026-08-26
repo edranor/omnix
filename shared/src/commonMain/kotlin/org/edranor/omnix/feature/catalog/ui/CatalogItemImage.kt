@@ -178,7 +178,7 @@ fun CatalogItemImage(
         color = containerColor,
         border = border,
     ) {
-        Box(contentAlignment = alignment, modifier = Modifier.fillMaxSize().padding(contentPadding)) {
+        Box(contentAlignment = alignment, modifier = Modifier.padding(contentPadding)) {
             val currentResource = imageResource
             if (currentResource != null) {
                 if (currentResource is ByteArray) {
@@ -187,7 +187,7 @@ fun CatalogItemImage(
                         Image(
                             bitmap = bitmap,
                             contentDescription = "Item Image",
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier,
                             contentScale = contentScale,
                             alignment = alignment,
                         )
@@ -196,7 +196,7 @@ fun CatalogItemImage(
                     KamelImage(
                         resource = asyncPainterResource(data = currentResource),
                         contentDescription = "Item Image",
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier,
                         contentScale = contentScale,
                         alignment = alignment,
                     )
