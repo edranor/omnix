@@ -1506,19 +1506,22 @@ private fun VariantRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (isChild) {
-            Text(
-                text = "└─ ",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.padding(end = Dimens.paddingSmall),
-            )
-        }
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+        Row(
+            modifier = Modifier.weight(1f)
         ) {
+            if (isChild) {
+                Text(
+                    text = "└─ ",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(end = Dimens.paddingSmall),
+                )
+            }
+    
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+            ) {
             val catalogCodeStr = variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it] " } ?: ""
             val currentStr = if (isCurrentItem) " (Current)" else ""
             val titleText = catalogCodeStr + variant.title + currentStr
@@ -1572,6 +1575,7 @@ private fun VariantRow(
                     )
                 }
             }
+        }
         }
         
         Row(
