@@ -187,7 +187,7 @@ fun CatalogItemImage(
                         Image(
                             bitmap = bitmap,
                             contentDescription = "Item Image",
-                            modifier = Modifier,
+                            modifier = Modifier.fillMaxSize(),
                             contentScale = contentScale,
                             alignment = alignment,
                         )
@@ -196,7 +196,7 @@ fun CatalogItemImage(
                     KamelImage(
                         resource = asyncPainterResource(data = currentResource),
                         contentDescription = "Item Image",
-                        modifier = Modifier,
+                        modifier = Modifier.fillMaxSize(),
                         contentScale = contentScale,
                         alignment = alignment,
                     )
