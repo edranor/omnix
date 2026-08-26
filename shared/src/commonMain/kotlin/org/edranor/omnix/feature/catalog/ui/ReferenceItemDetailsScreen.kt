@@ -1353,7 +1353,7 @@ private fun ImagesTab(
             ) {
                 items(allImages.size) { index ->
                     Card(
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1.33f),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         shape = MaterialTheme.shapes.medium,
@@ -1700,53 +1700,24 @@ fun EmbeddedImageGallery(
             }
         } else {
             var currentPage by remember(item.id) { mutableStateOf(0) }
-            val currentImagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)]
-            
-            // Load bitmap directly to get aspect ratio for perfect shrink-wrapping of upscaled images!
-            var loadedBitmap by remember(currentImagePath) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-            LaunchedEffect(currentImagePath) {
-                if (currentImagePath.startsWith("db://image/")) {
-                    val id = currentImagePath.removePrefix("db://image/")
-                    val blob = onLoadImageBlob?.invoke(id)
-                    if (blob != null) {
-                        loadedBitmap = org.edranor.omnix.core.utils.decodeImageBitmap(blob)
-                    }
-                }
-            }
-
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Box(modifier = Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    val aspect = if (loadedBitmap != null && loadedBitmap!!.height > 0) {
-                        loadedBitmap!!.width.toFloat() / loadedBitmap!!.height.toFloat()
-                    } else null
-
-                    val surfaceModifier = if (aspect != null) {
-                        Modifier.fillMaxSize().aspectRatio(aspect, matchHeightConstraintsFirst = false)
-                    } else {
-                        Modifier.wrapContentSize()
-                    }
-
-                    Surface(
-                        color = androidx.compose.ui.graphics.Color.Black, 
-                        modifier = surfaceModifier
-                    ) {
-                        CatalogItemImage(
-                            item = item,
-                            imagePath = currentImagePath,
-                            onLoadImageBlob = onLoadImageBlob,
-                            modifier = Modifier.fillMaxSize().padding(2.dp),
-                            backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                            enableHoverZoom = false,
-                            onLightboxDismissed = { newPage ->
-                                currentPage = newPage
-                            },
-                        )
-                    }
+                Surface(color = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.wrapContentSize().weight(1f, fill = false)) {
+                    CatalogItemImage(
+                        item = item,
+                        imagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)],
+                        onLoadImageBlob = onLoadImageBlob,
+                        modifier = Modifier.padding(2.dp),
+                        backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                        enableHoverZoom = false,
+                        onLightboxDismissed = { newPage ->
+                            currentPage = newPage
+                        },
+                    )
                 }
                 
                 if (allImages.size > 1) {
