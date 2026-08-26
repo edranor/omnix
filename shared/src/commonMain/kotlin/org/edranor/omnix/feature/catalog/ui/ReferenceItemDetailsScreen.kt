@@ -119,6 +119,7 @@ fun ReferenceItemDetailsScreen(
     onBack: () -> Unit,
     viewModel: ItemDetailsViewModel = koinViewModel(),
     layoutViewModel: org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel = koinViewModel(),
+    settingsViewModel: org.edranor.omnix.feature.settings.presentation.SettingsViewModel = koinViewModel(),
 ) {
     val item by viewModel.item.collectAsState()
     val layoutState by layoutViewModel.state.collectAsState()
@@ -246,7 +247,15 @@ fun ReferenceItemDetailsScreen(
     }
 
     var selectedTabIndex by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Details", "Images", "Catalogs", "Tags", "Variants", "Inventory")
+    val showCatalogsAsTab by settingsViewModel.showCatalogsAsTab.collectAsState()
+    val tabs = buildList {
+        add("Details")
+        add("Images")
+        if (showCatalogsAsTab) add("Catalogs")
+        add("Tags")
+        add("Variants")
+        add("Inventory")
+    }
 
     var showSettings by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(startInEditMode) }
@@ -446,16 +455,17 @@ fun ReferenceItemDetailsScreen(
                             if (currentItem == null) {
                                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                             } else {
-                                when (selectedTabIndex) {
-                                    0 ->
+                                when (tabs.getOrNull(selectedTabIndex)) {
+                                    "Details" ->
                                         DetailsTab(
                                             currentItem,
                                             viewModel::loadImageBlob,
                                             viewModel.validationRules.collectAsState().value,
+                                            showCatalogsSection = !showCatalogsAsTab
                                         )
-                                    1 -> ImagesTab(currentItem, viewModel::loadImageBlob)
-                                    2 -> CatalogsTab(currentItem)
-                                    3 -> {
+                                    "Images" -> ImagesTab(currentItem, viewModel::loadImageBlob)
+                                    "Catalogs" -> CatalogsTab(currentItem)
+                                    "Tags" -> {
                                         val validationRulesMap = viewModel.validationRules.collectAsState().value.associateBy { it.name }
                                         val aliases =
                                             validationRulesMap.entries.firstOrNull {
@@ -463,8 +473,8 @@ fun ReferenceItemDetailsScreen(
                                             }?.value?.import_aliases ?: emptyList()
                                         TagsTab(currentItem, allTags, viewModel::toggleTag, tagsFieldName, aliases)
                                     }
-                                    4 -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
-                                    5 ->
+                                    "Variants" -> VariantsTab(currentItem, majorVariants, minorVariants, overprintVariants)
+                                    "Inventory" ->
                                         InventoryTab(
                                             inventorySummary = inventorySummary,
                                             onEditItem = { id ->
@@ -587,6 +597,7 @@ private fun DetailsTab(
     item: ReferenceItemModel,
     onLoadImageBlob: suspend (String) -> ByteArray?,
     schema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+    showCatalogsSection: Boolean = false,
 ) {
     Column(
         modifier =
@@ -812,6 +823,19 @@ private fun DetailsTab(
                 if (rowTotalCols < 12) {
                     Spacer(modifier = Modifier.weight((12 - rowTotalCols).toFloat()))
                 }
+            }
+        }
+        
+        if (showCatalogsSection) {
+            if (item.allCatalogs.isNotEmpty()) {
+                DetailSection(
+                    title = "Catalog References",
+                    items = item.allCatalogs.sortedBy { it.name }.map { DetailFieldData(it.name, it.value, "medium") },
+                    columns = 3,
+                    arrangeVertically = false,
+                )
+            } else {
+                Text("No catalog references available", style = MaterialTheme.typography.bodyLarge)
             }
         }
     }

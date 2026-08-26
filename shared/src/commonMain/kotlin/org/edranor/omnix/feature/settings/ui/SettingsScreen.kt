@@ -220,6 +220,41 @@ fun SettingsScreen(
                             }
                         }
 
+                        // Layout Settings Card
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            shape = MaterialTheme.shapes.medium,
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(Dimens.paddingMedium),
+                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                            ) {
+                                Text(
+                                    text = "Layout",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.padding(top = Dimens.paddingSmall),
+                                )
+                                
+                                val showCatalogsAsTab by viewModel.showCatalogsAsTab.collectAsState()
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Show Catalogs as Tab", style = MaterialTheme.typography.bodyMedium)
+                                        Text(
+                                            "If disabled, Catalogs will be shown at the bottom of the Details tab.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    androidx.compose.material3.Switch(
+                                        checked = showCatalogsAsTab,
+                                        onCheckedChange = { viewModel.updateShowCatalogsAsTab(it) }
+                                    )
+                                }
+                            }
+                        }
+
                         // Data Transformation Card
                         Card(
                             modifier = Modifier.fillMaxWidth(),

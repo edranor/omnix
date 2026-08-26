@@ -126,6 +126,14 @@ class SettingsRepository(private val settings: Settings) {
         _albumEasyOutputLocation.value = path
     }
 
+    private val _showCatalogsAsTab = MutableStateFlow(getSetting("show_catalogs_as_tab", "true").toBooleanStrictOrNull() ?: true)
+    val showCatalogsAsTab: StateFlow<Boolean> = _showCatalogsAsTab.asStateFlow()
+
+    fun updateShowCatalogsAsTab(show: Boolean) {
+        upsertSetting("show_catalogs_as_tab", show.toString())
+        _showCatalogsAsTab.value = show
+    }
+
     private val _defaultAlbumTemplate = MutableStateFlow(getSetting("default_album_template", "default.jinja"))
     val defaultAlbumTemplate: StateFlow<String> = _defaultAlbumTemplate.asStateFlow()
 

@@ -103,6 +103,12 @@ class SettingsViewModel(
         settingsRepository.updateAlbumEasyOutputLocation(path)
     }
 
+    val showCatalogsAsTab: StateFlow<Boolean> = settingsRepository.showCatalogsAsTab
+
+    fun updateShowCatalogsAsTab(show: Boolean) {
+        settingsRepository.updateShowCatalogsAsTab(show)
+    }
+
     val defaultAlbumTemplate: StateFlow<String> = settingsRepository.defaultAlbumTemplate
 
     fun updateDefaultAlbumTemplate(template: String) {
