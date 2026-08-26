@@ -29,6 +29,7 @@ object FixedFields {
     val FACE_VALUE = "Face Value"
     val DENOMINATION = "Denomination"
     val VARIANT_DESCRIPTION = "Variant Description"
+    val SOURCE_REF = "Source ref"
 
     val ALL =
         listOf(
@@ -40,6 +41,7 @@ object FixedFields {
             FACE_VALUE,
             DENOMINATION,
             VARIANT_DESCRIPTION,
+            SOURCE_REF,
         )
 
     /**

@@ -56,6 +56,7 @@ fun EditDetailsTab(
     onPublisherNameChange: (String) -> Unit,
     catalogRef: String,
     onCatalogRefChange: (String) -> Unit,
+    sourceRef: String,
     item: ReferenceItemModel,
     detailsList: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, String>>,
     availableDynamicKeys: List<String>,
@@ -252,6 +253,16 @@ fun EditDetailsTab(
                                                     onValueChange = onCatalogRefChange,
                                                     label = { Text(ruleForRemovable?.label ?: "Catalog Ref") },
                                                     modifier = Modifier.fillMaxWidth(),
+                                                    singleLine = true,
+                                                )
+                                            }
+                                            org.edranor.omnix.feature.catalog.domain.FixedFields.SOURCE_REF -> {
+                                                OutlinedTextField(
+                                                    value = sourceRef,
+                                                    onValueChange = { },
+                                                    label = { Text(ruleForRemovable?.label ?: key) },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    readOnly = true,
                                                     singleLine = true,
                                                 )
                                             }

@@ -431,6 +431,7 @@ fun EditItemDialog(
                                                 }
                                             }
                                         },
+                                        sourceRef = item.sourceRef ?: "",
                                         item = item,
                                         detailsList = detailsList,
                                         availableDynamicKeys = availableDynamicKeys,
