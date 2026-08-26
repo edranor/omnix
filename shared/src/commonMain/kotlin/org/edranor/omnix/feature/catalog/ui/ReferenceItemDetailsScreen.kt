@@ -499,6 +499,8 @@ fun ReferenceItemDetailsScreen(
                                 SchemaEditorView(
                                     schema = fullSchema,
                                     onUpdateSchema = viewModel::updateCategorySchema,
+                                    showCatalogsAsTab = showCatalogsAsTab,
+                                    onUpdateShowCatalogsAsTab = settingsViewModel::updateShowCatalogsAsTab,
                                     onToggleSide = { panelOnLeft = !panelOnLeft },
                                     onClose = { showSettings = false },
                                 )

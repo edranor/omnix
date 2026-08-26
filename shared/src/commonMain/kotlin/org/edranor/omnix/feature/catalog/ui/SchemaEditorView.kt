@@ -77,6 +77,8 @@ data class EditorField(
 fun SchemaEditorView(
     schema: List<FieldDefinition>,
     onUpdateSchema: (List<FieldDefinition>) -> Unit,
+    showCatalogsAsTab: Boolean = true,
+    onUpdateShowCatalogsAsTab: ((Boolean) -> Unit)? = null,
     onToggleSide: (() -> Unit)? = null,
     onClose: () -> Unit,
 ) {
@@ -191,6 +193,25 @@ fun SchemaEditorView(
                     )
                 }
             }
+        }
+        
+        if (onUpdateShowCatalogsAsTab != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Show Catalogs as Tab",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Switch(
+                    checked = showCatalogsAsTab,
+                    onCheckedChange = onUpdateShowCatalogsAsTab
+                )
+            }
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
         }
 
         FlowRow(
