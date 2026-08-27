@@ -7,6 +7,7 @@
  * (at your option) any later version.
  *
  * This program is distributed in the hope that it will be useful,
+import androidx.compose.material.icons.filled.Add
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -646,6 +647,8 @@ fun SchemaEditorView(
                                         }
 
                                         if (field.type == "derived") {
+                                            var formulaMenuExpanded by remember { mutableStateOf(false) }
+
                                             OutlinedTextField(
                                                 value = field.template ?: "",
                                                 onValueChange = {
@@ -659,6 +662,40 @@ fun SchemaEditorView(
                                                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                                                 singleLine = true,
                                                 textStyle = MaterialTheme.typography.bodyMedium,
+                                                trailingIcon = {
+                                                    Box {
+                                                        IconButton(onClick = { formulaMenuExpanded = true }) {
+                                                            Icon(Icons.Default.ExpandMore, contentDescription = "Insert Field")
+                                                        }
+                                                        DropdownMenu(
+                                                            expanded = formulaMenuExpanded,
+                                                            onDismissRequest = { formulaMenuExpanded = false },
+                                                        ) {
+                                                            val availableFields =
+                                                                (
+                                                                    org.edranor.omnix.feature.catalog.domain.FixedFields.ALL +
+                                                                        currentSchema.map {
+                                                                            it.field.name
+                                                                        }
+                                                                ).filter { it.isNotBlank() && it != "Images" && it != "Spacer" }.distinct().sorted()
+                                                            availableFields.forEach { fName ->
+                                                                DropdownMenuItem(
+                                                                    text = { Text(fName) },
+                                                                    onClick = {
+                                                                        val currentText = field.template ?: ""
+                                                                        val newText = currentText + "{${fName.replace(" ", "_").lowercase()}}"
+                                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                                        if (index != -1) {
+                                                                            currentSchema[index] = editorField.copy(field = field.copy(template = newText))
+                                                                            onUpdateSchema(currentSchema.map { f -> f.field })
+                                                                        }
+                                                                        formulaMenuExpanded = false
+                                                                    },
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                },
                                             )
                                         }
                                     }
