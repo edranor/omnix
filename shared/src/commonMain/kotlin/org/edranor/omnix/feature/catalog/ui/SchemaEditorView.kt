@@ -656,6 +656,34 @@ fun SchemaEditorView(
                                                 Icon(Icons.Outlined.Delete, contentDescription = "Delete Image Field")
                                             }
                                         }
+                                    } else if (!org.edranor.omnix.feature.catalog.domain.FixedFields.ALL.any {
+                                            it.equals(
+                                                field.name,
+                                                ignoreCase = true,
+                                            )
+                                        }
+                                    ) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        TooltipBox(
+                                            positionProvider =
+                                                TooltipDefaults.rememberTooltipPositionProvider(
+                                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                                ),
+                                            tooltip = { PlainTooltip { Text("Delete Custom Field") } },
+                                            state = rememberTooltipState(),
+                                        ) {
+                                            IconButton(
+                                                onClick = {
+                                                    val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                    if (index != -1) {
+                                                        currentSchema.removeAt(index)
+                                                        onUpdateSchema(currentSchema.map { it.field })
+                                                    }
+                                                },
+                                            ) {
+                                                Icon(Icons.Outlined.Delete, contentDescription = "Delete Custom Field")
+                                            }
+                                        }
                                     }
                                 }
 
