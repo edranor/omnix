@@ -645,20 +645,22 @@ fun SchemaEditorView(
                                             }
                                         }
 
-                                        OutlinedTextField(
-                                            value = field.template ?: "",
-                                            onValueChange = {
-                                                val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                if (index != -1) {
-                                                    currentSchema[index] = editorField.copy(field = field.copy(template = it))
-                                                    onUpdateSchema(currentSchema.map { f -> f.field })
-                                                }
-                                            },
-                                            label = { Text("Formula Template") },
-                                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                                            singleLine = true,
-                                            textStyle = MaterialTheme.typography.bodyMedium,
-                                        )
+                                        if (field.type == "derived") {
+                                            OutlinedTextField(
+                                                value = field.template ?: "",
+                                                onValueChange = {
+                                                    val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                    if (index != -1) {
+                                                        currentSchema[index] = editorField.copy(field = field.copy(template = it))
+                                                        onUpdateSchema(currentSchema.map { f -> f.field })
+                                                    }
+                                                },
+                                                label = { Text("Formula Template") },
+                                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                                singleLine = true,
+                                                textStyle = MaterialTheme.typography.bodyMedium,
+                                            )
+                                        }
                                     }
                                 }
                                 if (true) {

@@ -52,7 +52,8 @@ object DerivedFieldsHelper {
                 val fieldName = parts[0]
                 val fallbackValue = if (parts.size > 1) parts[1] else ""
 
-                val normalizedKey = FixedFields.ALL.firstOrNull { it.equals(fieldName, ignoreCase = true) }
+                val normalizedFieldName = fieldName.replace("_", " ")
+                val normalizedKey = FixedFields.ALL.firstOrNull { it.equals(normalizedFieldName, ignoreCase = true) }
 
                 var fieldValue = ""
                 if (normalizedKey != null && nativeFields.containsKey(normalizedKey)) {
