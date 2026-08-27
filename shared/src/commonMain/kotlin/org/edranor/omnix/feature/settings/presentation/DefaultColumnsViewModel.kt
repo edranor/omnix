@@ -62,7 +62,7 @@ class DefaultColumnsViewModel(
         currentMapped[categoryStr] = columns
 
         val newConfig =
-            DefaultColumnsConfig(
+            categoryDefaultsManager.getConfig().copy(
                 defaultColumnsByCategory = currentMapped.mapValues { (_, cols) -> cols.map { it.id } },
             )
         categoryDefaultsManager.saveConfig(newConfig)
@@ -75,7 +75,7 @@ class DefaultColumnsViewModel(
         currentMapped.remove(categoryStr)
 
         val newConfig =
-            DefaultColumnsConfig(
+            categoryDefaultsManager.getConfig().copy(
                 defaultColumnsByCategory = currentMapped.mapValues { (_, cols) -> cols.map { it.id } },
             )
         categoryDefaultsManager.saveConfig(newConfig)
