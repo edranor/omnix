@@ -215,11 +215,11 @@ fun EditDetailsTab(
                                 val editorWidthStr = ruleForRemovable?.visibility?.editor_width?.lowercase() ?: "medium"
                                 val itemTwelfths =
                                     when (editorWidthStr) {
-                                        "tiny", "x-small" -> 2 // 1/6 (approx for 1/8 request or x-small)
-                                        "small" -> 3 // 1/4
-                                        "third" -> 4 // 1/3
+                                        "tiny", "x-small" -> 3 // 1/4
+                                        "small" -> 4 // 1/3
                                         "medium" -> 6 // 1/2
-                                        "large" -> 9 // 3/4
+                                        "large" -> 8 // 2/3
+                                        "x-large" -> 9 // 3/4
                                         else -> 12 // full
                                     }
 
