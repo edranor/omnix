@@ -20,7 +20,6 @@
 package org.edranor.omnix.feature.catalog.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -1126,9 +1125,16 @@ private fun DetailRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = value ?: "",
+                text = if (value.isNullOrBlank()) "—" else value,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color =
+                    if (value.isNullOrBlank()) {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                            alpha = 0.5f,
+                        )
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
             )
         }
@@ -1148,15 +1154,12 @@ private fun DetailRow(
             modifier = Modifier.width(labelWidth),
         )
         if (value.isNullOrBlank()) {
-            Box(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .height(24.dp)
-                        .border(
-                            androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
-                            MaterialTheme.shapes.extraSmall,
-                        ),
+            Text(
+                text = "—",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                modifier = Modifier.weight(1f),
             )
         } else {
             var isTruncated by remember(value) { mutableStateOf(false) }
