@@ -1109,6 +1109,25 @@ private fun DetailRow(
         return
     }
 
+    if (alignmentValue.equals("center", ignoreCase = true)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Text(
+                text = "$label: ",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = value ?: "",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+        return
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1765,7 +1784,7 @@ fun EmbeddedImageGallery(
                 CatalogItemImage(
                     item = item,
                     onLoadImageBlob = onLoadImageBlob,
-                    modifier = Modifier.padding(2.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
                     alignment = alignment,
                     backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
                     enableHoverZoom = false,
@@ -1815,7 +1834,7 @@ fun EmbeddedImageGallery(
                             item = item,
                             imagePath = currentImagePath,
                             onLoadImageBlob = onLoadImageBlob,
-                            modifier = Modifier.fillMaxSize().padding(2.dp),
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 2.dp),
                             backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                             enableHoverZoom = false,
