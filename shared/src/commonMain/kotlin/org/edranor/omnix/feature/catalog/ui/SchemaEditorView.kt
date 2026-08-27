@@ -620,6 +620,7 @@ fun SchemaEditorView(
                                         Box {
                                             TextButton(
                                                 onClick = { typeExpanded = true },
+                                                modifier = Modifier.height(32.dp),
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                             ) {
                                                 Text(field.type.replaceFirstChar { it.uppercase() })
@@ -673,6 +674,7 @@ fun SchemaEditorView(
                                         Box {
                                             TextButton(
                                                 onClick = { widthExpanded = true },
+                                                modifier = Modifier.height(32.dp),
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                             ) {
                                                 val w = field.visibility.editor_width.lowercase()
@@ -760,7 +762,7 @@ fun SchemaEditorView(
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     modifier =
-                                                        Modifier.weight(1f).clickable {
+                                                        Modifier.weight(1f).height(32.dp).clickable {
                                                             val index = currentSchema.indexOfFirst { it.id == editorField.id }
                                                             if (index != -1) {
                                                                 currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_editor = !field.visibility.in_editor)))
@@ -783,7 +785,7 @@ fun SchemaEditorView(
                                                     Row(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         modifier =
-                                                            Modifier.weight(1f).clickable {
+                                                            Modifier.weight(1f).height(32.dp).clickable {
                                                                 val index = currentSchema.indexOfFirst { it.id == editorField.id }
                                                                 if (index != -1) {
                                                                     currentSchema[index] = editorField.copy(field = field.copy(read_only = !field.read_only))
@@ -810,7 +812,7 @@ fun SchemaEditorView(
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     modifier =
-                                                        Modifier.weight(1f).clickable {
+                                                        Modifier.weight(1f).height(32.dp).clickable {
                                                             val index = currentSchema.indexOfFirst { it.id == editorField.id }
                                                             if (index != -1) {
                                                                 currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_details = !field.visibility.in_details)))
@@ -833,7 +835,7 @@ fun SchemaEditorView(
                                                     Row(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         modifier =
-                                                            Modifier.weight(1f).clickable {
+                                                            Modifier.weight(1f).height(32.dp).clickable {
                                                                 val index = currentSchema.indexOfFirst { it.id == editorField.id }
                                                                 if (index != -1) {
                                                                     currentSchema[index] = editorField.copy(field = field.copy(wrap = !field.wrap))
@@ -857,7 +859,7 @@ fun SchemaEditorView(
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     modifier =
-                                                        Modifier.weight(1f).clickable {
+                                                        Modifier.weight(1f).height(32.dp).clickable {
                                                             val index = currentSchema.indexOfFirst { it.id == editorField.id }
                                                             if (index != -1) {
                                                                 currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_inventory_raw = !field.visibility.in_inventory)))
