@@ -133,34 +133,49 @@ fun DefaultColumnsScreen(
 
     editingCategory?.let { category ->
         val currentColumns = state.defaultColumnsByCategory[category] ?: emptyList()
+        val currentDetails = state.defaultDetailGeneralByCategory[category] ?: emptyList()
+        val currentEdit = state.defaultEditFieldsByCategory[category] ?: emptyList()
         var selectedColumns by remember { mutableStateOf(currentColumns) }
+        var selectedDetails by remember { mutableStateOf(currentDetails) }
+        var selectedEdit by remember { mutableStateOf(currentEdit) }
         var newCustomField by remember { mutableStateOf("") }
+        var selectedTabIndex by remember { mutableStateOf(0) }
 
         AlertDialog(
             onDismissRequest = { editingCategory = null },
-            title = { Text("Edit ${category.replaceFirstChar { it.uppercase() }} Columns") },
+            title = { Text("Edit ${category.replaceFirstChar { it.uppercase() }} Defaults") },
             text = {
-                Column {
-                    Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                        val displayColumns = (state.availableColumns + selectedColumns).distinctBy { it.id }
+                Column(modifier = Modifier.fillMaxHeight(0.8f)) {
+                    TabRow(selectedTabIndex = selectedTabIndex) {
+                        Tab(selected = selectedTabIndex == 0, onClick = { selectedTabIndex = 0 }, text = { Text("Table") })
+                        Tab(selected = selectedTabIndex == 1, onClick = { selectedTabIndex = 1 }, text = { Text("Details") })
+                        Tab(selected = selectedTabIndex == 2, onClick = { selectedTabIndex = 2 }, text = { Text("Edit Form") })
+                    }
+                    Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = Dimens.paddingSmall)) {
+                        val activeList = when (selectedTabIndex) {
+                            0 -> selectedColumns
+                            1 -> selectedDetails
+                            else -> selectedEdit
+                        }
+                        val displayColumns = (state.availableColumns + activeList).distinctBy { it.id }
                         displayColumns.forEach { col ->
                             Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            selectedColumns =
-                                                if (selectedColumns.any { it.id == col.id }) {
-                                                    selectedColumns.filterNot { it.id == col.id }
-                                                } else {
-                                                    selectedColumns + col
-                                                }
-                                        }
-                                        .padding(vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    val newList = if (activeList.any { it.id == col.id }) {
+                                        activeList.filterNot { it.id == col.id }
+                                    } else {
+                                        activeList + col
+                                    }
+                                    when (selectedTabIndex) {
+                                        0 -> selectedColumns = newList
+                                        1 -> selectedDetails = newList
+                                        2 -> selectedEdit = newList
+                                    }
+                                }.padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Checkbox(
-                                    checked = selectedColumns.any { it.id == col.id },
+                                    checked = activeList.any { it.id == col.id },
                                     onCheckedChange = null,
                                 )
                                 Spacer(modifier = Modifier.width(Dimens.paddingMedium))
@@ -185,8 +200,17 @@ fun DefaultColumnsScreen(
                             onClick = {
                                 if (newCustomField.isNotBlank()) {
                                     val col = TableColumn.DynamicDetail(newCustomField.trim().lowercase().replace(" ", "_"))
-                                    if (!selectedColumns.any { it.id == col.id }) {
-                                        selectedColumns = selectedColumns + col
+                                    val activeList = when (selectedTabIndex) {
+                                        0 -> selectedColumns
+                                        1 -> selectedDetails
+                                        else -> selectedEdit
+                                    }
+                                    if (!activeList.any { it.id == col.id }) {
+                                        when (selectedTabIndex) {
+                                            0 -> selectedColumns = selectedColumns + col
+                                            1 -> selectedDetails = selectedDetails + col
+                                            2 -> selectedEdit = selectedEdit + col
+                                        }
                                     }
                                     newCustomField = ""
                                 }
@@ -200,7 +224,7 @@ fun DefaultColumnsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.updateColumnsForCategory(category, selectedColumns)
+                        viewModel.updateColumnsForCategory(category, selectedColumns, selectedDetails, selectedEdit)
                         editingCategory = null
                     },
                 ) {

@@ -14,6 +14,8 @@ import org.edranor.omnix.ui.components.table.TableColumn
 
 data class DefaultColumnsState(
     val defaultColumnsByCategory: Map<String, List<TableColumn>> = emptyMap(),
+    val defaultDetailGeneralByCategory: Map<String, List<TableColumn>> = emptyMap(),
+    val defaultEditFieldsByCategory: Map<String, List<TableColumn>> = emptyMap(),
     val availableColumns: List<TableColumn> = emptyList(),
     val isExporting: Boolean = false,
     val isImporting: Boolean = false,
@@ -35,20 +37,24 @@ class DefaultColumnsViewModel(
         val config = categoryDefaultsManager.getConfig()
         val allAvailable = TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns
 
-        val mapped =
-            config.defaultColumnsByCategory.mapValues { (_, colIds) ->
+        fun mapCols(map: Map<String, List<String>>): Map<String, List<TableColumn>> {
+            return map.mapValues { (_, colIds) ->
                 colIds.mapNotNull { id ->
                     allAvailable.find { it.id == id } ?: if (id.startsWith("dyn_")) {
                         TableColumn.DynamicDetail(id.removePrefix("dyn_"))
-                    } else {
-                        null
-                    }
+                    } else null
                 }
             }
+        }
+        val mappedCols = mapCols(config.defaultColumnsByCategory)
+        val mappedDetails = mapCols(config.defaultDetailGeneralByCategory)
+        val mappedEdit = mapCols(config.defaultEditFieldsByCategory)
 
         _state.update {
             it.copy(
-                defaultColumnsByCategory = mapped,
+                defaultColumnsByCategory = mappedCols,
+                defaultDetailGeneralByCategory = mappedDetails,
+                defaultEditFieldsByCategory = mappedEdit,
                 availableColumns = allAvailable,
             )
         }
@@ -57,30 +63,46 @@ class DefaultColumnsViewModel(
     fun updateColumnsForCategory(
         categoryStr: String,
         columns: List<TableColumn>,
+        detailColumns: List<TableColumn>? = null,
+        editColumns: List<TableColumn>? = null,
     ) {
         val currentMapped = _state.value.defaultColumnsByCategory.toMutableMap()
         currentMapped[categoryStr] = columns
+        
+        val currentMappedDetails = _state.value.defaultDetailGeneralByCategory.toMutableMap()
+        if (detailColumns != null) currentMappedDetails[categoryStr] = detailColumns
+        
+        val currentMappedEdit = _state.value.defaultEditFieldsByCategory.toMutableMap()
+        if (editColumns != null) currentMappedEdit[categoryStr] = editColumns
 
         val newConfig =
             categoryDefaultsManager.getConfig().copy(
                 defaultColumnsByCategory = currentMapped.mapValues { (_, cols) -> cols.map { it.id } },
+                defaultDetailGeneralByCategory = currentMappedDetails.mapValues { (_, cols) -> cols.map { it.id } },
+                defaultEditFieldsByCategory = currentMappedEdit.mapValues { (_, cols) -> cols.map { it.id } },
             )
         categoryDefaultsManager.saveConfig(newConfig)
 
-        _state.update { it.copy(defaultColumnsByCategory = currentMapped) }
+        _state.update { it.copy(defaultColumnsByCategory = currentMapped, defaultDetailGeneralByCategory = currentMappedDetails, defaultEditFieldsByCategory = currentMappedEdit) }
     }
 
     fun removeCategory(categoryStr: String) {
         val currentMapped = _state.value.defaultColumnsByCategory.toMutableMap()
         currentMapped.remove(categoryStr)
+        val currentMappedDetails = _state.value.defaultDetailGeneralByCategory.toMutableMap()
+        currentMappedDetails.remove(categoryStr)
+        val currentMappedEdit = _state.value.defaultEditFieldsByCategory.toMutableMap()
+        currentMappedEdit.remove(categoryStr)
 
         val newConfig =
             categoryDefaultsManager.getConfig().copy(
                 defaultColumnsByCategory = currentMapped.mapValues { (_, cols) -> cols.map { it.id } },
+                defaultDetailGeneralByCategory = currentMappedDetails.mapValues { (_, cols) -> cols.map { it.id } },
+                defaultEditFieldsByCategory = currentMappedEdit.mapValues { (_, cols) -> cols.map { it.id } },
             )
         categoryDefaultsManager.saveConfig(newConfig)
 
-        _state.update { it.copy(defaultColumnsByCategory = currentMapped) }
+        _state.update { it.copy(defaultColumnsByCategory = currentMapped, defaultDetailGeneralByCategory = currentMappedDetails, defaultEditFieldsByCategory = currentMappedEdit) }
     }
 
     fun getExportJson(): String {
