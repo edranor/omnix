@@ -17,6 +17,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.settings.presentation.DefaultColumnsViewModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.table.TableColumn
@@ -32,6 +34,8 @@ fun DefaultColumnsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val scope = rememberCoroutineScope()
+    var showImportDialog by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showExportSuccess by remember { androidx.compose.runtime.mutableStateOf(false) }
     var editingCategory by remember { mutableStateOf<String?>(null) }
     var showAddCategory by remember { mutableStateOf(false) }
 
@@ -45,22 +49,29 @@ fun DefaultColumnsScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        onSelectFile?.invoke("Import Default Columns JSON", "") { path ->
-                            // In a real app we'd read the file content here.
-                            // For this MVP, we assume we can read it.
-                        }
-                    }) {
+                    org.edranor.omnix.ui.components.TooltipIconButton(
+                        text = "Import Blueprints",
+                        onClick = { showImportDialog = true },
+                    ) {
                         Icon(Icons.Outlined.Upload, contentDescription = "Import JSON")
                     }
-                    IconButton(onClick = {
-                        onSelectDirectory?.invoke("Export Default Columns JSON", "") { path ->
-                            // In a real app we'd write to the path.
-                        }
-                    }) {
+                    org.edranor.omnix.ui.components.TooltipIconButton(
+                        text = "Export Blueprints",
+                        onClick = {
+                            scope.launch(Dispatchers.Default) {
+                                val launcher = org.edranor.omnix.core.utils.ExternalToolsLauncher()
+                                val transferDir = launcher.getTransferDir()
+                                launcher.writeTextFile(transferDir, "factory_defaults.json", viewModel.getExportJson())
+                                showExportSuccess = true
+                            }
+                        },
+                    ) {
                         Icon(Icons.Outlined.Download, contentDescription = "Export JSON")
                     }
-                    IconButton(onClick = { showAddCategory = true }) {
+                    org.edranor.omnix.ui.components.TooltipIconButton(
+                        text = "Add Category Blueprint",
+                        onClick = { showAddCategory = true },
+                    ) {
                         Icon(Icons.Outlined.Add, contentDescription = "Add Category Blueprint")
                     }
                 },
@@ -68,8 +79,52 @@ fun DefaultColumnsScreen(
         },
     ) { paddingValues ->
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            if (showImportDialog) {
+                val launcher = remember { org.edranor.omnix.core.utils.ExternalToolsLauncher() }
+                val transferDir = remember { launcher.getTransferDir() }
+                // Stub file list for compose multiplatform, ideally we'd read directory contents.
+                // For MVP, we will assume the file is always factory_defaults.json
+                AlertDialog(
+                    onDismissRequest = { showImportDialog = false },
+                    title = { Text("Import Blueprints") },
+                    text = {
+                        Text(
+                            "Are you sure you want to import factory_defaults.json from your transfer " +
+                                "folder? This will overwrite your current defaults.",
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            scope.launch(Dispatchers.Default) {
+                                val content = launcher.readTextFile(transferDir, "factory_defaults.json")
+                                if (content != null) {
+                                    viewModel.importJson(content)
+                                }
+                            }
+                            showImportDialog = false
+                        }) { Text("Import") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showImportDialog = false }) { Text("Cancel") }
+                    },
+                )
+            }
+
+            if (showExportSuccess) {
+                AlertDialog(
+                    onDismissRequest = { showExportSuccess = false },
+                    title = { Text("Export Successful") },
+                    text = { Text("Blueprints exported to factory_defaults.json in your transfer folder.") },
+                    confirmButton = {
+                        TextButton(onClick = { showExportSuccess = false }) { Text("OK") }
+                    },
+                )
+            }
+
             Text(
-                text = "Note: These 'factory' defaults only take effect when a category is created (manually or via import). Once a category exists, they are only used for a reset.",
+                text =
+                    "Note: These 'factory' defaults only take effect when a category is created (manually or via import). " +
+                        "Once a category exists, they are only used for a reset.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),

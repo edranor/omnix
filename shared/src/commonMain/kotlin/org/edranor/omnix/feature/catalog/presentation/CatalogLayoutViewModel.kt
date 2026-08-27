@@ -123,9 +123,11 @@ class CatalogLayoutViewModel(
             val detailSettings = settingsManager.loadDetailSettings(catId, category?.name, allCols)
             val editSettings = settingsManager.loadEditSettings(catId, category?.name, allCols)
             val gallerySettings = settingsManager.loadGallerySettings(catId)
+            val layoutMode = settingsManager.loadLayoutMode(catId)
 
             _state.update {
                 it.copy(
+                    layoutMode = layoutMode,
                     allColumns = allCols,
                     columnAlignments = settingsManager.loadAlignments(catId),
                     columnWeights = settingsManager.loadWeights(catId),
@@ -207,6 +209,7 @@ class CatalogLayoutViewModel(
 
     fun setLayoutMode(mode: org.edranor.omnix.ui.components.table.LayoutMode) {
         _state.update { it.copy(layoutMode = mode) }
+        settingsManager.saveLayoutMode(activeCategoryId.value, mode)
     }
 
     fun toggleColumn(column: TableColumn) {
@@ -465,6 +468,68 @@ class CatalogLayoutViewModel(
                     ),
                 defaultCatalogId = category.defaultCatalogId,
             )
+
+            val catStr = category.name.lowercase().trim()
+            val defaultsManager = org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(databaseSettingsRepository)
+            val currentConfig = defaultsManager.getConfig()
+
+            val s = _state.value
+            val currentCardSettings = s.cardSettings
+            val currentGallerySettings = s.gallerySettings
+
+            val newCardBlueprint =
+                org.edranor.omnix.feature.catalog.domain.CardBlueprint(
+                    columnSpacing = currentCardSettings.columnSpacing,
+                    imageSpacing = currentCardSettings.imageSpacing,
+                    imageSize = currentCardSettings.imageSize,
+                    maxHeight = currentCardSettings.maxHeight,
+                    titleFieldCount = currentCardSettings.titleFieldCount,
+                    titleFontSize = currentCardSettings.titleFontSize,
+                    titleSpacing = currentCardSettings.titleSpacing,
+                    showImages = currentCardSettings.showImages,
+                )
+
+            val newGalleryBlueprint =
+                org.edranor.omnix.feature.catalog.domain.GalleryBlueprint(
+                    itemSize = currentGallerySettings.itemSize,
+                    captionFieldId = currentGallerySettings.captionFieldId,
+                    captionFieldId2 = currentGallerySettings.captionFieldId2,
+                    forceSquareAspect = currentGallerySettings.forceSquareAspect,
+                    showImages = currentGallerySettings.showImages,
+                )
+
+            // Also update the alignments and weights if they exist
+            val newAlignments = currentConfig.defaultColumnAlignmentsByCategory.toMutableMap()
+            newAlignments[catStr] = s.columnAlignments.mapValues { it.value.name }
+
+            val newWeights = currentConfig.defaultColumnWeightsByCategory.toMutableMap()
+            newWeights[catStr] = s.columnWeights
+
+            val newModes = currentConfig.defaultLayoutModeByCategory.toMutableMap()
+            newModes[catStr] = s.layoutMode.name
+
+            val newCard = currentConfig.defaultCardSettingsByCategory.toMutableMap()
+            newCard[catStr] = newCardBlueprint
+
+            val newGallery = currentConfig.defaultGallerySettingsByCategory.toMutableMap()
+            newGallery[catStr] = newGalleryBlueprint
+
+            // Also update the active columns map
+            val newColsMap = currentConfig.defaultColumnsByCategory.toMutableMap()
+            val visibleCols = if (s.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE) s.tableSettings.visibleColumns else s.cardSettings.visibleColumns
+            newColsMap[catStr] = visibleCols.map { it.id }
+
+            val newConfig =
+                currentConfig.copy(
+                    defaultColumnsByCategory = newColsMap,
+                    defaultLayoutModeByCategory = newModes,
+                    defaultColumnAlignmentsByCategory = newAlignments,
+                    defaultColumnWeightsByCategory = newWeights,
+                    defaultCardSettingsByCategory = newCard,
+                    defaultGallerySettingsByCategory = newGallery,
+                )
+
+            defaultsManager.saveConfig(newConfig)
 
             withContext(Dispatchers.Main) {
                 onSuccess()

@@ -142,4 +142,29 @@ class CategoryDefaultsManager(
 
         return resolveMatch(config.defaultEditFieldsByCategory, categoryStr) ?: emptyList()
     }
+
+    fun getLayoutModeForCategory(categoryStr: String?): String {
+        val config = getConfig()
+        return resolveMatch(config.defaultLayoutModeByCategory, categoryStr) ?: "TABLE"
+    }
+
+    fun getAlignmentsForCategory(categoryStr: String?): Map<String, String> {
+        val config = getConfig()
+        return resolveMatch(config.defaultColumnAlignmentsByCategory, categoryStr) ?: emptyMap()
+    }
+
+    fun getWeightsForCategory(categoryStr: String?): Map<String, Float> {
+        val config = getConfig()
+        return resolveMatch(config.defaultColumnWeightsByCategory, categoryStr) ?: emptyMap()
+    }
+
+    fun getCardBlueprintForCategory(categoryStr: String?): CardBlueprint? {
+        val config = getConfig()
+        return resolveMatch(config.defaultCardSettingsByCategory, categoryStr)
+    }
+
+    fun getGalleryBlueprintForCategory(categoryStr: String?): GalleryBlueprint? {
+        val config = getConfig()
+        return resolveMatch(config.defaultGallerySettingsByCategory, categoryStr)
+    }
 }

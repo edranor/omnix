@@ -26,6 +26,8 @@ class LayoutSettingsManager(
     private val settingsRepository: SettingsRepository?,
     private val databaseSettingsRepository: DatabaseSettingsRepository?,
 ) {
+    private val defaultsManager by lazy { org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(databaseSettingsRepository) }
+
     companion object {
         const val SETTING_ALL_COLUMNS = "inv_all_columns"
         const val SETTING_VISIBLE_COLUMNS = "inv_visible_columns"
@@ -302,6 +304,27 @@ class LayoutSettingsManager(
         return EditLayoutSettings(visibleList)
     }
 
+    fun loadLayoutMode(categoryId: String?): org.edranor.omnix.ui.components.table.LayoutMode {
+        val saved = settingsRepository?.getSetting(getSettingKey("sys_layout_mode", categoryId))
+        return if (!saved.isNullOrBlank()) {
+            runCatching {
+                org.edranor.omnix.ui.components.table.LayoutMode.valueOf(saved)
+            }.getOrDefault(org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
+        } else {
+            val bp = defaultsManager.getLayoutModeForCategory(categoryId)
+            runCatching {
+                org.edranor.omnix.ui.components.table.LayoutMode.valueOf(bp)
+            }.getOrDefault(org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
+        }
+    }
+
+    fun saveLayoutMode(
+        categoryId: String?,
+        mode: org.edranor.omnix.ui.components.table.LayoutMode,
+    ) {
+        saveSetting(categoryId, "sys_layout_mode", mode.name)
+    }
+
     fun loadAlignments(categoryId: String?): Map<String, ColumnAlignment> {
         val saved = settingsRepository?.getSetting(getSettingKey(SETTING_COLUMN_ALIGNMENTS, categoryId))
         return if (!saved.isNullOrBlank()) {
@@ -311,7 +334,15 @@ class LayoutSettingsManager(
                 runCatching { split[0] to ColumnAlignment.valueOf(split[1]) }.getOrNull()
             }.toMap()
         } else {
-            emptyMap()
+            val bp = defaultsManager.getAlignmentsForCategory(categoryId)
+            bp.mapNotNull {
+                runCatching<Pair<String, ColumnAlignment>> {
+                    Pair(
+                        it.key,
+                        ColumnAlignment.valueOf(it.value),
+                    )
+                }.getOrNull()
+            }.toMap()
         }
     }
 
@@ -324,7 +355,7 @@ class LayoutSettingsManager(
                 split[1].toFloatOrNull()?.let { split[0] to it }
             }.toMap()
         } else {
-            emptyMap()
+            defaultsManager.getWeightsForCategory(categoryId)
         }
     }
 
