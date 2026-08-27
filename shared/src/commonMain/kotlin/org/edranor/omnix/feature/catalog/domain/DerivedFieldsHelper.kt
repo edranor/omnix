@@ -58,21 +58,7 @@ object DerivedFieldsHelper {
                     fieldName = fieldName.substring(5)
                 }
 
-                val mappedFieldName =
-                    when (fieldName.lowercase().replace("_", " ")) {
-                        "title" -> "title"
-                        "catalog ref", "catalog code" -> "catalogCode"
-                        "publisher", "publisher name" -> "defaultCatalogFullName"
-                        "publisher code" -> "catalogCode"
-                        "country" -> "countryName"
-                        "issue date" -> "issueDate"
-                        "face value" -> "faceValue"
-                        "denomination" -> "denominationName"
-                        "source ref" -> "sourceRef"
-                        "data source" -> "sourceFullName"
-                        "data source code" -> "sourceCode"
-                        else -> fieldName.replace(" ", "_") // simple fallback for camelCase json paths
-                    }
+                val mappedFieldName = FormulaBindings.resolveAlias(fieldName)
 
                 // 1. Try to resolve from the strongly typed context model using dot-notation
                 var fieldValue = JsonPathResolver.resolve(itemContext, mappedFieldName)

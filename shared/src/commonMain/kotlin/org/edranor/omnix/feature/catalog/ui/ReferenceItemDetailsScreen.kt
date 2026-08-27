@@ -837,22 +837,7 @@ private fun DetailsTab(
                     val fallback = if (parts.size > 1) parts[1] else ""
 
                     val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
-                    val mappedFieldName =
-                        when (cleanFieldName.lowercase().replace("_", " ")) {
-                            "title" -> "title"
-                            "catalog ref", "catalog code" -> "catalogCode"
-                            "publisher", "publisher name" -> "defaultCatalogFullName"
-                            "publisher code" -> "catalogCode"
-                            "country" -> "countryName"
-                            "issue date" -> "issueDate"
-                            "face value" -> "faceValue"
-                            "denomination" -> "denominationName"
-                            "source ref" -> "sourceRef"
-                            "data source" -> "sourceFullName"
-                            "data source code" -> "sourceCode"
-                            "variant description" -> org.edranor.omnix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION
-                            else -> cleanFieldName.replace(" ", "_")
-                        }
+                    val mappedFieldName = org.edranor.omnix.feature.catalog.domain.FormulaBindings.resolveAlias(cleanFieldName)
                     val fieldDef =
                         schema.firstOrNull { it.name.equals(mappedFieldName, ignoreCase = true) }
                             ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = mappedFieldName, type = "text")
