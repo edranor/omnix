@@ -496,49 +496,106 @@ fun SchemaEditorView(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    androidx.compose.foundation.text.BasicTextField(
-                                        value = editNameValue,
-                                        onValueChange = {
-                                            editNameValue = it
-                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                            if (index != -1) {
-                                                if (field.type == "section") {
-                                                    val oldName = field.name
-                                                    currentSchema[index] = editorField.copy(field = field.copy(name = it))
-                                                    for (i in currentSchema.indices) {
-                                                        if (currentSchema[i].field.section == oldName) {
-                                                            currentSchema[i] = currentSchema[i].copy(field = currentSchema[i].field.copy(section = it))
+                                    var sectionFormulaMenuExpanded by remember { mutableStateOf(false) }
+                                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                        androidx.compose.foundation.text.BasicTextField(
+                                            value = editNameValue,
+                                            onValueChange = {
+                                                editNameValue = it
+                                                val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                if (index != -1) {
+                                                    if (field.type == "section") {
+                                                        val oldName = field.name
+                                                        currentSchema[index] = editorField.copy(field = field.copy(name = it))
+                                                        for (i in currentSchema.indices) {
+                                                            if (currentSchema[i].field.section == oldName) {
+                                                                currentSchema[i] = currentSchema[i].copy(field = currentSchema[i].field.copy(section = it))
+                                                            }
                                                         }
+                                                    } else {
+                                                        currentSchema[index] =
+                                                            editorField.copy(
+                                                                field =
+                                                                    field.copy(
+                                                                        label =
+                                                                            it.takeIf {
+                                                                                    lbl ->
+                                                                                lbl.isNotEmpty()
+                                                                            },
+                                                                    ),
+                                                            )
                                                     }
-                                                } else {
-                                                    currentSchema[index] = editorField.copy(field = field.copy(label = it.takeIf { it.isNotEmpty() }))
+                                                    onUpdateSchema(currentSchema.map { f -> f.field })
                                                 }
-                                                onUpdateSchema(currentSchema.map { it.field })
+                                            },
+                                            textStyle =
+                                                MaterialTheme.typography.bodyMedium.copy(
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                ),
+                                            singleLine = true,
+                                            modifier =
+                                                Modifier
+                                                    .weight(1f)
+                                                    .background(
+                                                        MaterialTheme.colorScheme.surfaceVariant,
+                                                        androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+                                                    )
+                                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                            decorationBox = { innerTextField ->
+                                                if (editNameValue.isEmpty()) {
+                                                    Text(
+                                                        text = "Field Name",
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                                innerTextField()
+                                            },
+                                        )
+                                        if (field.type == "section") {
+                                            Box {
+                                                IconButton(onClick = { sectionFormulaMenuExpanded = true }) {
+                                                    Icon(Icons.Default.ExpandMore, contentDescription = "Insert Field")
+                                                }
+                                                DropdownMenu(
+                                                    expanded = sectionFormulaMenuExpanded,
+                                                    onDismissRequest = { sectionFormulaMenuExpanded = false },
+                                                ) {
+                                                    val availableFields =
+                                                        (
+                                                            org.edranor.omnix.feature.catalog.domain.FixedFields.ALL +
+                                                                currentSchema.map {
+                                                                    it.field.name
+                                                                }
+                                                        ).filter { it.isNotBlank() && it != "Images" && it != "Spacer" }.distinct().sorted()
+                                                    availableFields.forEach { fName ->
+                                                        DropdownMenuItem(
+                                                            text = { Text(fName) },
+                                                            onClick = {
+                                                                val currentText = editNameValue
+                                                                val newText = currentText + "{${fName.replace(" ", "_").lowercase()}}"
+                                                                editNameValue = newText
+                                                                val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                                if (index != -1) {
+                                                                    val oldName = field.name
+                                                                    currentSchema[index] = editorField.copy(field = field.copy(name = newText))
+                                                                    for (i in currentSchema.indices) {
+                                                                        if (currentSchema[i].field.section == oldName) {
+                                                                            currentSchema[i] = currentSchema[i].copy(field = currentSchema[i].field.copy(section = newText))
+                                                                        }
+                                                                    }
+                                                                    onUpdateSchema(currentSchema.map { f -> f.field })
+                                                                }
+                                                                sectionFormulaMenuExpanded = false
+                                                            },
+                                                        )
+                                                    }
+                                                }
                                             }
-                                        },
-                                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                                        singleLine = true,
-                                        modifier =
-                                            Modifier
-                                                .weight(1f)
-                                                .background(
-                                                    MaterialTheme.colorScheme.surfaceVariant,
-                                                    androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
-                                                )
-                                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                                        decorationBox = { innerTextField ->
-                                            if (editNameValue.isEmpty()) {
-                                                Text(
-                                                    text = "Field Name",
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                            innerTextField()
-                                        },
-                                    )
+                                        }
+                                    }
 
                                     if (isSection && sectionIndex > 0) {
                                         Spacer(modifier = Modifier.width(8.dp))
