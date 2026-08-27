@@ -84,43 +84,51 @@ fun DefaultGradingScreen(
             )
         },
     ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(paddingValues),
-            contentPadding = PaddingValues(Dimens.paddingMedium),
-            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-        ) {
-            items(allCategories) { categoryStr ->
-                val conditions = state.config.defaultConditionsByCategory[categoryStr] ?: emptyList()
-                val fields = state.config.defaultInventorySchemaByCategory[categoryStr] ?: emptyList()
+        Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            Text(
+                text = "Note: These 'factory' defaults only take effect when a category is created (manually or via import). Once a category exists, they are only used for a reset.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+            )
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            ) {
+                items(allCategories) { categoryStr ->
+                    val conditions = state.config.defaultConditionsByCategory[categoryStr] ?: emptyList()
+                    val fields = state.config.defaultInventorySchemaByCategory[categoryStr] ?: emptyList()
 
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { editingCategory = categoryStr },
-                ) {
-                    Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = categoryStr.replaceFirstChar { it.uppercase() },
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IconButton(onClick = {
-                                val newConfig =
-                                    state.config.copy(
-                                        defaultConditionsByCategory = state.config.defaultConditionsByCategory - categoryStr,
-                                        defaultInventorySchemaByCategory = state.config.defaultInventorySchemaByCategory - categoryStr,
-                                    )
-                                viewModel.updateConfig(newConfig)
-                                viewModel.saveConfig()
-                            }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Delete Blueprint")
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable { editingCategory = categoryStr },
+                    ) {
+                        Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = categoryStr.replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(onClick = {
+                                    val newConfig =
+                                        state.config.copy(
+                                            defaultConditionsByCategory = state.config.defaultConditionsByCategory - categoryStr,
+                                            defaultInventorySchemaByCategory = state.config.defaultInventorySchemaByCategory - categoryStr,
+                                        )
+                                    viewModel.updateConfig(newConfig)
+                                    viewModel.saveConfig()
+                                }) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = "Delete Blueprint")
+                                }
                             }
+                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                            Text(
+                                text = "${conditions.size} Conditions, ${fields.size} Advanced Fields",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-                        Text(
-                            text = "${conditions.size} Conditions, ${fields.size} Advanced Fields",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }

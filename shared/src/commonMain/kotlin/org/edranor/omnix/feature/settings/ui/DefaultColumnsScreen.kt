@@ -38,7 +38,7 @@ fun DefaultColumnsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Default Layouts") },
+                title = { Text("Default Columns") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
@@ -46,7 +46,7 @@ fun DefaultColumnsScreen(
                 },
                 actions = {
                     IconButton(onClick = {
-                        onSelectFile?.invoke("Import Default Layouts JSON", "") { path ->
+                        onSelectFile?.invoke("Import Default Columns JSON", "") { path ->
                             // In a real app we'd read the file content here.
                             // For this MVP, we assume we can read it.
                         }
@@ -54,7 +54,7 @@ fun DefaultColumnsScreen(
                         Icon(Icons.Outlined.Upload, contentDescription = "Import JSON")
                     }
                     IconButton(onClick = {
-                        onSelectDirectory?.invoke("Export Default Layouts JSON", "") { path ->
+                        onSelectDirectory?.invoke("Export Default Columns JSON", "") { path ->
                             // In a real app we'd write to the path.
                         }
                     }) {
@@ -67,32 +67,40 @@ fun DefaultColumnsScreen(
             )
         },
     ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(paddingValues),
-            contentPadding = PaddingValues(Dimens.paddingMedium),
-            verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
-        ) {
-            items(state.defaultColumnsByCategory.entries.toList(), key = { it.key }) { (categoryStr, columns) ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { editingCategory = categoryStr },
-                ) {
-                    Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = categoryStr.replaceFirstChar { it.uppercase() },
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IconButton(onClick = { viewModel.removeCategory(categoryStr) }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Delete Blueprint")
+        Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            Text(
+                text = "Note: These 'factory' defaults only take effect when a category is created (manually or via import). Once a category exists, they are only used for a reset.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+            )
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+            ) {
+                items(state.defaultColumnsByCategory.entries.toList(), key = { it.key }) { (categoryStr, columns) ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable { editingCategory = categoryStr },
+                    ) {
+                        Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = categoryStr.replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(onClick = { viewModel.removeCategory(categoryStr) }) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = "Delete Blueprint")
+                                }
                             }
+                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+                            Text(
+                                text = columns.joinToString(", ") { it.displayTitle },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-                        Text(
-                            text = columns.joinToString(", ") { it.displayTitle },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }
@@ -151,27 +159,36 @@ fun DefaultColumnsScreen(
                         Tab(selected = selectedTabIndex == 1, onClick = { selectedTabIndex = 1 }, text = { Text("Details") })
                         Tab(selected = selectedTabIndex == 2, onClick = { selectedTabIndex = 2 }, text = { Text("Edit Form") })
                     }
-                    Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = Dimens.paddingSmall)) {
-                        val activeList = when (selectedTabIndex) {
-                            0 -> selectedColumns
-                            1 -> selectedDetails
-                            else -> selectedEdit
-                        }
+                    Column(
+                        modifier =
+                            Modifier.weight(
+                                1f,
+                                fill = false,
+                            ).verticalScroll(rememberScrollState()).padding(top = Dimens.paddingSmall),
+                    ) {
+                        val activeList =
+                            when (selectedTabIndex) {
+                                0 -> selectedColumns
+                                1 -> selectedDetails
+                                else -> selectedEdit
+                            }
                         val displayColumns = (state.availableColumns + activeList).distinctBy { it.id }
                         displayColumns.forEach { col ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    val newList = if (activeList.any { it.id == col.id }) {
-                                        activeList.filterNot { it.id == col.id }
-                                    } else {
-                                        activeList + col
-                                    }
-                                    when (selectedTabIndex) {
-                                        0 -> selectedColumns = newList
-                                        1 -> selectedDetails = newList
-                                        2 -> selectedEdit = newList
-                                    }
-                                }.padding(vertical = 8.dp),
+                                modifier =
+                                    Modifier.fillMaxWidth().clickable {
+                                        val newList =
+                                            if (activeList.any { it.id == col.id }) {
+                                                activeList.filterNot { it.id == col.id }
+                                            } else {
+                                                activeList + col
+                                            }
+                                        when (selectedTabIndex) {
+                                            0 -> selectedColumns = newList
+                                            1 -> selectedDetails = newList
+                                            2 -> selectedEdit = newList
+                                        }
+                                    }.padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Checkbox(
@@ -200,11 +217,12 @@ fun DefaultColumnsScreen(
                             onClick = {
                                 if (newCustomField.isNotBlank()) {
                                     val col = TableColumn.DynamicDetail(newCustomField.trim().lowercase().replace(" ", "_"))
-                                    val activeList = when (selectedTabIndex) {
-                                        0 -> selectedColumns
-                                        1 -> selectedDetails
-                                        else -> selectedEdit
-                                    }
+                                    val activeList =
+                                        when (selectedTabIndex) {
+                                            0 -> selectedColumns
+                                            1 -> selectedDetails
+                                            else -> selectedEdit
+                                        }
                                     if (!activeList.any { it.id == col.id }) {
                                         when (selectedTabIndex) {
                                             0 -> selectedColumns = selectedColumns + col

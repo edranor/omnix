@@ -92,7 +92,7 @@ class LayoutSettingsManagerTest {
     @Test
     fun testLoadDetailSettingsDefaults() {
         val allCols = listOf(TableColumn.Title, TableColumn.Country, TableColumn.Variant)
-        val settings = manager.loadDetailSettings("cat1", allCols)
+        val settings = manager.loadDetailSettings("cat1", null, allCols)
 
         assertTrue(settings.generalFields.contains(TableColumn.Title.id))
         assertTrue(settings.generalFields.contains(TableColumn.Country.id))

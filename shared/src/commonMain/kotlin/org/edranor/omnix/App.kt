@@ -353,7 +353,7 @@ fun App(
 
                             if (categoryDefaultsExpanded) {
                                 NavigationDrawerItem(
-                                    label = { Text("Table Layouts") },
+                                    label = { Text("Default Columns") },
                                     selected = currentDestination == AppDestination.DefaultLayouts,
                                     onClick = {
                                         currentDestination = AppDestination.DefaultLayouts

@@ -47,7 +47,7 @@ To maintain a clean and standardized catalog, Omnix uses **Reference Data**. Ref
 - **Categories**: Define what types of items you are collecting (e.g., Stamps, Coins). Categories are incredibly powerful because they support custom **UI Schemas** and **Validation Schemas**. This allows you to define custom dynamic fields specifically for that category. You can also assign a **Global Default Catalog** (e.g., Michel, Scott) for the category. You can also **Import** and **Export** your schemas as JSON files to easily share or back up your configurations.
 - **Countries**: Define the countries or territories of origin for your items. Countries can also store their own default catalog overrides.
 - **Denominations**: Define currencies and values (e.g., Cents, Francs, Pence).
-- **Conditions & Grading**: Standardize overall item conditions (e.g., Mint Never Hinged, Used, Fine). For specific categories like Stamps and Coins, Omnix also supports **Advanced Grading Schemas** (e.g., specific dropdowns for Gum, Centering, or Strike) which are automatically seeded as factory defaults and dynamically appear when allocating inventory.
+- **Conditions & Grading**: Standardize overall item conditions (e.g., Mint Never Hinged, Used, Fine). For specific categories like Stamps and Coins, Omnix also supports **Advanced Grading Schemas** (e.g., specific dropdowns for Gum, Centering, or Strike) which are automatically seeded as factory defaults and dynamically appear when allocating inventory. *(Note: To clarify, the 'factory' default settings only come into effect when a category is created, either manually or via import. Once a category exists, the defaults are only used for a reset.)*
 - **Data Sources**: Record where you acquired the data or items.
 - **Catalogs/Publishers**: Keep track of official reference catalogs (e.g., Michel, Yvert et Tellier).
 
@@ -305,6 +305,7 @@ PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
 The **Settings** menu lets you configure application-wide preferences. 
 - **Auto-save**: Customize how frequently Omnix saves your workspace state.
 - **Theme**: Customize the visual appearance of your application.
+- **Default Grading & Columns**: Manage the 'factory' default templates used when new categories are created. *(Note: To clarify, these 'factory' default settings only come into effect when a category is created, either manually or via import. Once a category exists, these defaults are only used if you explicitly trigger a reset for that category).*
 
 ---
 
