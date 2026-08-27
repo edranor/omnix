@@ -80,20 +80,23 @@ class CategoryGradingDefaultsManager(
         databaseSettingsRepository?.upsertSetting(SETTING_GRADING_DEFAULTS, jsonString)
     }
 
-
-    private fun <T> resolveMatch(map: Map<String, T>, categoryStr: String?): T? {
+    private fun <T> resolveMatch(
+        map: Map<String, T>,
+        categoryStr: String?,
+    ): T? {
         if (categoryStr == null) return null
         val cat = categoryStr.lowercase().trim()
         val exactMatch = map.entries.firstOrNull { it.key.lowercase() == cat }?.value
         if (exactMatch != null) return exactMatch
-        
+
         if (cat.isNotEmpty()) {
-            val fuzzyMatch = map.entries
-                .filter { it.key.lowercase() != "default" }
-                .firstOrNull { cat.contains(it.key.lowercase()) || it.key.lowercase().contains(cat) }?.value
+            val fuzzyMatch =
+                map.entries
+                    .filter { it.key.lowercase() != "default" }
+                    .firstOrNull { cat.contains(it.key.lowercase()) || it.key.lowercase().contains(cat) }?.value
             if (fuzzyMatch != null) return fuzzyMatch
         }
-        
+
         return map.entries.firstOrNull { it.key.lowercase() == "default" }?.value
     }
 

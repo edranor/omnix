@@ -75,6 +75,8 @@ expect class ExternalToolsLauncher() {
     /**
      * Gets the system temporary directory.
      */
+    fun getTransferDir(): String
+
     fun getTempDir(): String
 
     /**

@@ -52,6 +52,11 @@ actual class ExternalToolsLauncher {
         filePath: String,
     ): Boolean = false
 
+    actual fun getTransferDir(): String {
+        // Fallback for Android until a proper transfer dir is defined
+        return ""
+    }
+
     actual fun getTempDir(): String {
         return System.getProperty("java.io.tmpdir") ?: "."
     }
