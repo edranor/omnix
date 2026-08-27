@@ -970,7 +970,7 @@ private fun DetailsTab(
             if (item.allCatalogs.isNotEmpty()) {
                 DetailSection(
                     title = "Catalog References",
-                    items = item.allCatalogs.sortedBy { it.name }.map { DetailFieldData(it.name, it.value, "medium") },
+                    items = item.allCatalogs.sortedBy { it.name }.map { DetailFieldData(it.name, it.value, "small") },
                     columns = 3,
                     arrangeVertically = false,
                 )
@@ -1356,7 +1356,7 @@ private fun CatalogsTab(item: org.edranor.omnix.feature.catalog.domain.Reference
         if (item.allCatalogs.isNotEmpty()) {
             DetailSection(
                 title = "Catalog References",
-                items = item.allCatalogs.sortedBy { it.name }.map { DetailFieldData(it.name, it.value, "medium") },
+                items = item.allCatalogs.sortedBy { it.name }.map { DetailFieldData(it.name, it.value, "small") },
                 columns = 3,
                 arrangeVertically = false,
             )
