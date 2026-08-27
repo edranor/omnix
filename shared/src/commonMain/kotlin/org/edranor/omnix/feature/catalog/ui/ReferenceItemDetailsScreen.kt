@@ -83,6 +83,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -1787,11 +1788,11 @@ fun EmbeddedImageGallery(
             }
 
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.wrapContentSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Box(modifier = Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
                     val aspect =
                         if (loadedBitmap != null && loadedBitmap!!.height > 0) {
                             loadedBitmap!!.width.toFloat() / loadedBitmap!!.height.toFloat()
@@ -1828,7 +1829,7 @@ fun EmbeddedImageGallery(
 
                 if (allImages.size > 1) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                        modifier = Modifier.wrapContentWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
