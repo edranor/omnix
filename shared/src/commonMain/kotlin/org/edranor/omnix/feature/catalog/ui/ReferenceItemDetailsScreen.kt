@@ -666,6 +666,7 @@ fun ReferenceItemDetailsScreen(
                 dataSources = dataSources,
                 detailGeneralFields = detailGeneralFields,
                 detailSpecificsFields = detailSpecificsFields,
+                editVisibleFields = layoutState.editSettings.visibleFields,
                 initialTab = selectedTabName,
                 onTabChanged = { newTab ->
                     if (tabs.contains(newTab)) {

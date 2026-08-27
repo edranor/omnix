@@ -51,6 +51,52 @@ class CategoryDefaultsManager(
                                 TableColumn.Title.id, TableColumn.Variant.id,
                             ),
                     ),
+                defaultDetailGeneralByCategory =
+                    mapOf(
+                        "stamp" to
+                            listOf(
+                                TableColumn.Country.id, TableColumn.Title.id, TableColumn.SourceRef.id,
+                                TableColumn.DataSource.id, TableColumn.CatalogCode.id, TableColumn.Publisher.id,
+                                TableColumn.Category.id, TableColumn.Issued.id, TableColumn.FaceValue.id,
+                                TableColumn.Denomination.id, TableColumn.MajorVariant.id, TableColumn.MinorVariant.id,
+                                TableColumn.Overprint.id,
+                            ),
+                        "coin" to
+                            listOf(
+                                TableColumn.Country.id, TableColumn.Title.id, TableColumn.SourceRef.id,
+                                TableColumn.DataSource.id, TableColumn.CatalogCode.id, TableColumn.Publisher.id,
+                                TableColumn.Category.id, TableColumn.Issued.id, TableColumn.FaceValue.id,
+                                TableColumn.Denomination.id, TableColumn.MajorVariant.id, TableColumn.MinorVariant.id,
+                                "dyn_Composition", "dyn_Weight", "dyn_Diameter"
+                            ),
+                        "banknote" to
+                            listOf(
+                                TableColumn.Country.id, TableColumn.Title.id, TableColumn.SourceRef.id,
+                                TableColumn.DataSource.id, TableColumn.CatalogCode.id, TableColumn.Publisher.id,
+                                TableColumn.Category.id, TableColumn.Issued.id, TableColumn.FaceValue.id,
+                                TableColumn.Denomination.id, TableColumn.MajorVariant.id, TableColumn.MinorVariant.id,
+                                "dyn_Size", "dyn_Printer"
+                            ),
+                        "default" to
+                            listOf(
+                                TableColumn.Country.id, TableColumn.Title.id, TableColumn.SourceRef.id,
+                                TableColumn.DataSource.id, TableColumn.CatalogCode.id, TableColumn.Publisher.id,
+                                TableColumn.Category.id, TableColumn.Issued.id, TableColumn.FaceValue.id,
+                                TableColumn.Denomination.id, TableColumn.MajorVariant.id, TableColumn.MinorVariant.id,
+                            ),
+                    ),
+                defaultDetailHiddenByCategory =
+                    mapOf(
+                        "default" to listOf("dyn_Ord ", "dyn_Zst")
+                    ),
+                defaultEditFieldsByCategory =
+                    mapOf(
+                        "default" to listOf(
+                            TableColumn.Country.id, TableColumn.Title.id, TableColumn.CatalogCode.id,
+                            TableColumn.Issued.id, TableColumn.FaceValue.id, TableColumn.Denomination.id,
+                            TableColumn.MajorVariant.id, TableColumn.MinorVariant.id
+                        )
+                    )
             )
     }
 
@@ -105,4 +151,50 @@ class CategoryDefaultsManager(
                 ?: if (id.startsWith("dyn_")) TableColumn.DynamicDetail(id.removePrefix("dyn_")) else null
         }
     }
+
+    fun getDetailDefaultsForCategory(categoryStr: String?): Triple<List<String>, List<String>, List<String>> {
+        val config = getConfig()
+
+        val cat = categoryStr?.lowercase() ?: ""
+        
+        fun resolve(map: Map<String, List<String>>): List<String> {
+            val exactMatch = map.entries.firstOrNull { it.key.equals(cat, ignoreCase = true) }?.value
+            if (exactMatch != null) return exactMatch
+            return when {
+                cat.contains("stamp") -> map["stamp"]
+                cat.contains("coin") -> map["coin"]
+                cat.contains("banknote") || cat.contains("bank note") -> map["banknote"]
+                cat.contains("postcard") -> map["postcard"]
+                cat.contains("comic") -> map["comic"]
+                cat.contains("book") -> map["book"]
+                else -> map["default"]
+            } ?: map["default"] ?: emptyList()
+        }
+
+        val general = resolve(config.defaultDetailGeneralByCategory)
+        val hidden = resolve(config.defaultDetailHiddenByCategory)
+        val specifics = emptyList<String>()
+        
+        return Triple(general, specifics, hidden)
+    }
+
+    fun getEditDefaultsForCategory(categoryStr: String?): List<String> {
+        val config = getConfig()
+
+        val cat = categoryStr?.lowercase() ?: ""
+        
+        val map = config.defaultEditFieldsByCategory
+        val exactMatch = map.entries.firstOrNull { it.key.equals(cat, ignoreCase = true) }?.value
+        if (exactMatch != null) return exactMatch
+        return when {
+            cat.contains("stamp") -> map["stamp"]
+            cat.contains("coin") -> map["coin"]
+            cat.contains("banknote") || cat.contains("bank note") -> map["banknote"]
+            cat.contains("postcard") -> map["postcard"]
+            cat.contains("comic") -> map["comic"]
+            cat.contains("book") -> map["book"]
+            else -> map["default"]
+        } ?: map["default"] ?: emptyList()
+    }
+
 }

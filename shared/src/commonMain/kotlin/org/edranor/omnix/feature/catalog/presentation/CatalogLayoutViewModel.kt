@@ -120,7 +120,8 @@ class CatalogLayoutViewModel(
 
             val cardSettings = settingsManager.loadCardSettings(catId, allCols, schemaDefaultCols)
             val tableSettings = settingsManager.loadTableSettings(catId, allCols, schemaDefaultCols)
-            val detailSettings = settingsManager.loadDetailSettings(catId, allCols)
+            val detailSettings = settingsManager.loadDetailSettings(catId, category?.name, allCols)
+            val editSettings = settingsManager.loadEditSettings(catId, category?.name, allCols)
             val gallerySettings = settingsManager.loadGallerySettings(catId)
 
             _state.update {
@@ -132,6 +133,7 @@ class CatalogLayoutViewModel(
                     tableSettings = tableSettings,
                     detailSettings = detailSettings,
                     gallerySettings = gallerySettings,
+                    editSettings = editSettings,
                 )
             }
         } catch (e: Exception) {
@@ -499,4 +501,17 @@ class CatalogLayoutViewModel(
         _state.update { it.copy(gallerySettings = it.gallerySettings.copy(showImages = show)) }
         settingsManager.saveSetting(activeCategoryId.value, LayoutSettingsManager.SETTING_GALLERY_SHOW_IMAGES, show.toString(), false)
     }
+
+    fun toggleEditField(fieldId: String) {
+        val current = _state.value.editSettings.visibleFields
+        val updated = if (current.contains(fieldId)) current - fieldId else current + fieldId
+        
+        // Ensure they are ordered according to allColumns or simply save the new list
+        val ordered = _state.value.allColumns.filter { it.id in updated }.map { it.id } + 
+                      updated.filter { id -> _state.value.allColumns.none { col -> col.id == id } }
+
+        _state.update { it.copy(editSettings = it.editSettings.copy(visibleFields = ordered)) }
+        settingsManager.saveSetting(activeCategoryId.value, org.edranor.omnix.ui.components.table.LayoutSettingsManager.SETTING_EDIT_VISIBLE_FIELDS, ordered.joinToString(","))
+    }
+
 }

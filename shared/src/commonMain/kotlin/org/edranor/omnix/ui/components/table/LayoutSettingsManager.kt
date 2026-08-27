@@ -50,6 +50,7 @@ class LayoutSettingsManager(
         const val SETTING_DETAIL_GENERAL_FIELDS = "inv_detail_general_fields"
         const val SETTING_DETAIL_SPECIFICS_FIELDS = "inv_detail_specifics_fields"
         const val SETTING_DETAIL_HIDDEN_FIELDS = "inv_detail_hidden_fields"
+        const val SETTING_EDIT_VISIBLE_FIELDS = "inv_edit_visible_fields"
         const val SETTING_GALLERY_ITEM_SIZE = "inv_gallery_item_size"
         const val SETTING_GALLERY_CAPTION_FIELD = "inv_gallery_caption_field"
         const val SETTING_GALLERY_CAPTION_FIELD2 = "inv_gallery_caption_field2"
@@ -159,6 +160,7 @@ class LayoutSettingsManager(
         databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_DETAIL_GENERAL_FIELDS, categoryId))
         databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_DETAIL_SPECIFICS_FIELDS, categoryId))
         databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_DETAIL_HIDDEN_FIELDS, categoryId))
+        databaseSettingsRepository?.deleteSetting(getSettingKey(SETTING_EDIT_VISIBLE_FIELDS, categoryId))
 
         // Reset Columns Properties
         settingsRepository?.removeSetting(getSettingKey(SETTING_COLUMN_WEIGHTS, categoryId))
@@ -239,6 +241,7 @@ class LayoutSettingsManager(
 
     fun loadDetailSettings(
         categoryId: String?,
+        categoryName: String?,
         allColumns: List<TableColumn>,
     ): DetailLayoutSettings {
         val savedGeneral = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_DETAIL_GENERAL_FIELDS, categoryId))
@@ -261,16 +264,11 @@ class LayoutSettingsManager(
 
             specificsList = loadedSpecifics + missingIds
         } else {
-            val defaultGeneral =
-                listOf(
-                    TableColumn.Country.id, TableColumn.Title.id, TableColumn.SourceRef.id,
-                    TableColumn.DataSource.id, TableColumn.CatalogCode.id, TableColumn.Publisher.id,
-                    TableColumn.Category.id, TableColumn.Issued.id, TableColumn.FaceValue.id,
-                    TableColumn.Denomination.id, TableColumn.MajorVariant.id, TableColumn.MinorVariant.id,
-                    TableColumn.Overprint.id,
-                )
-            generalList = allColumns.map { it.id }.filter { it in defaultGeneral }
-            hiddenList = allColumns.map { it.id }.filter { it.startsWith("dyn_Ord ") || it.startsWith("dyn_Zst") }
+            val defaultsManager = org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(databaseSettingsRepository)
+            val defaults = defaultsManager.getDetailDefaultsForCategory(categoryName)
+            
+            generalList = allColumns.map { it.id }.filter { it in defaults.first }
+            hiddenList = allColumns.map { it.id }.filter { it in defaults.third || (it.startsWith("dyn_Ord ") || it.startsWith("dyn_Zst")) }
             specificsList = allColumns.map { it.id }.filter { it !in generalList && it !in hiddenList && it != TableColumn.Image.id }
         }
 
@@ -278,6 +276,27 @@ class LayoutSettingsManager(
 
         return DetailLayoutSettings(generalList, specificsList, hiddenList, abbrMap)
     }
+
+    fun loadEditSettings(
+        categoryId: String?,
+        categoryName: String?,
+        allColumns: List<TableColumn>,
+    ): EditLayoutSettings {
+        val savedVisible = databaseSettingsRepository?.getSetting(getSettingKey(SETTING_EDIT_VISIBLE_FIELDS, categoryId))
+        val allColumnIds = allColumns.map { it.id }.toSet()
+
+        val visibleList: List<String>
+        if (savedVisible != null) {
+            visibleList = if (savedVisible.isBlank()) emptyList() else savedVisible.split(",").filter { it in allColumnIds }
+        } else {
+            val defaultsManager = org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(databaseSettingsRepository)
+            val defaultEditFields = defaultsManager.getEditDefaultsForCategory(categoryName)
+            visibleList = allColumns.map { it.id }.filter { it in defaultEditFields || it.startsWith("dyn_") } // include dynamics by default? Actually, the old logic just used schema. Let's include everything in the schema (i.e. all columns) if it's dynamic, and static only if in defaults.
+        }
+
+        return EditLayoutSettings(visibleList)
+    }
+
 
     fun loadAlignments(categoryId: String?): Map<String, ColumnAlignment> {
         val saved = settingsRepository?.getSetting(getSettingKey(SETTING_COLUMN_ALIGNMENTS, categoryId))

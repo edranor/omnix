@@ -61,6 +61,7 @@ fun EditDetailsTab(
     detailsList: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, String>>,
     availableDynamicKeys: List<String>,
     validationRules: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+    editSettings: org.edranor.omnix.ui.components.table.EditLayoutSettings? = null,
     onUpdateSchema: ((List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) -> Unit)? = null,
     autocompleteValues: Map<String, List<String>>,
     readOnlyKeys: List<String>,
@@ -99,7 +100,15 @@ fun EditDetailsTab(
             val sectionRules =
                 validationRules.filter {
                     val sec = it.section?.takeIf { s -> s.isNotBlank() } ?: defaultSection
-                    it.type != "section" && it.visibility.in_editor != false &&
+                    
+                    val isVisibleInEditor = if (editSettings != null && editSettings.visibleFields.isNotEmpty()) {
+                        val fixedId = org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find { c -> c.id.equals("fix_${it.name}", ignoreCase = true) }?.id
+                        val dynId = "dyn_${it.name}"
+                        editSettings.visibleFields.contains(fixedId) || editSettings.visibleFields.contains(dynId)
+                    } else {
+                        it.visibility.in_editor != false
+                    }
+                    it.type != "section" && isVisibleInEditor &&
                         sec.lowercase() == sectionName.lowercase()
                 }
 
@@ -107,7 +116,14 @@ fun EditDetailsTab(
             val orphanKeysInDetails =
                 if (sectionName.equals(defaultSection, ignoreCase = true)) {
                     detailsList.map { it.first }.filter { key ->
-                        !validationRules.any {
+                        val isVisibleInEditor = if (editSettings != null && editSettings.visibleFields.isNotEmpty()) {
+                            val fixedId = org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find { c -> c.id.equals("fix_${key}", ignoreCase = true) }?.id
+                            val dynId = "dyn_${key}"
+                            editSettings.visibleFields.contains(fixedId) || editSettings.visibleFields.contains(dynId)
+                        } else {
+                            true
+                        }
+                        isVisibleInEditor && !validationRules.any {
                             it.name.equals(key, ignoreCase = true) || it.import_aliases?.any {
                                     a ->
                                 a.equals(key, ignoreCase = true)

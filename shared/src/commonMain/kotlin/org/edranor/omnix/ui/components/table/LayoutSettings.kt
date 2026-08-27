@@ -60,7 +60,13 @@ data class GalleryLayoutSettings(
     val showImages: Boolean = true,
 )
 
+
+data class EditLayoutSettings(
+    val visibleFields: List<String> = emptyList(),
+)
+
 data class LayoutState(
+
     val layoutMode: LayoutMode = LayoutMode.TABLE,
     val allColumns: List<TableColumn> = emptyList(),
     val columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
@@ -69,5 +75,6 @@ data class LayoutState(
     val tableSettings: TableLayoutSettings = TableLayoutSettings(emptyList(), 16f, 0, emptySet(), emptyMap()),
     val gallerySettings: GalleryLayoutSettings = GalleryLayoutSettings(120f, TableColumn.CatalogCode.id, null, false, true),
     val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyList(), emptyList(), emptyMap()),
+    val editSettings: EditLayoutSettings = EditLayoutSettings(emptyList()),
     val isDiscoveringFields: Boolean = false,
 )
