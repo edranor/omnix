@@ -77,6 +77,18 @@ Omnix allows you to completely customize how your items are displayed in the cat
 - **Card View Specifics**: If you are using the Card view, you can also configure image sizes, spacing, how many fields appear in the title, and whether certain fields should repeat in the card body.
 Your layout preferences are saved automatically and travel with your dataset.
 
+
+### Layout Blueprints (Sharing & Syncing Layouts)
+If you spend time perfectly arranging your table columns, gallery card sizes, and the exact arrangement of the fields inside the Item Details editor, you can save those settings as a **Layout Blueprint**. 
+
+1. **Creating a Blueprint**: Open the **Layout Settings** side panel in the Catalog or Inventory screen. Click the **"Save as Layout Blueprint"** (floppy disk) icon. This bakes your entire configuration for that specific category (e.g. "Comics") into your local database.
+2. **Exporting Blueprints**: To transfer your custom blueprints to another computer or a brand new database, click **Layout Blueprints** in the main sidebar. Click the **Export Blueprints** (download) icon at the top. This writes a `factory_defaults.json` file to your `~/.omnix_transfer` folder.
+3. **Importing Blueprints**: On a fresh database (or another machine), place the `factory_defaults.json` in your transfer folder and click the **Import Blueprints** (upload) icon in the Layout Blueprints screen.
+
+**How it works under the hood**:
+When you create a new category (e.g., "Marvel Comics"), Omnix automatically uses fuzzy matching to search your imported blueprints. Because "Marvel Comics" contains "Comics", it will instantly adopt the entire visual layout, image sizing, and item-details schema of the "Comics" blueprint you imported. If no fuzzy match is found, it safely falls back to a universal `"default"` blueprint (which you can also customize by manually editing the exported JSON file).
+
+
 > [!TIP]
 > **Smart Default Layouts**
 > When you view a new category for the very first time (or import one), Omnix detects common categories (e.g., Stamps, Coins, Postcards) and automatically pre-populates your table with a smart, tailored set of default columns (e.g., automatically including *Face Value* for coins, or *Publisher* for postcards). If it's an unrecognized category, it safely falls back to a universal minimum of *Image, Catalog Code, Title,* and *Variant*. You can then use the Layout Editor to add whatever else you need!
