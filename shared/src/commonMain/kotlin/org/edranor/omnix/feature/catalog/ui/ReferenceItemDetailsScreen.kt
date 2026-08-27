@@ -802,7 +802,7 @@ private fun DetailsTab(
             if (field.type == "spacer") {
                 return DetailFieldData(
                     "Spacer",
-                    null,
+                    "BLANK_VALUE",
                     field.visibility.editor_width,
                     field.wrap,
                     field.visibility.alignment,
@@ -1109,10 +1109,12 @@ private fun DetailRow(
         return
     }
 
-    if (alignmentValue.equals("center", ignoreCase = true)) {
+    val isDefaultAlign = alignmentValue.equals("start", ignoreCase = true) || alignmentValue.isBlank()
+    if (!isDefaultAlign) {
+        val arrangement = if (alignmentValue.equals("end", ignoreCase = true)) Arrangement.End else Arrangement.Center
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = arrangement,
             verticalAlignment = Alignment.Top,
         ) {
             Text(
@@ -1122,7 +1124,9 @@ private fun DetailRow(
             )
             Text(
                 text = value ?: "",
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
             )
         }
         return

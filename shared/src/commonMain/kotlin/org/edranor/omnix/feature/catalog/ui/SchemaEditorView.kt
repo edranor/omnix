@@ -27,12 +27,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.material.icons.outlined.FormatAlignCenter
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.*
@@ -642,46 +645,6 @@ fun SchemaEditorView(
                                             }
                                         }
 
-                                        if (field.type != "section" && field.type != "spacer") {
-                                            Spacer(modifier = Modifier.weight(1f))
-                                            Text(
-                                                "Align",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(end = 4.dp),
-                                            )
-                                            val currentAlign = field.visibility.alignment.lowercase()
-                                            val nextAlign =
-                                                when (currentAlign) {
-                                                    "start" -> "center"
-                                                    "center" -> "end"
-                                                    else -> "start"
-                                                }
-                                            val alignIcon =
-                                                when (currentAlign) {
-                                                    "center" -> androidx.compose.material.icons.Icons.Outlined.FormatAlignCenter
-                                                    "end" -> androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignRight
-                                                    else -> androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignLeft
-                                                }
-                                            IconButton(
-                                                onClick = {
-                                                    val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                    if (index != -1) {
-                                                        currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(alignment = nextAlign)))
-                                                        onUpdateSchema(currentSchema.map { it.field })
-                                                    }
-                                                },
-                                                modifier = Modifier.size(32.dp),
-                                            ) {
-                                                Icon(
-                                                    imageVector = alignIcon,
-                                                    contentDescription = "Alignment",
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (field.type == "derived") {
                                         OutlinedTextField(
                                             value = field.template ?: "",
                                             onValueChange = {
