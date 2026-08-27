@@ -822,7 +822,7 @@ private fun DetailsTab(
                     when (normalizedKey) {
                         org.edranor.omnix.feature.catalog.domain.FixedFields.COUNTRY -> item.displayCountry
                         org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE -> item.title
-                        org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF -> item.catalogCode ?: item.sourceCode ?: item.sourceRef
+                        org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF -> item.catalogCode ?: "n/a"
                         org.edranor.omnix.feature.catalog.domain.FixedFields.SOURCE_REF -> item.sourceRef
                         org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE -> item.sourceFullName ?: item.sourceCode
                         org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE_CODE -> item.sourceCode
