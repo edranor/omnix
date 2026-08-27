@@ -61,7 +61,10 @@ class CategoryDefaultsManager(
         val savedJson = databaseSettingsRepository.getSetting(SETTING_CATEGORY_DEFAULTS)
         if (savedJson.isNullOrBlank()) {
             val launcher = org.edranor.omnix.core.utils.ExternalToolsLauncher()
-            val transferDir = launcher.getTransferDir()
+            var transferDir: String? = null
+            if (transferDir.isNullOrBlank()) {
+                transferDir = launcher.getTransferDir()
+            }
             val externalConfig = launcher.readTextFile(transferDir, "factory_defaults.json")
             if (externalConfig != null) {
                 try {

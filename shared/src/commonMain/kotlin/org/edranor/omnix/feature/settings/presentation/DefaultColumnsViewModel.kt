@@ -23,6 +23,7 @@ data class DefaultColumnsState(
 
 class DefaultColumnsViewModel(
     private val databaseSettingsRepository: DatabaseSettingsRepository?,
+    private val settingsRepository: org.edranor.omnix.data.repository.SettingsRepository? = null,
 ) : ViewModel() {
     private val categoryDefaultsManager = CategoryDefaultsManager(databaseSettingsRepository)
 
@@ -117,6 +118,14 @@ class DefaultColumnsViewModel(
                 defaultEditFieldsByCategory = currentMappedEdit,
             )
         }
+    }
+
+    fun getTransferDir(): String {
+        var dir = settingsRepository?.defaultTransferLocation?.value
+        if (dir.isNullOrBlank()) {
+            dir = org.edranor.omnix.core.utils.ExternalToolsLauncher().getTransferDir()
+        }
+        return dir
     }
 
     fun getExportJson(): String {

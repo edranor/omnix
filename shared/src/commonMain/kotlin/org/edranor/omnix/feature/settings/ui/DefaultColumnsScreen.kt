@@ -60,7 +60,7 @@ fun DefaultColumnsScreen(
                         onClick = {
                             scope.launch(Dispatchers.Default) {
                                 val launcher = org.edranor.omnix.core.utils.ExternalToolsLauncher()
-                                val transferDir = launcher.getTransferDir()
+                                val transferDir = viewModel.getTransferDir()
                                 launcher.writeTextFile(transferDir, "factory_defaults.json", viewModel.getExportJson())
                                 showExportSuccess = true
                             }
@@ -81,7 +81,7 @@ fun DefaultColumnsScreen(
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             if (showImportDialog) {
                 val launcher = remember { org.edranor.omnix.core.utils.ExternalToolsLauncher() }
-                val transferDir = remember { launcher.getTransferDir() }
+                val transferDir = remember { viewModel.getTransferDir() }
                 // Stub file list for compose multiplatform, ideally we'd read directory contents.
                 // For MVP, we will assume the file is always factory_defaults.json
                 AlertDialog(
