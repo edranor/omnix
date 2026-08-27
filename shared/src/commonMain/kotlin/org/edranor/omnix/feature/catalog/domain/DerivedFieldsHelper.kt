@@ -29,12 +29,14 @@ object DerivedFieldsHelper {
      *
      * @param details The original item details as a JsonObject.
      * @param schema The list of field definitions for the category.
+     * @param itemContext The full item context serialized as a JsonObject for dot-notation resolution.
      * @return A new JsonObject containing the updated derived fields.
      */
     fun applyDerivedFields(
         details: JsonObject,
         schema: List<FieldDefinition>,
         nativeFields: Map<String, String> = emptyMap(),
+        itemContext: JsonObject = buildJsonObject {},
     ): JsonObject {
         val mutableDetails = details.toMutableMap()
 
@@ -49,29 +51,69 @@ object DerivedFieldsHelper {
             for (match in matches) {
                 val tokenStr = match.groupValues[1]
                 val parts = tokenStr.split("|", limit = 2)
-                val fieldName = parts[0]
+                var fieldName = parts[0].trim()
                 val fallbackValue = if (parts.size > 1) parts[1] else ""
 
-                val normalizedFieldName = fieldName.replace("_", " ")
-                val normalizedKey = FixedFields.ALL.firstOrNull { it.equals(normalizedFieldName, ignoreCase = true) }
-
-                var fieldValue = ""
-                if (normalizedKey != null && nativeFields.containsKey(normalizedKey)) {
-                    fieldValue = nativeFields[normalizedKey] ?: ""
-                } else {
-                    val matchingKey = details.keys.firstOrNull { it.equals(fieldName, ignoreCase = true) }
-                    fieldValue = matchingKey?.let { key ->
-                        details[key]?.let {
-                            if (it is JsonPrimitive && it.isString) it.content else it.toString()
-                        }
-                    } ?: ""
+                if (fieldName.startsWith("item.", ignoreCase = true)) {
+                    fieldName = fieldName.substring(5)
                 }
 
-                if (fieldValue.isBlank()) {
+                val mappedFieldName =
+                    when (fieldName.lowercase().replace("_", " ")) {
+                        "title" -> "title"
+                        "catalog ref", "catalog code" -> "catalogCode"
+                        "publisher", "publisher name" -> "defaultCatalogFullName"
+                        "publisher code" -> "catalogCode"
+                        "country" -> "countryName"
+                        "issue date" -> "issueDate"
+                        "face value" -> "faceValue"
+                        "denomination" -> "denominationName"
+                        "source ref" -> "sourceRef"
+                        "data source" -> "sourceFullName"
+                        "data source code" -> "sourceCode"
+                        else -> fieldName.replace(" ", "_") // simple fallback for camelCase json paths
+                    }
+
+                // 1. Try to resolve from the strongly typed context model using dot-notation
+                var fieldValue = JsonPathResolver.resolve(itemContext, mappedFieldName)
+
+                // 2. Try falling back to the original field name in the context model
+                if (fieldValue.isNullOrBlank()) {
+                    fieldValue = JsonPathResolver.resolve(itemContext, fieldName)
+                }
+
+                // 2b. Native Fields check
+                if (fieldValue.isNullOrBlank()) {
+                    val normalizedKey = FixedFields.ALL.firstOrNull { it.equals(mappedFieldName, ignoreCase = true) }
+                    if (normalizedKey != null && nativeFields.containsKey(normalizedKey)) {
+                        fieldValue = nativeFields[normalizedKey]
+                    }
+                }
+
+                // 3. Try to resolve from the details JSON block
+                if (fieldValue.isNullOrBlank()) {
+                    fieldValue = JsonPathResolver.resolve(details, mappedFieldName)
+                }
+
+                if (fieldValue.isNullOrBlank()) {
+                    fieldValue = JsonPathResolver.resolve(details, fieldName)
+                }
+
+                // 4. Exact match on details keys
+                if (fieldValue.isNullOrBlank()) {
+                    val matchingKey = details.keys.firstOrNull { it.equals(fieldName, ignoreCase = true) }
+                    fieldValue =
+                        matchingKey?.let { key ->
+                            val v = details[key]
+                            if (v is JsonPrimitive && v.isString) v.content else v?.toString()
+                        }
+                }
+
+                if (fieldValue.isNullOrBlank()) {
                     fieldValue = fallbackValue
                 }
 
-                result = result.replace(match.value, fieldValue)
+                result = result.replace(match.value, fieldValue ?: "")
             }
 
             mutableDetails[derivedField.name] = JsonPrimitive(result)

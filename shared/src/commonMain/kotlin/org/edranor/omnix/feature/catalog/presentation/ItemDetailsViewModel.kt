@@ -406,24 +406,23 @@ class ItemDetailsViewModel(
                 }
             }
 
-        val nativeFields =
-            mapOf(
-                org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE to title,
-                org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE to (issueDate ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE to (faceValue ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION to (denominationText ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF to (item.value?.catalogCode ?: "n/a"),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.SOURCE_REF to (item.value?.sourceRef ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE to (item.value?.sourceFullName ?: item.value?.sourceCode ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE_CODE to (item.value?.sourceCode ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.COUNTRY to (item.value?.displayCountry ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.PUBLISHER to (item.value?.defaultCatalogFullName ?: item.value?.defaultCatalogName ?: ""),
+        val updatedItemContext =
+            currentItem.copy(
+                title = title,
+                issueDate = issueDate,
+                faceValue = faceValue,
+                denominationName = denominationText,
             )
+        val contextJson =
+            kotlinx.serialization.json.Json.encodeToJsonElement(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel.serializer(),
+                updatedItemContext,
+            ) as kotlinx.serialization.json.JsonObject
         val finalDetailsWithDerived =
             org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
                 updatedDetails,
                 _validationRules.value,
-                nativeFields,
+                itemContext = contextJson,
             )
 
         val issueYear = issueDate?.take(4)?.toLongOrNull()
@@ -490,24 +489,16 @@ class ItemDetailsViewModel(
                 }
             }
 
-        val nativeFields =
-            mapOf(
-                org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE to currentItem.title,
-                org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE to (currentItem.issueDate ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE to (currentItem.faceValue?.toString() ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION to (currentItem.denominationName ?: currentItem.denominationSymbol ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF to (currentItem.catalogCode ?: "n/a"),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.SOURCE_REF to (currentItem.sourceRef ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE to (currentItem.sourceFullName ?: currentItem.sourceCode ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE_CODE to (currentItem.sourceCode ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.COUNTRY to (currentItem.displayCountry ?: ""),
-                org.edranor.omnix.feature.catalog.domain.FixedFields.PUBLISHER to (currentItem.defaultCatalogFullName ?: currentItem.defaultCatalogName ?: ""),
-            )
+        val contextJson =
+            kotlinx.serialization.json.Json.encodeToJsonElement(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel.serializer(),
+                currentItem,
+            ) as kotlinx.serialization.json.JsonObject
         val finalDetailsWithDerived =
             org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
                 updatedDetails,
                 _validationRules.value,
-                nativeFields,
+                itemContext = contextJson,
             )
 
         viewModelScope.launch {

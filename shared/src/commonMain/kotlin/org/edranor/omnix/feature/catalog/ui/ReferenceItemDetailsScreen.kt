@@ -796,6 +796,14 @@ private fun DetailsTab(
             }
         }
 
+        val itemContext =
+            remember(item) {
+                kotlinx.serialization.json.Json.encodeToJsonElement(
+                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel.serializer(),
+                    item,
+                ) as kotlinx.serialization.json.JsonObject
+            }
+
         fun getFieldValue(field: org.edranor.omnix.feature.catalog.domain.FieldDefinition): DetailFieldData {
             val key = field.name
             if (field.type == "spacer") {
@@ -829,17 +837,25 @@ private fun DetailsTab(
                     val fallback = if (parts.size > 1) parts[1] else ""
 
                     val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
-                    val normalizedName =
+                    val mappedFieldName =
                         when (cleanFieldName.lowercase().replace("_", " ")) {
-                            "catalog ref", "catalog code", "source ref" -> org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF
-                            "issue date" -> org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE
-                            "face value" -> org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE
+                            "title" -> "title"
+                            "catalog ref", "catalog code" -> "catalogCode"
+                            "publisher", "publisher name" -> "defaultCatalogFullName"
+                            "publisher code" -> "catalogCode"
+                            "country" -> "countryName"
+                            "issue date" -> "issueDate"
+                            "face value" -> "faceValue"
+                            "denomination" -> "denominationName"
+                            "source ref" -> "sourceRef"
+                            "data source" -> "sourceFullName"
+                            "data source code" -> "sourceCode"
                             "variant description" -> org.edranor.omnix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION
-                            else -> cleanFieldName
+                            else -> cleanFieldName.replace(" ", "_")
                         }
                     val fieldDef =
-                        schema.firstOrNull { it.name.equals(normalizedName, ignoreCase = true) }
-                            ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = normalizedName, type = "text")
+                        schema.firstOrNull { it.name.equals(mappedFieldName, ignoreCase = true) }
+                            ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = mappedFieldName, type = "text")
 
                     var valStr = getFieldValue(fieldDef).value ?: ""
                     if (valStr.isBlank() || valStr == "n/a") valStr = fallback
@@ -875,7 +891,11 @@ private fun DetailsTab(
                     }
                 } else {
                     val aliases = field.import_aliases ?: emptyList()
-                    item.details[key]?.jsonPrimitive?.content ?: aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.content }
+                    var v = item.details[key]?.jsonPrimitive?.content ?: aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.content }
+                    if (v == null) {
+                        v = org.edranor.omnix.feature.catalog.domain.JsonPathResolver.resolve(itemContext, key)
+                    }
+                    v
                 }
             return DetailFieldData(
                 field.label ?: field.name,
