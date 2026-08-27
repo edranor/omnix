@@ -16,6 +16,7 @@ data class DefaultColumnsConfig(
     // Card Settings Blueprints
     val defaultCardSettingsByCategory: Map<String, CardBlueprint> = emptyMap(),
     val defaultGallerySettingsByCategory: Map<String, GalleryBlueprint> = emptyMap(),
+    val defaultSchemaDefinitionsByCategory: Map<String, String> = emptyMap(),
 )
 
 @Serializable

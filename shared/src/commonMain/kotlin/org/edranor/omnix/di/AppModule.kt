@@ -79,6 +79,7 @@ val appModule =
                 getOrNull(),
                 getOrNull(),
                 getOrNull(),
+                getOrNull(),
             )
         }
         factory { TransformationRulesViewModel(get(), get(), get(), get()) }
@@ -132,7 +133,7 @@ val repositoryModule =
         factory { ReferenceItemsRepository(get(), get()) }
         factory { org.edranor.omnix.feature.inventory.data.InventoryRepository(get(), get()) }
         single { org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(get()) }
-        factory { CategoriesRepository(get(), get()) }
+        factory { CategoriesRepository(get(), get(), getOrNull()) }
         factory { PublishersRepository(get()) }
         factory { CountriesRepository(get()) }
         factory { DataSourcesRepository(get()) }

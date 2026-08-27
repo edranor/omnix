@@ -88,6 +88,7 @@ fun SchemaEditorView(
     onUpdateShowTagsAsTab: ((Boolean) -> Unit)? = null,
     onToggleSide: (() -> Unit)? = null,
     onClose: () -> Unit,
+    onSaveAsBlueprint: ((List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>, () -> Unit) -> Unit)? = null,
 ) {
     val currentSchema = remember { mutableStateListOf(*schema.map { EditorField(field = it) }.toTypedArray()) }
     val listState = rememberLazyListState()
@@ -164,6 +165,39 @@ fun SchemaEditorView(
                         contentDescription = if (showSavedFeedback) "Saved" else "Save Layout",
                         tint = if (showSavedFeedback) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+            if (onSaveAsBlueprint != null) {
+                var showBlueprintSavedFeedback by remember { mutableStateOf(false) }
+                TooltipBox(
+                    positionProvider =
+                        TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = androidx.compose.material3.TooltipAnchorPosition.Below,
+                        ),
+                    tooltip = {
+                        PlainTooltip {
+                            Text(
+                                if (showBlueprintSavedFeedback) "Saved as Factory Default" else "Save as Factory Default",
+                            )
+                        }
+                    },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = {
+                        onSaveAsBlueprint(currentSchema.map { it.field }) {
+                            coroutineScope.launch {
+                                showBlueprintSavedFeedback = true
+                                delay(2000)
+                                showBlueprintSavedFeedback = false
+                            }
+                        }
+                    }) {
+                        Icon(
+                            imageVector = if (showBlueprintSavedFeedback) Icons.Default.Check else Icons.Outlined.Save,
+                            contentDescription = if (showBlueprintSavedFeedback) "Saved as Factory Default" else "Save as Factory Default",
+                            tint = if (showBlueprintSavedFeedback) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             if (onToggleSide != null) {

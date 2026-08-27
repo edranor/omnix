@@ -635,6 +635,7 @@ fun ReferenceItemDetailsScreen(
                                     onUpdateShowTagsAsTab = settingsViewModel::updateShowTagsAsTab,
                                     onToggleSide = { panelOnLeft = !panelOnLeft },
                                     onClose = { showSettings = false },
+                                    onSaveAsBlueprint = { schema, onSuccess -> viewModel.saveCategorySchemaAsBlueprint(schema, onSuccess) },
                                 )
                             }
                         }

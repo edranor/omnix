@@ -39,6 +39,7 @@ import kotlin.uuid.Uuid
 class CategoriesRepository(
     private val database: OmnixDatabase,
     private val categoryGradingDefaultsManager: org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager,
+    private val databaseSettingsRepository: org.edranor.omnix.data.repository.DatabaseSettingsRepository? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val queries = database.collectiblesQueries
@@ -178,7 +179,15 @@ class CategoriesRepository(
     ) {
         val newId = Uuid.random().toString()
         val finalCode = if (code.isNullOrBlank()) name.lowercase().replace(Regex("[^a-z0-9]"), "_") else code
-        val finalSchema = if (schemaDefinition.isNullOrBlank()) "[]" else schemaDefinition
+        val factorySchema =
+            if (databaseSettingsRepository != null) {
+                org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(
+                    databaseSettingsRepository,
+                ).getFactorySchemaDefinitionForCategory(name)
+            } else {
+                "[]"
+            }
+        val finalSchema = if (schemaDefinition.isNullOrBlank() || schemaDefinition == "[]") factorySchema else schemaDefinition
         val inventorySchemaToInsert =
             categoryGradingDefaultsManager.getDefaultInventorySchemaJson(
                 finalCode,

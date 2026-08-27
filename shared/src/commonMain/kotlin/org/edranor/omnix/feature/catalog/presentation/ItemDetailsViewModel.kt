@@ -53,6 +53,7 @@ class ItemDetailsViewModel(
     private val dataSourcesRepository: org.edranor.omnix.feature.referencedata.data.DataSourcesRepository? = null,
     private val customToolsManager: CustomToolsManager? = null,
     private val toolExecutor: ToolExecutor? = null,
+    private val databaseSettingsRepository: org.edranor.omnix.data.repository.DatabaseSettingsRepository? = null,
 ) : ViewModel() {
     private val _customTools = MutableStateFlow<List<CustomTool>>(emptyList())
     val customTools: StateFlow<List<CustomTool>> = _customTools.asStateFlow()
@@ -610,5 +611,30 @@ class ItemDetailsViewModel(
         )
 
         loadItem(currentItem.id)
+    }
+
+    fun saveCategorySchemaAsBlueprint(
+        newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+        onSuccess: () -> Unit = {},
+    ) {
+        val currentItem = item.value ?: return
+        val categoryId = currentItem.categoryId ?: return
+        val category = categoriesRepository?.getCategoryById(categoryId) ?: return
+
+        val newSchemaStr =
+            kotlinx.serialization.json.Json.encodeToString(
+                kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+                newSchema,
+            )
+
+        if (databaseSettingsRepository != null) {
+            val defaultsManager = org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(databaseSettingsRepository)
+            val config = defaultsManager.getConfig()
+            val newMap = config.defaultSchemaDefinitionsByCategory.toMutableMap()
+            val catStr = category.name.lowercase().trim()
+            newMap[catStr] = newSchemaStr
+            defaultsManager.saveConfig(config.copy(defaultSchemaDefinitionsByCategory = newMap))
+            onSuccess()
+        }
     }
 }

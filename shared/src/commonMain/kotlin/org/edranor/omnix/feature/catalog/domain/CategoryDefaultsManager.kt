@@ -170,4 +170,9 @@ class CategoryDefaultsManager(
         val config = getConfig()
         return resolveMatch(config.defaultGallerySettingsByCategory, categoryStr)
     }
+
+    fun getFactorySchemaDefinitionForCategory(categoryStr: String?): String {
+        val config = getConfig()
+        return resolveMatch(config.defaultSchemaDefinitionsByCategory, categoryStr) ?: "[]"
+    }
 }
