@@ -1125,7 +1125,7 @@ private fun DetailRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = if (value.isNullOrBlank()) "—" else value,
+                text = if (value.isNullOrBlank()) "n/a" else value,
                 style = MaterialTheme.typography.bodyMedium,
                 color =
                     if (value.isNullOrBlank()) {
@@ -1155,7 +1155,7 @@ private fun DetailRow(
         )
         if (value.isNullOrBlank()) {
             Text(
-                text = "—",
+                text = "n/a",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
