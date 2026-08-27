@@ -738,23 +738,30 @@ fun SchemaEditorView(
                                             verticalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier =
-                                                        Modifier.weight(1f).clickable {
-                                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                            if (index != -1) {
-                                                                currentSchema[index] = editorField.copy(field = field.copy(read_only = !field.read_only))
-                                                                onUpdateSchema(currentSchema.map { it.field })
-                                                            }
-                                                        },
-                                                ) {
-                                                    androidx.compose.material3.Checkbox(checked = field.read_only, onCheckedChange = null)
-                                                    Text(
-                                                        "Read Only",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        modifier = Modifier.padding(start = 4.dp),
-                                                    )
+                                                if (field.type != "image") {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        modifier =
+                                                            Modifier.weight(1f).clickable {
+                                                                val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                                if (index != -1) {
+                                                                    currentSchema[index] = editorField.copy(field = field.copy(read_only = !field.read_only))
+                                                                    onUpdateSchema(currentSchema.map { it.field })
+                                                                }
+                                                            },
+                                                    ) {
+                                                        androidx.compose.material3.Checkbox(
+                                                            checked = field.read_only,
+                                                            onCheckedChange = null,
+                                                        )
+                                                        Text(
+                                                            "Read Only",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            modifier = Modifier.padding(start = 4.dp),
+                                                        )
+                                                    }
+                                                } else {
+                                                    Spacer(modifier = Modifier.weight(1f))
                                                 }
 
                                                 Row(
@@ -781,23 +788,27 @@ fun SchemaEditorView(
                                             }
 
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier =
-                                                        Modifier.weight(1f).clickable {
-                                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                            if (index != -1) {
-                                                                currentSchema[index] = editorField.copy(field = field.copy(wrap = !field.wrap))
-                                                                onUpdateSchema(currentSchema.map { it.field })
-                                                            }
-                                                        },
-                                                ) {
-                                                    androidx.compose.material3.Checkbox(checked = field.wrap, onCheckedChange = null)
-                                                    Text(
-                                                        "Wrap",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        modifier = Modifier.padding(start = 4.dp),
-                                                    )
+                                                if (field.type != "image") {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        modifier =
+                                                            Modifier.weight(1f).clickable {
+                                                                val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                                if (index != -1) {
+                                                                    currentSchema[index] = editorField.copy(field = field.copy(wrap = !field.wrap))
+                                                                    onUpdateSchema(currentSchema.map { it.field })
+                                                                }
+                                                            },
+                                                    ) {
+                                                        androidx.compose.material3.Checkbox(checked = field.wrap, onCheckedChange = null)
+                                                        Text(
+                                                            "Wrap",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            modifier = Modifier.padding(start = 4.dp),
+                                                        )
+                                                    }
+                                                } else {
+                                                    Spacer(modifier = Modifier.weight(1f))
                                                 }
 
                                                 Row(
