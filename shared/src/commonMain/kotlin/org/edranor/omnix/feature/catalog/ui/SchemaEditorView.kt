@@ -464,7 +464,8 @@ fun SchemaEditorView(
                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                                         )
                                     } else {
-                                        Text(field.name, style = MaterialTheme.typography.bodyLarge)
+                                        val displayName = if (field.type == "image") "Images" else field.name
+                                        Text(displayName, style = MaterialTheme.typography.bodyLarge)
                                         if (field.type == "spacer") {
                                             Text(
                                                 "Spacer",
@@ -565,10 +566,10 @@ fun SchemaEditorView(
                                                     availableFields =
                                                         (
                                                             org.edranor.omnix.feature.catalog.domain.FormulaBindings.UI_DROPDOWN_OPTIONS +
-                                                                currentSchema.map {
+                                                                currentSchema.filter { it.field.type != "image" && it.field.type != "spacer" }.map {
                                                                     it.field.name
                                                                 }
-                                                        ).filter { it.isNotBlank() && it != "Images" && it != "Spacer" }.distinct().sorted(),
+                                                        ).filter { it.isNotBlank() && !it.startsWith("Images_") && it != "Images" && it != "Spacer" }.distinct().sorted(),
                                                     onDismissRequest = { sectionFormulaMenuExpanded = false },
                                                     onSave = { newTemplate ->
                                                         editNameValue = newTemplate
@@ -752,10 +753,10 @@ fun SchemaEditorView(
                                                     availableFields =
                                                         (
                                                             org.edranor.omnix.feature.catalog.domain.FormulaBindings.UI_DROPDOWN_OPTIONS +
-                                                                currentSchema.map {
+                                                                currentSchema.filter { it.field.type != "image" && it.field.type != "spacer" }.map {
                                                                     it.field.name
                                                                 }
-                                                        ).filter { it.isNotBlank() && it != "Images" && it != "Spacer" }.distinct().sorted(),
+                                                        ).filter { it.isNotBlank() && !it.startsWith("Images_") && it != "Images" && it != "Spacer" }.distinct().sorted(),
                                                     onDismissRequest = { formulaMenuExpanded = false },
                                                     onSave = { newTemplate ->
                                                         val index = currentSchema.indexOfFirst { it.id == editorField.id }
