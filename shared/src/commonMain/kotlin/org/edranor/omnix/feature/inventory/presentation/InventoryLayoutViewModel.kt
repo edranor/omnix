@@ -120,7 +120,8 @@ class InventoryLayoutViewModel(
 
             val cardSettings = settingsManager.loadCardSettings(catId, allCols, schemaDefaultCols)
             val tableSettings = settingsManager.loadTableSettings(catId, allCols, schemaDefaultCols)
-            val detailSettings = settingsManager.loadDetailSettings(catId, allCols)
+            val detailSettings = settingsManager.loadDetailSettings(catId, category?.name, allCols)
+            val editSettings = settingsManager.loadEditSettings(catId, category?.name, allCols)
             val gallerySettings = settingsManager.loadGallerySettings(catId)
 
             _state.update {
@@ -132,6 +133,7 @@ class InventoryLayoutViewModel(
                     tableSettings = tableSettings,
                     detailSettings = detailSettings,
                     gallerySettings = gallerySettings,
+                    editSettings = editSettings,
                 )
             }
         } catch (e: Exception) {
