@@ -1374,7 +1374,7 @@ private fun ImagesTab(
                         shape = MaterialTheme.shapes.medium,
                     ) {
                         Box(
-                            modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
+                            modifier = Modifier.fillMaxSize().padding(32.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Surface(
