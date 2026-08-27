@@ -732,7 +732,7 @@ fun SchemaEditorView(
                                         }
                                     }
 
-                                    if (!isSection && field.type != "image") {
+                                    if (!isSection) {
                                         Column(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalArrangement = Arrangement.spacedBy(4.dp),
