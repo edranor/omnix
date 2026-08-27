@@ -97,12 +97,18 @@ fun EditDetailsTab(
         val sortedSections = orderedSections
 
         sortedSections.forEach { sectionName ->
+            val sectionDef = validationRules.firstOrNull { it.type == "section" && it.name.equals(sectionName, ignoreCase = true) }
+            val isSectionVisible = sectionDef?.visibility?.in_editor != false
+            if (!isSectionVisible) return@forEach
+
             val sectionRules =
                 validationRules.filter {
                     val sec = it.section?.takeIf { s -> s.isNotBlank() } ?: defaultSection
 
                     val isVisibleInEditor =
-                        if (editSettings != null && editSettings.visibleFields.isNotEmpty()) {
+                        if (it.visibility.in_editor == false) {
+                            false
+                        } else if (editSettings != null && editSettings.visibleFields.isNotEmpty()) {
                             val fixedId =
                                 org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
                                         c ->
@@ -111,7 +117,7 @@ fun EditDetailsTab(
                             val dynId = "dyn_${it.name}"
                             editSettings.visibleFields.contains(fixedId) || editSettings.visibleFields.contains(dynId)
                         } else {
-                            it.visibility.in_editor != false
+                            true
                         }
                     it.type != "section" && isVisibleInEditor &&
                         sec.lowercase() == sectionName.lowercase()
@@ -159,10 +165,36 @@ fun EditDetailsTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val sectionLabel =
+                        val rawSectionLabel =
                             validationRules.firstOrNull {
                                 it.type == "section" && it.name.equals(sectionName, ignoreCase = true)
                             }?.label ?: sectionName
+
+                        var sectionLabel = rawSectionLabel
+                        val regex = Regex("\\{([^}]+)\\}")
+                        regex.findAll(rawSectionLabel).forEach { match ->
+                            val fieldName = match.groupValues[1].trim()
+                            val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
+                            val normalizedName =
+                                when (cleanFieldName.lowercase().replace("_", " ")) {
+                                    "catalog ref", "catalog code", "source ref" -> "Catalog Ref"
+                                    "issue date" -> "Issue Date"
+                                    "face value" -> "Face Value"
+                                    else -> cleanFieldName
+                                }
+                            val value =
+                                when (normalizedName.lowercase()) {
+                                    "catalog ref" -> catalogRef.takeIf { it.isNotBlank() } ?: "n/a"
+                                    "title" -> title.takeIf { it.isNotBlank() } ?: "Untitled"
+                                    "issue date" -> issueDate
+                                    "face value" -> faceValue
+                                    "country", "display country" -> displayCountry
+                                    "publisher" -> publisherName
+                                    else -> detailsList.firstOrNull { it.first.equals(normalizedName, ignoreCase = true) }?.second ?: ""
+                                }
+                            sectionLabel = sectionLabel.replace(match.value, value)
+                        }
+
                         Text(
                             sectionLabel.uppercase(),
                             style = MaterialTheme.typography.labelSmall,

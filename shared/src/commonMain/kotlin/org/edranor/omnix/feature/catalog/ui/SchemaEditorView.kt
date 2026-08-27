@@ -255,7 +255,7 @@ fun SchemaEditorView(
                                 section = null,
                                 visibility = org.edranor.omnix.feature.catalog.domain.FieldVisibility(editor_width = "full"),
                             )
-                        currentSchema.add(0, EditorField(field = newSpacer))
+                        currentSchema.add(EditorField(field = newSpacer))
                         onUpdateSchema(currentSchema.map { it.field })
                     },
                 ) {
@@ -308,7 +308,7 @@ fun SchemaEditorView(
                                 section = null,
                                 visibility = org.edranor.omnix.feature.catalog.domain.FieldVisibility(editor_width = "small"),
                             )
-                        currentSchema.add(0, EditorField(field = newImage))
+                        currentSchema.add(EditorField(field = newImage))
                         onUpdateSchema(currentSchema.map { it.field })
                     },
                 ) {
@@ -339,7 +339,7 @@ fun SchemaEditorView(
                                             type = "text",
                                             section = null,
                                         )
-                                    currentSchema.add(0, EditorField(field = newField))
+                                    currentSchema.add(EditorField(field = newField))
                                     onUpdateSchema(currentSchema.map { it.field })
                                 }
                                 showAddField = false
@@ -375,7 +375,7 @@ fun SchemaEditorView(
                                             type = "section",
                                             section = null,
                                         )
-                                    currentSchema.add(0, EditorField(field = newSection))
+                                    currentSchema.add(EditorField(field = newSection))
                                     onUpdateSchema(currentSchema.map { it.field })
                                 }
                                 showAddSection = false
@@ -659,7 +659,7 @@ fun SchemaEditorView(
                                         )
                                     }
                                 }
-                                if (field.type != "spacer") {
+                                if (true) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -753,7 +753,7 @@ fun SchemaEditorView(
                                         }
                                     }
 
-                                    if (!isSection) {
+                                    if (true) { // checkboxes block
                                         Column(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalArrangement = Arrangement.spacedBy(4.dp),

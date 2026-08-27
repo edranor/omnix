@@ -1002,7 +1002,7 @@ private fun DetailGrid(
             validItems.map { item ->
                 val fieldWidth = item.widthCols.lowercase()
                 when (fieldWidth) {
-                    "tiny" -> 3
+                    "tiny", "x-small" -> 3
                     "small" -> 4
                     "medium" -> 6
                     "large" -> 8
