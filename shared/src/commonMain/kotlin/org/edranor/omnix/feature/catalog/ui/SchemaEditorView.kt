@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FormatAlignCenter
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -555,44 +556,36 @@ fun SchemaEditorView(
                                             },
                                         )
                                         if (field.type == "section") {
-                                            Box {
-                                                IconButton(onClick = { sectionFormulaMenuExpanded = true }) {
-                                                    Icon(Icons.Default.ExpandMore, contentDescription = "Insert Field")
-                                                }
-                                                DropdownMenu(
-                                                    expanded = sectionFormulaMenuExpanded,
-                                                    onDismissRequest = { sectionFormulaMenuExpanded = false },
-                                                ) {
-                                                    val availableFields =
+                                            IconButton(onClick = { sectionFormulaMenuExpanded = true }) {
+                                                Icon(Icons.Outlined.Edit, contentDescription = "Open Formula Editor")
+                                            }
+                                            if (sectionFormulaMenuExpanded) {
+                                                FormulaEditorDialog(
+                                                    initialTemplate = editNameValue,
+                                                    availableFields =
                                                         (
-                                                            org.edranor.omnix.feature.catalog.domain.FixedFields.ALL +
+                                                            org.edranor.omnix.feature.catalog.domain.FormulaBindings.UI_DROPDOWN_OPTIONS +
                                                                 currentSchema.map {
                                                                     it.field.name
                                                                 }
-                                                        ).filter { it.isNotBlank() && it != "Images" && it != "Spacer" }.distinct().sorted()
-                                                    availableFields.forEach { fName ->
-                                                        DropdownMenuItem(
-                                                            text = { Text(fName) },
-                                                            onClick = {
-                                                                val currentText = editNameValue
-                                                                val newText = currentText + "{${fName.replace(" ", "_").lowercase()}}"
-                                                                editNameValue = newText
-                                                                val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                                if (index != -1) {
-                                                                    val oldName = field.name
-                                                                    currentSchema[index] = editorField.copy(field = field.copy(name = newText))
-                                                                    for (i in currentSchema.indices) {
-                                                                        if (currentSchema[i].field.section == oldName) {
-                                                                            currentSchema[i] = currentSchema[i].copy(field = currentSchema[i].field.copy(section = newText))
-                                                                        }
-                                                                    }
-                                                                    onUpdateSchema(currentSchema.map { f -> f.field })
+                                                        ).filter { it.isNotBlank() && it != "Images" && it != "Spacer" }.distinct().sorted(),
+                                                    onDismissRequest = { sectionFormulaMenuExpanded = false },
+                                                    onSave = { newTemplate ->
+                                                        editNameValue = newTemplate
+                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                        if (index != -1) {
+                                                            val oldName = field.name
+                                                            currentSchema[index] = editorField.copy(field = field.copy(name = newTemplate))
+                                                            for (i in currentSchema.indices) {
+                                                                if (currentSchema[i].field.section == oldName) {
+                                                                    currentSchema[i] = currentSchema[i].copy(field = currentSchema[i].field.copy(section = newTemplate))
                                                                 }
-                                                                sectionFormulaMenuExpanded = false
-                                                            },
-                                                        )
-                                                    }
-                                                }
+                                                            }
+                                                            onUpdateSchema(currentSchema.map { f -> f.field })
+                                                        }
+                                                        sectionFormulaMenuExpanded = false
+                                                    },
+                                                )
                                             }
                                         }
                                     }
@@ -720,40 +713,32 @@ fun SchemaEditorView(
                                                 singleLine = true,
                                                 textStyle = MaterialTheme.typography.bodyMedium,
                                                 trailingIcon = {
-                                                    Box {
-                                                        IconButton(onClick = { formulaMenuExpanded = true }) {
-                                                            Icon(Icons.Default.ExpandMore, contentDescription = "Insert Field")
-                                                        }
-                                                        DropdownMenu(
-                                                            expanded = formulaMenuExpanded,
-                                                            onDismissRequest = { formulaMenuExpanded = false },
-                                                        ) {
-                                                            val availableFields =
-                                                                (
-                                                                    org.edranor.omnix.feature.catalog.domain.FixedFields.ALL +
-                                                                        currentSchema.map {
-                                                                            it.field.name
-                                                                        }
-                                                                ).filter { it.isNotBlank() && it != "Images" && it != "Spacer" }.distinct().sorted()
-                                                            availableFields.forEach { fName ->
-                                                                DropdownMenuItem(
-                                                                    text = { Text(fName) },
-                                                                    onClick = {
-                                                                        val currentText = field.template ?: ""
-                                                                        val newText = currentText + "{${fName.replace(" ", "_").lowercase()}}"
-                                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                                        if (index != -1) {
-                                                                            currentSchema[index] = editorField.copy(field = field.copy(template = newText))
-                                                                            onUpdateSchema(currentSchema.map { f -> f.field })
-                                                                        }
-                                                                        formulaMenuExpanded = false
-                                                                    },
-                                                                )
-                                                            }
-                                                        }
+                                                    IconButton(onClick = { formulaMenuExpanded = true }) {
+                                                        Icon(Icons.Outlined.Edit, contentDescription = "Open Formula Editor")
                                                     }
                                                 },
                                             )
+                                            if (formulaMenuExpanded) {
+                                                FormulaEditorDialog(
+                                                    initialTemplate = field.template ?: "",
+                                                    availableFields =
+                                                        (
+                                                            org.edranor.omnix.feature.catalog.domain.FormulaBindings.UI_DROPDOWN_OPTIONS +
+                                                                currentSchema.map {
+                                                                    it.field.name
+                                                                }
+                                                        ).filter { it.isNotBlank() && it != "Images" && it != "Spacer" }.distinct().sorted(),
+                                                    onDismissRequest = { formulaMenuExpanded = false },
+                                                    onSave = { newTemplate ->
+                                                        val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                        if (index != -1) {
+                                                            currentSchema[index] = editorField.copy(field = field.copy(template = newTemplate))
+                                                            onUpdateSchema(currentSchema.map { f -> f.field })
+                                                        }
+                                                        formulaMenuExpanded = false
+                                                    },
+                                                )
+                                            }
                                         }
                                     }
                                 }
