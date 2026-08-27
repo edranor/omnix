@@ -882,7 +882,31 @@ fun SchemaEditorView(
                                                     )
                                                 }
 
-                                                Spacer(modifier = Modifier.weight(1f))
+                                                if (field.type != "section" && field.type != "image") {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        modifier =
+                                                            Modifier.weight(1f).height(32.dp).clickable {
+                                                                val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                                if (index != -1) {
+                                                                    currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(show_if_empty = !field.visibility.show_if_empty)))
+                                                                    onUpdateSchema(currentSchema.map { it.field })
+                                                                }
+                                                            },
+                                                    ) {
+                                                        androidx.compose.material3.Checkbox(
+                                                            checked = field.visibility.show_if_empty,
+                                                            onCheckedChange = null,
+                                                        )
+                                                        Text(
+                                                            "Reserve Space",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            modifier = Modifier.padding(start = 4.dp),
+                                                        )
+                                                    }
+                                                } else {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
                                             }
                                         }
                                     }

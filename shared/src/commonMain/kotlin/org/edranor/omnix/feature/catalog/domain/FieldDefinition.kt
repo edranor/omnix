@@ -74,6 +74,7 @@ data class FieldVisibility(
     val in_inventory_raw: Boolean? = null,
     val editor_width: String = "medium",
     val alignment: String = "center",
+    val show_if_empty: Boolean = false,
 ) {
     val in_inventory: Boolean
         get() = in_inventory_raw ?: in_lists

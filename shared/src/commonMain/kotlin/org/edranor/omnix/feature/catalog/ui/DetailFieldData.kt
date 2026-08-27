@@ -6,4 +6,5 @@ data class DetailFieldData(
     val widthCols: String = "medium",
     val wrap: Boolean = true,
     val alignment: String = "center",
+    val showIfEmpty: Boolean = false,
 )

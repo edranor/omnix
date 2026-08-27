@@ -806,6 +806,7 @@ private fun DetailsTab(
                     field.visibility.editor_width,
                     field.wrap,
                     field.visibility.alignment,
+                    field.visibility.show_if_empty,
                 )
             }
             if (field.type == "image") {
@@ -815,6 +816,7 @@ private fun DetailsTab(
                     field.visibility.editor_width,
                     field.wrap,
                     field.visibility.alignment,
+                    field.visibility.show_if_empty,
                 )
             }
 
@@ -992,7 +994,7 @@ private fun DetailGrid(
     columns: Int = 2,
     arrangeVertically: Boolean = false,
 ) {
-    val validItems = items
+    val validItems = items.filter { !it.value.isNullOrBlank() || it.value == "BLANK_VALUE" || it.showIfEmpty }
     if (validItems.isEmpty()) return
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -1039,7 +1041,7 @@ private fun DetailSection(
     modifier: Modifier = Modifier,
     alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center,
 ) {
-    val validItems = items
+    val validItems = items.filter { !it.value.isNullOrBlank() || it.value == "BLANK_VALUE" || it.showIfEmpty }
     if (validItems.isEmpty() && items.isNotEmpty()) return
 
     Card(
