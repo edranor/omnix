@@ -641,6 +641,45 @@ fun SchemaEditorView(
                                                 }
                                             }
                                         }
+
+                                        if (field.type != "section" && field.type != "spacer") {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                            Text(
+                                                "Align",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(end = 4.dp),
+                                            )
+                                            val currentAlign = field.visibility.alignment.lowercase()
+                                            val nextAlign =
+                                                when (currentAlign) {
+                                                    "start" -> "center"
+                                                    "center" -> "end"
+                                                    else -> "start"
+                                                }
+                                            val alignIcon =
+                                                when (currentAlign) {
+                                                    "center" -> androidx.compose.material.icons.Icons.Outlined.FormatAlignCenter
+                                                    "end" -> androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignRight
+                                                    else -> androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignLeft
+                                                }
+                                            IconButton(
+                                                onClick = {
+                                                    val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                    if (index != -1) {
+                                                        currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(alignment = nextAlign)))
+                                                        onUpdateSchema(currentSchema.map { it.field })
+                                                    }
+                                                },
+                                                modifier = Modifier.size(32.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = alignIcon,
+                                                    contentDescription = "Alignment",
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        }
                                     }
                                     if (field.type == "derived") {
                                         OutlinedTextField(
@@ -714,41 +753,43 @@ fun SchemaEditorView(
                                                 }
                                             }
                                         }
-                                    }
-                                    if (field.type == "image") {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
+
+                                        if (field.type != "section" && field.type != "spacer") {
+                                            Spacer(modifier = Modifier.weight(1f))
                                             Text(
                                                 "Align",
-                                                modifier = Modifier.width(60.dp),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(end = 4.dp),
                                             )
-                                            var alignExpanded by remember { mutableStateOf(false) }
-                                            Box {
-                                                TextButton(
-                                                    onClick = { alignExpanded = true },
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                                ) {
-                                                    Text(field.visibility.alignment.replaceFirstChar { it.uppercase() })
+                                            val currentAlign = field.visibility.alignment.lowercase()
+                                            val nextAlign =
+                                                when (currentAlign) {
+                                                    "start" -> "center"
+                                                    "center" -> "end"
+                                                    else -> "start"
                                                 }
-                                                DropdownMenu(expanded = alignExpanded, onDismissRequest = { alignExpanded = false }) {
-                                                    listOf("start", "center", "end").forEach { a ->
-                                                        DropdownMenuItem(
-                                                            text = { Text(a.replaceFirstChar { it.uppercase() }) },
-                                                            onClick = {
-                                                                alignExpanded = false
-                                                                val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                                if (index != -1) {
-                                                                    currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(alignment = a)))
-                                                                    onUpdateSchema(currentSchema.map { it.field })
-                                                                }
-                                                            },
-                                                        )
+                                            val alignIcon =
+                                                when (currentAlign) {
+                                                    "center" -> androidx.compose.material.icons.Icons.Outlined.FormatAlignCenter
+                                                    "end" -> androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignRight
+                                                    else -> androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignLeft
+                                                }
+                                            IconButton(
+                                                onClick = {
+                                                    val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                    if (index != -1) {
+                                                        currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(alignment = nextAlign)))
+                                                        onUpdateSchema(currentSchema.map { it.field })
                                                     }
-                                                }
+                                                },
+                                                modifier = Modifier.size(32.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = alignIcon,
+                                                    contentDescription = "Alignment",
+                                                    modifier = Modifier.size(18.dp),
+                                                )
                                             }
                                         }
                                     }
