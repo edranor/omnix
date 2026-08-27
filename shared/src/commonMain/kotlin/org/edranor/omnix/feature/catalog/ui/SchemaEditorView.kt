@@ -143,7 +143,7 @@ fun SchemaEditorView(
                     TooltipDefaults.rememberTooltipPositionProvider(
                         positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
                     ),
-                tooltip = { PlainTooltip { Text(if (showSavedFeedback) "Saved" else "Save Schema") } },
+                tooltip = { PlainTooltip { Text(if (showSavedFeedback) "Saved" else "Save Layout") } },
                 state = rememberTooltipState(),
             ) {
                 IconButton(onClick = {
@@ -156,7 +156,7 @@ fun SchemaEditorView(
                 }) {
                     Icon(
                         imageVector = if (showSavedFeedback) Icons.Default.Check else Icons.Outlined.Save,
-                        contentDescription = if (showSavedFeedback) "Saved" else "Save Schema",
+                        contentDescription = if (showSavedFeedback) "Saved" else "Save Layout",
                         tint = if (showSavedFeedback) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
