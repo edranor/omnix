@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FormatAlignCenter
 import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.*
 import androidx.compose.material3.OutlinedTextField
@@ -193,7 +194,7 @@ fun SchemaEditorView(
                         }
                     }) {
                         Icon(
-                            imageVector = if (showBlueprintSavedFeedback) Icons.Default.Check else Icons.Outlined.Save,
+                            imageVector = if (showBlueprintSavedFeedback) Icons.Default.Check else Icons.Outlined.Star,
                             contentDescription = if (showBlueprintSavedFeedback) "Saved as Factory Default" else "Save as Factory Default",
                             tint = if (showBlueprintSavedFeedback) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
