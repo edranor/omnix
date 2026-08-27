@@ -847,6 +847,7 @@ private fun DetailsTab(
                 field.visibility.editor_width,
                 field.wrap,
                 field.visibility.alignment,
+                field.visibility.show_if_empty,
             )
         }
 
