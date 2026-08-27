@@ -220,11 +220,11 @@ fun ColumnSettingsPanel(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
-                TooltipIconButton(text = "Reset to Defaults", onClick = events.onResetToBlueprint) {
-                    Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Reset to Defaults")
+                TooltipIconButton(text = "Reset to Blueprint", onClick = events.onResetToBlueprint) {
+                    Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Reset to Blueprint")
                 }
-                TooltipIconButton(text = "Save as Category Default", onClick = events.onSaveAsDefault) {
-                    Icon(imageVector = Icons.Outlined.Save, contentDescription = "Save as Category Default")
+                TooltipIconButton(text = "Save as Layout Blueprint", onClick = events.onSaveAsDefault) {
+                    Icon(imageVector = Icons.Outlined.Save, contentDescription = "Save as Layout Blueprint")
                 }
                 TooltipIconButton(text = "Switch Sides", onClick = events.onToggleSide) {
                     Icon(imageVector = Icons.Outlined.SwapHoriz, contentDescription = "Switch Sides")

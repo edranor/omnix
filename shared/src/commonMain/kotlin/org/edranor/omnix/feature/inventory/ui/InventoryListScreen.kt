@@ -907,7 +907,7 @@ fun InventoryListScreen(
                                             coroutineScope.launch {
                                                 val catName = categories.find { it.id == activeCategoryId }?.name ?: "category"
                                                 snackbarHostState.showSnackbar(
-                                                    "Layout saved as default for $catName",
+                                                    "Layout saved as blueprint for $catName",
                                                 )
                                             }
                                         },

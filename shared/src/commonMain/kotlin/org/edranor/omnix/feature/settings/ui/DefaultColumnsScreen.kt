@@ -42,7 +42,7 @@ fun DefaultColumnsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Default Columns") },
+                title = { Text("Layout Blueprints") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
