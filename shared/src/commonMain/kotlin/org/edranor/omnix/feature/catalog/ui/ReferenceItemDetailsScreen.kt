@@ -992,7 +992,7 @@ private fun DetailGrid(
     columns: Int = 2,
     arrangeVertically: Boolean = false,
 ) {
-    val validItems = items.filter { !it.value.isNullOrBlank() }
+    val validItems = items
     if (validItems.isEmpty()) return
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -1039,7 +1039,7 @@ private fun DetailSection(
     modifier: Modifier = Modifier,
     alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center,
 ) {
-    val validItems = items.filter { !it.value.isNullOrBlank() }
+    val validItems = items
     if (validItems.isEmpty() && items.isNotEmpty()) return
 
     Card(
