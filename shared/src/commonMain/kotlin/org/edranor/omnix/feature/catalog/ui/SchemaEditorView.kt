@@ -580,6 +580,28 @@ fun SchemaEditorView(
                                                 Icon(Icons.Outlined.Delete, contentDescription = "Delete Spacer")
                                             }
                                         }
+                                    } else if (field.type == "image") {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        TooltipBox(
+                                            positionProvider =
+                                                TooltipDefaults.rememberTooltipPositionProvider(
+                                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                                ),
+                                            tooltip = { PlainTooltip { Text("Delete Image Field") } },
+                                            state = rememberTooltipState(),
+                                        ) {
+                                            IconButton(
+                                                onClick = {
+                                                    val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                    if (index != -1) {
+                                                        currentSchema.removeAt(index)
+                                                        onUpdateSchema(currentSchema.map { it.field })
+                                                    }
+                                                },
+                                            ) {
+                                                Icon(Icons.Outlined.Delete, contentDescription = "Delete Image Field")
+                                            }
+                                        }
                                     }
                                 }
 
