@@ -1097,7 +1097,7 @@ private fun DetailRow(
                 elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp),
                 shape = androidx.compose.material3.MaterialTheme.shapes.medium,
             ) {
-                EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.fillMaxWidth().heightIn(max = 250.dp), align)
+                EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.heightIn(max = 250.dp), align)
             }
         }
         return
@@ -1757,7 +1757,10 @@ fun EmbeddedImageGallery(
 
     Box(modifier = modifier, contentAlignment = alignment) {
         if (allImages.isEmpty()) {
-            Surface(color = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.wrapContentSize()) {
+            Surface(
+                color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.size(150.dp).clip(androidx.compose.material3.MaterialTheme.shapes.medium),
+            ) {
                 CatalogItemImage(
                     item = item,
                     onLoadImageBlob = onLoadImageBlob,
