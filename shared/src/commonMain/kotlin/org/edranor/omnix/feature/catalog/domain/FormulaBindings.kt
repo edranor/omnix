@@ -19,6 +19,7 @@ object FormulaBindings {
             "publisher.name",
             "publisher.code",
             "source.ref",
+            "catalog.ref",
             "source.name",
         )
 
@@ -26,6 +27,7 @@ object FormulaBindings {
     val ALIAS_MAP =
         mapOf(
             "category.name" to "categoryName",
+            "category.code" to "categoryCode",
             "country.name" to "countryName",
             "country.code" to "countryCode",
             "issue.year" to "issueYear",
@@ -33,9 +35,11 @@ object FormulaBindings {
             "face.value" to "faceValue",
             "denomination.name" to "denominationName",
             "publisher.name" to "defaultCatalogFullName",
-            "publisher.code" to "catalogCode",
+            "publisher.code" to "defaultCatalogName",
             "source.ref" to "sourceRef",
             "source.name" to "sourceFullName",
+            "catalog.ref" to "catalogCode",
+            "catalog.code" to "catalogCode",
             "catalog ref" to "catalogCode",
             "catalog code" to "catalogCode",
             "publisher" to "defaultCatalogFullName",
