@@ -678,9 +678,18 @@ fun SchemaEditorView(
                                                 Text(field.visibility.editor_width.replaceFirstChar { it.uppercase() })
                                             }
                                             DropdownMenu(expanded = widthExpanded, onDismissRequest = { widthExpanded = false }) {
-                                                listOf("tiny", "small", "medium", "large", "x-large", "full").forEach { w ->
+                                                listOf("x-small", "small", "third", "medium", "large", "full").forEach { w ->
+                                                    val label =
+                                                        when (w) {
+                                                            "x-small" -> "X-Small"
+                                                            "small" -> "Small (1/4)"
+                                                            "third" -> "Third (1/3)"
+                                                            "medium" -> "Medium (1/2)"
+                                                            "large" -> "Large (3/4)"
+                                                            else -> "Full"
+                                                        }
                                                     DropdownMenuItem(
-                                                        text = { Text(w.replaceFirstChar { it.uppercase() }) },
+                                                        text = { Text(label) },
                                                         onClick = {
                                                             widthExpanded = false
                                                             val index = currentSchema.indexOfFirst { it.id == editorField.id }

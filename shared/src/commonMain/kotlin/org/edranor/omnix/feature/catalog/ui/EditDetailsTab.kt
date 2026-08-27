@@ -196,7 +196,7 @@ fun EditDetailsTab(
                     androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                         val maxW = maxWidth
                         val space = Dimens.paddingMedium
-                        var currentRowEighths = 0
+                        var currentRowTwelfths = 0
 
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -213,22 +213,24 @@ fun EditDetailsTab(
                                 val isFixed = org.edranor.omnix.feature.catalog.domain.FixedFields.isFixedField(key)
 
                                 val editorWidthStr = ruleForRemovable?.visibility?.editor_width?.lowercase() ?: "medium"
-                                val itemEighths =
+                                val itemTwelfths =
                                     when (editorWidthStr) {
-                                        "tiny" -> 1
-                                        "small" -> 2
-                                        "medium" -> 4
-                                        else -> 8
+                                        "tiny", "x-small" -> 2 // 1/6 (approx for 1/8 request or x-small)
+                                        "small" -> 3 // 1/4
+                                        "third" -> 4 // 1/3
+                                        "medium" -> 6 // 1/2
+                                        "large" -> 9 // 3/4
+                                        else -> 12 // full
                                     }
 
-                                if (currentRowEighths > 0 && currentRowEighths + itemEighths > 8) {
-                                    currentRowEighths = 0
+                                if (currentRowTwelfths > 0 && currentRowTwelfths + itemTwelfths > 12) {
+                                    currentRowTwelfths = 0
                                 }
 
-                                // Subtract 0.5.dp per eighth to absorb Dp to Pixel floating point rounding errors in FlowRow
+                                // Subtract 0.5.dp per twelfth to absorb Dp to Pixel floating point rounding errors in FlowRow
                                 val widthModifier =
                                     Modifier.width(
-                                        (maxW - space * 7) / 8 * itemEighths + space * (itemEighths - 1) - (0.5.dp * itemEighths),
+                                        (maxW - space * 11) / 12 * itemTwelfths + space * (itemTwelfths - 1) - (0.5.dp * itemTwelfths),
                                     )
 
                                 if (ruleForRemovable?.type == "image") {
@@ -236,7 +238,7 @@ fun EditDetailsTab(
                                 }
                                 if (ruleForRemovable?.type == "spacer") {
                                     androidx.compose.foundation.layout.Spacer(modifier = widthModifier.height(56.dp))
-                                    currentRowEighths += itemEighths
+                                    currentRowTwelfths += itemTwelfths
                                     continue
                                 }
 
@@ -461,7 +463,7 @@ fun EditDetailsTab(
                                             }
                                         }
                                     }
-                                    currentRowEighths += itemEighths
+                                    currentRowTwelfths += itemTwelfths
                                 } else {
                                     // Dynamic Field
                                     // Find index in detailsList, or create a placeholder logic
@@ -732,7 +734,7 @@ fun EditDetailsTab(
                                             Spacer(modifier = Modifier.size(24.dp))
                                         }
                                     }
-                                    currentRowEighths += itemEighths
+                                    currentRowTwelfths += itemTwelfths
                                 }
                             }
                         }

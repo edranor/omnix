@@ -848,8 +848,18 @@ fun SchemaEditorDialog(
                                                                         },
                                                                         modifier = Modifier.weight(1f),
                                                                     ) {
+                                                                        val w = field.editorWidth.lowercase()
+                                                                        val label =
+                                                                            when (w) {
+                                                                                "tiny", "x-small" -> "X-Small"
+                                                                                "small" -> "Small (1/4)"
+                                                                                "third" -> "Third (1/3)"
+                                                                                "medium" -> "Medium (1/2)"
+                                                                                "large" -> "Large (3/4)"
+                                                                                else -> "Full"
+                                                                            }
                                                                         OutlinedTextField(
-                                                                            value = field.editorWidth,
+                                                                            value = label,
                                                                             onValueChange = {},
                                                                             readOnly = true,
                                                                             enabled = !field.isIgnored,
@@ -864,9 +874,26 @@ fun SchemaEditorDialog(
                                                                             expanded = widthExpanded,
                                                                             onDismissRequest = { widthExpanded = false },
                                                                         ) {
-                                                                            listOf("tiny", "small", "medium", "large").forEach { w ->
+                                                                            listOf(
+                                                                                "x-small",
+                                                                                "small",
+                                                                                "third",
+                                                                                "medium",
+                                                                                "large",
+                                                                                "full",
+                                                                            ).forEach {
+                                                                                    w ->
+                                                                                val dropdownLabel =
+                                                                                    when (w) {
+                                                                                        "x-small" -> "X-Small"
+                                                                                        "small" -> "Small (1/4)"
+                                                                                        "third" -> "Third (1/3)"
+                                                                                        "medium" -> "Medium (1/2)"
+                                                                                        "large" -> "Large (3/4)"
+                                                                                        else -> "Full"
+                                                                                    }
                                                                                 DropdownMenuItem(
-                                                                                    text = { Text(w) },
+                                                                                    text = { Text(dropdownLabel) },
                                                                                     onClick = {
                                                                                         val newFields = fields.toMutableList()
                                                                                         newFields[index] = field.copy(editorWidth = w)
