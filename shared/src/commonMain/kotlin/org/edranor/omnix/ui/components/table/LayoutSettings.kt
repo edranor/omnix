@@ -60,13 +60,11 @@ data class GalleryLayoutSettings(
     val showImages: Boolean = true,
 )
 
-
 data class EditLayoutSettings(
     val visibleFields: List<String> = emptyList(),
 )
 
 data class LayoutState(
-
     val layoutMode: LayoutMode = LayoutMode.TABLE,
     val allColumns: List<TableColumn> = emptyList(),
     val columnAlignments: Map<String, ColumnAlignment> = emptyMap(),

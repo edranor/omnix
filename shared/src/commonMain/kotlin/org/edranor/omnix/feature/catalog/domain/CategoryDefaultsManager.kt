@@ -67,7 +67,7 @@ class CategoryDefaultsManager(
                                 TableColumn.DataSource.id, TableColumn.CatalogCode.id, TableColumn.Publisher.id,
                                 TableColumn.Category.id, TableColumn.Issued.id, TableColumn.FaceValue.id,
                                 TableColumn.Denomination.id, TableColumn.MajorVariant.id, TableColumn.MinorVariant.id,
-                                "dyn_Composition", "dyn_Weight", "dyn_Diameter"
+                                "dyn_Composition", "dyn_Weight", "dyn_Diameter",
                             ),
                         "banknote" to
                             listOf(
@@ -75,7 +75,7 @@ class CategoryDefaultsManager(
                                 TableColumn.DataSource.id, TableColumn.CatalogCode.id, TableColumn.Publisher.id,
                                 TableColumn.Category.id, TableColumn.Issued.id, TableColumn.FaceValue.id,
                                 TableColumn.Denomination.id, TableColumn.MajorVariant.id, TableColumn.MinorVariant.id,
-                                "dyn_Size", "dyn_Printer"
+                                "dyn_Size", "dyn_Printer",
                             ),
                         "default" to
                             listOf(
@@ -87,16 +87,17 @@ class CategoryDefaultsManager(
                     ),
                 defaultDetailHiddenByCategory =
                     mapOf(
-                        "default" to listOf("dyn_Ord ", "dyn_Zst")
+                        "default" to listOf("dyn_Ord ", "dyn_Zst"),
                     ),
                 defaultEditFieldsByCategory =
                     mapOf(
-                        "default" to listOf(
-                            TableColumn.Country.id, TableColumn.Title.id, TableColumn.CatalogCode.id,
-                            TableColumn.Issued.id, TableColumn.FaceValue.id, TableColumn.Denomination.id,
-                            TableColumn.MajorVariant.id, TableColumn.MinorVariant.id
-                        )
-                    )
+                        "default" to
+                            listOf(
+                                TableColumn.Country.id, TableColumn.Title.id, TableColumn.CatalogCode.id,
+                                TableColumn.Issued.id, TableColumn.FaceValue.id, TableColumn.Denomination.id,
+                                TableColumn.MajorVariant.id, TableColumn.MinorVariant.id,
+                            ),
+                    ),
             )
     }
 
@@ -120,31 +121,32 @@ class CategoryDefaultsManager(
         databaseSettingsRepository?.upsertSetting(SETTING_CATEGORY_DEFAULTS, jsonString)
     }
 
+    private fun <T> resolveMatch(
+        map: Map<String, T>,
+        categoryStr: String?,
+    ): T? {
+        if (categoryStr == null) return null
+        val cat = categoryStr.lowercase().trim()
+        val exactMatch = map.entries.firstOrNull { it.key.lowercase() == cat }?.value
+        if (exactMatch != null) return exactMatch
+
+        if (cat.isNotEmpty()) {
+            val fuzzyMatch =
+                map.entries
+                    .filter { it.key.lowercase() != "default" }
+                    .firstOrNull { cat.contains(it.key.lowercase()) || it.key.lowercase().contains(cat) }?.value
+            if (fuzzyMatch != null) return fuzzyMatch
+        }
+
+        return map.entries.firstOrNull { it.key.lowercase() == "default" }?.value
+    }
+
     fun getDefaultsForCategory(categoryStr: String?): List<TableColumn> {
         val config = getConfig()
 
-        // 1. First try to find an exact match (case-insensitive) in the saved config
-        val exactMatch =
-            config.defaultColumnsByCategory.entries.firstOrNull {
-                it.key.equals(categoryStr, ignoreCase = true)
-            }?.value
-
         val columnIds =
-            if (exactMatch != null) {
-                exactMatch
-            } else {
-                // 2. If no exact match, fallback to fuzzy keyword matching
-                val cat = categoryStr?.lowercase() ?: ""
-                when {
-                    cat.contains("stamp") -> config.defaultColumnsByCategory["stamp"]
-                    cat.contains("coin") -> config.defaultColumnsByCategory["coin"]
-                    cat.contains("banknote") || cat.contains("bank note") -> config.defaultColumnsByCategory["banknote"]
-                    cat.contains("postcard") -> config.defaultColumnsByCategory["postcard"]
-                    cat.contains("comic") -> config.defaultColumnsByCategory["comic"]
-                    cat.contains("book") -> config.defaultColumnsByCategory["book"]
-                    else -> config.defaultColumnsByCategory["default"]
-                } ?: fallbackConfig.defaultColumnsByCategory["default"]!!
-            }
+            resolveMatch(config.defaultColumnsByCategory, categoryStr)
+                ?: fallbackConfig.defaultColumnsByCategory["default"]!!
 
         return columnIds.mapNotNull { id ->
             (TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns).find { it.id == id }
@@ -155,46 +157,16 @@ class CategoryDefaultsManager(
     fun getDetailDefaultsForCategory(categoryStr: String?): Triple<List<String>, List<String>, List<String>> {
         val config = getConfig()
 
-        val cat = categoryStr?.lowercase() ?: ""
-        
-        fun resolve(map: Map<String, List<String>>): List<String> {
-            val exactMatch = map.entries.firstOrNull { it.key.equals(cat, ignoreCase = true) }?.value
-            if (exactMatch != null) return exactMatch
-            return when {
-                cat.contains("stamp") -> map["stamp"]
-                cat.contains("coin") -> map["coin"]
-                cat.contains("banknote") || cat.contains("bank note") -> map["banknote"]
-                cat.contains("postcard") -> map["postcard"]
-                cat.contains("comic") -> map["comic"]
-                cat.contains("book") -> map["book"]
-                else -> map["default"]
-            } ?: map["default"] ?: emptyList()
-        }
-
-        val general = resolve(config.defaultDetailGeneralByCategory)
-        val hidden = resolve(config.defaultDetailHiddenByCategory)
+        val general = resolveMatch(config.defaultDetailGeneralByCategory, categoryStr) ?: emptyList()
+        val hidden = resolveMatch(config.defaultDetailHiddenByCategory, categoryStr) ?: emptyList()
         val specifics = emptyList<String>()
-        
+
         return Triple(general, specifics, hidden)
     }
 
     fun getEditDefaultsForCategory(categoryStr: String?): List<String> {
         val config = getConfig()
 
-        val cat = categoryStr?.lowercase() ?: ""
-        
-        val map = config.defaultEditFieldsByCategory
-        val exactMatch = map.entries.firstOrNull { it.key.equals(cat, ignoreCase = true) }?.value
-        if (exactMatch != null) return exactMatch
-        return when {
-            cat.contains("stamp") -> map["stamp"]
-            cat.contains("coin") -> map["coin"]
-            cat.contains("banknote") || cat.contains("bank note") -> map["banknote"]
-            cat.contains("postcard") -> map["postcard"]
-            cat.contains("comic") -> map["comic"]
-            cat.contains("book") -> map["book"]
-            else -> map["default"]
-        } ?: map["default"] ?: emptyList()
+        return resolveMatch(config.defaultEditFieldsByCategory, categoryStr) ?: emptyList()
     }
-
 }

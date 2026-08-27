@@ -80,45 +80,31 @@ class CategoryGradingDefaultsManager(
         databaseSettingsRepository?.upsertSetting(SETTING_GRADING_DEFAULTS, jsonString)
     }
 
-    fun getDefaultConditions(categoryCode: String?): List<ConditionGradeDefault> {
-        if (categoryCode == null) return emptyList()
-        val config = getConfig()
 
-        val exactMatch =
-            config.defaultConditionsByCategory.entries.firstOrNull {
-                it.key.equals(categoryCode, ignoreCase = true)
-            }?.value
-
+    private fun <T> resolveMatch(map: Map<String, T>, categoryStr: String?): T? {
+        if (categoryStr == null) return null
+        val cat = categoryStr.lowercase().trim()
+        val exactMatch = map.entries.firstOrNull { it.key.lowercase() == cat }?.value
         if (exactMatch != null) return exactMatch
+        
+        if (cat.isNotEmpty()) {
+            val fuzzyMatch = map.entries
+                .filter { it.key.lowercase() != "default" }
+                .firstOrNull { cat.contains(it.key.lowercase()) || it.key.lowercase().contains(cat) }?.value
+            if (fuzzyMatch != null) return fuzzyMatch
+        }
+        
+        return map.entries.firstOrNull { it.key.lowercase() == "default" }?.value
+    }
 
-        val normalizedCode = categoryCode.lowercase()
-        return when {
-            normalizedCode.contains("stamp") -> config.defaultConditionsByCategory["stamp"]
-            normalizedCode.contains("coin") -> config.defaultConditionsByCategory["coin"]
-            else -> null
-        } ?: emptyList()
+    fun getDefaultConditions(categoryCode: String?): List<ConditionGradeDefault> {
+        val config = getConfig()
+        return resolveMatch(config.defaultConditionsByCategory, categoryCode) ?: emptyList()
     }
 
     fun getDefaultInventorySchemaJson(categoryCode: String?): String {
-        if (categoryCode == null) return "[]"
         val config = getConfig()
-
-        val exactMatch =
-            config.defaultInventorySchemaByCategory.entries.firstOrNull {
-                it.key.equals(categoryCode, ignoreCase = true)
-            }?.value
-
-        val schema =
-            if (exactMatch != null) {
-                exactMatch
-            } else {
-                val normalizedCode = categoryCode.lowercase()
-                when {
-                    normalizedCode.contains("stamp") -> config.defaultInventorySchemaByCategory["stamp"]
-                    normalizedCode.contains("coin") -> config.defaultInventorySchemaByCategory["coin"]
-                    else -> null
-                } ?: emptyList()
-            }
+        val schema = resolveMatch(config.defaultInventorySchemaByCategory, categoryCode) ?: emptyList()
 
         return if (schema.isEmpty()) {
             "[]"

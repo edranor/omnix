@@ -42,7 +42,9 @@ class DefaultColumnsViewModel(
                 colIds.mapNotNull { id ->
                     allAvailable.find { it.id == id } ?: if (id.startsWith("dyn_")) {
                         TableColumn.DynamicDetail(id.removePrefix("dyn_"))
-                    } else null
+                    } else {
+                        null
+                    }
                 }
             }
         }
@@ -68,10 +70,10 @@ class DefaultColumnsViewModel(
     ) {
         val currentMapped = _state.value.defaultColumnsByCategory.toMutableMap()
         currentMapped[categoryStr] = columns
-        
+
         val currentMappedDetails = _state.value.defaultDetailGeneralByCategory.toMutableMap()
         if (detailColumns != null) currentMappedDetails[categoryStr] = detailColumns
-        
+
         val currentMappedEdit = _state.value.defaultEditFieldsByCategory.toMutableMap()
         if (editColumns != null) currentMappedEdit[categoryStr] = editColumns
 
@@ -83,7 +85,13 @@ class DefaultColumnsViewModel(
             )
         categoryDefaultsManager.saveConfig(newConfig)
 
-        _state.update { it.copy(defaultColumnsByCategory = currentMapped, defaultDetailGeneralByCategory = currentMappedDetails, defaultEditFieldsByCategory = currentMappedEdit) }
+        _state.update {
+            it.copy(
+                defaultColumnsByCategory = currentMapped,
+                defaultDetailGeneralByCategory = currentMappedDetails,
+                defaultEditFieldsByCategory = currentMappedEdit,
+            )
+        }
     }
 
     fun removeCategory(categoryStr: String) {
@@ -102,7 +110,13 @@ class DefaultColumnsViewModel(
             )
         categoryDefaultsManager.saveConfig(newConfig)
 
-        _state.update { it.copy(defaultColumnsByCategory = currentMapped, defaultDetailGeneralByCategory = currentMappedDetails, defaultEditFieldsByCategory = currentMappedEdit) }
+        _state.update {
+            it.copy(
+                defaultColumnsByCategory = currentMapped,
+                defaultDetailGeneralByCategory = currentMappedDetails,
+                defaultEditFieldsByCategory = currentMappedEdit,
+            )
+        }
     }
 
     fun getExportJson(): String {

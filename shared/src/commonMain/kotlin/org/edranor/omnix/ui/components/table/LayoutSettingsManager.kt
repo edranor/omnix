@@ -266,7 +266,7 @@ class LayoutSettingsManager(
         } else {
             val defaultsManager = org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(databaseSettingsRepository)
             val defaults = defaultsManager.getDetailDefaultsForCategory(categoryName)
-            
+
             generalList = allColumns.map { it.id }.filter { it in defaults.first }
             hiddenList = allColumns.map { it.id }.filter { it in defaults.third || (it.startsWith("dyn_Ord ") || it.startsWith("dyn_Zst")) }
             specificsList = allColumns.map { it.id }.filter { it !in generalList && it !in hiddenList && it != TableColumn.Image.id }
@@ -291,12 +291,16 @@ class LayoutSettingsManager(
         } else {
             val defaultsManager = org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(databaseSettingsRepository)
             val defaultEditFields = defaultsManager.getEditDefaultsForCategory(categoryName)
-            visibleList = allColumns.map { it.id }.filter { it in defaultEditFields || it.startsWith("dyn_") } // include dynamics by default? Actually, the old logic just used schema. Let's include everything in the schema (i.e. all columns) if it's dynamic, and static only if in defaults.
+            visibleList =
+                allColumns.map {
+                    it.id
+                }.filter {
+                    it in defaultEditFields || it.startsWith("dyn_")
+                } // include dynamics by default? Actually, the old logic just used schema. Let's include everything in the schema (i.e. all columns) if it's dynamic, and static only if in defaults.
         }
 
         return EditLayoutSettings(visibleList)
     }
-
 
     fun loadAlignments(categoryId: String?): Map<String, ColumnAlignment> {
         val saved = settingsRepository?.getSetting(getSettingKey(SETTING_COLUMN_ALIGNMENTS, categoryId))

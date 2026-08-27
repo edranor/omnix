@@ -505,13 +505,17 @@ class CatalogLayoutViewModel(
     fun toggleEditField(fieldId: String) {
         val current = _state.value.editSettings.visibleFields
         val updated = if (current.contains(fieldId)) current - fieldId else current + fieldId
-        
+
         // Ensure they are ordered according to allColumns or simply save the new list
-        val ordered = _state.value.allColumns.filter { it.id in updated }.map { it.id } + 
-                      updated.filter { id -> _state.value.allColumns.none { col -> col.id == id } }
+        val ordered =
+            _state.value.allColumns.filter { it.id in updated }.map { it.id } +
+                updated.filter { id -> _state.value.allColumns.none { col -> col.id == id } }
 
         _state.update { it.copy(editSettings = it.editSettings.copy(visibleFields = ordered)) }
-        settingsManager.saveSetting(activeCategoryId.value, org.edranor.omnix.ui.components.table.LayoutSettingsManager.SETTING_EDIT_VISIBLE_FIELDS, ordered.joinToString(","))
+        settingsManager.saveSetting(
+            activeCategoryId.value,
+            org.edranor.omnix.ui.components.table.LayoutSettingsManager.SETTING_EDIT_VISIBLE_FIELDS,
+            ordered.joinToString(","),
+        )
     }
-
 }
