@@ -231,6 +231,9 @@ fun EditDetailsTab(
                                         (maxW - space * 7) / 8 * itemEighths + space * (itemEighths - 1) - (0.5.dp * itemEighths),
                                     )
 
+                                if (ruleForRemovable?.type == "image") {
+                                    continue
+                                }
                                 if (ruleForRemovable?.type == "spacer") {
                                     androidx.compose.foundation.layout.Spacer(modifier = widthModifier.height(56.dp))
                                     currentRowEighths += itemEighths
