@@ -160,10 +160,10 @@ fun ReferenceItemDetailsScreen(
                             section = null,
                             visibility =
                                 org.edranor.omnix.feature.catalog.domain.FieldVisibility(
-                                    in_editor = true,
-                                    in_details = true,
-                                    in_lists = true,
-                                    in_inventory_raw = true,
+                                    in_editor = 999,
+                                    in_details = 999,
+                                    in_lists = 999,
+                                    in_inventory_raw = 999,
                                 ),
                         ),
                     )
@@ -195,10 +195,10 @@ fun ReferenceItemDetailsScreen(
                             section = null,
                             visibility =
                                 org.edranor.omnix.feature.catalog.domain.FieldVisibility(
-                                    in_editor = isPresentInItem,
-                                    in_details = isPresentInItem,
-                                    in_lists = false,
-                                    in_inventory_raw = false,
+                                    in_editor = if (isPresentInItem) 999 else -1,
+                                    in_details = if (isPresentInItem) 999 else -1,
+                                    in_lists = -1,
+                                    in_inventory_raw = -1,
                                 ),
                         ),
                     )
@@ -215,10 +215,10 @@ fun ReferenceItemDetailsScreen(
                             section = null,
                             visibility =
                                 org.edranor.omnix.feature.catalog.domain.FieldVisibility(
-                                    in_editor = true,
-                                    in_details = true,
-                                    in_lists = false,
-                                    in_inventory_raw = false,
+                                    in_editor = 999,
+                                    in_details = 999,
+                                    in_lists = -1,
+                                    in_inventory_raw = -1,
                                 ),
                         ),
                     )
@@ -755,15 +755,23 @@ private fun DetailsTab(
                 .padding(horizontal = Dimens.paddingLarge, vertical = Dimens.paddingLarge),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
-        val sections = schema.filter { it.type == "section" }.map { it.name }.distinct()
-        val defaultSection = sections.firstOrNull() ?: "General Information"
+        val sections = mutableListOf<String>()
+        val defaultSection = "General Information"
         val fieldsBySection = mutableMapOf<String, MutableList<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>()
 
-        schema.forEach { field ->
-            if (field.type != "section" && field.visibility.in_details != false) {
+        for (field in schema) {
+            if (field.type == "section") {
+                sections.add(field.name)
+            }
+            if (field.type != "section" && (field.visibility.in_details ?: 0) > 0) {
                 val sec = field.section?.takeIf { it.isNotBlank() } ?: defaultSection
                 fieldsBySection.getOrPut(sec) { mutableListOf() }.add(field)
             }
+        }
+
+        // Sort fields by their position index within each section
+        for (sec in fieldsBySection.keys) {
+            fieldsBySection[sec]?.sortBy { it.visibility.in_details }
         }
 
         val orphanKeys =
@@ -1833,8 +1841,8 @@ fun EmbeddedImageGallery(
     Box(modifier = modifier, contentAlignment = alignment) {
         if (allImages.isEmpty()) {
             Surface(
-                color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(150.dp).clip(androidx.compose.material3.MaterialTheme.shapes.medium),
+                color = androidx.compose.ui.graphics.Color.Transparent,
+                modifier = Modifier.size(200.dp).clip(androidx.compose.material3.MaterialTheme.shapes.medium),
             ) {
                 CatalogItemImage(
                     item = item,

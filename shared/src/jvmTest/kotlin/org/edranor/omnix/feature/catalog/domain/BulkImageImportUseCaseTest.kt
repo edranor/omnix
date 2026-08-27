@@ -119,7 +119,7 @@ class BulkImageImportUseCaseTest {
             useCase.processImage("Colnect-12345-front.jpg", byteArrayOf(1, 2, 3))
 
             // Second insert with same original filename
-            val result = useCase.processImage("Colnect-12345-front.jpg", byteArrayOf(4, 5, 6))
+            val result = useCase.processImage("Colnect-12345-front.jpg", byteArrayOf(4, 5, 6), org.edranor.omnix.feature.catalog.domain.ImportConflictResolution.REPLACE)
             assertNull(result) // Success returns null
 
             val images = database.collectiblesQueries.getImagesForReferenceItem("ITEM-1").executeAsList()

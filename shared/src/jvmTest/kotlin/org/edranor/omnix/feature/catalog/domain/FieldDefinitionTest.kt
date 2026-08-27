@@ -49,9 +49,9 @@ class FieldDefinitionTest {
                 visibility =
                     FieldVisibility(
                         ignored = true,
-                        in_lists = false,
-                        in_details = false,
-                        in_editor = false,
+                        in_lists = -1,
+                        in_details = -1,
+                        in_editor = -1,
                         editor_width = "small",
                     ),
                 section = "CustomSection",

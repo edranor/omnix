@@ -98,7 +98,7 @@ fun EditDetailsTab(
 
         sortedSections.forEach { sectionName ->
             val sectionDef = validationRules.firstOrNull { it.type == "section" && it.name.equals(sectionName, ignoreCase = true) }
-            val isSectionVisible = sectionDef?.visibility?.in_editor != false
+            val isSectionVisible = sectionDef?.let { it.visibility.in_editor > 0 } ?: true
             if (!isSectionVisible) return@forEach
 
             val sectionRules =
@@ -106,7 +106,7 @@ fun EditDetailsTab(
                     val sec = it.section?.takeIf { s -> s.isNotBlank() } ?: defaultSection
 
                     val isVisibleInEditor =
-                        if (it.visibility.in_editor == false) {
+                        if (it.visibility.in_editor <= 0) {
                             false
                         } else if (editSettings != null && editSettings.visibleFields.isNotEmpty()) {
                             val fixedId =
@@ -504,7 +504,7 @@ fun EditDetailsTab(
                                     val value = if (index != -1) detailsList[index].second else ""
                                     val isReadOnly = readOnlyKeys.any { it.equals(key, ignoreCase = true) }
 
-                                    val isRemovable = ruleForRemovable?.visibility?.in_editor != true
+                                    val isRemovable = ruleForRemovable?.visibility?.in_editor?.let { it <= 0 } ?: true
                                     val unusedKeys =
                                         availableDynamicKeys.filter {
                                                 availableKey ->

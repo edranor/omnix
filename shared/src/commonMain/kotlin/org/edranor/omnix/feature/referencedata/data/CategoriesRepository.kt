@@ -64,10 +64,10 @@ class CategoriesRepository(
                 "type": "tags",
                 "visibility": {
                     "ignored": false,
-                    "in_lists": false,
-                    "in_inventory": false,
-                    "in_details": true,
-                    "in_editor": true
+                    "in_lists": -1,
+                    "in_inventory": -1,
+                    "in_details": 999,
+                    "in_editor": 999
                 }
               },
               {
@@ -75,10 +75,10 @@ class CategoriesRepository(
                 "type": "text",
                 "visibility": {
                     "ignored": false,
-                    "in_lists": false,
-                    "in_inventory": false,
-                    "in_details": true,
-                    "in_editor": true
+                    "in_lists": -1,
+                    "in_inventory": -1,
+                    "in_details": 999,
+                    "in_editor": 999
                 }
               },
               {
@@ -86,10 +86,10 @@ class CategoriesRepository(
                 "type": "text",
                 "visibility": {
                     "ignored": false,
-                    "in_lists": false,
-                    "in_inventory": false,
-                    "in_details": true,
-                    "in_editor": true
+                    "in_lists": -1,
+                    "in_inventory": -1,
+                    "in_details": 999,
+                    "in_editor": 999
                 }
               },
               {
@@ -97,10 +97,10 @@ class CategoriesRepository(
                 "type": "text",
                 "visibility": {
                     "ignored": false,
-                    "in_lists": false,
-                    "in_inventory": false,
-                    "in_details": true,
-                    "in_editor": true
+                    "in_lists": -1,
+                    "in_inventory": -1,
+                    "in_details": 999,
+                    "in_editor": 999
                 }
               },
               {
@@ -109,10 +109,10 @@ class CategoriesRepository(
                 "template": "{Themes}",
                 "visibility": {
                     "ignored": false,
-                    "in_lists": false,
-                    "in_inventory": false,
-                    "in_details": true,
-                    "in_editor": false
+                    "in_lists": -1,
+                    "in_inventory": -1,
+                    "in_details": 999,
+                    "in_editor": -1
                 }
               }
             ]

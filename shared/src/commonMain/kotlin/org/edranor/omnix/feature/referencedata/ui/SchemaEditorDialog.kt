@@ -699,9 +699,9 @@ fun SchemaEditorDialog(
                                                                             newFields[index] =
                                                                                 field.copy(
                                                                                     isIgnored = v,
-                                                                                    inLists = if (v) false else field.inLists,
-                                                                                    inDetails = if (v) false else field.inDetails,
-                                                                                    inEditor = if (v) false else field.inEditor,
+                                                                                    inLists = if (v) -1 else field.inLists,
+                                                                                    inDetails = if (v) -1 else field.inDetails,
+                                                                                    inEditor = if (v) -1 else field.inEditor,
                                                                                 )
                                                                             fields = newFields
                                                                             if (v) isExpanded = false
@@ -1046,42 +1046,71 @@ fun SchemaEditorDialog(
                                                                         style = MaterialTheme.typography.labelMedium,
                                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                                     )
-                                                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                                                        CheckboxWithTooltip(
-                                                                            checked = field.inLists,
-                                                                            onCheckedChange = { v ->
+
+                                                                    @Composable
+                                                                    fun PosInput(
+                                                                        value: Int,
+                                                                        onValueChange: (Int) -> Unit,
+                                                                        label: String,
+                                                                        enabled: Boolean,
+                                                                    ) {
+                                                                        OutlinedTextField(
+                                                                            value =
+                                                                                if (value > 0) {
+                                                                                    value.toString()
+                                                                                } else if (value == 0) {
+                                                                                    "0"
+                                                                                } else {
+                                                                                    ""
+                                                                                },
+                                                                            onValueChange = {
+                                                                                if (it.isBlank()) {
+                                                                                    onValueChange(-1)
+                                                                                } else {
+                                                                                    it.toIntOrNull()?.let { v -> onValueChange(v) }
+                                                                                }
+                                                                            },
+                                                                            label = { Text(label) },
+                                                                            singleLine = true,
+                                                                            enabled = enabled,
+                                                                            modifier = Modifier.width(100.dp),
+                                                                        )
+                                                                    }
+
+                                                                    Row(
+                                                                        verticalAlignment = Alignment.CenterVertically,
+                                                                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                                                                    ) {
+                                                                        PosInput(
+                                                                            value = field.inLists,
+                                                                            onValueChange = { v ->
                                                                                 val newFields = fields.toMutableList()
                                                                                 newFields[index] = field.copy(inLists = v)
                                                                                 fields = newFields
                                                                             },
-                                                                            label = "Lists",
-                                                                            tooltip = "Available for display in Catalog Table and Card views.",
+                                                                            label = "Lists Pos",
                                                                             enabled = !field.isIgnored,
                                                                         )
-                                                                        Spacer(modifier = Modifier.width(Dimens.paddingMedium))
 
-                                                                        CheckboxWithTooltip(
-                                                                            checked = field.inDetails,
-                                                                            onCheckedChange = { v ->
+                                                                        PosInput(
+                                                                            value = field.inDetails,
+                                                                            onValueChange = { v ->
                                                                                 val newFields = fields.toMutableList()
                                                                                 newFields[index] = field.copy(inDetails = v)
                                                                                 fields = newFields
                                                                             },
-                                                                            label = "Details",
-                                                                            tooltip = "Display this field when viewing item details.",
+                                                                            label = "Details Pos",
                                                                             enabled = !field.isIgnored,
                                                                         )
-                                                                        Spacer(modifier = Modifier.width(Dimens.paddingMedium))
 
-                                                                        CheckboxWithTooltip(
-                                                                            checked = field.inEditor,
-                                                                            onCheckedChange = { v ->
+                                                                        PosInput(
+                                                                            value = field.inEditor,
+                                                                            onValueChange = { v ->
                                                                                 val newFields = fields.toMutableList()
                                                                                 newFields[index] = field.copy(inEditor = v)
                                                                                 fields = newFields
                                                                             },
-                                                                            label = "Editor",
-                                                                            tooltip = "Allow editing this field in the Item Edit dialog.",
+                                                                            label = "Editor Pos",
                                                                             enabled = !field.isIgnored,
                                                                         )
                                                                     }
@@ -1094,15 +1123,14 @@ fun SchemaEditorDialog(
                                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                                     )
                                                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                                                        CheckboxWithTooltip(
-                                                                            checked = field.inInventory,
-                                                                            onCheckedChange = { v ->
+                                                                        PosInput(
+                                                                            value = field.inInventory,
+                                                                            onValueChange = { v ->
                                                                                 val newFields = fields.toMutableList()
                                                                                 newFields[index] = field.copy(inInventory = v)
                                                                                 fields = newFields
                                                                             },
-                                                                            label = "Lists",
-                                                                            tooltip = "Available for display in Inventory Table and Card views.",
+                                                                            label = "Lists Pos",
                                                                             enabled = !field.isIgnored,
                                                                         )
                                                                     }

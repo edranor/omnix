@@ -67,15 +67,19 @@ data class FieldDefinition(
 @Serializable
 data class FieldVisibility(
     val ignored: Boolean = false,
-    val in_lists: Boolean = true,
-    val in_details: Boolean = true,
-    val in_editor: Boolean = true,
+    @Serializable(with = VisibilityPositionSerializer::class)
+    val in_lists: Int = 999,
+    @Serializable(with = VisibilityPositionSerializer::class)
+    val in_details: Int = 999,
+    @Serializable(with = VisibilityPositionSerializer::class)
+    val in_editor: Int = 999,
+    @Serializable(with = VisibilityPositionSerializer::class)
     @kotlinx.serialization.SerialName("in_inventory")
-    val in_inventory_raw: Boolean? = null,
+    val in_inventory_raw: Int? = null,
     val editor_width: String = "medium",
     val alignment: String = "center",
     val show_if_empty: Boolean = false,
 ) {
-    val in_inventory: Boolean
+    val in_inventory: Int
         get() = in_inventory_raw ?: in_lists
 }

@@ -91,8 +91,8 @@ class CatalogLayoutViewModel(
                 schemaAvailable = fields.filter { !it.visibility.ignored && it.type != "spacer" && it.type != "section" }.map { "dyn_" + it.name }
                 schemaDefaultTable =
                     fields.filter {
-                        it.visibility.in_lists && !it.visibility.ignored && it.type != "spacer" && it.type != "section"
-                    }.map { "dyn_" + it.name }
+                        it.visibility.in_lists > 0 && !it.visibility.ignored && it.type != "spacer" && it.type != "section"
+                    }.sortedBy { it.visibility.in_lists }.map { "dyn_" + it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
             } catch (e: Exception) {
                 // Ignore parse errors
@@ -451,7 +451,7 @@ class CatalogLayoutViewModel(
             val newFields =
                 fields.map { field ->
                     val dynId = "dyn_${field.name}"
-                    val inLists = currentVisible.any { it.id == dynId }
+                    val inLists = currentVisible.indexOfFirst { it.id == dynId }.let { if (it >= 0) it + 1 else -1 }
                     field.copy(visibility = field.visibility.copy(in_lists = inLists, in_inventory_raw = inLists))
                 }
 
