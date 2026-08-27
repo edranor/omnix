@@ -510,7 +510,7 @@ fun SchemaEditorView(
                                                         }
                                                     }
                                                 } else {
-                                                    currentSchema[index] = editorField.copy(field = field.copy(label = it.takeIf { it.isNotBlank() }))
+                                                    currentSchema[index] = editorField.copy(field = field.copy(label = it.takeIf { it.isNotEmpty() }))
                                                 }
                                                 onUpdateSchema(currentSchema.map { it.field })
                                             }

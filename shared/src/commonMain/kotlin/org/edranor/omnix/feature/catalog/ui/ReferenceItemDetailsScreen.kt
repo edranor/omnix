@@ -819,6 +819,43 @@ private fun DetailsTab(
                 )
             }
 
+            if (field.type == "derived" && !field.template.isNullOrBlank()) {
+                var derivedValue = field.template ?: ""
+                val regex = Regex("\\{([^}]+)\\}")
+                regex.findAll(derivedValue).forEach { match ->
+                    val tokenStr = match.groupValues[1]
+                    val parts = tokenStr.split("|", limit = 2)
+                    val fieldName = parts[0].trim()
+                    val fallback = if (parts.size > 1) parts[1] else ""
+
+                    val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
+                    val normalizedName =
+                        when (cleanFieldName.lowercase().replace("_", " ")) {
+                            "catalog ref", "catalog code", "source ref" -> org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF
+                            "issue date" -> org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE
+                            "face value" -> org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE
+                            "variant description" -> org.edranor.omnix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION
+                            else -> cleanFieldName
+                        }
+                    val fieldDef =
+                        schema.firstOrNull { it.name.equals(normalizedName, ignoreCase = true) }
+                            ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = normalizedName, type = "text")
+
+                    var valStr = getFieldValue(fieldDef).value ?: ""
+                    if (valStr.isBlank() || valStr == "n/a") valStr = fallback
+
+                    derivedValue = derivedValue.replace(match.value, valStr)
+                }
+                return DetailFieldData(
+                    field.label ?: field.name,
+                    derivedValue,
+                    field.visibility.editor_width,
+                    field.wrap,
+                    field.visibility.alignment,
+                    field.visibility.show_if_empty,
+                )
+            }
+
             val normalizedKey = org.edranor.omnix.feature.catalog.domain.FixedFields.ALL.firstOrNull { it.equals(key, ignoreCase = true) } ?: key
             val baseValue =
                 if (org.edranor.omnix.feature.catalog.domain.FixedFields.isFixedField(normalizedKey)) {
@@ -1119,11 +1156,13 @@ private fun DetailRow(
             horizontalArrangement = arrangement,
             verticalAlignment = Alignment.Top,
         ) {
-            Text(
-                text = "$label: ",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (label.isNotBlank()) {
+                Text(
+                    text = "$label: ",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
                 text = if (value.isNullOrBlank()) "n/a" else value,
                 style = MaterialTheme.typography.bodyMedium,
@@ -1147,7 +1186,7 @@ private fun DetailRow(
         verticalAlignment = Alignment.Top,
     ) {
         Text(
-            text = "$label:",
+            text = if (label.isBlank()) "" else "$label:",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,
