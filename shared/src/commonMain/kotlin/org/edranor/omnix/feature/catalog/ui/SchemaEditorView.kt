@@ -788,6 +788,28 @@ fun SchemaEditorView(
                                             }
 
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier =
+                                                        Modifier.weight(1f).clickable {
+                                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                            if (index != -1) {
+                                                                currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_details = !field.visibility.in_details)))
+                                                                onUpdateSchema(currentSchema.map { it.field })
+                                                            }
+                                                        },
+                                                ) {
+                                                    androidx.compose.material3.Checkbox(
+                                                        checked = field.visibility.in_details,
+                                                        onCheckedChange = null,
+                                                    )
+                                                    Text(
+                                                        "Show in Detail",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        modifier = Modifier.padding(start = 4.dp),
+                                                    )
+                                                }
+
                                                 if (field.type != "image") {
                                                     Row(
                                                         verticalAlignment = Alignment.CenterVertically,
@@ -809,28 +831,6 @@ fun SchemaEditorView(
                                                     }
                                                 } else {
                                                     Spacer(modifier = Modifier.weight(1f))
-                                                }
-
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier =
-                                                        Modifier.weight(1f).clickable {
-                                                            val index = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                            if (index != -1) {
-                                                                currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_details = !field.visibility.in_details)))
-                                                                onUpdateSchema(currentSchema.map { it.field })
-                                                            }
-                                                        },
-                                                ) {
-                                                    androidx.compose.material3.Checkbox(
-                                                        checked = field.visibility.in_details,
-                                                        onCheckedChange = null,
-                                                    )
-                                                    Text(
-                                                        "Show in Detail",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        modifier = Modifier.padding(start = 4.dp),
-                                                    )
                                                 }
                                             }
 
