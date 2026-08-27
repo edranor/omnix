@@ -851,11 +851,11 @@ fun SchemaEditorDialog(
                                                                         val w = field.editorWidth.lowercase()
                                                                         val label =
                                                                             when (w) {
-                                                                                "tiny", "x-small" -> "X-Small"
-                                                                                "small" -> "Small (1/4)"
-                                                                                "third" -> "Third (1/3)"
-                                                                                "medium" -> "Medium (1/2)"
-                                                                                "large" -> "Large (3/4)"
+                                                                                "tiny", "x-small" -> "X-Small (¼)"
+                                                                                "small" -> "Small (⅓)"
+                                                                                "medium" -> "Medium (½)"
+                                                                                "large" -> "Large (⅔)"
+                                                                                "x-large" -> "X-Large (¾)"
                                                                                 else -> "Full"
                                                                             }
                                                                         OutlinedTextField(

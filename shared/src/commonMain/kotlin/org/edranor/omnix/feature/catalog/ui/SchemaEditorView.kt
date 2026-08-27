@@ -675,17 +675,27 @@ fun SchemaEditorView(
                                                 onClick = { widthExpanded = true },
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                             ) {
-                                                Text(field.visibility.editor_width.replaceFirstChar { it.uppercase() })
+                                                val w = field.visibility.editor_width.lowercase()
+                                                val label =
+                                                    when (w) {
+                                                        "tiny", "x-small" -> "X-Small (¼)"
+                                                        "small" -> "Small (⅓)"
+                                                        "medium" -> "Medium (½)"
+                                                        "large" -> "Large (⅔)"
+                                                        "x-large" -> "X-Large (¾)"
+                                                        else -> "Full"
+                                                    }
+                                                Text(label)
                                             }
                                             DropdownMenu(expanded = widthExpanded, onDismissRequest = { widthExpanded = false }) {
-                                                listOf("x-small", "small", "third", "medium", "large", "full").forEach { w ->
+                                                listOf("x-small", "small", "medium", "large", "x-large", "full").forEach { w ->
                                                     val label =
                                                         when (w) {
-                                                            "x-small" -> "X-Small"
-                                                            "small" -> "Small (1/4)"
-                                                            "third" -> "Third (1/3)"
-                                                            "medium" -> "Medium (1/2)"
-                                                            "large" -> "Large (3/4)"
+                                                            "x-small" -> "X-Small (¼)"
+                                                            "small" -> "Small (⅓)"
+                                                            "medium" -> "Medium (½)"
+                                                            "large" -> "Large (⅔)"
+                                                            "x-large" -> "X-Large (¾)"
                                                             else -> "Full"
                                                         }
                                                     DropdownMenuItem(
