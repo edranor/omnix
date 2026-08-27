@@ -42,7 +42,7 @@ class CategoriesRepositoryTest {
         database = OmnixDatabase(driver)
 
         val testDispatcher = UnconfinedTestDispatcher()
-        repository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), testDispatcher)
+        repository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
     }
 
     @Test

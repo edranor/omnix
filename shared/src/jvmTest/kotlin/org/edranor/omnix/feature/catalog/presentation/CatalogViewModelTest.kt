@@ -60,7 +60,7 @@ class CatalogViewModelTest {
         database = OmnixDatabase(driver)
 
         repository = ReferenceItemsRepository(database, driver, testDispatcher)
-        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), testDispatcher)
+        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         val settings = com.russhwolf.settings.MapSettings()
         settingsRepository = SettingsRepository(settings)
         databaseSettingsRepository = DatabaseSettingsRepository(database, testDispatcher)

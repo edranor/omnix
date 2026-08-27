@@ -18,25 +18,25 @@ class CategoryDefaultsManager(
         const val FACTORY_DEFAULTS_JSON = """
 {
   "defaultColumnsByCategory": {
-    "stamp": ["col_image", "col_catalog_code", "col_title", "col_issued", "col_country", "col_face_value"],
-    "coin": ["col_image", "col_catalog_code", "col_title", "col_issued", "col_country", "col_face_value"],
-    "banknote": ["col_image", "col_catalog_code", "col_title", "col_issued", "col_country", "col_face_value"],
-    "postcard": ["col_image", "col_catalog_code", "col_title", "col_issued", "col_publisher", "col_country"],
-    "comic": ["col_image", "col_catalog_code", "col_title", "col_issued", "col_publisher", "col_variant"],
-    "book": ["col_image", "col_catalog_code", "col_title", "col_issued", "col_publisher", "col_variant"],
-    "default": ["col_image", "col_catalog_code", "col_title", "col_variant"]
+    "stamp": ["fix_image", "fix_catalog", "fix_title", "fix_issued", "fix_country", "fix_face_value"],
+    "coin": ["fix_image", "fix_catalog", "fix_title", "fix_issued", "fix_country", "fix_face_value"],
+    "banknote": ["fix_image", "fix_catalog", "fix_title", "fix_issued", "fix_country", "fix_face_value"],
+    "postcard": ["fix_image", "fix_catalog", "fix_title", "fix_issued", "fix_publisher", "fix_country"],
+    "comic": ["fix_image", "fix_catalog", "fix_title", "fix_issued", "fix_publisher", "fix_variant"],
+    "book": ["fix_image", "fix_catalog", "fix_title", "fix_issued", "fix_publisher", "fix_variant"],
+    "default": ["fix_image", "fix_catalog", "fix_title", "fix_variant"]
   },
   "defaultDetailGeneralByCategory": {
-    "stamp": ["col_country", "col_title", "col_source_ref", "col_data_source", "col_catalog_code", "col_publisher", "col_category", "col_issued", "col_face_value", "col_denomination", "col_major_variant", "col_minor_variant", "col_overprint"],
-    "coin": ["col_country", "col_title", "col_source_ref", "col_data_source", "col_catalog_code", "col_publisher", "col_category", "col_issued", "col_face_value", "col_denomination", "col_major_variant", "col_minor_variant", "dyn_Composition", "dyn_Weight", "dyn_Diameter"],
-    "banknote": ["col_country", "col_title", "col_source_ref", "col_data_source", "col_catalog_code", "col_publisher", "col_category", "col_issued", "col_face_value", "col_denomination", "col_major_variant", "col_minor_variant", "dyn_Size", "dyn_Printer"],
-    "default": ["col_country", "col_title", "col_source_ref", "col_data_source", "col_catalog_code", "col_publisher", "col_category", "col_issued", "col_face_value", "col_denomination", "col_major_variant", "col_minor_variant"]
+    "stamp": ["fix_country", "fix_title", "fix_source_ref", "fix_data_source", "fix_catalog", "fix_publisher", "fix_category", "fix_issued", "fix_face_value", "fix_denomination", "fix_major_variant", "fix_minor_variant", "fix_overprint"],
+    "coin": ["fix_country", "fix_title", "fix_source_ref", "fix_data_source", "fix_catalog", "fix_publisher", "fix_category", "fix_issued", "fix_face_value", "fix_denomination", "fix_major_variant", "fix_minor_variant", "dyn_Composition", "dyn_Weight", "dyn_Diameter"],
+    "banknote": ["fix_country", "fix_title", "fix_source_ref", "fix_data_source", "fix_catalog", "fix_publisher", "fix_category", "fix_issued", "fix_face_value", "fix_denomination", "fix_major_variant", "fix_minor_variant", "dyn_Size", "dyn_Printer"],
+    "default": ["fix_country", "fix_title", "fix_source_ref", "fix_data_source", "fix_catalog", "fix_publisher", "fix_category", "fix_issued", "fix_face_value", "fix_denomination", "fix_major_variant", "fix_minor_variant"]
   },
   "defaultDetailHiddenByCategory": {
     "default": ["dyn_Ord ", "dyn_Zst"]
   },
   "defaultEditFieldsByCategory": {
-    "default": ["col_country", "col_title", "col_catalog_code", "col_issued", "col_face_value", "col_denomination", "col_major_variant", "col_minor_variant"]
+    "default": ["fix_country", "fix_title", "fix_catalog", "fix_issued", "fix_face_value", "fix_denomination", "fix_major_variant", "fix_minor_variant"]
   },
   "defaultLayoutModeByCategory": {
     "stamp": "GALLERY",
@@ -47,8 +47,8 @@ class CategoryDefaultsManager(
     "coin": { "imageSize": 150.0, "titleFieldCount": 1 }
   },
   "defaultGallerySettingsByCategory": {
-    "stamp": { "itemSize": 120.0, "captionFieldId": "col_catalog_code", "forceSquareAspect": false, "showImages": true },
-    "coin": { "itemSize": 120.0, "captionFieldId": "col_catalog_code", "forceSquareAspect": true, "showImages": true }
+    "stamp": { "itemSize": 120.0, "captionFieldId": "fix_catalog", "forceSquareAspect": false, "showImages": true },
+    "coin": { "itemSize": 120.0, "captionFieldId": "fix_catalog", "forceSquareAspect": true, "showImages": true }
   }
 }
 """

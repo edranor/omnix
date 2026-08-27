@@ -81,8 +81,8 @@ Your layout preferences are saved automatically and travel with your dataset.
 ### Layout Blueprints (Sharing & Syncing Layouts)
 If you spend time perfectly arranging your table columns, gallery card sizes, and the exact arrangement of the fields inside the Item Details editor, you can save those settings as a **Layout Blueprint**. 
 
-1. **Creating a Blueprint**: Open the **Layout Settings** side panel in the Catalog or Inventory screen. Click the **"Save as Layout Blueprint"** (floppy disk) icon. This bakes your entire configuration for that specific category (e.g. "Comics") into your local database.
-2. **Exporting Blueprints**: To transfer your custom blueprints to another computer or a brand new database, click **Layout Blueprints** in the main sidebar. Click the **Export Blueprints** (download) icon at the top. This writes a `factory_defaults.json` file to your `~/.omnix_transfer` folder.
+1. **Creating a Blueprint**: You can create a blueprint from two places. For grid/card layouts, open the **Layout Settings** side panel in the main Catalog/Inventory grid and click the **"Save as Layout Blueprint"** (floppy disk) icon. For your custom item details forms, open the **Edit Layout** panel inside any Item Detail screen and click the **"Save as Factory Default"** (star) icon. This bakes your entire configuration for that specific category (e.g. "Comics") into your local database's system defaults.
+2. **Exporting Blueprints**: To transfer your custom blueprints to another computer or a brand new database, click **Layout Blueprints** in the main sidebar. Click the **Export Blueprints** (download) icon at the top. This writes a `factory_defaults.json` file to your configured Transfer Location (which you can change in the app Settings).
 3. **Importing Blueprints**: On a fresh database (or another machine), place the `factory_defaults.json` in your transfer folder and click the **Import Blueprints** (upload) icon in the Layout Blueprints screen.
 
 **How it works under the hood**:

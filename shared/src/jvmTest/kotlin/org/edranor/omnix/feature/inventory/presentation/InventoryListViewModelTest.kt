@@ -55,7 +55,7 @@ class InventoryListViewModelTest {
         database = OmnixDatabase(driver)
 
         inventoryRepository = InventoryRepository(database, driver, testDispatcher)
-        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), testDispatcher)
+        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
     }
 

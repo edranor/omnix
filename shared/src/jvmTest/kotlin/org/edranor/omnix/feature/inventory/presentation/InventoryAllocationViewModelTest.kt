@@ -61,6 +61,7 @@ class InventoryAllocationViewModelTest {
             org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
                 database,
                 org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                null,
                 testDispatcher,
             )
         val referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
