@@ -80,16 +80,64 @@ class CategoryDefaultsManager(
     }
 
     fun getConfig(): DefaultColumnsConfig {
+        val factoryConfig = jsonParser.decodeFromString<DefaultColumnsConfig>(FACTORY_DEFAULTS_JSON)
         val savedJson = databaseSettingsRepository?.getSetting(SETTING_CATEGORY_DEFAULTS)
-        return if (!savedJson.isNullOrBlank()) {
+
+        if (!savedJson.isNullOrBlank()) {
             try {
-                jsonParser.decodeFromString(savedJson)
+                val parsed = jsonParser.decodeFromString<DefaultColumnsConfig>(savedJson)
+                // Merge in factory defaults for any newly introduced settings that are missing from the saved JSON
+                return parsed.copy(
+                    defaultColumnsByCategory =
+                        parsed.defaultColumnsByCategory.ifEmpty {
+                            factoryConfig.defaultColumnsByCategory
+                        },
+                    defaultDetailGeneralByCategory =
+                        parsed.defaultDetailGeneralByCategory.ifEmpty {
+                            factoryConfig.defaultDetailGeneralByCategory
+                        },
+                    defaultDetailSpecificsByCategory =
+                        parsed.defaultDetailSpecificsByCategory.ifEmpty {
+                            factoryConfig.defaultDetailSpecificsByCategory
+                        },
+                    defaultDetailHiddenByCategory =
+                        parsed.defaultDetailHiddenByCategory.ifEmpty {
+                            factoryConfig.defaultDetailHiddenByCategory
+                        },
+                    defaultEditFieldsByCategory =
+                        parsed.defaultEditFieldsByCategory.ifEmpty {
+                            factoryConfig.defaultEditFieldsByCategory
+                        },
+                    defaultLayoutModeByCategory =
+                        parsed.defaultLayoutModeByCategory.ifEmpty {
+                            factoryConfig.defaultLayoutModeByCategory
+                        },
+                    defaultColumnAlignmentsByCategory =
+                        parsed.defaultColumnAlignmentsByCategory.ifEmpty {
+                            factoryConfig.defaultColumnAlignmentsByCategory
+                        },
+                    defaultColumnWeightsByCategory =
+                        parsed.defaultColumnWeightsByCategory.ifEmpty {
+                            factoryConfig.defaultColumnWeightsByCategory
+                        },
+                    defaultCardSettingsByCategory =
+                        parsed.defaultCardSettingsByCategory.ifEmpty {
+                            factoryConfig.defaultCardSettingsByCategory
+                        },
+                    defaultGallerySettingsByCategory =
+                        parsed.defaultGallerySettingsByCategory.ifEmpty {
+                            factoryConfig.defaultGallerySettingsByCategory
+                        },
+                    defaultSchemaDefinitionsByCategory =
+                        parsed.defaultSchemaDefinitionsByCategory.ifEmpty {
+                            factoryConfig.defaultSchemaDefinitionsByCategory
+                        },
+                )
             } catch (e: Exception) {
-                jsonParser.decodeFromString(FACTORY_DEFAULTS_JSON)
+                return factoryConfig
             }
-        } else {
-            jsonParser.decodeFromString(FACTORY_DEFAULTS_JSON)
         }
+        return factoryConfig
     }
 
     fun saveConfig(config: DefaultColumnsConfig) {
