@@ -397,6 +397,36 @@ fun SettingsScreen(
                                     )
 
                                     Text(
+                                        text = "Layout Blueprints Location",
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                    val defaultLayoutsLocation by viewModel.defaultLayoutsLocation.collectAsState()
+                                    androidx.compose.material3.OutlinedTextField(
+                                        value = defaultLayoutsLocation.ifEmpty { "Default (Documents/Omnix/Blueprints)" },
+                                        onValueChange = { newValue ->
+                                            viewModel.updateDefaultLayoutsLocation(newValue)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        trailingIcon = {
+                                            IconButton(
+                                                onClick = {
+                                                    onSelectDirectory(
+                                                        "Select Default Layout Blueprints Location",
+                                                        defaultLayoutsLocation,
+                                                    ) { newPath ->
+                                                        viewModel.updateDefaultLayoutsLocation(newPath)
+                                                    }
+                                                },
+                                            ) {
+                                                androidx.compose.material3.Icon(
+                                                    Icons.Outlined.Folder,
+                                                    contentDescription = "Browse Layout Blueprints Location",
+                                                )
+                                            }
+                                        },
+                                    )
+
+                                    Text(
                                         text = "Transfer Location (Import/Export)",
                                         style = MaterialTheme.typography.labelMedium,
                                     )
