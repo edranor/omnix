@@ -52,6 +52,12 @@ actual class ExternalToolsLauncher {
         filePath: String,
     ): Boolean = false
 
+    actual fun getLayoutsDir(): String {
+        val dir = java.io.File("/storage/emulated/0/Documents/Omnix/Blueprints")
+        if (!dir.exists()) dir.mkdirs()
+        return dir.absolutePath
+    }
+
     actual fun getTransferDir(): String {
         // Fallback for Android until a proper transfer dir is defined
         return ""

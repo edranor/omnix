@@ -77,6 +77,8 @@ expect class ExternalToolsLauncher() {
      */
     fun getTransferDir(): String
 
+    fun getLayoutsDir(): String
+
     fun getTempDir(): String
 
     /**

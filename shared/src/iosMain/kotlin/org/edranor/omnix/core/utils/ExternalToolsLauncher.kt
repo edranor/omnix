@@ -49,6 +49,10 @@ actual class ExternalToolsLauncher {
         filePath: String,
     ): Boolean = false
 
+    actual fun getLayoutsDir(): String {
+        return ""
+    }
+
     actual fun getTransferDir(): String {
         return ""
     }

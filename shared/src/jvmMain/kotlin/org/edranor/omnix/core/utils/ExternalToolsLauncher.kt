@@ -178,6 +178,13 @@ actual class ExternalToolsLauncher {
         }
     }
 
+    actual fun getLayoutsDir(): String {
+        val userHome = System.getProperty("user.home") ?: "."
+        val dir = java.io.File(userHome, "Documents/Omnix/Blueprints")
+        if (!dir.exists()) dir.mkdirs()
+        return dir.absolutePath
+    }
+
     actual fun getTransferDir(): String {
         val userHome = System.getProperty("user.home")
         val dir = java.io.File(userHome, ".omnix_transfer")

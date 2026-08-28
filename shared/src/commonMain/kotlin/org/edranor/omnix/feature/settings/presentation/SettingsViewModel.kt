@@ -61,6 +61,12 @@ class SettingsViewModel(
         settingsRepository.updateDefaultBackupLocation(path)
     }
 
+    val defaultLayoutsLocation: StateFlow<String> = settingsRepository.defaultLayoutsLocation
+
+    fun updateDefaultLayoutsLocation(path: String) {
+        settingsRepository.updateDefaultLayoutsLocation(path)
+    }
+
     val defaultTransferLocation: StateFlow<String> = settingsRepository.defaultTransferLocation
 
     fun updateDefaultTransferLocation(path: String) {

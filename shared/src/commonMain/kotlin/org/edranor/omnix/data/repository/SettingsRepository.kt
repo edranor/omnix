@@ -54,6 +54,14 @@ class SettingsRepository(private val settings: Settings) {
         _defaultBackupLocation.value = path
     }
 
+    private val _defaultLayoutsLocation = MutableStateFlow(getSetting("default_layouts_location", ""))
+    val defaultLayoutsLocation: StateFlow<String> = _defaultLayoutsLocation.asStateFlow()
+
+    fun updateDefaultLayoutsLocation(path: String) {
+        upsertSetting("default_layouts_location", path)
+        _defaultLayoutsLocation.value = path
+    }
+
     private val _defaultTransferLocation = MutableStateFlow(getSetting("default_transfer_location", ""))
     val defaultTransferLocation: StateFlow<String> = _defaultTransferLocation.asStateFlow()
 

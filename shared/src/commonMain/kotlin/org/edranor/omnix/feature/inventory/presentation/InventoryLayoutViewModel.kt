@@ -627,7 +627,8 @@ class InventoryLayoutViewModel(
                     schemaDefinition = category.schemaDefinition,
                 )
 
-            defaultsManager.exportLayouts(category.name, layouts)
+            val customPath = settingsRepository?.defaultLayoutsLocation?.value
+            defaultsManager.exportLayouts(category.name, layouts, customPath)
 
             withContext(Dispatchers.Main) {
                 onSuccess()
