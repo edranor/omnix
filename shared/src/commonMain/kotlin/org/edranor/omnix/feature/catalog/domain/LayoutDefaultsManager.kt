@@ -1,0 +1,94 @@
+package org.edranor.omnix.feature.catalog.domain
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.utils.ExternalToolsLauncher
+
+@Serializable
+data class CategoryLayouts(
+    val layouts: List<LayoutBlueprint>,
+    val schemaDefinition: String? = null,
+)
+
+class LayoutDefaultsManager {
+    private val jsonParser = Json { ignoreUnknownKeys = true }
+    private val launcher = ExternalToolsLauncher()
+
+    fun getFactoryLayouts(
+        categoryStr: String?,
+        customLayoutPath: String? = null,
+    ): CategoryLayouts {
+        if (categoryStr == null) return CategoryLayouts(emptyList())
+        val cat = categoryStr.lowercase().trim()
+
+        // 1. Try to load from Transfers/<Category>/layouts.json
+        val transferDir = if (customLayoutPath.isNullOrBlank()) launcher.getLayoutsDir() else customLayoutPath
+        val catDir = "$transferDir/${cat.replaceFirstChar { it.uppercase() }}"
+        val externalJson = launcher.readTextFile(catDir, "layouts.json")
+        if (!externalJson.isNullOrBlank()) {
+            try {
+                var parsed = jsonParser.decodeFromString<CategoryLayouts>(externalJson)
+
+                // Merge with fallback if this is stamps and the user's file is missing schema or empty layouts
+                if (cat.contains("stamp")) {
+                    val fallback = jsonParser.decodeFromString<CategoryLayouts>(SysCategoryDefaults.JSON)
+
+                    val mergedSchema =
+                        if (parsed.schemaDefinition.isNullOrBlank() || parsed.schemaDefinition == "[]") {
+                            fallback.schemaDefinition
+                        } else {
+                            parsed.schemaDefinition
+                        }
+
+                    val mergedLayouts =
+                        parsed.layouts.map { layout ->
+                            if (layout.fields.isEmpty()) {
+                                // If the user's layout has empty fields, fall back to the built-in layout for this scope
+                                fallback.layouts.firstOrNull { it.scope == layout.scope } ?: layout
+                            } else {
+                                layout
+                            }
+                        }.toMutableList()
+
+                    // Also add any scopes that are completely missing from the user's file
+                    fallback.layouts.forEach { fallbackLayout ->
+                        if (mergedLayouts.none { it.scope == fallbackLayout.scope }) {
+                            mergedLayouts.add(fallbackLayout)
+                        }
+                    }
+
+                    parsed = parsed.copy(schemaDefinition = mergedSchema, layouts = mergedLayouts)
+                }
+
+                return parsed
+            } catch (e: Exception) {
+                // fallback
+            }
+        }
+
+        // 2. Try to load built-in factories from source tree fallback
+        if (cat.contains("stamp")) {
+            try {
+                return jsonParser.decodeFromString<CategoryLayouts>(SysCategoryDefaults.JSON)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+        return CategoryLayouts(emptyList(), schemaDefinition = "[]")
+    }
+
+    fun exportLayouts(
+        categoryStr: String,
+        layouts: CategoryLayouts,
+        customLayoutPath: String? = null,
+    ) {
+        val cat = categoryStr.lowercase().trim()
+        val transferDir = if (customLayoutPath.isNullOrBlank()) launcher.getLayoutsDir() else customLayoutPath
+        val catDir = "$transferDir/${cat.replaceFirstChar { it.uppercase() }}"
+
+        // create dir if not exists (handled by launcher if possible, otherwise we assume it exists or use standard java io)
+        val jsonString = jsonParser.encodeToString(layouts)
+        launcher.writeTextFile(catDir, "layouts.json", jsonString)
+    }
+}
