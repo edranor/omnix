@@ -51,6 +51,7 @@ class LayoutSettingsManager(
     fun loadLayout(
         categoryId: String?,
         scope: LayoutScope,
+        categoryCode: String? = null,
     ): LayoutBlueprint {
         val key = getSettingKey(scope, categoryId)
         val savedJson = databaseSettingsRepository?.getSetting(key)
@@ -64,7 +65,7 @@ class LayoutSettingsManager(
         }
 
         // Load from defaults
-        val defaultLayouts = defaultsManager.getFactoryLayouts(categoryId)
+        val defaultLayouts = defaultsManager.getFactoryLayouts(categoryCode ?: "Stamps")
         return defaultLayouts.layouts.firstOrNull { it.scope == scope }
             ?: LayoutBlueprint(categoryId ?: "default", scope, emptyList())
     }
@@ -80,8 +81,9 @@ class LayoutSettingsManager(
         scope: LayoutScope,
         propertyKey: String,
         value: String,
+        categoryCode: String? = null,
     ) {
-        val layout = loadLayout(categoryId, scope)
+        val layout = loadLayout(categoryId, scope, categoryCode)
         val newProps = layout.properties.toMutableMap()
         newProps[propertyKey] = value
         saveLayout(layout.copy(properties = newProps))
@@ -91,8 +93,9 @@ class LayoutSettingsManager(
         categoryId: String?,
         scope: LayoutScope,
         propertyKey: String,
+        categoryCode: String? = null,
     ) {
-        val layout = loadLayout(categoryId, scope)
+        val layout = loadLayout(categoryId, scope, categoryCode)
         val newProps = layout.properties.toMutableMap()
         newProps.remove(propertyKey)
         saveLayout(layout.copy(properties = newProps))
@@ -103,8 +106,9 @@ class LayoutSettingsManager(
         scope: LayoutScope,
         fieldId: String,
         visible: Boolean,
+        categoryCode: String? = null,
     ) {
-        val layout = loadLayout(categoryId, scope)
+        val layout = loadLayout(categoryId, scope, categoryCode)
         val fields = layout.fields.toMutableList()
         val index = fields.indexOfFirst { it.fieldId == fieldId }
         if (index != -1) {
@@ -120,8 +124,9 @@ class LayoutSettingsManager(
         scope: LayoutScope,
         fieldId: String,
         alignment: String,
+        categoryCode: String? = null,
     ) {
-        val layout = loadLayout(categoryId, scope)
+        val layout = loadLayout(categoryId, scope, categoryCode)
         val fields = layout.fields.toMutableList()
         val index = fields.indexOfFirst { it.fieldId == fieldId }
         if (index != -1) {
@@ -137,8 +142,9 @@ class LayoutSettingsManager(
         scope: LayoutScope,
         fieldId: String,
         weight: Float,
+        categoryCode: String? = null,
     ) {
-        val layout = loadLayout(categoryId, scope)
+        val layout = loadLayout(categoryId, scope, categoryCode)
         val fields = layout.fields.toMutableList()
         val index = fields.indexOfFirst { it.fieldId == fieldId }
         if (index != -1) {
@@ -155,8 +161,9 @@ class LayoutSettingsManager(
         categoryId: String?,
         scope: LayoutScope,
         allColumns: List<TableColumn>,
+        categoryCode: String? = null,
     ): TableLayoutSettings {
-        val layout = loadLayout(categoryId, scope)
+        val layout = loadLayout(categoryId, scope, categoryCode)
         val mergedFields = mergeWithAllColumns(layout.fields, allColumns)
         val visibleIds = mergedFields.filter { it.visible }.map { it.fieldId }
         val allColMap = allColumns.associateBy { it.id }
@@ -177,8 +184,9 @@ class LayoutSettingsManager(
         categoryId: String?,
         scope: LayoutScope,
         allColumns: List<TableColumn>,
+        categoryCode: String? = null,
     ): CardLayoutSettings {
-        val layout = loadLayout(categoryId, scope)
+        val layout = loadLayout(categoryId, scope, categoryCode)
         val mergedFields = mergeWithAllColumns(layout.fields, allColumns)
         val visibleIds = mergedFields.filter { it.visible }.map { it.fieldId }
         val allColMap = allColumns.associateBy { it.id }
@@ -204,8 +212,9 @@ class LayoutSettingsManager(
     fun loadGallerySettings(
         categoryId: String?,
         scope: LayoutScope,
+        categoryCode: String? = null,
     ): GalleryLayoutSettings {
-        val layout = loadLayout(categoryId, scope)
+        val layout = loadLayout(categoryId, scope, categoryCode)
 
         return GalleryLayoutSettings(
             itemSize = layout.properties["itemSize"]?.toFloatOrNull() ?: 120f,
@@ -220,8 +229,9 @@ class LayoutSettingsManager(
         categoryId: String?,
         scope: LayoutScope,
         allColumns: List<TableColumn>,
+        categoryCode: String? = null,
     ): DetailLayoutSettings {
-        val layout = loadLayout(categoryId, scope)
+        val layout = loadLayout(categoryId, scope, categoryCode)
         val generalFields = layout.properties["generalFields"]?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
         val specificsFields = layout.properties["specificsFields"]?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
         val hiddenFields = layout.properties["hiddenFields"]?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
@@ -238,8 +248,9 @@ class LayoutSettingsManager(
         categoryId: String?,
         scope: LayoutScope,
         allColumns: List<TableColumn>,
+        categoryCode: String? = null,
     ): EditLayoutSettings {
-        val layout = loadLayout(categoryId, scope)
+        val layout = loadLayout(categoryId, scope, categoryCode)
         val mergedFields = mergeWithAllColumns(layout.fields, allColumns)
         val visibleFields = mergedFields.filter { it.visible }.map { it.fieldId }
         return EditLayoutSettings(visibleFields)
@@ -273,8 +284,9 @@ class LayoutSettingsManager(
     fun loadAlignments(
         categoryId: String?,
         scope: LayoutScope,
+        categoryCode: String? = null,
     ): Map<String, ColumnAlignment> {
-        val layout = loadLayout(categoryId, scope)
+        val layout = loadLayout(categoryId, scope, categoryCode)
         return layout.fields.associate {
             it.fieldId to
                 runCatching {
@@ -290,8 +302,9 @@ class LayoutSettingsManager(
     fun loadWeights(
         categoryId: String?,
         scope: LayoutScope,
+        categoryCode: String? = null,
     ): Map<String, Float> {
-        val layout = loadLayout(categoryId, scope)
+        val layout = loadLayout(categoryId, scope, categoryCode)
         return layout.fields.associate { it.fieldId to it.weight }
     }
 }

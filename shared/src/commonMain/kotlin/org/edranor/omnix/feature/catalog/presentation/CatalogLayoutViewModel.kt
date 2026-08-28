@@ -121,24 +121,28 @@ class CatalogLayoutViewModel(
                     catId,
                     org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
                     allCols,
+                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                 )
             val tableSettings =
                 settingsManager.loadTableSettings(
                     catId,
                     org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_TABLE,
                     allCols,
+                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                 )
             val detailSettings =
                 settingsManager.loadDetailSettings(
                     catId,
                     org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_DETAILS,
                     allCols,
+                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                 )
             val editSettings =
                 settingsManager.loadEditSettings(
                     catId,
                     org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_EDIT,
                     allCols,
+                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                 )
             val gallerySettings =
                 settingsManager.loadGallerySettings(
@@ -280,6 +284,7 @@ class CatalogLayoutViewModel(
                     org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_TABLE,
                     it.id,
                     true,
+                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                 )
             }
             _state.value.allColumns.filterNot {
@@ -290,6 +295,7 @@ class CatalogLayoutViewModel(
                     org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_TABLE,
                     it.id,
                     false,
+                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                 )
             }
         } else {
@@ -299,6 +305,7 @@ class CatalogLayoutViewModel(
                     org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
                     it.id,
                     true,
+                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                 )
             }
             _state.value.allColumns.filterNot {
@@ -309,6 +316,7 @@ class CatalogLayoutViewModel(
                     org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
                     it.id,
                     false,
+                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                 )
             }
         }
@@ -601,6 +609,7 @@ class CatalogLayoutViewModel(
                 settingsManager.loadLayout(
                     catId,
                     org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_TABLE,
+                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                 )
             val invCardLayout = settingsManager.loadLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_CARD)
             val invGalleryLayout =
