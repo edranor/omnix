@@ -17,7 +17,7 @@ enum class LayoutScope {
 
 @Serializable
 data class LayoutBlueprint(
-    val categoryId: String,
+    val categoryId: String? = null,
     val scope: LayoutScope,
     val fields: List<LayoutField>,
     val properties: Map<String, String> = emptyMap(),
