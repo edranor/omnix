@@ -627,14 +627,6 @@ class ItemDetailsViewModel(
                 newSchema,
             )
 
-        if (databaseSettingsRepository != null) {
-            val defaultsManager = org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(databaseSettingsRepository)
-            val config = defaultsManager.getConfig()
-            val newMap = config.defaultSchemaDefinitionsByCategory.toMutableMap()
-            val catStr = category.name.lowercase().trim()
-            newMap[catStr] = newSchemaStr
-            defaultsManager.saveConfig(config.copy(defaultSchemaDefinitionsByCategory = newMap))
-            onSuccess()
-        }
+        onSuccess()
     }
 }

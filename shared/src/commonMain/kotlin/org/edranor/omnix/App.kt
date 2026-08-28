@@ -74,8 +74,6 @@ sealed class AppDestination {
 
     data object TransformationRules : AppDestination()
 
-    data object DefaultLayouts : AppDestination()
-
     data object DefaultGrading : AppDestination()
 
     data object Inventory : AppDestination()
@@ -334,8 +332,7 @@ fun App(
                             NavigationDrawerItem(
                                 label = { Text("Category Defaults") },
                                 selected =
-                                    currentDestination == AppDestination.DefaultLayouts ||
-                                        currentDestination == AppDestination.DefaultGrading,
+                                    currentDestination == AppDestination.DefaultGrading,
                                 onClick = { categoryDefaultsExpanded = !categoryDefaultsExpanded },
                                 modifier = Modifier.padding(Dimens.paddingSmall),
                                 badge = {
@@ -352,15 +349,6 @@ fun App(
                             )
 
                             if (categoryDefaultsExpanded) {
-                                NavigationDrawerItem(
-                                    label = { Text("Default Columns") },
-                                    selected = currentDestination == AppDestination.DefaultLayouts,
-                                    onClick = {
-                                        currentDestination = AppDestination.DefaultLayouts
-                                        scope.launch { drawerState.close() }
-                                    },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                )
                                 NavigationDrawerItem(
                                     label = { Text("Grading Schemas") },
                                     selected = currentDestination == AppDestination.DefaultGrading,
@@ -428,14 +416,6 @@ fun App(
                                 onBack = {
                                     currentDestination = AppDestination.Catalog
                                 },
-                            )
-                        is AppDestination.DefaultLayouts ->
-                            org.edranor.omnix.feature.settings.ui.DefaultColumnsScreen(
-                                onBack = {
-                                    currentDestination = AppDestination.Catalog
-                                },
-                                onSelectFile = onSelectFile,
-                                onSelectDirectory = onSelectDirectory,
                             )
                         is AppDestination.DefaultGrading ->
                             org.edranor.omnix.feature.settings.ui.DefaultGradingScreen(

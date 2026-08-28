@@ -70,7 +70,6 @@ val appModule =
 
         factory { org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.ToolExecutor(get()) }
-        factory { org.edranor.omnix.feature.settings.presentation.DefaultColumnsViewModel(get(), getOrNull()) }
         factory { org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel(get()) }
         factory {
             org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel(

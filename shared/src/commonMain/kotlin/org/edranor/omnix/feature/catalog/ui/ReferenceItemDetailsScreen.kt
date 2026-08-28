@@ -575,9 +575,10 @@ fun ReferenceItemDetailsScreen(
                                                 it.key.equals(tagsFieldName, ignoreCase = true)
                                             }?.value?.import_aliases ?: emptyList()
                                         DetailsTab(
-                                            currentItem,
-                                            viewModel::loadImageBlob,
-                                            viewModel.validationRules.collectAsState().value,
+                                            item = currentItem,
+                                            detailSettings = layoutState.detailSettings,
+                                            onLoadImageBlob = viewModel::loadImageBlob,
+                                            schema = viewModel.validationRules.collectAsState().value,
                                             showCatalogsSection = !showCatalogsAsTab,
                                             showTagsSection = !showTagsAsTab,
                                             allTags = allTags,
@@ -738,6 +739,7 @@ fun ReferenceItemDetailsScreen(
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun DetailsTab(
     item: ReferenceItemModel,
+    detailSettings: org.edranor.omnix.ui.components.table.DetailLayoutSettings? = null,
     onLoadImageBlob: suspend (String) -> ByteArray?,
     schema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
     showCatalogsSection: Boolean = false,
@@ -756,14 +758,41 @@ private fun DetailsTab(
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
         val sections = mutableListOf<String>()
-        val defaultSection = "General Information"
+        val defaultSection =
+            "" +
+                "General Information"
         val fieldsBySection = mutableMapOf<String, MutableList<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>()
 
         for (field in schema) {
             if (field.type == "section") {
                 sections.add(field.name)
             }
-            if (field.type != "section" && field.visibility.in_details >= 0) {
+            val dynId = "dyn_${field.name}"
+            val mappedId =
+                when (field.name.lowercase()) {
+                    "issue date" -> "fix_issued"
+                    "catalog ref" -> "fix_catalog"
+                    "variant description" -> "fix_variant"
+                    "face value" -> "fix_face_value"
+                    "source ref" -> "fix_source_ref"
+                    "data source" -> "fix_data_source"
+                    else -> field.name.lowercase().replace(" ", "_").let { "fix_$it" }
+                }
+            val fixedId =
+                org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
+                        c ->
+                    c.id.equals(mappedId, ignoreCase = true)
+                }?.id
+
+            val isVisible =
+                if (detailSettings != null && (detailSettings.generalFields.isNotEmpty() || detailSettings.specificsFields.isNotEmpty())) {
+                    detailSettings.generalFields.contains(dynId) || detailSettings.specificsFields.contains(dynId) ||
+                        (fixedId != null && (detailSettings.generalFields.contains(fixedId) || detailSettings.specificsFields.contains(fixedId)))
+                } else {
+                    true
+                }
+
+            if (field.type != "section" && field.visibility.in_details >= 0 && isVisible) {
                 val sec = field.section?.takeIf { it.isNotBlank() } ?: defaultSection
                 fieldsBySection.getOrPut(sec) { mutableListOf() }.add(field)
             }
@@ -776,11 +805,22 @@ private fun DetailsTab(
 
         val orphanKeys =
             item.details.keys.filter { key ->
+                val isVisible =
+                    if (detailSettings != null && (detailSettings.generalFields.isNotEmpty() || detailSettings.specificsFields.isNotEmpty())) {
+                        val dynId = "dyn_$key"
+                        detailSettings.generalFields.contains(dynId) || detailSettings.specificsFields.contains(dynId)
+                    } else {
+                        true
+                    }
                 key != "_user_added_keys" &&
                     schema.none {
-                        it.name.equals(key, ignoreCase = true) || it.import_aliases?.any { a -> a.equals(key, ignoreCase = true) } == true
-                    }
-            }
+                        it.name.equals(key, ignoreCase = true) || it.import_aliases?.any {
+                                a ->
+                            a.equals(key, ignoreCase = true)
+                        } == true
+                    } &&
+                    isVisible
+            }.sorted()
         if (orphanKeys.isNotEmpty()) {
             orphanKeys.forEach { key ->
                 fieldsBySection.getOrPut(

@@ -181,9 +181,7 @@ class CategoriesRepository(
         val finalCode = if (code.isNullOrBlank()) name.lowercase().replace(Regex("[^a-z0-9]"), "_") else code
         val factorySchema =
             if (databaseSettingsRepository != null) {
-                org.edranor.omnix.feature.catalog.domain.CategoryDefaultsManager(
-                    databaseSettingsRepository,
-                ).getFactorySchemaDefinitionForCategory(name)
+                org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager().getFactoryLayouts(name).schemaDefinition ?: "[]"
             } else {
                 "[]"
             }
