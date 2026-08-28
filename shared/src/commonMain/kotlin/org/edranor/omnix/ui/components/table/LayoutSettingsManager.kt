@@ -14,9 +14,12 @@ private fun mergeWithAllColumns(
     allColumns: List<TableColumn>,
 ): List<LayoutField> {
     val existingIds = layoutFields.map { it.fieldId }.toSet()
+    val isAutoDiscover = layoutFields.isEmpty()
+    val defaultIds = TableColumn.defaultColumns.map { it.id }.toSet()
     val missing =
         allColumns.filter { !existingIds.contains(it.id) }.map {
-            LayoutField(fieldId = it.id, visible = layoutFields.isEmpty())
+            val isVisible = if (isAutoDiscover) defaultIds.contains(it.id) else false
+            LayoutField(fieldId = it.id, visible = isVisible)
         }
     return layoutFields + missing
 }
@@ -34,9 +37,11 @@ class LayoutSettingsManager(
     ): List<LayoutField> {
         val existingIds = layoutFields.map { it.fieldId }.toSet()
         val isAutoDiscover = layoutFields.isEmpty()
+        val defaultIds = TableColumn.defaultColumns.map { it.id }.toSet()
         val missing =
             allColumns.filter { !existingIds.contains(it.id) }.map {
-                LayoutField(fieldId = it.id, visible = isAutoDiscover)
+                val isVisible = if (isAutoDiscover) defaultIds.contains(it.id) else false
+                LayoutField(fieldId = it.id, visible = isVisible)
             }
         return layoutFields + missing
     }

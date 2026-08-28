@@ -75,7 +75,7 @@ class LayoutDefaultsManager {
                 e.printStackTrace()
             }
         }
-        return CategoryLayouts(emptyList(), schemaDefinition = "[]")
+        return CategoryLayouts(emptyList(), schemaDefinition = SysCategoryDefaults.BASE_SCHEMA)
     }
 
     fun exportLayouts(

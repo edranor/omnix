@@ -138,7 +138,7 @@ sealed class TableColumn(
 
     companion object {
         /** The default set of columns to display. */
-        val defaultColumns: List<TableColumn> =
+        val defaultColumns: List<TableColumn> get() =
             listOf(
                 Image,
                 Country,

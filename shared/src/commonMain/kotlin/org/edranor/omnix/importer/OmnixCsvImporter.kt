@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.importer
 
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -97,6 +98,7 @@ class OmnixCsvImporter(
         var importedCount = 0
         val errors = mutableListOf<String>()
         val schemaCache = mutableMapOf<String, List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>()
+        val dynamicKeysPerCategory = mutableMapOf<String, MutableSet<String>>()
 
         referenceItemsRepository.transaction {
             for (i in (headerIndex + 1) until lines.size) {
@@ -202,6 +204,8 @@ class OmnixCsvImporter(
                         }
                     }
 
+                dynamicKeysPerCategory.getOrPut(categoryIdToUse) { mutableSetOf() }.addAll(detailsMap.keys)
+
                 val schema =
                     schemaCache.getOrPut(categoryIdToUse) {
                         val cat = categoriesRepository.getCategoryById(categoryIdToUse)
@@ -285,6 +289,50 @@ class OmnixCsvImporter(
                     importedCount++
                 } catch (e: Exception) {
                     errors.add("Failed to insert item '$title': ${e.message}")
+                }
+            }
+        }
+
+        // --- Update schema definition for each category with newly discovered dynamic fields ---
+        dynamicKeysPerCategory.forEach { (catId, keys) ->
+            val category = categoriesRepository.getCategoryById(catId)
+            val schemaStr = category?.schemaDefinition
+            val schema =
+                if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
+                    try {
+                        jsonParser.decodeFromString<List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>(schemaStr)
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
+                } else {
+                    emptyList()
+                }
+
+            val existingNames = schema.map { it.name }.toSet()
+            val existingAliases = schema.flatMap { it.import_aliases ?: emptyList() }.toSet()
+
+            val newFields =
+                keys.filter { key ->
+                    key !in existingNames && key !in existingAliases
+                }.map { key ->
+                    org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                        name = key,
+                        label = key,
+                        visibility =
+                            org.edranor.omnix.feature.catalog.domain.FieldVisibility(
+                                in_lists = -1,
+                                in_details = -1,
+                                in_editor = -1,
+                                in_inventory_raw = -1,
+                            ),
+                    )
+                }
+
+            if (newFields.isNotEmpty()) {
+                val updatedSchema = schema + newFields
+                val updatedSchemaStr = jsonParser.encodeToString(updatedSchema)
+                category?.copy(schemaDefinition = updatedSchemaStr)?.let {
+                    categoriesRepository.upsertCategory(it)
                 }
             }
         }

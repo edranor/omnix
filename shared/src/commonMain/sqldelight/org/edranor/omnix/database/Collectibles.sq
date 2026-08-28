@@ -296,6 +296,9 @@ DELETE FROM condition_grade WHERE id = ?;
 countConditionItems:
 SELECT COUNT(*) FROM inventory_item WHERE condition_id = ?;
 
+getCountryById:
+SELECT * FROM country WHERE id = ?;
+
 getCountryByName:
 SELECT * FROM country WHERE name = ?;
 

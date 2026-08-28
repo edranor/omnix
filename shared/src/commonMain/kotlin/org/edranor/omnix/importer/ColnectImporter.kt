@@ -17,7 +17,7 @@
 
 package org.edranor.omnix.importer
 
-// import removed
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.edranor.omnix.feature.catalog.data.*
@@ -177,6 +177,7 @@ class ColnectImporter(
                 emptyList<org.edranor.omnix.feature.catalog.domain.FieldDefinition>()
             }
 
+        val dynamicKeysEncountered = mutableSetOf<String>()
         // Wrapping everything in a transaction is CRITICAL for bulk performance
         referenceItemsRepository.transaction {
             referenceItemsRepository.ensureDataSourceExists("src_colnect", "Colnect", "https://colnect.com", "colnect")
@@ -235,7 +236,19 @@ class ColnectImporter(
                     }?.times(baseMultiplier)
 
                 val issueYear = Regex("\\d{4}").find(issuedOn)?.value?.toLongOrNull()
-                val colnectId = extractColnectId(link)
+                var colnectId = extractColnectId(link)
+
+                // Coins and Banknotes group variants under the same Colnect ID URL.
+                // We must generate a stable unique source_ref per variant.
+                if (colnectId != null && categoryId != "stamps") {
+                    val issuedOnVal = rowMap["Issued on"] ?: ""
+                    val descriptionVal = rowMap["Description"] ?: ""
+                    val compositionVal = rowMap["Composition"] ?: ""
+                    val catCodes = rowMap["Catalog Codes"] ?: ""
+                    val combined = "${issuedOnVal}_${descriptionVal}_${compositionVal}_$catCodes"
+                    val hash = combined.hashCode().toUInt().toString(16)
+                    colnectId = "${colnectId}_$hash"
+                }
 
                 val rawCatalogCodes = rowMap["Catalog Codes"] ?: ""
 
@@ -261,6 +274,7 @@ class ColnectImporter(
                                 )
                             if (value.isNotBlank() && key !in excludedKeys) {
                                 put(key, sanitizeValue(value))
+                                dynamicKeysEncountered.add(key)
                             }
                         }
                     }
@@ -354,6 +368,35 @@ class ColnectImporter(
                 } catch (e: Exception) {
                     errors.add("Skipping item '$name' (Colnect ID: $colnectId) - ${e.message}")
                 }
+            }
+        }
+
+        // --- Update schema definition with newly discovered dynamic fields ---
+        val existingNames = schema.map { it.name }.toSet()
+        val existingAliases = schema.flatMap { it.import_aliases ?: emptyList() }.toSet()
+
+        val newFields =
+            dynamicKeysEncountered.filter { key ->
+                key !in existingNames && key !in existingAliases
+            }.map { key ->
+                org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                    name = key,
+                    label = key,
+                    visibility =
+                        org.edranor.omnix.feature.catalog.domain.FieldVisibility(
+                            in_lists = -1,
+                            in_details = -1,
+                            in_editor = -1,
+                            in_inventory_raw = -1,
+                        ),
+                )
+            }
+
+        if (newFields.isNotEmpty()) {
+            val updatedSchema = schema + newFields
+            val updatedSchemaStr = jsonParser.encodeToString(updatedSchema)
+            category?.copy(schemaDefinition = updatedSchemaStr)?.let {
+                categoriesRepository.upsertCategory(it)
             }
         }
 

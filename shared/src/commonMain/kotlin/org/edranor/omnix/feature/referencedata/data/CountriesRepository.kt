@@ -37,6 +37,14 @@ class CountriesRepository(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val queries = database.collectiblesQueries
+    private var overridesCache: org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides? = null
+
+    private fun getOverrides(): org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides {
+        if (overridesCache == null) {
+            overridesCache = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager().getOverrides()
+        }
+        return overridesCache!!
+    }
 
     /**
      * Retrieves an existing country by name, or creates a new one if it doesn't exist.
@@ -53,19 +61,43 @@ class CountriesRepository(
         shortName: String? = null,
         id: String? = null,
     ): String {
+        val override = getOverrides().countries.find { it.name.equals(name, ignoreCase = true) }
+        val finalCode = override?.code ?: code
+        val finalShortName = override?.shortName ?: shortName
+
         val existing = queries.getCountryByName(name).executeAsOneOrNull()
-        if (existing != null) {
-            if ((existing.code == null && code != null) || (existing.short_name == null && shortName != null)) {
-                val newCode = existing.code ?: code
-                val newShortName = existing.short_name ?: shortName
-                queries.updateCountry(name, newCode, newShortName, existing.id)
+        val countryId =
+            if (existing != null) {
+                val shouldUpdateCode = finalCode != null && existing.code != finalCode
+                val shouldUpdateShortName = finalShortName != null && existing.short_name != finalShortName
+                if (shouldUpdateCode || shouldUpdateShortName) {
+                    val newCode = if (shouldUpdateCode) finalCode else existing.code
+                    val newShortName = if (shouldUpdateShortName) finalShortName else existing.short_name
+                    queries.updateCountry(name, newCode, newShortName, existing.id)
+                }
+                existing.id
+            } else {
+                val newId = id ?: "co_${name.hashCode().toUInt()}"
+                queries.insertCountry(newId, name, finalCode, finalShortName)
+                newId
             }
-            return existing.id
+
+        override?.defaultCatalogs?.forEach { (catCode, pubCode) ->
+            val category = queries.getCategoryByCode(catCode).executeAsOneOrNull()
+            if (category != null) {
+                var publisher = queries.getPublisherByCode(pubCode).executeAsOneOrNull()
+                if (publisher == null) {
+                    val pubId = "cat_${pubCode.hashCode().toUInt()}"
+                    queries.insertPublisher(pubId, pubCode, pubCode)
+                    publisher = queries.getPublisherByCode(pubCode).executeAsOneOrNull()
+                }
+                if (publisher != null) {
+                    queries.insertCountryDefaultPublisher(countryId, category.id, publisher.id)
+                }
+            }
         }
 
-        val newId = id ?: "co_${name.hashCode().toUInt()}"
-        queries.insertCountry(newId, name, code, shortName)
-        return newId
+        return countryId
     }
 
     /**
@@ -182,11 +214,38 @@ class CountriesRepository(
         name: String,
         symbol: String?,
     ): String {
-        val existing = queries.getDenominationByNameAndCountry(name, countryId).executeAsOneOrNull()
-        if (existing != null) return existing.id
+        val countryName = queries.getCountryById(countryId).executeAsOneOrNull()?.name ?: ""
+        val override =
+            getOverrides().denominations.find {
+                it.countryName.equals(countryName, ignoreCase = true) &&
+                    it.names.any { alias -> alias.equals(name, ignoreCase = true) }
+            }
 
-        val newId = "den_${countryId}_${name.hashCode().toUInt()}"
-        queries.insertCountryDenomination(newId, countryId, name, symbol, null, 0L, 1.0)
+        val finalName = override?.names?.firstOrNull() ?: name
+        val finalSymbol = override?.symbol ?: symbol
+        val finalDisplayName = override?.displayName
+        val isPrefix = override?.isSymbolPrefix ?: false
+        val multiplier = override?.baseMultiplier ?: 1.0
+
+        val existing = queries.getDenominationByNameAndCountry(finalName, countryId).executeAsOneOrNull()
+        if (existing != null) {
+            val shouldUpdateSymbol = finalSymbol != null && existing.symbol != finalSymbol
+            val shouldUpdateDisplayName = finalDisplayName != null && existing.display_name != finalDisplayName
+            val shouldUpdatePrefix = existing.is_symbol_prefix != (if (isPrefix) 1L else 0L)
+            val shouldUpdateMultiplier = existing.base_multiplier != multiplier
+
+            if (override != null && (shouldUpdateSymbol || shouldUpdateDisplayName || shouldUpdatePrefix || shouldUpdateMultiplier)) {
+                val newSymbol = if (shouldUpdateSymbol) finalSymbol else existing.symbol
+                val newDisplayName = if (shouldUpdateDisplayName) finalDisplayName else existing.display_name
+                val newPrefix = if (shouldUpdatePrefix) (if (isPrefix) 1L else 0L) else existing.is_symbol_prefix
+                val newMultiplier = if (shouldUpdateMultiplier) multiplier else existing.base_multiplier
+                queries.updateCountryDenomination(newSymbol, newDisplayName, newPrefix, newMultiplier, existing.id)
+            }
+            return existing.id
+        }
+
+        val newId = "den_${countryId}_${finalName.hashCode().toUInt()}"
+        queries.insertCountryDenomination(newId, countryId, finalName, finalSymbol, finalDisplayName, if (isPrefix) 1L else 0L, multiplier)
         return newId
     }
 
