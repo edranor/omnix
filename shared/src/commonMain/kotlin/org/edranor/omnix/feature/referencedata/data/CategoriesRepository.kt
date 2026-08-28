@@ -56,69 +56,8 @@ class CategoriesRepository(
         val existing = getCategoryByCode(code)
         if (existing != null) return existing.id
 
-        val defaultStampSchema =
-            """
-            [
-              {
-                "name": "Themes",
-                "type": "tags",
-                "visibility": {
-                    "ignored": false,
-                    "in_lists": -1,
-                    "in_inventory": -1,
-                    "in_details": 999,
-                    "in_editor": 999
-                }
-              },
-              {
-                "name": "Series",
-                "type": "text",
-                "visibility": {
-                    "ignored": false,
-                    "in_lists": -1,
-                    "in_inventory": -1,
-                    "in_details": 999,
-                    "in_editor": 999
-                }
-              },
-              {
-                "name": "Colors",
-                "type": "text",
-                "visibility": {
-                    "ignored": false,
-                    "in_lists": -1,
-                    "in_inventory": -1,
-                    "in_details": 999,
-                    "in_editor": 999
-                }
-              },
-              {
-                "name": "Printers",
-                "type": "text",
-                "visibility": {
-                    "ignored": false,
-                    "in_lists": -1,
-                    "in_inventory": -1,
-                    "in_details": 999,
-                    "in_editor": 999
-                }
-              },
-              {
-                "name": "Tags",
-                "type": "derived",
-                "template": "{Themes}",
-                "visibility": {
-                    "ignored": false,
-                    "in_lists": -1,
-                    "in_inventory": -1,
-                    "in_details": 999,
-                    "in_editor": -1
-                }
-              }
-            ]
-            """.trimIndent()
-        val isStamp = name.lowercase().contains("stamp") || code.lowercase().contains("stamp")
-        val schemaToInsert = if (isStamp) defaultStampSchema else "[]"
+        val factorySchema = org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager().getFactoryLayouts(name).schemaDefinition ?: "[]"
+        val schemaToInsert = factorySchema
         val inventorySchemaToInsert =
             categoryGradingDefaultsManager.getDefaultInventorySchemaJson(
                 code,
