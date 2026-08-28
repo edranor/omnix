@@ -331,7 +331,7 @@ fun main() {
                 exitApplication()
             },
             state = windowState,
-            title = "Omnix Collectibles",
+            title = "Omnix Collect",
         ) {
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 // Workaround for Compose Desktop Linux clipping bug on initial launch

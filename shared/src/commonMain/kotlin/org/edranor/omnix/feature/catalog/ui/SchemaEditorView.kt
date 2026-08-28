@@ -457,7 +457,7 @@ fun SchemaEditorView(
                                 containerColor =
                                     if (isSection) {
                                         MaterialTheme.colorScheme.primaryContainer
-                                    } else if (field.visibility.in_editor > 0) {
+                                    } else if (field.visibility.in_editor >= 0) {
                                         MaterialTheme.colorScheme.surfaceVariant
                                     } else {
                                         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
@@ -914,14 +914,14 @@ fun SchemaEditorView(
                                                         Modifier.weight(1f).height(32.dp).clickable {
                                                             val index = currentSchema.indexOfFirst { it.id == editorField.id }
                                                             if (index != -1) {
-                                                                val newVal = if (field.visibility.in_editor > 0) -1 else 999
+                                                                val newVal = if (field.visibility.in_editor >= 0) -1 else 999
                                                                 currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_editor = newVal)))
                                                                 onUpdateSchema(currentSchema.map { it.field })
                                                             }
                                                         },
                                                 ) {
                                                     androidx.compose.material3.Checkbox(
-                                                        checked = field.visibility.in_editor > 0,
+                                                        checked = field.visibility.in_editor >= 0,
                                                         onCheckedChange = null,
                                                     )
                                                     Text(
@@ -965,14 +965,14 @@ fun SchemaEditorView(
                                                         Modifier.weight(1f).height(32.dp).clickable {
                                                             val index = currentSchema.indexOfFirst { it.id == editorField.id }
                                                             if (index != -1) {
-                                                                val newVal = if (field.visibility.in_details > 0) -1 else 999
+                                                                val newVal = if (field.visibility.in_details >= 0) -1 else 999
                                                                 currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_details = newVal)))
                                                                 onUpdateSchema(currentSchema.map { it.field })
                                                             }
                                                         },
                                                 ) {
                                                     androidx.compose.material3.Checkbox(
-                                                        checked = field.visibility.in_details > 0,
+                                                        checked = field.visibility.in_details >= 0,
                                                         onCheckedChange = null,
                                                     )
                                                     Text(
@@ -1013,14 +1013,14 @@ fun SchemaEditorView(
                                                         Modifier.weight(1f).height(32.dp).clickable {
                                                             val index = currentSchema.indexOfFirst { it.id == editorField.id }
                                                             if (index != -1) {
-                                                                val newVal = if (field.visibility.in_inventory > 0) -1 else 999
+                                                                val newVal = if (field.visibility.in_inventory >= 0) -1 else 999
                                                                 currentSchema[index] = editorField.copy(field = field.copy(visibility = field.visibility.copy(in_inventory_raw = newVal)))
                                                                 onUpdateSchema(currentSchema.map { it.field })
                                                             }
                                                         },
                                                 ) {
                                                     androidx.compose.material3.Checkbox(
-                                                        checked = field.visibility.in_inventory > 0,
+                                                        checked = field.visibility.in_inventory >= 0,
                                                         onCheckedChange = null,
                                                     )
                                                     Text(

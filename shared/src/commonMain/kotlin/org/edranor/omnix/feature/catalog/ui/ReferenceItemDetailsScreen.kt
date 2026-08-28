@@ -763,7 +763,7 @@ private fun DetailsTab(
             if (field.type == "section") {
                 sections.add(field.name)
             }
-            if (field.type != "section" && (field.visibility.in_details ?: 0) > 0) {
+            if (field.type != "section" && field.visibility.in_details >= 0) {
                 val sec = field.section?.takeIf { it.isNotBlank() } ?: defaultSection
                 fieldsBySection.getOrPut(sec) { mutableListOf() }.add(field)
             }

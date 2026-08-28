@@ -98,7 +98,7 @@ fun EditDetailsTab(
 
         sortedSections.forEach { sectionName ->
             val sectionDef = validationRules.firstOrNull { it.type == "section" && it.name.equals(sectionName, ignoreCase = true) }
-            val isSectionVisible = sectionDef?.let { it.visibility.in_editor > 0 } ?: true
+            val isSectionVisible = sectionDef?.let { it.visibility.in_editor >= 0 } ?: true
             if (!isSectionVisible) return@forEach
 
             val sectionRules =
@@ -106,13 +106,20 @@ fun EditDetailsTab(
                     val sec = it.section?.takeIf { s -> s.isNotBlank() } ?: defaultSection
 
                     val isVisibleInEditor =
-                        if (it.visibility.in_editor <= 0) {
+                        if (it.visibility.in_editor < 0) {
                             false
                         } else if (editSettings != null && editSettings.visibleFields.isNotEmpty()) {
+                            val mappedId =
+                                when (it.name.lowercase()) {
+                                    "issue date" -> "fix_issued"
+                                    "catalog ref" -> "fix_catalog"
+                                    "variant description" -> "fix_variant"
+                                    else -> "fix_${it.name.lowercase().replace(" ", "_")}"
+                                }
                             val fixedId =
                                 org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
                                         c ->
-                                    c.id.equals("fix_${it.name}", ignoreCase = true)
+                                    c.id.equals(mappedId, ignoreCase = true)
                                 }?.id
                             val dynId = "dyn_${it.name}"
                             editSettings.visibleFields.contains(fixedId) || editSettings.visibleFields.contains(dynId)
@@ -129,10 +136,17 @@ fun EditDetailsTab(
                     detailsList.map { it.first }.filter { key ->
                         val isVisibleInEditor =
                             if (editSettings != null && editSettings.visibleFields.isNotEmpty()) {
+                                val mappedId =
+                                    when (key.lowercase()) {
+                                        "issue date" -> "fix_issued"
+                                        "catalog ref" -> "fix_catalog"
+                                        "variant description" -> "fix_variant"
+                                        else -> "fix_${key.lowercase().replace(" ", "_")}"
+                                    }
                                 val fixedId =
                                     org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
                                             c ->
-                                        c.id.equals("fix_$key", ignoreCase = true)
+                                        c.id.equals(mappedId, ignoreCase = true)
                                     }?.id
                                 val dynId = "dyn_$key"
                                 editSettings.visibleFields.contains(fixedId) || editSettings.visibleFields.contains(dynId)
@@ -504,7 +518,7 @@ fun EditDetailsTab(
                                     val value = if (index != -1) detailsList[index].second else ""
                                     val isReadOnly = readOnlyKeys.any { it.equals(key, ignoreCase = true) }
 
-                                    val isRemovable = ruleForRemovable?.visibility?.in_editor?.let { it <= 0 } ?: true
+                                    val isRemovable = ruleForRemovable?.visibility?.in_editor?.let { it < 0 } ?: true
                                     val unusedKeys =
                                         availableDynamicKeys.filter {
                                                 availableKey ->

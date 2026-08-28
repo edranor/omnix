@@ -91,7 +91,7 @@ class InventoryLayoutViewModel(
                 schemaAvailable = fields.filter { !it.visibility.ignored && it.type != "spacer" && it.type != "section" }.map { "dyn_" + it.name }
                 schemaDefaultTable =
                     fields.filter {
-                        it.visibility.in_inventory > 0 && !it.visibility.ignored && it.type != "spacer" && it.type != "section"
+                        it.visibility.in_inventory >= 0 && !it.visibility.ignored && it.type != "spacer" && it.type != "section"
                     }.sortedBy { it.visibility.in_inventory }.map { "dyn_" + it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
             } catch (e: Exception) {
