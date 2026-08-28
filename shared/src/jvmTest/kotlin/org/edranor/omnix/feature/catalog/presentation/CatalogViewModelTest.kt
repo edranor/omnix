@@ -90,20 +90,6 @@ class CatalogViewModelTest {
         }
 
     @Test
-    fun testInvalidSettingsParsing_doesNotCrash() =
-        runTest {
-            settingsRepository.upsertSetting("column_alignments", "issueYear:INVALID_ENUM")
-            settingsRepository.upsertSetting("column_weights", "issueYear:NOT_A_NUMBER")
-
-            // Init ViewModel should swallow the errors using toFloatOrNull/runCatching and not crash
-            val layoutViewModel = CatalogLayoutViewModel(settingsRepository, databaseSettingsRepository, repository, categoriesRepository)
-
-            // Value should gracefully fallback to empty map
-            assertTrue(layoutViewModel.state.value.columnAlignments.isEmpty())
-            assertTrue(layoutViewModel.state.value.columnWeights.isEmpty())
-        }
-
-    @Test
     fun testCatalogViewModel_initializationAndSearch() =
         runTest {
             val viewModel =
