@@ -147,6 +147,7 @@ actual class ExternalToolsLauncher {
     ): Boolean {
         return try {
             val file = File(directoryPath, filename)
+            file.parentFile?.mkdirs()
             file.writeText(content)
             true
         } catch (e: Exception) {
