@@ -197,3 +197,22 @@ Omnix enforces strict static analysis to maintain a pristine codebase.
 
 *   **Ktlint:** Enforces official Kotlin styling rules. Run `./gradlew ktlintFormat` to automatically fix spacing and style violations.
 *   **Detekt:** Analyzes the code for code smells and complexity. Run `./gradlew detekt`.
+
+## 10. Layouts and Blueprints Architecture
+
+Omnix allows users to dynamically configure their grid, card, and details UI by adjusting layout columns and fields.
+
+*   **Layout Persistence:** The user's active session layouts are saved to the database via `LayoutSettingsManager`.
+*   **Blueprints:** When a user exports their layout, it is saved to their local `~/Documents/Omnix/Blueprints/<category>_layouts.json` file.
+*   **Fallback Logic:** When `LayoutDefaultsManager.kt` initializes a screen, it checks the external `Blueprints` folder for `<category>_layouts.json`. If this is missing or incomplete, it falls back to a compiled mapping found in `SysCategoryDefaults.kt` (`SysCategoryDefaults.FALLBACKS`).
+*   **Reference Data Overrides:** Similarly, `ReferenceDataOverridesManager.kt` loads any `<data_source>_reference_data.json` files from the `Blueprints` folder to override hardcoded URLs and properties.
+
+## 11. Custom Python Utilities
+
+Omnix includes developer tools located in the `tools/` directory.
+
+### bake_layouts.py
+This tool converts the user-created JSON blueprints (which live in `~/Documents/Omnix/Blueprints/`) into compiled Kotlin fallback code (`SysCategoryDefaults.kt`).
+*   **Why use it?** If you (the developer) perfect a layout in the app UI and want it to become the factory default for all new installations, export the blueprint via the UI, then run `python3 tools/bake_layouts.py`.
+*   **How it works:** It scans the default Blueprints directory, parses every `*_layouts.json` file, safely escapes the JSON strings, and injects them into the `SysCategoryDefaults.FALLBACKS` map in the `shared/src/commonMain` codebase.
+

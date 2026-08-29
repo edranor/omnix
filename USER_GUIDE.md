@@ -81,17 +81,16 @@ Your layout preferences are saved automatically and travel with your dataset.
 ### Layout Blueprints (Sharing & Syncing Layouts)
 If you spend time perfectly arranging your table columns, gallery card sizes, and the exact arrangement of the fields inside the Item Details editor, you can save those settings as a **Layout Blueprint**. 
 
-1. **Creating a Blueprint**: You can create a blueprint from two places. For grid/card layouts, open the **Layout Settings** side panel in the main Catalog/Inventory grid and click the **"Save as Layout Blueprint"** (floppy disk) icon. For your custom item details forms, open the **Edit Layout** panel inside any Item Detail screen and click the **"Save as Factory Default"** (star) icon. This bakes your entire configuration for that specific category (e.g. "Comics") into your local database's system defaults.
-2. **Exporting Blueprints**: To transfer your custom blueprints to another computer or a brand new database, click **Layout Blueprints** in the main sidebar. Click the **Export Blueprints** (download) icon at the top. This writes a `factory_defaults.json` file to your configured Transfer Location (which you can change in the app Settings).
-3. **Importing Blueprints**: On a fresh database (or another machine), place the `factory_defaults.json` in your transfer folder and click the **Import Blueprints** (upload) icon in the Layout Blueprints screen.
+1. **Creating a Blueprint**: You can create a blueprint from the Layout Editor. Open the **Layout Settings** side panel in the main Catalog/Inventory grid and click the **"Save as Layout Blueprint"** (floppy disk) icon. This bakes your entire configuration for that specific category (e.g. "Coins") into a standalone JSON file.
+2. **Export Location**: The blueprint is immediately saved to your `Blueprints` folder (by default, `~/Documents/Omnix/Blueprints/<category>_layouts.json`). This file contains the complete layout for all views (table, card, gallery, and details) and your dynamic schema definitions.
+3. **Resetting to Blueprints**: If you ever mess up your layout by hiding or moving too many columns, simply open the Layout Settings panel and click the **"Reset to Blueprint"** icon. This will instantly wipe your active session changes and reload the `<category>_layouts.json` file from your Blueprints folder. If no file exists there, it will fall back to Omnix's smart built-in defaults.
 
 **How it works under the hood**:
-When you create a new category (e.g., "Marvel Comics"), Omnix automatically uses fuzzy matching to search your imported blueprints. Because "Marvel Comics" contains "Comics", it will instantly adopt the entire visual layout, image sizing, and item-details schema of the "Comics" blueprint you imported. If no fuzzy match is found, it safely falls back to a universal `"default"` blueprint (which you can also customize by manually editing the exported JSON file).
-
+Omnix always looks in your `Blueprints` folder first. If it finds a matching `<category>_layouts.json` (for example, `stamps_layouts.json`), it uses those precise visual rules. If you share these JSON files with another collector or move them to a new computer, Omnix will instantly adopt your exact visual layout!
 
 > [!TIP]
 > **Smart Default Layouts**
-> When you view a new category for the very first time (or import one), Omnix detects common categories (e.g., Stamps, Coins, Postcards) and automatically pre-populates your table with a smart, tailored set of default columns (e.g., automatically including *Face Value* for coins, or *Publisher* for postcards). If it's an unrecognized category, it safely falls back to a universal minimum of *Image, Catalog Code, Title,* and *Variant*. You can then use the Layout Editor to add whatever else you need!
+> When you view a new category for the very first time (or import one), Omnix checks your Blueprints folder. If you haven't made a custom blueprint yet, it safely falls back to a smart, tailored set of built-in default columns (e.g., automatically including *Face Value* for coins). You can then use the Layout Editor to add whatever else you need and save it as your own blueprint!
 
 ### Viewing and Editing Items
 You can view an item's details by clicking on it in the catalog, or by opening its context menu (via the three-dots icon) and selecting **Detail**. This opens the **Item Details Screen**, providing a comprehensive view of the item across several tabs:

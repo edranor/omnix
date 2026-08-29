@@ -9,6 +9,7 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 - **Dynamic & Universal:** Whether you collect stamps, coins, or postcards, Omnix’s dynamic database schema and highly customizable UI layouts adapt perfectly to any collectible type within the exact same app.
 
 ## Features
+- **Custom Layouts & Blueprints**: Fully customizable UI tables and cards that can be exported and baked into the app.
 - **Isolated Workspaces**: Create separate SQLite databases for different collections.
 - **Reference Data**: Centrally manage categories, countries, condition grades, and catalogs.
 - **Dynamic Schemas**: Each category defines its own dynamic fields and validation rules, which can be easily exported and imported to share configurations.

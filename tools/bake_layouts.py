@@ -1,3 +1,21 @@
+"""
+bake_layouts.py
+
+This script compiles custom JSON blueprints into the native Kotlin source code.
+
+Usage:
+    python3 tools/bake_layouts.py
+
+Description:
+    When a user customizes their layout in the Omnix UI and clicks "Save as Blueprint", 
+    the app saves a JSON file (e.g. `coins_layouts.json`) to the `~/Documents/Omnix/Blueprints/` directory.
+    This script reads all such `*_layouts.json` files from that directory and injects their 
+    contents into `SysCategoryDefaults.kt` as a statically compiled `FALLBACKS` map.
+
+    This is primarily useful for developers who want to update the default built-in layouts 
+    for new users. You perfect the layout in the app, export it, run this script, and commit 
+    the resulting Kotlin file.
+"""
 import os
 import json
 import re

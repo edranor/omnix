@@ -11,6 +11,16 @@ data class CategoryLayouts(
     val schemaDefinition: String? = null,
 )
 
+/**
+ * Manages the loading and saving of Layout Blueprints.
+ *
+ * Architecture Flow:
+ * 1. Checks the user's `~/Documents/Omnix/Blueprints/` directory for `<category>_layouts.json`.
+ * 2. If the file exists, it is parsed and used as the active layout for that category.
+ * 3. If parts of the layout are missing (e.g. missing schema or specific scopes), it falls back
+ *    to merging those missing pieces from `SysCategoryDefaults.FALLBACKS`.
+ * 4. If no external file exists, it falls back entirely to the compiled `SysCategoryDefaults.FALLBACKS`.
+ */
 class LayoutDefaultsManager {
     private val jsonParser = Json { ignoreUnknownKeys = true }
     private val launcher = ExternalToolsLauncher()
