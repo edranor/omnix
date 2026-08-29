@@ -85,12 +85,16 @@ If you spend time perfectly arranging your table columns, gallery card sizes, an
 2. **Export Location**: The blueprint is immediately saved to your `Blueprints` folder (by default, `~/Documents/Omnix/Blueprints/<category>_layouts.json`). This file contains the complete layout for all views (table, card, gallery, and details) and your dynamic schema definitions.
 3. **Resetting to Blueprints**: If you ever mess up your layout by hiding or moving too many columns, simply open the Layout Settings panel and click the **"Reset to Blueprint"** icon. This will instantly wipe your active session changes and reload the `<category>_layouts.json` file from your Blueprints folder. If no file exists there, it will fall back to Omnix's smart built-in defaults.
 
-**How it works under the hood**:
-Omnix always looks in your `Blueprints` folder first. If it finds a matching `<category>_layouts.json` (for example, `stamps_layouts.json`), it uses those precise visual rules. If you share these JSON files with another collector or move them to a new computer, Omnix will instantly adopt your exact visual layout!
+**How it works under the hood (The 3-Tier Hierarchy)**:
+Layouts in Omnix aren't just one-time templates used at creation—they are the permanent underlying visual rules for your collection! Every time you open a category, Omnix determines how to display your tables and cards using a strict 3-tier fallback system:
+
+1. **Local DB Overrides**: Omnix first checks your local database. If you have *manually* dragged a column, changed a width, or toggled a visibility switch in the UI, those specific tweaks take ultimate precedence. 
+2. **The Blueprint JSON**: If you haven't made manual tweaks (or if you click "Reset to Blueprint"), Omnix immediately checks your `~/Documents/Omnix/Blueprints/` folder for a file like `<category>_layouts.json`. If you edit this file externally and restart the app, *all* your categories using it will instantly update to match!
+3. **Baked-in Defaults**: If no JSON file exists in the Blueprints folder, it falls safely back to the smart built-in defaults compiled into the app.
 
 > [!TIP]
 > **Smart Default Layouts**
-> When you view a new category for the very first time (or import one), Omnix checks your Blueprints folder. If you haven't made a custom blueprint yet, it safely falls back to a smart, tailored set of built-in default columns (e.g., automatically including *Face Value* for coins). You can then use the Layout Editor to add whatever else you need and save it as your own blueprint!
+> When you view a new category for the very first time (or import one), you won't have any Local Overrides yet. Omnix checks your Blueprints folder, and if it's empty, safely falls back to a smart, tailored set of built-in default columns (e.g., automatically including *Face Value* for coins). You can then use the Layout Editor to add whatever else you need and save it as your own blueprint!
 
 ### Viewing and Editing Items
 You can view an item's details by clicking on it in the catalog, or by opening its context menu (via the three-dots icon) and selecting **Detail**. This opens the **Item Details Screen**, providing a comprehensive view of the item across several tabs:

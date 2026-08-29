@@ -200,11 +200,12 @@ Omnix enforces strict static analysis to maintain a pristine codebase.
 
 ## 10. Layouts and Blueprints Architecture
 
-Omnix allows users to dynamically configure their grid, card, and details UI by adjusting layout columns and fields.
+Omnix allows users to dynamically configure their grid, card, and details UI by adjusting layout columns and fields. The architecture uses a strict 3-tier fallback system every time a category layout is loaded:
 
-*   **Layout Persistence:** The user's active session layouts are saved to the database via `LayoutSettingsManager`.
-*   **Blueprints:** When a user exports their layout, it is saved to their local `~/Documents/Omnix/Blueprints/<category>_layouts.json` file.
-*   **Fallback Logic:** When `LayoutDefaultsManager.kt` initializes a screen, it checks the external `Blueprints` folder for `<category>_layouts.json`. If this is missing or incomplete, it falls back to a compiled mapping found in `SysCategoryDefaults.kt` (`SysCategoryDefaults.FALLBACKS`).
+1.  **Local DB Overrides (Tier 1):** The user's active session layout tweaks (e.g. column widths, visibility) are saved to the local SQLite database via `LayoutSettingsManager`. This takes absolute precedence.
+2.  **External Blueprints (Tier 2):** If no local DB override exists (e.g. it's a new category, or the user clicked "Reset to Blueprint"), `LayoutDefaultsManager` checks the external `~/Documents/Omnix/Blueprints/` folder for `<category>_layouts.json`.
+3.  **Compiled Fallbacks (Tier 3):** If the external JSON file is missing or incomplete, it safely falls back to a compiled mapping found in `SysCategoryDefaults.kt` (`SysCategoryDefaults.FALLBACKS`).
+
 *   **Reference Data Overrides:** Similarly, `ReferenceDataOverridesManager.kt` loads any `<data_source>_reference_data.json` files from the `Blueprints` folder to override hardcoded URLs and properties.
 
 ## 11. Custom Python Utilities
