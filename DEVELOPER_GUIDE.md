@@ -200,20 +200,39 @@ Omnix enforces strict static analysis to maintain a pristine codebase.
 
 ## 10. Layouts and Blueprints Architecture
 
-Omnix allows users to dynamically configure their grid, card, and details UI by adjusting layout columns and fields. The architecture uses a strict 3-tier fallback system every time a category layout is loaded:
+Omnix allows users to dynamically configure their grid, list, card, and item details views by adjusting columns, fields, sections, and spacers. Layouts have a fine-grained scope: Catalog grids, Inventory grids, Catalog item details, and Inventory item details are completely separated and independently configured.
 
-1.  **Local DB Overrides (Tier 1):** The user's active session layout tweaks (e.g. column widths, visibility) are saved to the local SQLite database via `LayoutSettingsManager`. This takes absolute precedence.
-2.  **External Blueprints (Tier 2):** If no local DB override exists (e.g. it's a new category, or the user clicked "Reset to Blueprint"), `LayoutDefaultsManager` checks the external `~/Documents/Omnix/Blueprints/` folder for `<category>_layouts.json`.
-3.  **Compiled Fallbacks (Tier 3):** If the external JSON file is missing or incomplete, it safely falls back to a compiled mapping found in `SysCategoryDefaults.kt` (`SysCategoryDefaults.FALLBACKS`).
+### The 3-Tier Fallback Hierarchy
+The architecture uses a strict 3-tier fallback system to determine what layout configuration is applied to a category:
 
-*   **Reference Data Overrides:** Similarly, `ReferenceDataOverridesManager.kt` loads any `<data_source>_reference_data.json` files from the `Blueprints` folder to override hardcoded URLs and properties.
+1.  **Local DB Overrides (Tier 1):** The user's active session layout tweaks (e.g., column reordering, adding sections, hiding fields) are saved to the local SQLite database (`system_settings` table) via `LayoutSettingsManager`. **This takes absolute precedence.** Once a user modifies a layout in the app, their Local DB override is used forever for that category and scope.
+2.  **External Custom Blueprints (Tier 2):** If no local DB override exists (which only happens when a **new category is created** or the user explicitly clicks "Reset to Blueprint"), `LayoutDefaultsManager` checks the external `~/Documents/Omnix/Blueprints/` folder for a user-provided `<category>_layouts.json` file.
+3.  **Compiled Fallbacks (Tier 3):** If no external JSON file is present in the Blueprints directory, it safely falls back to a baked-in compiled mapping found in `SysCategoryDefaults.kt` (`SysCategoryDefaults.FALLBACKS`).
+
+*Note: Layout blueprints (Tiers 2 & 3) are ONLY invoked to seed the layout upon initial category creation. After that, any user tweaks are saved to Tier 1 and will shadow the blueprints.*
+
+### View-Driven Layout Elements
+Visual elements (Spacers, Sections, Images) are purely view-related. They do NOT exist in the core Data Schema (`FieldDefinition`). Instead, they are defined in the `layoutElements` list within the View Settings (e.g., `DetailLayoutSettings`, `EditLayoutSettings`) managed by the View Layout Editors.
+
+The `layoutElements` list is a strict sequence of string directives that dictate the UI structure from top to bottom. Supported element prefixes:
+*   `__section:[Name]`: Creates a header section to group following items.
+*   `__spacer:[ID]`: Renders vertical whitespace.
+*   `__image:[ID]`: Renders an Image Gallery component.
+*   `fix_[id]`: References a built-in static column/field (e.g., `fix_title`).
+*   `dyn_[id]`: References a dynamic schema field (e.g., `dyn_color`).
 
 ## 11. Custom Python Utilities
 
 Omnix includes developer tools located in the `tools/` directory.
 
 ### bake_layouts.py
-This tool converts the user-created JSON blueprints (which live in `~/Documents/Omnix/Blueprints/`) into compiled Kotlin fallback code (`SysCategoryDefaults.kt`).
-*   **Why use it?** If you (the developer) perfect a layout in the app UI and want it to become the factory default for all new installations, export the blueprint via the UI, then run `python3 tools/bake_layouts.py`.
-*   **How it works:** It scans the default Blueprints directory, parses every `*_layouts.json` file, safely escapes the JSON strings, and injects them into the `SysCategoryDefaults.FALLBACKS` map in the `shared/src/commonMain` codebase.
+This tool converts user-created JSON blueprints (from `~/Documents/Omnix/Blueprints/`) into compiled Kotlin fallback code inside `SysCategoryDefaults.kt`.
 
+**When to use it:** 
+If you (the developer) perfect a layout using the app's drag-and-drop layout editors and want it to become the factory default (Tier 3) for all new installations or resets, you should:
+1. Use the app to arrange your ideal layout.
+2. Export the layout to `~/Documents/Omnix/Blueprints/` via the UI.
+3. Run `python3 tools/bake_layouts.py` from the project root.
+
+**How it works:** 
+It scans the Blueprints directory, parses every `*_layouts.json` file, safely escapes the JSON strings, and injects them into the `SysCategoryDefaults.FALLBACKS` map in the `shared/src/commonMain` Kotlin source code. Upon the next compilation, the app will carry these defaults baked-in.

@@ -68,42 +68,55 @@ You can easily navigate through your catalog using the intuitive list and table 
 
 A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts. Navigating through large catalogs is effortless with continuous scrolling—just scroll down, and more items will automatically load.
 
-### Customizing the Catalog View (Layout Editor)
-Omnix allows you to completely customize how your items are displayed in the catalog. By clicking the **Layout Settings** (ViewQuilt) icon in the top app bar, you can open the Column Settings Panel. From here, you can:
+### View-Specific Layout Editors (Catalog vs Inventory)
+Omnix allows you to completely customize how your items are displayed by dragging and dropping UI elements. Layouts in Omnix have a **fine-grained scope**: your settings for the Catalog grid are completely separate from your settings for the Inventory grid.
+
+To customize your workspace, click the **Layout Settings** (ViewQuilt) icon in the top app bar. This opens a dedicated layout editor for the screen you are currently viewing.
+
+**1. Grid and Card Editors** (Accessed from the main Catalog/Inventory tabs)
+From here, you can:
 - **Toggle Visibility**: Show or hide specific standard and dynamic columns.
 - **Reorder Columns**: Drag and drop columns to rearrange them.
 - **Adjust Layouts**: Set column weights (widths), text alignments, and custom column header abbreviations.
-- **Panel Positioning**: Dock the panel on the left or right side of the screen and seamlessly collapse it when not in use to maximize your workspace.
-- **Card View Specifics**: If you are using the Card view, you can also configure image sizes, spacing, how many fields appear in the title, and whether certain fields should repeat in the card body.
-Your layout preferences are saved automatically and travel with your dataset.
+- **Card View Specifics**: If you are using the Card view, configure image sizes, spacing, how many fields appear in the title, and whether certain fields should repeat in the card body.
 
+**2. Details and Edit View Editors** (Accessed from inside an Item's Detail screen or Edit Dialog)
+By clicking the Layout Settings icon while viewing or editing a specific item, you open a powerful drag-and-drop hierarchy builder:
+- **View Directives**: You can directly inject visual layout elements into the UI:
+  - **+Section**: Group related fields under a clear header.
+  - **+Spacer**: Add vertical breathing room between elements.
+  - **+Image**: Insert an image gallery exactly where you want it.
+- **Drag and Drop**: Drag fields and directives up and down to construct your perfect form layout sequentially.
+- **Schema Access**: If you need to add brand new data fields to your database, you can click "Open Global Schema Editor" directly from these view editors.
+
+*Note: Visual elements like Spacers, Sections, and Images are purely view-related. They only exist in your Layout Settings, leaving your underlying database schema clean and strictly focused on raw data!*
 
 ### Layout Blueprints (Sharing & Syncing Layouts)
-If you spend time perfectly arranging your table columns, gallery card sizes, and the exact arrangement of the fields inside the Item Details editor, you can save those settings as a **Layout Blueprint**. 
+If you spend time perfectly arranging your table columns, gallery card sizes, and the exact arrangement of Sections and Fields inside the Item Details editor, you can save those settings as a **Layout Blueprint**. 
 
-1. **Creating a Blueprint**: You can create a blueprint from the Layout Editor. Open the **Layout Settings** side panel in the main Catalog/Inventory grid and click the **"Save as Layout Blueprint"** (floppy disk) icon. This bakes your entire configuration for that specific category (e.g. "Coins") into a standalone JSON file.
-2. **Export Location**: The blueprint is immediately saved to your `Blueprints` folder (by default, `~/Documents/Omnix/Blueprints/<category>_layouts.json`). This file contains the complete layout for all views (table, card, gallery, and details) and your dynamic schema definitions.
+1. **Creating a Blueprint**: Open the **Layout Settings** side panel in the main Catalog/Inventory grid and click the **"Save as Layout Blueprint"** (floppy disk) icon. This bakes your entire configuration for that specific category (e.g. "Coins") into a standalone JSON file.
+2. **Export Location**: The blueprint is immediately saved to your `Blueprints` folder (by default, `~/Documents/Omnix/Blueprints/<category>_layouts.json`). This file contains the complete layout for all views (table, card, details, and editor forms) and your dynamic schema definitions.
 3. **Resetting to Blueprints**: If you ever mess up your layout by hiding or moving too many columns, simply open the Layout Settings panel and click the **"Reset to Blueprint"** icon. This will instantly wipe your active session changes and reload the `<category>_layouts.json` file from your Blueprints folder. If no file exists there, it will fall back to Omnix's smart built-in defaults.
 
 **How it works under the hood (The 3-Tier Hierarchy)**:
-Layouts in Omnix aren't just one-time templates used at creation—they are the permanent underlying visual rules for your collection! Every time you open a category, Omnix determines how to display your tables and cards using a strict 3-tier fallback system:
+Layouts in Omnix aren't just one-time templates used at creation. Every time you open a category, Omnix determines how to display your tables and cards using a strict 3-tier fallback system:
 
-1. **Local DB Overrides**: Omnix first checks your local database. If you have *manually* dragged a column, changed a width, or toggled a visibility switch in the UI, those specific tweaks take ultimate precedence. 
-2. **The Blueprint JSON**: If you haven't made manual tweaks (or if you click "Reset to Blueprint"), Omnix immediately checks your `~/Documents/Omnix/Blueprints/` folder for a file like `<category>_layouts.json`. If you edit this file externally and restart the app, *all* your categories using it will instantly update to match!
+1. **Local DB Overrides (Absolute Precedence)**: Omnix first checks your local database. If you have *manually* dragged a column, added a Section, or toggled a visibility switch in the UI, those specific tweaks are saved permanently and take ultimate precedence. 
+2. **The Blueprint JSON**: If you haven't made manual tweaks (which usually only happens when you **create a new category** or click "Reset to Blueprint"), Omnix checks your `~/Documents/Omnix/Blueprints/` folder for a file like `<category>_layouts.json`. 
 3. **Baked-in Defaults**: If no JSON file exists in the Blueprints folder, it falls safely back to the smart built-in defaults compiled into the app.
 
 > [!TIP]
-> **Smart Default Layouts**
-> When you view a new category for the very first time (or import one), you won't have any Local Overrides yet. Omnix checks your Blueprints folder, and if it's empty, safely falls back to a smart, tailored set of built-in default columns (e.g., automatically including *Face Value* for coins). You can then use the Layout Editor to add whatever else you need and save it as your own blueprint!
+> **Blueprints are for Seeding!**
+> Because your Local DB Overrides take absolute precedence, manually editing a Blueprint JSON file externally will *not* change a category you have already tweaked in the app. Blueprints are primarily invoked to cleanly seed the layout when a new category is imported or created.
 
 ### Viewing and Editing Items
 You can view an item's details by clicking on it in the catalog, or by opening its context menu (via the three-dots icon) and selecting **Detail**. This opens the **Item Details Screen**, providing a comprehensive view of the item across several tabs:
-- **Details**: Displays standard and dynamic properties based on the category's UI schema.
+- **Details**: Displays properties formatted sequentially based on your custom Detail Layout (complete with Sections and Spacers).
 - **Images**: View and manage images associated with the item.
 - **Tags**: Assign and remove custom tags to organize your collection.
 - **Variants**: Explore related items (major, minor, and overprint variants). When a variant group's base item is missing from your database, Omnix will explicitly indicate that the root item could not be found to help explain flat hierarchies.
 
-To maintain a clean and focused interface, editing is accessed exclusively from within the detailed view. You can edit an item by clicking the Edit (pencil) icon in the header of the Item Details Screen. The **Edit Item Dialog** allows you to seamlessly modify item properties, upload or delete images, manage catalog references, and organize tags. It features built-in validation based on the category schema to ensure data integrity.
+To maintain a clean and focused interface, editing is accessed exclusively from within the detailed view. You can edit an item by clicking the Edit (pencil) icon in the header of the Item Details Screen. The **Edit Item Dialog** allows you to seamlessly modify item properties (using its own dedicated Layout configuration), upload or delete images, manage catalog references, and organize tags. It features built-in validation based on the category schema to ensure data integrity.
 
 ---
 
