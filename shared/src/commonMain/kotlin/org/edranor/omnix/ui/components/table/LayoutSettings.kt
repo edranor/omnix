@@ -40,9 +40,7 @@ data class TableLayoutSettings(
 )
 
 data class DetailLayoutSettings(
-    val generalFields: List<String>,
-    val specificsFields: List<String>,
-    val hiddenFields: List<String>,
+    val layoutElements: List<String>,
     val abbreviations: Map<String, String>,
 )
 
@@ -61,7 +59,7 @@ data class GalleryLayoutSettings(
 )
 
 data class EditLayoutSettings(
-    val visibleFields: List<String> = emptyList(),
+    val layoutElements: List<String> = emptyList(),
 )
 
 data class LayoutState(
@@ -72,7 +70,7 @@ data class LayoutState(
     val cardSettings: CardLayoutSettings = CardLayoutSettings(emptyList(), 32f, 16f, 120f, 120f, 1, 16f, 8f, true, emptySet(), emptyMap()),
     val tableSettings: TableLayoutSettings = TableLayoutSettings(emptyList(), 16f, 0, emptySet(), emptyMap()),
     val gallerySettings: GalleryLayoutSettings = GalleryLayoutSettings(120f, TableColumn.CatalogCode.id, null, false, true),
-    val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyList(), emptyList(), emptyMap()),
+    val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyMap()),
     val editSettings: EditLayoutSettings = EditLayoutSettings(emptyList()),
     val isDiscoveringFields: Boolean = false,
 )

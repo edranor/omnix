@@ -251,16 +251,24 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): DetailLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val generalFields = layout.properties["generalFields"]?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
-        val specificsFields = layout.properties["specificsFields"]?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
-        val hiddenFields = layout.properties["hiddenFields"]?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+        val layoutElements = layout.properties["layoutElements"]?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
 
         return DetailLayoutSettings(
-            generalFields = generalFields,
-            specificsFields = specificsFields,
-            hiddenFields = hiddenFields,
+            layoutElements = layoutElements,
             abbreviations = loadAbbreviations(layout),
         )
+    }
+
+    fun saveDetailSettings(
+        categoryId: String?,
+        scope: LayoutScope,
+        layoutElements: List<String>,
+        categoryCode: String? = null,
+    ) {
+        val layout = loadLayout(categoryId, scope, categoryCode)
+        val props = layout.properties.toMutableMap()
+        props["layoutElements"] = layoutElements.joinToString(",")
+        saveLayout(layout.copy(properties = props))
     }
 
     fun loadEditSettings(
@@ -273,6 +281,33 @@ class LayoutSettingsManager(
         val mergedFields = mergeWithAllColumns(layout.fields, allColumns)
         val visibleFields = mergedFields.filter { it.visible }.map { it.fieldId }
         return EditLayoutSettings(visibleFields)
+    }
+
+    fun saveEditSettings(
+        categoryId: String?,
+        scope: LayoutScope,
+        layoutElements: List<String>,
+        categoryCode: String? = null,
+    ) {
+        val layout = loadLayout(categoryId, scope, categoryCode)
+        val allFields = layout.fields.associateBy { it.fieldId }.toMutableMap()
+
+        // Mark everything invisible first
+        allFields.values.forEach {
+            allFields[it.fieldId] = it.copy(visible = false)
+        }
+
+        // Create or update visible fields in order
+        val newFieldsList =
+            layoutElements.map { fieldId ->
+                allFields[fieldId]?.copy(visible = true)
+                    ?: org.edranor.omnix.feature.catalog.domain.LayoutField(fieldId, true)
+            }.toMutableList()
+
+        // Append remaining invisible fields
+        newFieldsList.addAll(allFields.values.filter { !it.visible })
+
+        saveLayout(layout.copy(fields = newFieldsList))
     }
 
     private fun loadAbbreviations(layout: LayoutBlueprint): Map<String, String> {

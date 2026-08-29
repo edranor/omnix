@@ -202,16 +202,10 @@ class CatalogLayoutViewModelTest {
             advanceUntilIdle()
             viewModel.setActiveCategory(categoriesRepository.getAllCategories().first().first().id)
             advanceUntilIdle()
-            viewModel.updateDetailFields(
-                general = listOf("field1"),
-                specifics = listOf("field2"),
-                hidden = listOf("field3"),
-            )
+            viewModel.updateDetailSettings(layoutElements = listOf("field1", "field2"))
 
             val detailSettings = viewModel.state.value.detailSettings
-            assertEquals(listOf("field1"), detailSettings.generalFields)
-            assertEquals(listOf("field2"), detailSettings.specificsFields)
-            assertEquals(listOf("field3"), detailSettings.hiddenFields)
+            assertEquals(listOf("field1", "field2"), detailSettings.layoutElements)
 
             viewModel.setDetailColumnAbbreviation("field1", "F1")
             assertEquals("F1", viewModel.state.value.detailSettings.abbreviations["field1"])

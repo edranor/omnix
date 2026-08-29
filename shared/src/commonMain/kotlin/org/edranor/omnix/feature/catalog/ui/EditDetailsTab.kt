@@ -108,7 +108,7 @@ fun EditDetailsTab(
                     val isVisibleInEditor =
                         if (it.visibility.in_editor < 0) {
                             false
-                        } else if (editSettings != null && editSettings.visibleFields.isNotEmpty()) {
+                        } else if (editSettings != null && editSettings.layoutElements.isNotEmpty()) {
                             val mappedId =
                                 when (it.name.lowercase()) {
                                     "issue date" -> "fix_issued"
@@ -122,7 +122,7 @@ fun EditDetailsTab(
                                     c.id.equals(mappedId, ignoreCase = true)
                                 }?.id
                             val dynId = "dyn_${it.name}"
-                            editSettings.visibleFields.contains(fixedId) || editSettings.visibleFields.contains(dynId)
+                            editSettings.layoutElements.contains(fixedId) || editSettings.layoutElements.contains(dynId)
                         } else {
                             true
                         }
@@ -135,7 +135,7 @@ fun EditDetailsTab(
                 if (sectionName.equals(defaultSection, ignoreCase = true)) {
                     detailsList.map { it.first }.filter { key ->
                         val isVisibleInEditor =
-                            if (editSettings != null && editSettings.visibleFields.isNotEmpty()) {
+                            if (editSettings != null && editSettings.layoutElements.isNotEmpty()) {
                                 val mappedId =
                                     when (key.lowercase()) {
                                         "issue date" -> "fix_issued"
@@ -149,7 +149,7 @@ fun EditDetailsTab(
                                         c.id.equals(mappedId, ignoreCase = true)
                                     }?.id
                                 val dynId = "dyn_$key"
-                                editSettings.visibleFields.contains(fixedId) || editSettings.visibleFields.contains(dynId)
+                                editSettings.layoutElements.contains(fixedId) || editSettings.layoutElements.contains(dynId)
                             } else {
                                 true
                             }

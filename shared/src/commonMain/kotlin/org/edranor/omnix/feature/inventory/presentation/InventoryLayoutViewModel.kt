@@ -376,13 +376,9 @@ class InventoryLayoutViewModel(
         loadSettingsForCategory()
     }
 
-    fun updateDetailFields(
-        general: List<String>,
-        specifics: List<String>,
-        hidden: List<String>,
-    ) {
+    fun updateDetailFields(layoutElements: List<String>) {
         _state.update {
-            it.copy(detailSettings = it.detailSettings.copy(generalFields = general, specificsFields = specifics, hiddenFields = hidden))
+            it.copy(detailSettings = it.detailSettings.copy(layoutElements = layoutElements))
         }
     }
 
@@ -714,5 +710,33 @@ class InventoryLayoutViewModel(
             "showImages",
             show.toString(),
         )
+    }
+
+    fun updateDetailSettings(layoutElements: List<String>) {
+        val catId = activeCategoryId.value
+        val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
+        settingsManager.saveDetailSettings(
+            catId,
+            org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_DETAILS,
+            layoutElements,
+            cat,
+        )
+        _state.update {
+            it.copy(detailSettings = it.detailSettings.copy(layoutElements = layoutElements))
+        }
+    }
+
+    fun updateEditSettings(layoutElements: List<String>) {
+        val catId = activeCategoryId.value
+        val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
+        settingsManager.saveEditSettings(
+            catId,
+            org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_EDIT,
+            layoutElements,
+            cat,
+        )
+        _state.update {
+            it.copy(editSettings = it.editSettings.copy(layoutElements = layoutElements))
+        }
     }
 }

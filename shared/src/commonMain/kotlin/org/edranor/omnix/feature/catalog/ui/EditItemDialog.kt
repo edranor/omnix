@@ -74,9 +74,8 @@ fun EditItemDialog(
     autocompleteValues: Map<String, List<String>> = emptyMap(),
     allTags: List<String>,
     publishers: List<org.edranor.omnix.database.Publisher>,
-    detailGeneralFields: List<String> = emptyList(),
-    detailSpecificsFields: List<String> = emptyList(),
     editVisibleFields: List<String> = emptyList(),
+    onUpdateEditSettings: ((List<String>) -> Unit)? = null,
     initialTab: String = "Details",
     onTabChanged: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
@@ -149,7 +148,7 @@ fun EditItemDialog(
         }
 
     val detailsList =
-        remember(detailGeneralFields, detailSpecificsFields) {
+        remember {
             val initialMap = mutableMapOf<String, String>()
             val reverseAliasMap =
                 validationRules.flatMap { rule ->
@@ -264,6 +263,7 @@ fun EditItemDialog(
 
     var showConfirmClose by remember { mutableStateOf(false) }
     var isSchemaEditMode by remember { mutableStateOf(false) }
+    var showGlobalSchemaEditor by remember { mutableStateOf(false) }
     val initialDetailsStr = remember { detailsList.joinToString { "${it.first}=${it.second}" } }
     val initialCatalogsStr = remember { catalogsList.joinToString { "${it.code}=${it.name}=${it.value}" } }
 

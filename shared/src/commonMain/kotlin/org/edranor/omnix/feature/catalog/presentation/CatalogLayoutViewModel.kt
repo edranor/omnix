@@ -374,13 +374,9 @@ class CatalogLayoutViewModel(
         loadSettingsForCategory()
     }
 
-    fun updateDetailFields(
-        general: List<String>,
-        specifics: List<String>,
-        hidden: List<String>,
-    ) {
+    fun updateDetailFields(layoutElements: List<String>) {
         _state.update {
-            it.copy(detailSettings = it.detailSettings.copy(generalFields = general, specificsFields = specifics, hiddenFields = hidden))
+            it.copy(detailSettings = it.detailSettings.copy(layoutElements = layoutElements))
         }
     }
 
@@ -705,15 +701,41 @@ class CatalogLayoutViewModel(
     }
 
     fun toggleEditField(fieldId: String) {
-        val current = _state.value.editSettings.visibleFields
+        val current = _state.value.editSettings.layoutElements
         val updated = if (current.contains(fieldId)) current - fieldId else current + fieldId
 
-        // Ensure they are ordered according to allColumns or simply save the new list
         val ordered =
             _state.value.allColumns.filter { it.id in updated }.map { it.id } +
                 updated.filter { id -> _state.value.allColumns.none { col -> col.id == id } }
 
-        _state.update { it.copy(editSettings = it.editSettings.copy(visibleFields = ordered)) }
-        // removed saveSetting fallback
+        _state.update { it.copy(editSettings = it.editSettings.copy(layoutElements = ordered)) }
+    }
+
+    fun updateDetailSettings(layoutElements: List<String>) {
+        val catId = activeCategoryId.value
+        val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
+        settingsManager.saveDetailSettings(
+            catId,
+            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_DETAILS,
+            layoutElements,
+            cat,
+        )
+        _state.update {
+            it.copy(detailSettings = it.detailSettings.copy(layoutElements = layoutElements))
+        }
+    }
+
+    fun updateEditSettings(layoutElements: List<String>) {
+        val catId = activeCategoryId.value
+        val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
+        settingsManager.saveEditSettings(
+            catId,
+            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_EDIT,
+            layoutElements,
+            cat,
+        )
+        _state.update {
+            it.copy(editSettings = it.editSettings.copy(layoutElements = layoutElements))
+        }
     }
 }
