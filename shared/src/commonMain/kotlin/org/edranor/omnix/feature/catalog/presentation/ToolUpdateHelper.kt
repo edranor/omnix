@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 package org.edranor.omnix.feature.catalog.presentation
 
 import kotlinx.serialization.json.JsonArray

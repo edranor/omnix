@@ -81,6 +81,20 @@ class LayoutSettingsManager(
         databaseSettingsRepository?.upsertSetting(key, jsonString)
     }
 
+    fun resetLayout(
+        categoryId: String?,
+        scope: LayoutScope,
+    ) {
+        val key = getSettingKey(scope, categoryId)
+        databaseSettingsRepository?.deleteSetting(key)
+    }
+
+    fun resetAllLayouts(categoryId: String?) {
+        LayoutScope.entries.forEach { scope ->
+            resetLayout(categoryId, scope)
+        }
+    }
+
     fun updateLayoutProperty(
         categoryId: String?,
         scope: LayoutScope,

@@ -90,7 +90,7 @@ class OmnixCsvImporter(
         val categoryCode = categoryName.lowercase().replace(" ", "_")
         val actualCategoryId = categoriesRepository.ensureCategoryExists(categoryCode, categoryName)
 
-        referenceItemsRepository.ensureDataSourceExists("src_omnix", "Omnix Native", "omnix", "omnix")
+        referenceItemsRepository.ensureDataSourceExists("src_omnix", "Omnix Native", "omnix")
 
         val headerLine = lines[headerIndex]
         val headers = parseCsvLine(headerLine)
@@ -173,7 +173,6 @@ class OmnixCsvImporter(
                             id = dataSourceModel.id,
                             name = dataSourceModel.name,
                             code = dataSourceModel.code,
-                            baseUrl = dataSourceModel.baseUrl,
                         )
                     } catch (e: Exception) {
                         println("Failed to parse omnix_source: $e")

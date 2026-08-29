@@ -75,7 +75,7 @@ fun DataSourceEditor(
     onAttemptDelete: (DataSourceModel) -> Unit,
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
-    onSave: (id: String, name: String, code: String?, baseUrl: String?) -> Unit,
+    onSave: (id: String, name: String, code: String?) -> Unit,
     onClearError: () -> Unit,
 ) {
     val columns =
@@ -83,7 +83,6 @@ fun DataSourceEditor(
             CrudColumn<DataSourceModel>("ID", 1f) { Text(it.id) },
             CrudColumn<DataSourceModel>("Name", 1f) { Text(it.name) },
             CrudColumn<DataSourceModel>("Code", 1f) { Text(it.code ?: "-") },
-            CrudColumn<DataSourceModel>("Base URL", 2f) { Text(it.baseUrl ?: "-") },
         )
 
     CrudListEditor(
@@ -98,7 +97,6 @@ fun DataSourceEditor(
                 var id by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.id ?: "") }
                 var name by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.name ?: "") }
                 var code by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.code ?: "") }
-                var baseUrl by remember(isAdding, editingDataSource) { mutableStateOf(editingDataSource?.baseUrl ?: "") }
 
                 val isValid = id.isNotBlank() && name.isNotBlank()
                 val isEditing = editingDataSource != null
@@ -140,18 +138,11 @@ fun DataSourceEditor(
                                 onValueChange = { code = it },
                                 label = { Text("Code (optional)") },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
-                            )
-                            OutlinedTextField(
-                                value = baseUrl,
-                                onValueChange = { baseUrl = it },
-                                label = { Text("Base URL (optional)") },
-                                singleLine = true,
                                 modifier =
                                     Modifier.fillMaxWidth().onKeyEvent {
                                         if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
                                             if (isValid) {
-                                                onSave(id, name, code.takeIf { it.isNotBlank() }, baseUrl.takeIf { it.isNotBlank() })
+                                                onSave(id, name, code.takeIf { it.isNotBlank() })
                                             }
                                             true
                                         } else {
@@ -163,7 +154,7 @@ fun DataSourceEditor(
                     },
                     confirmButton = {
                         Button(
-                            onClick = { onSave(id, name, code.takeIf { it.isNotBlank() }, baseUrl.takeIf { it.isNotBlank() }) },
+                            onClick = { onSave(id, name, code.takeIf { it.isNotBlank() }) },
                             enabled = isValid,
                         ) {
                             Text(stringResource(Res.string.save))

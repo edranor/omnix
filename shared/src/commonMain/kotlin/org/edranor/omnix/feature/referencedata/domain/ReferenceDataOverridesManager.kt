@@ -7,9 +7,12 @@ class ReferenceDataOverridesManager {
     private val jsonParser = Json { ignoreUnknownKeys = true }
     private val launcher = ExternalToolsLauncher()
 
-    fun getOverrides(customPath: String? = null): ReferenceDataOverrides {
+    fun getOverrides(
+        filename: String = "reference_data.json",
+        customPath: String? = null,
+    ): ReferenceDataOverrides {
         val blueprintsDir = if (customPath.isNullOrBlank()) launcher.getLayoutsDir() else customPath
-        val externalJson = launcher.readTextFile(blueprintsDir, "reference_data.json")
+        val externalJson = launcher.readTextFile(blueprintsDir, filename)
         if (!externalJson.isNullOrBlank()) {
             try {
                 return jsonParser.decodeFromString<ReferenceDataOverrides>(externalJson)

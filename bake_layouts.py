@@ -1,0 +1,45 @@
+import os
+import json
+import re
+
+BLUEPRINTS_DIR = os.path.expanduser("~/Documents/Omnix/Blueprints")
+OUTPUT_FILE = "shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/SysCategoryDefaults.kt"
+
+# Base schema fallback
+BASE_SCHEMA = """[{"name": "{catalog_ref} {title}", "type": "section", "visibility": {"in_lists": false, "in_editor": false, "in_inventory": false, "editor_width": "full"}}, {"name": "Country", "visibility": {"in_lists": false, "in_inventory": false, "editor_width": "small", "alignment": "start"}, "section": "{catalog_ref} {title}"}, {"name": "Source Info", "type": "derived", "template": "{Data Source}:{Source ref}", "read_only": true, "visibility": {"in_lists": false, "in_inventory": false, "editor_width": "small", "alignment": "start"}, "section": "{catalog_ref} {title}"}, {"name": "Images_5ba552", "label": "Images", "type": "image", "visibility": {"in_lists": false, "in_editor": false, "in_inventory": false, "editor_width": "small"}, "section": "{catalog_ref} {title}"}, {"name": "Issue Date", "visibility": {"in_lists": false, "in_inventory": false, "editor_width": "small", "alignment": "start"}, "section": "{catalog_ref} {title}"}, {"name": "Face Value", "type": "number", "visibility": {"in_lists": false, "in_inventory": false, "editor_width": "x-small", "alignment": "start"}, "section": "{catalog_ref} {title}"}, {"name": "Description", "wrap": true, "visibility": {"in_lists": false, "in_details": false, "in_inventory": false, "editor_width": "large", "alignment": "start", "show_if_empty": true}, "section": "{catalog_ref} {title}"}, {"name": "Catalog Ref", "read_only": true, "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false, "editor_width": "small"}, "section": "{catalog_ref} {title}"}, {"name": "Default CatRef", "label": " ", "type": "derived", "template": "{catalog_ref} ({publisher.code})", "read_only": true, "visibility": {"in_lists": false, "in_editor": false, "in_inventory": false, "editor_width": "small"}, "section": "{catalog_ref} {title}"}, {"name": "Publisher", "visibility": {"in_lists": false, "in_details": false, "in_inventory": false, "editor_width": "small"}, "section": "{catalog_ref} {title}"}, {"name": "Tags", "type": "derived", "template": "{Themes}", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false, "editor_width": "full"}, "section": "{catalog_ref} {title}"}, {"name": "Source", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Source Ref", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Printers", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Title", "visibility": {"in_lists": false, "in_details": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Denomination", "visibility": {"in_lists": false, "in_details": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Width", "visibility": {"in_lists": false, "in_details": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Height", "visibility": {"in_lists": false, "in_details": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Format", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Emission", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Minor Variant", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Overprint", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Accuracy", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Score", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Ord Sg", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Ord Yt", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Themes", "type": "tags", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Ord Sn", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "ColnectVariantGroupId", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Ord Mi", "read_only": true, "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Image", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Major Variant", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Category", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Data Source", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Variant Description", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "ColnectMajorVariantGroupId", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Print run", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}, {"name": "Data Source Code", "visibility": {"in_lists": false, "in_details": false, "in_editor": false, "in_inventory": false}, "section": "{catalog_ref} {title}"}]"""
+
+def generate_kotlin_file():
+    if not os.path.exists(BLUEPRINTS_DIR):
+        print(f"Blueprints directory not found: {BLUEPRINTS_DIR}")
+        return
+
+    layouts = {}
+    for filename in os.listdir(BLUEPRINTS_DIR):
+        if filename.endswith("_layouts.json"):
+            cat_name = filename.replace("_layouts.json", "")
+            with open(os.path.join(BLUEPRINTS_DIR, filename), "r") as f:
+                content = f.read().strip()
+                # escape double quotes and dollar signs for Kotlin raw strings if necessary
+                layouts[cat_name] = content
+
+    kt_code = """@file:Suppress("ktlint:standard:max-line-length")\n\npackage org.edranor.omnix.feature.catalog.domain
+
+object SysCategoryDefaults {
+    val BASE_SCHEMA = \"\"\"""" + BASE_SCHEMA + """\"\"\"
+
+    val FALLBACKS = mapOf(
+"""
+    for cat_name, json_str in layouts.items():
+        kt_code += f'        "{cat_name}" to """{json_str}""",\n'
+    
+    kt_code += """    )
+}
+"""
+
+    with open(OUTPUT_FILE, "w") as f:
+        f.write(kt_code)
+    
+    print(f"Successfully baked {len(layouts)} layout(s) into {OUTPUT_FILE}")
+
+if __name__ == "__main__":
+    generate_kotlin_file()

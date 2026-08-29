@@ -51,43 +51,38 @@ class DataSourcesRepository(
                         id = source.id,
                         name = source.name,
                         code = source.code,
-                        baseUrl = source.base_url,
                     )
                 }
             }
 
     /**
-     * Adds a new data source.
+     * Adds a new data source to the database.
      *
-     * @param id The ID of the new data source.
-     * @param name The name of the data source.
-     * @param code The optional code for the data source.
-     * @param baseUrl The optional base URL for the data source.
+     * @param id The unique identifier for the data source.
+     * @param name The human-readable name of the data source.
+     * @param code The optional short code for the data source.
      */
     fun addDataSource(
         id: String,
         name: String,
         code: String?,
-        baseUrl: String?,
     ) {
-        queries.insertDataSource(id, name, code, baseUrl)
+        queries.insertDataSource(id, name, code)
     }
 
     /**
-     * Updates an existing data source.
+     * Updates an existing data source in the database.
      *
      * @param id The ID of the data source to update.
-     * @param name The new name of the data source.
-     * @param code The new optional code for the data source.
-     * @param baseUrl The new optional base URL for the data source.
+     * @param name The new name for the data source.
+     * @param code The new optional short code for the data source.
      */
     fun updateDataSource(
         id: String,
         name: String,
         code: String?,
-        baseUrl: String?,
     ) {
-        queries.updateDataSource(name, code, baseUrl, id)
+        queries.updateDataSource(name, code, id)
     }
 
     /**

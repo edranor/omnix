@@ -60,7 +60,7 @@ class OmnixJsonImporter(
         val categoryId = exportData.categoryName.lowercase().replace(" ", "_")
         categoriesRepository.ensureCategoryExists(categoryId, exportData.categoryName)
 
-        referenceItemsRepository.ensureDataSourceExists("src_omnix", "Omnix Native", "omnix", "omnix")
+        referenceItemsRepository.ensureDataSourceExists("src_omnix", "Omnix Native", "omnix")
 
         var importedCount = 0
         val errors = mutableListOf<String>()
@@ -100,7 +100,6 @@ class OmnixJsonImporter(
                             id = dataSourceModel.id,
                             name = dataSourceModel.name,
                             code = dataSourceModel.code,
-                            baseUrl = dataSourceModel.baseUrl,
                         )
                         sourceIdToUse = dataSourceModel.id
                     }

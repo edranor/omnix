@@ -1,3 +1,4 @@
+@file:Suppress("ktlint:standard:max-line-length")
 /*
  * Copyright (C) 2026 Robert Scott
  *
@@ -180,7 +181,7 @@ class ColnectImporter(
         val dynamicKeysEncountered = mutableSetOf<String>()
         // Wrapping everything in a transaction is CRITICAL for bulk performance
         referenceItemsRepository.transaction {
-            referenceItemsRepository.ensureDataSourceExists("src_colnect", "Colnect", "https://colnect.com", "colnect")
+            referenceItemsRepository.ensureDataSourceExists("src_colnect", "Colnect", "colnect")
 
             val catalogIdMap = mutableMapOf<String, String>()
             knownCatalogs.forEach { (code, name) ->
@@ -241,11 +242,17 @@ class ColnectImporter(
                 // Coins and Banknotes group variants under the same Colnect ID URL.
                 // We must generate a stable unique source_ref per variant.
                 if (colnectId != null && categoryId != "stamps") {
+                    val nameVal = rowMap["Name"] ?: ""
+                    val faceValueVal = rowMap["FaceValue"] ?: ""
+                    val variantVal = rowMap["Variant"] ?: ""
                     val issuedOnVal = rowMap["Issued on"] ?: ""
                     val descriptionVal = rowMap["Description"] ?: ""
                     val compositionVal = rowMap["Composition"] ?: ""
                     val catCodes = rowMap["Catalog Codes"] ?: ""
-                    val combined = "${issuedOnVal}_${descriptionVal}_${compositionVal}_$catCodes"
+                    val variantYear = rowMap["Variant Year"] ?: ""
+                    val variantMintMark = rowMap["Variant Mint Mark"] ?: ""
+                    val variantNote = rowMap["Variant Note"] ?: ""
+                    val combined = "${nameVal}_${faceValueVal}_${variantVal}_${issuedOnVal}_${descriptionVal}_${compositionVal}_${catCodes}_${variantYear}_${variantMintMark}_$variantNote"
                     val hash = combined.hashCode().toUInt().toString(16)
                     colnectId = "${colnectId}_$hash"
                 }
@@ -259,6 +266,13 @@ class ColnectImporter(
                 val detailsJson =
                     buildJsonObject {
                         put("Source", source)
+
+                        // Universally store the raw URL ID to safely group variants later
+                        val rawUrlId = extractColnectId(link)
+                        if (rawUrlId != null) {
+                            put("ColnectGroupId", rawUrlId)
+                        }
+
                         if (minorRoot != null) {
                             put("ColnectVariantGroupId", minorRoot)
                         }
@@ -268,7 +282,7 @@ class ColnectImporter(
                         rowMap.forEach { (key, value) ->
                             val excludedKeys =
                                 listOf(
-                                    "Name", "Country", "Issued on", "FaceValue", "Currency", "Link", "List",
+                                    "Name", "Country", "Issued on", "FaceValue", "Currency", "List",
                                     "Quantity", "Condition", "Public Note", "Private Note", "Catalog Codes",
                                     "Parent Item", "Variant", "Overprint Variant",
                                 )

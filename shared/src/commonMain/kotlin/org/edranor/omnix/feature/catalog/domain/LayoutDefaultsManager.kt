@@ -22,17 +22,18 @@ class LayoutDefaultsManager {
         if (categoryStr == null) return CategoryLayouts(emptyList())
         val cat = categoryStr.lowercase().trim()
 
-        // 1. Try to load from Transfers/<Category>/layouts.json
+        // 1. Try to load from Blueprints/${category}_layouts.json
         val transferDir = if (customLayoutPath.isNullOrBlank()) launcher.getLayoutsDir() else customLayoutPath
-        val catDir = "$transferDir/${cat.replaceFirstChar { it.uppercase() }}"
-        val externalJson = launcher.readTextFile(catDir, "layouts.json")
+        val fileName = "${cat}_layouts.json"
+        val externalJson = launcher.readTextFile(transferDir, fileName)
         if (!externalJson.isNullOrBlank()) {
             try {
                 var parsed = jsonParser.decodeFromString<CategoryLayouts>(externalJson)
 
-                // Merge with fallback if this is stamps and the user's file is missing schema or empty layouts
-                if (cat.contains("stamp")) {
-                    val fallback = jsonParser.decodeFromString<CategoryLayouts>(SysCategoryDefaults.JSON)
+                // Merge with fallback  the user's file is missing schema or empty layouts
+                val fallbackStr = SysCategoryDefaults.FALLBACKS[cat]
+                if (fallbackStr != null) {
+                    val fallback = jsonParser.decodeFromString<CategoryLayouts>(fallbackStr)
 
                     val mergedSchema =
                         if (parsed.schemaDefinition.isNullOrBlank() || parsed.schemaDefinition == "[]") {
@@ -68,9 +69,10 @@ class LayoutDefaultsManager {
         }
 
         // 2. Try to load built-in factories from source tree fallback
-        if (cat.contains("stamp")) {
+        val fallbackStr = SysCategoryDefaults.FALLBACKS[cat]
+        if (fallbackStr != null) {
             try {
-                return jsonParser.decodeFromString<CategoryLayouts>(SysCategoryDefaults.JSON)
+                return jsonParser.decodeFromString<CategoryLayouts>(fallbackStr)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -85,10 +87,10 @@ class LayoutDefaultsManager {
     ) {
         val cat = categoryStr.lowercase().trim()
         val transferDir = if (customLayoutPath.isNullOrBlank()) launcher.getLayoutsDir() else customLayoutPath
-        val catDir = "$transferDir/${cat.replaceFirstChar { it.uppercase() }}"
+        val fileName = "${cat}_layouts.json"
 
         // create dir if not exists (handled by launcher if possible, otherwise we assume it exists or use standard java io)
         val jsonString = jsonParser.encodeToString(layouts)
-        launcher.writeTextFile(catDir, "layouts.json", jsonString)
+        launcher.writeTextFile(transferDir, fileName, jsonString)
     }
 }

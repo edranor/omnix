@@ -41,7 +41,19 @@ class CountriesRepository(
 
     private fun getOverrides(): org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides {
         if (overridesCache == null) {
-            overridesCache = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager().getOverrides()
+            val manager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager()
+            val defaultOverrides = manager.getOverrides()
+
+            val sources = queries.getAllDataSources().executeAsList()
+            val sourceOverrides =
+                sources.mapNotNull { source ->
+                    source.code?.let { code -> manager.getOverrides("${code.lowercase()}_reference_data.json") }
+                }
+
+            val allCountries = defaultOverrides.countries + sourceOverrides.flatMap { it.countries }
+            val allDenoms = defaultOverrides.denominations + sourceOverrides.flatMap { it.denominations }
+
+            overridesCache = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides(allCountries, allDenoms)
         }
         return overridesCache!!
     }

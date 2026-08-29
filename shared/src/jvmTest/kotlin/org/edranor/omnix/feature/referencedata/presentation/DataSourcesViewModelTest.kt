@@ -67,7 +67,7 @@ class DataSourcesViewModelTest {
     fun testAddDataSource() =
         runTest {
             viewModel.setAddingDataSource(true)
-            viewModel.saveDataSource("src1", "Source 1", "S1", null)
+            viewModel.saveDataSource("src1", "Source 1", "S1")
             advanceUntilIdle()
 
             val sources = viewModel.dataSources.first { it.isNotEmpty() }
@@ -79,13 +79,13 @@ class DataSourcesViewModelTest {
     fun testEditDataSource() =
         runTest {
             viewModel.setAddingDataSource(true)
-            viewModel.saveDataSource("src1", "Source 1", "S1", null)
+            viewModel.saveDataSource("src1", "Source 1", "S1")
             advanceUntilIdle()
 
             val source = viewModel.dataSources.first { it.isNotEmpty() }[0]
 
             viewModel.setEditingDataSource(source)
-            viewModel.saveDataSource("src1", "Source One", "S1", null)
+            viewModel.saveDataSource("src1", "Source One", "S1")
             advanceUntilIdle()
 
             val updated = viewModel.dataSources.first { it.isNotEmpty() }[0]
@@ -96,7 +96,7 @@ class DataSourcesViewModelTest {
     fun testDeleteDataSourceFlow() =
         runTest {
             viewModel.setAddingDataSource(true)
-            viewModel.saveDataSource("src1", "Source 1", "S1", null)
+            viewModel.saveDataSource("src1", "Source 1", "S1")
             advanceUntilIdle()
             val source = viewModel.dataSources.first { it.isNotEmpty() }[0]
 
@@ -115,7 +115,7 @@ class DataSourcesViewModelTest {
     fun testDeleteDataSourceInUse() =
         runTest {
             viewModel.setAddingDataSource(true)
-            viewModel.saveDataSource("src1", "Source 1", "S1", null)
+            viewModel.saveDataSource("src1", "Source 1", "S1")
             advanceUntilIdle()
             val source = viewModel.dataSources.first { it.isNotEmpty() }[0]
 

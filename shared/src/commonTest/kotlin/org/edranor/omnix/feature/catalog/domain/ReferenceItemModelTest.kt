@@ -30,6 +30,7 @@ class ReferenceItemModelTest {
         categoryName: String? = null,
         sourceId: String? = null,
         sourceRef: String? = null,
+        details: kotlinx.serialization.json.JsonObject? = null,
     ): ReferenceItemModel {
         return ReferenceItemModel(
             id = id,
@@ -52,6 +53,7 @@ class ReferenceItemModelTest {
             denominationIsSymbolPrefix = false,
             sourceId = sourceId,
             sourceRef = sourceRef,
+            details = details ?: kotlinx.serialization.json.JsonObject(emptyMap()),
             majorVariantRootSourceId = null,
             majorVariantRootSourceRef = null,
             minorVariantRootSourceId = null,
@@ -66,7 +68,6 @@ class ReferenceItemModelTest {
             allCatalogs = emptyList(),
             primaryImage = null,
             images = emptyList(),
-            details = kotlinx.serialization.json.JsonObject(emptyMap()),
         )
     }
 
@@ -185,29 +186,33 @@ class ReferenceItemModelTest {
     }
 
     @Test
-    fun `getExternalUrl uses categoryCode if available`() {
+    fun `getExternalUrl uses ExternalUrl from details if available`() {
         val model =
             createTestModel(
                 id = "uuid123",
                 categoryId = "uuid_cat",
-                categoryCode = "cat_stamps",
-                categoryName = "Stamps",
                 sourceId = "src_colnect",
                 sourceRef = "12345",
+                details =
+                    kotlinx.serialization.json.JsonObject(
+                        mapOf("ExternalUrl" to kotlinx.serialization.json.JsonPrimitive("https://colnect.com/en/stamps/stamp/12345")),
+                    ),
             )
         kotlin.test.assertEquals("https://colnect.com/en/stamps/stamp/12345", model.getExternalUrl())
     }
 
     @Test
-    fun `getExternalUrl falls back to categoryId if categoryCode is missing`() {
+    fun `getExternalUrl falls back to Link from details if ExternalUrl is missing`() {
         val model =
             createTestModel(
                 id = "uuid123",
                 categoryId = "cat_coins",
-                categoryCode = null,
-                categoryName = null,
                 sourceId = "src_colnect",
                 sourceRef = "54321",
+                details =
+                    kotlinx.serialization.json.JsonObject(
+                        mapOf("Link" to kotlinx.serialization.json.JsonPrimitive("https://colnect.com/en/coins/coin/54321")),
+                    ),
             )
         kotlin.test.assertEquals("https://colnect.com/en/coins/coin/54321", model.getExternalUrl())
     }

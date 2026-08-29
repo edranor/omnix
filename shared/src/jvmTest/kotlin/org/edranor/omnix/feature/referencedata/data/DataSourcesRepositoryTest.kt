@@ -55,7 +55,6 @@ class DataSourcesRepositoryTest {
                 id = "src1",
                 name = "Source One",
                 code = "SRC1",
-                baseUrl = "http://example.com",
             )
 
             val sources = repository.getAllDataSources().first()
@@ -67,19 +66,18 @@ class DataSourcesRepositoryTest {
     @Test
     fun testUpdateDataSource() =
         runTest {
-            repository.addDataSource("src2", "Source Two", "SRC2", null)
-            repository.updateDataSource("src2", "Source Two Updated", "S2", "http://updated.com")
+            repository.addDataSource("src2", "Source Two", "SRC2")
+            repository.updateDataSource("src2", "Source Two Updated", "S2")
 
             val sources = repository.getAllDataSources().first()
             assertEquals("Source Two Updated", sources[0].name)
             assertEquals("S2", sources[0].code)
-            assertEquals("http://updated.com", sources[0].baseUrl)
         }
 
     @Test
     fun testDeleteDataSource() =
         runTest {
-            repository.addDataSource("src3", "Source Three", "SRC3", null)
+            repository.addDataSource("src3", "Source Three", "SRC3")
             repository.deleteDataSource("src3")
 
             val sources = repository.getAllDataSources().first()
@@ -89,7 +87,7 @@ class DataSourcesRepositoryTest {
     @Test
     fun testDeleteDataSourceWithItemsThrows() =
         runTest {
-            repository.addDataSource("src4", "Source Four", "SRC4", null)
+            repository.addDataSource("src4", "Source Four", "SRC4")
 
             // Insert a reference item pointing to src4
             database.collectiblesQueries.insertReferenceItem(

@@ -34,8 +34,7 @@ CREATE TABLE category_schema (
 CREATE TABLE data_source (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
-    code TEXT,
-    base_url TEXT
+    code TEXT
 );
 
 CREATE TABLE country (
@@ -262,14 +261,14 @@ SELECT COUNT(*) FROM reference_item WHERE category_id = ?;
 -- data_source
 
 insertDataSource:
-INSERT OR REPLACE INTO data_source (id, name, code, base_url)
-VALUES (?, ?, ?, ?);
+INSERT OR REPLACE INTO data_source (id, name, code)
+VALUES (?, ?, ?);
 
 getAllDataSources:
 SELECT * FROM data_source ORDER BY name ASC;
 
 updateDataSource:
-UPDATE data_source SET name = ?, code = ?, base_url = ? WHERE id = ?;
+UPDATE data_source SET name = ?, code = ? WHERE id = ?;
 
 deleteDataSource:
 DELETE FROM data_source WHERE id = ?;

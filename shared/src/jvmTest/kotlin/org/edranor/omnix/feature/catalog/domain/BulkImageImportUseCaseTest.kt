@@ -47,7 +47,7 @@ class BulkImageImportUseCaseTest {
         database.collectiblesQueries.insertCategory("CAT-1", "code", "Stamps", "[]", "[]", null)
 
         // Insert a datasource
-        database.collectiblesQueries.insertDataSource("DS-1", "Colnect", "Cn", "http://colnect.com")
+        database.collectiblesQueries.insertDataSource("DS-1", "Colnect", "Cn")
 
         // Insert a reference item
         database.collectiblesQueries.insertReferenceItem(

@@ -142,17 +142,16 @@ class ReferenceItemsRepositoryTest {
     fun testDataSources() =
         runTest {
             // Test that ensureDataSourceExists inserts successfully
-            repository.ensureDataSourceExists("src_colnect", "Colnect", "https://colnect.com")
+            repository.ensureDataSourceExists("src_colnect", "Colnect")
 
             // Test that ensuring again with same ID does not fail
-            repository.ensureDataSourceExists("src_colnect", "Colnect Updated", "https://colnect.com/updated")
+            repository.ensureDataSourceExists("src_colnect", "Colnect Updated")
 
             // Test that we can get all data sources
             val sources = repository.getAllDataSources()
             assertEquals(1, sources.size)
             assertEquals("src_colnect", sources[0].id)
             assertEquals("Colnect Updated", sources[0].name)
-            assertEquals("https://colnect.com/updated", sources[0].base_url)
 
             // Test inserting another source
             repository.ensureDataSourceExists("src_other", "Other", null)

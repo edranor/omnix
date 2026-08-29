@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 package org.edranor.omnix.feature.catalog.data
 
 import app.cash.sqldelight.coroutines.asFlow
@@ -56,12 +58,15 @@ suspend fun ReferenceItemsRepository.normalizeMinorVariantRoots() =
             val groupedByColnectId = mutableMapOf<String, MutableList<org.edranor.omnix.database.Reference_item>>()
 
             for (item in allItems) {
-                if (item.details != null && item.details.contains("\"ColnectVariantGroupId\"")) {
+                if (item.details != null) {
                     try {
                         val detailsObj = Json.parseToJsonElement(item.details).jsonObject
-                        val colnectId = (detailsObj["ColnectVariantGroupId"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-                        if (!colnectId.isNullOrBlank()) {
-                            groupedByColnectId.getOrPut(colnectId) { mutableListOf() }.add(item)
+                        val groupId =
+                            (detailsObj["ColnectGroupId"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+                                ?: (detailsObj["ColnectVariantGroupId"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+
+                        if (!groupId.isNullOrBlank()) {
+                            groupedByColnectId.getOrPut(groupId) { mutableListOf() }.add(item)
                         }
                     } catch (e: Exception) {
                         // ignore parsing errors
@@ -80,7 +85,13 @@ suspend fun ReferenceItemsRepository.normalizeMinorVariantRoots() =
                     }
 
                 val bestRoot =
-                    currentRootItem ?: fullGroup.minWithOrNull(
+                    currentRootItem ?: fullGroup.find {
+                        val detailsObj = Json.parseToJsonElement(it.details ?: "{}").jsonObject
+                        !detailsObj.containsKey("Variant Year") &&
+                            !detailsObj.containsKey("Variant Mint Mark") &&
+                            !detailsObj.containsKey("Variant Note") &&
+                            !detailsObj.containsKey("Parent Item")
+                    } ?: fullGroup.minWithOrNull(
                         compareBy<org.edranor.omnix.database.Reference_item>(
                             { it.issue_date_num ?: Long.MAX_VALUE },
                             { it.title.length },
@@ -202,10 +213,9 @@ suspend fun ReferenceItemsRepository.getOrCreateDenominationId(
 fun ReferenceItemsRepository.ensureDataSourceExists(
     id: String,
     name: String,
-    baseUrl: String? = null,
     code: String? = null,
 ) {
-    queries.insertDataSource(id, name, code, baseUrl)
+    queries.insertDataSource(id, name, code)
 }
 
 fun ReferenceItemsRepository.getAllDataSources(): List<org.edranor.omnix.database.Data_source> {

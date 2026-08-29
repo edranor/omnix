@@ -101,16 +101,36 @@ class InventoryLayoutViewModel(
             var schemaAvailableCols =
                 ((TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns).map { it.id } + (schemaAvailable ?: emptyList()))
                     .distinct().mapNotNull { id ->
-                        (TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns).find { it.id == id }
-                            ?: if (id.startsWith("dyn_")) TableColumn.DynamicDetail(id.removePrefix("dyn_"), aliases = schemaDynamicAliases[id.removePrefix("dyn_")] ?: emptyList()) else null
+                        val allAvailable = TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns
+                        allAvailable.find { it.id == id }
+                            ?: if (id.startsWith("dyn_")) {
+                                val dynName = id.removePrefix("dyn_")
+                                if (allAvailable.any { it.title.equals(dynName, ignoreCase = true) }) {
+                                    null
+                                } else {
+                                    TableColumn.DynamicDetail(dynName, aliases = schemaDynamicAliases[dynName] ?: emptyList())
+                                }
+                            } else {
+                                null
+                            }
                     }
             if (!schemaAvailableCols.contains(TableColumn.Image)) schemaAvailableCols = listOf(TableColumn.Image) + schemaAvailableCols
 
             var schemaDefaultCols =
                 emptyList<String>() // Replaced CategoryDefaultsManager
                     .distinct().mapNotNull { id ->
-                        (TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns).find { it.id == id }
-                            ?: if (id.startsWith("dyn_")) TableColumn.DynamicDetail(id.removePrefix("dyn_"), aliases = schemaDynamicAliases[id.removePrefix("dyn_")] ?: emptyList()) else null
+                        val allAvailable = TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns
+                        allAvailable.find { it.id == id }
+                            ?: if (id.startsWith("dyn_")) {
+                                val dynName = id.removePrefix("dyn_")
+                                if (allAvailable.any { it.title.equals(dynName, ignoreCase = true) }) {
+                                    null
+                                } else {
+                                    TableColumn.DynamicDetail(dynName, aliases = schemaDynamicAliases[dynName] ?: emptyList())
+                                }
+                            } else {
+                                null
+                            }
                     }
             if (!schemaDefaultCols.contains(TableColumn.Image)) schemaDefaultCols = listOf(TableColumn.Image) + schemaDefaultCols
 
@@ -351,7 +371,8 @@ class InventoryLayoutViewModel(
     }
 
     fun resetToBlueprint() {
-        // removed resetCategoryColumns
+        val catId = activeCategoryId.value
+        settingsManager.resetAllLayouts(catId)
         loadSettingsForCategory()
     }
 

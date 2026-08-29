@@ -157,14 +157,8 @@ data class ReferenceItemModel(
         }
 
     fun getExternalUrl(): String? {
-        return when (sourceId) {
-            "src_colnect" -> {
-                val category = categoryCode?.removePrefix("cat_") ?: categoryId?.removePrefix("cat_") ?: return null
-                val singular = if (category.endsWith("s")) category.dropLast(1) else category
-                "https://colnect.com/en/$category/$singular/$sourceRef"
-            }
-            else -> null
-        }
+        return details["ExternalUrl"]?.toString()?.replace("\"", "")
+            ?: details["Link"]?.toString()?.replace("\"", "")
     }
 }
 
