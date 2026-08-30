@@ -74,8 +74,8 @@ fun EditItemDialog(
     autocompleteValues: Map<String, List<String>> = emptyMap(),
     allTags: List<String>,
     publishers: List<org.edranor.omnix.database.Publisher>,
-    editVisibleFields: List<String> = emptyList(),
-    onUpdateEditSettings: ((List<String>) -> Unit)? = null,
+    editVisibleFields: List<org.edranor.omnix.ui.components.table.LayoutNode> = emptyList(),
+    onUpdateEditSettings: ((List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit)? = null,
     initialTab: String = "Details",
     onTabChanged: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
@@ -538,24 +538,7 @@ fun EditItemDialog(
                         }
                     }
 
-                    if (isSchemaEditMode) {
-                        VerticalDivider()
-                        Surface(
-                            modifier =
-                                Modifier.width(
-                                    360.dp,
-                                ).fillMaxHeight(),
-                            color = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 2.dp,
-                            shadowElevation = 8.dp,
-                        ) {
-                            SchemaEditorView(
-                                schema = validationRules,
-                                onUpdateSchema = { onUpdateSchema?.invoke(it) },
-                                onClose = { isSchemaEditMode = false },
-                            )
-                        }
-                    }
+                    // SchemaEditorView now rendered as a top-level dialog.
                 }
             }
         }

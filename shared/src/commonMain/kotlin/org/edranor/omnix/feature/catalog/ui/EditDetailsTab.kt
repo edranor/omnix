@@ -122,7 +122,7 @@ fun EditDetailsTab(
                                     c.id.equals(mappedId, ignoreCase = true)
                                 }?.id
                             val dynId = "dyn_${it.name}"
-                            editSettings.layoutElements.contains(fixedId) || editSettings.layoutElements.contains(dynId)
+                            editSettings.layoutElements.any { it.id == fixedId } || editSettings.layoutElements.any { it.id == dynId }
                         } else {
                             true
                         }
@@ -149,7 +149,7 @@ fun EditDetailsTab(
                                         c.id.equals(mappedId, ignoreCase = true)
                                     }?.id
                                 val dynId = "dyn_$key"
-                                editSettings.layoutElements.contains(fixedId) || editSettings.layoutElements.contains(dynId)
+                                editSettings.layoutElements.any { it.id == fixedId } || editSettings.layoutElements.any { it.id == dynId }
                             } else {
                                 true
                             }

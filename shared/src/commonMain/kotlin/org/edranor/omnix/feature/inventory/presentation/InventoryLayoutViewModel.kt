@@ -376,7 +376,7 @@ class InventoryLayoutViewModel(
         loadSettingsForCategory()
     }
 
-    fun updateDetailFields(layoutElements: List<String>) {
+    fun updateDetailFields(layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) {
         _state.update {
             it.copy(detailSettings = it.detailSettings.copy(layoutElements = layoutElements))
         }
@@ -712,7 +712,7 @@ class InventoryLayoutViewModel(
         )
     }
 
-    fun updateDetailSettings(layoutElements: List<String>) {
+    fun updateDetailSettings(layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) {
         val catId = activeCategoryId.value
         val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
         settingsManager.saveDetailSettings(
@@ -726,7 +726,7 @@ class InventoryLayoutViewModel(
         }
     }
 
-    fun updateEditSettings(layoutElements: List<String>) {
+    fun updateEditSettings(layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) {
         val catId = activeCategoryId.value
         val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
         settingsManager.saveEditSettings(

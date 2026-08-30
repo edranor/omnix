@@ -683,7 +683,7 @@ fun ReferenceItemDetailsScreen(
                 publishers = publishers,
                 dataSources = dataSources,
                 editVisibleFields = layoutState.editSettings.layoutElements,
-                onUpdateEditSettings = layoutViewModel::updateEditSettings,
+                onUpdateEditSettings = { layoutViewModel.updateEditSettings(it) },
                 initialTab = selectedTabName,
                 onTabChanged = { newTab ->
                     if (tabs.contains(newTab)) {
@@ -782,32 +782,60 @@ private fun DetailsTab(
 
         if (detailSettings != null && detailSettings.layoutElements.isNotEmpty()) {
             var currentSec = defaultSection
-            fieldsBySection[currentSec] = mutableListOf()
-            finalSections.add(currentSec)
 
             detailSettings.layoutElements.forEach { element ->
-                if (element.startsWith("__section:")) {
-                    currentSec = element.removePrefix("__section:")
-                    if (!finalSections.contains(currentSec)) {
-                        finalSections.add(currentSec)
+                when (element) {
+                    is org.edranor.omnix.ui.components.table.SectionNode -> {
+                        currentSec = element.name
+                        if (!finalSections.contains(currentSec)) {
+                            finalSections.add(currentSec)
+                        }
+                        if (fieldsBySection[currentSec] == null) fieldsBySection[currentSec] = mutableListOf()
                     }
-                    if (fieldsBySection[currentSec] == null) fieldsBySection[currentSec] = mutableListOf()
-                } else if (element.startsWith("__spacer:")) {
-                    fieldsBySection[currentSec]?.add(
-                        org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = "Spacer_$element", type = "spacer"),
-                    )
-                } else if (element.startsWith("__image:")) {
-                    if (!finalSections.contains("Images")) {
-                        finalSections.add("Images")
+                    is org.edranor.omnix.ui.components.table.SpacerNode -> {
+                        if (fieldsBySection[currentSec] == null) {
+                            fieldsBySection[currentSec] = mutableListOf()
+                            if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
+                        }
+                        fieldsBySection[currentSec]?.add(
+                            org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = "Spacer_${element.id}", type = "spacer")
+                        )
                     }
-                } else {
-                    val fieldName = element.removePrefix("dyn_").removePrefix("fix_")
-                    val field = schema.find { it.name.equals(fieldName, ignoreCase = true) }
-                    if (field != null) {
-                        fieldsBySection[currentSec]?.add(field)
-                    } else {
-                        // fallback
-                        fieldsBySection[currentSec]?.add(org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = fieldName))
+                    is org.edranor.omnix.ui.components.table.ImageNode -> {
+                        if (!finalSections.contains("Images")) {
+                            finalSections.add("Images")
+                        }
+                    }
+                    is org.edranor.omnix.ui.components.table.FieldNode -> {
+                        val fieldName = element.id.removePrefix("dyn_").removePrefix("fix_")
+                        var field = schema.find { it.name.equals(fieldName, ignoreCase = true) }
+                        
+                        if (fieldsBySection[currentSec] == null) {
+                            fieldsBySection[currentSec] = mutableListOf()
+                            if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
+                        }
+                        
+                        if (field != null) {
+                            // Apply overrides
+                            if (element.labelOverride != null) {
+                                field = field.copy(label = element.labelOverride)
+                            }
+                            
+                            val widthMap = mapOf("x-small" to "x-small", "small" to "small", "medium" to "medium", "large" to "large", "x-large" to "x-large", "full" to "full")
+                            val newWidth = widthMap[element.width.lowercase()] ?: "medium"
+                            
+                            field = field.copy(
+                                wrap = element.wrap,
+                                visibility = field.visibility.copy(
+                                    editor_width = newWidth,
+                                    alignment = element.alignment,
+                                    show_if_empty = element.reserveSpace
+                                )
+                            )
+                            fieldsBySection[currentSec]?.add(field)
+                        } else {
+                            fieldsBySection[currentSec]?.add(org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = fieldName, label = element.labelOverride))
+                        }
                     }
                 }
             }
@@ -859,7 +887,7 @@ private fun DetailsTab(
             sections.forEach { if (it.lowercase() != defaultSection.lowercase()) orderedSections.add(it) }
 
             if (sections.isNotEmpty() || !fieldsBySection[defaultSection].isNullOrEmpty()) {
-                orderedSections.add(0, defaultSection)
+                orderedSections.add(defaultSection)
             }
             val hasImages = orderedSections.any { it.equals("Images", ignoreCase = true) } || schema.any { it.type == "image" }
             finalSections.addAll(orderedSections)

@@ -75,6 +75,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 fun SchemaEditorDialog(
     initialSchema: String,
     categoryName: String = "category",
+    isFloating: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (schema: String) -> Unit,
     onDiscoverFields: (suspend (currentSchema: String) -> String)? = null,
@@ -291,9 +292,10 @@ fun SchemaEditorDialog(
             ),
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(1f),
-            shape = androidx.compose.ui.graphics.RectangleShape,
+            modifier = if (isFloating) Modifier.width(900.dp).fillMaxHeight(0.9f) else Modifier.fillMaxSize(1f),
+            shape = if (isFloating) MaterialTheme.shapes.large else androidx.compose.ui.graphics.RectangleShape,
             color = MaterialTheme.colorScheme.background,
+            tonalElevation = if (isFloating) 6.dp else 0.dp,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 Column(modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge)) {
@@ -302,7 +304,7 @@ fun SchemaEditorDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Manage Schema", style = MaterialTheme.typography.headlineMedium)
+                        Text(if (isFloating) "Category Schema Editor" else "Manage Schema", style = MaterialTheme.typography.headlineMedium)
                         val exportSchema =
                             rememberSchemaExportLauncher { success ->
                                 scope.launch {
@@ -505,25 +507,7 @@ fun SchemaEditorDialog(
                                                         Text("Add Dynamic Field")
                                                     }
 
-                                                    OutlinedButton(
-                                                        onClick = {
-                                                            val spacerCount = fields.count { it.type == "spacer" }
-                                                            fields =
-                                                                updateSections(
-                                                                    listOf(
-                                                                        DynamicFieldModel(
-                                                                            name = "_spacer_${spacerCount + 1}",
-                                                                            type = "spacer",
-                                                                            editorWidth = "medium",
-                                                                        ),
-                                                                    ) + fields,
-                                                                )
-                                                        },
-                                                    ) {
-                                                        Icon(Icons.Outlined.Add, contentDescription = null)
-                                                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                                                        Text("Add Spacer")
-                                                    }
+
 
                                                     if (missingFixedFields.isNotEmpty()) {
                                                         OutlinedButton(

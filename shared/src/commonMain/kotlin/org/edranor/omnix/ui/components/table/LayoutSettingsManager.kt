@@ -251,7 +251,29 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): DetailLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val layoutElements = layout.properties["layoutElements"]?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+        val layoutElementsJson = layout.properties["layoutElements"]
+        val layoutElements = if (layoutElementsJson != null && layoutElementsJson.startsWith("[")) {
+            try {
+                kotlinx.serialization.json.Json.decodeFromString<List<LayoutNode>>(layoutElementsJson)
+            } catch (e: Exception) {
+                // Migration path: Try parsing as old List<String>
+                try {
+                    val stringList = kotlinx.serialization.json.Json.decodeFromString<List<String>>(layoutElementsJson)
+                    stringList.map { str ->
+                        when {
+                            str.startsWith("__section:") -> SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = str.removePrefix("__section:"))
+                            str.startsWith("__spacer:") -> SpacerNode(id = org.edranor.omnix.core.utils.generateUuidString())
+                            str.startsWith("__image:") -> ImageNode(id = org.edranor.omnix.core.utils.generateUuidString())
+                            else -> FieldNode(id = str)
+                        }
+                    }
+                } catch (e2: Exception) {
+                    emptyList()
+                }
+            }
+        } else {
+            emptyList()
+        }
 
         return DetailLayoutSettings(
             layoutElements = layoutElements,
@@ -262,12 +284,12 @@ class LayoutSettingsManager(
     fun saveDetailSettings(
         categoryId: String?,
         scope: LayoutScope,
-        layoutElements: List<String>,
+        layoutElements: List<LayoutNode>,
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val props = layout.properties.toMutableMap()
-        props["layoutElements"] = layoutElements.joinToString(",")
+        props["layoutElements"] = kotlinx.serialization.json.Json.encodeToString(layoutElements)
         saveLayout(layout.copy(properties = props))
     }
 
@@ -279,14 +301,14 @@ class LayoutSettingsManager(
     ): EditLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val mergedFields = mergeWithAllColumns(layout.fields, allColumns)
-        val visibleFields = mergedFields.filter { it.visible }.map { it.fieldId }
+        val visibleFields = mergedFields.filter { it.visible }.map { org.edranor.omnix.ui.components.table.FieldNode(id = it.fieldId) }
         return EditLayoutSettings(visibleFields)
     }
 
     fun saveEditSettings(
         categoryId: String?,
         scope: LayoutScope,
-        layoutElements: List<String>,
+        layoutElements: List<LayoutNode>,
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
@@ -299,9 +321,9 @@ class LayoutSettingsManager(
 
         // Create or update visible fields in order
         val newFieldsList =
-            layoutElements.map { fieldId ->
-                allFields[fieldId]?.copy(visible = true)
-                    ?: org.edranor.omnix.feature.catalog.domain.LayoutField(fieldId, true)
+            layoutElements.map { node ->
+                allFields[node.id]?.copy(visible = true)
+                    ?: org.edranor.omnix.feature.catalog.domain.LayoutField(node.id, true)
             }.toMutableList()
 
         // Append remaining invisible fields

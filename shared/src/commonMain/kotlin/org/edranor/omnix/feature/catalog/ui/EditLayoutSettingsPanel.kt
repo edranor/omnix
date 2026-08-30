@@ -29,19 +29,23 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 fun EditLayoutSettingsPanel(
     allFields: List<FieldDefinition>,
     editSettings: EditLayoutSettings,
-    onUpdateEditSettings: (layoutElements: List<String>) -> Unit,
+    onUpdateEditSettings: (layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit,
     onOpenSchemaEditor: () -> Unit,
     onClose: () -> Unit,
 ) {
     var layoutElements by remember(editSettings) { mutableStateOf(editSettings.layoutElements) }
 
-    // If it's totally empty (unconfigured), we might want to populate it with default fields
     LaunchedEffect(editSettings) {
         if (editSettings.layoutElements.isEmpty()) {
-            val defaults = mutableListOf("__section:General Information")
-            defaults.addAll(allFields.filter { it.type != "section" && it.type != "spacer" && it.type != "image" }.map { "dyn_${it.name}" })
-            defaults.add("__section:Images")
-            defaults.add("__image:main")
+            val defaults = mutableListOf<org.edranor.omnix.ui.components.table.LayoutNode>(org.edranor.omnix.ui.components.table.SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = "General Information"))
+            val visibleFields = allFields.filter { 
+                it.type != "section" && it.type != "spacer" && it.type != "image" && it.visibility.in_editor != -1 && !it.visibility.ignored
+            }.sortedBy { it.visibility.in_editor }
+            
+            defaults.addAll(visibleFields.map { org.edranor.omnix.ui.components.table.FieldNode(id = "dyn_${it.name}") })
+            
+            defaults.add(org.edranor.omnix.ui.components.table.SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = "Images"))
+            defaults.add(org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString()))
             layoutElements = defaults
             onUpdateEditSettings(defaults)
         }
@@ -84,62 +88,131 @@ fun EditLayoutSettingsPanel(
                 Text("Open Global Schema Editor")
             }
 
-            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                var showAddSection by remember { mutableStateOf(false) }
-                Button(onClick = { showAddSection = true }, modifier = Modifier.weight(1f)) {
-                    Text("+Section")
-                }
-                if (showAddSection) {
-                    var newSectionName by remember { mutableStateOf("") }
-                    AlertDialog(
-                        onDismissRequest = { showAddSection = false },
-                        title = { Text("Add Section") },
-                        text = {
-                            OutlinedTextField(
-                                value = newSectionName,
-                                onValueChange = { newSectionName = it },
-                                label = { Text("Section Name") },
-                                singleLine = true,
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(
-                                onClick = {
-                                    if (newSectionName.isNotBlank()) {
-                                        val newLayout = layoutElements.toMutableList()
-                                        newLayout.add("__section:$newSectionName")
-                                        layoutElements = newLayout
-                                        onUpdateEditSettings(newLayout)
-                                    }
-                                    showAddSection = false
-                                },
-                            ) { Text("Add") }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { showAddSection = false }) { Text("Cancel") }
-                        },
-                    )
-                }
+            var showAddSection by remember { mutableStateOf(false) }
+            var showAddMenu by remember { mutableStateOf(false) }
+            var fieldsExpanded by remember { mutableStateOf(false) }
+            
+            val usedFields = layoutElements.filterIsInstance<org.edranor.omnix.ui.components.table.FieldNode>().map { it.id }
+            val unusedFields = allFields.filter {
+                it.type != "section" && it.type != "spacer" && it.type != "image" && !usedFields.contains("dyn_${it.name}") && !usedFields.contains("fix_${it.name}") && !it.visibility.ignored
+            }.sortedBy { (it.label ?: it.name).lowercase() }
 
-                Button(onClick = {
-                    val newLayout = layoutElements.toMutableList()
-                    newLayout.add("__spacer:1")
-                    layoutElements = newLayout
-                    onUpdateEditSettings(newLayout)
-                }, modifier = Modifier.weight(1f)) {
-                    Text("+Spacer")
-                }
-
-                Button(onClick = {
-                    val newLayout = layoutElements.toMutableList()
-                    newLayout.add("__image:main")
-                    layoutElements = newLayout
-                    onUpdateEditSettings(newLayout)
-                }, modifier = Modifier.weight(1f)) {
-                    Text("+Image")
+            Row(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Add Layout Element", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                
+                Box {
+                    IconButton(onClick = { showAddMenu = true }) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Add")
+                    }
+                    
+                    DropdownMenu(
+                        expanded = showAddMenu,
+                        onDismissRequest = { 
+                            showAddMenu = false 
+                            fieldsExpanded = false
+                        }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Section") },
+                            onClick = { 
+                                showAddSection = true
+                                showAddMenu = false
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.HorizontalSplit, contentDescription = null) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Spacer") },
+                            onClick = {
+                                val newLayout = layoutElements.toMutableList<org.edranor.omnix.ui.components.table.LayoutNode>()
+                                newLayout.add(org.edranor.omnix.ui.components.table.SpacerNode(id = org.edranor.omnix.core.utils.generateUuidString()))
+                                layoutElements = newLayout
+                                onUpdateEditSettings(newLayout)
+                                showAddMenu = false
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.SpaceBar, contentDescription = null) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Image Gallery") },
+                            onClick = {
+                                val newLayout = layoutElements.toMutableList<org.edranor.omnix.ui.components.table.LayoutNode>()
+                                newLayout.add(org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString()))
+                                layoutElements = newLayout
+                                onUpdateEditSettings(newLayout)
+                                showAddMenu = false
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) }
+                        )
+                        
+                        HorizontalDivider()
+                        
+                        DropdownMenuItem(
+                            text = { Text("Fields", fontWeight = FontWeight.Bold) },
+                            onClick = { fieldsExpanded = !fieldsExpanded },
+                            leadingIcon = { Icon(Icons.Outlined.DataArray, contentDescription = null) },
+                            trailingIcon = { 
+                                Icon(
+                                    if (fieldsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, 
+                                    contentDescription = null
+                                ) 
+                            }
+                        )
+                        
+                        if (fieldsExpanded) {
+                            if (unusedFields.isEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("No unused fields", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    onClick = { }
+                                )
+                            } else {
+                                unusedFields.forEach { field ->
+                                    DropdownMenuItem(
+                                        text = { Text("  + ${field.label ?: field.name}") },
+                                        onClick = {
+                                            val newLayout = layoutElements.toMutableList<org.edranor.omnix.ui.components.table.LayoutNode>()
+                                            newLayout.add(org.edranor.omnix.ui.components.table.FieldNode(id = "dyn_${field.name}"))
+                                            layoutElements = newLayout
+                                            onUpdateEditSettings(newLayout)
+                                            showAddMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
-
+            
+            
+            if (showAddSection) {
+                var sectionName by remember { mutableStateOf("") }
+                AlertDialog(
+                    onDismissRequest = { showAddSection = false },
+                    title = { Text("Add Section") },
+                    text = {
+                        OutlinedTextField(
+                            value = sectionName,
+                            onValueChange = { sectionName = it },
+                            label = { Text("Section Name") },
+                            singleLine = true
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val newLayout = layoutElements.toMutableList<org.edranor.omnix.ui.components.table.LayoutNode>()
+                                newLayout.add(org.edranor.omnix.ui.components.table.SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = sectionName))
+                                layoutElements = newLayout
+                                onUpdateEditSettings(newLayout)
+                                showAddSection = false
+                            },
+                        ) { Text("Add") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAddSection = false }) { Text("Cancel") }
+                    },
+                )
+            }
+            
             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
 
             val listState = rememberLazyListState()
@@ -156,14 +229,30 @@ fun EditLayoutSettingsPanel(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(layoutElements, key = { it + layoutElements.indexOf(it) }) { element ->
-                    ReorderableItem(reorderableState, key = element + layoutElements.indexOf(element)) { isDragging ->
+                items(layoutElements, key = { it.id }) { element ->
+                    ReorderableItem(reorderableState, key = element.id) { isDragging ->
                         val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
-                        val isSection = element.startsWith("__section:")
-                        val isSpacer = element.startsWith("__spacer:")
-                        val isImage = element.startsWith("__image:")
+                        val isSection = element is org.edranor.omnix.ui.components.table.SectionNode
+                        val isSpacer = element is org.edranor.omnix.ui.components.table.SpacerNode
+                        val isImage = element is org.edranor.omnix.ui.components.table.ImageNode
 
-                        Card(
+                        LaunchedEffect(editSettings) {
+        if (editSettings.layoutElements.isEmpty()) {
+            val defaults = mutableListOf<org.edranor.omnix.ui.components.table.LayoutNode>(org.edranor.omnix.ui.components.table.SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = "General Information"))
+            val visibleFields = allFields.filter { 
+                it.type != "section" && it.type != "spacer" && it.type != "image" && it.visibility.in_editor != -1 && !it.visibility.ignored
+            }.sortedBy { it.visibility.in_editor }
+            
+            defaults.addAll(visibleFields.map { org.edranor.omnix.ui.components.table.FieldNode(id = "dyn_${it.name}") })
+            
+            defaults.add(org.edranor.omnix.ui.components.table.SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = "Images"))
+            defaults.add(org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString()))
+            layoutElements = defaults
+            onUpdateEditSettings(defaults)
+        }
+    }
+
+    Card(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
@@ -184,25 +273,30 @@ fun EditLayoutSettingsPanel(
                                     modifier = Modifier.draggableHandle().padding(end = 8.dp),
                                 )
 
-                                if (isSection) {
-                                    val sectionName = element.removePrefix("__section:")
-                                    Text(
-                                        text = sectionName,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                } else if (isSpacer) {
-                                    Text("Spacer", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                } else if (isImage) {
-                                    Text(
-                                        "Image Gallery",
-                                        modifier = Modifier.weight(1f),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                } else {
-                                    val fieldName = element.removePrefix("dyn_").removePrefix("fix_")
-                                    Text(text = fieldName, modifier = Modifier.weight(1f))
+                                when (element) {
+                                    is org.edranor.omnix.ui.components.table.SectionNode -> {
+                                        Text(
+                                            text = element.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    is org.edranor.omnix.ui.components.table.SpacerNode -> {
+                                        Text("Spacer", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    is org.edranor.omnix.ui.components.table.ImageNode -> {
+                                        Text("Image Gallery", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    is org.edranor.omnix.ui.components.table.FieldNode -> {
+                                        val fieldName = element.id.removePrefix("dyn_").removePrefix("fix_")
+                                        val fieldDef = allFields.find { it.name == fieldName }
+                                        val displayLabel = element.labelOverride ?: fieldDef?.label ?: fieldName
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(text = displayLabel, fontWeight = FontWeight.SemiBold)
+                                            Text("Width: ${element.width} | Align: ${element.alignment} | Editable: ${element.editable}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
                                 }
 
                                 IconButton(onClick = {
@@ -218,35 +312,6 @@ fun EditLayoutSettingsPanel(
                     }
                 }
 
-                // Add any missing fields at the bottom
-                val usedFields = layoutElements.filter { !it.startsWith("__") }
-                val unusedFields =
-                    allFields.filter {
-                        it.type != "section" && it.type != "spacer" && it.type != "image" && !usedFields.contains("dyn_${it.name}")
-                    }
-
-                if (unusedFields.isNotEmpty()) {
-                    item {
-                        Text(
-                            "Unused Fields (Click to add):",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-                        )
-                    }
-                    items(unusedFields) { field ->
-                        Row(
-                            modifier =
-                                Modifier.fillMaxWidth().clickable {
-                                    val newLayout = layoutElements.toMutableList()
-                                    newLayout.add("dyn_${field.name}")
-                                    layoutElements = newLayout
-                                    onUpdateEditSettings(newLayout)
-                                }.padding(vertical = 4.dp, horizontal = 8.dp),
-                        ) {
-                            Text("+ ${field.name}", color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
             }
         }
     }

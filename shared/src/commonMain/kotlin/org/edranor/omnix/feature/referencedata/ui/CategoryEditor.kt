@@ -68,6 +68,41 @@ import org.jetbrains.compose.resources.stringResource
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
+
+@Composable
+fun SchemaEditorWrapper(
+    initialSchema: String,
+    onClose: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var schemaList by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(
+            try {
+                kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(
+                    kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+                    if (initialSchema.isBlank()) "[]" else initialSchema
+                )
+            } catch(e: Exception) { emptyList() }
+        )
+    }
+
+    org.edranor.omnix.feature.catalog.ui.SchemaEditorView(
+        schema = schemaList,
+        onUpdateSchema = { newList -> schemaList = newList },
+        onClose = {
+            try {
+                val jsonStr = kotlinx.serialization.json.Json.encodeToString(
+                    kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+                    schemaList
+                )
+                onSave(jsonStr)
+            } catch(e: Exception) {}
+            onClose()
+        }
+    )
+}
+
+@androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
 fun CategoryEditor(
     categories: List<CategoryModel>,
@@ -127,16 +162,14 @@ fun CategoryEditor(
         },
         dialogContent = {
             directSchemaEditCategory?.let { cat ->
-                SchemaEditorDialog(
+                SchemaEditorWrapper(
                     initialSchema = cat.schemaDefinition,
-                    categoryName = cat.name,
-                    onDismiss = { directSchemaEditCategory = null },
+                    onClose = { directSchemaEditCategory = null },
                     onSave = { newSchema ->
                         onSetEditing(cat)
                         onSave(cat.code ?: "", cat.name, newSchema, cat.defaultCatalogId, false)
                         directSchemaEditCategory = null
-                    },
-                    onDiscoverFields = { currentSchema -> onInferSchema(cat.id, currentSchema) },
+                    }
                 )
             }
 

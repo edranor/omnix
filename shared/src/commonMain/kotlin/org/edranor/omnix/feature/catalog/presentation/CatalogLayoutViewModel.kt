@@ -374,7 +374,7 @@ class CatalogLayoutViewModel(
         loadSettingsForCategory()
     }
 
-    fun updateDetailFields(layoutElements: List<String>) {
+    fun updateDetailFields(layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) {
         _state.update {
             it.copy(detailSettings = it.detailSettings.copy(layoutElements = layoutElements))
         }
@@ -701,17 +701,10 @@ class CatalogLayoutViewModel(
     }
 
     fun toggleEditField(fieldId: String) {
-        val current = _state.value.editSettings.layoutElements
-        val updated = if (current.contains(fieldId)) current - fieldId else current + fieldId
-
-        val ordered =
-            _state.value.allColumns.filter { it.id in updated }.map { it.id } +
-                updated.filter { id -> _state.value.allColumns.none { col -> col.id == id } }
-
-        _state.update { it.copy(editSettings = it.editSettings.copy(layoutElements = ordered)) }
+        // Obsolete
     }
 
-    fun updateDetailSettings(layoutElements: List<String>) {
+    fun updateDetailSettings(layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) {
         val catId = activeCategoryId.value
         val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
         settingsManager.saveDetailSettings(
@@ -725,7 +718,7 @@ class CatalogLayoutViewModel(
         }
     }
 
-    fun updateEditSettings(layoutElements: List<String>) {
+    fun updateEditSettings(layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) {
         val catId = activeCategoryId.value
         val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
         settingsManager.saveEditSettings(

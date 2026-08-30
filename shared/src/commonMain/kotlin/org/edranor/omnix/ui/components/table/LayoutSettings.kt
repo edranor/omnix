@@ -17,6 +17,57 @@
 
 package org.edranor.omnix.ui.components.table
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
+
+
+
+@Serializable
+sealed class LayoutNode {
+    abstract val id: String
+}
+
+@Serializable
+@SerialName("section")
+data class SectionNode(
+    override val id: String,
+    val name: String
+) : LayoutNode()
+
+@Serializable
+@SerialName("spacer")
+data class SpacerNode(
+    override val id: String,
+    val size: Float = 1f
+) : LayoutNode()
+
+@Serializable
+@SerialName("image")
+data class ImageNode(
+    override val id: String,
+) : LayoutNode()
+
+@Serializable
+@SerialName("field")
+data class FieldNode(
+    override val id: String,
+    val labelOverride: String? = null,
+    val width: String = "medium", // x-small, small, medium, large, x-large, full
+    val alignment: String = "left", // left, center, right
+    val wrap: Boolean = true,
+    val editable: Boolean = true,
+    val reserveSpace: Boolean = false // Displays the field with its layout attributes even if the data value is empty
+) : LayoutNode()
+
+data class DetailLayoutSettings(
+    val layoutElements: List<LayoutNode>,
+    val abbreviations: Map<String, String>,
+)
+
+data class EditLayoutSettings(
+    val layoutElements: List<LayoutNode> = emptyList(),
+)
+
 data class CardLayoutSettings(
     val visibleColumns: List<TableColumn>,
     val columnSpacing: Float,
@@ -39,10 +90,7 @@ data class TableLayoutSettings(
     val abbreviations: Map<String, String>,
 )
 
-data class DetailLayoutSettings(
-    val layoutElements: List<String>,
-    val abbreviations: Map<String, String>,
-)
+
 
 enum class LayoutMode {
     TABLE,
@@ -58,9 +106,7 @@ data class GalleryLayoutSettings(
     val showImages: Boolean = true,
 )
 
-data class EditLayoutSettings(
-    val layoutElements: List<String> = emptyList(),
-)
+
 
 data class LayoutState(
     val layoutMode: LayoutMode = LayoutMode.TABLE,

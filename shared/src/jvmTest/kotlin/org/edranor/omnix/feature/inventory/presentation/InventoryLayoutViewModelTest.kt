@@ -202,10 +202,10 @@ class InventoryLayoutViewModelTest {
             advanceUntilIdle()
             viewModel.setActiveCategory(categoriesRepository.getAllCategories().first().first().id)
             advanceUntilIdle()
-            viewModel.updateDetailSettings(layoutElements = listOf("field1", "field2"))
+            viewModel.updateDetailSettings(layoutElements = listOf(org.edranor.omnix.ui.components.table.FieldNode("field1"), org.edranor.omnix.ui.components.table.FieldNode("field2")))
 
             val detailSettings = viewModel.state.value.detailSettings
-            assertEquals(listOf("field1", "field2"), detailSettings.layoutElements)
+            assertEquals(listOf<org.edranor.omnix.ui.components.table.LayoutNode>(org.edranor.omnix.ui.components.table.FieldNode("field1"), org.edranor.omnix.ui.components.table.FieldNode("field2")), detailSettings.layoutElements)
 
             viewModel.setDetailColumnAbbreviation("field1", "F1")
             assertEquals("F1", viewModel.state.value.detailSettings.abbreviations["field1"])
