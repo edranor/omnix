@@ -32,8 +32,13 @@ fun DetailLayoutSettingsPanel(
     onUpdateDetailSettings: (layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit,
     onOpenSchemaEditor: () -> Unit,
     onClose: () -> Unit,
+    showCatalogsAsTab: Boolean = true,
+    onUpdateShowCatalogsAsTab: ((Boolean) -> Unit)? = null,
+    showTagsAsTab: Boolean = true,
+    onUpdateShowTagsAsTab: ((Boolean) -> Unit)? = null,
 ) {
     var layoutElements by remember(detailSettings) { mutableStateOf(detailSettings.layoutElements) }
+    var fieldToEdit by remember { mutableStateOf<org.edranor.omnix.ui.components.table.FieldNode?>(null) }
 
     LaunchedEffect(detailSettings) {
         if (detailSettings.layoutElements.isEmpty()) {
@@ -49,6 +54,65 @@ fun DetailLayoutSettingsPanel(
             layoutElements = defaults
             onUpdateDetailSettings(defaults)
         }
+    }
+
+
+    if (fieldToEdit != null) {
+        var labelOverride by remember { mutableStateOf(fieldToEdit!!.labelOverride ?: "") }
+        var width by remember { mutableStateOf(fieldToEdit!!.width) }
+        var alignment by remember { mutableStateOf(fieldToEdit!!.alignment) }
+        var reserveSpace by remember { mutableStateOf(fieldToEdit!!.reserveSpace) }
+        
+        AlertDialog(
+            onDismissRequest = { fieldToEdit = null },
+            title = { Text("Edit Field Display") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = labelOverride,
+                        onValueChange = { labelOverride = it },
+                        label = { Text("Label Override (optional)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = width,
+                        onValueChange = { width = it },
+                        label = { Text("Width (small, medium, large, full)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = alignment,
+                        onValueChange = { alignment = it },
+                        label = { Text("Alignment (start, center, end)") },
+                        singleLine = true
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = reserveSpace, onCheckedChange = { reserveSpace = it })
+                        Text("Reserve Space if Empty")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val newLayout = layoutElements.map { 
+                        if (it.id == fieldToEdit!!.id && it is org.edranor.omnix.ui.components.table.FieldNode) {
+                            it.copy(
+                                labelOverride = labelOverride.takeIf { s -> s.isNotBlank() },
+                                width = width,
+                                alignment = alignment,
+                                reserveSpace = reserveSpace
+                            )
+                        } else it 
+                    }
+                    layoutElements = newLayout
+                    onUpdateDetailSettings(newLayout)
+                    fieldToEdit = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { fieldToEdit = null }) { Text("Cancel") }
+            }
+        )
     }
 
     Card(
@@ -252,6 +316,65 @@ fun DetailLayoutSettingsPanel(
         }
     }
 
+
+    if (fieldToEdit != null) {
+        var labelOverride by remember { mutableStateOf(fieldToEdit!!.labelOverride ?: "") }
+        var width by remember { mutableStateOf(fieldToEdit!!.width) }
+        var alignment by remember { mutableStateOf(fieldToEdit!!.alignment) }
+        var reserveSpace by remember { mutableStateOf(fieldToEdit!!.reserveSpace) }
+        
+        AlertDialog(
+            onDismissRequest = { fieldToEdit = null },
+            title = { Text("Edit Field Display") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = labelOverride,
+                        onValueChange = { labelOverride = it },
+                        label = { Text("Label Override (optional)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = width,
+                        onValueChange = { width = it },
+                        label = { Text("Width (small, medium, large, full)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = alignment,
+                        onValueChange = { alignment = it },
+                        label = { Text("Alignment (start, center, end)") },
+                        singleLine = true
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = reserveSpace, onCheckedChange = { reserveSpace = it })
+                        Text("Reserve Space if Empty")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val newLayout = layoutElements.map { 
+                        if (it.id == fieldToEdit!!.id && it is org.edranor.omnix.ui.components.table.FieldNode) {
+                            it.copy(
+                                labelOverride = labelOverride.takeIf { s -> s.isNotBlank() },
+                                width = width,
+                                alignment = alignment,
+                                reserveSpace = reserveSpace
+                            )
+                        } else it 
+                    }
+                    layoutElements = newLayout
+                    onUpdateDetailSettings(newLayout)
+                    fieldToEdit = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { fieldToEdit = null }) { Text("Cancel") }
+            }
+        )
+    }
+
     Card(
                             modifier =
                                 Modifier
@@ -268,7 +391,7 @@ fun DetailLayoutSettingsPanel(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.DragHandle,
+                                    imageVector = Icons.Outlined.Menu,
                                     contentDescription = "Reorder",
                                     modifier = Modifier.draggableHandle().padding(end = 8.dp),
                                 )
@@ -295,6 +418,9 @@ fun DetailLayoutSettingsPanel(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(text = displayLabel, fontWeight = FontWeight.SemiBold)
                                             Text("Width: ${element.width} | Align: ${element.alignment}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        IconButton(onClick = { fieldToEdit = element }) {
+                                            Icon(Icons.Outlined.Edit, contentDescription = "Edit")
                                         }
                                     }
                                 }
