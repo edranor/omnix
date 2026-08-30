@@ -201,7 +201,13 @@ fun BlueprintSelectionDialog(
     var includeGallery by remember { mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_GALLERY" }) }
     var includeDetail by remember { mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_DETAILS" }) }
     var includeEdit by remember { mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_EDIT" }) }
-    
+
+    var includeInvTable by remember { mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_LIST_TABLE" }) }
+    var includeInvCard by remember { mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_LIST_CARD" }) }
+    var includeInvGallery by remember { mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_LIST_GALLERY" }) }
+    var includeInvDetail by remember { mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_DETAILS" }) }
+    var includeInvEdit by remember { mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_EDIT" }) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -214,34 +220,56 @@ fun BlueprintSelectionDialog(
                     Checkbox(checked = includeSchema, onCheckedChange = { includeSchema = it }, enabled = availableLayouts == null || !availableLayouts.schemaDefinition.isNullOrBlank())
                     Text("Category Schema (Fields)")
                 }
-                Text("Catalog Layouts:", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Dimens.paddingSmall))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = includeTable, onCheckedChange = { includeTable = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_TABLE" })
-                    Text("Table Layout")
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = includeCard, onCheckedChange = { includeCard = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_CARD" })
-                    Text("Card Layout")
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = includeGallery, onCheckedChange = { includeGallery = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_GALLERY" })
-                    Text("Gallery Layout")
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = includeDetail, onCheckedChange = { includeDetail = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_DETAILS" })
-                    Text("Details Layout")
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = includeEdit, onCheckedChange = { includeEdit = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_EDIT" })
-                    Text("Edit Form Layout")
-                }
                 
-                Text(
-                    "Note: Inventory layouts are grouped with their corresponding Catalog layouts for this selection.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Dimens.paddingMedium)
-                )
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Catalog Layouts:", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Dimens.paddingSmall))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = includeTable, onCheckedChange = { includeTable = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_TABLE" })
+                            Text("Table", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = includeCard, onCheckedChange = { includeCard = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_CARD" })
+                            Text("Card", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = includeGallery, onCheckedChange = { includeGallery = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_GALLERY" })
+                            Text("Gallery", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = includeDetail, onCheckedChange = { includeDetail = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_DETAILS" })
+                            Text("Details", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = includeEdit, onCheckedChange = { includeEdit = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_EDIT" })
+                            Text("Edit Form", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Inventory Layouts:", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Dimens.paddingSmall))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = includeInvTable, onCheckedChange = { includeInvTable = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_LIST_TABLE" })
+                            Text("Table", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = includeInvCard, onCheckedChange = { includeInvCard = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_LIST_CARD" })
+                            Text("Card", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = includeInvGallery, onCheckedChange = { includeInvGallery = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_LIST_GALLERY" })
+                            Text("Gallery", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = includeInvDetail, onCheckedChange = { includeInvDetail = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_DETAILS" })
+                            Text("Details", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = includeInvEdit, onCheckedChange = { includeInvEdit = it }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_EDIT" })
+                            Text("Edit Form", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -254,11 +282,11 @@ fun BlueprintSelectionDialog(
                         includeGalleryLayout = includeGallery,
                         includeDetailLayout = includeDetail,
                         includeEditLayout = includeEdit,
-                        includeInventoryTableLayout = includeTable,
-                        includeInventoryCardLayout = includeCard,
-                        includeInventoryGalleryLayout = includeGallery,
-                        includeInventoryDetailLayout = includeDetail,
-                        includeInventoryEditLayout = includeEdit,
+                        includeInventoryTableLayout = includeInvTable,
+                        includeInventoryCardLayout = includeInvCard,
+                        includeInventoryGalleryLayout = includeInvGallery,
+                        includeInventoryDetailLayout = includeInvDetail,
+                        includeInventoryEditLayout = includeInvEdit,
                     )
                 )
             }) { Text(if (availableLayouts == null) "Export" else "Import") }
