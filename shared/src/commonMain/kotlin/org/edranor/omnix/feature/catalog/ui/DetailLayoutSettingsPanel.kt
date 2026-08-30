@@ -79,12 +79,6 @@ fun DetailLayoutSettingsPanel(
                 }
             }
 
-            Text(
-                "Arrange fields into sections. Drag to reorder, add spacers or images.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = Dimens.paddingMedium),
-            )
 
             var layoutOptionsExpanded by remember { mutableStateOf(false) }
             
@@ -110,15 +104,20 @@ fun DetailLayoutSettingsPanel(
                     }
                     if (onUpdateShowTagsAsTab != null) {
                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Show Tags as Tab", style = MaterialTheme.typography.bodyMedium)
-                            androidx.compose.material3.Switch(checked = showTagsAsTab, onCheckedChange = onUpdateShowTagsAsTab)
+                            Text("Show Assigned Tags in Details View", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Switch(checked = !showTagsAsTab, onCheckedChange = { onUpdateShowTagsAsTab(!it) })
                         }
                     }
                 }
             }
-            
-            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
 
+
+            Text(
+                "Arrange fields into sections. Drag to reorder, add spacers or images.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 0.dp),
+            )
             
 
             var showAddSection by remember { mutableStateOf(false) }
@@ -130,9 +129,9 @@ fun DetailLayoutSettingsPanel(
                 it.type != "section" && it.type != "spacer" && it.type != "image" && !usedFields.contains("dyn_${it.name}") && !usedFields.contains("fix_${it.name}") && !it.visibility.ignored
             }.sortedBy { (it.label ?: it.name).lowercase() }
 
-            Row(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                TooltipIconButton(text = "Open Global Schema Editor", onClick = onOpenSchemaEditor) {
-                    Icon(Icons.Outlined.Code, contentDescription = "Open Global Schema Editor")
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                TooltipIconButton(text = "Open Category Schema Editor", onClick = onOpenSchemaEditor) {
+                    Icon(Icons.Outlined.Code, contentDescription = "Open Category Schema Editor")
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 
