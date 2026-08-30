@@ -268,7 +268,7 @@ fun ColumnSettingsPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Card Layout Settings", style = MaterialTheme.typography.titleSmall)
+                        Text("Card Layout Options", style = MaterialTheme.typography.titleSmall)
                         Icon(
                             imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                             contentDescription = if (slidersExpanded) "Collapse" else "Expand",
@@ -378,7 +378,7 @@ fun ColumnSettingsPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Table Layout Settings", style = MaterialTheme.typography.titleSmall)
+                        Text("Table Layout Options", style = MaterialTheme.typography.titleSmall)
                         Icon(
                             imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                             contentDescription = if (slidersExpanded) "Collapse" else "Expand",
@@ -426,7 +426,7 @@ fun ColumnSettingsPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Gallery Layout Settings", style = MaterialTheme.typography.titleSmall)
+                        Text("Gallery Layout Options", style = MaterialTheme.typography.titleSmall)
                         Icon(
                             imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                             contentDescription = if (slidersExpanded) "Collapse" else "Expand",
