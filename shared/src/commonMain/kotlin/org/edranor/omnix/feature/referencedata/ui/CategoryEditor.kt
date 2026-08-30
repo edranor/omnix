@@ -73,7 +73,7 @@ import org.jetbrains.compose.resources.stringResource
 fun SchemaEditorWrapper(
     initialSchema: String,
     onClose: () -> Unit,
-    onSave: (String) -> Unit
+    onSave: (String, Boolean) -> Unit
 ) {
     var schemaList by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf(
@@ -95,7 +95,17 @@ fun SchemaEditorWrapper(
                     kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
                     schemaList
                 )
-                onSave(jsonStr)
+                onSave(jsonStr, false)
+            } catch(e: Exception) {}
+            onClose()
+        },
+        onReapplySchema = {
+            try {
+                val jsonStr = kotlinx.serialization.json.Json.encodeToString(
+                    kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+                    schemaList
+                )
+                onSave(jsonStr, true)
             } catch(e: Exception) {}
             onClose()
         }
@@ -165,9 +175,9 @@ fun CategoryEditor(
                 SchemaEditorWrapper(
                     initialSchema = cat.schemaDefinition,
                     onClose = { directSchemaEditCategory = null },
-                    onSave = { newSchema ->
+                    onSave = { newSchema, reapply ->
                         onSetEditing(cat)
-                        onSave(cat.code ?: "", cat.name, newSchema, cat.defaultCatalogId, false)
+                        onSave(cat.code ?: "", cat.name, newSchema, cat.defaultCatalogId, reapply)
                         directSchemaEditCategory = null
                     }
                 )
@@ -180,27 +190,6 @@ fun CategoryEditor(
                 var defaultCatalogId by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.defaultCatalogId) }
                 var dropdownExpanded by remember { mutableStateOf(false) }
                 var jsonError by remember { mutableStateOf<String?>(null) }
-                var showSchemaEditor by remember { mutableStateOf(false) }
-                var reapplySchema by remember { mutableStateOf(false) }
-
-                if (showSchemaEditor) {
-                    SchemaEditorDialog(
-                        initialSchema = schemaDefinition,
-                        categoryName = name,
-                        onDismiss = { showSchemaEditor = false },
-                        onSave = { newSchema ->
-                            schemaDefinition = newSchema
-                            showSchemaEditor = false
-                        },
-                        onDiscoverFields =
-                            if (!isAdding && editingCategory != null) {
-                                { currentSchema -> onInferSchema(editingCategory.id, currentSchema) }
-                            } else {
-                                null
-                            },
-                    )
-                }
-
                 AlertDialog(
                     onDismissRequest = {
                         onSetAdding(false)
@@ -226,17 +215,7 @@ fun CategoryEditor(
                             )
                             val coroutineScope = rememberCoroutineScope()
 
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = { showSchemaEditor = true },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    Icons.Outlined.Code,
-                                    contentDescription = "Manage Schema",
-                                    modifier = Modifier.padding(end = Dimens.paddingSmall),
-                                )
-                                Text("Manage Schema")
-                            }
+
 
                             androidx.compose.material3.ExposedDropdownMenuBox(
                                 expanded = dropdownExpanded,
@@ -282,18 +261,7 @@ fun CategoryEditor(
                                     }
                                 }
                             }
-                            if (!isAdding) {
-                                androidx.compose.foundation.layout.Row(
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                    modifier =
-                                        Modifier.fillMaxWidth().clickable {
-                                            reapplySchema = !reapplySchema
-                                        },
-                                ) {
-                                    androidx.compose.material3.Checkbox(checked = reapplySchema, onCheckedChange = { reapplySchema = it })
-                                    Text("Re-apply schema to all items", modifier = Modifier.padding(start = Dimens.paddingSmall))
-                                }
-                            }
+                            
                             jsonError?.let { error ->
                                 Text(
                                     text = error,
@@ -310,7 +278,7 @@ fun CategoryEditor(
                                     if (schemaDefinition.isNotBlank() && schemaDefinition != "[]") {
                                         Json.parseToJsonElement(schemaDefinition)
                                     }
-                                    onSave(code, name, schemaDefinition, defaultCatalogId, reapplySchema)
+                                    onSave(code, name, schemaDefinition, defaultCatalogId, false)
                                 } catch (e: SerializationException) {
                                     jsonError = "Invalid JSON: ${e.message}"
                                 }

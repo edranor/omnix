@@ -46,6 +46,7 @@ fun SchemaEditorView(
     onToggleSide: (() -> Unit)? = null,
     onClose: () -> Unit,
     onSaveAsBlueprint: ((List<FieldDefinition>, () -> Unit) -> Unit)? = null,
+    onReapplySchema: (() -> Unit)? = null,
 ) {
     val originalLayoutElements = remember(schema) { schema.filter { it.type == "section" || it.type == "spacer" || it.type == "image" } }
     
@@ -121,8 +122,38 @@ fun SchemaEditorView(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Category Schema Editor", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Close Schema")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onReapplySchema != null) {
+                            var showReapplyConfirm by remember { mutableStateOf(false) }
+                            
+                            org.edranor.omnix.ui.components.TooltipIconButton(
+                                text = "Re-apply Schema to All Items",
+                                onClick = { showReapplyConfirm = true }
+                            ) {
+                                Icon(Icons.Outlined.Sync, contentDescription = "Re-apply Schema to All Items", tint = MaterialTheme.colorScheme.primary)
+                            }
+                            
+                            if (showReapplyConfirm) {
+                                AlertDialog(
+                                    onDismissRequest = { showReapplyConfirm = false },
+                                    title = { Text("Re-apply Schema") },
+                                    text = { Text("Are you sure you want to re-apply this schema to all items in the database? This will update item fields to match the schema defaults.") },
+                                    confirmButton = {
+                                        Button(onClick = { 
+                                            showReapplyConfirm = false
+                                            onReapplySchema()
+                                        }) { Text("Re-apply") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showReapplyConfirm = false }) { Text("Cancel") }
+                                    }
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                        }
+                        IconButton(onClick = onClose) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Close Schema")
+                        }
                     }
                 }
                 

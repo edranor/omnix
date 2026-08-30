@@ -550,6 +550,32 @@ class CatalogViewModel(
         )
     }
 
+    
+    fun triggerReapplySchema() {
+        viewModelScope.launch {
+            val categoryId = _activeCategoryId.value ?: return@launch
+            val category = categoriesRepository?.getCategoryById(categoryId) ?: return@launch
+            val schemaStr = category.schemaDefinition
+            val schema =
+                try {
+                    val jsonArray =
+                        kotlinx.serialization.json.Json.parseToJsonElement(if (schemaStr.isBlank()) "[]" else schemaStr).let {
+                            if (it is kotlinx.serialization.json.JsonArray) it else kotlinx.serialization.json.JsonArray(emptyList())
+                        }
+                    kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
+                        kotlinx.serialization.builtins.ListSerializer(
+                            org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
+                        ),
+                        jsonArray,
+                    )
+                } catch (e: Exception) {
+                    emptyList()
+                }
+
+            repository?.reapplySchemaToCategory(categoryId, schema)
+        }
+    }
+
     fun saveCategorySchemaAsBlueprint(
         newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
         onSuccess: () -> Unit = {},

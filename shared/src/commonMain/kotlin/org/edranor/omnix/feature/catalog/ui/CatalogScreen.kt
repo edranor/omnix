@@ -1298,6 +1298,9 @@ fun CatalogScreen(
                                 onSaveAsBlueprint = { schema, onSuccess ->
                                     viewModel.saveCategorySchemaAsBlueprint(schema, onSuccess)
                                 },
+                                onReapplySchema = {
+                                    viewModel.triggerReapplySchema()
+                                },
                             )
                         }
                     } else {
