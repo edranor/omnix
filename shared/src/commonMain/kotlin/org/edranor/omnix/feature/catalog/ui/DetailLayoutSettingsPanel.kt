@@ -231,7 +231,7 @@ Card(
                             elevation = CardDefaults.cardElevation(defaultElevation = elevation),
                             colors =
                                 CardDefaults.cardColors(
-                                    containerColor = if (isSection) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 ),
                         ) {
                             Row(
