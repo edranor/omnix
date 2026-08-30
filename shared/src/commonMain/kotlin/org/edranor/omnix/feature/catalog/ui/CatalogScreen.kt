@@ -356,6 +356,7 @@ fun CatalogScreen(
     }
 
     var showSettingsPanel by remember { mutableStateOf(false) }
+    var showSchemaEditor by remember { mutableStateOf(false) }
     var panelOnLeft by remember { mutableStateOf(false) }
     var showCategoryDropdown by remember { mutableStateOf(false) }
     var searchModeRawText by remember { mutableStateOf(false) }
@@ -1278,6 +1279,28 @@ fun CatalogScreen(
             if (showSettingsPanel) {
                 val panelAlignment = if (panelOnLeft) Alignment.CenterStart else Alignment.CenterEnd
                 Box(modifier = Modifier.align(panelAlignment)) {
+                    if (showSchemaEditor) {
+                        Surface(
+                            modifier = Modifier.width(org.edranor.omnix.theme.Dimens.settingsPanelWidth + 30.dp).fillMaxHeight(),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 2.dp,
+                            shadowElevation = 8.dp,
+                        ) {
+                            SchemaEditorView(
+                                schema = viewModel.getCategorySchema(),
+                                onUpdateSchema = viewModel::updateCategorySchema,
+                                showCatalogsAsTab = true, // Provide defaults or fetch from settings
+                                onUpdateShowCatalogsAsTab = null,
+                                showTagsAsTab = true,
+                                onUpdateShowTagsAsTab = null,
+                                onToggleSide = { panelOnLeft = !panelOnLeft },
+                                onClose = { showSchemaEditor = false },
+                                onSaveAsBlueprint = { schema, onSuccess ->
+                                    viewModel.saveCategorySchemaAsBlueprint(schema, onSuccess)
+                                },
+                            )
+                        }
+                    } else {
                     ColumnSettingsPanel(
                         state =
                             ColumnSettingsState(
@@ -1333,6 +1356,7 @@ fun CatalogScreen(
                                 onGalleryCaptionFieldIdChange2 = layoutViewModel::setGalleryCaptionFieldId2,
                                 onGalleryForceSquareAspectChange = layoutViewModel::setGalleryForceSquareAspect,
                                 onGalleryShowImagesChange = layoutViewModel::setGalleryShowImages,
+                                onOpenSchemaEditor = { showSchemaEditor = true },
                                 onDiscoverDynamicFields = {
                                     layoutViewModel.discoverDynamicFields { totalFields, newFieldsCount ->
                                         coroutineScope.launch {
@@ -1390,4 +1414,6 @@ fun CatalogScreen(
             )
         }
     }
+}
+
 }

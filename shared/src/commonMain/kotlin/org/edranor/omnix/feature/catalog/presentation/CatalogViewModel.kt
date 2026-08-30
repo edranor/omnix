@@ -512,4 +512,67 @@ class CatalogViewModel(
             }
         }
     }
+
+
+
+    fun getCategorySchema(): List<org.edranor.omnix.feature.catalog.domain.FieldDefinition> {
+        val categoryId = _activeCategoryId.value ?: return emptyList()
+        val category = categoriesRepository?.getCategoryById(categoryId) ?: return emptyList()
+        return try {
+            val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+            if (category.schemaDefinition.isNotBlank()) {
+                jsonParser.decodeFromString(
+                    kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+                    category.schemaDefinition
+                )
+            } else {
+                emptyList()
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun updateCategorySchema(newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) {
+        val categoryId = _activeCategoryId.value ?: return
+        val category = categoriesRepository?.getCategoryById(categoryId) ?: return
+        
+        val newSchemaStr = kotlinx.serialization.json.Json.encodeToString(
+            kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+            newSchema
+        )
+        categoriesRepository.updateCategory(
+            id = category.id,
+            code = category.code,
+            name = category.name,
+            schemaDefinition = newSchemaStr,
+            defaultCatalogId = category.defaultCatalogId,
+        )
+    }
+
+    fun saveCategorySchemaAsBlueprint(
+        newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+        onSuccess: () -> Unit = {},
+    ) {
+        val categoryId = _activeCategoryId.value ?: return
+        val category = categoriesRepository?.getCategoryById(categoryId) ?: return
+        
+        val newSchemaStr = kotlinx.serialization.json.Json.encodeToString(
+            kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+            newSchema
+        )
+        categoriesRepository.updateCategory(
+            id = category.id,
+            code = category.code,
+            name = category.name,
+            schemaDefinition = newSchemaStr,
+            defaultCatalogId = category.defaultCatalogId,
+        )
+        
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            kotlinx.coroutines.delay(100)
+            onSuccess()
+        }
+    }
+
 }

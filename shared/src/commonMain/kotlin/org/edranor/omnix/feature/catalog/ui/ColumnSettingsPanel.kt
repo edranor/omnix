@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
@@ -178,6 +179,7 @@ data class ColumnSettingsEvents(
     val onGalleryForceSquareAspectChange: (Boolean) -> Unit = {},
     val onGalleryShowImagesChange: (Boolean) -> Unit = {},
     val onDiscoverDynamicFields: () -> Unit = {},
+    val onOpenSchemaEditor: () -> Unit = {},
     val onToggleCardShowImages: () -> Unit = {},
     val onResetToBlueprint: () -> Unit = {},
     val onSaveAsDefault: () -> Unit = {},
@@ -225,7 +227,7 @@ fun ColumnSettingsPanel(
                 androidx.compose.foundation.layout.Box {
                     var addMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                     TooltipIconButton(text = "Add Column", onClick = { addMenuExpanded = true }) {
-                        Icon(imageVector = androidx.compose.material.icons.Icons.Outlined.Add, contentDescription = "Add Column")
+                        Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Column")
                     }
                     
                     androidx.compose.material3.DropdownMenu(
@@ -615,15 +617,33 @@ fun ColumnSettingsPanel(
                             modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             horizontalArrangement = Arrangement.End,
                         ) {
-                            TooltipIconButton(text = "Discover Dynamic Fields", onClick = events.onDiscoverDynamicFields) {
-                                if (state.isDiscoveringFields) {
-                                    androidx.compose.material3.CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        strokeWidth = 2.dp,
-                                    )
-                                } else {
-                                    Icon(imageVector = Icons.Outlined.AutoFixHigh, contentDescription = "Discover Dynamic Fields")
+                            androidx.compose.foundation.layout.Box {
+                                var addMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                                TooltipIconButton(text = "Add Column", onClick = { addMenuExpanded = true }) {
+                                    Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Column")
+                                }
+                                
+                                androidx.compose.material3.DropdownMenu(
+                                    expanded = addMenuExpanded,
+                                    onDismissRequest = { addMenuExpanded = false }
+                                ) {
+                                    val addableColumnsList = state.availableColumns.filter { !state.visibleColumns.contains(it) && (!(state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD) || it != org.edranor.omnix.ui.components.table.TableColumn.Image) }
+                                    if (addableColumnsList.isEmpty()) {
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("No more columns to add") },
+                                            onClick = { addMenuExpanded = false }
+                                        )
+                                    } else {
+                                        addableColumnsList.forEach { col ->
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text(col.id.removePrefix("dyn_").removePrefix("fix_")) },
+                                                onClick = { 
+                                                    events.onToggle(col)
+                                                    addMenuExpanded = false 
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -769,19 +789,14 @@ private fun ColumnSettingsRow(
                         .fillMaxWidth()
                         .clickable { isExpanded = !isExpanded }
                         .padding(Dimens.paddingSmall),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
             ) {
                 Icon(
                     imageVector = Icons.Outlined.DragIndicator,
                     contentDescription = "Drag to reorder",
-                    modifier = dragHandleModifier.padding(end = Dimens.paddingSmall),
+                    modifier = dragHandleModifier.padding(top = 2.dp, end = Dimens.paddingSmall),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Icon(
-                    if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = "Expand",
-                )
-                Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                 Text(
                     text = column.title,
                     style = MaterialTheme.typography.bodyLarge,
@@ -790,6 +805,12 @@ private fun ColumnSettingsRow(
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
+                IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(24.dp).padding(end = 4.dp)) {
+                    Icon(
+                        if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = "Expand",
+                    )
+                }
             }
 
             androidx.compose.animation.AnimatedVisibility(
