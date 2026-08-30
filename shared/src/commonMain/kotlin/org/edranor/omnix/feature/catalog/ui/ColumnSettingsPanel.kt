@@ -224,34 +224,8 @@ fun ColumnSettingsPanel(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
-                androidx.compose.foundation.layout.Box {
-                    var addMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                    TooltipIconButton(text = "Add Column", onClick = { addMenuExpanded = true }) {
-                        Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Column")
-                    }
-                    
-                    androidx.compose.material3.DropdownMenu(
-                        expanded = addMenuExpanded,
-                        onDismissRequest = { addMenuExpanded = false }
-                    ) {
-                        val addableColumnsList = state.availableColumns.filter { !state.visibleColumns.contains(it) && (!(state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD) || it != org.edranor.omnix.ui.components.table.TableColumn.Image) }
-                        if (addableColumnsList.isEmpty()) {
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("No more columns to add") },
-                                onClick = { addMenuExpanded = false }
-                            )
-                        } else {
-                            addableColumnsList.forEach { col ->
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(col.id.removePrefix("dyn_").removePrefix("fix_")) },
-                                    onClick = { 
-                                        events.onToggle(col)
-                                        addMenuExpanded = false 
-                                    }
-                                )
-                            }
-                        }
-                    }
+                                TooltipIconButton(text = "Open Category Schema Editor", onClick = events.onOpenSchemaEditor) {
+                    Icon(imageVector = Icons.Outlined.Code, contentDescription = "Open Schema Editor")
                 }
                 TooltipIconButton(text = "Reset to Blueprint", onClick = events.onResetToBlueprint) {
                     Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Reset to Blueprint")
