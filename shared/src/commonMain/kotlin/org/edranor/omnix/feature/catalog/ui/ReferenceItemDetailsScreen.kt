@@ -652,6 +652,10 @@ fun ReferenceItemDetailsScreen(
                                         onUpdateDetailSettings = layoutViewModel::updateDetailSettings,
                                         onOpenSchemaEditor = { showSchemaEditor = true },
                                         onClose = { showSettings = false },
+                                        showCatalogsAsTab = showCatalogsAsTab,
+                                        onUpdateShowCatalogsAsTab = settingsViewModel::updateShowCatalogsAsTab,
+                                        showTagsAsTab = showTagsAsTab,
+                                        onUpdateShowTagsAsTab = settingsViewModel::updateShowTagsAsTab
                                     )
                                 }
                             }

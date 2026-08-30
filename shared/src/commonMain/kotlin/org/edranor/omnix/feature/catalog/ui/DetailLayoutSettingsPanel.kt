@@ -38,8 +38,7 @@ fun DetailLayoutSettingsPanel(
     onUpdateShowTagsAsTab: ((Boolean) -> Unit)? = null,
 ) {
     var layoutElements by remember(detailSettings) { mutableStateOf(detailSettings.layoutElements) }
-    var fieldToEdit by remember { mutableStateOf<org.edranor.omnix.ui.components.table.FieldNode?>(null) }
-
+    
     LaunchedEffect(detailSettings) {
         if (detailSettings.layoutElements.isEmpty()) {
             val defaults = mutableListOf<org.edranor.omnix.ui.components.table.LayoutNode>(org.edranor.omnix.ui.components.table.SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = "General Information"))
@@ -56,64 +55,6 @@ fun DetailLayoutSettingsPanel(
         }
     }
 
-
-    if (fieldToEdit != null) {
-        var labelOverride by remember { mutableStateOf(fieldToEdit!!.labelOverride ?: "") }
-        var width by remember { mutableStateOf(fieldToEdit!!.width) }
-        var alignment by remember { mutableStateOf(fieldToEdit!!.alignment) }
-        var reserveSpace by remember { mutableStateOf(fieldToEdit!!.reserveSpace) }
-        
-        AlertDialog(
-            onDismissRequest = { fieldToEdit = null },
-            title = { Text("Edit Field Display") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = labelOverride,
-                        onValueChange = { labelOverride = it },
-                        label = { Text("Label Override (optional)") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = width,
-                        onValueChange = { width = it },
-                        label = { Text("Width (small, medium, large, full)") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = alignment,
-                        onValueChange = { alignment = it },
-                        label = { Text("Alignment (start, center, end)") },
-                        singleLine = true
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Checkbox(checked = reserveSpace, onCheckedChange = { reserveSpace = it })
-                        Text("Reserve Space if Empty")
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val newLayout = layoutElements.map { 
-                        if (it.id == fieldToEdit!!.id && it is org.edranor.omnix.ui.components.table.FieldNode) {
-                            it.copy(
-                                labelOverride = labelOverride.takeIf { s -> s.isNotBlank() },
-                                width = width,
-                                alignment = alignment,
-                                reserveSpace = reserveSpace
-                            )
-                        } else it 
-                    }
-                    layoutElements = newLayout
-                    onUpdateDetailSettings(newLayout)
-                    fieldToEdit = null
-                }) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { fieldToEdit = null }) { Text("Cancel") }
-            }
-        )
-    }
 
     Card(
         modifier = Modifier.width(Dimens.settingsPanelWidth + 50.dp).fillMaxHeight(),
@@ -178,12 +119,7 @@ fun DetailLayoutSettingsPanel(
             
             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
 
-            OutlinedButton(
-                onClick = onOpenSchemaEditor,
-                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
-            ) {
-                Text("Open Global Schema Editor")
-            }
+            
 
             var showAddSection by remember { mutableStateOf(false) }
             var showAddMenu by remember { mutableStateOf(false) }
@@ -194,11 +130,14 @@ fun DetailLayoutSettingsPanel(
                 it.type != "section" && it.type != "spacer" && it.type != "image" && !usedFields.contains("dyn_${it.name}") && !usedFields.contains("fix_${it.name}") && !it.visibility.ignored
             }.sortedBy { (it.label ?: it.name).lowercase() }
 
-            Row(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Add Layout Element", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                TooltipIconButton(text = "Open Global Schema Editor", onClick = onOpenSchemaEditor) {
+                    Icon(Icons.Outlined.Code, contentDescription = "Open Global Schema Editor")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
                 
                 Box {
-                    IconButton(onClick = { showAddMenu = true }) {
+                    TooltipIconButton(text = "Add Layout Element", onClick = { showAddMenu = true }) {
                         Icon(Icons.Outlined.Add, contentDescription = "Add")
                     }
                     
@@ -350,64 +289,6 @@ fun DetailLayoutSettingsPanel(
     }
 
 
-    if (fieldToEdit != null) {
-        var labelOverride by remember { mutableStateOf(fieldToEdit!!.labelOverride ?: "") }
-        var width by remember { mutableStateOf(fieldToEdit!!.width) }
-        var alignment by remember { mutableStateOf(fieldToEdit!!.alignment) }
-        var reserveSpace by remember { mutableStateOf(fieldToEdit!!.reserveSpace) }
-        
-        AlertDialog(
-            onDismissRequest = { fieldToEdit = null },
-            title = { Text("Edit Field Display") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = labelOverride,
-                        onValueChange = { labelOverride = it },
-                        label = { Text("Label Override (optional)") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = width,
-                        onValueChange = { width = it },
-                        label = { Text("Width (small, medium, large, full)") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = alignment,
-                        onValueChange = { alignment = it },
-                        label = { Text("Alignment (start, center, end)") },
-                        singleLine = true
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Checkbox(checked = reserveSpace, onCheckedChange = { reserveSpace = it })
-                        Text("Reserve Space if Empty")
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val newLayout = layoutElements.map { 
-                        if (it.id == fieldToEdit!!.id && it is org.edranor.omnix.ui.components.table.FieldNode) {
-                            it.copy(
-                                labelOverride = labelOverride.takeIf { s -> s.isNotBlank() },
-                                width = width,
-                                alignment = alignment,
-                                reserveSpace = reserveSpace
-                            )
-                        } else it 
-                    }
-                    layoutElements = newLayout
-                    onUpdateDetailSettings(newLayout)
-                    fieldToEdit = null
-                }) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { fieldToEdit = null }) { Text("Cancel") }
-            }
-        )
-    }
-
     Card(
                             modifier =
                                 Modifier
@@ -444,16 +325,78 @@ fun DetailLayoutSettingsPanel(
                                     is org.edranor.omnix.ui.components.table.ImageNode -> {
                                         Text("Image Gallery", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    is org.edranor.omnix.ui.components.table.FieldNode -> {
+                                                                        is org.edranor.omnix.ui.components.table.FieldNode -> {
                                         val fieldName = element.id.removePrefix("dyn_").removePrefix("fix_")
                                         val fieldDef = allFields.find { it.name == fieldName }
-                                        val displayLabel = element.labelOverride ?: fieldDef?.label ?: fieldName
+                                        val displayLabel = element.labelOverride?.takeIf { it.isNotBlank() } ?: fieldDef?.label?.takeIf { it.isNotBlank() } ?: fieldName
+                                        var isExpanded by remember { mutableStateOf(false) }
+                                        
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(text = displayLabel, fontWeight = FontWeight.SemiBold)
-                                            Text("Width: ${element.width} | Align: ${element.alignment}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                        IconButton(onClick = { fieldToEdit = element }) {
-                                            Icon(Icons.Outlined.Edit, contentDescription = "Edit")
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(text = displayLabel, fontWeight = FontWeight.SemiBold)
+                                                    if (!isExpanded) {
+                                                        Text("Width: ${element.width} | Align: ${element.alignment}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                }
+                                                IconButton(onClick = { isExpanded = !isExpanded }) {
+                                                    Icon(if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = "Edit")
+                                                }
+                                            }
+                                            
+                                            androidx.compose.animation.AnimatedVisibility(visible = isExpanded) {
+                                                Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    OutlinedTextField(
+                                                        value = element.labelOverride ?: "",
+                                                        onValueChange = { newValue -> 
+                                                            val newLayout = layoutElements.map { if (it.id == element.id) element.copy(labelOverride = newValue.takeIf { s -> s.isNotBlank() }) else it }
+                                                            layoutElements = newLayout
+                                                            onUpdateDetailSettings(newLayout) 
+                                                        },
+                                                        label = { Text("Label Override (optional)") },
+                                                        singleLine = true,
+                                                        textStyle = MaterialTheme.typography.bodySmall,
+                                                        modifier = Modifier.height(50.dp)
+                                                    )
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        OutlinedTextField(
+                                                            value = element.width,
+                                                            onValueChange = { newValue -> 
+                                                                val newLayout = layoutElements.map { if (it.id == element.id) element.copy(width = newValue) else it }
+                                                                layoutElements = newLayout
+                                                                onUpdateDetailSettings(newLayout) 
+                                                            },
+                                                            label = { Text("Width") },
+                                                            singleLine = true,
+                                                            textStyle = MaterialTheme.typography.bodySmall,
+                                                            modifier = Modifier.weight(1f).height(50.dp)
+                                                        )
+                                                        OutlinedTextField(
+                                                            value = element.alignment,
+                                                            onValueChange = { newValue -> 
+                                                                val newLayout = layoutElements.map { if (it.id == element.id) element.copy(alignment = newValue) else it }
+                                                                layoutElements = newLayout
+                                                                onUpdateDetailSettings(newLayout) 
+                                                            },
+                                                            label = { Text("Align") },
+                                                            singleLine = true,
+                                                            textStyle = MaterialTheme.typography.bodySmall,
+                                                            modifier = Modifier.weight(1f).height(50.dp)
+                                                        )
+                                                    }
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        androidx.compose.material3.Checkbox(
+                                                            checked = element.reserveSpace, 
+                                                            onCheckedChange = { newValue -> 
+                                                                val newLayout = layoutElements.map { if (it.id == element.id) element.copy(reserveSpace = newValue) else it }
+                                                                layoutElements = newLayout
+                                                                onUpdateDetailSettings(newLayout) 
+                                                            }
+                                                        )
+                                                        Text("Reserve Space if Empty", style = MaterialTheme.typography.bodySmall)
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
