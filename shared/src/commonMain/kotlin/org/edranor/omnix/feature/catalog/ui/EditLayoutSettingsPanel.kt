@@ -350,7 +350,7 @@ fun EditLayoutSettingsPanel(
                                                         label = { Text("Label Override (optional)") },
                                                         singleLine = true,
                                                         textStyle = MaterialTheme.typography.bodySmall,
-                                                        modifier = Modifier.height(50.dp)
+                                                        modifier = Modifier.fillMaxWidth()
                                                     )
                                                     
                                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -377,7 +377,7 @@ fun EditLayoutSettingsPanel(
                                                                 label = { Text("Width") },
                                                                 trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = widthDropdownExpanded) },
                                                                 colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                                                modifier = Modifier.menuAnchor(androidx.compose.material3.MenuAnchorType.PrimaryNotEditable).fillMaxWidth().height(50.dp),
+                                                                modifier = Modifier.menuAnchor(androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                                                                 textStyle = MaterialTheme.typography.bodySmall
                                                             )
                                                             ExposedDropdownMenu(
@@ -444,7 +444,7 @@ fun EditLayoutSettingsPanel(
                                                                 onUpdateEditSettings(newLayout)
                                                             }
                                                         ) {
-                                                            Icon(Icons.Outlined.Delete, contentDescription = "Remove Field", tint = MaterialTheme.colorScheme.error)
+                                                            Icon(Icons.Outlined.Delete, contentDescription = "Remove Field")
                                                         }
                                                     }
                                                 }
