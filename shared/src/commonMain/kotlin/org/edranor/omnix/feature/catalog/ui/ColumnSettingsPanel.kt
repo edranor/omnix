@@ -22,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -584,24 +585,26 @@ fun ColumnSettingsPanel(
                         ) {
                             androidx.compose.foundation.layout.Box {
                                 var addMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                                TooltipIconButton(text = "Add Column", onClick = { addMenuExpanded = true }) {
-                                    Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Column")
+                                TooltipIconButton(text = "Add Field", onClick = { addMenuExpanded = true }) {
+                                    Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Field")
                                 }
                                 
                                 androidx.compose.material3.DropdownMenu(
                                     expanded = addMenuExpanded,
-                                    onDismissRequest = { addMenuExpanded = false }
+                                    onDismissRequest = { addMenuExpanded = false },
+                                    modifier = Modifier.heightIn(max = 400.dp)
                                 ) {
                                     val addableColumnsList = state.availableColumns.filter { !state.visibleColumns.contains(it) && (!(state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD) || it != org.edranor.omnix.ui.components.table.TableColumn.Image) }
                                     if (addableColumnsList.isEmpty()) {
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text("No more columns to add") },
+                                            text = { Text("No more fields to add") },
                                             onClick = { addMenuExpanded = false }
                                         )
                                     } else {
                                         addableColumnsList.forEach { col ->
                                             androidx.compose.material3.DropdownMenuItem(
-                                                text = { Text(col.id.removePrefix("dyn_").removePrefix("fix_")) },
+                                                text = { Text(col.title) },
+                                                trailingIcon = { Icon(Icons.Outlined.Add, contentDescription = "Add", modifier = Modifier.size(16.dp)) },
                                                 onClick = { 
                                                     events.onToggle(col)
                                                     addMenuExpanded = false 
