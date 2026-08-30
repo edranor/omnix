@@ -622,13 +622,13 @@ fun ReferenceItemDetailsScreen(
                     if (showSettings) {
                         val panelAlignment = if (panelOnLeft) Alignment.CenterStart else Alignment.CenterEnd
                         Box(modifier = Modifier.align(panelAlignment)) {
+                                if (showSchemaEditor) {
                             Surface(
                                 modifier = Modifier.width(Dimens.settingsPanelWidth + 30.dp).fillMaxHeight(),
                                 color = MaterialTheme.colorScheme.surface,
                                 tonalElevation = 2.dp,
                                 shadowElevation = 8.dp,
                             ) {
-                                if (showSchemaEditor) {
                                     SchemaEditorView(
                                         schema = fullSchema,
                                         onUpdateSchema = viewModel::updateCategorySchema,
@@ -645,6 +645,7 @@ fun ReferenceItemDetailsScreen(
                                             viewModel.saveCategorySchemaAsBlueprint(schema, onSuccess)
                                         },
                                     )
+                                }
                                 } else {
                                     DetailLayoutSettingsPanel(
                                         allFields = fullSchema,
@@ -660,7 +661,6 @@ fun ReferenceItemDetailsScreen(
                                         onUpdateShowTagsAsTab = settingsViewModel::updateShowTagsAsTab
                                     )
                                 }
-                            }
                         }
                     }
                 }
