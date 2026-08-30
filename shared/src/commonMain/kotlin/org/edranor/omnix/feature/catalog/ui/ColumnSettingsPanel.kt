@@ -49,6 +49,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FormatAlignCenter
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -773,6 +774,13 @@ private fun ColumnSettingsRow(
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
+                IconButton(onClick = { onColumnToggle(column) }, modifier = Modifier.size(24.dp).padding(end = 12.dp)) {
+                    Icon(
+                        Icons.Outlined.RemoveCircleOutline,
+                        contentDescription = "Remove Column",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(24.dp).padding(end = 4.dp)) {
                     Icon(
                         if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
@@ -785,12 +793,15 @@ private fun ColumnSettingsRow(
                 visible = isExpanded,
             ) {
                 Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = 48.dp, end = Dimens.paddingSmall, bottom = Dimens.paddingMedium)
-                            .alpha(if (isChecked) 1f else 0.5f),
+                    modifier = Modifier.fillMaxWidth().alpha(if (isChecked) 1f else 0.5f),
                 ) {
+                    androidx.compose.material3.HorizontalDivider(modifier = Modifier.fillMaxWidth())
+                    
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 48.dp, end = Dimens.paddingSmall, top = Dimens.paddingSmall, bottom = Dimens.paddingMedium)
+                    ) {
 
 
                     // Label Override Row
@@ -923,4 +934,5 @@ private fun ColumnSettingsRow(
             }
         }
     }
+                }
 }
