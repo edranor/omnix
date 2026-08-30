@@ -214,16 +214,7 @@ fun ColumnSettingsPanel(
                         Icon(imageVector = Icons.Outlined.ChevronLeft, contentDescription = "Collapse Panel")
                     }
                 }
-                Text(
-                    text =
-                        when (state.layoutMode) {
-                            org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> "Table Layout"
-                            org.edranor.omnix.ui.components.table.LayoutMode.CARD -> "Card Layout"
-                            org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> "Gallery Layout"
-                        },
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f),
-                )
+                Spacer(modifier = Modifier.weight(1f))
                                 TooltipIconButton(text = "Open Category Schema Editor", onClick = events.onOpenSchemaEditor) {
                     Icon(imageVector = Icons.Outlined.Code, contentDescription = "Open Schema Editor")
                 }
