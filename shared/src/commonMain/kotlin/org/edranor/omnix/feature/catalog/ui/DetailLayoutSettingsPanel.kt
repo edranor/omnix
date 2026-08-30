@@ -335,119 +335,111 @@ Card(
                                             }
                                             
                                             androidx.compose.animation.AnimatedVisibility(visible = isExpanded) {
-                                                Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
-                                                    OutlinedTextField(
-                                                        value = element.labelOverride ?: "",
-                                                        onValueChange = { newValue -> 
-                                                            val newLayout = layoutElements.map { if (it.id == element.id) element.copy(labelOverride = newValue.takeIf { s -> s.isNotBlank() }) else it }
-                                                            layoutElements = newLayout
-                                                            onUpdateDetailSettings(newLayout) 
-                                                        },
-                                                        label = { Text("Label Override (optional)") },
-                                                        singleLine = true,
-                                                        textStyle = MaterialTheme.typography.bodySmall,
-                                                        modifier = Modifier.fillMaxWidth()
-                                                    )
+                                                Column(modifier = Modifier.fillMaxWidth()) {
+                                                    androidx.compose.material3.HorizontalDivider(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
                                                     
-                                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                        var widthDropdownExpanded by remember { mutableStateOf(false) }
-                                                        val widthOptions = listOf(
-                                                            "x-small" to "X-Small (¼)",
-                                                            "small" to "Small (⅓)",
-                                                            "medium" to "Medium (½)",
-                                                            "large" to "Large (⅔)",
-                                                            "x-large" to "X-Large (¾)",
-                                                            "full" to "Full (1)"
-                                                        )
-                                                        val currentWidthLabel = widthOptions.find { it.first == element.width }?.second ?: element.width
-                                                        
-                                                        androidx.compose.material3.ExposedDropdownMenuBox(
-                                                            expanded = widthDropdownExpanded,
-                                                            onExpandedChange = { widthDropdownExpanded = !widthDropdownExpanded },
-                                                            modifier = Modifier.weight(1f)
-                                                        ) {
-                                                            OutlinedTextField(
-                                                                value = currentWidthLabel,
-                                                                onValueChange = {},
-                                                                readOnly = true,
-                                                                label = { Text("Width") },
-                                                                trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = widthDropdownExpanded) },
-                                                                colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                                                modifier = Modifier.menuAnchor(androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                                                                textStyle = MaterialTheme.typography.bodySmall
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(start = 48.dp, end = Dimens.paddingSmall, top = Dimens.paddingSmall, bottom = Dimens.paddingMedium)
+                                                    ) {
+                                                        // Label Row
+                                                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                            Text("Label: ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(60.dp))
+                                                            androidx.compose.foundation.text.BasicTextField(
+                                                                value = element.labelOverride ?: "",
+                                                                onValueChange = { newValue -> 
+                                                                    val newLayout = layoutElements.map { if (it.id == element.id) element.copy(labelOverride = newValue.takeIf { s -> s.isNotBlank() }) else it }
+                                                                    layoutElements = newLayout
+                                                                    onUpdateDetailSettings(newLayout) 
+                                                                },
+                                                                textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                                                                singleLine = true,
+                                                                modifier = Modifier.weight(1f).background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = Dimens.paddingExtraSmall, vertical = 6.dp),
+                                                                decorationBox = { innerTextField ->
+                                                                    if (element.labelOverride.isNullOrEmpty()) {
+                                                                        Text(text = fieldDef?.label?.takeIf { it.isNotBlank() } ?: fieldName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                                    }
+                                                                    innerTextField()
+                                                                }
                                                             )
-                                                            ExposedDropdownMenu(
-                                                                expanded = widthDropdownExpanded,
-                                                                onDismissRequest = { widthDropdownExpanded = false },
+                                                        }
+
+                                                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                                                        // Align and Width Row
+                                                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                            Text("Align: ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(60.dp))
+                                                            
+                                                            val alignNext = mapOf("left" to "center", "center" to "right", "right" to "left")
+                                                            val alignIcon = mapOf(
+                                                                "left" to androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignLeft,
+                                                                "center" to androidx.compose.material.icons.Icons.Outlined.FormatAlignCenter,
+                                                                "right" to androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignRight
+                                                            )
+                                                            
+                                                            IconButton(
+                                                                onClick = {
+                                                                    val nextAlign = alignNext[element.alignment] ?: "left"
+                                                                    val newLayout = layoutElements.map { if (it.id == element.id) element.copy(alignment = nextAlign) else it }
+                                                                    layoutElements = newLayout
+                                                                    onUpdateDetailSettings(newLayout)
+                                                                },
+                                                                modifier = Modifier.size(32.dp).padding(end = 12.dp)
                                                             ) {
-                                                                widthOptions.forEach { (wValue, wLabel) ->
-                                                                    androidx.compose.material3.DropdownMenuItem(
-                                                                        text = { Text(wLabel, style = MaterialTheme.typography.bodySmall) },
-                                                                        onClick = {
-                                                                            val newLayout = layoutElements.map { if (it.id == element.id) element.copy(width = wValue) else it }
-                                                                            layoutElements = newLayout
-                                                                            onUpdateDetailSettings(newLayout)
-                                                                            widthDropdownExpanded = false
-                                                                        }
-                                                                    )
+                                                                Icon(alignIcon[element.alignment] ?: androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignLeft, contentDescription = "Align", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                                            }
+                                                            
+                                                            Text("Width: ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(50.dp).padding(start = 8.dp))
+                                                            
+                                                            var widthDropdownExpanded by remember { mutableStateOf(false) }
+                                                            val widthOptions = listOf("x-small" to "X-Small (¼)", "small" to "Small (⅓)", "medium" to "Medium (½)", "large" to "Large (⅔)", "x-large" to "X-Large (¾)", "full" to "Full Width")
+                                                            val currentWidthLabel = widthOptions.find { it.first == element.width }?.second ?: "Full Width"
+
+                                                            androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {
+                                                                Row(modifier = Modifier.fillMaxWidth().clickable { widthDropdownExpanded = true }.background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = Dimens.paddingSmall, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                                                    Text(currentWidthLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                                                                    Icon(Icons.Outlined.ExpandMore, contentDescription = "Select Width", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                                }
+                                                                
+                                                                DropdownMenu(expanded = widthDropdownExpanded, onDismissRequest = { widthDropdownExpanded = false }) {
+                                                                    widthOptions.forEach { (wValue, wLabel) ->
+                                                                        DropdownMenuItem(
+                                                                            text = { Text(wLabel, style = MaterialTheme.typography.bodySmall) },
+                                                                            onClick = {
+                                                                                val newLayout = layoutElements.map { if (it.id == element.id) element.copy(width = wValue) else it }
+                                                                                layoutElements = newLayout
+                                                                                onUpdateDetailSettings(newLayout)
+                                                                                widthDropdownExpanded = false
+                                                                            }
+                                                                        )
+                                                                    }
                                                                 }
                                                             }
                                                         }
-                                                        
-                                                        val alignNext = mapOf("left" to "center", "center" to "right", "right" to "left")
-                                                        val alignIcon = mapOf(
-                                                            "left" to androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignLeft,
-                                                            "center" to androidx.compose.material.icons.Icons.Outlined.FormatAlignCenter,
-                                                            "right" to androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignRight
-                                                        )
-                                                        
-                                                        TooltipIconButton(
-                                                            text = "Alignment: ${element.alignment.replaceFirstChar { it.uppercase() }}",
-                                                            onClick = {
-                                                                val nextAlign = alignNext[element.alignment] ?: "left"
-                                                                val newLayout = layoutElements.map { if (it.id == element.id) element.copy(alignment = nextAlign) else it }
-                                                                layoutElements = newLayout
-                                                                onUpdateDetailSettings(newLayout)
-                                                            }
-                                                        ) {
-                                                            Icon(alignIcon[element.alignment] ?: androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignLeft, contentDescription = "Align")
-                                                        }
-                                                        
-                                                        TooltipIconButton(
-                                                            text = if (element.wrap) "Wrap Text: On" else "Wrap Text: Off",
-                                                            onClick = {
+
+                                                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                                                        // Checkboxes Row
+                                                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable {
                                                                 val newLayout = layoutElements.map { if (it.id == element.id) element.copy(wrap = !element.wrap) else it }
                                                                 layoutElements = newLayout
                                                                 onUpdateDetailSettings(newLayout)
+                                                            }) {
+                                                                Icon(if (element.wrap) Icons.Outlined.WrapText else Icons.Outlined.Subject, contentDescription = "Wrap Text", modifier = Modifier.size(20.dp).padding(end = 4.dp), tint = if (element.wrap) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                                                Text("Wrap Text", style = MaterialTheme.typography.bodySmall, color = if (element.wrap) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                                                             }
-                                                        ) {
-                                                            Icon(
-                                                                if (element.wrap) Icons.Outlined.WrapText else Icons.Outlined.Subject, 
-                                                                contentDescription = "Wrap Text",
-                                                                tint = if (element.wrap) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                                            )
+                                                            
+                                                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable {
+                                                                val newLayout = layoutElements.map { if (it.id == element.id) element.copy(reserveSpace = !element.reserveSpace) else it }
+                                                                layoutElements = newLayout
+                                                                onUpdateDetailSettings(newLayout)
+                                                            }) {
+                                                                Icon(if (element.reserveSpace) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, contentDescription = "Reserve Space", modifier = Modifier.size(20.dp).padding(end = 4.dp), tint = if (element.reserveSpace) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                                                Text("Reserve Space", style = MaterialTheme.typography.bodySmall, color = if (element.reserveSpace) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                                                            }
                                                         }
-                                                    }
-                                                    
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                                            androidx.compose.material3.Checkbox(
-                                                                checked = element.reserveSpace, 
-                                                                onCheckedChange = { newValue -> 
-                                                                    val newLayout = layoutElements.map { if (it.id == element.id) element.copy(reserveSpace = newValue) else it }
-                                                                    layoutElements = newLayout
-                                                                    onUpdateDetailSettings(newLayout) 
-                                                                }
-                                                            )
-                                                            Text("Reserve Space if Empty", style = MaterialTheme.typography.bodySmall)
-                                                        }
-                                                        
-
                                                     }
                                                 }
                                             }
