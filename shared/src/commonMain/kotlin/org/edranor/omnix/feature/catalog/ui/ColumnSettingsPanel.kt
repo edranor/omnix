@@ -22,13 +22,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,20 +38,17 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
-import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DragIndicator
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FormatAlignCenter
-import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -217,7 +214,7 @@ fun ColumnSettingsPanel(
                     }
                 }
                 Spacer(modifier = Modifier.weight(1f))
-                                TooltipIconButton(text = "Open Category Schema Editor", onClick = events.onOpenSchemaEditor) {
+                TooltipIconButton(text = "Open Category Schema Editor", onClick = events.onOpenSchemaEditor) {
                     Icon(imageVector = Icons.Outlined.Code, contentDescription = "Open Schema Editor")
                 }
                 TooltipIconButton(text = "Reset to Blueprint", onClick = events.onResetToBlueprint) {
@@ -586,27 +583,36 @@ fun ColumnSettingsPanel(
                                 TooltipIconButton(text = "Add Field", onClick = { addMenuExpanded = true }) {
                                     Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Field")
                                 }
-                                
+
                                 androidx.compose.material3.DropdownMenu(
                                     expanded = addMenuExpanded,
                                     onDismissRequest = { addMenuExpanded = false },
-                                    modifier = Modifier.heightIn(max = 400.dp)
+                                    modifier = Modifier.heightIn(max = 400.dp),
                                 ) {
-                                    val addableColumnsList = state.availableColumns.filter { !state.visibleColumns.contains(it) && (!(state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD) || it.internalName != "image") }
+                                    val addableColumnsList =
+                                        state.availableColumns.filter {
+                                            !state.visibleColumns.contains(it) && (!(state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD) || it.internalName != "image")
+                                        }
                                     if (addableColumnsList.isEmpty()) {
                                         androidx.compose.material3.DropdownMenuItem(
                                             text = { Text("No more fields to add") },
-                                            onClick = { addMenuExpanded = false }
+                                            onClick = { addMenuExpanded = false },
                                         )
                                     } else {
                                         addableColumnsList.forEach { col ->
                                             androidx.compose.material3.DropdownMenuItem(
                                                 text = { Text(col.title) },
-                                                trailingIcon = { Icon(Icons.Outlined.Add, contentDescription = "Add", modifier = Modifier.size(16.dp)) },
-                                                onClick = { 
+                                                trailingIcon = {
+                                                    Icon(
+                                                        Icons.Outlined.Add,
+                                                        contentDescription = "Add",
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                },
+                                                onClick = {
                                                     events.onToggle(col)
-                                                    addMenuExpanded = false 
-                                                }
+                                                    addMenuExpanded = false
+                                                },
                                             )
                                         }
                                     }
@@ -619,10 +625,11 @@ fun ColumnSettingsPanel(
                             state.visibleColumns.filter { col ->
                                 !isCardLayout || col.internalName != "image"
                             }
-                            
-                        val addableColumns = state.availableColumns.filter { col ->
-                            !state.visibleColumns.contains(col) && (!isCardLayout || col.internalName != "image")
-                        }
+
+                        val addableColumns =
+                            state.availableColumns.filter { col ->
+                                !state.visibleColumns.contains(col) && (!isCardLayout || col.internalName != "image")
+                            }
 
                         LazyColumn(
                             state = lazyListState,
@@ -771,11 +778,15 @@ private fun ColumnSettingsRow(
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
-                TooltipIconButton(text = "Remove Field", onClick = { onColumnToggle(column) }, modifier = Modifier.size(24.dp).padding(end = 12.dp)) {
+                TooltipIconButton(
+                    text = "Remove Field",
+                    onClick = { onColumnToggle(column) },
+                    modifier = Modifier.size(24.dp).padding(end = 12.dp),
+                ) {
                     Icon(
                         Icons.Outlined.RemoveCircleOutline,
                         contentDescription = "Remove Field",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(24.dp).padding(end = 4.dp)) {
@@ -792,144 +803,151 @@ private fun ColumnSettingsRow(
                 Column(
                     modifier = Modifier.fillMaxWidth().alpha(if (isChecked) 1f else 0.5f),
                 ) {
-                    androidx.compose.material3.HorizontalDivider(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
-                    
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 48.dp, end = Dimens.paddingSmall, top = Dimens.paddingSmall, bottom = Dimens.paddingMedium)
-                    ) {
-
-
-                    // Label Override Row
-                    Row(
+                    androidx.compose.material3.HorizontalDivider(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                    )
+
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    start = 48.dp,
+                                    end = Dimens.paddingSmall,
+                                    top = Dimens.paddingSmall,
+                                    bottom = Dimens.paddingMedium,
+                                ),
                     ) {
-                        Text(
-                            text = "Label: ",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.width(60.dp),
-                        )
-                        androidx.compose.foundation.text.BasicTextField(
-                            value = abbreviation ?: "",
-                            onValueChange = { onAbbreviationChange(column, it) },
-                            textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
-                            singleLine = true,
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .background(
-                                        MaterialTheme.colorScheme.surfaceVariant,
-                                        androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
-                                    )
-                                    .padding(horizontal = Dimens.paddingExtraSmall, vertical = 6.dp),
-                            decorationBox = { innerTextField ->
-                                if (abbreviation.isNullOrEmpty()) {
-                                    Text(
-                                        text = column.title,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                        maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    )
-                                }
-                                innerTextField()
-                            },
-                        )
-                    }
-
-                    if (showAdvancedSettings) {
-                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
-                        // Alignment and Body Repeat Row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "Align: ",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.width(60.dp),
-                                )
-                                IconButton(onClick = { onColumnAlignmentToggle(column) }, modifier = Modifier.size(32.dp)) {
-                                    when (align) {
-                                        ColumnAlignment.Center ->
-                                            Icon(
-                                                Icons.Outlined.FormatAlignCenter,
-                                                "Center",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        ColumnAlignment.Right ->
-                                            Icon(
-                                                Icons.AutoMirrored.Filled.FormatAlignRight,
-                                                "Right",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        else ->
-                                            Icon(
-                                                Icons.AutoMirrored.Filled.FormatAlignLeft,
-                                                "Left",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                    }
-                                }
-                            }
-
-                            if (isTitleField) {
-                                TooltipIconButton(
-                                    text = stringResource(Res.string.repeat_field_in_body_layout),
-                                    onClick = { onToggleRepeatInBody(column) },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.ContentCopy,
-                                        contentDescription = "Repeat in body",
-                                        modifier = Modifier.size(20.dp),
-                                        tint =
-                                            if (isRepeatedInBody) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                                    alpha = 0.3f,
-                                                )
-                                            },
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
-                        // Width Row
+                        // Label Override Row
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Width: ",
+                                text = "Label: ",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.width(60.dp),
                             )
-                            androidx.compose.material3.Slider(
-                                value = weight,
-                                onValueChange = { onColumnWeightChange(column, it) },
-                                valueRange = 0.2f..3.0f,
-                                modifier = Modifier.weight(1f).height(Dimens.sliderHeight),
+                            androidx.compose.foundation.text.BasicTextField(
+                                value = abbreviation ?: "",
+                                onValueChange = { onAbbreviationChange(column, it) },
+                                textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                                singleLine = true,
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .background(
+                                            MaterialTheme.colorScheme.surfaceVariant,
+                                            androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+                                        )
+                                        .padding(horizontal = Dimens.paddingExtraSmall, vertical = 6.dp),
+                                decorationBox = { innerTextField ->
+                                    if (abbreviation.isNullOrEmpty()) {
+                                        Text(
+                                            text = column.title,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    innerTextField()
+                                },
                             )
+                        }
+
+                        if (showAdvancedSettings) {
+                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                            // Alignment and Body Repeat Row
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Align: ",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.width(60.dp),
+                                    )
+                                    IconButton(onClick = { onColumnAlignmentToggle(column) }, modifier = Modifier.size(32.dp)) {
+                                        when (align) {
+                                            ColumnAlignment.Center ->
+                                                Icon(
+                                                    Icons.Outlined.FormatAlignCenter,
+                                                    "Center",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            ColumnAlignment.Right ->
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.FormatAlignRight,
+                                                    "Right",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            else ->
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.FormatAlignLeft,
+                                                    "Left",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                        }
+                                    }
+                                }
+
+                                if (isTitleField) {
+                                    TooltipIconButton(
+                                        text = stringResource(Res.string.repeat_field_in_body_layout),
+                                        onClick = { onToggleRepeatInBody(column) },
+                                        modifier = Modifier.size(32.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.ContentCopy,
+                                            contentDescription = "Repeat in body",
+                                            modifier = Modifier.size(20.dp),
+                                            tint =
+                                                if (isRepeatedInBody) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                                        alpha = 0.3f,
+                                                    )
+                                                },
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                            // Width Row
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Width: ",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.width(60.dp),
+                                )
+                                androidx.compose.material3.Slider(
+                                    value = weight,
+                                    onValueChange = { onColumnWeightChange(column, it) },
+                                    valueRange = 0.2f..3.0f,
+                                    modifier = Modifier.weight(1f).height(Dimens.sliderHeight),
+                                )
+                            }
                         }
                     }
                 }
             }
         }
     }
-                }
 }

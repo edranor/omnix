@@ -252,29 +252,36 @@ class LayoutSettingsManager(
     ): DetailLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val layoutElementsJson = layout.properties["layoutElements"]
-        val layoutElements = if (layoutElementsJson != null && layoutElementsJson.startsWith("[")) {
-            try {
-                this.json.decodeFromString<List<LayoutNode>>(layoutElementsJson)
-            } catch (e: Exception) {
-                // Migration path: Try parsing as old List<String>
+        val layoutElements =
+            if (layoutElementsJson != null && layoutElementsJson.startsWith("[")) {
                 try {
-                    val stringList = this.json.decodeFromString<List<String>>(layoutElementsJson)
-                    stringList.map { str ->
-                        when {
-                            str.startsWith("__section:") -> SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = str.removePrefix("__section:"))
-                            str.startsWith("__spacer:") -> SpacerNode(id = org.edranor.omnix.core.utils.generateUuidString())
-                            str.startsWith("__image:") -> ImageNode(id = org.edranor.omnix.core.utils.generateUuidString())
-                            else -> FieldNode(id = str)
+                    this.json.decodeFromString<List<LayoutNode>>(layoutElementsJson)
+                } catch (e: Exception) {
+                    // Migration path: Try parsing as old List<String>
+                    try {
+                        val stringList = this.json.decodeFromString<List<String>>(layoutElementsJson)
+                        stringList.map { str ->
+                            when {
+                                str.startsWith(
+                                    "__section:",
+                                ) ->
+                                    SectionNode(
+                                        id = org.edranor.omnix.core.utils.generateUuidString(),
+                                        name = str.removePrefix("__section:"),
+                                    )
+                                str.startsWith("__spacer:") -> SpacerNode(id = org.edranor.omnix.core.utils.generateUuidString())
+                                str.startsWith("__image:") -> ImageNode(id = org.edranor.omnix.core.utils.generateUuidString())
+                                else -> FieldNode(id = str)
+                            }
                         }
+                    } catch (e2: Exception) {
+                        println("Failed to decode layoutElements: ${e.message}")
+                        emptyList()
                     }
-                } catch (e2: Exception) {
-                    println("Failed to decode layoutElements: ${e.message}")
-                    emptyList()
                 }
+            } else {
+                emptyList()
             }
-        } else {
-            emptyList()
-        }
 
         return DetailLayoutSettings(
             layoutElements = layoutElements,

@@ -1304,119 +1304,118 @@ fun CatalogScreen(
                             )
                         }
                     } else {
-                    ColumnSettingsPanel(
-                        state =
-                            ColumnSettingsState(
-                                visibleColumns = currentVisibleColumns,
-                                availableColumns = allColumns,
-                                columnAlignments = columnAlignments,
-                                columnWeights = columnWeights,
-                                columnAbbreviations = currentAbbreviations,
-                                layoutMode = layoutMode,
-                                cardColumnSpacing = cardColumnSpacing,
-                                cardImageSpacing = cardImageSpacing,
-                                cardImageSize = cardImageSize,
-                                cardMaxHeight = cardMaxHeight,
-                                cardTitleFieldCount = cardTitleFieldCount,
-                                cardTitleFontSize = cardTitleFontSize,
-                                cardTitleSpacing = cardTitleSpacing,
-                                cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
-                                tableTitleFieldCount = tableTitleFieldCount,
-                                tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
-                                tableColumnSpacing = tableColumnSpacing,
-                                galleryItemSize = layoutState.gallerySettings.itemSize,
-                                galleryCaptionFieldId = layoutState.gallerySettings.captionFieldId,
-                                galleryCaptionFieldId2 = layoutState.gallerySettings.captionFieldId2,
-                                galleryForceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
-                                galleryShowImages = layoutState.gallerySettings.showImages,
-                                isDiscoveringFields = isDiscoveringFields,
-                                cardShowImages = cardShowImages,
-                                panelOnLeft = panelOnLeft,
-                            ),
-                        events =
-                            ColumnSettingsEvents(
-                                onToggle = layoutViewModel::toggleColumn,
-                                onAlignmentToggle = layoutViewModel::toggleColumnAlignment,
-                                onWeightChange = layoutViewModel::setColumnWeight,
-                                onAbbreviationChange = layoutViewModel::setColumnAbbreviation,
-                                onReorder = layoutViewModel::reorderColumn,
-                                onToggleSide = { panelOnLeft = !panelOnLeft },
-                                onClose = { showSettingsPanel = false },
-                                onResetToBlueprint = layoutViewModel::resetTableToBlueprint,
-                                onCardColumnSpacingChange = layoutViewModel::setCardColumnSpacing,
-                                onCardImageSpacingChange = layoutViewModel::setCardImageSpacing,
-                                onCardImageSizeChange = layoutViewModel::setCardImageSize,
-                                onCardMaxHeightChange = layoutViewModel::setCardMaxHeight,
-                                onCardTitleFieldCountChange = layoutViewModel::setCardTitleFieldCount,
-                                onCardTitleFontSizeChange = layoutViewModel::setCardTitleFontSize,
-                                onCardTitleSpacingChange = layoutViewModel::setCardTitleSpacing,
-                                onToggleCardRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
-                                onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
-                                onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
-                                onTableColumnSpacingChange = layoutViewModel::setTableColumnSpacing,
-                                onGalleryItemSizeChange = layoutViewModel::setGalleryItemSize,
-                                onGalleryCaptionFieldIdChange = layoutViewModel::setGalleryCaptionFieldId,
-                                onGalleryCaptionFieldIdChange2 = layoutViewModel::setGalleryCaptionFieldId2,
-                                onGalleryForceSquareAspectChange = layoutViewModel::setGalleryForceSquareAspect,
-                                onGalleryShowImagesChange = layoutViewModel::setGalleryShowImages,
-                                onOpenSchemaEditor = { showSchemaEditor = true },
-                                onDiscoverDynamicFields = {
-                                    layoutViewModel.discoverDynamicFields { totalFields, newFieldsCount ->
-                                        coroutineScope.launch {
-                                            snackbarHostState.showSnackbar("Found $totalFields dynamic fields, $newFieldsCount new.")
+                        ColumnSettingsPanel(
+                            state =
+                                ColumnSettingsState(
+                                    visibleColumns = currentVisibleColumns,
+                                    availableColumns = allColumns,
+                                    columnAlignments = columnAlignments,
+                                    columnWeights = columnWeights,
+                                    columnAbbreviations = currentAbbreviations,
+                                    layoutMode = layoutMode,
+                                    cardColumnSpacing = cardColumnSpacing,
+                                    cardImageSpacing = cardImageSpacing,
+                                    cardImageSize = cardImageSize,
+                                    cardMaxHeight = cardMaxHeight,
+                                    cardTitleFieldCount = cardTitleFieldCount,
+                                    cardTitleFontSize = cardTitleFontSize,
+                                    cardTitleSpacing = cardTitleSpacing,
+                                    cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                                    tableTitleFieldCount = tableTitleFieldCount,
+                                    tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                                    tableColumnSpacing = tableColumnSpacing,
+                                    galleryItemSize = layoutState.gallerySettings.itemSize,
+                                    galleryCaptionFieldId = layoutState.gallerySettings.captionFieldId,
+                                    galleryCaptionFieldId2 = layoutState.gallerySettings.captionFieldId2,
+                                    galleryForceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
+                                    galleryShowImages = layoutState.gallerySettings.showImages,
+                                    isDiscoveringFields = isDiscoveringFields,
+                                    cardShowImages = cardShowImages,
+                                    panelOnLeft = panelOnLeft,
+                                ),
+                            events =
+                                ColumnSettingsEvents(
+                                    onToggle = layoutViewModel::toggleColumn,
+                                    onAlignmentToggle = layoutViewModel::toggleColumnAlignment,
+                                    onWeightChange = layoutViewModel::setColumnWeight,
+                                    onAbbreviationChange = layoutViewModel::setColumnAbbreviation,
+                                    onReorder = layoutViewModel::reorderColumn,
+                                    onToggleSide = { panelOnLeft = !panelOnLeft },
+                                    onClose = { showSettingsPanel = false },
+                                    onResetToBlueprint = layoutViewModel::resetTableToBlueprint,
+                                    onCardColumnSpacingChange = layoutViewModel::setCardColumnSpacing,
+                                    onCardImageSpacingChange = layoutViewModel::setCardImageSpacing,
+                                    onCardImageSizeChange = layoutViewModel::setCardImageSize,
+                                    onCardMaxHeightChange = layoutViewModel::setCardMaxHeight,
+                                    onCardTitleFieldCountChange = layoutViewModel::setCardTitleFieldCount,
+                                    onCardTitleFontSizeChange = layoutViewModel::setCardTitleFontSize,
+                                    onCardTitleSpacingChange = layoutViewModel::setCardTitleSpacing,
+                                    onToggleCardRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
+                                    onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
+                                    onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
+                                    onTableColumnSpacingChange = layoutViewModel::setTableColumnSpacing,
+                                    onGalleryItemSizeChange = layoutViewModel::setGalleryItemSize,
+                                    onGalleryCaptionFieldIdChange = layoutViewModel::setGalleryCaptionFieldId,
+                                    onGalleryCaptionFieldIdChange2 = layoutViewModel::setGalleryCaptionFieldId2,
+                                    onGalleryForceSquareAspectChange = layoutViewModel::setGalleryForceSquareAspect,
+                                    onGalleryShowImagesChange = layoutViewModel::setGalleryShowImages,
+                                    onOpenSchemaEditor = { showSchemaEditor = true },
+                                    onDiscoverDynamicFields = {
+                                        layoutViewModel.discoverDynamicFields { totalFields, newFieldsCount ->
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar("Found $totalFields dynamic fields, $newFieldsCount new.")
+                                            }
                                         }
-                                    }
-                                },
-                                onToggleCardShowImages = layoutViewModel::toggleCardShowImages,
-                                onSaveAsDefault = {
-                                    layoutViewModel.saveCurrentLayoutAsDefault(
-                                        onSuccess = {
-                                            coroutineScope.launch {
-                                                val catName = categories.find { it.id == activeCategoryId }?.name ?: "category"
-                                                snackbarHostState.showSnackbar(
-                                                    "Layout saved as blueprint for $catName",
-                                                )
-                                            }
-                                        },
-                                        onError = { error ->
-                                            coroutineScope.launch {
-                                                snackbarHostState.showSnackbar(error)
-                                            }
-                                        },
-                                    )
-                                },
-                            ),
-                    )
-                }
-            }
-        } // end Box
-
-        val currentAllocationItemId = allocationItemId
-        val currentInitialStatus = initialAllocationStatus
-        if (currentAllocationItemId != null && currentInitialStatus != null) {
-            org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog(
-                referenceItemId = currentAllocationItemId,
-                initialStatus = currentInitialStatus,
-                onDismiss = {
-                    allocationItemId = null
-                    initialAllocationStatus = null
-                },
-            )
-        }
-
-        val currentAddToAlbumItemId = addToAlbumItemId
-        if (currentAddToAlbumItemId != null) {
-            AddToAlbumDialog(
-                referenceItemId = currentAddToAlbumItemId,
-                onDismiss = { addToAlbumItemId = null },
-                onSuccess = {
-                    coroutineScope.launch {
-                        snackbarHostState.showSnackbar("Item added to album page")
+                                    },
+                                    onToggleCardShowImages = layoutViewModel::toggleCardShowImages,
+                                    onSaveAsDefault = {
+                                        layoutViewModel.saveCurrentLayoutAsDefault(
+                                            onSuccess = {
+                                                coroutineScope.launch {
+                                                    val catName = categories.find { it.id == activeCategoryId }?.name ?: "category"
+                                                    snackbarHostState.showSnackbar(
+                                                        "Layout saved as blueprint for $catName",
+                                                    )
+                                                }
+                                            },
+                                            onError = { error ->
+                                                coroutineScope.launch {
+                                                    snackbarHostState.showSnackbar(error)
+                                                }
+                                            },
+                                        )
+                                    },
+                                ),
+                        )
                     }
-                },
-            )
+                }
+            } // end Box
+
+            val currentAllocationItemId = allocationItemId
+            val currentInitialStatus = initialAllocationStatus
+            if (currentAllocationItemId != null && currentInitialStatus != null) {
+                org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog(
+                    referenceItemId = currentAllocationItemId,
+                    initialStatus = currentInitialStatus,
+                    onDismiss = {
+                        allocationItemId = null
+                        initialAllocationStatus = null
+                    },
+                )
+            }
+
+            val currentAddToAlbumItemId = addToAlbumItemId
+            if (currentAddToAlbumItemId != null) {
+                AddToAlbumDialog(
+                    referenceItemId = currentAddToAlbumItemId,
+                    onDismiss = { addToAlbumItemId = null },
+                    onSuccess = {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Item added to album page")
+                        }
+                    },
+                )
+            }
         }
     }
-}
-
 }

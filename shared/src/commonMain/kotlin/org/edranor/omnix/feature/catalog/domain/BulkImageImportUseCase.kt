@@ -11,7 +11,6 @@ enum class ImportConflictResolution {
 }
 
 class BulkImageImportUseCase(private val database: OmnixDatabase) {
-
     suspend fun processImage(
         fileName: String,
         imageData: ByteArray,
@@ -20,10 +19,10 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
         withContext(Dispatchers.Default) {
             val firstDash = fileName.indexOf('-')
             if (firstDash == -1) return@withContext "Invalid filename format (no hyphens)"
-            
+
             val sourceStr = fileName.substring(0, firstDash)
             val restAndExt = fileName.substring(firstDash + 1)
-            
+
             val lastDot = restAndExt.lastIndexOf('.')
             if (lastDot == -1) return@withContext "Invalid filename format (no extension)"
             val rest = restAndExt.substring(0, lastDot)
@@ -36,8 +35,11 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                 }?.id ?: return@withContext "Data source '$sourceStr' not found"
 
             // 2. Find matching source_refs (supporting base ref that matches multiple suffixed variants)
-            val allSourceRefs = database.collectiblesQueries.getAllSourceRefsForSource(sourceId).executeAsList().mapNotNull { it.source_ref }
-            
+            val allSourceRefs =
+                database.collectiblesQueries.getAllSourceRefsForSource(
+                    sourceId,
+                ).executeAsList().mapNotNull { it.source_ref }
+
             val segments = rest.split("-")
             var matchedRefs = emptyList<String>()
             var originalFilename = "image"
@@ -45,7 +47,7 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
             // Try longest hyphen-separated prefixes first (e.g. if rest is "12345-front", try "12345-front", then "12345")
             for (i in segments.size downTo 1) {
                 val prefix = segments.take(i).joinToString("-")
-                
+
                 // Find all DB refs that exactly match this prefix, OR start with "$prefix-" (variant suffixes)
                 val matches = allSourceRefs.filter { it == prefix || it.startsWith("$prefix-") }
                 if (matches.isNotEmpty()) {
@@ -69,7 +71,7 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                 val itemId =
                     database.collectiblesQueries.getReferenceItemIdBySource(sourceId, matchedRef)
                         .executeAsOneOrNull()
-                
+
                 if (itemId == null) {
                     lastError = "Item with ref '$matchedRef' not found"
                     continue
@@ -109,7 +111,7 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                     hasSuccess = true
                 }
             }
-            
+
             return@withContext if (hasSuccess) null else (lastError ?: "Failed to apply image to any variants")
         }
 }

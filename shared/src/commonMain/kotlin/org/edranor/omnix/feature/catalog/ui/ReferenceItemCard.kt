@@ -171,11 +171,18 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                         ?: column.aliases.firstNotNullOfOrNull {
                                             item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
                                         }
-                                } else if (column.internalName == "title") {
-                                    item.referenceItem?.title
                                 } else {
-                                    item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
-                                }?.takeIf { it.isNotBlank() }
+                                    if (column.internalName == "title") {
+                                        item.referenceItem?.title
+                                    } else {
+                                        item.referenceItem?.let {
+                                            org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(
+                                                it,
+                                                column.internalName,
+                                            )
+                                        }
+                                    }?.takeIf { it.isNotBlank() }
+                                }
                             }.joinToString(" - ")
 
                         Text(
@@ -217,59 +224,60 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                         bodyColumns.forEach { column ->
                             val prefix = columnAbbreviations[column.id] ?: column.displayTitle
 
-                                if (column is TableColumn.DynamicDetail) {
-                                    val rawValue =
-                                        item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
-                                            ?: column.aliases.firstNotNullOfOrNull {
-                                                item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
-                                            }
-                                    if (!rawValue.isNullOrBlank()) {
-                                        CardField(
-                                            label = prefix,
-                                            value = rawValue,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                } else if (column.internalName == "catalog_code") {
-                                    val displayCat =
-                                        item.referenceItem?.catalogCode?.let {
-                                            val publisherInfo = item.referenceItem?.defaultCatalogName?.let { name -> " ($name)" } ?: ""
-                                            "$it$publisherInfo"
-                                        } ?: item.referenceItem?.defaultCatalogName?.let { name -> "$name n/a" } ?: "n/a"
-
-                                    val tooltipInfo =
-                                        if ((item.referenceItem?.allCatalogs ?: emptyList()).isNotEmpty()) {
-                                            (item.referenceItem?.allCatalogs ?: emptyList()).joinToString(
-                                                "\n",
-                                            ) { "${it.name}: ${it.value}" }
-                                        } else {
-                                            item.referenceItem?.defaultCatalogFullName
+                            if (column is TableColumn.DynamicDetail) {
+                                val rawValue =
+                                    item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                                        ?: column.aliases.firstNotNullOfOrNull {
+                                            item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
                                         }
-
+                                if (!rawValue.isNullOrBlank()) {
                                     CardField(
                                         label = prefix,
-                                        value = displayCat,
-                                        infoText = tooltipInfo,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        value = rawValue,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                } else if (column.internalName == "source_ref") {
-                                    item.referenceItem?.sourceRef?.let { sourceRef ->
-                                        val sourceInfo = item.referenceItem?.sourceCode?.let { " ($it)" } ?: ""
-                                        CardField(
-                                            label = prefix,
-                                            value = "$sourceRef$sourceInfo",
-                                            infoText = item.referenceItem?.sourceFullName,
-                                        )
-                                    }
-                                } else if (column.internalName == "title" || column.internalName == "image" || column.internalName == "variant") {
-                                    // Rendered separately
-                                } else {
-                                    val value = item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
-                                        ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, column.internalName)
-                                    if (!value.isNullOrBlank()) {
-                                        CardField(label = prefix, value = value)
-                                    }
                                 }
+                            } else if (column.internalName == "catalog_code") {
+                                val displayCat =
+                                    item.referenceItem?.catalogCode?.let {
+                                        val publisherInfo = item.referenceItem?.defaultCatalogName?.let { name -> " ($name)" } ?: ""
+                                        "$it$publisherInfo"
+                                    } ?: item.referenceItem?.defaultCatalogName?.let { name -> "$name n/a" } ?: "n/a"
+
+                                val tooltipInfo =
+                                    if ((item.referenceItem?.allCatalogs ?: emptyList()).isNotEmpty()) {
+                                        (item.referenceItem?.allCatalogs ?: emptyList()).joinToString(
+                                            "\n",
+                                        ) { "${it.name}: ${it.value}" }
+                                    } else {
+                                        item.referenceItem?.defaultCatalogFullName
+                                    }
+
+                                CardField(
+                                    label = prefix,
+                                    value = displayCat,
+                                    infoText = tooltipInfo,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            } else if (column.internalName == "source_ref") {
+                                item.referenceItem?.sourceRef?.let { sourceRef ->
+                                    val sourceInfo = item.referenceItem?.sourceCode?.let { " ($it)" } ?: ""
+                                    CardField(
+                                        label = prefix,
+                                        value = "$sourceRef$sourceInfo",
+                                        infoText = item.referenceItem?.sourceFullName,
+                                    )
+                                }
+                            } else if (column.internalName == "title" || column.internalName == "image" || column.internalName == "variant") {
+                                // Rendered separately
+                            } else {
+                                val value =
+                                    item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
+                                        ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, column.internalName)
+                                if (!value.isNullOrBlank()) {
+                                    CardField(label = prefix, value = value)
+                                }
+                            }
                         }
                     }
                 }

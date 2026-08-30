@@ -614,13 +614,13 @@ fun ReferenceItemDetailsScreen(
                     if (showSettings) {
                         val panelAlignment = if (panelOnLeft) Alignment.CenterStart else Alignment.CenterEnd
                         Box(modifier = Modifier.align(panelAlignment)) {
-                                if (showSchemaEditor) {
-                            Surface(
-                                modifier = Modifier.width(Dimens.settingsPanelWidth + 30.dp).fillMaxHeight(),
-                                color = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 2.dp,
-                                shadowElevation = 8.dp,
-                            ) {
+                            if (showSchemaEditor) {
+                                Surface(
+                                    modifier = Modifier.width(Dimens.settingsPanelWidth + 30.dp).fillMaxHeight(),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    tonalElevation = 2.dp,
+                                    shadowElevation = 8.dp,
+                                ) {
                                     SchemaEditorView(
                                         schema = fullSchema,
                                         onUpdateSchema = viewModel::updateCategorySchema,
@@ -638,21 +638,21 @@ fun ReferenceItemDetailsScreen(
                                         },
                                     )
                                 }
-                                } else {
-                                    DetailLayoutSettingsPanel(
-                                        allFields = fullSchema,
-                                        detailSettings = layoutState.detailSettings,
-                                        onUpdateDetailSettings = layoutViewModel::updateDetailSettings,
-                                        onOpenSchemaEditor = { showSchemaEditor = true },
-                                        onToggleSide = { panelOnLeft = !panelOnLeft },
-                                        onResetToBlueprint = layoutViewModel::resetDetailToBlueprint,
-                                        onClose = { showSettings = false },
-                                        showCatalogsAsTab = showCatalogsAsTab,
-                                        onUpdateShowCatalogsAsTab = settingsViewModel::updateShowCatalogsAsTab,
-                                        showTagsAsTab = showTagsAsTab,
-                                        onUpdateShowTagsAsTab = settingsViewModel::updateShowTagsAsTab
-                                    )
-                                }
+                            } else {
+                                DetailLayoutSettingsPanel(
+                                    allFields = fullSchema,
+                                    detailSettings = layoutState.detailSettings,
+                                    onUpdateDetailSettings = layoutViewModel::updateDetailSettings,
+                                    onOpenSchemaEditor = { showSchemaEditor = true },
+                                    onToggleSide = { panelOnLeft = !panelOnLeft },
+                                    onResetToBlueprint = layoutViewModel::resetDetailToBlueprint,
+                                    onClose = { showSettings = false },
+                                    showCatalogsAsTab = showCatalogsAsTab,
+                                    onUpdateShowCatalogsAsTab = settingsViewModel::updateShowCatalogsAsTab,
+                                    showTagsAsTab = showTagsAsTab,
+                                    onUpdateShowTagsAsTab = settingsViewModel::updateShowTagsAsTab,
+                                )
+                            }
                         }
                     }
                 }
@@ -796,7 +796,7 @@ private fun DetailsTab(
                             if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
                         }
                         fieldsBySection[currentSec]?.add(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = "Spacer_${element.id}", type = "spacer")
+                            org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = "Spacer_${element.id}", type = "spacer"),
                         )
                     }
                     is org.edranor.omnix.ui.components.table.ImageNode -> {
@@ -807,32 +807,44 @@ private fun DetailsTab(
                     is org.edranor.omnix.ui.components.table.FieldNode -> {
                         val fieldName = element.id.removePrefix("dyn_").removePrefix("fix_")
                         var field = schema.find { it.name.equals(fieldName, ignoreCase = true) }
-                        
+
                         if (fieldsBySection[currentSec] == null) {
                             fieldsBySection[currentSec] = mutableListOf()
                             if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
                         }
-                        
+
                         if (field != null) {
                             // Apply overrides
                             if (element.labelOverride != null) {
                                 field = field.copy(label = element.labelOverride)
                             }
-                            
-                            val widthMap = mapOf("x-small" to "x-small", "small" to "small", "medium" to "medium", "large" to "large", "x-large" to "x-large", "full" to "full")
-                            val newWidth = widthMap[element.width.lowercase()] ?: "medium"
-                            
-                            field = field.copy(
-                                wrap = element.wrap,
-                                visibility = field.visibility.copy(
-                                    editor_width = newWidth,
-                                    alignment = element.alignment,
-                                    show_if_empty = element.reserveSpace
+
+                            val widthMap =
+                                mapOf(
+                                    "x-small" to "x-small",
+                                    "small" to "small",
+                                    "medium" to "medium",
+                                    "large" to "large",
+                                    "x-large" to "x-large",
+                                    "full" to "full",
                                 )
-                            )
+                            val newWidth = widthMap[element.width.lowercase()] ?: "medium"
+
+                            field =
+                                field.copy(
+                                    wrap = element.wrap,
+                                    visibility =
+                                        field.visibility.copy(
+                                            editor_width = newWidth,
+                                            alignment = element.alignment,
+                                            show_if_empty = element.reserveSpace,
+                                        ),
+                                )
                             fieldsBySection[currentSec]?.add(field)
                         } else {
-                            fieldsBySection[currentSec]?.add(org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = fieldName, label = element.labelOverride))
+                            fieldsBySection[currentSec]?.add(
+                                org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = fieldName, label = element.labelOverride),
+                            )
                         }
                     }
                 }
@@ -1698,34 +1710,47 @@ private fun VariantSection(
                 }
 
                 children.forEachIndexed { index, variant ->
-                    VariantRow(variant, rootSourceRef, variant.id == currentItemId, isChild = baseItem != null, detailSettings, onLoadImageBlob)
+                    VariantRow(
+                        variant,
+                        rootSourceRef,
+                        variant.id == currentItemId,
+                        isChild = baseItem != null,
+                        detailSettings,
+                        onLoadImageBlob,
+                    )
                 }
             }
         }
     }
 }
 
-private fun evaluateVariantTemplate(template: String, item: ReferenceItemModel): String {
+private fun evaluateVariantTemplate(
+    template: String,
+    item: ReferenceItemModel,
+): String {
     val regex = Regex("\\$\\{([^}]+)\\}")
-    val result = regex.replace(template) { matchResult ->
-        val tokenStr = matchResult.groupValues[1]
-        val parts = tokenStr.split("|", limit = 2)
-        val fieldName = parts[0]
-        val fallback = if (parts.size > 1) parts[1] else ""
+    val result =
+        regex.replace(template) { matchResult ->
+            val tokenStr = matchResult.groupValues[1]
+            val parts = tokenStr.split("|", limit = 2)
+            val fieldName = parts[0]
+            val fallback = if (parts.size > 1) parts[1] else ""
 
-        // Find match in core schema (using our temporary bridged list)
-        val coreCol = org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
-            it.title.equals(fieldName, ignoreCase = true) || it.internalName.equals(fieldName, ignoreCase = true)
+            // Find match in core schema (using our temporary bridged list)
+            val coreCol =
+                org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
+                    it.title.equals(fieldName, ignoreCase = true) || it.internalName.equals(fieldName, ignoreCase = true)
+                }
+
+            val value =
+                if (coreCol != null) {
+                    org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(item, coreCol.internalName)
+                } else {
+                    item.details[fieldName]?.jsonPrimitive?.content
+                } ?: ""
+
+            if (value.isBlank()) fallback else value
         }
-        
-        val value = if (coreCol != null) {
-            org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(item, coreCol.internalName)
-        } else {
-            item.details[fieldName]?.jsonPrimitive?.content
-        } ?: ""
-
-        if (value.isBlank()) fallback else value
-    }
     return result
 }
 
@@ -1762,13 +1787,14 @@ private fun VariantRow(
                 verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
             ) {
                 val currentStr = if (isCurrentItem) " (Current)" else ""
-                
-                val titleText = if (!detailSettings.variantHeadingExpression.isNullOrBlank()) {
-                    evaluateVariantTemplate(detailSettings.variantHeadingExpression, variant) + currentStr
-                } else {
-                    val catalogCodeStr = variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it] " } ?: ""
-                    catalogCodeStr + variant.title + currentStr
-                }
+
+                val titleText =
+                    if (!detailSettings.variantHeadingExpression.isNullOrBlank()) {
+                        evaluateVariantTemplate(detailSettings.variantHeadingExpression, variant) + currentStr
+                    } else {
+                        val catalogCodeStr = variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it] " } ?: ""
+                        catalogCodeStr + variant.title + currentStr
+                    }
 
                 Text(
                     text = titleText,
@@ -1819,14 +1845,14 @@ private fun VariantRow(
 
                     if (detailSettings.showVariantDescription) {
                         variant.details["Description"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { desc ->
-                        val formattedDesc = desc.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                        Text(
-                            text = formattedDesc,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                        )
-                    }
+                            val formattedDesc = desc.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                            Text(
+                                text = formattedDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                            )
+                        }
                     }
                 }
             }

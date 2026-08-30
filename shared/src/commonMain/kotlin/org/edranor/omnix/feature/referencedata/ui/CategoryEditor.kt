@@ -17,10 +17,8 @@
 
 package org.edranor.omnix.feature.referencedata.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material3.AlertDialog
@@ -68,21 +66,22 @@ import org.jetbrains.compose.resources.stringResource
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
-
 @Composable
 fun SchemaEditorWrapper(
     initialSchema: String,
     onClose: () -> Unit,
-    onSave: (String, Boolean) -> Unit
+    onSave: (String, Boolean) -> Unit,
 ) {
     var schemaList by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf(
             try {
                 kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(
                     kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
-                    if (initialSchema.isBlank()) "[]" else initialSchema
+                    if (initialSchema.isBlank()) "[]" else initialSchema,
                 )
-            } catch(e: Exception) { emptyList() }
+            } catch (e: Exception) {
+                emptyList()
+            },
         )
     }
 
@@ -91,24 +90,32 @@ fun SchemaEditorWrapper(
         onUpdateSchema = { newList -> schemaList = newList },
         onClose = {
             try {
-                val jsonStr = kotlinx.serialization.json.Json.encodeToString(
-                    kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
-                    schemaList
-                )
+                val jsonStr =
+                    kotlinx.serialization.json.Json.encodeToString(
+                        kotlinx.serialization.builtins.ListSerializer(
+                            org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
+                        ),
+                        schemaList,
+                    )
                 onSave(jsonStr, false)
-            } catch(e: Exception) {}
+            } catch (e: Exception) {
+            }
             onClose()
         },
         onReapplySchema = {
             try {
-                val jsonStr = kotlinx.serialization.json.Json.encodeToString(
-                    kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
-                    schemaList
-                )
+                val jsonStr =
+                    kotlinx.serialization.json.Json.encodeToString(
+                        kotlinx.serialization.builtins.ListSerializer(
+                            org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
+                        ),
+                        schemaList,
+                    )
                 onSave(jsonStr, true)
-            } catch(e: Exception) {}
+            } catch (e: Exception) {
+            }
             onClose()
-        }
+        },
     )
 }
 
@@ -179,7 +186,7 @@ fun CategoryEditor(
                         onSetEditing(cat)
                         onSave(cat.code ?: "", cat.name, newSchema, cat.defaultCatalogId, reapply)
                         directSchemaEditCategory = null
-                    }
+                    },
                 )
             }
 
@@ -214,8 +221,6 @@ fun CategoryEditor(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             val coroutineScope = rememberCoroutineScope()
-
-
 
                             androidx.compose.material3.ExposedDropdownMenuBox(
                                 expanded = dropdownExpanded,
@@ -261,7 +266,7 @@ fun CategoryEditor(
                                     }
                                 }
                             }
-                            
+
                             jsonError?.let { error ->
                                 Text(
                                     text = error,

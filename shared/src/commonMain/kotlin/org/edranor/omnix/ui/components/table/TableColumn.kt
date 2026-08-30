@@ -23,7 +23,7 @@ open class TableColumn(
         val name: String,
         val label: String,
         val align: ColumnAlignment = ColumnAlignment.Left,
-        val w: Float = 1.0f
+        val w: Float = 1.0f,
     ) : TableColumn("fix_$name", label, w, align)
 
     data class DynamicDetail(
@@ -43,13 +43,14 @@ open class TableColumn(
     }
 
     companion object {
-        // Will be hydrated from CoreSchemaManager. 
+        // Will be hydrated from CoreSchemaManager.
         // For now, these lists act as a bridge so we don't break the entire app before Dependency Injection handles it.
         var availableStaticColumns: List<TableColumn> = emptyList()
         var availableInventoryColumns: List<TableColumn> = emptyList()
-        
-        val defaultColumns: List<TableColumn> get() = availableStaticColumns.filter {
-            it.internalName in listOf("image", "country", "catalog_code", "issued", "title", "variant", "face_value", "denomination", "source_ref")
-        }
+
+        val defaultColumns: List<TableColumn> get() =
+            availableStaticColumns.filter {
+                it.internalName in listOf("image", "country", "catalog_code", "issued", "title", "variant", "face_value", "denomination", "source_ref")
+            }
     }
 }

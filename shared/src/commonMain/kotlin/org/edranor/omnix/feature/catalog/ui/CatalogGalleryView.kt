@@ -186,8 +186,15 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                     } else if (column?.internalName == "title") {
                         item.referenceItem?.title
                     } else if (column != null) {
-                        item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
-                    } else null
+                        item.referenceItem?.let {
+                            org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(
+                                it,
+                                column.internalName,
+                            )
+                        }
+                    } else {
+                        null
+                    }
                 }
             }
 

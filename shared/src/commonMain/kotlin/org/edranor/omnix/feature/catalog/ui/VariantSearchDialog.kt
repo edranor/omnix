@@ -16,8 +16,6 @@
  */
 
 package org.edranor.omnix.feature.catalog.ui
-import kotlinx.serialization.json.jsonPrimitive
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 
 /**
@@ -103,12 +102,13 @@ fun VariantSearchDialog(
                                 supportingContent = {
                                     val variantNote = item.details["Variant Note"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
                                     val minorVariant = item.details["Minor Variant"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-                                    
-                                    val extraInfo = buildString {
-                                        if (variantNote != null) append(" • Note: $variantNote")
-                                        if (minorVariant != null) append(" • Minor Var: $minorVariant")
-                                    }
-                                    Text("Year: ${item.issueYear ?: "N/A"}${extraInfo} • ID: ${item.sourceRef} • Source: ${item.sourceId}")
+
+                                    val extraInfo =
+                                        buildString {
+                                            if (variantNote != null) append(" • Note: $variantNote")
+                                            if (minorVariant != null) append(" • Minor Var: $minorVariant")
+                                        }
+                                    Text("Year: ${item.issueYear ?: "N/A"}$extraInfo • ID: ${item.sourceRef} • Source: ${item.sourceId}")
                                 },
                                 modifier = Modifier.clickable { onItemSelected(item.sourceId ?: "", item.sourceRef ?: "") },
                             )

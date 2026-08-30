@@ -17,10 +17,8 @@
 
 package org.edranor.omnix.ui.components.table
 
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
-
-
+import kotlinx.serialization.Serializable
 
 @Serializable
 sealed class LayoutNode {
@@ -31,14 +29,14 @@ sealed class LayoutNode {
 @SerialName("section")
 data class SectionNode(
     override val id: String,
-    val name: String
+    val name: String,
 ) : LayoutNode()
 
 @Serializable
 @SerialName("spacer")
 data class SpacerNode(
     override val id: String,
-    val size: Float = 1f
+    val size: Float = 1f,
 ) : LayoutNode()
 
 @Serializable
@@ -56,7 +54,7 @@ data class FieldNode(
     val alignment: String = "left", // left, center, right
     val wrap: Boolean = true,
     val editable: Boolean = true,
-    val reserveSpace: Boolean = false // Displays the field with its layout attributes even if the data value is empty
+    val reserveSpace: Boolean = false, // Displays the field with its layout attributes even if the data value is empty
 ) : LayoutNode()
 
 data class DetailLayoutSettings(
@@ -93,8 +91,6 @@ data class TableLayoutSettings(
     val abbreviations: Map<String, String>,
 )
 
-
-
 enum class LayoutMode {
     TABLE,
     CARD,
@@ -108,8 +104,6 @@ data class GalleryLayoutSettings(
     val forceSquareAspect: Boolean,
     val showImages: Boolean = true,
 )
-
-
 
 data class LayoutState(
     val layoutMode: LayoutMode = LayoutMode.TABLE,

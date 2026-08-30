@@ -11,7 +11,6 @@ package org.edranor.omnix.feature.catalog.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,15 +21,15 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.ConfirmationDialog
-import org.edranor.omnix.core.utils.generateUuidString
 
 data class EditorField(val id: String = generateUuidString(), val field: FieldDefinition)
 
@@ -49,18 +48,39 @@ fun SchemaEditorView(
     onReapplySchema: (() -> Unit)? = null,
 ) {
     val originalLayoutElements = remember(schema) { schema.filter { it.type == "section" || it.type == "spacer" || it.type == "image" } }
-    
+
     // Sort fields alphabetically by name
-    val currentSchema = remember { 
-        mutableStateListOf(*schema.filter { it.type != "section" && it.type != "spacer" && it.type != "image" }
-            .sortedWith(compareBy({ it.visibility.ignored }, { (it.label.takeIf { l -> !l.isNullOrBlank() } ?: it.name).lowercase() }))
-            .map { EditorField(field = it) }.toTypedArray()) 
-    }
-    
+    val currentSchema =
+        remember {
+            mutableStateListOf(
+                *schema.filter { it.type != "section" && it.type != "spacer" && it.type != "image" }
+                    .sortedWith(
+                        compareBy({ it.visibility.ignored }, {
+                            (
+                                it.label.takeIf {
+                                        l ->
+                                    !l.isNullOrBlank()
+                                } ?: it.name
+                            ).lowercase()
+                        }),
+                    )
+                    .map { EditorField(field = it) }.toTypedArray(),
+            )
+        }
+
     fun sortSchema() {
-        currentSchema.sortWith(compareBy({ it.field.visibility.ignored }, { (it.field.label.takeIf { l -> !l.isNullOrBlank() } ?: it.field.name).lowercase() }))
+        currentSchema.sortWith(
+            compareBy({ it.field.visibility.ignored }, {
+                (
+                    it.field.label.takeIf {
+                            l ->
+                        !l.isNullOrBlank()
+                    } ?: it.field.name
+                ).lowercase()
+            }),
+        )
     }
-    
+
     var expandedFieldId by remember { mutableStateOf<String?>(null) }
     var formulaEditorFieldId by remember { mutableStateOf<String?>(null) }
     var fieldToDelete by remember { mutableStateOf<String?>(null) }
@@ -70,7 +90,7 @@ fun SchemaEditorView(
         val finalSchema = originalLayoutElements + currentSchema.map { it.field }
         onUpdateSchema(finalSchema)
     }
-    
+
     if (fieldToDelete != null) {
         ConfirmationDialog(
             title = "Delete Field",
@@ -85,7 +105,7 @@ fun SchemaEditorView(
                 }
                 fieldToDelete = null
             },
-            onDismiss = { fieldToDelete = null }
+            onDismiss = { fieldToDelete = null },
         )
     }
 
@@ -103,7 +123,7 @@ fun SchemaEditorView(
                         dispatchUpdate()
                     }
                     formulaEditorFieldId = null
-                }
+                },
             )
         }
     }
@@ -125,28 +145,36 @@ fun SchemaEditorView(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (onReapplySchema != null) {
                             var showReapplyConfirm by remember { mutableStateOf(false) }
-                            
+
                             org.edranor.omnix.ui.components.TooltipIconButton(
                                 text = "Re-apply Schema to All Items",
-                                onClick = { showReapplyConfirm = true }
+                                onClick = { showReapplyConfirm = true },
                             ) {
-                                Icon(Icons.Outlined.Sync, contentDescription = "Re-apply Schema to All Items", tint = MaterialTheme.colorScheme.primary)
+                                Icon(
+                                    Icons.Outlined.Sync,
+                                    contentDescription = "Re-apply Schema to All Items",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
                             }
-                            
+
                             if (showReapplyConfirm) {
                                 AlertDialog(
                                     onDismissRequest = { showReapplyConfirm = false },
                                     title = { Text("Re-apply Schema") },
-                                    text = { Text("Are you sure you want to re-apply this schema to all items in the database? This will update item fields to match the schema defaults.") },
+                                    text = {
+                                        Text(
+                                            "Are you sure you want to re-apply this schema to all items in the database? This will update item fields to match the schema defaults.",
+                                        )
+                                    },
                                     confirmButton = {
-                                        Button(onClick = { 
+                                        Button(onClick = {
                                             showReapplyConfirm = false
                                             onReapplySchema()
                                         }) { Text("Re-apply") }
                                     },
                                     dismissButton = {
                                         TextButton(onClick = { showReapplyConfirm = false }) { Text("Cancel") }
-                                    }
+                                    },
                                 )
                             }
                             Spacer(modifier = Modifier.width(Dimens.paddingSmall))
@@ -156,7 +184,7 @@ fun SchemaEditorView(
                         }
                     }
                 }
-                
+
                 HorizontalDivider()
 
                 Column(
@@ -184,32 +212,34 @@ fun SchemaEditorView(
                             }
                         }
                         if (showAddCustom) {
-                                var newFieldName by remember { mutableStateOf("") }
-                                AlertDialog(
-                                    onDismissRequest = { showAddCustom = false },
-                                    title = { Text("New Custom Field") },
-                                    text = {
-                                        OutlinedTextField(
-                                            value = newFieldName,
-                                            onValueChange = { newFieldName = it },
-                                            label = { Text("Field Name") },
-                                            singleLine = true
-                                        )
-                                    },
-                                    confirmButton = {
-                                        Button(onClick = {
-                                            if (newFieldName.isNotBlank()) {
-                                                currentSchema.add(EditorField(field = FieldDefinition(name = newFieldName.trim(), type = "text")))
-                                                sortSchema()
-                                                dispatchUpdate()
-                                            }
-                                            showAddCustom = false
-                                        }) { Text("Add") }
-                                    },
-                                    dismissButton = {
-                                        TextButton(onClick = { showAddCustom = false }) { Text("Cancel") }
-                                    }
-                                )
+                            var newFieldName by remember { mutableStateOf("") }
+                            AlertDialog(
+                                onDismissRequest = { showAddCustom = false },
+                                title = { Text("New Custom Field") },
+                                text = {
+                                    OutlinedTextField(
+                                        value = newFieldName,
+                                        onValueChange = { newFieldName = it },
+                                        label = { Text("Field Name") },
+                                        singleLine = true,
+                                    )
+                                },
+                                confirmButton = {
+                                    Button(onClick = {
+                                        if (newFieldName.isNotBlank()) {
+                                            currentSchema.add(
+                                                EditorField(field = FieldDefinition(name = newFieldName.trim(), type = "text")),
+                                            )
+                                            sortSchema()
+                                            dispatchUpdate()
+                                        }
+                                        showAddCustom = false
+                                    }) { Text("Add") }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { showAddCustom = false }) { Text("Cancel") }
+                                },
+                            )
                         }
                     }
 
@@ -217,14 +247,14 @@ fun SchemaEditorView(
                         state = listState,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentPadding = PaddingValues(bottom = 80.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         itemsIndexed(currentSchema, key = { _, item -> item.id }) { index, editorField ->
                             val field = editorField.field
                             val isExpanded = expandedFieldId == editorField.id
                             val isDerived = field.type == "derived"
                             val rotation by animateFloatAsState(targetValue = if (isExpanded) 180f else 0f)
-                            
+
                             Surface(
                                 modifier = Modifier.fillMaxWidth().let { if (field.visibility.ignored) it.alpha(0.5f) else it },
                                 tonalElevation = if (isExpanded) 4.dp else 1.dp,
@@ -234,40 +264,58 @@ fun SchemaEditorView(
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     // Accordion Header
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { expandedFieldId = if (isExpanded) null else editorField.id }
-                                            .padding(12.dp),
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .clickable { expandedFieldId = if (isExpanded) null else editorField.id }
+                                                .padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Icon(
                                             Icons.Outlined.ExpandMore,
                                             contentDescription = "Expand",
-                                            modifier = Modifier.rotate(rotation).padding(end = 8.dp)
+                                            modifier = Modifier.rotate(rotation).padding(end = 8.dp),
                                         )
-                                        
+
                                         Column(modifier = Modifier.weight(1f)) {
                                             if (!field.label.isNullOrBlank() && field.label != field.name) {
                                                 Text(field.label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                                                Text(field.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(
+                                                    field.name,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
                                             } else {
                                                 Text(field.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                                             }
                                         }
-                                        
+
                                         // Type Badge
                                         Surface(
                                             color = MaterialTheme.colorScheme.secondaryContainer,
                                             shape = MaterialTheme.shapes.small,
-                                            modifier = Modifier.padding(end = 8.dp)
+                                            modifier = Modifier.padding(end = 8.dp),
                                         ) {
-                                            Text(field.type, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                            Text(
+                                                field.type,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            )
                                         }
-                                        
+
                                         // Hide/Show Toggle
                                         TooltipBox(
-                                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
-                                            tooltip = { PlainTooltip { Text(if (field.visibility.ignored) "Restore Field" else "Hide Field") } },
+                                            positionProvider =
+                                                TooltipDefaults.rememberTooltipPositionProvider(
+                                                    positioning = TooltipAnchorPosition.Above,
+                                                ),
+                                            tooltip = {
+                                                PlainTooltip {
+                                                    Text(
+                                                        if (field.visibility.ignored) "Restore Field" else "Hide Field",
+                                                    )
+                                                }
+                                            },
                                             state = rememberTooltipState(),
                                         ) {
                                             IconButton(
@@ -279,17 +327,17 @@ fun SchemaEditorView(
                                                         dispatchUpdate()
                                                     }
                                                 },
-                                                modifier = Modifier.size(32.dp)
+                                                modifier = Modifier.size(32.dp),
                                             ) {
                                                 Icon(
-                                                    if (field.visibility.ignored) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, 
-                                                    contentDescription = "Toggle Visibility", 
-                                                    modifier = Modifier.size(20.dp)
+                                                    if (field.visibility.ignored) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                                    contentDescription = "Toggle Visibility",
+                                                    modifier = Modifier.size(20.dp),
                                                 )
                                             }
                                         }
                                     }
-                                    
+
                                     // Accordion Content
                                     AnimatedVisibility(visible = isExpanded) {
                                         HorizontalDivider()
@@ -307,12 +355,19 @@ fun SchemaEditorView(
                                                 label = { Text("Alias") },
                                                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                                 textStyle = MaterialTheme.typography.bodySmall,
-                                                singleLine = true
+                                                singleLine = true,
                                             )
-                                            
+
                                             // Type Editor
-                                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
-                                                Text("Field Type: ", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(bottom = 12.dp),
+                                            ) {
+                                                Text(
+                                                    "Field Type: ",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
                                                 var typeMenuExpanded by remember { mutableStateOf(false) }
                                                 Box {
                                                     OutlinedButton(
@@ -321,7 +376,11 @@ fun SchemaEditorView(
                                                         modifier = Modifier.height(32.dp),
                                                     ) {
                                                         Text(field.type, style = MaterialTheme.typography.bodySmall)
-                                                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                        Icon(
+                                                            Icons.Outlined.ArrowDropDown,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(16.dp),
+                                                        )
                                                     }
                                                     DropdownMenu(
                                                         expanded = typeMenuExpanded,
@@ -343,32 +402,59 @@ fun SchemaEditorView(
                                                     }
                                                 }
                                             }
-                                            
+
                                             // Properties row
-                                            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable {
-                                                    val idx = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                    if (idx != -1) {
-                                                        currentSchema[idx] = editorField.copy(field = field.copy(read_only = !field.read_only))
-                                                        dispatchUpdate()
-                                                    }
-                                                }) {
-                                                    Checkbox(checked = field.read_only, onCheckedChange = null, modifier = Modifier.size(24.dp))
-                                                    Text("Read-Only", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 4.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier =
+                                                        Modifier.clickable {
+                                                            val idx = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                            if (idx != -1) {
+                                                                currentSchema[idx] = editorField.copy(field = field.copy(read_only = !field.read_only))
+                                                                dispatchUpdate()
+                                                            }
+                                                        },
+                                                ) {
+                                                    Checkbox(
+                                                        checked = field.read_only,
+                                                        onCheckedChange = null,
+                                                        modifier = Modifier.size(24.dp),
+                                                    )
+                                                    Text(
+                                                        "Read-Only",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        modifier = Modifier.padding(start = 4.dp),
+                                                    )
                                                 }
-                                                
-                                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable {
-                                                    val idx = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                    if (idx != -1) {
-                                                        currentSchema[idx] = editorField.copy(field = field.copy(required = !field.required))
-                                                        dispatchUpdate()
-                                                    }
-                                                }) {
-                                                    Checkbox(checked = field.required, onCheckedChange = null, modifier = Modifier.size(24.dp))
-                                                    Text("Required", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 4.dp))
+
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier =
+                                                        Modifier.clickable {
+                                                            val idx = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                            if (idx != -1) {
+                                                                currentSchema[idx] = editorField.copy(field = field.copy(required = !field.required))
+                                                                dispatchUpdate()
+                                                            }
+                                                        },
+                                                ) {
+                                                    Checkbox(
+                                                        checked = field.required,
+                                                        onCheckedChange = null,
+                                                        modifier = Modifier.size(24.dp),
+                                                    )
+                                                    Text(
+                                                        "Required",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        modifier = Modifier.padding(start = 4.dp),
+                                                    )
                                                 }
                                             }
-                                            
+
                                             // Derived Formula / Allowed Values / Regex
                                             if (isDerived) {
                                                 OutlinedTextField(
@@ -382,27 +468,34 @@ fun SchemaEditorView(
                                                         IconButton(onClick = { formulaEditorFieldId = editorField.id }) {
                                                             Icon(Icons.Outlined.Edit, contentDescription = "Edit Formula")
                                                         }
-                                                    }
+                                                    },
                                                 )
                                             }
-                                            
+
                                             if (field.type == "text" || field.type == "number" || field.type == "tags") {
                                                 OutlinedTextField(
                                                     value = field.allowed_values?.joinToString(", ") ?: "",
                                                     onValueChange = { t ->
                                                         val idx = currentSchema.indexOfFirst { it.id == editorField.id }
                                                         if (idx != -1) {
-                                                            val list = if (t.isBlank()) null else t.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                                                            val list =
+                                                                if (t.isBlank()) {
+                                                                    null
+                                                                } else {
+                                                                    t.split(
+                                                                        ",",
+                                                                    ).map { it.trim() }.filter { it.isNotEmpty() }
+                                                                }
                                                             currentSchema[idx] = editorField.copy(field = field.copy(allowed_values = list))
                                                             dispatchUpdate()
                                                         }
                                                     },
                                                     label = { Text("Allowed Values (comma separated)") },
                                                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                                                    textStyle = MaterialTheme.typography.bodySmall
+                                                    textStyle = MaterialTheme.typography.bodySmall,
                                                 )
                                             }
-                                            
+
                                             OutlinedTextField(
                                                 value = field.regex ?: "",
                                                 onValueChange = { r ->
@@ -415,15 +508,14 @@ fun SchemaEditorView(
                                                 },
                                                 label = { Text("Validation Regex") },
                                                 modifier = Modifier.fillMaxWidth(),
-                                                textStyle = MaterialTheme.typography.bodySmall
+                                                textStyle = MaterialTheme.typography.bodySmall,
                                             )
-                                            
+
                                             Spacer(modifier = Modifier.height(16.dp))
-                                            
+
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                                 TextButton(
                                                     onClick = { fieldToDelete = editorField.id },
-                                                    
                                                 ) {
                                                     Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                                                     Spacer(modifier = Modifier.width(4.dp))

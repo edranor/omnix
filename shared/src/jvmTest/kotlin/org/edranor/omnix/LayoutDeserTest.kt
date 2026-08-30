@@ -1,8 +1,7 @@
 package org.edranor.omnix
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
 import org.edranor.omnix.ui.components.table.LayoutNode
+import kotlin.test.Test
 
 class LayoutDeserTest {
     @Test

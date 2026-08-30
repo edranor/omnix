@@ -39,10 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +76,7 @@ sealed class AppDestination {
     data object TransformationRules : AppDestination()
 
     data object DefaultGrading : AppDestination()
+
     data object BlueprintManager : AppDestination()
 
     data object Inventory : AppDestination()
@@ -157,21 +154,23 @@ fun App(
         val coreSchemaManager = org.koin.compose.koinInject<org.edranor.omnix.feature.catalog.domain.CoreSchemaManager>()
         LaunchedEffect(Unit) {
             val schema = coreSchemaManager.getCoreSchema()
-            org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns = schema.map {
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name)
-            }
+            org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
+                schema.map {
+                    org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name)
+                }
         }
         if (showCoreSchemaEditor) {
             org.edranor.omnix.feature.settings.ui.CoreSchemaEditorDialog(
                 coreSchemaManager = coreSchemaManager,
                 onSaved = {
                     val resolvedSchema = coreSchemaManager.getCoreSchema()
-                    org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns = resolvedSchema.map {
-                        org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name)
-                    }
+                    org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
+                        resolvedSchema.map {
+                            org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name)
+                        }
                     showCoreSchemaEditor = false
                 },
-                onDismissRequest = { showCoreSchemaEditor = false }
+                onDismissRequest = { showCoreSchemaEditor = false },
             )
         }
 
@@ -308,7 +307,10 @@ fun App(
                                 NavigationDrawerItem(
                                     label = { Text("Core Fields Schema...") },
                                     selected = false,
-                                    onClick = { showCoreSchemaEditor = true; scope.launch { drawerState.close() } },
+                                    onClick = {
+                                        showCoreSchemaEditor = true
+                                        scope.launch { drawerState.close() }
+                                    },
                                     modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                                 )
                                 NavigationDrawerItem(
@@ -469,7 +471,7 @@ fun App(
                         is AppDestination.BlueprintManager ->
                             org.edranor.omnix.feature.catalog.ui.BlueprintManagerScreen(
                                 viewModel = org.koin.compose.koinInject(),
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize(),
                             )
                         is AppDestination.Settings ->
                             SettingsScreen(

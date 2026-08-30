@@ -1,10 +1,10 @@
 package org.edranor.omnix.feature.catalog.domain
 
-import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
-
 object CoreFieldResolver {
-    
-    fun getReferenceValue(item: ReferenceItemModel, internalName: String): String? {
+    fun getReferenceValue(
+        item: ReferenceItemModel,
+        internalName: String,
+    ): String? {
         return when (internalName) {
             "image" -> item.primaryImage
             "country" -> item.displayCountry
@@ -26,7 +26,10 @@ object CoreFieldResolver {
         }
     }
 
-    fun getInventoryValue(item: org.edranor.omnix.feature.catalog.domain.TableRowData, internalName: String): String? {
+    fun getInventoryValue(
+        item: org.edranor.omnix.feature.catalog.domain.TableRowData,
+        internalName: String,
+    ): String? {
         return when (internalName) {
             "inventory_status" -> item.inventoryStatus
             "purchase_price" -> item.purchasePrice?.toString()

@@ -113,7 +113,12 @@ class CatalogLayoutViewModel(
                                 null
                             }
                     }
-            if (schemaAvailableCols.none { it.internalName == "image" }) schemaAvailableCols = listOfNotNull(TableColumn.availableStaticColumns.find { it.internalName == "image" }) + schemaAvailableCols
+            if (schemaAvailableCols.none {
+                    it.internalName == "image"
+                }
+            ) {
+                schemaAvailableCols = listOfNotNull(TableColumn.availableStaticColumns.find { it.internalName == "image" }) + schemaAvailableCols
+            }
 
             var schemaDefaultCols =
                 emptyList<String>() // Replaced CategoryDefaultsManager
@@ -130,7 +135,12 @@ class CatalogLayoutViewModel(
                                 null
                             }
                     }
-            if (schemaDefaultCols.none { it.internalName == "image" }) schemaDefaultCols = listOfNotNull(TableColumn.availableStaticColumns.find { it.internalName == "image" }) + schemaDefaultCols
+            if (schemaDefaultCols.none {
+                    it.internalName == "image"
+                }
+            ) {
+                schemaDefaultCols = listOfNotNull(TableColumn.availableStaticColumns.find { it.internalName == "image" }) + schemaDefaultCols
+            }
 
             val allCols = schemaAvailableCols // We use schema available cols as all cols directly now
 

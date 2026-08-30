@@ -25,7 +25,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -210,7 +209,7 @@ fun DataTableRow(
                         )
                     }
                 } else if (item != null) {
-                                        if (column is TableColumn.DynamicDetail) {
+                    if (column is TableColumn.DynamicDetail) {
                         val rawValue =
                             item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
                                 ?: column.aliases.firstNotNullOfOrNull {
@@ -233,9 +232,10 @@ fun DataTableRow(
                                 onLoadImageBlob = onLoadImageBlob,
                                 backgroundColor = Color.Black,
                                 enableHoverZoom = true,
-                                modifier = Modifier
-                                    .padding(vertical = Dimens.paddingExtraSmall)
-                                    .size(64.dp),
+                                modifier =
+                                    Modifier
+                                        .padding(vertical = Dimens.paddingExtraSmall)
+                                        .size(64.dp),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
                                 contentScale = ContentScale.Fit,
                             )
@@ -253,11 +253,12 @@ fun DataTableRow(
                         }
                     } else if (column.internalName == "catalog_code") {
                         val refItem = item.referenceItem
-                        val catalogDisplay = if (refItem?.defaultCatalogName != null && isMixedCatalog) {
-                            "[${refItem.defaultCatalogName}: ${refItem.catalogCode ?: "n/a"}]"
-                        } else {
-                            refItem?.catalogCode ?: "n/a"
-                        }
+                        val catalogDisplay =
+                            if (refItem?.defaultCatalogName != null && isMixedCatalog) {
+                                "[${refItem.defaultCatalogName}: ${refItem.catalogCode ?: "n/a"}]"
+                            } else {
+                                refItem?.catalogCode ?: "n/a"
+                            }
                         if (isMixedCatalog && refItem?.defaultCatalogFullName != null) {
                             CodeWithInfoPopup(
                                 text = catalogDisplay,
@@ -281,11 +282,12 @@ fun DataTableRow(
                         if (refItem == null) {
                             Text("-", style = textStyle, color = color)
                         } else {
-                            val sourceDisplay = if (refItem.sourceCode != null && isMixedSource) {
-                                "[${refItem.sourceCode}: ${refItem.sourceRef ?: ""}]"
-                            } else {
-                                refItem.sourceRef ?: ""
-                            }
+                            val sourceDisplay =
+                                if (refItem.sourceCode != null && isMixedSource) {
+                                    "[${refItem.sourceCode}: ${refItem.sourceRef ?: ""}]"
+                                } else {
+                                    refItem.sourceRef ?: ""
+                                }
                             if (isMixedSource && refItem.sourceFullName != null) {
                                 CodeWithInfoPopup(
                                     text = sourceDisplay,
@@ -306,9 +308,10 @@ fun DataTableRow(
                             }
                         }
                     } else {
-                        val value = item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
-                            ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, column.internalName)
-                        
+                        val value =
+                            item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
+                                ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, column.internalName)
+
                         Text(
                             value ?: "-",
                             style = textStyle,
@@ -316,7 +319,8 @@ fun DataTableRow(
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
-                    }}
+                    } 
+                }
             }
         }
 

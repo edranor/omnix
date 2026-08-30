@@ -9,24 +9,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
-import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CoreSchemaEditorDialog(
     coreSchemaManager: CoreSchemaManager,
     onSaved: () -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
 ) {
     var isGlobalMode by remember { mutableStateOf(false) }
-    
+
     val globalSchema = remember { coreSchemaManager.getGlobalSchema() ?: CoreSchemaManager.DEFAULT_SCHEMA }
     val dbSchema = remember { coreSchemaManager.getDatabaseSchema() }
-    
-    var editedSchema by remember(isGlobalMode) { 
-        mutableStateOf(if (isGlobalMode) globalSchema.toList() else (dbSchema ?: globalSchema).toList()) 
+
+    var editedSchema by remember(isGlobalMode) {
+        mutableStateOf(if (isGlobalMode) globalSchema.toList() else (dbSchema ?: globalSchema).toList())
     }
-    
+
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -35,32 +34,31 @@ fun CoreSchemaEditorDialog(
         title = { Text("Core Fields Schema Mapping") },
         text = {
             Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
-                
                 // Toggle
                 Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Center) {
                     SingleChoiceSegmentedButtonRow {
                         SegmentedButton(
                             selected = !isGlobalMode,
                             onClick = { isGlobalMode = false },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                         ) {
                             Text("This Database Only")
                         }
                         SegmentedButton(
                             selected = isGlobalMode,
                             onClick = { isGlobalMode = true },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                         ) {
                             Text("Global Default")
                         }
                     }
                 }
-                
+
                 Text(
                     text = if (isGlobalMode) "Editing GLOBAL fallbacks. These apply to all databases that don't have their own overrides." else "Editing LOCAL overrides. These apply ONLY to the currently active database.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 16.dp)
+                    modifier = Modifier.padding(bottom = 16.dp),
                 )
 
                 if (errorMessage != null) {
@@ -68,13 +66,13 @@ fun CoreSchemaEditorDialog(
                         text = errorMessage!!,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("DB Column", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(0.3f))
                     Text("Alias", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(0.35f))
@@ -83,22 +81,22 @@ fun CoreSchemaEditorDialog(
 
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     itemsIndexed(
                         items = editedSchema,
-                        key = { _, item -> item.name }
+                        key = { _, item -> item.name },
                     ) { index, field ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
                                 text = field.name,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(0.3f)
+                                modifier = Modifier.weight(0.3f),
                             )
 
                             val alias = field.import_aliases?.firstOrNull() ?: field.name
@@ -112,7 +110,7 @@ fun CoreSchemaEditorDialog(
                                 },
                                 label = null,
                                 singleLine = true,
-                                modifier = Modifier.weight(0.35f)
+                                modifier = Modifier.weight(0.35f),
                             )
 
                             OutlinedTextField(
@@ -124,7 +122,7 @@ fun CoreSchemaEditorDialog(
                                 },
                                 label = null,
                                 singleLine = true,
-                                modifier = Modifier.weight(0.35f)
+                                modifier = Modifier.weight(0.35f),
                             )
                         }
                     }
@@ -139,12 +137,12 @@ fun CoreSchemaEditorDialog(
                             coreSchemaManager.saveDatabaseSchema(null)
                             onSaved()
                         },
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     ) {
                         Text("Clear DB Override")
                     }
                 }
-                
+
                 TextButton(
                     onClick = {
                         val allAliases = editedSchema.map { it.import_aliases?.firstOrNull() ?: it.name }
@@ -159,7 +157,7 @@ fun CoreSchemaEditorDialog(
                             }
                             onSaved()
                         }
-                    }
+                    },
                 ) {
                     Text("Save")
                 }
@@ -169,6 +167,6 @@ fun CoreSchemaEditorDialog(
             TextButton(onClick = onDismissRequest) {
                 Text("Cancel")
             }
-        }
+        },
     )
 }

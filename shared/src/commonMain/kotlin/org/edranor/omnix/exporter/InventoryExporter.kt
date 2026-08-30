@@ -33,9 +33,8 @@ class InventoryExporter {
                 }
                 ?: ""
         }
-        
-        return org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, column.internalName) ?: ""
 
+        return org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, column.internalName) ?: ""
     }
 
     fun exportToCsv(
