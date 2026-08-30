@@ -139,7 +139,7 @@ fun DetailLayoutSettingsPanel(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("Layout Options", style = MaterialTheme.typography.titleSmall)
+                Text("Detail Layout Options", style = MaterialTheme.typography.titleSmall)
                 Icon(
                     imageVector = if (layoutOptionsExpanded) androidx.compose.material.icons.Icons.Outlined.ExpandLess else androidx.compose.material.icons.Icons.Outlined.ExpandMore,
                     contentDescription = if (layoutOptionsExpanded) "Collapse" else "Expand",
@@ -255,39 +255,50 @@ Card(
                                             text = element.name,
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(1f).padding(top = 2.dp),
                                         )
                                     }
                                     is org.edranor.omnix.ui.components.table.SpacerNode -> {
-                                        Text("Spacer", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Spacer", modifier = Modifier.weight(1f).padding(top = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     is org.edranor.omnix.ui.components.table.ImageNode -> {
                                         var isExpanded by remember { mutableStateOf(false) }
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text("Image Gallery", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                                IconButton(onClick = { isExpanded = !isExpanded }) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.fillMaxWidth().clickable { isExpanded = !isExpanded }.padding(end = 4.dp)
+                                            ) {
+                                                Text(
+                                                    "Image Gallery", 
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.weight(1f),
+                                                    maxLines = 1,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                                )
+                                                TooltipIconButton(
+                                                    text = "Remove Gallery",
+                                                    onClick = {
+                                                        val newLayout = layoutElements.toMutableList()
+                                                        newLayout.remove(element)
+                                                        layoutElements = newLayout
+                                                        onUpdateDetailSettings(newLayout)
+                                                    },
+                                                    modifier = Modifier.size(24.dp).padding(end = 12.dp)
+                                                ) {
+                                                    Icon(Icons.Outlined.RemoveCircleOutline, contentDescription = "Remove Gallery", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                                IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(24.dp)) {
                                                     Icon(if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = "Edit")
                                                 }
                                             }
                                             
                                             androidx.compose.animation.AnimatedVisibility(visible = isExpanded) {
                                                 Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
                                                     Text("Additional gallery settings coming soon...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     
-                                                    androidx.compose.material3.TextButton(
-                                                        onClick = {
-                                                            val newLayout = layoutElements.toMutableList()
-                                                            newLayout.remove(element)
-                                                            layoutElements = newLayout
-                                                            onUpdateDetailSettings(newLayout)
-                                                        },
-                                                        modifier = Modifier.align(Alignment.End)
-                                                    ) {
-                                                        Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                        Spacer(modifier = Modifier.width(4.dp))
-                                                        Text("Remove Gallery")
-                                                    }
+
                                                 }
                                             }
                                         }
@@ -299,20 +310,38 @@ Card(
                                         var isExpanded by remember { mutableStateOf(false) }
                                         
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(text = displayLabel, fontWeight = FontWeight.SemiBold)
-                                                    if (!isExpanded) {
-                                                        Text("Width: ${element.width} | Align: ${element.alignment}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                    }
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.fillMaxWidth().clickable { isExpanded = !isExpanded }.padding(end = 4.dp)
+                                            ) {
+                                                Text(
+                                                    text = displayLabel,
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.weight(1f),
+                                                    maxLines = 1,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                                )
+                                                TooltipIconButton(
+                                                    text = "Remove Field",
+                                                    onClick = {
+                                                        val newLayout = layoutElements.toMutableList()
+                                                        newLayout.remove(element)
+                                                        layoutElements = newLayout
+                                                        onUpdateDetailSettings(newLayout)
+                                                    },
+                                                    modifier = Modifier.size(24.dp).padding(end = 12.dp)
+                                                ) {
+                                                    Icon(Icons.Outlined.RemoveCircleOutline, contentDescription = "Remove Field", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 }
-                                                IconButton(onClick = { isExpanded = !isExpanded }) {
+                                                IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(24.dp)) {
                                                     Icon(if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = "Edit")
                                                 }
                                             }
                                             
                                             androidx.compose.animation.AnimatedVisibility(visible = isExpanded) {
                                                 Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
                                                     OutlinedTextField(
                                                         value = element.labelOverride ?: "",
                                                         onValueChange = { newValue -> 
@@ -423,17 +452,7 @@ Card(
                                                             Text("Reserve Space if Empty", style = MaterialTheme.typography.bodySmall)
                                                         }
                                                         
-                                                        TooltipIconButton(
-                                                            text = "Remove Field",
-                                                            onClick = {
-                                                                val newLayout = layoutElements.toMutableList()
-                                                                newLayout.remove(element)
-                                                                layoutElements = newLayout
-                                                                onUpdateDetailSettings(newLayout)
-                                                            }
-                                                        ) {
-                                                            Icon(Icons.Outlined.Delete, contentDescription = "Remove Field")
-                                                        }
+
                                                     }
                                                 }
                                             }
@@ -443,13 +462,17 @@ Card(
                                 
                                 if (element is org.edranor.omnix.ui.components.table.SectionNode || element is org.edranor.omnix.ui.components.table.SpacerNode) {
 
-                                IconButton(onClick = {
-                                    val newLayout = layoutElements.toMutableList()
-                                    newLayout.remove(element)
-                                    layoutElements = newLayout
-                                    onUpdateDetailSettings(newLayout)
-                                }) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = "Delete")
+                                TooltipIconButton(
+                                    text = "Remove",
+                                    onClick = {
+                                        val newLayout = layoutElements.toMutableList()
+                                        newLayout.remove(element)
+                                        layoutElements = newLayout
+                                        onUpdateDetailSettings(newLayout)
+                                    },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(Icons.Outlined.RemoveCircleOutline, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 }
                             }
