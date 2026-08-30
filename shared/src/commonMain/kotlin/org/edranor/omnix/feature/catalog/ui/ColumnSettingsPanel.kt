@@ -268,7 +268,7 @@ fun ColumnSettingsPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(stringResource(Res.string.layout_settings), style = MaterialTheme.typography.titleSmall)
+                        Text("Card Layout Settings", style = MaterialTheme.typography.titleSmall)
                         Icon(
                             imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                             contentDescription = if (slidersExpanded) "Collapse" else "Expand",
@@ -378,7 +378,7 @@ fun ColumnSettingsPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(stringResource(Res.string.layout_settings), style = MaterialTheme.typography.titleSmall)
+                        Text("Table Layout Settings", style = MaterialTheme.typography.titleSmall)
                         Icon(
                             imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                             contentDescription = if (slidersExpanded) "Collapse" else "Expand",
@@ -426,7 +426,7 @@ fun ColumnSettingsPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(stringResource(Res.string.layout_settings), style = MaterialTheme.typography.titleSmall)
+                        Text("Gallery Layout Settings", style = MaterialTheme.typography.titleSmall)
                         Icon(
                             imageVector = if (slidersExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                             contentDescription = if (slidersExpanded) "Collapse" else "Expand",
@@ -795,7 +795,7 @@ private fun ColumnSettingsRow(
                 Column(
                     modifier = Modifier.fillMaxWidth().alpha(if (isChecked) 1f else 0.5f),
                 ) {
-                    androidx.compose.material3.HorizontalDivider(modifier = Modifier.fillMaxWidth())
+                    androidx.compose.material3.HorizontalDivider(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
                     
                     Column(
                         modifier = Modifier
