@@ -75,6 +75,7 @@ sealed class AppDestination {
     data object TransformationRules : AppDestination()
 
     data object DefaultGrading : AppDestination()
+    data object BlueprintManager : AppDestination()
 
     data object Inventory : AppDestination()
 
@@ -358,6 +359,15 @@ fun App(
                                     },
                                     modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                                 )
+                                NavigationDrawerItem(
+                                    label = { Text("Import/Export Blueprints") },
+                                    selected = currentDestination == AppDestination.BlueprintManager,
+                                    onClick = {
+                                        currentDestination = AppDestination.BlueprintManager
+                                        scope.launch { drawerState.close() }
+                                    },
+                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                                )
                             }
                             NavigationDrawerItem(
                                 label = { Text("Settings") },
@@ -422,6 +432,11 @@ fun App(
                                 onNavigateBack = {
                                     currentDestination = AppDestination.Catalog
                                 },
+                            )
+                        is AppDestination.BlueprintManager ->
+                            org.edranor.omnix.feature.catalog.ui.BlueprintManagerScreen(
+                                viewModel = org.koin.compose.koinInject(),
+                                modifier = Modifier.fillMaxSize()
                             )
                         is AppDestination.Settings ->
                             SettingsScreen(
