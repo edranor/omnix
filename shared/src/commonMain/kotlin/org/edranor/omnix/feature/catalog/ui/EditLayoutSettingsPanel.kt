@@ -263,7 +263,7 @@ fun EditLayoutSettingsPanel(
                             elevation = CardDefaults.cardElevation(defaultElevation = elevation),
                             colors =
                                 CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    containerColor = MaterialTheme.colorScheme.surface,
                                 ),
                         ) {
                             Row(

@@ -744,7 +744,7 @@ private fun ColumnSettingsRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
         colors =
             CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                containerColor = MaterialTheme.colorScheme.surface,
             ),
         elevation =
             CardDefaults.cardElevation(
