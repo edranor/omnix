@@ -42,6 +42,8 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FormatAlignCenter
@@ -220,6 +222,35 @@ fun ColumnSettingsPanel(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
+                androidx.compose.foundation.layout.Box {
+                    var addMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                    TooltipIconButton(text = "Add Column", onClick = { addMenuExpanded = true }) {
+                        Icon(imageVector = androidx.compose.material.icons.Icons.Outlined.Add, contentDescription = "Add Column")
+                    }
+                    
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = addMenuExpanded,
+                        onDismissRequest = { addMenuExpanded = false }
+                    ) {
+                        val addableColumnsList = state.availableColumns.filter { !state.visibleColumns.contains(it) && (!(state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD) || it != org.edranor.omnix.ui.components.table.TableColumn.Image) }
+                        if (addableColumnsList.isEmpty()) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("No more columns to add") },
+                                onClick = { addMenuExpanded = false }
+                            )
+                        } else {
+                            addableColumnsList.forEach { col ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(col.id.removePrefix("dyn_").removePrefix("fix_")) },
+                                    onClick = { 
+                                        events.onToggle(col)
+                                        addMenuExpanded = false 
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
                 TooltipIconButton(text = "Reset to Blueprint", onClick = events.onResetToBlueprint) {
                     Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Reset to Blueprint")
                 }
@@ -599,9 +630,13 @@ fun ColumnSettingsPanel(
 
                         val isCardLayout = state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD
                         val displayColumns =
-                            state.availableColumns.filter { col ->
+                            state.visibleColumns.filter { col ->
                                 !isCardLayout || col != org.edranor.omnix.ui.components.table.TableColumn.Image
                             }
+                            
+                        val addableColumns = state.availableColumns.filter { col ->
+                            !state.visibleColumns.contains(col) && (!isCardLayout || col != org.edranor.omnix.ui.components.table.TableColumn.Image)
+                        }
 
                         LazyColumn(
                             state = lazyListState,
@@ -767,17 +802,7 @@ private fun ColumnSettingsRow(
                             .padding(start = 48.dp, end = Dimens.paddingSmall, bottom = Dimens.paddingMedium)
                             .alpha(if (isChecked) 1f else 0.5f),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onColumnToggle(column) }.padding(bottom = Dimens.paddingSmall),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = isChecked,
-                            onCheckedChange = null,
-                        )
-                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                        Text("Show in List", style = MaterialTheme.typography.bodyMedium)
-                    }
+
 
                     // Label Override Row
                     Row(

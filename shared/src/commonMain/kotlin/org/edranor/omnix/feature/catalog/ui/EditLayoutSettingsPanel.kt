@@ -35,8 +35,11 @@ fun EditLayoutSettingsPanel(
     onUpdateEditSettings: (layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit,
     onOpenSchemaEditor: () -> Unit,
     onClose: () -> Unit,
+    panelOnLeft: Boolean = false,
 ) {
     var layoutElements by remember(editSettings) { mutableStateOf(editSettings.layoutElements) }
+    var showAddMenu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showAddSection by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     
     LaunchedEffect(editSettings) {
         if (editSettings.layoutElements.isEmpty()) {

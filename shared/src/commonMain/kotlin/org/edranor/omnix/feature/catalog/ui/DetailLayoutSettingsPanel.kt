@@ -37,12 +37,15 @@ fun DetailLayoutSettingsPanel(
     onToggleSide: () -> Unit = {},
     onResetToBlueprint: () -> Unit = {},
     onClose: () -> Unit,
+    panelOnLeft: Boolean = false,
     showCatalogsAsTab: Boolean = true,
     onUpdateShowCatalogsAsTab: ((Boolean) -> Unit)? = null,
     showTagsAsTab: Boolean = true,
     onUpdateShowTagsAsTab: ((Boolean) -> Unit)? = null,
 ) {
     var layoutElements by remember(detailSettings) { mutableStateOf(detailSettings.layoutElements) }
+    var showAddMenu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showAddSection by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     
     LaunchedEffect(detailSettings) {
         if (detailSettings.layoutElements.isEmpty()) {
@@ -72,20 +75,64 @@ fun DetailLayoutSettingsPanel(
                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (panelOnLeft) {
+                    TooltipIconButton(text = "Collapse Panel", onClick = onClose) {
+                        Icon(imageVector = androidx.compose.material.icons.Icons.Outlined.ChevronLeft, contentDescription = "Collapse Panel")
+                    }
+                }
                 Text(
                     text = "Details View Layout",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.weight(1f),
                 )
-                TooltipIconButton(text = "Close", onClick = onClose) {
-                    Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
+                
+                
+                
+                
+                TooltipIconButton(text = "Reset to Blueprint", onClick = onResetToBlueprint) {
+                    Icon(androidx.compose.material.icons.Icons.Outlined.Refresh, contentDescription = "Reset to Blueprint")
+                }
+                TooltipIconButton(text = "Switch Sides", onClick = onToggleSide) {
+                    Icon(androidx.compose.material.icons.Icons.Outlined.SwapHoriz, contentDescription = "Switch Sides")
+                }
+                TooltipIconButton(text = "Open Category Schema Editor", onClick = onOpenSchemaEditor) {
+                    Icon(androidx.compose.material.icons.Icons.Outlined.Code, contentDescription = "Open Schema Editor")
+                }
+                androidx.compose.foundation.layout.Box {
+                    TooltipIconButton(text = "Add Layout Element", onClick = { showAddMenu = true }) {
+                        Icon(androidx.compose.material.icons.Icons.Outlined.Add, contentDescription = "Add Layout Element")
+                    }
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = showAddMenu,
+                        onDismissRequest = { showAddMenu = false }
+                    ) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Add Section") },
+                            onClick = { showAddSection = true; showAddMenu = false }
+                        )
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Add Spacer") },
+                            onClick = { 
+                                val newLayout = layoutElements.toMutableList()
+                                newLayout.add(org.edranor.omnix.ui.components.table.SpacerNode(id = org.edranor.omnix.core.utils.generateUuidString()))
+                                layoutElements = newLayout
+                                onUpdateDetailSettings(newLayout)
+                                showAddMenu = false 
+                            }
+                        )
+                    }
+                }
+                
+                if (!panelOnLeft) {
+                    TooltipIconButton(text = "Collapse Panel", onClick = onClose) {
+                        Icon(imageVector = androidx.compose.material.icons.Icons.Outlined.ChevronRight, contentDescription = "Collapse Panel")
+                    }
                 }
             }
 
-
-            var layoutOptionsExpanded by remember { mutableStateOf(false) }
+            var layoutOptionsExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             
             Row(
                 modifier = Modifier.fillMaxWidth().clickable { layoutOptionsExpanded = !layoutOptionsExpanded }.padding(vertical = Dimens.paddingSmall),
@@ -94,7 +141,7 @@ fun DetailLayoutSettingsPanel(
             ) {
                 Text("Layout Options", style = MaterialTheme.typography.titleSmall)
                 Icon(
-                    imageVector = if (layoutOptionsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    imageVector = if (layoutOptionsExpanded) androidx.compose.material.icons.Icons.Outlined.ExpandLess else androidx.compose.material.icons.Icons.Outlined.ExpandMore,
                     contentDescription = if (layoutOptionsExpanded) "Collapse" else "Expand",
                 )
             }
@@ -127,99 +174,7 @@ fun DetailLayoutSettingsPanel(
                 it.type != "section" && it.type != "spacer" && it.type != "image" && !usedFields.contains("dyn_${it.name}") && !usedFields.contains("fix_${it.name}") && !it.visibility.ignored
             }.sortedBy { (it.label ?: it.name).lowercase() }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                TooltipIconButton(text = "Reset to Blueprint", onClick = onResetToBlueprint) {
-                    Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Reset to Blueprint")
-                }
-                TooltipIconButton(text = "Switch Sides", onClick = onToggleSide) {
-                    Icon(imageVector = Icons.Outlined.SwapHoriz, contentDescription = "Switch Sides")
-                }
-                TooltipIconButton(text = "Open Category Schema Editor", onClick = onOpenSchemaEditor) {
-                    Icon(Icons.Outlined.Code, contentDescription = "Open Category Schema Editor")
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                
-                Box {
-                    TooltipIconButton(text = "Add Layout Element", onClick = { showAddMenu = true }) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Add")
-                    }
-                    
-                    DropdownMenu(
-                        expanded = showAddMenu,
-                        onDismissRequest = { 
-                            showAddMenu = false 
-                            fieldsExpanded = false
-                        }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Section") },
-                            onClick = { 
-                                showAddSection = true
-                                showAddMenu = false
-                            },
-                            leadingIcon = { Icon(Icons.Outlined.HorizontalSplit, contentDescription = null) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Spacer") },
-                            onClick = {
-                                val newLayout = layoutElements.toMutableList<org.edranor.omnix.ui.components.table.LayoutNode>()
-                                newLayout.add(org.edranor.omnix.ui.components.table.SpacerNode(id = org.edranor.omnix.core.utils.generateUuidString()))
-                                layoutElements = newLayout
-                                onUpdateDetailSettings(newLayout)
-                                showAddMenu = false
-                            },
-                            leadingIcon = { Icon(Icons.Outlined.SpaceBar, contentDescription = null) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Image Gallery") },
-                            onClick = {
-                                val newLayout = layoutElements.toMutableList<org.edranor.omnix.ui.components.table.LayoutNode>()
-                                newLayout.add(org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString()))
-                                layoutElements = newLayout
-                                onUpdateDetailSettings(newLayout)
-                                showAddMenu = false
-                            },
-                            leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) }
-                        )
-                        
-                        HorizontalDivider()
-                        
-                        DropdownMenuItem(
-                            text = { Text("Fields", fontWeight = FontWeight.Bold) },
-                            onClick = { fieldsExpanded = !fieldsExpanded },
-                            leadingIcon = { Icon(Icons.Outlined.DataArray, contentDescription = null) },
-                            trailingIcon = { 
-                                Icon(
-                                    if (fieldsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, 
-                                    contentDescription = null
-                                ) 
-                            }
-                        )
-                        
-                        if (fieldsExpanded) {
-                            if (unusedFields.isEmpty()) {
-                                DropdownMenuItem(
-                                    text = { Text("No unused fields", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                                    onClick = { }
-                                )
-                            } else {
-                                unusedFields.forEach { field ->
-                                    DropdownMenuItem(
-                                        text = { Text("  + ${field.label ?: field.name}") },
-                                        onClick = {
-                                            val newLayout = layoutElements.toMutableList<org.edranor.omnix.ui.components.table.LayoutNode>()
-                                            newLayout.add(org.edranor.omnix.ui.components.table.FieldNode(id = "dyn_${field.name}"))
-                                            layoutElements = newLayout
-                                            onUpdateDetailSettings(newLayout)
-                                            showAddMenu = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            
             
             
             if (showAddSection) {
@@ -268,7 +223,7 @@ fun DetailLayoutSettingsPanel(
             ) {
                 items(layoutElements, key = { it.id }) { element ->
                     ReorderableItem(reorderableState, key = element.id) { isDragging ->
-                        val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
+                        val elevation by animateDpAsState(if (isDragging) 8.dp else 1.dp)
                         val isSection = element is org.edranor.omnix.ui.components.table.SectionNode
                         val isSpacer = element is org.edranor.omnix.ui.components.table.SpacerNode
                         val isImage = element is org.edranor.omnix.ui.components.table.ImageNode
@@ -281,7 +236,7 @@ Card(
                             elevation = CardDefaults.cardElevation(defaultElevation = elevation),
                             colors =
                                 CardDefaults.cardColors(
-                                    containerColor = if (isSection) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                    containerColor = if (isSection) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                 ),
                         ) {
                             Row(
@@ -289,7 +244,7 @@ Card(
                                 verticalAlignment = Alignment.Top,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Menu,
+                                    imageVector = Icons.Outlined.DragIndicator,
                                     contentDescription = "Reorder",
                                     modifier = Modifier.draggableHandle().padding(top = 2.dp, end = 8.dp),
                                 )
