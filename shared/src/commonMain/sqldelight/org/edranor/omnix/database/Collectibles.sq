@@ -784,3 +784,6 @@ LEFT JOIN condition_grade cond ON i.condition_id = cond.id
 LEFT JOIN inventory_item_location_quantity loc_q ON i.id = loc_q.inventory_item_id
 LEFT JOIN location loc ON loc_q.location_id = loc.id
 WHERE i.reference_item_id = ?;
+
+getAllSourceRefsForSource:
+SELECT source_ref FROM reference_item WHERE source_id = ?;

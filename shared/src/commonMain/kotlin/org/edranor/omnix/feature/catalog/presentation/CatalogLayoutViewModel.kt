@@ -113,7 +113,7 @@ class CatalogLayoutViewModel(
                                 null
                             }
                     }
-            if (!schemaAvailableCols.contains(TableColumn.Image)) schemaAvailableCols = listOf(TableColumn.Image) + schemaAvailableCols
+            if (schemaAvailableCols.none { it.internalName == "image" }) schemaAvailableCols = listOfNotNull(TableColumn.availableStaticColumns.find { it.internalName == "image" }) + schemaAvailableCols
 
             var schemaDefaultCols =
                 emptyList<String>() // Replaced CategoryDefaultsManager
@@ -130,7 +130,7 @@ class CatalogLayoutViewModel(
                                 null
                             }
                     }
-            if (!schemaDefaultCols.contains(TableColumn.Image)) schemaDefaultCols = listOf(TableColumn.Image) + schemaDefaultCols
+            if (schemaDefaultCols.none { it.internalName == "image" }) schemaDefaultCols = listOfNotNull(TableColumn.availableStaticColumns.find { it.internalName == "image" }) + schemaDefaultCols
 
             val allCols = schemaAvailableCols // We use schema available cols as all cols directly now
 
@@ -712,17 +712,17 @@ class CatalogLayoutViewModel(
         // Obsolete
     }
 
-    fun updateDetailSettings(layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) {
+    fun updateDetailSettings(settings: org.edranor.omnix.ui.components.table.DetailLayoutSettings) {
         val catId = activeCategoryId.value
         val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
         settingsManager.saveDetailSettings(
             catId,
             org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_DETAILS,
-            layoutElements,
+            settings,
             cat,
         )
         _state.update {
-            it.copy(detailSettings = it.detailSettings.copy(layoutElements = layoutElements))
+            it.copy(detailSettings = settings)
         }
     }
 

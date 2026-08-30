@@ -1,21 +1,3 @@
-@file:Suppress("ktlint:standard:max-line-length")
-/*
- * Copyright (C) 2026 Robert Scott
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 package org.edranor.omnix.feature.catalog.domain
 
 import kotlinx.coroutines.Dispatchers
@@ -28,36 +10,23 @@ enum class ImportConflictResolution {
     IGNORE,
 }
 
-/**
- * Use case responsible for processing and importing bulk images into the database.
- * Matches incoming image filenames against known Data Sources and Reference Items,
- * automatically updating existing images or creating new associations.
- *
- * @property database The Omnix database instance to operate on.
- */
 class BulkImageImportUseCase(private val database: OmnixDatabase) {
-    // Regular expression to parse: source-ref-original_filename.ext
-    private val fileNameRegex = Regex("^([^-]+)-([^-]+)-(.*?)\\.([^.]+)$")
 
-    /**
-     * Processes a single image file for import.
-     *
-     * @param fileName The name of the file to parse (e.g., "Colnect-Ref123-image.jpg").
-     * @param imageData The binary data of the image.
-     * @param conflictResolution How to handle the image if it already exists.
-     * @return null if successful, or an error message string if the import failed.
-     */
     suspend fun processImage(
         fileName: String,
         imageData: ByteArray,
         conflictResolution: ImportConflictResolution = ImportConflictResolution.IGNORE,
     ): String? =
         withContext(Dispatchers.Default) {
-            val matchResult = fileNameRegex.matchEntire(fileName) ?: return@withContext "Invalid filename format"
-
-            val sourceStr = matchResult.groupValues[1]
-            val sourceRef = matchResult.groupValues[2]
-            val originalFilename = matchResult.groupValues[3]
+            val firstDash = fileName.indexOf('-')
+            if (firstDash == -1) return@withContext "Invalid filename format (no hyphens)"
+            
+            val sourceStr = fileName.substring(0, firstDash)
+            val restAndExt = fileName.substring(firstDash + 1)
+            
+            val lastDot = restAndExt.lastIndexOf('.')
+            if (lastDot == -1) return@withContext "Invalid filename format (no extension)"
+            val rest = restAndExt.substring(0, lastDot)
 
             // 1. Find Data Source ID by Name (Case Insensitive)
             val dataSources = database.collectiblesQueries.getAllDataSources().executeAsList()
@@ -66,42 +35,81 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                     it.name.equals(sourceStr, ignoreCase = true)
                 }?.id ?: return@withContext "Data source '$sourceStr' not found"
 
-            // 2. Find Reference Item ID by source_id and source_ref
-            val itemId =
-                database.collectiblesQueries.getReferenceItemIdBySource(sourceId, sourceRef)
-                    .executeAsOneOrNull() ?: return@withContext "Item with ref '$sourceRef' not found"
+            // 2. Find matching source_refs (supporting base ref that matches multiple suffixed variants)
+            val allSourceRefs = database.collectiblesQueries.getAllSourceRefsForSource(sourceId).executeAsList().mapNotNull { it.source_ref }
+            
+            val segments = rest.split("-")
+            var matchedRefs = emptyList<String>()
+            var originalFilename = "image"
 
-            // 3. Check if image with this original_filename already exists for this item
-            val existingImage = database.collectiblesQueries.getImageByOriginalFilename(itemId, originalFilename).executeAsOneOrNull()
-
-            if (existingImage != null) {
-                when (conflictResolution) {
-                    ImportConflictResolution.REPLACE -> {
-                        database.collectiblesQueries.updateReferenceItemImage(
-                            image_data = imageData,
-                            original_filename = originalFilename,
-                            id = existingImage.id,
-                        )
+            // Try longest hyphen-separated prefixes first (e.g. if rest is "12345-front", try "12345-front", then "12345")
+            for (i in segments.size downTo 1) {
+                val prefix = segments.take(i).joinToString("-")
+                
+                // Find all DB refs that exactly match this prefix, OR start with "$prefix-" (variant suffixes)
+                val matches = allSourceRefs.filter { it == prefix || it.startsWith("$prefix-") }
+                if (matches.isNotEmpty()) {
+                    matchedRefs = matches
+                    if (i < segments.size) {
+                        originalFilename = segments.drop(i).joinToString("-")
                     }
-                    ImportConflictResolution.IGNORE -> {
-                        return@withContext "Skipped (already exists)"
-                    }
+                    break
                 }
-            } else {
-                val lowerName = originalFilename.lowercase()
-                val isWatermark = if (lowerName.contains("watermark") || lowerName.endsWith("back") || lowerName.contains("-back")) 1L else 0L
-                val maxSort = database.collectiblesQueries.getImagesForReferenceItem(itemId).executeAsList().maxOfOrNull { it.sort_order } ?: -1L
-
-                database.collectiblesQueries.insertReferenceItemImage(
-                    id = generateUuidString(),
-                    reference_item_id = itemId,
-                    original_filename = originalFilename,
-                    image_data = imageData,
-                    is_primary = if (maxSort == -1L) 1L else 0L,
-                    is_watermark = isWatermark,
-                    sort_order = maxSort + 1,
-                )
             }
-            return@withContext null
+
+            if (matchedRefs.isEmpty()) {
+                return@withContext "Item with matching ref not found for '$rest'"
+            }
+
+            var hasSuccess = false
+            var lastError: String? = null
+
+            // 3. Apply the image to ALL matched Reference Items (e.g. all variants sharing the base ref)
+            for (matchedRef in matchedRefs) {
+                val itemId =
+                    database.collectiblesQueries.getReferenceItemIdBySource(sourceId, matchedRef)
+                        .executeAsOneOrNull()
+                
+                if (itemId == null) {
+                    lastError = "Item with ref '$matchedRef' not found"
+                    continue
+                }
+
+                // 4. Check if image with this original_filename already exists for this item
+                val existingImage = database.collectiblesQueries.getImageByOriginalFilename(itemId, originalFilename).executeAsOneOrNull()
+
+                if (existingImage != null) {
+                    when (conflictResolution) {
+                        ImportConflictResolution.REPLACE -> {
+                            database.collectiblesQueries.updateReferenceItemImage(
+                                image_data = imageData,
+                                original_filename = originalFilename,
+                                id = existingImage.id,
+                            )
+                            hasSuccess = true
+                        }
+                        ImportConflictResolution.IGNORE -> {
+                            lastError = "Skipped (already exists)"
+                        }
+                    }
+                } else {
+                    val lowerName = originalFilename.lowercase()
+                    val isWatermark = if (lowerName.contains("watermark") || lowerName.endsWith("back") || lowerName.contains("-back")) 1L else 0L
+                    val maxSort = database.collectiblesQueries.getImagesForReferenceItem(itemId).executeAsList().maxOfOrNull { it.sort_order } ?: -1L
+
+                    database.collectiblesQueries.insertReferenceItemImage(
+                        id = generateUuidString(),
+                        reference_item_id = itemId,
+                        original_filename = originalFilename,
+                        image_data = imageData,
+                        is_primary = if (maxSort == -1L) 1L else 0L,
+                        is_watermark = isWatermark,
+                        sort_order = maxSort + 1,
+                    )
+                    hasSuccess = true
+                }
+            }
+            
+            return@withContext if (hasSuccess) null else (lastError ?: "Failed to apply image to any variants")
         }
 }

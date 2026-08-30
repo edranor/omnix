@@ -25,6 +25,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -183,9 +184,9 @@ fun DataTableRow(
             Box(modifier = Modifier.weight(resolved.weight), contentAlignment = align) {
                 if (isHeader) {
                     val (headerText, tooltipText) =
-                        if (column == TableColumn.CatalogCode && catalogHeaderOverride != null) {
+                        if (column.internalName == "catalog_code" && catalogHeaderOverride != null) {
                             catalogHeaderOverride to catalogHeaderTooltip
-                        } else if (column == TableColumn.SourceRef && sourceHeaderOverride != null) {
+                        } else if (column.internalName == "source_ref" && sourceHeaderOverride != null) {
                             sourceHeaderOverride to sourceHeaderTooltip
                         } else {
                             (resolved.customAbbreviation ?: column.displayTitle) to null
@@ -209,113 +210,83 @@ fun DataTableRow(
                         )
                     }
                 } else if (item != null) {
-                    when (column) {
-                        is TableColumn.Image -> {
-                            val refItem = item.referenceItem
-                            if (refItem != null) {
-                                CatalogItemImage(
-                                    item = refItem,
-                                    onImageDropped = onImageDropped,
-                                    onLoadImageBlob = onLoadImageBlob,
-                                    backgroundColor = Color.Black,
-                                    enableHoverZoom = true,
-                                    modifier =
-                                        Modifier
-                                            .padding(vertical = Dimens.paddingExtraSmall)
-                                            .size(64.dp),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
-                                    contentScale = ContentScale.Fit,
-                                )
-                            }
+                                        if (column is TableColumn.DynamicDetail) {
+                        val rawValue =
+                            item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                                ?: column.aliases.firstNotNullOfOrNull {
+                                    item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                                }
+                                ?: "-"
+                        Text(
+                            rawValue,
+                            style = textStyle,
+                            color = color,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    } else if (column.internalName == "image") {
+                        val refItem = item.referenceItem
+                        if (refItem != null) {
+                            CatalogItemImage(
+                                item = refItem,
+                                onImageDropped = onImageDropped,
+                                onLoadImageBlob = onLoadImageBlob,
+                                backgroundColor = Color.Black,
+                                enableHoverZoom = true,
+                                modifier = Modifier
+                                    .padding(vertical = Dimens.paddingExtraSmall)
+                                    .size(64.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
+                                contentScale = ContentScale.Fit,
+                            )
                         }
-                        is TableColumn.Country ->
+                    } else if (column.internalName == "variant") {
+                        item.referenceItem?.let { refItem ->
+                            VariantBadges(
+                                item = refItem,
+                                variantCache = variantCache,
+                                onLoadMajorVariants = onLoadMajorVariants,
+                                onLoadMinorVariants = onLoadMinorVariants,
+                                onLoadOverprintVariants = onLoadOverprintVariants,
+                                modifier = Modifier.minimumInteractiveComponentSize(),
+                            )
+                        }
+                    } else if (column.internalName == "catalog_code") {
+                        val refItem = item.referenceItem
+                        val catalogDisplay = if (refItem?.defaultCatalogName != null && isMixedCatalog) {
+                            "[${refItem.defaultCatalogName}: ${refItem.catalogCode ?: "n/a"}]"
+                        } else {
+                            refItem?.catalogCode ?: "n/a"
+                        }
+                        if (isMixedCatalog && refItem?.defaultCatalogFullName != null) {
+                            CodeWithInfoPopup(
+                                text = catalogDisplay,
+                                infoText = refItem.defaultCatalogFullName,
+                                style = textStyle,
+                                color = color,
+                                showIcon = false,
+                                modifier = Modifier.minimumInteractiveComponentSize(),
+                            )
+                        } else {
                             Text(
-                                item.referenceItem?.displayCountry ?: "-",
+                                catalogDisplay,
                                 style = textStyle,
                                 color = color,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
-                        is TableColumn.CatalogCode -> {
-                            val refItem = item.referenceItem
-                            val displayCat =
-                                if (isMixedCatalog && refItem?.defaultCatalogName != null) {
-                                    "${refItem.catalogCode ?: "n/a"} (${refItem.defaultCatalogName})"
-                                } else {
-                                    refItem?.catalogCode ?: "n/a"
-                                }
-                            val tooltipInfo =
-                                if (refItem?.allCatalogs?.isNotEmpty() == true) {
-                                    refItem.allCatalogs.joinToString("\n") { "${it.name}: ${it.value}" }
-                                } else {
-                                    refItem?.defaultCatalogFullName
-                                }
-
-                            if (tooltipInfo != null) {
-                                CodeWithInfoPopup(
-                                    text = displayCat,
-                                    infoText = tooltipInfo,
-                                    style = textStyle,
-                                    color = color,
-                                    showIcon = false,
-                                    modifier = Modifier.minimumInteractiveComponentSize(),
-                                )
+                        }
+                    } else if (column.internalName == "source_ref") {
+                        val refItem = item.referenceItem
+                        if (refItem == null) {
+                            Text("-", style = textStyle, color = color)
+                        } else {
+                            val sourceDisplay = if (refItem.sourceCode != null && isMixedSource) {
+                                "[${refItem.sourceCode}: ${refItem.sourceRef ?: ""}]"
                             } else {
-                                Text(
-                                    displayCat,
-                                    style = textStyle,
-                                    color = color,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                )
+                                refItem.sourceRef ?: ""
                             }
-                        }
-                        is TableColumn.Issued ->
-                            Text(
-                                item.referenceItem?.issueDate ?: "Unknown",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                            )
-                        is TableColumn.IssueYear ->
-                            Text(
-                                item.referenceItem?.issueYear?.toString() ?: "Unknown",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                            )
-                        is TableColumn.Title ->
-                            Text(
-                                item.referenceItem?.title ?: "-",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        is TableColumn.FaceValue ->
-                            Text(
-                                item.referenceItem?.displayFaceValue ?: "-",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        is TableColumn.Denomination ->
-                            Text(
-                                item.referenceItem?.displayDenominationName ?: "N/A",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                            )
-                        is TableColumn.SourceRef -> {
-                            val refItem = item.referenceItem
-                            val sourceDisplay =
-                                if (isMixedSource && refItem?.sourceCode != null) {
-                                    "${refItem.sourceRef ?: "-"} (${refItem.sourceCode})"
-                                } else {
-                                    refItem?.sourceRef ?: "-"
-                                }
-                            if (isMixedSource && refItem?.sourceFullName != null && refItem.sourceCode != null) {
+                            if (isMixedSource && refItem.sourceFullName != null) {
                                 CodeWithInfoPopup(
                                     text = sourceDisplay,
                                     infoText = refItem.sourceFullName,
@@ -334,141 +305,18 @@ fun DataTableRow(
                                 )
                             }
                         }
-                        is TableColumn.Category -> {
-                            val catStr =
-                                item.referenceItem?.categoryId?.removePrefix(
-                                    "cat_",
-                                )?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                            Text(
-                                catStr ?: "-",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                        is TableColumn.DataSource -> {
-                            val dsStr = item.referenceItem?.sourceFullName ?: item.referenceItem?.sourceId
-                            Text(
-                                dsStr ?: "-",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                        is TableColumn.Publisher -> {
-                            val pubStr = item.referenceItem?.defaultCatalogFullName ?: item.referenceItem?.defaultCatalogName
-                            Text(
-                                pubStr ?: "-",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                        is TableColumn.MajorVariant -> {
-                            Text(
-                                item.referenceItem?.majorVariantRootSourceRef ?: "-",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                        is TableColumn.MinorVariant -> {
-                            Text(
-                                item.referenceItem?.minorVariantRootSourceRef ?: "-",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                        is TableColumn.Overprint -> {
-                            Text(
-                                item.referenceItem?.overprintRootSourceRef ?: "-",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                        is TableColumn.Variant -> {
-                            item.referenceItem?.let { refItem ->
-                                VariantBadges(
-                                    item = refItem,
-                                    variantCache = variantCache,
-                                    onLoadMajorVariants = onLoadMajorVariants,
-                                    onLoadMinorVariants = onLoadMinorVariants,
-                                    onLoadOverprintVariants = onLoadOverprintVariants,
-                                    modifier = Modifier.minimumInteractiveComponentSize(),
-                                )
-                            }
-                        }
-                        is TableColumn.DynamicDetail -> {
-                            val rawValue =
-                                item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
-                                    ?: column.aliases.firstNotNullOfOrNull {
-                                        item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
-                                    }
-                                    ?: "-"
-                            Text(
-                                rawValue,
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                        is TableColumn.InventoryStatus -> {
-                            Text(
-                                item.inventoryStatus ?: "-",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                        is TableColumn.PurchasePrice -> {
-                            val priceStr = item.purchasePrice?.let { it.toString() } ?: "-"
-                            Text(
-                                priceStr,
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                        is TableColumn.AcquisitionDate -> {
-                            Text(
-                                item.acquisitionDate ?: "-",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                        is TableColumn.Location -> {
-                            Text(
-                                item.locationSummaries ?: "-",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                        is TableColumn.Quantity -> {
-                            Text(
-                                item.inventoryQuantity?.toString() ?: "-",
-                                style = textStyle,
-                                color = color,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
+                    } else {
+                        val value = item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
+                            ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, column.internalName)
+                        
+                        Text(
+                            value ?: "-",
+                            style = textStyle,
+                            color = color,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    }}
             }
         }
 

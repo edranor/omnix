@@ -16,6 +16,7 @@
  */
 
 package org.edranor.omnix.feature.catalog.ui
+import kotlinx.serialization.json.jsonPrimitive
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -100,7 +101,14 @@ fun VariantSearchDialog(
                             ListItem(
                                 headlineContent = { Text(item.title) },
                                 supportingContent = {
-                                    Text("Year: ${item.issueYear ?: "N/A"} • ID: ${item.sourceRef} • Source: ${item.sourceId}")
+                                    val variantNote = item.details["Variant Note"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+                                    val minorVariant = item.details["Minor Variant"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+                                    
+                                    val extraInfo = buildString {
+                                        if (variantNote != null) append(" • Note: $variantNote")
+                                        if (minorVariant != null) append(" • Minor Var: $minorVariant")
+                                    }
+                                    Text("Year: ${item.issueYear ?: "N/A"}${extraInfo} • ID: ${item.sourceRef} • Source: ${item.sourceId}")
                                 },
                                 modifier = Modifier.clickable { onItemSelected(item.sourceId ?: "", item.sourceRef ?: "") },
                             )

@@ -175,16 +175,7 @@ fun ReferenceItemDetailsScreen(
 
             allColumns.forEach { col ->
                 val colName = if (col is org.edranor.omnix.ui.components.table.TableColumn.DynamicDetail) col.jsonKey else col.title
-                val isStaticButHandled =
-                    col is org.edranor.omnix.ui.components.table.TableColumn.Title ||
-                        col is org.edranor.omnix.ui.components.table.TableColumn.Country ||
-                        col is org.edranor.omnix.ui.components.table.TableColumn.Publisher ||
-                        col is org.edranor.omnix.ui.components.table.TableColumn.FaceValue ||
-                        col is org.edranor.omnix.ui.components.table.TableColumn.Denomination ||
-                        col is org.edranor.omnix.ui.components.table.TableColumn.Issued ||
-                        col is org.edranor.omnix.ui.components.table.TableColumn.Variant ||
-                        col is org.edranor.omnix.ui.components.table.TableColumn.CatalogCode ||
-                        col is org.edranor.omnix.ui.components.table.TableColumn.IssueYear
+                val isStaticButHandled = col is org.edranor.omnix.ui.components.table.TableColumn.CoreDetail
 
                 if (!isStaticButHandled && colName.lowercase() !in updatedNames && colName.lowercase() !in existingAliases) {
                     val isPresentInItem = colName.lowercase() in itemDetailKeys
@@ -604,6 +595,7 @@ fun ReferenceItemDetailsScreen(
                                             majorVariants,
                                             minorVariants,
                                             overprintVariants,
+                                            layoutState.detailSettings,
                                             viewModel::loadImageBlob,
                                         )
                                     "Inventory" ->
@@ -1591,6 +1583,7 @@ private fun VariantsTab(
     majorVariants: List<ReferenceItemModel>,
     minorVariants: List<ReferenceItemModel>,
     overprintVariants: List<ReferenceItemModel>,
+    detailSettings: org.edranor.omnix.ui.components.table.DetailLayoutSettings,
     onLoadImageBlob: suspend (String) -> ByteArray?,
 ) {
     if (majorVariants.size <= 1 && minorVariants.size <= 1 && overprintVariants.size <= 1) {
@@ -1640,6 +1633,7 @@ private fun VariantsTab(
                     majorVariants,
                     item.majorVariantRootSourceRef ?: item.sourceRef,
                     item.id,
+                    detailSettings,
                     onLoadImageBlob,
                 )
             }
@@ -1649,6 +1643,7 @@ private fun VariantsTab(
                     minorVariants,
                     item.minorVariantRootSourceRef ?: item.sourceRef,
                     item.id,
+                    detailSettings,
                     onLoadImageBlob,
                 )
             }
@@ -1658,6 +1653,7 @@ private fun VariantsTab(
                     overprintVariants,
                     item.overprintRootSourceRef ?: item.sourceRef,
                     item.id,
+                    detailSettings,
                     onLoadImageBlob,
                 )
             }
@@ -1672,6 +1668,7 @@ private fun VariantSection(
     variants: List<ReferenceItemModel>,
     rootSourceRef: String?,
     currentItemId: String,
+    detailSettings: org.edranor.omnix.ui.components.table.DetailLayoutSettings,
     onLoadImageBlob: suspend (String) -> ByteArray?,
 ) {
     Card(
@@ -1697,15 +1694,39 @@ private fun VariantSection(
                 val children = variants.filter { it.id != baseItem?.id }
 
                 if (baseItem != null) {
-                    VariantRow(baseItem, rootSourceRef, baseItem.id == currentItemId, isChild = false, onLoadImageBlob)
+                    VariantRow(baseItem, rootSourceRef, baseItem.id == currentItemId, isChild = false, detailSettings, onLoadImageBlob)
                 }
 
                 children.forEachIndexed { index, variant ->
-                    VariantRow(variant, rootSourceRef, variant.id == currentItemId, isChild = baseItem != null, onLoadImageBlob)
+                    VariantRow(variant, rootSourceRef, variant.id == currentItemId, isChild = baseItem != null, detailSettings, onLoadImageBlob)
                 }
             }
         }
     }
+}
+
+private fun evaluateVariantTemplate(template: String, item: ReferenceItemModel): String {
+    val regex = Regex("\\$\\{([^}]+)\\}")
+    val result = regex.replace(template) { matchResult ->
+        val tokenStr = matchResult.groupValues[1]
+        val parts = tokenStr.split("|", limit = 2)
+        val fieldName = parts[0]
+        val fallback = if (parts.size > 1) parts[1] else ""
+
+        // Find match in core schema (using our temporary bridged list)
+        val coreCol = org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
+            it.title.equals(fieldName, ignoreCase = true) || it.internalName.equals(fieldName, ignoreCase = true)
+        }
+        
+        val value = if (coreCol != null) {
+            org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(item, coreCol.internalName)
+        } else {
+            item.details[fieldName]?.jsonPrimitive?.content
+        } ?: ""
+
+        if (value.isBlank()) fallback else value
+    }
+    return result
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1716,6 +1737,7 @@ private fun VariantRow(
     rootSourceRef: String?,
     isCurrentItem: Boolean,
     isChild: Boolean,
+    detailSettings: org.edranor.omnix.ui.components.table.DetailLayoutSettings,
     onLoadImageBlob: suspend (String) -> ByteArray?,
 ) {
     var isImageHovered by remember { mutableStateOf(false) }
@@ -1739,9 +1761,14 @@ private fun VariantRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
             ) {
-                val catalogCodeStr = variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it] " } ?: ""
                 val currentStr = if (isCurrentItem) " (Current)" else ""
-                val titleText = catalogCodeStr + variant.title + currentStr
+                
+                val titleText = if (!detailSettings.variantHeadingExpression.isNullOrBlank()) {
+                    evaluateVariantTemplate(detailSettings.variantHeadingExpression, variant) + currentStr
+                } else {
+                    val catalogCodeStr = variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it] " } ?: ""
+                    catalogCodeStr + variant.title + currentStr
+                }
 
                 Text(
                     text = titleText,
@@ -1757,11 +1784,19 @@ private fun VariantRow(
 
                 val details =
                     buildList {
-                        variant.issueDate?.let { add("Issued: $it") }
-                        variant.faceValue?.let { add("Face Value: $it") }
-                        variant.details["Watermark"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Wmk: $it") }
-                        variant.details["Colors"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Colour: $it") }
-                        variant.details["Perforation"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Perf: $it") }
+                        if (!detailSettings.variantSubHeadingExpression.isNullOrBlank()) {
+                            val subHeading = evaluateVariantTemplate(detailSettings.variantSubHeadingExpression, variant)
+                            if (subHeading.isNotBlank()) {
+                                add(subHeading)
+                            }
+                        } else {
+                            // Default fallback
+                            variant.issueDate?.let { add("Issued: $it") }
+                            variant.faceValue?.let { add("Face Value: $it") }
+                            variant.details["Watermark"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Wmk: $it") }
+                            variant.details["Colors"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Colour: $it") }
+                            variant.details["Perforation"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Perf: $it") }
+                        }
                     }
 
                 Column(
@@ -1782,7 +1817,8 @@ private fun VariantRow(
                         }
                     }
 
-                    variant.details["Description"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { desc ->
+                    if (detailSettings.showVariantDescription) {
+                        variant.details["Description"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { desc ->
                         val formattedDesc = desc.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
                         Text(
                             text = formattedDesc,
@@ -1790,6 +1826,7 @@ private fun VariantRow(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                         )
+                    }
                     }
                 }
             }

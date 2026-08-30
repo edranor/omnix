@@ -239,7 +239,7 @@ fun ColumnSettingsPanel(
                     val isCardLayout = state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD
                     val displayColumns =
                         state.availableColumns.filter { col ->
-                            !isCardLayout || col != TableColumn.Image
+                            !isCardLayout || col.internalName != "image"
                         }
                     val fromCol = displayColumns.getOrNull(from.index)
                     val toCol = displayColumns.getOrNull(to.index)
@@ -592,7 +592,7 @@ fun ColumnSettingsPanel(
                                     onDismissRequest = { addMenuExpanded = false },
                                     modifier = Modifier.heightIn(max = 400.dp)
                                 ) {
-                                    val addableColumnsList = state.availableColumns.filter { !state.visibleColumns.contains(it) && (!(state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD) || it != org.edranor.omnix.ui.components.table.TableColumn.Image) }
+                                    val addableColumnsList = state.availableColumns.filter { !state.visibleColumns.contains(it) && (!(state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD) || it.internalName != "image") }
                                     if (addableColumnsList.isEmpty()) {
                                         androidx.compose.material3.DropdownMenuItem(
                                             text = { Text("No more fields to add") },
@@ -617,11 +617,11 @@ fun ColumnSettingsPanel(
                         val isCardLayout = state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD
                         val displayColumns =
                             state.visibleColumns.filter { col ->
-                                !isCardLayout || col != org.edranor.omnix.ui.components.table.TableColumn.Image
+                                !isCardLayout || col.internalName != "image"
                             }
                             
                         val addableColumns = state.availableColumns.filter { col ->
-                            !state.visibleColumns.contains(col) && (!isCardLayout || col != org.edranor.omnix.ui.components.table.TableColumn.Image)
+                            !state.visibleColumns.contains(col) && (!isCardLayout || col.internalName != "image")
                         }
 
                         LazyColumn(
@@ -635,10 +635,10 @@ fun ColumnSettingsPanel(
                                     // We need to find the visible index to determine if it's a title field
                                     val titleEligibleColumns =
                                         if (state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE) {
-                                            state.visibleColumns.filter { it !is TableColumn.Variant }
+                                            state.visibleColumns.filter { it.internalName != "variant" }
                                         } else {
                                             state.visibleColumns.filter {
-                                                it !is TableColumn.Variant && it !is TableColumn.Image
+                                                it.internalName != "variant" && it.internalName != "image"
                                             }
                                         }
                                     val titleEligibleIndex = titleEligibleColumns.indexOf(column)

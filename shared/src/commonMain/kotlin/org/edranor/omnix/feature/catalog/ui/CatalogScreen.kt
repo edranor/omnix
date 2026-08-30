@@ -1256,7 +1256,7 @@ fun CatalogScreen(
                             )
                         }
                         org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> {
-                            CatalogGalleryView(
+                            CatalogGalleryView<org.edranor.omnix.feature.catalog.domain.ReferenceItemModel>(
                                 items = currentItems,
                                 captionFieldId = layoutState.gallerySettings.captionFieldId,
                                 captionFieldId2 = layoutState.gallerySettings.captionFieldId2,

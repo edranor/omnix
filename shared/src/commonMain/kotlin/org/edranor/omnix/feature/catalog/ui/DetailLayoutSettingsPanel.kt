@@ -32,7 +32,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 fun DetailLayoutSettingsPanel(
     allFields: List<FieldDefinition>,
     detailSettings: DetailLayoutSettings,
-    onUpdateDetailSettings: (layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit,
+    onUpdateDetailSettings: (settings: org.edranor.omnix.ui.components.table.DetailLayoutSettings) -> Unit,
     onOpenSchemaEditor: () -> Unit,
     onToggleSide: () -> Unit = {},
     onResetToBlueprint: () -> Unit = {},
@@ -59,7 +59,7 @@ fun DetailLayoutSettingsPanel(
             defaults.add(org.edranor.omnix.ui.components.table.SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = "Images"))
             defaults.add(org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString()))
             layoutElements = defaults
-            onUpdateDetailSettings(defaults)
+            onUpdateDetailSettings(detailSettings.copy(layoutElements = defaults))
         }
     }
 
@@ -125,6 +125,30 @@ fun DetailLayoutSettingsPanel(
                             androidx.compose.material3.Switch(checked = !showTagsAsTab, onCheckedChange = { onUpdateShowTagsAsTab(!it) })
                         }
                     }
+                    
+                    OutlinedTextField(
+                        value = detailSettings.variantHeadingExpression ?: "",
+                        onValueChange = { onUpdateDetailSettings(detailSettings.copy(variantHeadingExpression = it.takeIf { s -> s.isNotBlank() })) },
+                        label = { Text("Variant Heading Template") },
+                        placeholder = { Text("\${catalogCode} \${title}") },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall)
+                    )
+                    
+                    OutlinedTextField(
+                        value = detailSettings.variantSubHeadingExpression ?: "",
+                        onValueChange = { onUpdateDetailSettings(detailSettings.copy(variantSubHeadingExpression = it.takeIf { s -> s.isNotBlank() })) },
+                        label = { Text("Variant Sub-heading Template") },
+                        placeholder = { Text("\${Variant Note}") },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall)
+                    )
+
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Show Variant Description", style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.Switch(
+                            checked = detailSettings.showVariantDescription, 
+                            onCheckedChange = { onUpdateDetailSettings(detailSettings.copy(showVariantDescription = it)) }
+                        )
+                    }
                 }
             }
             
@@ -161,7 +185,7 @@ fun DetailLayoutSettingsPanel(
                                 val newLayout = layoutElements.toMutableList<org.edranor.omnix.ui.components.table.LayoutNode>()
                                 newLayout.add(org.edranor.omnix.ui.components.table.SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = sectionName))
                                 layoutElements = newLayout
-                                onUpdateDetailSettings(newLayout)
+                                onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
                                 showAddSection = false
                             },
                         ) { Text("Add") }
@@ -194,7 +218,7 @@ fun DetailLayoutSettingsPanel(
                                 val newLayout = layoutElements.toMutableList()
                                 newLayout.add(org.edranor.omnix.ui.components.table.SpacerNode(id = org.edranor.omnix.core.utils.generateUuidString()))
                                 layoutElements = newLayout
-                                onUpdateDetailSettings(newLayout)
+                                onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
                                 showAddMenu = false 
                             }
                         )
@@ -209,7 +233,7 @@ fun DetailLayoutSettingsPanel(
                     val item = newLayout.removeAt(from.index)
                     newLayout.add(to.index, item)
                     layoutElements = newLayout
-                    onUpdateDetailSettings(newLayout)
+                    onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
                 }
 
             LazyColumn(
@@ -275,7 +299,7 @@ Card(
                                                     val newLayout = layoutElements.toMutableList()
                                                     newLayout.remove(element)
                                                     layoutElements = newLayout
-                                                    onUpdateDetailSettings(newLayout)
+                                                    onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
                                                 },
                                                 modifier = Modifier.size(24.dp).padding(end = 12.dp)
                                             ) {
@@ -304,7 +328,7 @@ Card(
                                                     val newLayout = layoutElements.toMutableList()
                                                     newLayout.remove(element)
                                                     layoutElements = newLayout
-                                                    onUpdateDetailSettings(newLayout)
+                                                    onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
                                                 },
                                                 modifier = Modifier.size(24.dp).padding(end = 12.dp)
                                             ) {
@@ -323,7 +347,7 @@ Card(
                                                 val newLayout = layoutElements.toMutableList()
                                                 newLayout.remove(element)
                                                 layoutElements = newLayout
-                                                onUpdateDetailSettings(newLayout)
+                                                onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
                                             },
                                             modifier = Modifier.size(24.dp)
                                         ) {
@@ -365,7 +389,7 @@ Card(
                                                         onValueChange = { newValue -> 
                                                             val newLayout = layoutElements.map { if (it.id == element.id) element.copy(labelOverride = newValue.takeIf { s -> s.isNotBlank() }) else it }
                                                             layoutElements = newLayout
-                                                            onUpdateDetailSettings(newLayout) 
+                                                            onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout)) 
                                                         },
                                                         textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
                                                         singleLine = true,
@@ -401,7 +425,7 @@ Card(
                                                                     onClick = {
                                                                         val newLayout = layoutElements.map { if (it.id == element.id) element.copy(width = wValue) else it }
                                                                         layoutElements = newLayout
-                                                                        onUpdateDetailSettings(newLayout)
+                                                                        onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
                                                                         widthDropdownExpanded = false
                                                                     }
                                                                 )
@@ -423,7 +447,7 @@ Card(
                                                             val nextAlign = alignNext[element.alignment] ?: "left"
                                                             val newLayout = layoutElements.map { if (it.id == element.id) element.copy(alignment = nextAlign) else it }
                                                             layoutElements = newLayout
-                                                            onUpdateDetailSettings(newLayout)
+                                                            onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
                                                         },
                                                         modifier = Modifier.size(32.dp).padding(start = 4.dp)
                                                     ) {
@@ -440,7 +464,7 @@ Card(
                                                     ) {
                                                         val newLayout = layoutElements.map { if (it.id == element.id) element.copy(wrap = !element.wrap) else it }
                                                         layoutElements = newLayout
-                                                        onUpdateDetailSettings(newLayout)
+                                                        onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
                                                     }) {
                                                         Icon(if (element.wrap) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, contentDescription = "Wrap Text", modifier = Modifier.size(20.dp).padding(end = 4.dp), tint = if (element.wrap) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                                         Text("Wrap Text", style = MaterialTheme.typography.bodySmall, color = if (element.wrap) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -452,7 +476,7 @@ Card(
                                                     ) {
                                                         val newLayout = layoutElements.map { if (it.id == element.id) element.copy(reserveSpace = !element.reserveSpace) else it }
                                                         layoutElements = newLayout
-                                                        onUpdateDetailSettings(newLayout)
+                                                        onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
                                                     }) {
                                                         Icon(if (element.reserveSpace) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, contentDescription = "Reserve Space", modifier = Modifier.size(20.dp).padding(end = 4.dp), tint = if (element.reserveSpace) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                                         Text("Reserve Space", style = MaterialTheme.typography.bodySmall, color = if (element.reserveSpace) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)

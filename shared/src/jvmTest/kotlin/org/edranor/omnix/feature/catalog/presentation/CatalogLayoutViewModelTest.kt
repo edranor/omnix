@@ -56,6 +56,16 @@ class CatalogLayoutViewModelTest {
     private lateinit var viewModel: CatalogLayoutViewModel
 
     @Before
+    fun setupStaticColumns() {
+        org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns = listOf(
+            org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("image", "Image"),
+            org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("title", "Title"),
+            org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("country", "Country"),
+            org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("catalog_code", "Catalog")
+        )
+    }
+
+    @Before
     fun setup() {
         println(org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.size)
         val testDispatcher = UnconfinedTestDispatcher()
@@ -114,7 +124,7 @@ class CatalogLayoutViewModelTest {
             // After loading, all columns should be populated with defaults
             val state = viewModel.state.value
             assertTrue(state.allColumns.isNotEmpty())
-            assertTrue(state.allColumns.contains(TableColumn.Image))
+            assertTrue(state.allColumns.contains(TableColumn.CoreDetail("image", "Image")))
         }
 
     @Test
@@ -126,7 +136,7 @@ class CatalogLayoutViewModelTest {
             viewModel.setActiveCategory(categoryId)
             advanceUntilIdle()
 
-            val titleCol = TableColumn.Title
+            val titleCol = TableColumn.CoreDetail("title", "Title")
             // Default is usually Left
             assertEquals(ColumnAlignment.Left, titleCol.alignment)
 
@@ -184,7 +194,7 @@ class CatalogLayoutViewModelTest {
             viewModel.setActiveCategory(categoriesRepository.getAllCategories().first().first().id)
             advanceUntilIdle()
 
-            val col = TableColumn.Title
+            val col = TableColumn.CoreDetail("title", "Title")
 
             viewModel.setColumnAbbreviation(col, "Ttl")
             assertEquals("Ttl", viewModel.state.value.tableSettings.abbreviations[col.id])
@@ -202,7 +212,7 @@ class CatalogLayoutViewModelTest {
             advanceUntilIdle()
             viewModel.setActiveCategory(categoriesRepository.getAllCategories().first().first().id)
             advanceUntilIdle()
-            viewModel.updateDetailSettings(layoutElements = listOf(org.edranor.omnix.ui.components.table.FieldNode("field1"), org.edranor.omnix.ui.components.table.FieldNode("field2")))
+            viewModel.updateDetailSettings(settings = org.edranor.omnix.ui.components.table.DetailLayoutSettings(layoutElements = listOf(org.edranor.omnix.ui.components.table.FieldNode("field1"), org.edranor.omnix.ui.components.table.FieldNode("field2"))))
 
             val detailSettings = viewModel.state.value.detailSettings
             assertEquals(listOf<org.edranor.omnix.ui.components.table.LayoutNode>(org.edranor.omnix.ui.components.table.FieldNode("field1"), org.edranor.omnix.ui.components.table.FieldNode("field2")), detailSettings.layoutElements)
@@ -253,7 +263,7 @@ class CatalogLayoutViewModelTest {
     @Test
     fun testRepeatedTitleColumns() =
         runTest {
-            val col = TableColumn.Title
+            val col = TableColumn.CoreDetail("title", "Title")
 
             // Table View
             viewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
@@ -273,7 +283,7 @@ class CatalogLayoutViewModelTest {
     @Test
     fun testSetColumnWeight() =
         runTest {
-            val col = TableColumn.Title
+            val col = TableColumn.CoreDetail("title", "Title")
             viewModel.setColumnWeight(col, 2.5f)
             assertEquals(2.5f, viewModel.state.value.columnWeights[col.id])
         }

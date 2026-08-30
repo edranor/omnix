@@ -279,18 +279,32 @@ class LayoutSettingsManager(
         return DetailLayoutSettings(
             layoutElements = layoutElements,
             abbreviations = loadAbbreviations(layout),
+            variantHeadingExpression = layout.properties["variantHeadingExpression"],
+            variantSubHeadingExpression = layout.properties["variantSubHeadingExpression"],
+            showVariantDescription = layout.properties["showVariantDescription"]?.toBooleanStrictOrNull() ?: true,
         )
     }
 
     fun saveDetailSettings(
         categoryId: String?,
         scope: LayoutScope,
-        layoutElements: List<LayoutNode>,
+        settings: DetailLayoutSettings,
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val props = layout.properties.toMutableMap()
-        props["layoutElements"] = this.json.encodeToString(layoutElements)
+        props["layoutElements"] = this.json.encodeToString(settings.layoutElements)
+        if (settings.variantHeadingExpression != null) {
+            props["variantHeadingExpression"] = settings.variantHeadingExpression
+        } else {
+            props.remove("variantHeadingExpression")
+        }
+        if (settings.variantSubHeadingExpression != null) {
+            props["variantSubHeadingExpression"] = settings.variantSubHeadingExpression
+        } else {
+            props.remove("variantSubHeadingExpression")
+        }
+        props["showVariantDescription"] = settings.showVariantDescription.toString()
         saveLayout(layout.copy(properties = props))
     }
 

@@ -60,8 +60,11 @@ data class FieldNode(
 ) : LayoutNode()
 
 data class DetailLayoutSettings(
-    val layoutElements: List<LayoutNode>,
-    val abbreviations: Map<String, String>,
+    val layoutElements: List<LayoutNode> = emptyList(),
+    val abbreviations: Map<String, String> = emptyMap(),
+    val variantHeadingExpression: String? = null,
+    val variantSubHeadingExpression: String? = null,
+    val showVariantDescription: Boolean = true,
 )
 
 data class EditLayoutSettings(
@@ -115,7 +118,7 @@ data class LayoutState(
     val columnWeights: Map<String, Float> = emptyMap(),
     val cardSettings: CardLayoutSettings = CardLayoutSettings(emptyList(), 32f, 16f, 120f, 120f, 1, 16f, 8f, true, emptySet(), emptyMap()),
     val tableSettings: TableLayoutSettings = TableLayoutSettings(emptyList(), 16f, 0, emptySet(), emptyMap()),
-    val gallerySettings: GalleryLayoutSettings = GalleryLayoutSettings(120f, TableColumn.CatalogCode.id, null, false, true),
+    val gallerySettings: GalleryLayoutSettings = GalleryLayoutSettings(120f, "fix_catalog_code", null, false, true),
     val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyMap()),
     val editSettings: EditLayoutSettings = EditLayoutSettings(emptyList()),
     val isDiscoveringFields: Boolean = false,

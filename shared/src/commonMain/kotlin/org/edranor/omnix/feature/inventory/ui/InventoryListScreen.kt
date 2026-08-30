@@ -778,7 +778,7 @@ fun InventoryListScreen(
                             )
                         }
                         org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> {
-                            org.edranor.omnix.feature.catalog.ui.CatalogGalleryView(
+                            org.edranor.omnix.feature.catalog.ui.CatalogGalleryView<org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel>(
                                 items = currentItems,
                                 captionFieldId = layoutState.gallerySettings.captionFieldId,
                                 captionFieldId2 = layoutState.gallerySettings.captionFieldId2,

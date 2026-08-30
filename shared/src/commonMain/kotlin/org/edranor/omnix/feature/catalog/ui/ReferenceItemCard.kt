@@ -152,10 +152,10 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
         shape = MaterialTheme.shapes.medium,
     ) {
         Box(modifier = Modifier.padding(Dimens.paddingMedium)) {
-            val titleEligibleColumns = visibleColumns.filter { it !is TableColumn.Variant && it !is TableColumn.Image }
+            val titleEligibleColumns = visibleColumns.filter { it.internalName != "variant" && it.internalName != "image" }
             val titleColumns = titleEligibleColumns.take(titleFieldCount)
             val bodyColumns = visibleColumns.filter { it !in titleColumns || repeatedTitleColumnIds.contains(it.id) }
-            val showVariants = visibleColumns.any { it is TableColumn.Variant }
+            val showVariants = visibleColumns.any { it.internalName == "variant" }
 
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (titleColumns.isNotEmpty()) {
@@ -166,21 +166,15 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                     ) {
                         val titleText =
                             titleColumns.mapNotNull { column ->
-                                when (column) {
-                                    is TableColumn.Title -> item.referenceItem?.title
-                                    is TableColumn.Country -> item.referenceItem?.displayCountry
-                                    is TableColumn.SourceRef -> item.referenceItem?.sourceRef
-                                    is TableColumn.CatalogCode -> item.referenceItem?.catalogCode
-                                    is TableColumn.Issued -> item.referenceItem?.issueDate
-                                    is TableColumn.IssueYear -> item.referenceItem?.issueYear?.toString()
-                                    is TableColumn.FaceValue -> item.referenceItem?.displayFaceValue
-                                    is TableColumn.Denomination -> item.referenceItem?.displayDenominationName
-                                    is TableColumn.DynamicDetail ->
-                                        item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
-                                            ?: column.aliases.firstNotNullOfOrNull {
-                                                item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
-                                            }
-                                    else -> null
+                                if (column is TableColumn.DynamicDetail) {
+                                    item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                                        ?: column.aliases.firstNotNullOfOrNull {
+                                            item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                                        }
+                                } else if (column.internalName == "title") {
+                                    item.referenceItem?.title
+                                } else {
+                                    item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
                                 }?.takeIf { it.isNotBlank() }
                             }.joinToString(" - ")
 
@@ -223,52 +217,20 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                         bodyColumns.forEach { column ->
                             val prefix = columnAbbreviations[column.id] ?: column.displayTitle
 
-                            when (column) {
-                                is TableColumn.Image -> {} // Rendered separately
-                                is TableColumn.Variant -> {} // Rendered in header
-                                is TableColumn.Title -> {
-                                    CardField(label = prefix, value = item.referenceItem?.title ?: "-")
-                                }
-                                is TableColumn.Country -> {
-                                    item.referenceItem?.displayCountry?.let { country ->
-                                        CardField(label = prefix, value = country)
-                                    }
-                                }
-                                is TableColumn.SourceRef -> {
-                                    item.referenceItem?.sourceRef?.let { sourceRef ->
-                                        val sourceInfo = item.referenceItem?.sourceCode?.let { " ($it)" } ?: ""
+                                if (column is TableColumn.DynamicDetail) {
+                                    val rawValue =
+                                        item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                                            ?: column.aliases.firstNotNullOfOrNull {
+                                                item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                                            }
+                                    if (!rawValue.isNullOrBlank()) {
                                         CardField(
                                             label = prefix,
-                                            value = "$sourceRef$sourceInfo",
-                                            infoText = item.referenceItem?.sourceFullName,
+                                            value = rawValue,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                }
-                                is TableColumn.Category -> {
-                                    val catStr =
-                                        item.referenceItem?.categoryId?.removePrefix(
-                                            "cat_",
-                                        )?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                                    if (!catStr.isNullOrBlank()) CardField(prefix, catStr)
-                                }
-                                is TableColumn.DataSource -> {
-                                    val dsStr = item.referenceItem?.sourceFullName ?: item.referenceItem?.sourceId
-                                    if (!dsStr.isNullOrBlank()) CardField(prefix, dsStr)
-                                }
-                                is TableColumn.Publisher -> {
-                                    val pubStr = item.referenceItem?.defaultCatalogFullName ?: item.referenceItem?.defaultCatalogName
-                                    if (!pubStr.isNullOrBlank()) CardField(prefix, pubStr)
-                                }
-                                is TableColumn.MajorVariant -> {
-                                    item.referenceItem?.majorVariantRootSourceRef?.let { if (it.isNotBlank()) CardField(prefix, it) }
-                                }
-                                is TableColumn.MinorVariant -> {
-                                    item.referenceItem?.minorVariantRootSourceRef?.let { if (it.isNotBlank()) CardField(prefix, it) }
-                                }
-                                is TableColumn.Overprint -> {
-                                    item.referenceItem?.overprintRootSourceRef?.let { if (it.isNotBlank()) CardField(prefix, it) }
-                                }
-                                is TableColumn.CatalogCode -> {
+                                } else if (column.internalName == "catalog_code") {
                                     val displayCat =
                                         item.referenceItem?.catalogCode?.let {
                                             val publisherInfo = item.referenceItem?.defaultCatalogName?.let { name -> " ($name)" } ?: ""
@@ -290,61 +252,24 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                         infoText = tooltipInfo,
                                         color = MaterialTheme.colorScheme.primary,
                                     )
-                                }
-                                is TableColumn.Issued -> {
-                                    CardField(label = prefix, value = item.referenceItem?.issueDate ?: "Unknown")
-                                }
-                                is TableColumn.IssueYear -> {
-                                    CardField(label = prefix, value = item.referenceItem?.issueYear?.toString() ?: "Unknown")
-                                }
-                                is TableColumn.FaceValue -> {
-                                    item.referenceItem?.displayFaceValue?.let { faceValue ->
+                                } else if (column.internalName == "source_ref") {
+                                    item.referenceItem?.sourceRef?.let { sourceRef ->
+                                        val sourceInfo = item.referenceItem?.sourceCode?.let { " ($it)" } ?: ""
                                         CardField(
                                             label = prefix,
-                                            value = faceValue,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            value = "$sourceRef$sourceInfo",
+                                            infoText = item.referenceItem?.sourceFullName,
                                         )
                                     }
-                                }
-                                is TableColumn.Denomination -> {
-                                    item.referenceItem?.displayDenominationName?.let { denominationName ->
-                                        CardField(
-                                            label = prefix,
-                                            value = denominationName,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                } else if (column.internalName == "title" || column.internalName == "image" || column.internalName == "variant") {
+                                    // Rendered separately
+                                } else {
+                                    val value = item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
+                                        ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, column.internalName)
+                                    if (!value.isNullOrBlank()) {
+                                        CardField(label = prefix, value = value)
                                     }
                                 }
-                                is TableColumn.DynamicDetail -> {
-                                    val rawValue =
-                                        item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
-                                            ?: column.aliases.firstNotNullOfOrNull {
-                                                item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
-                                            }
-                                    if (!rawValue.isNullOrBlank()) {
-                                        CardField(
-                                            label = prefix,
-                                            value = rawValue,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                is TableColumn.InventoryStatus -> {
-                                    item.inventoryStatus?.let { CardField(prefix, it) }
-                                }
-                                is TableColumn.PurchasePrice -> {
-                                    item.purchasePrice?.let { CardField(prefix, it.toString()) }
-                                }
-                                is TableColumn.AcquisitionDate -> {
-                                    item.acquisitionDate?.let { CardField(prefix, it) }
-                                }
-                                is TableColumn.Location -> {
-                                    item.locationSummaries?.let { CardField(prefix, it) }
-                                }
-                                is TableColumn.Quantity -> {
-                                    item.inventoryQuantity?.let { CardField(prefix, it.toString()) }
-                                }
-                            }
                         }
                     }
                 }

@@ -173,27 +173,21 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                 }
             }
 
-            val getCaption = { id: String? ->
+            val getCaption: (String?) -> String? = { id ->
                 if (id == null) {
                     null
                 } else {
                     val column = allColumns.find { it.id == id }
-                    when (column) {
-                        is TableColumn.Title -> item.referenceItem?.title
-                        is TableColumn.Country -> item.referenceItem?.displayCountry
-                        is TableColumn.SourceRef -> item.referenceItem?.sourceRef
-                        is TableColumn.CatalogCode -> item.referenceItem?.catalogCode
-                        is TableColumn.Issued -> item.referenceItem?.issueDate
-                        is TableColumn.IssueYear -> item.referenceItem?.issueYear?.toString()
-                        is TableColumn.FaceValue -> item.referenceItem?.displayFaceValue
-                        is TableColumn.Denomination -> item.referenceItem?.displayDenominationName
-                        is TableColumn.DynamicDetail ->
-                            item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
-                                ?: column.aliases.firstNotNullOfOrNull {
-                                    item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
-                                }
-                        else -> null
-                    }
+                    if (column is TableColumn.DynamicDetail) {
+                        item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                            ?: column.aliases.firstNotNullOfOrNull {
+                                item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                            }
+                    } else if (column?.internalName == "title") {
+                        item.referenceItem?.title
+                    } else if (column != null) {
+                        item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
+                    } else null
                 }
             }
 

@@ -148,4 +148,5 @@ val repositoryModule =
 
         single { org.edranor.omnix.core.domain.tools.CustomToolsManager(get()) }
         single { org.edranor.omnix.core.utils.ExternalToolsLauncher() }
+        single { org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(get(), get()) }
     }

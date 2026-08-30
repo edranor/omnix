@@ -95,7 +95,7 @@ class BulkImageImportUseCaseTest {
     fun `test invalid filename format returns error`() =
         runBlocking {
             val result = useCase.processImage("invalid_name.jpg", byteArrayOf())
-            assertEquals("Invalid filename format", result)
+            assertEquals("Invalid filename format (no hyphens)", result)
         }
 
     @Test
@@ -109,7 +109,7 @@ class BulkImageImportUseCaseTest {
     fun `test unknown reference item returns error`() =
         runBlocking {
             val result = useCase.processImage("Colnect-99999-front.jpg", byteArrayOf())
-            assertEquals("Item with ref '99999' not found", result)
+            assertEquals("Item with matching ref not found for '99999-front'", result)
         }
 
     @Test

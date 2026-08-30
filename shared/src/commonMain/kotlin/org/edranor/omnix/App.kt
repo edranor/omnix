@@ -38,6 +38,11 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -148,6 +153,28 @@ fun App(
         }
 
     val koinContent: @Composable () -> Unit = {
+        var showCoreSchemaEditor by remember { mutableStateOf(false) }
+        val coreSchemaManager = org.koin.compose.koinInject<org.edranor.omnix.feature.catalog.domain.CoreSchemaManager>()
+        LaunchedEffect(Unit) {
+            val schema = coreSchemaManager.getCoreSchema()
+            org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns = schema.map {
+                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name)
+            }
+        }
+        if (showCoreSchemaEditor) {
+            org.edranor.omnix.feature.settings.ui.CoreSchemaEditorDialog(
+                coreSchemaManager = coreSchemaManager,
+                onSaved = {
+                    val resolvedSchema = coreSchemaManager.getCoreSchema()
+                    org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns = resolvedSchema.map {
+                        org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name)
+                    }
+                    showCoreSchemaEditor = false
+                },
+                onDismissRequest = { showCoreSchemaEditor = false }
+            )
+        }
+
         val settingsRepository = org.koin.compose.koinInject<org.edranor.omnix.data.repository.SettingsRepository>()
         val fontScale by settingsRepository.fontScaleMultiplier.collectAsState()
 
@@ -276,6 +303,12 @@ fun App(
                                     label = { Text("Backup Database...") },
                                     selected = false,
                                     onClick = { onBackupRequested() },
+                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                                )
+                                NavigationDrawerItem(
+                                    label = { Text("Core Fields Schema...") },
+                                    selected = false,
+                                    onClick = { showCoreSchemaEditor = true; scope.launch { drawerState.close() } },
                                     modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                                 )
                                 NavigationDrawerItem(

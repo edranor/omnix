@@ -26,53 +26,16 @@ class InventoryExporter {
         item: InventoryItemDetailsModel,
         column: TableColumn,
     ): String {
-        return when (column) {
-            is TableColumn.Country -> item.referenceItem?.displayCountry ?: ""
-            is TableColumn.CatalogCode -> {
-                val refItem = item.referenceItem
-                if (refItem?.defaultCatalogName != null) {
-                    "${refItem.catalogCode ?: "n/a"} (${refItem.defaultCatalogName})"
-                } else {
-                    refItem?.catalogCode ?: "n/a"
+        if (column is TableColumn.DynamicDetail) {
+            return item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.content
+                ?: column.aliases.firstNotNullOfOrNull {
+                    item.referenceItem?.details?.get(it)?.jsonPrimitive?.content
                 }
-            }
-            is TableColumn.Issued -> item.referenceItem?.issueDate ?: ""
-            is TableColumn.IssueYear -> item.referenceItem?.issueYear?.toString() ?: ""
-            is TableColumn.Title -> item.referenceItem?.title ?: ""
-            is TableColumn.FaceValue -> item.referenceItem?.displayFaceValue ?: ""
-            is TableColumn.Denomination -> item.referenceItem?.displayDenominationName ?: ""
-            is TableColumn.SourceRef -> {
-                val refItem = item.referenceItem
-                if (refItem?.sourceCode != null) {
-                    "${refItem.sourceRef ?: ""} (${refItem.sourceCode})"
-                } else {
-                    refItem?.sourceRef ?: ""
-                }
-            }
-            is TableColumn.Category ->
-                item.referenceItem?.categoryId?.removePrefix("cat_")?.replaceFirstChar {
-                    if (it.isLowerCase()) it.titlecase() else it.toString()
-                } ?: ""
-            is TableColumn.DataSource -> item.referenceItem?.sourceFullName ?: item.referenceItem?.sourceId ?: ""
-            is TableColumn.Publisher -> item.referenceItem?.defaultCatalogFullName ?: item.referenceItem?.defaultCatalogName ?: ""
-            is TableColumn.MajorVariant -> item.referenceItem?.majorVariantRootSourceRef ?: ""
-            is TableColumn.MinorVariant -> item.referenceItem?.minorVariantRootSourceRef ?: ""
-            is TableColumn.Overprint -> item.referenceItem?.overprintRootSourceRef ?: ""
-            is TableColumn.Variant -> ""
-            is TableColumn.DynamicDetail -> {
-                item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.content
-                    ?: column.aliases.firstNotNullOfOrNull {
-                        item.referenceItem?.details?.get(it)?.jsonPrimitive?.content
-                    }
-                    ?: ""
-            }
-            is TableColumn.InventoryStatus -> item.inventoryStatus ?: ""
-            is TableColumn.PurchasePrice -> item.purchasePrice?.toString() ?: ""
-            is TableColumn.AcquisitionDate -> item.acquisitionDate ?: ""
-            is TableColumn.Location -> item.locationSummaries ?: ""
-            is TableColumn.Quantity -> item.inventoryQuantity?.toString() ?: ""
-            is TableColumn.Image -> ""
+                ?: ""
         }
+        
+        return org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, column.internalName) ?: ""
+
     }
 
     fun exportToCsv(
