@@ -288,7 +288,35 @@ fun EditLayoutSettingsPanel(
                                         Text("Spacer", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     is org.edranor.omnix.ui.components.table.ImageNode -> {
-                                        Text("Image Gallery", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        var isExpanded by remember { mutableStateOf(false) }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text("Image Gallery", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                                IconButton(onClick = { isExpanded = !isExpanded }) {
+                                                    Icon(if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = "Edit")
+                                                }
+                                            }
+                                            
+                                            androidx.compose.animation.AnimatedVisibility(visible = isExpanded) {
+                                                Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Text("Additional gallery settings coming soon...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    
+                                                    androidx.compose.material3.TextButton(
+                                                        onClick = {
+                                                            val newLayout = layoutElements.toMutableList()
+                                                            newLayout.remove(element)
+                                                            layoutElements = newLayout
+                                                            onUpdateEditSettings(newLayout)
+                                                        },
+                                                        modifier = Modifier.align(Alignment.End)
+                                                    ) {
+                                                        Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                        Spacer(modifier = Modifier.width(4.dp))
+                                                        Text("Remove Gallery")
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                     is org.edranor.omnix.ui.components.table.FieldNode -> {
                                         val fieldName = element.id.removePrefix("dyn_").removePrefix("fix_")
@@ -360,11 +388,26 @@ fun EditLayoutSettingsPanel(
                                                         )
                                                         Text("Editable in UI", style = MaterialTheme.typography.bodySmall)
                                                     }
+                                                    
+                                                    androidx.compose.material3.TextButton(
+                                                        onClick = {
+                                                            val newLayout = layoutElements.toMutableList()
+                                                            newLayout.remove(element)
+                                                            layoutElements = newLayout
+                                                            onUpdateEditSettings(newLayout)
+                                                        },
+                                                        modifier = Modifier.align(Alignment.End)
+                                                    ) {
+                                                        Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                        Spacer(modifier = Modifier.width(4.dp))
+                                                        Text("Remove Field")
+                                                    }
                                                 }
                                             }
                                         }
                                     }
                                 }
+                                if (element is org.edranor.omnix.ui.components.table.SectionNode || element is org.edranor.omnix.ui.components.table.SpacerNode) {
 
                                 IconButton(onClick = {
                                     val newLayout = layoutElements.toMutableList()
@@ -373,6 +416,7 @@ fun EditLayoutSettingsPanel(
                                     onUpdateEditSettings(newLayout)
                                 }) {
                                     Icon(Icons.Outlined.Delete, contentDescription = "Delete")
+                                }
                                 }
                             }
                         }
