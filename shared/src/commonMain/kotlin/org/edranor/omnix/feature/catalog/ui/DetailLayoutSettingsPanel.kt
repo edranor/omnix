@@ -31,6 +31,8 @@ fun DetailLayoutSettingsPanel(
     detailSettings: DetailLayoutSettings,
     onUpdateDetailSettings: (layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit,
     onOpenSchemaEditor: () -> Unit,
+    onToggleSide: () -> Unit = {},
+    onResetToBlueprint: () -> Unit = {},
     onClose: () -> Unit,
     showCatalogsAsTab: Boolean = true,
     onUpdateShowCatalogsAsTab: ((Boolean) -> Unit)? = null,
@@ -123,6 +125,12 @@ fun DetailLayoutSettingsPanel(
             }.sortedBy { (it.label ?: it.name).lowercase() }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                TooltipIconButton(text = "Reset to Blueprint", onClick = onResetToBlueprint) {
+                    Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Reset to Blueprint")
+                }
+                TooltipIconButton(text = "Switch Sides", onClick = onToggleSide) {
+                    Icon(imageVector = Icons.Outlined.SwapHoriz, contentDescription = "Switch Sides")
+                }
                 TooltipIconButton(text = "Open Category Schema Editor", onClick = onOpenSchemaEditor) {
                     Icon(Icons.Outlined.Code, contentDescription = "Open Category Schema Editor")
                 }

@@ -651,6 +651,8 @@ fun ReferenceItemDetailsScreen(
                                         detailSettings = layoutState.detailSettings,
                                         onUpdateDetailSettings = layoutViewModel::updateDetailSettings,
                                         onOpenSchemaEditor = { showSchemaEditor = true },
+                                        onToggleSide = { panelOnLeft = !panelOnLeft },
+                                        onResetToBlueprint = layoutViewModel::resetDetailToBlueprint,
                                         onClose = { showSettings = false },
                                         showCatalogsAsTab = showCatalogsAsTab,
                                         onUpdateShowCatalogsAsTab = settingsViewModel::updateShowCatalogsAsTab,

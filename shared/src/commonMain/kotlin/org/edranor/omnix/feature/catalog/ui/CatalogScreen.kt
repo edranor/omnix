@@ -1316,7 +1316,7 @@ fun CatalogScreen(
                                 onReorder = layoutViewModel::reorderColumn,
                                 onToggleSide = { panelOnLeft = !panelOnLeft },
                                 onClose = { showSettingsPanel = false },
-                                onResetToBlueprint = layoutViewModel::resetToBlueprint,
+                                onResetToBlueprint = layoutViewModel::resetTableToBlueprint,
                                 onCardColumnSpacingChange = layoutViewModel::setCardColumnSpacing,
                                 onCardImageSpacingChange = layoutViewModel::setCardImageSpacing,
                                 onCardImageSizeChange = layoutViewModel::setCardImageSize,

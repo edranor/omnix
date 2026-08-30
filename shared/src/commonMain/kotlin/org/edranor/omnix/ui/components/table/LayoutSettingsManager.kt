@@ -254,11 +254,11 @@ class LayoutSettingsManager(
         val layoutElementsJson = layout.properties["layoutElements"]
         val layoutElements = if (layoutElementsJson != null && layoutElementsJson.startsWith("[")) {
             try {
-                kotlinx.serialization.json.Json.decodeFromString<List<LayoutNode>>(layoutElementsJson)
+                this.json.decodeFromString<List<LayoutNode>>(layoutElementsJson)
             } catch (e: Exception) {
                 // Migration path: Try parsing as old List<String>
                 try {
-                    val stringList = kotlinx.serialization.json.Json.decodeFromString<List<String>>(layoutElementsJson)
+                    val stringList = this.json.decodeFromString<List<String>>(layoutElementsJson)
                     stringList.map { str ->
                         when {
                             str.startsWith("__section:") -> SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = str.removePrefix("__section:"))
@@ -268,6 +268,7 @@ class LayoutSettingsManager(
                         }
                     }
                 } catch (e2: Exception) {
+                    println("Failed to decode layoutElements: ${e.message}")
                     emptyList()
                 }
             }
@@ -289,7 +290,7 @@ class LayoutSettingsManager(
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val props = layout.properties.toMutableMap()
-        props["layoutElements"] = kotlinx.serialization.json.Json.encodeToString(layoutElements)
+        props["layoutElements"] = this.json.encodeToString(layoutElements)
         saveLayout(layout.copy(properties = props))
     }
 

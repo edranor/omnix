@@ -368,9 +368,17 @@ class CatalogLayoutViewModel(
         // removed saveVisibleColumns
     }
 
-    fun resetToBlueprint() {
+    fun resetTableToBlueprint() {
         val catId = activeCategoryId.value
-        settingsManager.resetAllLayouts(catId)
+        settingsManager.resetLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_TABLE)
+        settingsManager.resetLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD)
+        settingsManager.resetLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_GALLERY)
+        loadSettingsForCategory()
+    }
+
+    fun resetDetailToBlueprint() {
+        val catId = activeCategoryId.value
+        settingsManager.resetLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_DETAILS)
         loadSettingsForCategory()
     }
 
