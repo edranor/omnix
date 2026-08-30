@@ -559,7 +559,7 @@ fun CatalogScreen(
                             TooltipDefaults.rememberTooltipPositionProvider(
                                 positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
                             ),
-                        tooltip = { PlainTooltip { Text("Layout Settings") } },
+                        tooltip = { PlainTooltip { Text("Table Layout Settings") } },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(
@@ -574,7 +574,7 @@ fun CatalogScreen(
                         ) {
                             androidx.compose.material3.Icon(
                                 imageVector = Icons.Outlined.ViewQuilt,
-                                contentDescription = "Layout Settings",
+                                contentDescription = "Table Layout Settings",
                                 tint =
                                     if (activeCategoryId != null) {
                                         MaterialTheme.colorScheme.onPrimaryContainer

@@ -349,13 +349,13 @@ fun EditItemDialog(
                                 TooltipDefaults.rememberTooltipPositionProvider(
                                     positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
                                 ),
-                            tooltip = { PlainTooltip { Text("Layout Settings") } },
+                            tooltip = { PlainTooltip { Text("Detail Layout Settings") } },
                             state = rememberTooltipState(),
                         ) {
                             androidx.compose.material3.IconButton(onClick = { isSchemaEditMode = !isSchemaEditMode }) {
                                 androidx.compose.material3.Icon(
                                     androidx.compose.material.icons.Icons.Outlined.ViewQuilt,
-                                    contentDescription = "Layout Settings",
+                                    contentDescription = "Detail Layout Settings",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }

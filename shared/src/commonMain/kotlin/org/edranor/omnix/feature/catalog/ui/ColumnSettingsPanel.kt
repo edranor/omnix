@@ -774,10 +774,10 @@ private fun ColumnSettingsRow(
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
-                IconButton(onClick = { onColumnToggle(column) }, modifier = Modifier.size(24.dp).padding(end = 12.dp)) {
+                TooltipIconButton(text = "Remove Field", onClick = { onColumnToggle(column) }, modifier = Modifier.size(24.dp).padding(end = 12.dp)) {
                     Icon(
                         Icons.Outlined.RemoveCircleOutline,
-                        contentDescription = "Remove Column",
+                        contentDescription = "Remove Field",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

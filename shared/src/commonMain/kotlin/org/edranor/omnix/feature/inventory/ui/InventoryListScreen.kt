@@ -415,7 +415,7 @@ fun InventoryListScreen(
                     }
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
-                        tooltip = { PlainTooltip { Text("Layout Settings") } },
+                        tooltip = { PlainTooltip { Text("Table Layout Settings") } },
                         state = rememberTooltipState(),
                     ) {
                         IconButton(onClick = {
@@ -425,7 +425,7 @@ fun InventoryListScreen(
                                 showSortBar = false
                             }
                         }) {
-                            Icon(Icons.Outlined.ViewQuilt, contentDescription = "Layout Settings")
+                            Icon(Icons.Outlined.ViewQuilt, contentDescription = "Table Layout Settings")
                         }
                     }
                     val layoutState by layoutViewModel.state.collectAsState()
