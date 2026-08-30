@@ -69,15 +69,19 @@ fun EditLayoutSettingsPanel(
                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Edit Layout Options",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.weight(1f),
-                )
-                TooltipIconButton(text = "Close", onClick = onClose) {
-                    Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
+                if (panelOnLeft) {
+                    TooltipIconButton(text = "Collapse Panel", onClick = onClose) {
+                        Icon(imageVector = Icons.Outlined.ChevronLeft, contentDescription = "Collapse Panel")
+                    }
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                TooltipIconButton(text = "Open Category Schema Editor", onClick = onOpenSchemaEditor) {
+                    Icon(imageVector = Icons.Outlined.Code, contentDescription = "Open Schema Editor")
+                }
+                if (!panelOnLeft) {
+                    TooltipIconButton(text = "Collapse Panel", onClick = onClose) {
+                        Icon(imageVector = Icons.Outlined.ChevronRight, contentDescription = "Collapse Panel")
+                    }
                 }
             }
 
@@ -88,12 +92,7 @@ fun EditLayoutSettingsPanel(
                 modifier = Modifier.padding(bottom = Dimens.paddingMedium),
             )
 
-            OutlinedButton(
-                onClick = onOpenSchemaEditor,
-                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
-            ) {
-                Text("Open Global Schema Editor")
-            }
+
 
             var showAddSection by remember { mutableStateOf(false) }
             var showAddMenu by remember { mutableStateOf(false) }
@@ -104,12 +103,10 @@ fun EditLayoutSettingsPanel(
                 it.type != "section" && it.type != "spacer" && it.type != "image" && !usedFields.contains("dyn_${it.name}") && !usedFields.contains("fix_${it.name}") && !it.visibility.ignored
             }.sortedBy { (it.label ?: it.name).lowercase() }
 
-            Row(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Add Layout Element", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                
+            Row(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall), horizontalArrangement = Arrangement.End) {
                 Box {
-                    IconButton(onClick = { showAddMenu = true }) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Add")
+                    TooltipIconButton(text = "Add Layout Element", onClick = { showAddMenu = true }) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Add Layout Element")
                     }
                     
                     DropdownMenu(

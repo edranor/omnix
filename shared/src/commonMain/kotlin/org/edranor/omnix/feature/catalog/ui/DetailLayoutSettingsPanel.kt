@@ -80,51 +80,16 @@ fun DetailLayoutSettingsPanel(
                         Icon(imageVector = androidx.compose.material.icons.Icons.Outlined.ChevronLeft, contentDescription = "Collapse Panel")
                     }
                 }
-                Text(
-                    text = "Details View Layout",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.weight(1f),
-                )
-                
-                
-                
-                
+                Spacer(modifier = Modifier.weight(1f))
+                TooltipIconButton(text = "Open Category Schema Editor", onClick = onOpenSchemaEditor) {
+                    Icon(androidx.compose.material.icons.Icons.Outlined.Code, contentDescription = "Open Schema Editor")
+                }
                 TooltipIconButton(text = "Reset to Blueprint", onClick = onResetToBlueprint) {
                     Icon(androidx.compose.material.icons.Icons.Outlined.Refresh, contentDescription = "Reset to Blueprint")
                 }
                 TooltipIconButton(text = "Switch Sides", onClick = onToggleSide) {
                     Icon(androidx.compose.material.icons.Icons.Outlined.SwapHoriz, contentDescription = "Switch Sides")
                 }
-                TooltipIconButton(text = "Open Category Schema Editor", onClick = onOpenSchemaEditor) {
-                    Icon(androidx.compose.material.icons.Icons.Outlined.Code, contentDescription = "Open Schema Editor")
-                }
-                androidx.compose.foundation.layout.Box {
-                    TooltipIconButton(text = "Add Layout Element", onClick = { showAddMenu = true }) {
-                        Icon(androidx.compose.material.icons.Icons.Outlined.Add, contentDescription = "Add Layout Element")
-                    }
-                    androidx.compose.material3.DropdownMenu(
-                        expanded = showAddMenu,
-                        onDismissRequest = { showAddMenu = false }
-                    ) {
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text("Add Section") },
-                            onClick = { showAddSection = true; showAddMenu = false }
-                        )
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text("Add Spacer") },
-                            onClick = { 
-                                val newLayout = layoutElements.toMutableList()
-                                newLayout.add(org.edranor.omnix.ui.components.table.SpacerNode(id = org.edranor.omnix.core.utils.generateUuidString()))
-                                layoutElements = newLayout
-                                onUpdateDetailSettings(newLayout)
-                                showAddMenu = false 
-                            }
-                        )
-                    }
-                }
-                
                 if (!panelOnLeft) {
                     TooltipIconButton(text = "Collapse Panel", onClick = onClose) {
                         Icon(imageVector = androidx.compose.material.icons.Icons.Outlined.ChevronRight, contentDescription = "Collapse Panel")
@@ -207,6 +172,36 @@ fun DetailLayoutSettingsPanel(
                 )
             }
             
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                androidx.compose.foundation.layout.Box {
+                    TooltipIconButton(text = "Add Layout Element", onClick = { showAddMenu = true }) {
+                        Icon(androidx.compose.material.icons.Icons.Outlined.Add, contentDescription = "Add Layout Element")
+                    }
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = showAddMenu,
+                        onDismissRequest = { showAddMenu = false }
+                    ) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Add Section") },
+                            onClick = { showAddSection = true; showAddMenu = false }
+                        )
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Add Spacer") },
+                            onClick = { 
+                                val newLayout = layoutElements.toMutableList()
+                                newLayout.add(org.edranor.omnix.ui.components.table.SpacerNode(id = org.edranor.omnix.core.utils.generateUuidString()))
+                                layoutElements = newLayout
+                                onUpdateDetailSettings(newLayout)
+                                showAddMenu = false 
+                            }
+                        )
+                    }
+                }
+            }
+
             val listState = rememberLazyListState()
             val reorderableState =
                 rememberReorderableLazyListState(listState) { from, to ->
