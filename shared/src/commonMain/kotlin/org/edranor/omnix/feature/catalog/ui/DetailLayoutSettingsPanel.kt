@@ -241,8 +241,6 @@ fun DetailLayoutSettingsPanel(
                 )
             }
             
-            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-
             val listState = rememberLazyListState()
             val reorderableState =
                 rememberReorderableLazyListState(listState) { from, to ->
