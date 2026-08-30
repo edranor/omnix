@@ -145,6 +145,39 @@ fun DetailLayoutSettingsPanel(
                 modifier = Modifier.padding(bottom = Dimens.paddingMedium),
             )
 
+            var layoutOptionsExpanded by remember { mutableStateOf(false) }
+            
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { layoutOptionsExpanded = !layoutOptionsExpanded }.padding(vertical = Dimens.paddingSmall),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Layout Options", style = MaterialTheme.typography.titleSmall)
+                Icon(
+                    imageVector = if (layoutOptionsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = if (layoutOptionsExpanded) "Collapse" else "Expand",
+                )
+            }
+
+            androidx.compose.animation.AnimatedVisibility(visible = layoutOptionsExpanded) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (onUpdateShowCatalogsAsTab != null) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Show Catalogs as Tab", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Switch(checked = showCatalogsAsTab, onCheckedChange = onUpdateShowCatalogsAsTab)
+                        }
+                    }
+                    if (onUpdateShowTagsAsTab != null) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Show Tags as Tab", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Switch(checked = showTagsAsTab, onCheckedChange = onUpdateShowTagsAsTab)
+                        }
+                    }
+                }
+            }
+            
+            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+
             OutlinedButton(
                 onClick = onOpenSchemaEditor,
                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
