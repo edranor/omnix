@@ -414,28 +414,7 @@ fun EditLayoutSettingsPanel(
                                                 Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
                                                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                                    Text("Align: ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(60.dp))
-                                                    
-                                                    val alignNext = mapOf("left" to "center", "center" to "right", "right" to "left")
-                                                    val alignIcon = mapOf(
-                                                        "left" to androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignLeft,
-                                                        "center" to androidx.compose.material.icons.Icons.Outlined.FormatAlignCenter,
-                                                        "right" to androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignRight
-                                                    )
-                                                    
-                                                    IconButton(
-                                                        onClick = {
-                                                            val nextAlign = alignNext[element.alignment] ?: "left"
-                                                            val newLayout = layoutElements.map { if (it.id == element.id) element.copy(alignment = nextAlign) else it }
-                                                            layoutElements = newLayout
-                                                            onUpdateEditSettings(newLayout)
-                                                        },
-                                                        modifier = Modifier.size(32.dp).padding(end = 12.dp)
-                                                    ) {
-                                                        Icon(alignIcon[element.alignment] ?: androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignLeft, contentDescription = "Align", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                                                    }
-                                                    
-                                                    Text("Width: ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(50.dp).padding(start = 8.dp))
+                                                    Text("Width: ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(60.dp))
                                                     
                                                     var widthDropdownExpanded by remember { mutableStateOf(false) }
                                                     val widthOptions = listOf("x-small" to "X-Small (¼)", "small" to "Small (⅓)", "medium" to "Medium (½)", "large" to "Large (⅔)", "x-large" to "X-Large (¾)", "full" to "Full Width")
@@ -460,6 +439,27 @@ fun EditLayoutSettingsPanel(
                                                                 )
                                                             }
                                                         }
+                                                    }
+                                                    
+                                                    Text("Align: ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(50.dp).padding(start = 12.dp))
+                                                    
+                                                    val alignNext = mapOf("left" to "center", "center" to "right", "right" to "left")
+                                                    val alignIcon = mapOf(
+                                                        "left" to androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignLeft,
+                                                        "center" to androidx.compose.material.icons.Icons.Outlined.FormatAlignCenter,
+                                                        "right" to androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignRight
+                                                    )
+                                                    
+                                                    IconButton(
+                                                        onClick = {
+                                                            val nextAlign = alignNext[element.alignment] ?: "left"
+                                                            val newLayout = layoutElements.map { if (it.id == element.id) element.copy(alignment = nextAlign) else it }
+                                                            layoutElements = newLayout
+                                                            onUpdateEditSettings(newLayout)
+                                                        },
+                                                        modifier = Modifier.size(32.dp).padding(start = 4.dp)
+                                                    ) {
+                                                        Icon(alignIcon[element.alignment] ?: androidx.compose.material.icons.Icons.AutoMirrored.Filled.FormatAlignLeft, contentDescription = "Align", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                                                     }
                                                 }
 
