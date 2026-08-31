@@ -79,7 +79,7 @@ fun CoreSchemaEditorDialog(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("DB Column", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(0.3f))
+                    Text("Core Property", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(0.3f))
                     Text("Alias", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(0.35f))
                     Text("Display Label", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(0.35f))
                 }
