@@ -131,7 +131,7 @@ fun BulkImportPreviewDialog(
                     val failedCount = importFiles.count { it.status == ImportStatus.FAILED }
                     Text(
                         text = "${files.size} files processed with $failedCount errors.",
-                        color = if (failedCount > 0) MaterialTheme.colorScheme.error else Color(0xFF2E7D32),
+                        color = if (failedCount > 0) MaterialTheme.colorScheme.error else org.edranor.omnix.theme.SuccessGreen,
                         fontWeight = FontWeight.Bold,
                     )
                     Spacer(modifier = Modifier.height(8.dp))

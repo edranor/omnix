@@ -68,19 +68,19 @@ fun VariantBadges(
         val isDark = androidx.compose.foundation.isSystemInDarkTheme()
 
         // Major: Pastel Blue
-        val majorBgBase = if (isDark) Color(0xFF004A77) else Color(0xFFCDE5FF)
-        val majorBg = if (isDark) Color(0xFF003355) else Color(0xFFE8F2FF)
-        val majorText = if (isDark) Color(0xFFCDE5FF) else Color(0xFF003355)
+        val majorBgBase = if (isDark) org.edranor.omnix.theme.BadgeMajorBgBaseDark else org.edranor.omnix.theme.BadgeMajorBgBaseLight
+        val majorBg = if (isDark) org.edranor.omnix.theme.BadgeMajorBgDark else org.edranor.omnix.theme.BadgeMajorBgLight
+        val majorText = if (isDark) org.edranor.omnix.theme.BadgeMajorTextDark else org.edranor.omnix.theme.BadgeMajorTextLight
 
         // Minor: Pastel Green
-        val minorBgBase = if (isDark) Color(0xFF2E6B4C) else Color(0xFFD1F0E0)
-        val minorBg = if (isDark) Color(0xFF1B402D) else Color(0xFFEAF8F0)
-        val minorText = if (isDark) Color(0xFFD1F0E0) else Color(0xFF1B402D)
+        val minorBgBase = if (isDark) org.edranor.omnix.theme.BadgeMinorBgBaseDark else org.edranor.omnix.theme.BadgeMinorBgBaseLight
+        val minorBg = if (isDark) org.edranor.omnix.theme.BadgeMinorBgDark else org.edranor.omnix.theme.BadgeMinorBgLight
+        val minorText = if (isDark) org.edranor.omnix.theme.BadgeMinorTextDark else org.edranor.omnix.theme.BadgeMinorTextLight
 
         // Overprint: Toned down Gold / Sand
-        val ovpBgBase = if (isDark) Color(0xFF6B5630) else Color(0xFFF5E6C4)
-        val ovpBg = if (isDark) Color(0xFF3D3220) else Color(0xFFFDF7EB)
-        val ovpText = if (isDark) Color(0xFFE3D1A5) else Color(0xFF5A4A29)
+        val ovpBgBase = if (isDark) org.edranor.omnix.theme.BadgeOvpBgBaseDark else org.edranor.omnix.theme.BadgeOvpBgBaseLight
+        val ovpBg = if (isDark) org.edranor.omnix.theme.BadgeOvpBgDark else org.edranor.omnix.theme.BadgeOvpBgLight
+        val ovpText = if (isDark) org.edranor.omnix.theme.BadgeOvpTextDark else org.edranor.omnix.theme.BadgeOvpTextLight
 
         if (item.majorVariantRootSourceRef != null && onLoadMajorVariants != null) {
             val isBase = item.sourceRef == item.majorVariantRootSourceRef

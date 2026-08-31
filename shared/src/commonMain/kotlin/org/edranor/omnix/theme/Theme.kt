@@ -25,6 +25,31 @@ val PrimaryBlue = Color(0xFF1976D2)
 val PrimaryDarkBlue = Color(0xFF004BA0)
 val SecondaryTeal = Color(0xFF009688)
 
+// Semantic UI Colors
+val SuccessGreen = Color(0xFF2E7D32)
+
+// Badge Colors - Light Theme
+val BadgeMajorBgBaseLight = Color(0xFFCDE5FF)
+val BadgeMajorBgLight = Color(0xFFE8F2FF)
+val BadgeMajorTextLight = Color(0xFF003355)
+val BadgeMinorBgBaseLight = Color(0xFFD1F0E0)
+val BadgeMinorBgLight = Color(0xFFEAF8F0)
+val BadgeMinorTextLight = Color(0xFF1B402D)
+val BadgeOvpBgBaseLight = Color(0xFFF5E6C4)
+val BadgeOvpBgLight = Color(0xFFFDF7EB)
+val BadgeOvpTextLight = Color(0xFF5A4A29)
+
+// Badge Colors - Dark Theme
+val BadgeMajorBgBaseDark = Color(0xFF004A77)
+val BadgeMajorBgDark = Color(0xFF003355)
+val BadgeMajorTextDark = Color(0xFFCDE5FF)
+val BadgeMinorBgBaseDark = Color(0xFF2E6B4C)
+val BadgeMinorBgDark = Color(0xFF1B402D)
+val BadgeMinorTextDark = Color(0xFFD1F0E0)
+val BadgeOvpBgBaseDark = Color(0xFF6B5630)
+val BadgeOvpBgDark = Color(0xFF3D3220)
+val BadgeOvpTextDark = Color(0xFFE3D1A5)
+
 /**
  * The light color scheme for the application.
  */

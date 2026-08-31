@@ -142,11 +142,7 @@ fun App(
         if (isDark) {
             DarkColors
         } else {
-            LightColors.copy(
-                background = Color.White,
-                surface = Color.White,
-                surfaceVariant = Color(0xFFFAFAFA),
-            )
+            LightColors
         }
 
     val koinContent: @Composable () -> Unit = {
