@@ -55,6 +55,7 @@ class CatalogViewModel(
     private val jsonExporter: org.edranor.omnix.exporter.JsonExporter? = null,
     private val toolExecutor: org.edranor.omnix.feature.catalog.domain.ToolExecutor? = null,
     private val customToolsManager: org.edranor.omnix.core.domain.tools.CustomToolsManager? = null,
+    private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager,
 ) : ViewModel() {
     private val _customTools = kotlinx.coroutines.flow.MutableStateFlow<List<org.edranor.omnix.core.domain.tools.CustomTool>>(emptyList())
     val customTools: kotlinx.coroutines.flow.StateFlow<List<org.edranor.omnix.core.domain.tools.CustomTool>> = _customTools.asStateFlow()
@@ -519,10 +520,11 @@ class CatalogViewModel(
         return try {
             val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
             if (category.schemaDefinition.isNotBlank()) {
-                jsonParser.decodeFromString(
+                val raw = jsonParser.decodeFromString(
                     kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
                     category.schemaDefinition,
                 )
+                coreSchemaManager.normalizeCategorySchema(raw)
             } else {
                 emptyList()
             }
@@ -560,12 +562,13 @@ class CatalogViewModel(
                         kotlinx.serialization.json.Json.parseToJsonElement(if (schemaStr.isBlank()) "[]" else schemaStr).let {
                             if (it is kotlinx.serialization.json.JsonArray) it else kotlinx.serialization.json.JsonArray(emptyList())
                         }
-                    kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
+                    val raw = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
                         kotlinx.serialization.builtins.ListSerializer(
                             org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
                         ),
                         jsonArray,
                     )
+                    coreSchemaManager.normalizeCategorySchema(raw)
                 } catch (e: Exception) {
                     emptyList()
                 }

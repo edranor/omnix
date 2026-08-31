@@ -54,6 +54,7 @@ class ItemDetailsViewModel(
     private val customToolsManager: CustomToolsManager? = null,
     private val toolExecutor: ToolExecutor? = null,
     private val databaseSettingsRepository: org.edranor.omnix.data.repository.DatabaseSettingsRepository? = null,
+    private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager,
 ) : ViewModel() {
     private val _customTools = MutableStateFlow<List<CustomTool>>(emptyList())
     val customTools: StateFlow<List<CustomTool>> = _customTools.asStateFlow()
@@ -267,8 +268,9 @@ class ItemDetailsViewModel(
                     val schemaStr = category?.schemaDefinition
                     if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
                         try {
-                            val rules =
+                            val rawRules =
                                 jsonParser.decodeFromString<List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>(schemaStr)
+                            val rules = coreSchemaManager.normalizeCategorySchema(rawRules)
                             _validationRules.value = rules
 
                             val autocompleteMap = mutableMapOf<String, List<String>>()
