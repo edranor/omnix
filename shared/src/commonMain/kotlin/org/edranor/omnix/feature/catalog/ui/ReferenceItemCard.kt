@@ -211,7 +211,6 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                         .size(imageSize.dp),
                                 contentScale = ContentScale.Fit,
                                 alignment = Alignment.Center,
-                                backgroundColor = Color(0xFF1A1A1A),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp),
                                 interactionSource = imageInteractionSource,
                             )

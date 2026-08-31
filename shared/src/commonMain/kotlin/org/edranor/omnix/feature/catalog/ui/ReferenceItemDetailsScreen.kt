@@ -581,7 +581,7 @@ fun ReferenceItemDetailsScreen(
                                             aliases = aliases,
                                         )
                                     }
-                                    "Images" -> ImagesTab(currentItem, viewModel::loadImageBlob)
+                                    "Images" -> ImagesTab(currentItem, viewModel::loadImageBlob, layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground)
                                     "Catalogs" -> CatalogsTab(currentItem)
                                     "Tags" -> {
                                         val validationRulesMap = viewModel.validationRules.collectAsState().value.associateBy { it.name }
@@ -763,6 +763,7 @@ private fun DetailsTab(
     onToggleTag: ((String, Boolean) -> Unit)? = null,
     tagsFieldName: String = "",
     aliases: List<String> = emptyList(),
+    imageBackground: String = "black",
 ) {
     Column(
         modifier =
@@ -1094,7 +1095,7 @@ private fun DetailsTab(
 
                     Box(modifier = Modifier.weight(cols.toFloat())) {
                         if (isImages) {
-                            EmbeddedImageGallery(item, onLoadImageBlob, Modifier.fillMaxWidth().aspectRatio(1f))
+                            EmbeddedImageGallery(item, onLoadImageBlob, imageBackground, Modifier.fillMaxWidth().aspectRatio(1f))
                         } else {
                             val fields = fieldsBySection[secName] ?: emptyList()
                             val items = fields.map { getFieldValue(it) }
@@ -1151,6 +1152,7 @@ private fun DetailGrid(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     columns: Int = 2,
     arrangeVertically: Boolean = false,
+    imageBackground: String = "black",
 ) {
     val validItems = items.filter { !it.value.isNullOrBlank() || it.value == "BLANK_VALUE" || it.showIfEmpty }
     if (validItems.isEmpty()) return
@@ -1181,7 +1183,7 @@ private fun DetailGrid(
             columnSpans = itemSpans,
         ) {
             validItems.forEachIndexed { index, item ->
-                DetailRow(item.label, item.value, itemSpans[index], labelWidth, refItem, onLoadImageBlob, item.wrap, item.alignment)
+                DetailRow(item.label, item.value, itemSpans[index], labelWidth, refItem, onLoadImageBlob, item.wrap, item.alignment, imageBackground = imageBackground)
             }
         }
     }
@@ -1198,6 +1200,7 @@ private fun DetailSection(
     arrangeVertically: Boolean = false,
     modifier: Modifier = Modifier,
     alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center,
+    imageBackground: String = "black",
 ) {
     val validItems = items.filter { !it.value.isNullOrBlank() || it.value == "BLANK_VALUE" || it.showIfEmpty }
     if (validItems.isEmpty() && items.isNotEmpty()) return
@@ -1218,7 +1221,7 @@ private fun DetailSection(
             )
 
             if (validItems.isNotEmpty()) {
-                DetailGrid(validItems, refItem, onLoadImageBlob, columns, arrangeVertically)
+                DetailGrid(validItems, refItem, onLoadImageBlob, columns, arrangeVertically, imageBackground)
             }
         }
     }
@@ -1236,6 +1239,7 @@ private fun DetailRow(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     wrapValue: Boolean = true,
     alignmentValue: String = "center",
+    imageBackground: String = "black",
 ) {
     if (value == "__IMAGE_GALLERY__" && refItem != null && onLoadImageBlob != null) {
         val align =
@@ -1258,7 +1262,7 @@ private fun DetailRow(
                 elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp),
                 shape = androidx.compose.material3.MaterialTheme.shapes.medium,
             ) {
-                EmbeddedImageGallery(refItem, onLoadImageBlob, Modifier.heightIn(max = 250.dp), align)
+                EmbeddedImageGallery(refItem, onLoadImageBlob, imageBackground, Modifier.heightIn(max = 250.dp), align)
             }
         }
         return
@@ -1531,6 +1535,7 @@ private fun CatalogsTab(item: org.edranor.omnix.feature.catalog.domain.Reference
 private fun ImagesTab(
     item: ReferenceItemModel,
     onLoadImageBlob: suspend (String) -> ByteArray?,
+    imageBackground: String = "black",
 ) {
     val allImages =
         buildList {
@@ -1569,10 +1574,7 @@ private fun ImagesTab(
                             contentAlignment = Alignment.Center,
                         ) {
                             Surface(
-                                color =
-                                    parseImageBackground(
-                                        layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
-                                    ),
+                                color = parseImageBackground(imageBackground),
                                 modifier = Modifier.wrapContentSize(),
                             ) {
                                 CatalogItemImage(
@@ -1998,6 +2000,7 @@ private fun InventoryTab(
 fun EmbeddedImageGallery(
     item: ReferenceItemModel,
     onLoadImageBlob: suspend (String) -> ByteArray?,
+    imageBackground: String = "black",
     modifier: Modifier = Modifier,
     alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center,
 ) {
@@ -2059,7 +2062,7 @@ fun EmbeddedImageGallery(
                         }
 
                     Surface(
-                        color = parseImageBackground(layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground),
+                        color = parseImageBackground(imageBackground),
                         modifier = surfaceModifier,
                     ) {
                         CatalogItemImage(

@@ -17,6 +17,8 @@
 
 package org.edranor.omnix.ui.components.table
 
+import org.edranor.omnix.feature.catalog.ui.parseImageBackground
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
