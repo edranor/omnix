@@ -1324,37 +1324,6 @@ private fun DetailRow(
         return
     }
 
-    val isDefaultAlign = alignmentValue.equals("start", ignoreCase = true) || alignmentValue.isBlank()
-    if (!isDefaultAlign) {
-        val arrangement = if (alignmentValue.equals("end", ignoreCase = true)) Arrangement.End else Arrangement.Center
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = arrangement,
-            verticalAlignment = Alignment.Top,
-        ) {
-            if (label.isNotBlank()) {
-                Text(
-                    text = "$label: ",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = if (value.isNullOrBlank()) "n/a" else value,
-                style = MaterialTheme.typography.bodyMedium,
-                color =
-                    if (value.isNullOrBlank()) {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                            alpha = 0.5f,
-                        )
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-            )
-        }
-        return
-    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
