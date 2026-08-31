@@ -1291,13 +1291,14 @@ private fun DetailRow(
             contentAlignment = align,
         ) {
             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                val cardBg = org.edranor.omnix.feature.catalog.ui.parseImageBackground(imageBackground)
                 Card(
                     modifier = Modifier.wrapContentWidth().heightIn(max = 250.dp),
                     colors =
                         androidx.compose.material3.CardDefaults.cardColors(
-                            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant,
+                            containerColor = cardBg,
                         ),
-                    elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = if (cardBg == androidx.compose.ui.graphics.Color.Transparent) 0.dp else 2.dp),
                     shape = androidx.compose.material3.MaterialTheme.shapes.medium,
                 ) {
                     EmbeddedImageGallery(refItem, onLoadImageBlob, imageBackground, Modifier.heightIn(max = 250.dp), align)

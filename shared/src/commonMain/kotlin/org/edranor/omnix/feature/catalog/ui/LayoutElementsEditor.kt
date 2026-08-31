@@ -401,7 +401,7 @@ fun LayoutElementsEditor(
                                             },
                                             label = { Text("Caption Expression") },
                                             placeholder = { Text("e.g. \${item.catalog_ref}") },
-                                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                                            modifier = Modifier.fillMaxWidth(),
                                             textStyle = MaterialTheme.typography.bodySmall,
                                             singleLine = true,
                                         )
