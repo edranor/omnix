@@ -158,6 +158,7 @@ fun ReferenceItemDetailsScreen(
                     rules.add(
                         org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                             name = fixedName,
+                            label = coreField.label,
                             type = coreField.type,
                             section = null,
                             visibility =

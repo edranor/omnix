@@ -88,7 +88,7 @@ class CoreSchemaManager(
         val coreSchema = getCoreSchema()
         val mapped = schema.map { field ->
             val normName = field.name
-            val coreField = coreSchema.find { it.name.equals(normName, ignoreCase = true) }
+            val coreField = coreSchema.find { it.name.replace("_", " ").equals(normName.replace("_", " "), ignoreCase = true) }
             field.copy(
                 name = coreField?.name ?: normName, // Ensure exact case from core schema
                 label = field.label?.takeIf { it.isNotBlank() && !it.equals(field.name, ignoreCase = true) } ?: coreField?.label ?: field.label
