@@ -124,11 +124,7 @@ fun DetailLayoutSettingsPanel(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (onUpdateShowCatalogsAsTab != null) {
                         Row(
-                            modifier =
-                                Modifier.fillMaxWidth().padding(
-                                    horizontal = Dimens.paddingSmall,
-                                    vertical = Dimens.paddingExtraSmall,
-                                ),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = 0.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             androidx.compose.material3.Checkbox(checked = showCatalogsAsTab, onCheckedChange = onUpdateShowCatalogsAsTab)
@@ -136,13 +132,10 @@ fun DetailLayoutSettingsPanel(
                             Text("Show Catalogs as Tab", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
+                    
                     if (onUpdateShowTagsAsTab != null) {
                         Row(
-                            modifier =
-                                Modifier.fillMaxWidth().padding(
-                                    horizontal = Dimens.paddingSmall,
-                                    vertical = Dimens.paddingExtraSmall,
-                                ),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = 0.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             androidx.compose.material3.Checkbox(checked = !showTagsAsTab, onCheckedChange = { onUpdateShowTagsAsTab(!it) })
@@ -151,16 +144,25 @@ fun DetailLayoutSettingsPanel(
                         }
                     }
 
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = 0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.Checkbox(
+                            checked = detailSettings.showVariantDescription,
+                            onCheckedChange = { onUpdateDetailSettings(detailSettings.copy(showVariantDescription = it)) },
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Show Variant Description", style = MaterialTheme.typography.bodyMedium)
+                    }
+
                     OutlinedTextField(
                         value = detailSettings.variantHeadingExpression ?: "",
                         onValueChange = {
                             onUpdateDetailSettings(
                                 detailSettings.copy(
                                     variantHeadingExpression =
-                                        it.takeIf {
-                                                s ->
-                                            s.isNotBlank()
-                                        },
+                                        it.takeIf { s -> s.isNotBlank() },
                                 ),
                             )
                         },
@@ -175,10 +177,7 @@ fun DetailLayoutSettingsPanel(
                             onUpdateDetailSettings(
                                 detailSettings.copy(
                                     variantSubHeadingExpression =
-                                        it.takeIf {
-                                                s ->
-                                            s.isNotBlank()
-                                        },
+                                        it.takeIf { s -> s.isNotBlank() },
                                 ),
                             )
                         },
@@ -187,22 +186,12 @@ fun DetailLayoutSettingsPanel(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall),
                     )
 
+                    Spacer(modifier = Modifier.height(16.dp))
+
                     ImageBackgroundDropdown(
                         currentValue = detailSettings.imageBackground,
                         onValueChange = { onUpdateDetailSettings(detailSettings.copy(imageBackground = it)) },
                     )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        androidx.compose.material3.Checkbox(
-                            checked = detailSettings.showVariantDescription,
-                            onCheckedChange = { onUpdateDetailSettings(detailSettings.copy(showVariantDescription = it)) },
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Show Variant Description", style = MaterialTheme.typography.bodyMedium)
-                    }
                 }
             }
 
