@@ -592,7 +592,7 @@ fun ColumnSettingsPanel(
                                     val addableColumnsList =
                                         state.availableColumns.filter {
                                             !state.visibleColumns.contains(it) && (!(state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD) || it.internalName != "image")
-                                        }
+                                        }.sortedBy { it.title.lowercase() }
                                     if (addableColumnsList.isEmpty()) {
                                         androidx.compose.material3.DropdownMenuItem(
                                             text = { Text("No more fields to add") },
@@ -601,14 +601,7 @@ fun ColumnSettingsPanel(
                                     } else {
                                         addableColumnsList.forEach { col ->
                                             androidx.compose.material3.DropdownMenuItem(
-                                                text = { Text(col.title) },
-                                                trailingIcon = {
-                                                    Icon(
-                                                        Icons.Outlined.Add,
-                                                        contentDescription = "Add",
-                                                        modifier = Modifier.size(16.dp),
-                                                    )
-                                                },
+                                                text = { Text("  + ${col.title}") },
                                                 onClick = {
                                                     events.onToggle(col)
                                                     addMenuExpanded = false

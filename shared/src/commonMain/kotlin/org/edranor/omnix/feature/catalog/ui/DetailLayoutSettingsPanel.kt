@@ -267,18 +267,20 @@ fun DetailLayoutSettingsPanel(
                     androidx.compose.material3.DropdownMenu(
                         expanded = showAddMenu,
                         onDismissRequest = { showAddMenu = false },
+                        modifier = Modifier.heightIn(max = 600.dp),
                     ) {
                         androidx.compose.material3.DropdownMenuItem(
-                            text = { Text("Add Section") },
+                            text = { Text("Section") },
                             onClick = {
                                 showAddSection = true
                                 showAddMenu = false
                             },
+                            leadingIcon = { Icon(Icons.Outlined.HorizontalSplit, contentDescription = null) },
                         )
                         androidx.compose.material3.DropdownMenuItem(
-                            text = { Text("Add Spacer") },
+                            text = { Text("Spacer") },
                             onClick = {
-                                val newLayout = layoutElements.toMutableList()
+                                val newLayout = layoutElements.toMutableList<org.edranor.omnix.ui.components.table.LayoutNode>()
                                 newLayout.add(
                                     org.edranor.omnix.ui.components.table.SpacerNode(
                                         id = org.edranor.omnix.core.utils.generateUuidString(),
@@ -288,7 +290,63 @@ fun DetailLayoutSettingsPanel(
                                 onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
                                 showAddMenu = false
                             },
+                            leadingIcon = { Icon(Icons.Outlined.SpaceBar, contentDescription = null) },
                         )
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Image Gallery") },
+                            onClick = {
+                                val newLayout = layoutElements.toMutableList<org.edranor.omnix.ui.components.table.LayoutNode>()
+                                newLayout.add(
+                                    org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString()),
+                                )
+                                layoutElements = newLayout
+                                onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
+                                showAddMenu = false
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                        )
+
+                        HorizontalDivider()
+
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Fields", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+                            onClick = { fieldsExpanded = !fieldsExpanded },
+                            leadingIcon = { Icon(Icons.Outlined.DataArray, contentDescription = null) },
+                            trailingIcon = {
+                                Icon(
+                                    if (fieldsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = null,
+                                )
+                            },
+                        )
+
+                        if (fieldsExpanded) {
+                            if (unusedFields.isEmpty()) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "No unused fields",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    },
+                                    onClick = { },
+                                )
+                            } else {
+                                unusedFields.forEach { field ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text("  + ${field.label ?: field.name}") },
+                                        onClick = {
+                                            val newLayout = layoutElements.toMutableList<org.edranor.omnix.ui.components.table.LayoutNode>()
+                                            newLayout.add(org.edranor.omnix.ui.components.table.FieldNode(id = "dyn_${field.name}"))
+                                            layoutElements = newLayout
+                                            onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
+                                            showAddMenu = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -328,9 +386,7 @@ fun DetailLayoutSettingsPanel(
                                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                             indication = null,
                                         ) {
-                                            if (element is org.edranor.omnix.ui.components.table.FieldNode || element is org.edranor.omnix.ui.components.table.ImageNode) {
-                                                isExpanded = !isExpanded
-                                            }
+                                            isExpanded = !isExpanded
                                         }.padding(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -365,28 +421,6 @@ fun DetailLayoutSettingsPanel(
                                                 maxLines = 1,
                                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                             )
-                                            TooltipIconButton(
-                                                text = "Remove Gallery",
-                                                onClick = {
-                                                    val newLayout = layoutElements.toMutableList()
-                                                    newLayout.remove(element)
-                                                    layoutElements = newLayout
-                                                    onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
-                                                },
-                                                modifier = Modifier.size(24.dp).padding(end = 12.dp),
-                                            ) {
-                                                Icon(
-                                                    Icons.Outlined.RemoveCircleOutline,
-                                                    contentDescription = "Remove Gallery",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                            IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(24.dp)) {
-                                                Icon(
-                                                    if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                                    contentDescription = "Edit",
-                                                )
-                                            }
                                         }
                                         is org.edranor.omnix.ui.components.table.FieldNode -> {
                                             val fieldName = element.id.removePrefix("dyn_").removePrefix("fix_")
@@ -401,47 +435,121 @@ fun DetailLayoutSettingsPanel(
                                                 maxLines = 1,
                                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                             )
-                                            TooltipIconButton(
-                                                text = "Remove Field",
-                                                onClick = {
-                                                    val newLayout = layoutElements.toMutableList()
-                                                    newLayout.remove(element)
-                                                    layoutElements = newLayout
-                                                    onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
-                                                },
-                                                modifier = Modifier.size(24.dp).padding(end = 12.dp),
+                                        }
+                                    }
+
+                                    TooltipIconButton(
+                                        text = "Remove",
+                                        onClick = {
+                                            val newLayout = layoutElements.toMutableList()
+                                            newLayout.remove(element)
+                                            layoutElements = newLayout
+                                            onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
+                                        },
+                                        modifier = Modifier.size(24.dp).padding(end = 4.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.RemoveCircleOutline,
+                                            contentDescription = "Remove",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(24.dp)) {
+                                        Icon(
+                                            if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                            contentDescription = "Edit",
+                                        )
+                                    }
+                                }
+
+                                if (element is org.edranor.omnix.ui.components.table.SectionNode) {
+                                    var showExpressionEditor by remember { mutableStateOf(false) }
+                                    if (showExpressionEditor) {
+                                        FieldExpressionEditorDialog(
+                                            initialExpression = element.name,
+                                            allFields = allFields,
+                                            onConfirm = { newName ->
+                                                val newLayout = layoutElements.map {
+                                                    if (it.id == element.id) element.copy(name = newName) else it
+                                                }
+                                                layoutElements = newLayout
+                                                onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
+                                                showExpressionEditor = false
+                                            },
+                                            onDismiss = { showExpressionEditor = false }
+                                        )
+                                    }
+
+                                    androidx.compose.animation.AnimatedVisibility(visible = isExpanded) {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            androidx.compose.material3.HorizontalDivider(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                                            )
+                                            Column(
+                                                modifier =
+                                                    Modifier.fillMaxWidth().padding(
+                                                        start = 40.dp,
+                                                        end = 8.dp,
+                                                        top = 8.dp,
+                                                        bottom = 16.dp,
+                                                    ),
                                             ) {
-                                                Icon(
-                                                    Icons.Outlined.RemoveCircleOutline,
-                                                    contentDescription = "Remove Field",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                            IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(24.dp)) {
-                                                Icon(
-                                                    if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                                    contentDescription = "Edit",
+                                                OutlinedTextField(
+                                                    value = element.name,
+                                                    onValueChange = { newName ->
+                                                        val newLayout = layoutElements.map {
+                                                            if (it.id == element.id) element.copy(name = newName) else it
+                                                        }
+                                                        layoutElements = newLayout
+                                                        onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
+                                                    },
+                                                    label = { Text("Heading Template (e.g. \${Width})") },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    trailingIcon = {
+                                                        IconButton(onClick = { showExpressionEditor = true }) {
+                                                            Icon(Icons.Outlined.Code, contentDescription = "Expression Editor")
+                                                        }
+                                                    }
                                                 )
                                             }
                                         }
                                     }
+                                }
 
-                                    if (element is org.edranor.omnix.ui.components.table.SectionNode || element is org.edranor.omnix.ui.components.table.SpacerNode) {
-                                        TooltipIconButton(
-                                            text = "Remove",
-                                            onClick = {
-                                                val newLayout = layoutElements.toMutableList()
-                                                newLayout.remove(element)
-                                                layoutElements = newLayout
-                                                onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
-                                            },
-                                            modifier = Modifier.size(24.dp),
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.RemoveCircleOutline,
-                                                contentDescription = "Remove",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                if (element is org.edranor.omnix.ui.components.table.SpacerNode) {
+                                    androidx.compose.animation.AnimatedVisibility(visible = isExpanded) {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            androidx.compose.material3.HorizontalDivider(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
                                             )
+                                            Column(
+                                                modifier =
+                                                    Modifier.fillMaxWidth().padding(
+                                                        start = 40.dp,
+                                                        end = 8.dp,
+                                                        top = 8.dp,
+                                                        bottom = 16.dp,
+                                                    ),
+                                            ) {
+                                                val sizeText = element.size.toString().removeSuffix(".0")
+                                                OutlinedTextField(
+                                                    value = sizeText,
+                                                    onValueChange = { newSizeStr ->
+                                                        val newSize = newSizeStr.toFloatOrNull() ?: element.size
+                                                        val newLayout = layoutElements.map {
+                                                            if (it.id == element.id) element.copy(size = newSize) else it
+                                                        }
+                                                        layoutElements = newLayout
+                                                        onUpdateDetailSettings(detailSettings.copy(layoutElements = newLayout))
+                                                    },
+                                                    label = { Text("Size") },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
                                         }
                                     }
                                 }
