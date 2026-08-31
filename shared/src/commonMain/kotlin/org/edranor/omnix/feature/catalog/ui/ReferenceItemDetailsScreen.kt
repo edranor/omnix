@@ -2078,19 +2078,7 @@ fun EmbeddedImageGallery(
             }
         } else {
             var currentPage by remember(item.id) { mutableStateOf(0) }
-            val currentImagePath = allImages[currentPage.coerceIn(0, allImages.lastIndex)]
-
-            // Load bitmap directly to get aspect ratio for perfect shrink-wrapping of upscaled images!
-            var loadedBitmap by remember(currentImagePath) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-            LaunchedEffect(currentImagePath) {
-                if (currentImagePath.startsWith("db://image/")) {
-                    val id = currentImagePath.removePrefix("db://image/")
-                    val blob = onLoadImageBlob?.invoke(id)
-                    if (blob != null) {
-                        loadedBitmap = org.edranor.omnix.core.utils.decodeImageBitmap(blob, targetSize = 512)
-                    }
-                }
-            }
+            var lastAspect by remember(item.id) { mutableStateOf<Float?>(null) }
 
             Column(
                 modifier = Modifier.wrapContentSize(),
@@ -2098,37 +2086,56 @@ fun EmbeddedImageGallery(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Box(modifier = Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
-                    val aspect =
-                        if (loadedBitmap != null && loadedBitmap!!.height > 0) {
-                            loadedBitmap!!.width.toFloat() / loadedBitmap!!.height.toFloat()
-                        } else {
-                            null
+                    androidx.compose.animation.Crossfade(targetState = currentPage) { page ->
+                        val currentImagePath = allImages[page.coerceIn(0, allImages.lastIndex)]
+                        var loadedBitmap by remember(currentImagePath) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+                        
+                        LaunchedEffect(currentImagePath) {
+                            if (currentImagePath.startsWith("db://image/")) {
+                                val id = currentImagePath.removePrefix("db://image/")
+                                val blob = onLoadImageBlob?.invoke(id)
+                                if (blob != null) {
+                                    val bmp = org.edranor.omnix.core.utils.decodeImageBitmap(blob, targetSize = 512)
+                                    loadedBitmap = bmp
+                                    if (bmp != null && bmp.height > 0) {
+                                        lastAspect = bmp.width.toFloat() / bmp.height.toFloat()
+                                    }
+                                }
+                            }
                         }
+                        
+                        val aspect =
+                            if (loadedBitmap != null && loadedBitmap!!.height > 0) {
+                                loadedBitmap!!.width.toFloat() / loadedBitmap!!.height.toFloat()
+                            } else {
+                                lastAspect
+                            }
 
-                    val surfaceModifier =
-                        if (aspect != null) {
-                            Modifier.aspectRatio(aspect, matchHeightConstraintsFirst = aspect < 1f)
-                        } else {
-                            Modifier.wrapContentSize()
+                        val surfaceModifier =
+                            if (aspect != null) {
+                                Modifier.aspectRatio(aspect, matchHeightConstraintsFirst = aspect < 1f)
+                            } else {
+                                Modifier.wrapContentSize()
+                            }
+
+                        Surface(
+                            color = parseImageBackground(imageBackground),
+                            modifier = surfaceModifier,
+                        ) {
+                            CatalogItemImage(
+                                item = item,
+                                imagePath = currentImagePath,
+                                onLoadImageBlob = onLoadImageBlob,
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 2.dp),
+                                backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                                enableHoverZoom = false,
+                                targetSize = 512,
+                                onLightboxDismissed = { newPage ->
+                                    currentPage = newPage
+                                },
+                            )
                         }
-
-                    Surface(
-                        color = parseImageBackground(imageBackground),
-                        modifier = surfaceModifier,
-                    ) {
-                        CatalogItemImage(
-                            item = item,
-                            imagePath = currentImagePath,
-                            onLoadImageBlob = onLoadImageBlob,
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 2.dp),
-                            backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                            enableHoverZoom = false,
-                            targetSize = 512,
-                            onLightboxDismissed = { newPage ->
-                                currentPage = newPage
-                            },
-                        )
                     }
                 }
 
