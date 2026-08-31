@@ -121,6 +121,7 @@ fun ReferenceItemDetailsScreen(
     layoutViewModel: org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel = koinViewModel(),
     settingsViewModel: org.edranor.omnix.feature.settings.presentation.SettingsViewModel = koinViewModel(),
     catalogViewModel: org.edranor.omnix.feature.catalog.presentation.CatalogViewModel = koinViewModel(),
+    coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager = org.koin.compose.koinInject(),
 ) {
     val searchQuery by catalogViewModel.searchQuery.collectAsState()
     val sortQuery by catalogViewModel.sortQuery.collectAsState()
@@ -147,11 +148,11 @@ fun ReferenceItemDetailsScreen(
     val currentValidationRules by viewModel.validationRules.collectAsState()
     val fullSchema =
         remember(currentValidationRules, allColumns, item?.details) {
-            val rules = currentValidationRules.toMutableList()
+            val rules = coreSchemaManager.normalizeCategorySchema(currentValidationRules).toMutableList()
             val existingNames = rules.map { it.name.lowercase() }.toSet()
             val existingAliases = rules.flatMap { it.import_aliases ?: emptyList() }.map { it.lowercase() }.toSet()
 
-            org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.forEach { coreField ->
+            coreSchemaManager.getCoreSchema().forEach { coreField ->
                 val fixedName = coreField.name
                 if (fixedName.lowercase() !in existingNames && fixedName.lowercase() !in existingAliases) {
                     rules.add(
