@@ -42,6 +42,7 @@ class CategoriesViewModel(
     private val publishersRepository: PublishersRepository?,
     private val referenceItemsRepository: org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository?,
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
+    private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : ViewModel() {
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
     private val prettyJson = kotlinx.serialization.json.Json { prettyPrint = true }
@@ -82,7 +83,12 @@ class CategoriesViewModel(
 
     /** Sets the category that is currently being edited. */
     fun setEditingCategory(category: CategoryModel?) {
-        _editingCategory.value = category
+        if (category != null && coreSchemaManager != null) {
+            val normalized = coreSchemaManager.normalizeCategorySchema(category.schemaDefinition ?: "[]")
+            _editingCategory.value = category.copy(schemaDefinition = normalized)
+        } else {
+            _editingCategory.value = category
+        }
     }
 
     /**
