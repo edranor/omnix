@@ -609,6 +609,28 @@ fun LayoutElementsEditor(
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                "Wrap text to multiple lines",
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
+                                            androidx.compose.material3.Switch(
+                                                checked = element.wrap,
+                                                onCheckedChange = { w ->
+                                                    val newLayout = layoutElements.map {
+                                                        if (it.id == element.id) element.copy(wrap = w) else it
+                                                    }
+                                                    onUpdateLayoutElements(newLayout)
+                                                },
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.height(16.dp))
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.fillMaxWidth(),
                                         ) {
                                             Text(
                                                 "Alignment",
