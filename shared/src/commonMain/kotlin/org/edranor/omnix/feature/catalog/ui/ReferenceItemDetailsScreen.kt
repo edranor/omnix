@@ -652,6 +652,7 @@ fun ReferenceItemDetailsScreen(
                             } else {
                                 DetailLayoutSettingsPanel(
                                     allFields = fullSchema,
+                                    baseSchema = currentValidationRules,
                                     detailSettings = layoutState.detailSettings,
                                     onUpdateDetailSettings = layoutViewModel::updateDetailSettings,
                                     onOpenSchemaEditor = { showSchemaEditor = true },

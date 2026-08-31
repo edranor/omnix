@@ -22,6 +22,7 @@ import org.edranor.omnix.ui.components.table.DetailLayoutSettings
 fun DetailLayoutSettingsPanel(
     allFields: List<FieldDefinition>,
     detailSettings: DetailLayoutSettings,
+    baseSchema: List<FieldDefinition> = allFields,
     onUpdateDetailSettings: (settings: org.edranor.omnix.ui.components.table.DetailLayoutSettings) -> Unit,
     onOpenSchemaEditor: () -> Unit,
     onToggleSide: () -> Unit = {},
@@ -42,7 +43,7 @@ fun DetailLayoutSettingsPanel(
             val fieldsBySection = mutableMapOf<String, MutableList<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>()
             val sectionNames = mutableListOf<String>()
 
-            for (field in allFields) {
+            for (field in baseSchema) {
                 if (field.type == "section") {
                     sectionNames.add(field.name)
                 }
@@ -64,7 +65,7 @@ fun DetailLayoutSettingsPanel(
                 orderedSections.add(defaultSectionName)
             }
             
-            val hasImages = orderedSections.any { it.equals("Images", ignoreCase = true) } || allFields.any { it.type == "image" }
+            val hasImages = orderedSections.any { it.equals("Images", ignoreCase = true) } || baseSchema.any { it.type == "image" }
             if (!hasImages) {
                 if (orderedSections.isNotEmpty()) {
                     orderedSections.add(1, "Images")
