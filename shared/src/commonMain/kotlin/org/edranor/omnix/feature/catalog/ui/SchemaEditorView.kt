@@ -514,7 +514,7 @@ fun SchemaEditorView(
                                             Spacer(modifier = Modifier.height(16.dp))
 
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                                if (field.name == "image" || field.type == "image") {
+                                                if (field.name.equals("image", ignoreCase = true) || field.type.equals("image", ignoreCase = true)) {
                                                     Row(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         modifier = Modifier.padding(bottom = 12.dp),
