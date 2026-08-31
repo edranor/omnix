@@ -1054,7 +1054,7 @@ private fun DetailsTab(
 
         finalSections.forEach { secName ->
             val isImages = secName.equals("Images", ignoreCase = true)
-            val defaultWidth = if (isImages) "small" else "large"
+            val defaultWidth = if (isImages) "small" else "full"
 
             val secDef =
                 schema.firstOrNull { it.type == "section" && it.name.equals(secName, ignoreCase = true) }

@@ -420,9 +420,7 @@ fun LayoutElementsEditor(
 
                                             var widthDropdownExpanded by remember { mutableStateOf(false) }
                                             val widthOptions =
-                                                listOf(
-                                                    "tiny" to "Tiny (⅙)",
-                                                    "x-small" to "X-Small (¼)",
+                                                listOf(                                                    "x-small" to "X-Small (¼)",
                                                     "small" to "Small (⅓)",
                                                     "medium" to "Medium (½)",
                                                     "large" to "Large (⅔)",
