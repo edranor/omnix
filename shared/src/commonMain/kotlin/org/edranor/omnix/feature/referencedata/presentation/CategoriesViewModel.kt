@@ -84,8 +84,18 @@ class CategoriesViewModel(
     /** Sets the category that is currently being edited. */
     fun setEditingCategory(category: CategoryModel?) {
         if (category != null && coreSchemaManager != null) {
-            val normalized = coreSchemaManager.normalizeCategorySchema(category.schemaDefinition ?: "[]")
-            _editingCategory.value = category.copy(schemaDefinition = normalized)
+            val schemaStr = category.schemaDefinition ?: "[]"
+            val schemaFields = try {
+                jsonParser.decodeFromString<List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>(schemaStr)
+            } catch (e: Exception) {
+                emptyList()
+            }
+            val normalized = coreSchemaManager.normalizeCategorySchema(schemaFields)
+            val normalizedStr = kotlinx.serialization.json.Json.encodeToString(
+                kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+                normalized
+            )
+            _editingCategory.value = category.copy(schemaDefinition = normalizedStr)
         } else {
             _editingCategory.value = category
         }

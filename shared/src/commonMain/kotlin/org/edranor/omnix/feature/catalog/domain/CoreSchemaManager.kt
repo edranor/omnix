@@ -110,27 +110,10 @@ class CoreSchemaManager(
         val DEFAULT_SCHEMA =
             listOf(
                 FieldDefinition("image", "Image", "text"),
-                FieldDefinition("country", "Country", "text"),
-                FieldDefinition("catalog_code", "Catalog", "text"),
-                FieldDefinition("issued", "Issued", "text"),
-                FieldDefinition("issue_year", "Year", "text"),
                 FieldDefinition("title", "Title", "text"),
-                FieldDefinition("variant", "Variant", "text"),
-                FieldDefinition("face_value", "Face Value", "text"),
-                FieldDefinition("denomination", "Denomination", "text"),
-                FieldDefinition("source_ref", "Source Ref", "text"),
-                FieldDefinition("data_source", "Data Source", "text"),
-                FieldDefinition("data_source_code", "Data Source Code", "text"),
-                FieldDefinition("publisher", "Publisher", "text"),
+                FieldDefinition("country", "Country", "text"),
+                FieldDefinition("issue_year", "Year", "text"),
                 FieldDefinition("category", "Category", "text"),
-                FieldDefinition("major_variant", "Major Variant", "text"),
-                FieldDefinition("minor_variant", "Minor Variant", "text"),
-                FieldDefinition("overprint", "Overprint", "text"),
-                FieldDefinition("inventory_status", "Status", "text"),
-                FieldDefinition("purchase_price", "Price", "text"),
-                FieldDefinition("acquisition_date", "Date", "text"),
-                FieldDefinition("quantity", "Qty", "text"),
-                FieldDefinition("location", "Location", "text"),
             )
     }
 }
