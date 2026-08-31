@@ -70,9 +70,8 @@ object DerivedFieldsHelper {
 
                 // 2b. Native Fields check
                 if (fieldValue.isNullOrBlank()) {
-                    val normalizedKey = FixedFields.ALL.firstOrNull { it.equals(mappedFieldName, ignoreCase = true) }
-                    if (normalizedKey != null && nativeFields.containsKey(normalizedKey)) {
-                        fieldValue = nativeFields[normalizedKey]
+                    if (nativeFields.containsKey(mappedFieldName)) {
+                        fieldValue = nativeFields[mappedFieldName]
                     }
                 }
 

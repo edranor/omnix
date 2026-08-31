@@ -256,7 +256,7 @@ fun EditDetailsTab(
                             for (itemToRender in itemsToRender) {
                                 val ruleForRemovable = itemToRender as? org.edranor.omnix.feature.catalog.domain.FieldDefinition
                                 val key = ruleForRemovable?.name ?: (itemToRender as String)
-                                val isFixed = org.edranor.omnix.feature.catalog.domain.FixedFields.isFixedField(key)
+                                val isCoreProperty = key.lowercase() in listOf("country", "title", "catalog_code", "source_ref", "data_source", "data_source_code", "publisher", "issued", "issue_year", "face_value", "denomination", "variant", "major_variant", "minor_variant", "overprint", "category")
 
                                 val editorWidthStr = ruleForRemovable?.visibility?.editor_width?.lowercase() ?: "medium"
                                 val itemTwelfths =
@@ -289,15 +289,15 @@ fun EditDetailsTab(
                                 }
 
                                 // Render Fixed Field
-                                if (isFixed) {
+                                if (isCoreProperty) {
                                     Row(
                                         modifier = widthModifier,
                                         horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        val normalizedKey = org.edranor.omnix.feature.catalog.domain.FixedFields.ALL.firstOrNull { it.equals(key, ignoreCase = true) } ?: key
+                                        val normalizedKey = key.lowercase()
                                         when (normalizedKey) {
-                                            org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE -> {
+                                            "title" -> {
                                                 OutlinedTextField(
                                                     value = title,
                                                     onValueChange = onTitleChange,
@@ -308,7 +308,7 @@ fun EditDetailsTab(
                                                     singleLine = !(ruleForRemovable?.wrap ?: false),
                                                 )
                                             }
-                                            org.edranor.omnix.feature.catalog.domain.FixedFields.COUNTRY -> {
+                                            "country" -> {
                                                 OutlinedTextField(
                                                     value = displayCountry,
                                                     onValueChange = onDisplayCountryChange,
@@ -317,7 +317,7 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
-                                            org.edranor.omnix.feature.catalog.domain.FixedFields.PUBLISHER -> {
+                                            "publisher" -> {
                                                 OutlinedTextField(
                                                     value = publisherName,
                                                     onValueChange = onPublisherNameChange,
@@ -326,7 +326,7 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
-                                            org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF -> {
+                                            "catalog_code" -> {
                                                 OutlinedTextField(
                                                     value = catalogRef,
                                                     onValueChange = onCatalogRefChange,
@@ -335,7 +335,7 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
-                                            org.edranor.omnix.feature.catalog.domain.FixedFields.SOURCE_REF -> {
+                                            "source_ref" -> {
                                                 OutlinedTextField(
                                                     value = sourceRef,
                                                     onValueChange = { },
@@ -345,7 +345,7 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
-                                            org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE -> {
+                                            "data_source" -> {
                                                 OutlinedTextField(
                                                     value = item.sourceFullName ?: item.sourceCode ?: "",
                                                     onValueChange = { },
@@ -355,7 +355,7 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
-                                            org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE_CODE -> {
+                                            "data_source_code" -> {
                                                 OutlinedTextField(
                                                     value = item.sourceCode ?: "",
                                                     onValueChange = { },
@@ -365,7 +365,7 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
-                                            org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE -> {
+                                            "issued", "issue_year" -> {
                                                 OutlinedTextField(
                                                     value = issueDate,
                                                     onValueChange = onIssueDateChange,
@@ -374,7 +374,7 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
-                                            org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE -> {
+                                            "face_value" -> {
                                                 OutlinedTextField(
                                                     value = faceValue,
                                                     onValueChange = onFaceValueChange,
@@ -383,18 +383,18 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
-                                            org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION -> {
+                                            "denomination" -> {
                                                 val isReadOnly =
                                                     readOnlyKeys.any {
                                                         it.equals(
-                                                            org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION,
+                                                            "denomination",
                                                             ignoreCase = true,
                                                         )
                                                     }
                                                 if (!isReadOnly) {
                                                     var expanded by remember { mutableStateOf(false) }
                                                     var isTyping by remember { mutableStateOf(false) }
-                                                    val lookupKey = org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION
+                                                    val lookupKey = "denomination"
                                                     val allOptions = autocompleteValues[lookupKey] ?: emptyList()
                                                     val suggestions =
                                                         if (isTyping && !denominationText.isNullOrBlank()) {

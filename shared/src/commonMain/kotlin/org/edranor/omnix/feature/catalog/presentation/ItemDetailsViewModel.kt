@@ -273,10 +273,10 @@ class ItemDetailsViewModel(
 
                             val autocompleteMap = mutableMapOf<String, List<String>>()
                             rules.filter {
-                                it.autocomplete || it.type == "tags" || it.name.equals(org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION, ignoreCase = true)
+                                it.autocomplete || it.type == "tags" || it.name.equals("denomination", ignoreCase = true)
                             }.forEach {
                                     rule ->
-                                if (rule.name.equals(org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION, ignoreCase = true) && item.countryId != null) {
+                                if (rule.name.equals("denomination", ignoreCase = true) && item.countryId != null) {
                                     val denoms = referenceItemsRepository.getDenominationsByCountryId(item.countryId)
                                     autocompleteMap[rule.name] = denoms
                                     return@forEach

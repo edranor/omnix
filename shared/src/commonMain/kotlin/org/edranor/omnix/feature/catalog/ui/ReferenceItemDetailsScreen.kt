@@ -151,12 +151,13 @@ fun ReferenceItemDetailsScreen(
             val existingNames = rules.map { it.name.lowercase() }.toSet()
             val existingAliases = rules.flatMap { it.import_aliases ?: emptyList() }.map { it.lowercase() }.toSet()
 
-            org.edranor.omnix.feature.catalog.domain.FixedFields.ALL.forEach { fixedName ->
+            org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.forEach { coreField ->
+                val fixedName = coreField.name
                 if (fixedName.lowercase() !in existingNames && fixedName.lowercase() !in existingAliases) {
                     rules.add(
                         org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                             name = fixedName,
-                            type = org.edranor.omnix.feature.catalog.domain.FixedFields.getDefaultType(fixedName),
+                            type = coreField.type,
                             section = null,
                             visibility =
                                 org.edranor.omnix.feature.catalog.domain.FieldVisibility(
@@ -988,30 +989,27 @@ private fun DetailsTab(
                 )
             }
 
-            val normalizedKey = org.edranor.omnix.feature.catalog.domain.FixedFields.ALL.firstOrNull { it.equals(key, ignoreCase = true) } ?: key
             val baseValue =
-                if (org.edranor.omnix.feature.catalog.domain.FixedFields.isFixedField(normalizedKey)) {
-                    when (normalizedKey) {
-                        org.edranor.omnix.feature.catalog.domain.FixedFields.COUNTRY -> item.displayCountry
-                        org.edranor.omnix.feature.catalog.domain.FixedFields.TITLE -> item.title
-                        org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF -> item.catalogCode ?: "n/a"
-                        org.edranor.omnix.feature.catalog.domain.FixedFields.SOURCE_REF -> item.sourceRef
-                        org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE -> item.sourceFullName ?: item.sourceCode
-                        org.edranor.omnix.feature.catalog.domain.FixedFields.DATA_SOURCE_CODE -> item.sourceCode
-                        org.edranor.omnix.feature.catalog.domain.FixedFields.PUBLISHER -> item.defaultCatalogFullName ?: item.defaultCatalogName
-                        org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE -> item.issueDate
-                        org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE -> item.displayFaceValue
-                        org.edranor.omnix.feature.catalog.domain.FixedFields.DENOMINATION -> item.displayDenominationName
-                        org.edranor.omnix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION -> item.majorVariantRootSourceRef ?: item.minorVariantRootSourceRef ?: item.overprintRootSourceRef
-                        else -> null
+                when (key.lowercase()) {
+                    "country" -> item.displayCountry
+                    "title" -> item.title
+                    "catalog_code" -> item.catalogCode ?: "n/a"
+                    "source_ref" -> item.sourceRef
+                    "data_source" -> item.sourceFullName ?: item.sourceCode
+                    "data_source_code" -> item.sourceCode
+                    "publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
+                    "issued", "issue_year" -> item.issueDate
+                    "face_value" -> item.displayFaceValue
+                    "denomination" -> item.displayDenominationName
+                    "variant", "major_variant", "minor_variant", "overprint" -> item.majorVariantRootSourceRef ?: item.minorVariantRootSourceRef ?: item.overprintRootSourceRef
+                    else -> {
+                        val aliases = field.import_aliases ?: emptyList()
+                        var v = item.details[key]?.jsonPrimitive?.content ?: aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.content }
+                        if (v == null) {
+                            v = org.edranor.omnix.feature.catalog.domain.JsonPathResolver.resolve(itemContext, key)
+                        }
+                        v
                     }
-                } else {
-                    val aliases = field.import_aliases ?: emptyList()
-                    var v = item.details[key]?.jsonPrimitive?.content ?: aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.content }
-                    if (v == null) {
-                        v = org.edranor.omnix.feature.catalog.domain.JsonPathResolver.resolve(itemContext, key)
-                    }
-                    v
                 }
             return DetailFieldData(
                 field.label ?: field.name,
@@ -1032,10 +1030,10 @@ private fun DetailsTab(
 
                 val normalizedName =
                     when (cleanFieldName.lowercase().replace("_", " ")) {
-                        "catalog ref", "catalog code", "source ref" -> org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF
-                        "issue date" -> org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE
-                        "face value" -> org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE
-                        "variant description" -> org.edranor.omnix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION
+                        "catalog ref", "catalog code", "source ref" -> "catalog_code"
+                        "issue date" -> "issued"
+                        "face value" -> "face_value"
+                        "variant description" -> "variant"
                         else -> cleanFieldName
                     }
 
@@ -1269,10 +1267,10 @@ private fun DetailRow(
 
                 val normalizedName =
                     when (cleanFieldName.lowercase().replace("_", " ")) {
-                        "catalog ref", "catalog code", "source ref" -> org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF
-                        "issue date" -> org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE
-                        "face value" -> org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE
-                        "variant description" -> org.edranor.omnix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION
+                        "catalog ref", "catalog code", "source ref" -> "catalog_code"
+                        "issue date" -> "issued"
+                        "face value" -> "face_value"
+                        "variant description" -> "variant"
                         else -> cleanFieldName
                     }
 
