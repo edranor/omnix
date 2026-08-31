@@ -817,7 +817,7 @@ private fun DetailsTab(
                             org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                                 name = "ImageGallery",
                                 type = "image",
-                                visibility = org.edranor.omnix.feature.catalog.domain.FieldVisibility(editor_width = "full"),
+                                visibility = org.edranor.omnix.feature.catalog.domain.FieldVisibility(editor_width = element.width),
                             ),
                         )
                     }
