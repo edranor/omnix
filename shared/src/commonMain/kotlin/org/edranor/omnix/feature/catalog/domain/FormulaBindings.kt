@@ -40,16 +40,6 @@ object FormulaBindings {
             "source.name" to "sourceFullName",
             "catalog.ref" to "catalogCode",
             "catalog.code" to "catalogCode",
-            "catalog ref" to "catalogCode",
-            "catalog code" to "catalogCode",
-            "publisher" to "defaultCatalogFullName",
-            "country" to "countryName",
-            "issue date" to "issueDate",
-            "face value" to "faceValue",
-            "denomination" to "denominationName",
-            "data source" to "sourceFullName",
-            "data source code" to "sourceCode",
-            "variant description" to "VARIANT_DESCRIPTION",
         )
 
     fun resolveAlias(fieldName: String): String {

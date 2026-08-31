@@ -109,13 +109,7 @@ fun EditDetailsTab(
                         if (it.visibility.in_editor < 0) {
                             false
                         } else if (editSettings != null && editSettings.layoutElements.isNotEmpty()) {
-                            val mappedId =
-                                when (it.name.lowercase()) {
-                                    "issue date" -> "fix_issued"
-                                    "catalog ref" -> "fix_catalog"
-                                    "variant description" -> "fix_variant"
-                                    else -> "fix_${it.name.lowercase().replace(" ", "_")}"
-                                }
+                            val mappedId = "fix_${it.name.lowercase().replace(" ", "_")}"
                             val fixedId =
                                 org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
                                         c ->
@@ -136,13 +130,7 @@ fun EditDetailsTab(
                     detailsList.map { it.first }.filter { key ->
                         val isVisibleInEditor =
                             if (editSettings != null && editSettings.layoutElements.isNotEmpty()) {
-                                val mappedId =
-                                    when (key.lowercase()) {
-                                        "issue date" -> "fix_issued"
-                                        "catalog ref" -> "fix_catalog"
-                                        "variant description" -> "fix_variant"
-                                        else -> "fix_${key.lowercase().replace(" ", "_")}"
-                                    }
+                                val mappedId = "fix_${key.lowercase().replace(" ", "_")}"
                                 val fixedId =
                                     org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
                                             c ->
@@ -189,20 +177,14 @@ fun EditDetailsTab(
                         regex.findAll(rawSectionLabel).forEach { match ->
                             val fieldName = match.groupValues[1].trim()
                             val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
-                            val normalizedName =
-                                when (cleanFieldName.lowercase().replace("_", " ")) {
-                                    "catalog ref", "catalog code", "source ref" -> "Catalog Ref"
-                                    "issue date" -> "Issue Date"
-                                    "face value" -> "Face Value"
-                                    else -> cleanFieldName
-                                }
+                            val normalizedName = cleanFieldName
                             val value =
                                 when (normalizedName.lowercase()) {
-                                    "catalog ref" -> catalogRef.takeIf { it.isNotBlank() } ?: "n/a"
+                                    "catalog_code" -> catalogRef.takeIf { it.isNotBlank() } ?: "n/a"
                                     "title" -> title.takeIf { it.isNotBlank() } ?: "Untitled"
-                                    "issue date" -> issueDate
-                                    "face value" -> faceValue
-                                    "country", "display country" -> displayCountry
+                                    "issued" -> issueDate
+                                    "face_value" -> faceValue
+                                    "country" -> displayCountry
                                     "publisher" -> publisherName
                                     else -> detailsList.firstOrNull { it.first.equals(normalizedName, ignoreCase = true) }?.second ?: ""
                                 }

@@ -92,7 +92,7 @@ fun AdvancedSearchDialog(
                         mapOf(
                             "Title" to "title",
                             "Year" to "year",
-                            "Issue Date" to "issue_date",
+                            "Issued" to "issued",
                             "Face Value" to "face_value",
                             "Catalog Code" to "catalog.code",
                         ),

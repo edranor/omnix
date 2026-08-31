@@ -87,21 +87,7 @@ class CoreSchemaManager(
     fun normalizeCategorySchema(schema: List<FieldDefinition>): List<FieldDefinition> {
         val coreSchema = getCoreSchema()
         val mapped = schema.map { field ->
-            val normName = when (field.name.lowercase().replace("_", " ")) {
-                "catalog ref", "catalog code", "source ref" -> "catalog_code"
-                "issue date" -> "issued"
-                "face value" -> "face_value"
-                "variant description" -> "variant"
-                "data source" -> "data_source"
-                "data source code" -> "data_source_code"
-                "default catref" -> "default_catref"
-                "minor variant" -> "minor_variant"
-                "major variant" -> "major_variant"
-                "issue year" -> "issue_year"
-                else -> field.name
-            }
-            
-            // If the field name changed, or if it doesn't have a label, try to apply the core label
+            val normName = field.name
             val coreField = coreSchema.find { it.name.equals(normName, ignoreCase = true) }
             field.copy(
                 name = coreField?.name ?: normName, // Ensure exact case from core schema

@@ -1029,14 +1029,7 @@ private fun DetailsTab(
                 val fieldName = match.groupValues[1].trim()
                 val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
 
-                val normalizedName =
-                    when (cleanFieldName.lowercase().replace("_", " ")) {
-                        "catalog ref", "catalog code", "source ref" -> "catalog_code"
-                        "issue date" -> "issued"
-                        "face value" -> "face_value"
-                        "variant description" -> "variant"
-                        else -> cleanFieldName
-                    }
+                val normalizedName = cleanFieldName
 
                 val fieldDef =
                     schema.firstOrNull { it.name.equals(normalizedName, ignoreCase = true) }
@@ -1266,14 +1259,7 @@ private fun DetailRow(
                 val fieldName = match.groupValues[1].trim()
                 val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
 
-                val normalizedName =
-                    when (cleanFieldName.lowercase().replace("_", " ")) {
-                        "catalog ref", "catalog code", "source ref" -> "catalog_code"
-                        "issue date" -> "issued"
-                        "face value" -> "face_value"
-                        "variant description" -> "variant"
-                        else -> cleanFieldName
-                    }
+                val normalizedName = cleanFieldName
 
                 val itemContext =
                     kotlinx.serialization.json.Json.encodeToJsonElement(
