@@ -434,7 +434,7 @@ fun LayoutElementsEditor(
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
                                             Text(
-                                                "Width",
+                                                "Width:",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 modifier = Modifier.width(80.dp),
                                             )
@@ -610,35 +610,13 @@ fun LayoutElementsEditor(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
-                                            androidx.compose.material3.Checkbox(
-                                                checked = element.wrap,
-                                                onCheckedChange = { w ->
-                                                    val newLayout = layoutElements.map {
-                                                        if (it.id == element.id) element.copy(wrap = w) else it
-                                                    }
-                                                    onUpdateLayoutElements(newLayout)
-                                                },
-                                            )
                                             Text(
-                                                "Wrap text",
-                                                style = MaterialTheme.typography.bodySmall,
-                                            )
-                                        }
-
-                                        Spacer(modifier = Modifier.height(16.dp))
-
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) {
-                                            Text(
-                                                "Alignment",
+                                                "Alignment:",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 modifier = Modifier.width(80.dp),
                                             )
 
                                             Row(
-                                                modifier = Modifier.weight(1f),
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                             ) {
                                                 TooltipIconButton(
@@ -698,6 +676,22 @@ fun LayoutElementsEditor(
                                                     )
                                                 }
                                             }
+                                            
+                                            Spacer(modifier = Modifier.weight(1f))
+                                            
+                                            androidx.compose.material3.Checkbox(
+                                                checked = element.wrap,
+                                                onCheckedChange = { w ->
+                                                    val newLayout = layoutElements.map {
+                                                        if (it.id == element.id) element.copy(wrap = w) else it
+                                                    }
+                                                    onUpdateLayoutElements(newLayout)
+                                                },
+                                            )
+                                            Text(
+                                                "Wrap",
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
                                         }
 
                                         Spacer(modifier = Modifier.height(16.dp))
@@ -707,7 +701,7 @@ fun LayoutElementsEditor(
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
                                             Text(
-                                                "Width",
+                                                "Width:",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 modifier = Modifier.width(80.dp),
                                             )
