@@ -31,4 +31,11 @@ object DatabaseSettingsEventBus {
     fun notifySettingsImported() {
         _importEvents.tryEmit(Unit)
     }
+
+    private val _categoryEvents = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val categoryEvents: SharedFlow<String> = _categoryEvents
+
+    fun notifyCategoryUpdated(categoryId: String) {
+        _categoryEvents.tryEmit(categoryId)
+    }
 }

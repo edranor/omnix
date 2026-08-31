@@ -145,6 +145,7 @@ class CategoriesRepository(
         val existing = getCategoryById(id)
         val invSchema = existing?.inventorySchemaDefinition ?: "[]"
         queries.updateCategory(code, name, schemaDefinition ?: "[]", invSchema, defaultCatalogId, id)
+        org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyCategoryUpdated(id)
     }
 
     fun deleteCategory(id: String) {

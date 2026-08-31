@@ -60,6 +60,13 @@ class CatalogLayoutViewModel(
                 loadSettingsForCategory()
             }
         }
+        viewModelScope.launch {
+            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.categoryEvents.collect { categoryId ->
+                if (categoryId == activeCategoryId.value) {
+                    loadSettingsForCategory()
+                }
+            }
+        }
     }
 
     fun setActiveCategory(categoryId: String?) {
