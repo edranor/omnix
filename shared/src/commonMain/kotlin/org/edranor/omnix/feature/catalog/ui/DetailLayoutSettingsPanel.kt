@@ -37,27 +37,63 @@ fun DetailLayoutSettingsPanel(
 
     LaunchedEffect(detailSettings) {
         if (detailSettings.layoutElements.isEmpty()) {
-            val defaults =
-                mutableListOf<org.edranor.omnix.ui.components.table.LayoutNode>(
-                    org.edranor.omnix.ui.components.table.SectionNode(
-                        id = org.edranor.omnix.core.utils.generateUuidString(),
-                        name = "General Information",
-                    ),
-                )
-            val visibleFields =
-                allFields.filter {
-                    it.type != "section" && it.type != "spacer" && it.visibility.in_details != -1 && !it.visibility.ignored
-                }.sortedBy { it.visibility.in_details }
+            val defaults = mutableListOf<org.edranor.omnix.ui.components.table.LayoutNode>()
+            val defaultSectionName = "General Information"
+            val fieldsBySection = mutableMapOf<String, MutableList<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>()
+            val sectionNames = mutableListOf<String>()
 
-            defaults.addAll(
-                visibleFields.map {
-                    if (it.type == "image") {
-                        org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString())
+            for (field in allFields) {
+                if (field.type == "section") {
+                    sectionNames.add(field.name)
+                }
+
+                if (field.type != "section" && field.type != "spacer" && field.visibility.in_details >= 0 && !field.visibility.ignored) {
+                    val sec = field.section?.takeIf { it.isNotBlank() } ?: defaultSectionName
+                    fieldsBySection.getOrPut(sec) { mutableListOf() }.add(field)
+                }
+            }
+
+            for (sec in fieldsBySection.keys) {
+                fieldsBySection[sec]?.sortBy { it.visibility.in_details }
+            }
+
+            val orderedSections = mutableListOf<String>()
+            sectionNames.forEach { if (it.lowercase() != defaultSectionName.lowercase()) orderedSections.add(it) }
+
+            if (sectionNames.isNotEmpty() || !fieldsBySection[defaultSectionName].isNullOrEmpty()) {
+                orderedSections.add(defaultSectionName)
+            }
+            
+            val hasImages = orderedSections.any { it.equals("Images", ignoreCase = true) } || allFields.any { it.type == "image" }
+            if (!hasImages) {
+                if (orderedSections.isNotEmpty()) {
+                    orderedSections.add(1, "Images")
+                } else {
+                    orderedSections.add("Images")
+                }
+            }
+
+            for (sec in orderedSections) {
+                val secFields = fieldsBySection[sec]
+                if (secFields.isNullOrEmpty() && sec != "Images") continue
+
+                defaults.add(org.edranor.omnix.ui.components.table.SectionNode(
+                    id = org.edranor.omnix.core.utils.generateUuidString(),
+                    name = sec,
+                ))
+                
+                if (sec == "Images" && !hasImages) {
+                   defaults.add(org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString()))
+                }
+
+                secFields?.forEach { field ->
+                    if (field.type == "image") {
+                        defaults.add(org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString()))
                     } else {
-                        org.edranor.omnix.ui.components.table.FieldNode(id = "dyn_${it.name}")
+                        defaults.add(org.edranor.omnix.ui.components.table.FieldNode(id = "dyn_${field.name}"))
                     }
-                },
-            )
+                }
+            }
 
             layoutElements = defaults
             onUpdateDetailSettings(detailSettings.copy(layoutElements = defaults))
