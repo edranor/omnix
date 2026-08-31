@@ -36,7 +36,7 @@ data class SectionNode(
 @SerialName("spacer")
 data class SpacerNode(
     override val id: String,
-    val size: Float = 1f,
+    val width: String = "medium",
 ) : LayoutNode()
 
 @Serializable

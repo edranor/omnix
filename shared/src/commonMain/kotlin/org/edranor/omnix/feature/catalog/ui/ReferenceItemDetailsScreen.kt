@@ -805,7 +805,7 @@ private fun DetailsTab(
                             if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
                         }
                         fieldsBySection[currentSec]?.add(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = "Spacer_${element.id}", type = "spacer"),
+                            org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = "Spacer_${element.id}", type = "spacer", visibility = org.edranor.omnix.feature.catalog.domain.FieldVisibility(editor_width = element.width)),
                         )
                     }
                     is org.edranor.omnix.ui.components.table.ImageNode -> {
