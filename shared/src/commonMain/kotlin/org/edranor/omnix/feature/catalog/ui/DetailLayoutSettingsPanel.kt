@@ -130,10 +130,10 @@ fun DetailLayoutSettingsPanel(
                                     vertical = Dimens.paddingExtraSmall,
                                 ),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
+                            androidx.compose.material3.Checkbox(checked = showCatalogsAsTab, onCheckedChange = onUpdateShowCatalogsAsTab)
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text("Show Catalogs as Tab", style = MaterialTheme.typography.bodyMedium)
-                            androidx.compose.material3.Switch(checked = showCatalogsAsTab, onCheckedChange = onUpdateShowCatalogsAsTab)
                         }
                     }
                     if (onUpdateShowTagsAsTab != null) {
@@ -144,10 +144,10 @@ fun DetailLayoutSettingsPanel(
                                     vertical = Dimens.paddingExtraSmall,
                                 ),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
+                            androidx.compose.material3.Checkbox(checked = !showTagsAsTab, onCheckedChange = { onUpdateShowTagsAsTab(!it) })
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text("Show Assigned Tags in Details View", style = MaterialTheme.typography.bodyMedium)
-                            androidx.compose.material3.Switch(checked = !showTagsAsTab, onCheckedChange = { onUpdateShowTagsAsTab(!it) })
                         }
                     }
 
@@ -195,13 +195,13 @@ fun DetailLayoutSettingsPanel(
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Show Variant Description", style = MaterialTheme.typography.bodyMedium)
-                        androidx.compose.material3.Switch(
+                        androidx.compose.material3.Checkbox(
                             checked = detailSettings.showVariantDescription,
                             onCheckedChange = { onUpdateDetailSettings(detailSettings.copy(showVariantDescription = it)) },
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Show Variant Description", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }

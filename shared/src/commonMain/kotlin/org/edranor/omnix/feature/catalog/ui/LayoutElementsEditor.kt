@@ -609,13 +609,8 @@ fun LayoutElementsEditor(
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
-                                            Text(
-                                                "Wrap text to multiple lines",
-                                                style = MaterialTheme.typography.bodySmall,
-                                            )
-                                            androidx.compose.material3.Switch(
+                                            androidx.compose.material3.Checkbox(
                                                 checked = element.wrap,
                                                 onCheckedChange = { w ->
                                                     val newLayout = layoutElements.map {
@@ -623,6 +618,10 @@ fun LayoutElementsEditor(
                                                     }
                                                     onUpdateLayoutElements(newLayout)
                                                 },
+                                            )
+                                            Text(
+                                                "Wrap text",
+                                                style = MaterialTheme.typography.bodySmall,
                                             )
                                         }
 
