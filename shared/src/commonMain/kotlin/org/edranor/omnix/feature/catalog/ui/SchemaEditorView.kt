@@ -153,7 +153,7 @@ fun SchemaEditorView(
                                 Icon(
                                     Icons.Outlined.Sync,
                                     contentDescription = "Re-apply Schema to All Items",
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
 

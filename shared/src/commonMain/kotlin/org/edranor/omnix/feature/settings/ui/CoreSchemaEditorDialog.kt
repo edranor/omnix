@@ -1,5 +1,6 @@
 package org.edranor.omnix.feature.settings.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -35,23 +36,27 @@ fun CoreSchemaEditorDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
                 // Toggle
-                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Center) {
-                    SingleChoiceSegmentedButtonRow {
-                        SegmentedButton(
-                            selected = !isGlobalMode,
-                            onClick = { isGlobalMode = false },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                        ) {
-                            Text("This Database Only")
-                        }
-                        SegmentedButton(
-                            selected = isGlobalMode,
-                            onClick = { isGlobalMode = true },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                        ) {
-                            Text("Global Default")
-                        }
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "This Database Only",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.clickable { isGlobalMode = false }.padding(end = 8.dp),
+                        color = if (!isGlobalMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Switch(
+                        checked = isGlobalMode,
+                        onCheckedChange = { isGlobalMode = it }
+                    )
+                    Text(
+                        text = "Global Default",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.clickable { isGlobalMode = true }.padding(start = 8.dp),
+                        color = if (isGlobalMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 Text(

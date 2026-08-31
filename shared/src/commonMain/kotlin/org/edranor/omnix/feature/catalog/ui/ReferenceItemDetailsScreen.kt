@@ -48,6 +48,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.Search
@@ -386,6 +387,23 @@ fun ReferenceItemDetailsScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         var toolsExpanded by remember { mutableStateOf(false) }
+                        
+                        TooltipBox(
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                ),
+                            tooltip = { PlainTooltip { Text("Detail Layout Settings") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = { showSettings = !showSettings }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DisplaySettings,
+                                    contentDescription = "Detail Layout Settings",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         if (customTools.isNotEmpty()) {
                             Box {
                                 TooltipBox(
@@ -505,22 +523,7 @@ fun ReferenceItemDetailsScreen(
                                 )
                             }
                         }
-                        TooltipBox(
-                            positionProvider =
-                                TooltipDefaults.rememberTooltipPositionProvider(
-                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                ),
-                            tooltip = { PlainTooltip { Text("Detail Layout Settings") } },
-                            state = rememberTooltipState(),
-                        ) {
-                            IconButton(onClick = { showSettings = true }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.ViewQuilt,
-                                    contentDescription = "Detail Layout Settings",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+
                         TooltipBox(
                             positionProvider =
                                 TooltipDefaults.rememberTooltipPositionProvider(

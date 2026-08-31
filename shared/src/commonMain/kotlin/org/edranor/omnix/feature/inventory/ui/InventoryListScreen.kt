@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Menu
@@ -425,7 +426,7 @@ fun InventoryListScreen(
                                 showSortBar = false
                             }
                         }) {
-                            Icon(Icons.Outlined.ViewQuilt, contentDescription = "Table Layout Settings")
+                            Icon(Icons.Outlined.DisplaySettings, contentDescription = "Table Layout Settings")
                         }
                     }
                     val layoutState by layoutViewModel.state.collectAsState()
@@ -439,12 +440,7 @@ fun InventoryListScreen(
                         Box {
                             IconButton(onClick = { layoutDropdownExpanded = true }) {
                                 Icon(
-                                    imageVector =
-                                        when (layoutMode) {
-                                            org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> Icons.AutoMirrored.Filled.ViewList
-                                            org.edranor.omnix.ui.components.table.LayoutMode.CARD -> Icons.Outlined.ViewAgenda
-                                            org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> Icons.Outlined.ViewModule
-                                        },
+                                    imageVector = Icons.Outlined.ViewQuilt,
                                     contentDescription = "Change Layout Mode",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

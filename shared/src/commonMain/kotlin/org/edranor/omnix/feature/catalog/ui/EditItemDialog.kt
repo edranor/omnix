@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.ViewQuilt
 import androidx.compose.material3.*
 import androidx.compose.material3.HorizontalDivider
@@ -354,7 +355,7 @@ fun EditItemDialog(
                         ) {
                             androidx.compose.material3.IconButton(onClick = { isSchemaEditMode = !isSchemaEditMode }) {
                                 androidx.compose.material3.Icon(
-                                    androidx.compose.material.icons.Icons.Outlined.ViewQuilt,
+                                    androidx.compose.material.icons.Icons.Outlined.DisplaySettings,
                                     contentDescription = "Detail Layout Settings",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

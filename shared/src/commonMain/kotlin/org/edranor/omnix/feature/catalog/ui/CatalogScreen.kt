@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material.icons.outlined.Search
@@ -518,6 +519,43 @@ fun CatalogScreen(
                     var showMoreActionsMenu by remember { mutableStateOf(false) }
                     val scope = rememberCoroutineScope()
 
+                    val layoutSettingsLabel = when (layoutMode) {
+                        org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> "Table Layout Settings"
+                        org.edranor.omnix.ui.components.table.LayoutMode.CARD -> "Card Layout Settings"
+                        org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> "Gallery Layout Settings"
+                    }
+
+                    TooltipBox(
+                        positionProvider =
+                            TooltipDefaults.rememberTooltipPositionProvider(
+                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                            ),
+                        tooltip = { PlainTooltip { Text(layoutSettingsLabel) } },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(
+                            onClick = {
+                                showSettingsPanel = !showSettingsPanel
+                                if (showSettingsPanel) {
+                                    showSearchBar = false
+                                    showSortBar = false
+                                }
+                            },
+                            enabled = activeCategoryId != null,
+                        ) {
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Outlined.DisplaySettings,
+                                contentDescription = layoutSettingsLabel,
+                                tint =
+                                    if (activeCategoryId != null) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    },
+                            )
+                        }
+                    }
+
                     TooltipBox(
                         positionProvider =
                             TooltipDefaults.rememberTooltipPositionProvider(
@@ -554,36 +592,6 @@ fun CatalogScreen(
                             )
                         }
                     }
-                    TooltipBox(
-                        positionProvider =
-                            TooltipDefaults.rememberTooltipPositionProvider(
-                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                            ),
-                        tooltip = { PlainTooltip { Text("Table Layout Settings") } },
-                        state = rememberTooltipState(),
-                    ) {
-                        IconButton(
-                            onClick = {
-                                showSettingsPanel = !showSettingsPanel
-                                if (showSettingsPanel) {
-                                    showSearchBar = false
-                                    showSortBar = false
-                                }
-                            },
-                            enabled = activeCategoryId != null,
-                        ) {
-                            androidx.compose.material3.Icon(
-                                imageVector = Icons.Outlined.ViewQuilt,
-                                contentDescription = "Table Layout Settings",
-                                tint =
-                                    if (activeCategoryId != null) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                    },
-                            )
-                        }
-                    }
                     var layoutDropdownExpanded by remember { mutableStateOf(false) }
                     TooltipBox(
                         positionProvider =
@@ -599,12 +607,7 @@ fun CatalogScreen(
                                 enabled = activeCategoryId != null,
                             ) {
                                 androidx.compose.material3.Icon(
-                                    imageVector =
-                                        when (layoutMode) {
-                                            org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> Icons.AutoMirrored.Filled.ViewList
-                                            org.edranor.omnix.ui.components.table.LayoutMode.CARD -> Icons.Outlined.ViewAgenda
-                                            org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> Icons.Outlined.ViewModule
-                                        },
+                                    imageVector = Icons.Outlined.ViewQuilt,
                                     contentDescription = "Change Layout Mode",
                                     tint =
                                         if (activeCategoryId != null) {

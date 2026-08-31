@@ -171,16 +171,17 @@ Instead, Omnix provides two distinct but complementary systems to handle this: *
 ### Category Schema & Derived Fields
 The **Category Schema** dictates *how* item details should be presented in the user interface. You manage this in the **Reference Data > Categories** screen by clicking the "Edit Schema" (Gear) icon to open the **Visual Schema Editor**.
 
-The visual builder allows you to effortlessly design the layout of your category fields without writing any JSON. You can:
-- Group fields logically into sections.
+**A Unified Data View**
+One of the most powerful features of the Visual Schema Editor is that it provides a single, unified list of all data available to a category. It seamlessly blends "fixed" core database fields (like Country, Title, and Issue Year) with highly specific dynamic fields (like Watermark or Composition). You don't have to think about where or how the data is stored in the database—you just see the data available to you and can easily control how each field behaves (e.g., setting it as read-only, making it required, or defining validation rules).
+
+The visual builder allows you to effortlessly design the data properties of your category fields without writing any JSON. You can:
 - Define the component type (e.g., text, tag, number).
 - Control field visibility across different views (Lists, Details, Editor).
 - Configure tooltips and map tags directly to data sources using import aliases.
-- Specify the `editorWidth` for each field to create a more organized and space-efficient layout on the item edit screen. The layout uses an **8-column grid system** where fields wrap to the next row once the 8 columns are filled:
-  - **tiny**: Takes up 1 column (1/8 of the row). You can fit up to 8 tiny fields on a single row.
-  - **small**: Takes up 2 columns (1/4 of the row). You can fit up to 4 small fields on a single row.
-  - **medium**: Takes up 4 columns (1/2 of the row). This is the default. You can fit up to 2 medium fields on a single row.
-  - **large**: Takes up all 8 columns (the full row width).
+
+> [!NOTE]
+> **Schema vs. Layout**
+> The Category Schema Editor is strictly for defining *what* data is available and how it behaves (data constraints). How that field is visually presented (such as its width, alignment, or ordering) is defined separately in the **Layout Editors**. This separation allows you to use the same underlying data structure while tailoring the visual presentation differently for list screens, detail views, and editing forms.
 
 **Data Validation (Regex)**
 You can optionally provide a Regular Expression (`regex`) for any field in your schema. When creating or editing items in the Catalog, the editor will validate your input against this pattern and flag any errors to prevent invalid data from being saved. This is perfect for strictly enforcing formatting rules (e.g., `^\d{4}$` for a 4-digit year, or `^Michel \d+$` for a specific catalog reference format).

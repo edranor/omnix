@@ -33,6 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.*
@@ -197,6 +202,24 @@ fun CategoryEditor(
                 var defaultCatalogId by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.defaultCatalogId) }
                 var dropdownExpanded by remember { mutableStateOf(false) }
                 var jsonError by remember { mutableStateOf<String?>(null) }
+                
+                val focusRequester = remember { FocusRequester() }
+                androidx.compose.runtime.LaunchedEffect(isAdding, editingCategory) {
+                    focusRequester.requestFocus()
+                }
+
+                val saveAction = {
+                    jsonError = null
+                    try {
+                        if (schemaDefinition.isNotBlank() && schemaDefinition != "[]") {
+                            Json.parseToJsonElement(schemaDefinition)
+                        }
+                        onSave(code, name, schemaDefinition, defaultCatalogId, false)
+                    } catch (e: SerializationException) {
+                        jsonError = "Invalid JSON: ${e.message}"
+                    }
+                }
+
                 AlertDialog(
                     onDismissRequest = {
                         onSetAdding(false)
@@ -210,7 +233,8 @@ fun CategoryEditor(
                                 onValueChange = { code = it },
                                 label = { Text("Code (e.g. stamps)") },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             )
 
                             OutlinedTextField(
@@ -219,6 +243,8 @@ fun CategoryEditor(
                                 label = { Text(stringResource(Res.string.name_e_g_stamps)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { saveAction() }),
                             )
                             val coroutineScope = rememberCoroutineScope()
 
@@ -277,17 +303,7 @@ fun CategoryEditor(
                     },
                     confirmButton = {
                         Button(
-                            onClick = {
-                                jsonError = null
-                                try {
-                                    if (schemaDefinition.isNotBlank() && schemaDefinition != "[]") {
-                                        Json.parseToJsonElement(schemaDefinition)
-                                    }
-                                    onSave(code, name, schemaDefinition, defaultCatalogId, false)
-                                } catch (e: SerializationException) {
-                                    jsonError = "Invalid JSON: ${e.message}"
-                                }
-                            },
+                            onClick = { saveAction() },
                         ) { Text(stringResource(Res.string.save)) }
                     },
                     dismissButton = {
