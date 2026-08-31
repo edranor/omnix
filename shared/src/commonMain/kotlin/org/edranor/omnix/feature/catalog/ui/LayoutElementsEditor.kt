@@ -123,7 +123,12 @@ fun LayoutElementsEditor(
                                 text = { Text("  + ${field.label ?: field.name}") },
                                 onClick = {
                                     val newLayout = layoutElements.toMutableList()
-                                    newLayout.add(FieldNode(id = "dyn_${field.name}"))
+                                    newLayout.add(FieldNode(
+                                        id = "dyn_${field.name}",
+                                        width = "small",
+                                        wrap = false,
+                                        alignment = "left"
+                                    ))
                                     onUpdateLayoutElements(newLayout)
                                     showAddMenu = false
                                 },
