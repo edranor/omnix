@@ -1,5 +1,9 @@
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -133,6 +137,25 @@ fun LayoutElementsEditor(
 
     if (showAddSection) {
         var sectionName by remember { mutableStateOf("") }
+        val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+        }
+        
+        val addAction = {
+            if (sectionName.isNotBlank()) {
+                val newLayout = layoutElements.toMutableList()
+                newLayout.add(
+                    SectionNode(
+                        id = generateUuidString(),
+                        name = sectionName,
+                    ),
+                )
+                onUpdateLayoutElements(newLayout)
+                showAddSection = false
+            }
+        }
+        
         AlertDialog(
             onDismissRequest = { showAddSection = false },
             title = { Text("Add Section") },
@@ -142,21 +165,19 @@ fun LayoutElementsEditor(
                     onValueChange = { sectionName = it },
                     label = { Text("Section Name") },
                     singleLine = true,
+                    modifier = Modifier.focusRequester(focusRequester).onKeyEvent {
+                        if (it.key == androidx.compose.ui.input.key.Key.Enter && it.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) {
+                            addAction()
+                            true
+                        } else {
+                            false
+                        }
+                    }
                 )
             },
             confirmButton = {
                 Button(
-                    onClick = {
-                        val newLayout = layoutElements.toMutableList()
-                        newLayout.add(
-                            SectionNode(
-                                id = generateUuidString(),
-                                name = sectionName,
-                            ),
-                        )
-                        onUpdateLayoutElements(newLayout)
-                        showAddSection = false
-                    },
+                    onClick = { addAction() },
                 ) { Text("Add") }
             },
             dismissButton = {
