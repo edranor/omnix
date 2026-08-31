@@ -519,11 +519,12 @@ fun CatalogScreen(
                     var showMoreActionsMenu by remember { mutableStateOf(false) }
                     val scope = rememberCoroutineScope()
 
-                    val layoutSettingsLabel = when (layoutMode) {
-                        org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> "Table Layout Settings"
-                        org.edranor.omnix.ui.components.table.LayoutMode.CARD -> "Card Layout Settings"
-                        org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> "Gallery Layout Settings"
-                    }
+                    val layoutSettingsLabel =
+                        when (layoutMode) {
+                            org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> "Table Layout Settings"
+                            org.edranor.omnix.ui.components.table.LayoutMode.CARD -> "Card Layout Settings"
+                            org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> "Gallery Layout Settings"
+                        }
 
                     TooltipBox(
                         positionProvider =

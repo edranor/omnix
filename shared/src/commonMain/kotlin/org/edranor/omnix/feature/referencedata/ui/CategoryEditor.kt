@@ -19,6 +19,8 @@ package org.edranor.omnix.feature.referencedata.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material3.AlertDialog
@@ -35,8 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.ImeAction
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -202,7 +202,7 @@ fun CategoryEditor(
                 var defaultCatalogId by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.defaultCatalogId) }
                 var dropdownExpanded by remember { mutableStateOf(false) }
                 var jsonError by remember { mutableStateOf<String?>(null) }
-                
+
                 val focusRequester = remember { FocusRequester() }
                 androidx.compose.runtime.LaunchedEffect(isAdding, editingCategory) {
                     focusRequester.requestFocus()

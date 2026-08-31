@@ -39,23 +39,23 @@ fun CoreSchemaEditorDialog(
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                     horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = "This Database Only",
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.clickable { isGlobalMode = false }.padding(end = 8.dp),
-                        color = if (!isGlobalMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (!isGlobalMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Switch(
                         checked = isGlobalMode,
-                        onCheckedChange = { isGlobalMode = it }
+                        onCheckedChange = { isGlobalMode = it },
                     )
                     Text(
                         text = "Global Default",
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.clickable { isGlobalMode = true }.padding(start = 8.dp),
-                        color = if (isGlobalMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isGlobalMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 

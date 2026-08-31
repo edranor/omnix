@@ -52,7 +52,6 @@ import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.ViewQuilt
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -387,7 +386,7 @@ fun ReferenceItemDetailsScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         var toolsExpanded by remember { mutableStateOf(false) }
-                        
+
                         TooltipBox(
                             positionProvider =
                                 TooltipDefaults.rememberTooltipPositionProvider(
