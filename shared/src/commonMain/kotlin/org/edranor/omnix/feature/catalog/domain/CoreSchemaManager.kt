@@ -91,7 +91,7 @@ class CoreSchemaManager(
             val coreField = coreSchema.find { it.name.equals(normName, ignoreCase = true) }
             field.copy(
                 name = coreField?.name ?: normName, // Ensure exact case from core schema
-                label = field.label ?: coreField?.label
+                label = field.label?.takeIf { it.isNotBlank() && !it.equals(field.name, ignoreCase = true) } ?: coreField?.label ?: field.label
             )
         }
         
@@ -119,6 +119,7 @@ class CoreSchemaManager(
                 FieldDefinition("denomination", "Denomination", "text"),
                 FieldDefinition("source_ref", "Source Ref", "text"),
                 FieldDefinition("data_source", "Data Source", "text"),
+                FieldDefinition("data_source_code", "Data Source Code", "text"),
                 FieldDefinition("publisher", "Publisher", "text"),
                 FieldDefinition("category", "Category", "text"),
                 FieldDefinition("major_variant", "Major Variant", "text"),
