@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Code
@@ -123,6 +124,9 @@ data class ColumnSettingsState(
     val galleryForceSquareAspect: Boolean = false,
     val galleryShowImages: Boolean = true,
     val isDiscoveringFields: Boolean = false,
+    val tableImageBackground: String? = null,
+    val cardImageBackground: String? = null,
+    val galleryImageBackground: String? = null,
     val cardShowImages: Boolean = true,
     val panelOnLeft: Boolean = false,
 )
@@ -179,6 +183,9 @@ data class ColumnSettingsEvents(
     val onGalleryShowImagesChange: (Boolean) -> Unit = {},
     val onDiscoverDynamicFields: () -> Unit = {},
     val onOpenSchemaEditor: () -> Unit = {},
+    val onTableImageBackgroundChange: (String?) -> Unit = {},
+    val onCardImageBackgroundChange: (String?) -> Unit = {},
+    val onGalleryImageBackgroundChange: (String?) -> Unit = {},
     val onToggleCardShowImages: () -> Unit = {},
     val onResetToBlueprint: () -> Unit = {},
     val onSaveAsDefault: () -> Unit = {},
@@ -235,7 +242,7 @@ fun ColumnSettingsPanel(
                 rememberReorderableLazyListState(lazyListState) { from, to ->
                     val isCardLayout = state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD
                     val displayColumns =
-                        state.availableColumns.filter { col ->
+                        state.visibleColumns.filter { col ->
                             !isCardLayout || col.internalName != "image"
                         }
                     val fromCol = displayColumns.getOrNull(from.index)
@@ -271,8 +278,6 @@ fun ColumnSettingsPanel(
 
                     AnimatedVisibility(visible = slidersExpanded) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
-
                             Text("Title Fields (top N): ${state.cardTitleFieldCount}", style = MaterialTheme.typography.bodyMedium)
                             androidx.compose.material3.Slider(
                                 value = state.cardTitleFieldCount.toFloat(),
@@ -337,6 +342,12 @@ fun ColumnSettingsPanel(
                             if (state.cardShowImages) {
                                 Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
+                                ImageBackgroundDropdown(
+                                    currentValue = state.cardImageBackground,
+                                    onValueChange = events.onCardImageBackgroundChange,
+                                )
+                                Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
                                 Text("Image Spacing: ${state.cardImageSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
                                 androidx.compose.material3.Slider(
                                     value = state.cardImageSpacing,
@@ -381,6 +392,12 @@ fun ColumnSettingsPanel(
 
                     AnimatedVisibility(visible = slidersExpanded) {
                         Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                            ImageBackgroundDropdown(
+                                currentValue = state.tableImageBackground,
+                                onValueChange = events.onTableImageBackgroundChange,
+                            )
                             Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
                             Text("Title Fields (top N): ${state.tableTitleFieldCount}", style = MaterialTheme.typography.bodyMedium)
@@ -429,6 +446,12 @@ fun ColumnSettingsPanel(
 
                     AnimatedVisibility(visible = slidersExpanded) {
                         Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                            ImageBackgroundDropdown(
+                                currentValue = state.galleryImageBackground,
+                                onValueChange = events.onGalleryImageBackgroundChange,
+                            )
                             Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
                             Text("Primary Caption", style = MaterialTheme.typography.bodyMedium)
@@ -939,6 +962,52 @@ private fun ColumnSettingsRow(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ImageBackgroundDropdown(
+    currentValue: String?,
+    onValueChange: (String?) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Text("Image Background", style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+        var expanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        androidx.compose.foundation.layout.Box {
+            androidx.compose.material3.OutlinedButton(
+                onClick = { expanded = true },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                modifier = Modifier.height(32.dp),
+            ) {
+                androidx.compose.material3.Text(
+                    currentValue?.replaceFirstChar { it.uppercase() } ?: "Default (Schema)",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                )
+                androidx.compose.material3.Icon(
+                    Icons.Outlined.ArrowDropDown,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            androidx.compose.material3.DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                listOf(null, "black", "white", "transparent").forEach { bg ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { androidx.compose.material3.Text(bg?.replaceFirstChar { it.uppercase() } ?: "Default (Schema)") },
+                        onClick = {
+                            onValueChange(bg)
+                            expanded = false
+                        },
+                    )
                 }
             }
         }

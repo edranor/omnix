@@ -1295,7 +1295,10 @@ fun CatalogScreen(
                         ) {
                             SchemaEditorView(
                                 schema = viewModel.getCategorySchema(),
-                                onUpdateSchema = viewModel::updateCategorySchema,
+                                onUpdateSchema = { newSchema ->
+                                    viewModel.updateCategorySchema(newSchema)
+                                    layoutViewModel.reloadLayout()
+                                },
                                 showCatalogsAsTab = true,
                                 onUpdateShowCatalogsAsTab = null,
                                 showTagsAsTab = true,
@@ -1337,6 +1340,9 @@ fun CatalogScreen(
                                     galleryForceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
                                     galleryShowImages = layoutState.gallerySettings.showImages,
                                     isDiscoveringFields = isDiscoveringFields,
+                                    tableImageBackground = layoutState.tableSettings.imageBackground,
+                                    cardImageBackground = layoutState.cardSettings.imageBackground,
+                                    galleryImageBackground = layoutState.gallerySettings.imageBackground,
                                     cardShowImages = cardShowImages,
                                     panelOnLeft = panelOnLeft,
                                 ),
@@ -1374,6 +1380,9 @@ fun CatalogScreen(
                                             }
                                         }
                                     },
+                                    onTableImageBackgroundChange = layoutViewModel::setTableImageBackground,
+                                    onCardImageBackgroundChange = layoutViewModel::setCardImageBackground,
+                                    onGalleryImageBackgroundChange = layoutViewModel::setGalleryImageBackground,
                                     onToggleCardShowImages = layoutViewModel::toggleCardShowImages,
                                     onSaveAsDefault = {
                                         layoutViewModel.saveCurrentLayoutAsDefault(

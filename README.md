@@ -1,16 +1,18 @@
 # Omnix
 
-Omnix is a cross-platform (Android, Desktop, iOS) application designed for the modern collector to manage stamps, coins, banknotes, and more.
+Omnix is a cross-platform (Android, Desktop, iOS) application designed for collectors to manage stamps, coins, banknotes, and more.
 
 Omnix stands out by offering a powerful, unified experience tailored to the needs of serious collectors:
+
 - **Modern & Cross-Platform:** Built with Kotlin Multiplatform, Omnix runs natively on Windows, Linux, macOS, iOS and Android. You are never locked into a single operating system or legacy desktop environment.
 - **Vast Data Ecosystem:** Quickly populate your catalog by importing data directly from the massive, community-driven Colnect database, saving you from tedious manual data entry or paid proprietary updates.
 - **Built-in Album Generation:** With native AlbumEasy integration, you can programmatically generate and print beautiful, professional PDF album pages directly from your collection data without needing separate software.
-- **Dynamic & Universal:** Whether you collect stamps, coins, or postcards, Omnix’s dynamic database schema and highly customizable UI layouts adapt perfectly to any collectible type within the exact same app.
+- **Dynamic & Universal:** Whether you collect stamps, coins, or postcards, Omnix’s dynamic database schema and highly customizable UI layouts adapt perfectly to any collectible type.
 
 ## Features
+
 - **Custom Layouts & Blueprints**: Fully customizable view-specific UI tables, cards, and drag-and-drop form builders (for Details and Edit views) that can be exported and baked into the app.
-- **Isolated Workspaces**: Create separate SQLite databases for different collections.
+- **Isolated Workspaces**: Optionally create separate SQLite databases for different collections.
 - **Reference Data**: Centrally manage categories, countries, condition grades, and catalogs.
 - **Dynamic Schemas**: Each category defines its own dynamic fields and validation rules, which can be easily exported and imported to share configurations.
 - **Catalog Management**: View your collection with an advanced Sort Builder, Text Search, continuous scrolling, and hierarchical Variant tracking. Includes highly customizable catalog views with adjustable columns, flexible card layouts, and dockable, collapsible side panels.
@@ -19,6 +21,7 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 - **Plugins**: Extend functionality with local scripts or external tools (e.g., the [Mobile Capture Plugin](plugins/mobile_bridge/README.md) allows you to capture item images directly from your smartphone).
 
 ## Project Structure
+
 * [/iosApp](./iosApp/iosApp) contains the iOS application entry point.
 * [/shared](./shared/src) is for shared business logic and Compose Multiplatform UI code.
   - [commonMain](./shared/src/commonMain/kotlin) is for code common to all targets.
@@ -26,11 +29,19 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
   - [jvmMain](./shared/src/jvmMain/kotlin) contains Desktop (JVM) specific implementations.
 
 ### Running the apps
+
+Executables can be built for the supported targets using:
+
+Insert instructions here
+
+or run directly from the project source tree using:
+
 - Android app: `./gradlew :androidApp:assembleDebug`
 - Desktop app: `./gradlew :desktopApp:run`
 - iOS app: open the `/iosApp` directory in Xcode.
 
 ### Running tests
+
 - Android tests: `./gradlew :androidApp:test`
 - Desktop tests: `./gradlew :shared:jvmTest`
 - iOS tests: `./gradlew :shared:iosSimulatorArm64Test`

@@ -46,15 +46,19 @@ fun DetailLayoutSettingsPanel(
                 )
             val visibleFields =
                 allFields.filter {
-                    it.type != "section" && it.type != "spacer" && it.type != "image" && it.visibility.in_details != -1 && !it.visibility.ignored
+                    it.type != "section" && it.type != "spacer" && it.visibility.in_details != -1 && !it.visibility.ignored
                 }.sortedBy { it.visibility.in_details }
 
-            defaults.addAll(visibleFields.map { org.edranor.omnix.ui.components.table.FieldNode(id = "dyn_${it.name}") })
-
-            defaults.add(
-                org.edranor.omnix.ui.components.table.SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = "Images"),
+            defaults.addAll(
+                visibleFields.map {
+                    if (it.type == "image") {
+                        org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString())
+                    } else {
+                        org.edranor.omnix.ui.components.table.FieldNode(id = "dyn_${it.name}")
+                    }
+                },
             )
-            defaults.add(org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString()))
+
             layoutElements = defaults
             onUpdateDetailSettings(detailSettings.copy(layoutElements = defaults))
         }
@@ -181,6 +185,11 @@ fun DetailLayoutSettingsPanel(
                         label = { Text("Variant Sub-heading Template") },
                         placeholder = { Text("\${Variant Note}") },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall),
+                    )
+
+                    ImageBackgroundDropdown(
+                        currentValue = detailSettings.imageBackground,
+                        onValueChange = { onUpdateDetailSettings(detailSettings.copy(imageBackground = it)) },
                     )
 
                     Row(

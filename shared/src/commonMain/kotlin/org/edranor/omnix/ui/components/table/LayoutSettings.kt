@@ -43,6 +43,9 @@ data class SpacerNode(
 @SerialName("image")
 data class ImageNode(
     override val id: String,
+    val width: String = "full",
+    val alignment: String = "center",
+    val caption: String? = null,
 ) : LayoutNode()
 
 @Serializable

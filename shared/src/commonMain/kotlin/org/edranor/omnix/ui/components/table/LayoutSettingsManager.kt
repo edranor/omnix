@@ -99,12 +99,16 @@ class LayoutSettingsManager(
         categoryId: String?,
         scope: LayoutScope,
         propertyKey: String,
-        value: String,
+        value: String?,
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val newProps = layout.properties.toMutableMap()
-        newProps[propertyKey] = value
+        if (value == null) {
+            newProps.remove(propertyKey)
+        } else {
+            newProps[propertyKey] = value
+        }
         saveLayout(layout.copy(properties = newProps))
     }
 
@@ -314,6 +318,11 @@ class LayoutSettingsManager(
             props["variantSubHeadingExpression"] = settings.variantSubHeadingExpression
         } else {
             props.remove("variantSubHeadingExpression")
+        }
+        if (settings.imageBackground != null) {
+            props["imageBackground"] = settings.imageBackground
+        } else {
+            props.remove("imageBackground")
         }
         props["showVariantDescription"] = settings.showVariantDescription.toString()
         saveLayout(layout.copy(properties = props))

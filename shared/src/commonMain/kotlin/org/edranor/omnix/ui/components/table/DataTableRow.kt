@@ -17,8 +17,6 @@
 
 package org.edranor.omnix.ui.components.table
 
-import org.edranor.omnix.feature.catalog.ui.parseImageBackground
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -52,6 +50,7 @@ import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
 import org.edranor.omnix.feature.catalog.ui.ReferenceItemContextMenu
 import org.edranor.omnix.feature.catalog.ui.VariantBadges
 import org.edranor.omnix.feature.catalog.ui.onExternalImageDrop
+import org.edranor.omnix.feature.catalog.ui.parseImageBackground
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CodeWithInfoPopup
 

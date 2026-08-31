@@ -69,6 +69,10 @@ class CatalogLayoutViewModel(
         }
     }
 
+    fun reloadLayout() {
+        loadSettingsForCategory()
+    }
+
     private fun loadSettingsForCategory() {
         try {
             val catId = activeCategoryId.value
@@ -96,7 +100,7 @@ class CatalogLayoutViewModel(
                     }.sortedBy { it.visibility.in_lists }.map { "dyn_" + it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
 
-                val imageField = fields.find { it.name == "image" || it.type == "image" }
+                val imageField = fields.find { it.name.equals("image", ignoreCase = true) || it.type == "image" }
                 if (imageField?.image_background != null) {
                     defaultImageBackground = imageField.image_background
                 }
@@ -502,6 +506,46 @@ class CatalogLayoutViewModel(
         val map = _state.value.detailSettings.abbreviations.toMutableMap()
         if (abbr.isBlank()) map.remove(columnId) else map[columnId] = abbr
         _state.update { it.copy(detailSettings = it.detailSettings.copy(abbreviations = map)) }
+    }
+
+    fun setCardImageBackground(bg: String?) {
+        _state.update { it.copy(cardSettings = it.cardSettings.copy(imageBackground = bg)) }
+        settingsManager.updateLayoutProperty(
+            activeCategoryId.value,
+            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
+            "imageBackground",
+            bg,
+        )
+    }
+
+    fun setTableImageBackground(bg: String?) {
+        _state.update { it.copy(tableSettings = it.tableSettings.copy(imageBackground = bg)) }
+        settingsManager.updateLayoutProperty(
+            activeCategoryId.value,
+            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_TABLE,
+            "imageBackground",
+            bg,
+        )
+    }
+
+    fun setGalleryImageBackground(bg: String?) {
+        _state.update { it.copy(gallerySettings = it.gallerySettings.copy(imageBackground = bg)) }
+        settingsManager.updateLayoutProperty(
+            activeCategoryId.value,
+            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_GALLERY,
+            "imageBackground",
+            bg,
+        )
+    }
+
+    fun setDetailImageBackground(bg: String?) {
+        _state.update { it.copy(detailSettings = it.detailSettings.copy(imageBackground = bg)) }
+        settingsManager.updateLayoutProperty(
+            activeCategoryId.value,
+            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_DETAILS,
+            "imageBackground",
+            bg,
+        )
     }
 
     fun setCardColumnSpacing(spacing: Float) {

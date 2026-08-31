@@ -579,9 +579,15 @@ fun ReferenceItemDetailsScreen(
                                             onToggleTag = viewModel::toggleTag,
                                             tagsFieldName = tagsFieldName,
                                             aliases = aliases,
+                                            imageBackground = layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
                                         )
                                     }
-                                    "Images" -> ImagesTab(currentItem, viewModel::loadImageBlob, layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground)
+                                    "Images" ->
+                                        ImagesTab(
+                                            currentItem,
+                                            viewModel::loadImageBlob,
+                                            layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
+                                        )
                                     "Catalogs" -> CatalogsTab(currentItem)
                                     "Tags" -> {
                                         val validationRulesMap = viewModel.validationRules.collectAsState().value.associateBy { it.name }
@@ -803,9 +809,17 @@ private fun DetailsTab(
                         )
                     }
                     is org.edranor.omnix.ui.components.table.ImageNode -> {
-                        if (!finalSections.contains("Images")) {
-                            finalSections.add("Images")
+                        if (fieldsBySection[currentSec] == null) {
+                            fieldsBySection[currentSec] = mutableListOf()
+                            if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
                         }
+                        fieldsBySection[currentSec]?.add(
+                            org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                                name = "ImageGallery",
+                                type = "image",
+                                visibility = org.edranor.omnix.feature.catalog.domain.FieldVisibility(editor_width = "full"),
+                            ),
+                        )
                     }
                     is org.edranor.omnix.ui.components.table.FieldNode -> {
                         val fieldName = element.id.removePrefix("dyn_").removePrefix("fix_")
@@ -1049,7 +1063,8 @@ private fun DetailsTab(
             val widthStr = secDef.visibility.editor_width
             val cols =
                 when (widthStr.lowercase()) {
-                    "tiny" -> 3
+                    "tiny" -> 2
+                    "x-small" -> 3
                     "small" -> 4
                     "medium" -> 6
                     "large" -> 8
@@ -1078,12 +1093,12 @@ private fun DetailsTab(
             ) {
                 var rowTotalCols = 0
                 rowPanels.forEach { (secDef, secName) ->
-                    val isImages = secName.equals("Images", ignoreCase = true)
 
                     val wStr = secDef.visibility.editor_width
                     val cols =
                         when (wStr.lowercase()) {
-                            "tiny" -> 3
+                            "tiny" -> 2
+                            "x-small" -> 3
                             "small" -> 4
                             "medium" -> 6
                             "large" -> 8
@@ -1094,28 +1109,24 @@ private fun DetailsTab(
                     rowTotalCols += cols
 
                     Box(modifier = Modifier.weight(cols.toFloat())) {
-                        if (isImages) {
-                            EmbeddedImageGallery(item, onLoadImageBlob, imageBackground, Modifier.fillMaxWidth().aspectRatio(1f))
-                        } else {
-                            val fields = fieldsBySection[secName] ?: emptyList()
-                            val items = fields.map { getFieldValue(it) }
-                            val secLabel = secDef.label ?: secName
-                            DetailSection(
-                                title = resolveTitle(secLabel),
-                                items = items,
-                                refItem = item,
-                                onLoadImageBlob = onLoadImageBlob,
-                                columns =
-                                    if (cols >= 8) {
-                                        3
-                                    } else if (cols >= 6) {
-                                        2
-                                    } else {
-                                        1
-                                    },
-                                arrangeVertically = false,
-                            )
-                        }
+                        val fields = fieldsBySection[secName] ?: emptyList()
+                        val items = fields.map { getFieldValue(it) }
+                        val secLabel = secDef.label ?: secName
+                        DetailSection(
+                            title = resolveTitle(secLabel),
+                            items = items,
+                            refItem = item,
+                            onLoadImageBlob = onLoadImageBlob,
+                            columns =
+                                if (cols >= 8) {
+                                    3
+                                } else if (cols >= 6) {
+                                    2
+                                } else {
+                                    1
+                                },
+                            imageBackground = imageBackground,
+                        )
                     }
                 }
 
@@ -1249,20 +1260,56 @@ private fun DetailRow(
                 else -> androidx.compose.ui.Alignment.Center
             }
 
+        var resolvedCaption = label
+        if (label != "ImageGallery" && label.isNotBlank()) {
+            val regex = Regex("\\{([^}]+)\\}")
+            regex.findAll(label).forEach { match ->
+                val fieldName = match.groupValues[1].trim()
+                val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
+
+                val normalizedName =
+                    when (cleanFieldName.lowercase().replace("_", " ")) {
+                        "catalog ref", "catalog code", "source ref" -> org.edranor.omnix.feature.catalog.domain.FixedFields.CATALOG_REF
+                        "issue date" -> org.edranor.omnix.feature.catalog.domain.FixedFields.ISSUE_DATE
+                        "face value" -> org.edranor.omnix.feature.catalog.domain.FixedFields.FACE_VALUE
+                        "variant description" -> org.edranor.omnix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION
+                        else -> cleanFieldName
+                    }
+
+                val itemContext =
+                    kotlinx.serialization.json.Json.encodeToJsonElement(
+                        org.edranor.omnix.feature.catalog.domain.ReferenceItemModel.serializer(),
+                        refItem,
+                    )
+                val resolvedValue = org.edranor.omnix.feature.catalog.domain.JsonPathResolver.resolve(itemContext, normalizedName) ?: ""
+                resolvedCaption = resolvedCaption.replace(match.value, resolvedValue)
+            }
+        }
+
         Box(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = align,
         ) {
-            Card(
-                modifier = Modifier.wrapContentWidth().heightIn(max = 250.dp),
-                colors =
-                    androidx.compose.material3.CardDefaults.cardColors(
-                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = androidx.compose.material3.MaterialTheme.shapes.medium,
-            ) {
-                EmbeddedImageGallery(refItem, onLoadImageBlob, imageBackground, Modifier.heightIn(max = 250.dp), align)
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                Card(
+                    modifier = Modifier.wrapContentWidth().heightIn(max = 250.dp),
+                    colors =
+                        androidx.compose.material3.CardDefaults.cardColors(
+                            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                    elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    shape = androidx.compose.material3.MaterialTheme.shapes.medium,
+                ) {
+                    EmbeddedImageGallery(refItem, onLoadImageBlob, imageBackground, Modifier.heightIn(max = 250.dp), align)
+                }
+                if (resolvedCaption != "ImageGallery" && resolvedCaption.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = resolvedCaption,
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         return
