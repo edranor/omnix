@@ -109,7 +109,7 @@ class LayoutSettingsManager(
         } else {
             newProps[propertyKey] = value
         }
-        saveLayout(layout.copy(properties = newProps))
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", properties = newProps))
     }
 
     fun removeLayoutProperty(
@@ -121,7 +121,7 @@ class LayoutSettingsManager(
         val layout = loadLayout(categoryId, scope, categoryCode)
         val newProps = layout.properties.toMutableMap()
         newProps.remove(propertyKey)
-        saveLayout(layout.copy(properties = newProps))
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", properties = newProps))
     }
 
     fun updateFieldVisibility(
@@ -139,7 +139,7 @@ class LayoutSettingsManager(
         } else {
             fields.add(LayoutField(fieldId = fieldId, visible = visible))
         }
-        saveLayout(layout.copy(fields = fields))
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", fields = fields))
     }
 
     fun updateFieldAlignment(
@@ -157,7 +157,7 @@ class LayoutSettingsManager(
         } else {
             fields.add(LayoutField(fieldId = fieldId, alignment = alignment))
         }
-        saveLayout(layout.copy(fields = fields))
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", fields = fields))
     }
 
     fun updateFieldWeight(
@@ -175,7 +175,7 @@ class LayoutSettingsManager(
         } else {
             fields.add(LayoutField(fieldId = fieldId, weight = weight))
         }
-        saveLayout(layout.copy(fields = fields))
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", fields = fields))
     }
 
     // --- Legacy UI Model Support ---
@@ -325,7 +325,7 @@ class LayoutSettingsManager(
             props.remove("imageBackground")
         }
         props["showVariantDescription"] = settings.showVariantDescription.toString()
-        saveLayout(layout.copy(properties = props))
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", properties = props))
     }
 
     fun loadEditSettings(
@@ -364,7 +364,7 @@ class LayoutSettingsManager(
         // Append remaining invisible fields
         newFieldsList.addAll(allFields.values.filter { !it.visible })
 
-        saveLayout(layout.copy(fields = newFieldsList))
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", fields = newFieldsList))
     }
 
     private fun loadAbbreviations(layout: LayoutBlueprint): Map<String, String> {
