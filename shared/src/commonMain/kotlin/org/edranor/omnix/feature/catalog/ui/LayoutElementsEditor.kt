@@ -611,6 +611,75 @@ fun LayoutElementsEditor(
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
                                             Text(
+                                                "Width:",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                modifier = Modifier.width(80.dp),
+                                            )
+
+                                            var widthDropdownExpanded by remember { mutableStateOf(false) }
+                                            val widthOptions =
+                                                listOf(
+                                                    "x-small" to "X-Small (¼)",
+                                                    "small" to "Small (⅓)",
+                                                    "medium" to "Medium (½)",
+                                                    "large" to "Large (⅔)",
+                                                    "full" to "Full Width",
+                                                )
+                                            val currentWidthLabel = widthOptions.find { it.first == element.width }?.second ?: "Full Width"
+
+                                            Box(modifier = Modifier.weight(1f)) {
+                                                OutlinedButton(
+                                                    onClick = { widthDropdownExpanded = true },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Text(currentWidthLabel, style = MaterialTheme.typography.bodySmall)
+                                                        Icon(
+                                                            Icons.Outlined.ArrowDropDown,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(16.dp),
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        )
+                                                    }
+
+                                                    DropdownMenu(
+                                                        expanded = widthDropdownExpanded,
+                                                        onDismissRequest = { widthDropdownExpanded = false },
+                                                    ) {
+                                                        widthOptions.forEach { (wValue, wLabel) ->
+                                                            DropdownMenuItem(
+                                                                text = { Text(wLabel, style = MaterialTheme.typography.bodySmall) },
+                                                                onClick = {
+                                                                    val newLayout =
+                                                                        layoutElements.map {
+                                                                            if (it.id == element.id) {
+                                                                                element.copy(width = wValue)
+                                                                            } else {
+                                                                                it
+                                                                            }
+                                                                        }
+                                                                    onUpdateLayoutElements(newLayout)
+                                                                    widthDropdownExpanded = false
+                                                                },
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(16.dp))
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(
                                                 "Alignment:",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 modifier = Modifier.width(80.dp),
@@ -692,75 +761,6 @@ fun LayoutElementsEditor(
                                                 "Wrap",
                                                 style = MaterialTheme.typography.bodySmall,
                                             )
-                                        }
-
-                                        Spacer(modifier = Modifier.height(16.dp))
-
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) {
-                                            Text(
-                                                "Width:",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                modifier = Modifier.width(80.dp),
-                                            )
-
-                                            var widthDropdownExpanded by remember { mutableStateOf(false) }
-                                            val widthOptions =
-                                                listOf(
-                                                    "x-small" to "X-Small (¼)",
-                                                    "small" to "Small (⅓)",
-                                                    "medium" to "Medium (½)",
-                                                    "large" to "Large (⅔)",
-                                                    "full" to "Full Width",
-                                                )
-                                            val currentWidthLabel = widthOptions.find { it.first == element.width }?.second ?: "Full Width"
-
-                                            Box(modifier = Modifier.weight(1f)) {
-                                                OutlinedButton(
-                                                    onClick = { widthDropdownExpanded = true },
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                    ) {
-                                                        Text(currentWidthLabel, style = MaterialTheme.typography.bodySmall)
-                                                        Icon(
-                                                            Icons.Outlined.ArrowDropDown,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(16.dp),
-                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        )
-                                                    }
-
-                                                    DropdownMenu(
-                                                        expanded = widthDropdownExpanded,
-                                                        onDismissRequest = { widthDropdownExpanded = false },
-                                                    ) {
-                                                        widthOptions.forEach { (wValue, wLabel) ->
-                                                            DropdownMenuItem(
-                                                                text = { Text(wLabel, style = MaterialTheme.typography.bodySmall) },
-                                                                onClick = {
-                                                                    val newLayout =
-                                                                        layoutElements.map {
-                                                                            if (it.id == element.id) {
-                                                                                element.copy(width = wValue)
-                                                                            } else {
-                                                                                it
-                                                                            }
-                                                                        }
-                                                                    onUpdateLayoutElements(newLayout)
-                                                                    widthDropdownExpanded = false
-                                                                },
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
                                         }
                                     }
                                 }
