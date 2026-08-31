@@ -1185,6 +1185,7 @@ fun CatalogScreen(
                                 tableColumnSpacing = tableColumnSpacing,
                                 onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                                 onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                                imageBackground = layoutState.tableSettings.imageBackground ?: layoutState.defaultImageBackground,
                                 onDeleteReferenceItem = {
                                         id ->
                                     viewModel.deleteReferenceItem(id, onError = {
@@ -1230,6 +1231,7 @@ fun CatalogScreen(
                                 cardImageSpacing = cardImageSpacing,
                                 cardImageSize = cardImageSize,
                                 cardMaxHeight = cardMaxHeight,
+                                imageBackground = layoutState.cardSettings.imageBackground ?: layoutState.defaultImageBackground,
                                 onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                                 onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                                 onDeleteReferenceItem = {
@@ -1269,6 +1271,7 @@ fun CatalogScreen(
                                 itemSize = layoutState.gallerySettings.itemSize,
                                 forceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
                                 showImages = layoutState.gallerySettings.showImages,
+                                imageBackground = layoutState.gallerySettings.imageBackground ?: layoutState.defaultImageBackground,
                                 onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
                                 onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                                 onViewReferenceItem = { id -> onViewItem(id, false) },
@@ -1293,7 +1296,7 @@ fun CatalogScreen(
                             SchemaEditorView(
                                 schema = viewModel.getCategorySchema(),
                                 onUpdateSchema = viewModel::updateCategorySchema,
-                                showCatalogsAsTab = true, // Provide defaults or fetch from settings
+                                showCatalogsAsTab = true,
                                 onUpdateShowCatalogsAsTab = null,
                                 showTagsAsTab = true,
                                 onUpdateShowTagsAsTab = null,

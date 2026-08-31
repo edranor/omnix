@@ -1569,7 +1569,10 @@ private fun ImagesTab(
                             contentAlignment = Alignment.Center,
                         ) {
                             Surface(
-                                color = androidx.compose.ui.graphics.Color.Black,
+                                color =
+                                    parseImageBackground(
+                                        layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
+                                    ),
                                 modifier = Modifier.wrapContentSize(),
                             ) {
                                 CatalogItemImage(
@@ -2056,7 +2059,7 @@ fun EmbeddedImageGallery(
                         }
 
                     Surface(
-                        color = androidx.compose.ui.graphics.Color.Black,
+                        color = parseImageBackground(layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground),
                         modifier = surfaceModifier,
                     ) {
                         CatalogItemImage(

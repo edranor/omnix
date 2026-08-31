@@ -52,6 +52,7 @@ data class FieldDefinition(
     val wrap: Boolean = false,
     val visibility: FieldVisibility = FieldVisibility(),
     val section: String? = null,
+    val image_background: String? = null,
 )
 
 /**

@@ -59,6 +59,7 @@ fun <T : TableRowData> CatalogGalleryView(
     itemSize: Float,
     forceSquareAspect: Boolean,
     showImages: Boolean,
+    imageBackground: String = "black",
     onImageDropped: ((String, ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onViewReferenceItem: ((String) -> Unit)? = null,
@@ -165,6 +166,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                     CatalogItemImage(
                         item = refItem,
                         onLoadImageBlob = onLoadImageBlob,
+                        backgroundColor = parseImageBackground(imageBackground),
                         modifier =
                             Modifier
                                 .fillMaxWidth().aspectRatio(1f),

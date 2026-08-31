@@ -88,6 +88,15 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
  * @param onLightboxDismissed Optional callback invoked when the lightbox is dismissed, providing the last viewed index.
  * @param interactionSource The interaction source for handling hover and click events.
  */
+fun parseImageBackground(bg: String?): Color {
+    return when (bg?.lowercase()) {
+        "white" -> Color.White
+        "transparent" -> Color.Transparent
+        "black" -> Color.Black
+        else -> Color.Black // Default to black
+    }
+}
+
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogItemImage(
@@ -154,12 +163,14 @@ fun CatalogItemImage(
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)
         } else if (imageResource == null) {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        } else if (backgroundColor != null) {
+            backgroundColor
         } else {
-            backgroundColor ?: MaterialTheme.colorScheme.surfaceVariant
+            MaterialTheme.colorScheme.surfaceVariant
         }
 
     val border =
-        if (backgroundColor != null && imageResource != null) {
+        if (backgroundColor != null && imageResource != null && backgroundColor != Color.Transparent) {
             null // Don't draw border if background is overridden (usually means it's inside a panel)
         } else if (isDraggingOver) {
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)

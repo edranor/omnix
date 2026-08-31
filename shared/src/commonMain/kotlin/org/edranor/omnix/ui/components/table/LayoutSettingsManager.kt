@@ -196,6 +196,7 @@ class LayoutSettingsManager(
                 layout.properties["repeatedTitleColumnIds"]?.split(",")
                     ?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             abbreviations = loadAbbreviations(layout),
+            imageBackground = layout.properties["imageBackground"],
         )
     }
 
@@ -225,6 +226,7 @@ class LayoutSettingsManager(
                 layout.properties["repeatedTitleColumnIds"]?.split(",")
                     ?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             abbreviations = loadAbbreviations(layout),
+            imageBackground = layout.properties["imageBackground"],
         )
     }
 
@@ -241,6 +243,7 @@ class LayoutSettingsManager(
             captionFieldId2 = layout.properties["captionFieldId2"],
             forceSquareAspect = layout.properties["forceSquareAspect"]?.toBooleanStrictOrNull() ?: false,
             showImages = layout.properties["showImages"]?.toBooleanStrictOrNull() ?: true,
+            imageBackground = layout.properties["imageBackground"],
         )
     }
 
@@ -289,6 +292,7 @@ class LayoutSettingsManager(
             variantHeadingExpression = layout.properties["variantHeadingExpression"],
             variantSubHeadingExpression = layout.properties["variantSubHeadingExpression"],
             showVariantDescription = layout.properties["showVariantDescription"]?.toBooleanStrictOrNull() ?: true,
+            imageBackground = layout.properties["imageBackground"],
         )
     }
 

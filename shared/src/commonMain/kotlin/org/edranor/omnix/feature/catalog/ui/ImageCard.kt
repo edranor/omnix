@@ -44,6 +44,7 @@ fun ImageCard(
     onDelete: () -> Unit,
     onMoveLeft: (() -> Unit)? = null,
     onMoveRight: (() -> Unit)? = null,
+    imageBackground: String = "black",
 ) {
     Card(
         modifier = modifier.fillMaxWidth().aspectRatio(1f),
@@ -69,7 +70,7 @@ fun ImageCard(
                                 Modifier
                                     .padding(top = 24.dp, bottom = 8.dp, start = 8.dp, end = 8.dp)
                                     .wrapContentSize(),
-                            color = androidx.compose.ui.graphics.Color.Black,
+                            color = parseImageBackground(imageBackground),
                         ) {
                             androidx.compose.foundation.Image(
                                 bitmap = bitmap,

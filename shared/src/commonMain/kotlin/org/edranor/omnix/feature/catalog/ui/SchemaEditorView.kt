@@ -514,6 +514,54 @@ fun SchemaEditorView(
                                             Spacer(modifier = Modifier.height(16.dp))
 
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                                if (field.name == "image" || field.type == "image") {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        modifier = Modifier.padding(bottom = 12.dp),
+                                                    ) {
+                                                        Text(
+                                                            "Image Background: ",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                        )
+                                                        var bgMenuExpanded by remember { mutableStateOf(false) }
+                                                        Box {
+                                                            OutlinedButton(
+                                                                onClick = { bgMenuExpanded = true },
+                                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                                modifier = Modifier.height(32.dp),
+                                                            ) {
+                                                                Text(
+                                                                    field.image_background?.replaceFirstChar { it.uppercase() } ?: "Black",
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                )
+                                                                Icon(
+                                                                    Icons.Outlined.ArrowDropDown,
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier.size(16.dp),
+                                                                )
+                                                            }
+                                                            DropdownMenu(
+                                                                expanded = bgMenuExpanded,
+                                                                onDismissRequest = { bgMenuExpanded = false },
+                                                            ) {
+                                                                listOf("black", "white", "transparent").forEach { bg ->
+                                                                    DropdownMenuItem(
+                                                                        text = { Text(bg.replaceFirstChar { it.uppercase() }) },
+                                                                        onClick = {
+                                                                            val idx = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                                            if (idx != -1) {
+                                                                                currentSchema[idx] = editorField.copy(field = field.copy(image_background = bg))
+                                                                                dispatchUpdate()
+                                                                            }
+                                                                            bgMenuExpanded = false
+                                                                        },
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                                 TextButton(
                                                     onClick = { fieldToDelete = editorField.id },
                                                 ) {

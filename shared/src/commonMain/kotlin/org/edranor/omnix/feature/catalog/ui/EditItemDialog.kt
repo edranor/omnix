@@ -450,6 +450,7 @@ fun EditItemDialog(
                                         onDeleteImage,
                                         onToggleWatermark,
                                         onReorderImages,
+                                        imageBackground = validationRules.find { it.name == "image" || it.type == "image" }?.image_background ?: "black",
                                     )
                                 2 -> EditCatalogsTab(catalogsList, publishers)
                                 3 -> EditTagsTab(detailsList, autocompleteValues, validationRules)

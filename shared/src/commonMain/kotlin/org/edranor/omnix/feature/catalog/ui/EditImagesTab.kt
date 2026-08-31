@@ -41,6 +41,7 @@ fun EditImagesTab(
     onDeleteImage: (String) -> Unit,
     onToggleWatermark: ((String, Boolean) -> Unit)? = null,
     onReorderImages: (List<String>) -> Unit,
+    imageBackground: String = "black",
     onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
@@ -128,6 +129,7 @@ fun EditImagesTab(
                         } else {
                             null
                         },
+                    imageBackground = imageBackground,
                 )
             }
         }

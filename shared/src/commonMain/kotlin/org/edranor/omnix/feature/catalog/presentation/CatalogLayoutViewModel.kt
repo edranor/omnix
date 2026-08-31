@@ -78,6 +78,7 @@ class CatalogLayoutViewModel(
             var schemaAvailable: List<String>? = null
             var schemaDefaultTable: List<String>? = null
             var schemaDynamicAliases = emptyMap<String, List<String>>()
+            var defaultImageBackground = "black"
 
             try {
                 val jsonArray = Json.parseToJsonElement(schemaStr).jsonArray
@@ -94,6 +95,11 @@ class CatalogLayoutViewModel(
                         it.visibility.in_lists >= 0 && !it.visibility.ignored && it.type != "spacer" && it.type != "section"
                     }.sortedBy { it.visibility.in_lists }.map { "dyn_" + it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
+
+                val imageField = fields.find { it.name == "image" || it.type == "image" }
+                if (imageField?.image_background != null) {
+                    defaultImageBackground = imageField.image_background
+                }
             } catch (e: Exception) {
                 // Ignore parse errors
             }
@@ -198,6 +204,7 @@ class CatalogLayoutViewModel(
                     detailSettings = detailSettings,
                     gallerySettings = gallerySettings,
                     editSettings = editSettings,
+                    defaultImageBackground = defaultImageBackground,
                 )
             }
         } catch (e: Exception) {

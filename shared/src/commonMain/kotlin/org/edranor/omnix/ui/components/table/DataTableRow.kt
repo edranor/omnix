@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.contentOrNull
@@ -111,6 +110,7 @@ fun DataTableRow(
     onLoadOverprintVariants: ((String, String) -> Unit)? = null,
     onImageDropped: ((ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    imageBackground: String = "black",
     onDelete: (() -> Unit)? = null,
     onView: (() -> Unit)? = null,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
@@ -230,7 +230,7 @@ fun DataTableRow(
                                 item = refItem,
                                 onImageDropped = onImageDropped,
                                 onLoadImageBlob = onLoadImageBlob,
-                                backgroundColor = Color.Black,
+                                backgroundColor = parseImageBackground(imageBackground),
                                 enableHoverZoom = true,
                                 modifier =
                                     Modifier

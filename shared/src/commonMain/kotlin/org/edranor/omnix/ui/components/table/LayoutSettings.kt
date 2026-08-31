@@ -50,11 +50,14 @@ data class ImageNode(
 data class FieldNode(
     override val id: String,
     val labelOverride: String? = null,
-    val width: String = "medium", // x-small, small, medium, large, x-large, full
-    val alignment: String = "left", // left, center, right
+    // x-small, small, medium, large, x-large, full
+    val width: String = "medium",
+    // left, center, right
+    val alignment: String = "left",
     val wrap: Boolean = true,
     val editable: Boolean = true,
-    val reserveSpace: Boolean = false, // Displays the field with its layout attributes even if the data value is empty
+    // Displays the field with its layout attributes even if the data value is empty
+    val reserveSpace: Boolean = false,
 ) : LayoutNode()
 
 data class DetailLayoutSettings(
@@ -63,6 +66,7 @@ data class DetailLayoutSettings(
     val variantHeadingExpression: String? = null,
     val variantSubHeadingExpression: String? = null,
     val showVariantDescription: Boolean = true,
+    val imageBackground: String? = null,
 )
 
 data class EditLayoutSettings(
@@ -81,6 +85,7 @@ data class CardLayoutSettings(
     val showImages: Boolean,
     val repeatedTitleColumnIds: Set<String>,
     val abbreviations: Map<String, String>,
+    val imageBackground: String? = null,
 )
 
 data class TableLayoutSettings(
@@ -89,6 +94,7 @@ data class TableLayoutSettings(
     val titleFieldCount: Int,
     val repeatedTitleColumnIds: Set<String>,
     val abbreviations: Map<String, String>,
+    val imageBackground: String? = null,
 )
 
 enum class LayoutMode {
@@ -103,6 +109,7 @@ data class GalleryLayoutSettings(
     val captionFieldId2: String? = null,
     val forceSquareAspect: Boolean,
     val showImages: Boolean = true,
+    val imageBackground: String? = null,
 )
 
 data class LayoutState(
@@ -116,4 +123,5 @@ data class LayoutState(
     val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyMap()),
     val editSettings: EditLayoutSettings = EditLayoutSettings(emptyList()),
     val isDiscoveringFields: Boolean = false,
+    val defaultImageBackground: String = "black",
 )

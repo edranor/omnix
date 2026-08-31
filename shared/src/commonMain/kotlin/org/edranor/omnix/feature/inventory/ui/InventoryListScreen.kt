@@ -714,6 +714,7 @@ fun InventoryListScreen(
                                 onLoadOverprintVariants = { _, _ -> },
                                 onImageDropped = { _, _ -> },
                                 onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                                imageBackground = layoutState.defaultImageBackground,
                                 onViewReferenceItem = {
                                         id ->
                                     currentItems.find { it.id == id }?.referenceItem?.id?.let { onViewItem(it) }

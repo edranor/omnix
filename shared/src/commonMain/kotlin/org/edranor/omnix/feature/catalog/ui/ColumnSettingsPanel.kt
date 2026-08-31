@@ -774,7 +774,7 @@ private fun ColumnSettingsRow(
                 TooltipIconButton(
                     text = "Remove Field",
                     onClick = { onColumnToggle(column) },
-                    modifier = Modifier.size(24.dp).padding(end = 12.dp),
+                    modifier = Modifier.padding(end = 4.dp).size(32.dp),
                 ) {
                     Icon(
                         Icons.Outlined.RemoveCircleOutline,
@@ -782,7 +782,7 @@ private fun ColumnSettingsRow(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(24.dp).padding(end = 4.dp)) {
+                IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(32.dp)) {
                     Icon(
                         if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                         contentDescription = "Expand",
