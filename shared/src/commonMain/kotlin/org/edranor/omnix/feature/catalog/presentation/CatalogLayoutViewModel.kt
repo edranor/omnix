@@ -100,9 +100,10 @@ class CatalogLayoutViewModel(
                     }.sortedBy { it.visibility.in_lists }.map { "dyn_" + it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
 
-                val imageField = fields.find { it.name.equals("image", ignoreCase = true) || it.type == "image" }
-                if (imageField?.image_background != null) {
-                    defaultImageBackground = imageField.image_background
+                val imageFields = fields.filter { it.name.equals("image", ignoreCase = true) || it.type == "image" }
+                val configuredBg = imageFields.firstNotNullOfOrNull { it.image_background }
+                if (configuredBg != null) {
+                    defaultImageBackground = configuredBg
                 }
             } catch (e: Exception) {
                 // Ignore parse errors
