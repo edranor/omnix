@@ -154,6 +154,16 @@ fun App(
                     org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name)
                 }
         }
+
+        val settingsRepository = org.koin.compose.koinInject<org.edranor.omnix.data.repository.SettingsRepository>()
+        val fontScale by settingsRepository.fontScaleMultiplier.collectAsState()
+
+        val scaledTypography =
+            remember(fontScale) {
+                androidx.compose.material3.Typography().scaled(fontScale)
+            }
+
+        MaterialTheme(colorScheme = colors, typography = scaledTypography) {
         if (showCoreSchemaEditor) {
             org.edranor.omnix.feature.settings.ui.CoreSchemaEditorDialog(
                 coreSchemaManager = coreSchemaManager,
@@ -168,16 +178,6 @@ fun App(
                 onDismissRequest = { showCoreSchemaEditor = false },
             )
         }
-
-        val settingsRepository = org.koin.compose.koinInject<org.edranor.omnix.data.repository.SettingsRepository>()
-        val fontScale by settingsRepository.fontScaleMultiplier.collectAsState()
-
-        val scaledTypography =
-            remember(fontScale) {
-                androidx.compose.material3.Typography().scaled(fontScale)
-            }
-
-        MaterialTheme(colorScheme = colors, typography = scaledTypography) {
             val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
             val scope = rememberCoroutineScope()
             var currentDestination by remember { mutableStateOf<AppDestination>(AppDestination.Catalog) }

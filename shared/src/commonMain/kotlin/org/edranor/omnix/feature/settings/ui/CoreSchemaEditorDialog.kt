@@ -24,7 +24,7 @@ fun CoreSchemaEditorDialog(
     val dbSchema = remember { coreSchemaManager.getDatabaseSchema() }
 
     var editedSchema by remember(isGlobalMode) {
-        mutableStateOf(if (isGlobalMode) globalSchema.toList() else (dbSchema ?: globalSchema).toList())
+        mutableStateOf(if (isGlobalMode) globalSchema.sortedBy { it.name } else (dbSchema ?: globalSchema).sortedBy { it.name })
     }
 
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -37,34 +37,39 @@ fun CoreSchemaEditorDialog(
             Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
                 // Toggle
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "This Database Only",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.clickable { isGlobalMode = false }.padding(end = 8.dp),
-                        color = if (!isGlobalMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
+                        tooltip = { PlainTooltip { Text("Editing LOCAL overrides. These apply ONLY to the currently active database.") } },
+                        state = rememberTooltipState(),
+                    ) {
+                        Text(
+                            text = "Local Override",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.clickable { isGlobalMode = false }.padding(end = 8.dp),
+                            color = if (!isGlobalMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Switch(
                         checked = isGlobalMode,
                         onCheckedChange = { isGlobalMode = it },
                     )
-                    Text(
-                        text = "Global Default",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.clickable { isGlobalMode = true }.padding(start = 8.dp),
-                        color = if (isGlobalMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
+                        tooltip = { PlainTooltip { Text("Editing GLOBAL fallbacks. These apply to all databases that don't have their own overrides.") } },
+                        state = rememberTooltipState(),
+                    ) {
+                        Text(
+                            text = "Global Default",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.clickable { isGlobalMode = true }.padding(start = 8.dp),
+                            color = if (isGlobalMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-
-                Text(
-                    text = if (isGlobalMode) "Editing GLOBAL fallbacks. These apply to all databases that don't have their own overrides." else "Editing LOCAL overrides. These apply ONLY to the currently active database.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
 
                 if (errorMessage != null) {
                     Text(
@@ -81,7 +86,7 @@ fun CoreSchemaEditorDialog(
                 ) {
                     Text("Core Property", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(0.3f))
                     Text("Alias", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(0.35f))
-                    Text("Display Label", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(0.35f))
+                    Text("Display Name", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(0.35f))
                 }
 
                 LazyColumn(
