@@ -1368,6 +1368,13 @@ private fun DetailRow(
             textAlign = TextAlign.End,
             modifier = Modifier.width(labelWidth),
         )
+        val textAlignment = when (alignmentValue.lowercase()) {
+            "start", "left" -> androidx.compose.ui.text.style.TextAlign.Start
+            "end", "right" -> androidx.compose.ui.text.style.TextAlign.End
+            "center" -> androidx.compose.ui.text.style.TextAlign.Center
+            else -> androidx.compose.ui.text.style.TextAlign.Start
+        }
+        
         if (value.isNullOrBlank()) {
             Text(
                 text = "n/a",
@@ -1375,6 +1382,7 @@ private fun DetailRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                 modifier = Modifier.weight(1f),
+                textAlign = textAlignment,
             )
         } else {
             var isTruncated by remember(value) { mutableStateOf(false) }
@@ -1404,6 +1412,7 @@ private fun DetailRow(
                                 isTruncated = textLayoutResult.hasVisualOverflow
                             }
                         },
+                        textAlign = textAlignment,
                     )
                 }
             } else {
@@ -1420,6 +1429,7 @@ private fun DetailRow(
                             isTruncated = textLayoutResult.hasVisualOverflow
                         }
                     },
+                    textAlign = textAlignment,
                 )
             }
         }
