@@ -83,14 +83,27 @@ fun DetailLayoutSettingsPanel(
                 ))
                 
                 if (sec == "Images" && !hasImages) {
-                   defaults.add(org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString()))
+                   defaults.add(org.edranor.omnix.ui.components.table.ImageNode(
+                       id = org.edranor.omnix.core.utils.generateUuidString(),
+                       width = "full"
+                   ))
                 }
 
                 secFields?.forEach { field ->
+                    val w = field.visibility.editor_width.takeIf { it.isNotBlank() }
                     if (field.type == "image") {
-                        defaults.add(org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString()))
+                        defaults.add(org.edranor.omnix.ui.components.table.ImageNode(
+                            id = org.edranor.omnix.core.utils.generateUuidString(),
+                            width = w ?: "small",
+                            alignment = field.visibility.alignment.takeIf { it.isNotBlank() } ?: "center"
+                        ))
                     } else {
-                        defaults.add(org.edranor.omnix.ui.components.table.FieldNode(id = "dyn_${field.name}"))
+                        defaults.add(org.edranor.omnix.ui.components.table.FieldNode(
+                            id = "dyn_${field.name}",
+                            width = w ?: "medium",
+                            alignment = field.visibility.alignment.takeIf { it.isNotBlank() } ?: "left",
+                            wrap = field.wrap
+                        ))
                     }
                 }
             }
