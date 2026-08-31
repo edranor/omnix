@@ -1,9 +1,5 @@
 package org.edranor.omnix.feature.catalog.ui
 
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,6 +12,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.utils.generateUuidString
@@ -123,12 +123,14 @@ fun LayoutElementsEditor(
                                 text = { Text("  + ${field.label ?: field.name}") },
                                 onClick = {
                                     val newLayout = layoutElements.toMutableList()
-                                    newLayout.add(FieldNode(
-                                        id = "dyn_${field.name}",
-                                        width = "small",
-                                        wrap = false,
-                                        alignment = "left"
-                                    ))
+                                    newLayout.add(
+                                        FieldNode(
+                                            id = "dyn_${field.name}",
+                                            width = "small",
+                                            wrap = false,
+                                            alignment = "left",
+                                        ),
+                                    )
                                     onUpdateLayoutElements(newLayout)
                                     showAddMenu = false
                                 },
@@ -146,7 +148,7 @@ fun LayoutElementsEditor(
         androidx.compose.runtime.LaunchedEffect(Unit) {
             focusRequester.requestFocus()
         }
-        
+
         val addAction = {
             if (sectionName.isNotBlank()) {
                 val newLayout = layoutElements.toMutableList()
@@ -160,7 +162,7 @@ fun LayoutElementsEditor(
                 showAddSection = false
             }
         }
-        
+
         AlertDialog(
             onDismissRequest = { showAddSection = false },
             title = { Text("Add Section") },
@@ -170,14 +172,15 @@ fun LayoutElementsEditor(
                     onValueChange = { sectionName = it },
                     label = { Text("Section Name") },
                     singleLine = true,
-                    modifier = Modifier.focusRequester(focusRequester).onKeyEvent {
-                        if (it.key == androidx.compose.ui.input.key.Key.Enter && it.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) {
-                            addAction()
-                            true
-                        } else {
-                            false
-                        }
-                    }
+                    modifier =
+                        Modifier.focusRequester(focusRequester).onKeyEvent {
+                            if (it.key == androidx.compose.ui.input.key.Key.Enter && it.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) {
+                                addAction()
+                                true
+                            } else {
+                                false
+                            }
+                        },
                 )
             },
             confirmButton = {
@@ -498,7 +501,8 @@ fun LayoutElementsEditor(
 
                                             var widthDropdownExpanded by remember { mutableStateOf(false) }
                                             val widthOptions =
-                                                listOf(                                                    "x-small" to "X-Small (¼)",
+                                                listOf(
+                                                    "x-small" to "X-Small (¼)",
                                                     "small" to "Small (⅓)",
                                                     "medium" to "Medium (½)",
                                                     "large" to "Large (⅔)",
@@ -802,15 +806,16 @@ fun LayoutElementsEditor(
                                                     )
                                                 }
                                             }
-                                            
+
                                             Spacer(modifier = Modifier.weight(1f))
-                                            
+
                                             androidx.compose.material3.Checkbox(
                                                 checked = element.wrap,
                                                 onCheckedChange = { w ->
-                                                    val newLayout = layoutElements.map {
-                                                        if (it.id == element.id) element.copy(wrap = w) else it
-                                                    }
+                                                    val newLayout =
+                                                        layoutElements.map {
+                                                            if (it.id == element.id) element.copy(wrap = w) else it
+                                                        }
                                                     onUpdateLayoutElements(newLayout)
                                                 },
                                             )

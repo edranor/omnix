@@ -64,7 +64,7 @@ fun DetailLayoutSettingsPanel(
             if (sectionNames.isNotEmpty() || !fieldsBySection[defaultSectionName].isNullOrEmpty()) {
                 orderedSections.add(defaultSectionName)
             }
-            
+
             val hasImages = orderedSections.any { it.equals("Images", ignoreCase = true) } || baseSchema.any { it.type == "image" }
             if (!hasImages) {
                 if (orderedSections.isNotEmpty()) {
@@ -78,33 +78,41 @@ fun DetailLayoutSettingsPanel(
                 val secFields = fieldsBySection[sec]
                 if (secFields.isNullOrEmpty() && sec != "Images") continue
 
-                defaults.add(org.edranor.omnix.ui.components.table.SectionNode(
-                    id = org.edranor.omnix.core.utils.generateUuidString(),
-                    name = sec,
-                ))
-                
+                defaults.add(
+                    org.edranor.omnix.ui.components.table.SectionNode(
+                        id = org.edranor.omnix.core.utils.generateUuidString(),
+                        name = sec,
+                    ),
+                )
+
                 if (sec == "Images" && !hasImages) {
-                   defaults.add(org.edranor.omnix.ui.components.table.ImageNode(
-                       id = org.edranor.omnix.core.utils.generateUuidString(),
-                       width = "full"
-                   ))
+                    defaults.add(
+                        org.edranor.omnix.ui.components.table.ImageNode(
+                            id = org.edranor.omnix.core.utils.generateUuidString(),
+                            width = "full",
+                        ),
+                    )
                 }
 
                 secFields?.forEach { field ->
                     val w = field.visibility.editor_width.takeIf { it.isNotBlank() }
                     if (field.type == "image") {
-                        defaults.add(org.edranor.omnix.ui.components.table.ImageNode(
-                            id = org.edranor.omnix.core.utils.generateUuidString(),
-                            width = w ?: "small",
-                            alignment = field.visibility.alignment.takeIf { it.isNotBlank() } ?: "center"
-                        ))
+                        defaults.add(
+                            org.edranor.omnix.ui.components.table.ImageNode(
+                                id = org.edranor.omnix.core.utils.generateUuidString(),
+                                width = w ?: "small",
+                                alignment = field.visibility.alignment.takeIf { it.isNotBlank() } ?: "center",
+                            ),
+                        )
                     } else {
-                        defaults.add(org.edranor.omnix.ui.components.table.FieldNode(
-                            id = "dyn_${field.name}",
-                            width = w ?: "medium",
-                            alignment = field.visibility.alignment.takeIf { it.isNotBlank() } ?: "left",
-                            wrap = field.wrap
-                        ))
+                        defaults.add(
+                            org.edranor.omnix.ui.components.table.FieldNode(
+                                id = "dyn_${field.name}",
+                                width = w ?: "medium",
+                                alignment = field.visibility.alignment.takeIf { it.isNotBlank() } ?: "left",
+                                wrap = field.wrap,
+                            ),
+                        )
                     }
                 }
             }
@@ -182,7 +190,7 @@ fun DetailLayoutSettingsPanel(
                             Text("Show Catalogs as Tab", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                    
+
                     if (onUpdateShowTagsAsTab != null) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = 0.dp),

@@ -83,23 +83,24 @@ class CoreSchemaManager(
         return field?.import_aliases?.firstOrNull() ?: stableName
     }
 
-    
     fun normalizeCategorySchema(schema: List<FieldDefinition>): List<FieldDefinition> {
         val coreSchema = getCoreSchema()
-        val mapped = schema.map { field ->
-            val normName = field.name
-            val coreField = coreSchema.find { it.name.replace("_", " ").equals(normName.replace("_", " "), ignoreCase = true) }
-            field.copy(
-                name = coreField?.name ?: normName, // Ensure exact case from core schema
-                label = field.label?.takeIf { it.isNotBlank() && !it.equals(field.name, ignoreCase = true) } ?: coreField?.label ?: field.label
-            )
-        }
-        
+        val mapped =
+            schema.map { field ->
+                val normName = field.name
+                val coreField = coreSchema.find { it.name.replace("_", " ").equals(normName.replace("_", " "), ignoreCase = true) }
+                field.copy(
+                    name = coreField?.name ?: normName, // Ensure exact case from core schema
+                    label = field.label?.takeIf { it.isNotBlank() && !it.equals(field.name, ignoreCase = true) } ?: coreField?.label ?: field.label,
+                )
+            }
+
         // Deduplicate by name, preferring the one that has a template or isn't just a raw duplicate
-        val deduplicated = mapped.groupBy { it.name.lowercase() }.map { (_, group) ->
-            group.firstOrNull { !it.template.isNullOrBlank() } ?: group.first()
-        }
-        
+        val deduplicated =
+            mapped.groupBy { it.name.lowercase() }.map { (_, group) ->
+                group.firstOrNull { !it.template.isNullOrBlank() } ?: group.first()
+            }
+
         return deduplicated
     }
 

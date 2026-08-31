@@ -520,10 +520,13 @@ class CatalogViewModel(
         return try {
             val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
             if (category.schemaDefinition.isNotBlank()) {
-                val raw = jsonParser.decodeFromString(
-                    kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
-                    category.schemaDefinition,
-                )
+                val raw =
+                    jsonParser.decodeFromString(
+                        kotlinx.serialization.builtins.ListSerializer(
+                            org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
+                        ),
+                        category.schemaDefinition,
+                    )
                 coreSchemaManager.normalizeCategorySchema(raw)
             } else {
                 emptyList()
@@ -562,12 +565,13 @@ class CatalogViewModel(
                         kotlinx.serialization.json.Json.parseToJsonElement(if (schemaStr.isBlank()) "[]" else schemaStr).let {
                             if (it is kotlinx.serialization.json.JsonArray) it else kotlinx.serialization.json.JsonArray(emptyList())
                         }
-                    val raw = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
-                        kotlinx.serialization.builtins.ListSerializer(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
-                        ),
-                        jsonArray,
-                    )
+                    val raw =
+                        kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
+                            kotlinx.serialization.builtins.ListSerializer(
+                                org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
+                            ),
+                            jsonArray,
+                        )
                     coreSchemaManager.normalizeCategorySchema(raw)
                 } catch (e: Exception) {
                     emptyList()

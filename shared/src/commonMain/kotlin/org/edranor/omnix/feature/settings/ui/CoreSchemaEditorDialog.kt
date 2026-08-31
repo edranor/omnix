@@ -42,8 +42,17 @@ fun CoreSchemaEditorDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
-                        tooltip = { PlainTooltip { Text("Editing LOCAL overrides. These apply ONLY to the currently active database.") } },
+                        positionProvider =
+                            TooltipDefaults.rememberTooltipPositionProvider(
+                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                            ),
+                        tooltip = {
+                            PlainTooltip {
+                                Text(
+                                    "Editing LOCAL overrides. These apply ONLY to the currently active database.",
+                                )
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         Text(
@@ -58,8 +67,17 @@ fun CoreSchemaEditorDialog(
                         onCheckedChange = { isGlobalMode = it },
                     )
                     TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = androidx.compose.material3.TooltipAnchorPosition.Above),
-                        tooltip = { PlainTooltip { Text("Editing GLOBAL fallbacks. These apply to all databases that don't have their own overrides.") } },
+                        positionProvider =
+                            TooltipDefaults.rememberTooltipPositionProvider(
+                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                            ),
+                        tooltip = {
+                            PlainTooltip {
+                                Text(
+                                    "Editing GLOBAL fallbacks. These apply to all databases that don't have their own overrides.",
+                                )
+                            }
+                        },
                         state = rememberTooltipState(),
                     ) {
                         Text(

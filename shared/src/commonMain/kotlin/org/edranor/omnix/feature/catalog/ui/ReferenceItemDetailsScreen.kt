@@ -634,7 +634,10 @@ fun ReferenceItemDetailsScreen(
                                 ) {
                                     SchemaEditorView(
                                         schema = fullSchema,
-                                        onUpdateSchema = viewModel::updateCategorySchema,
+                                        onUpdateSchema = { newSchema ->
+                                            viewModel.updateCategorySchema(newSchema)
+                                            layoutViewModel.reloadLayout()
+                                        },
                                         showCatalogsAsTab = showCatalogsAsTab,
                                         onUpdateShowCatalogsAsTab = settingsViewModel::updateShowCatalogsAsTab,
                                         showTagsAsTab = showTagsAsTab,
@@ -809,7 +812,11 @@ private fun DetailsTab(
                             if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
                         }
                         fieldsBySection[currentSec]?.add(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = "Spacer_${element.id}", type = "spacer", visibility = org.edranor.omnix.feature.catalog.domain.FieldVisibility(editor_width = element.width)),
+                            org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                                name = "Spacer_${element.id}",
+                                type = "spacer",
+                                visibility = org.edranor.omnix.feature.catalog.domain.FieldVisibility(editor_width = element.width),
+                            ),
                         )
                     }
                     is org.edranor.omnix.ui.components.table.ImageNode -> {
@@ -1311,7 +1318,6 @@ private fun DetailRow(
         return
     }
 
-
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1324,13 +1330,14 @@ private fun DetailRow(
             textAlign = TextAlign.End,
             modifier = Modifier.width(labelWidth),
         )
-        val textAlignment = when (alignmentValue.lowercase()) {
-            "start", "left" -> androidx.compose.ui.text.style.TextAlign.Start
-            "end", "right" -> androidx.compose.ui.text.style.TextAlign.End
-            "center" -> androidx.compose.ui.text.style.TextAlign.Center
-            else -> androidx.compose.ui.text.style.TextAlign.Start
-        }
-        
+        val textAlignment =
+            when (alignmentValue.lowercase()) {
+                "start", "left" -> androidx.compose.ui.text.style.TextAlign.Start
+                "end", "right" -> androidx.compose.ui.text.style.TextAlign.End
+                "center" -> androidx.compose.ui.text.style.TextAlign.Center
+                else -> androidx.compose.ui.text.style.TextAlign.Start
+            }
+
         if (value.isNullOrBlank()) {
             Text(
                 text = "n/a",
@@ -2055,7 +2062,7 @@ fun EmbeddedImageGallery(
                     androidx.compose.animation.Crossfade(targetState = currentPage) { page ->
                         val currentImagePath = allImages[page.coerceIn(0, allImages.lastIndex)]
                         var loadedBitmap by remember(currentImagePath) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-                        
+
                         LaunchedEffect(currentImagePath) {
                             if (currentImagePath.startsWith("db://image/")) {
                                 val id = currentImagePath.removePrefix("db://image/")
@@ -2069,7 +2076,7 @@ fun EmbeddedImageGallery(
                                 }
                             }
                         }
-                        
+
                         val aspect =
                             if (loadedBitmap != null && loadedBitmap!!.height > 0) {
                                 loadedBitmap!!.width.toFloat() / loadedBitmap!!.height.toFloat()

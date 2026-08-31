@@ -164,20 +164,20 @@ fun App(
             }
 
         MaterialTheme(colorScheme = colors, typography = scaledTypography) {
-        if (showCoreSchemaEditor) {
-            org.edranor.omnix.feature.settings.ui.CoreSchemaEditorDialog(
-                coreSchemaManager = coreSchemaManager,
-                onSaved = {
-                    val resolvedSchema = coreSchemaManager.getCoreSchema()
-                    org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
-                        resolvedSchema.map {
-                            org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name)
-                        }
-                    showCoreSchemaEditor = false
-                },
-                onDismissRequest = { showCoreSchemaEditor = false },
-            )
-        }
+            if (showCoreSchemaEditor) {
+                org.edranor.omnix.feature.settings.ui.CoreSchemaEditorDialog(
+                    coreSchemaManager = coreSchemaManager,
+                    onSaved = {
+                        val resolvedSchema = coreSchemaManager.getCoreSchema()
+                        org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
+                            resolvedSchema.map {
+                                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name)
+                            }
+                        showCoreSchemaEditor = false
+                    },
+                    onDismissRequest = { showCoreSchemaEditor = false },
+                )
+            }
             val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
             val scope = rememberCoroutineScope()
             var currentDestination by remember { mutableStateOf<AppDestination>(AppDestination.Catalog) }

@@ -110,6 +110,7 @@ class CatalogViewModelTest {
                     settingsRepository = settingsRepository,
                     exporter = null,
                     jsonExporter = null,
+                    coreSchemaManager = null,
                 )
 
             kotlin.test.assertEquals("", viewModel.searchQuery.value)
@@ -137,6 +138,7 @@ class CatalogViewModelTest {
                     settingsRepository = settingsRepository,
                     exporter = null,
                     jsonExporter = null,
+                    coreSchemaManager = null,
                 )
 
             assertTrue(viewModel.variantCache.value.isEmpty())
@@ -160,6 +162,7 @@ class CatalogViewModelTest {
                     settingsRepository = settingsRepository,
                     exporter = null,
                     jsonExporter = null,
+                    coreSchemaManager = null,
                 )
 
             viewModel.setActiveCategory("cat1")
@@ -189,6 +192,7 @@ class CatalogViewModelTest {
                     settingsRepository = settingsRepository,
                     exporter = null,
                     jsonExporter = null,
+                    coreSchemaManager = null,
                 )
 
             val fakeImageData = byteArrayOf(1, 2, 3)
@@ -211,6 +215,7 @@ class CatalogViewModelTest {
                     settingsRepository = settingsRepository,
                     exporter = null,
                     jsonExporter = null,
+                    coreSchemaManager = null,
                 )
 
             // Set an active category
@@ -244,6 +249,7 @@ class CatalogViewModelTest {
                     settingsRepository = settingsRepository,
                     exporter = null,
                     jsonExporter = null,
+                    coreSchemaManager = null,
                 )
             viewModel.loadMinorVariants("source1", "ref1")
             runCurrent()
@@ -264,6 +270,7 @@ class CatalogViewModelTest {
                     settingsRepository = settingsRepository,
                     exporter = null,
                     jsonExporter = null,
+                    coreSchemaManager = null,
                 )
             viewModel.deleteReferenceItem("item1")
             runCurrent()
@@ -279,6 +286,7 @@ class CatalogViewModelTest {
                     settingsRepository = settingsRepository,
                     exporter = null,
                     jsonExporter = null,
+                    coreSchemaManager = null,
                 )
             val count = viewModel.totalItems.first()
             assertEquals(0L, count)
