@@ -961,7 +961,7 @@ private fun DetailsTab(
 
             if (field.type == "derived" && !field.template.isNullOrBlank()) {
                 var derivedValue = field.template ?: ""
-                val regex = Regex("\\{([^}]+)\\}")
+                val regex = Regex("\\$?\\{([^}]+)\\}")
                 regex.findAll(derivedValue).forEach { match ->
                     val tokenStr = match.groupValues[1]
                     val parts = tokenStr.split("|", limit = 2)
@@ -1023,7 +1023,7 @@ private fun DetailsTab(
 
         fun resolveTitle(template: String): String {
             var result = template
-            val regex = Regex("\\{([^}]+)\\}")
+            val regex = Regex("\\$?\\{([^}]+)\\}")
             regex.findAll(template).forEach { match ->
                 val fieldName = match.groupValues[1].trim()
                 val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
@@ -1260,7 +1260,7 @@ private fun DetailRow(
 
         var resolvedCaption = label
         if (label != "ImageGallery" && label.isNotBlank()) {
-            val regex = Regex("\\{([^}]+)\\}")
+            val regex = Regex("\\$?\\{([^}]+)\\}")
             regex.findAll(label).forEach { match ->
                 val fieldName = match.groupValues[1].trim()
                 val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
