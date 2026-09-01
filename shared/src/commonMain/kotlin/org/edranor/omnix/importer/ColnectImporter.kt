@@ -162,6 +162,9 @@ class ColnectImporter(
                 "Zum" to "Zumstein",
             )
 
+        val sourceCode = source.lowercase()
+        referenceItemsRepository.ensureDataSourceExists("src_$sourceCode", source, sourceCode)
+
         val actualCategoryId = categoriesRepository.ensureCategoryExists(categoryId, categoryName)
 
         // Fetch category schema for derived fields

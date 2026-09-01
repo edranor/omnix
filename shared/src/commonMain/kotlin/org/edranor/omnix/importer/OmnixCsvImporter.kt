@@ -88,9 +88,9 @@ class OmnixCsvImporter(
         }
 
         val categoryCode = categoryName.lowercase().replace(" ", "_")
-        val actualCategoryId = categoriesRepository.ensureCategoryExists(categoryCode, categoryName)
-
         referenceItemsRepository.ensureDataSourceExists("src_omnix", "Omnix Native", "omnix")
+
+        val actualCategoryId = categoriesRepository.ensureCategoryExists(categoryCode, categoryName)
 
         val headerLine = lines[headerIndex]
         val headers = parseCsvLine(headerLine)

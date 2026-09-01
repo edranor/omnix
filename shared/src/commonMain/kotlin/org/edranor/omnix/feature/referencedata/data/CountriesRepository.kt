@@ -53,7 +53,11 @@ class CountriesRepository(
             val allCountries = defaultOverrides.countries + sourceOverrides.flatMap { it.countries }
             val allDenoms = defaultOverrides.denominations + sourceOverrides.flatMap { it.denominations }
 
-            overridesCache = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides(allCountries, allDenoms)
+            overridesCache =
+                org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides(
+                    countries = allCountries,
+                    denominations = allDenoms,
+                )
         }
         return overridesCache!!
     }

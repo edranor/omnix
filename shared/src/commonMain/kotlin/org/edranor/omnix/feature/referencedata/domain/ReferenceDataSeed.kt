@@ -23,7 +23,15 @@ data class DenominationSeed(
 )
 
 @Serializable
+data class CategorySeed(
+    val name: String,
+    val code: String? = null,
+    val defaultCatalog: String? = null,
+)
+
+@Serializable
 data class ReferenceDataOverrides(
+    val categories: List<CategorySeed> = emptyList(),
     val countries: List<CountrySeed> = emptyList(),
     val denominations: List<DenominationSeed> = emptyList(),
 )

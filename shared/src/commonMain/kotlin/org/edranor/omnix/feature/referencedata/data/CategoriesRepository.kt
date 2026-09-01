@@ -44,6 +44,25 @@ class CategoriesRepository(
 ) {
     private val queries = database.collectiblesQueries
 
+    private var overridesCache: org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides? = null
+
+    private fun getOverrides(): org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides {
+        if (overridesCache == null) {
+            val manager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager()
+            val defaultOverrides = manager.getOverrides()
+
+            val sources = queries.getAllDataSources().executeAsList()
+            val sourceOverrides =
+                sources.mapNotNull { source ->
+                    source.code?.let { code -> manager.getOverrides("${code.lowercase()}_reference_data.json") }
+                }
+
+            val allCategories = defaultOverrides.categories + sourceOverrides.flatMap { it.categories }
+            overridesCache = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides(allCategories, emptyList(), emptyList())
+        }
+        return overridesCache!!
+    }
+
     /**
      * Ensures a category exists in the database by its code. If it doesn't exist, it inserts it with a UUID and the default UI schema.
      * Returns the category ID (either existing or newly created).
@@ -56,6 +75,9 @@ class CategoriesRepository(
         val existing = getCategoryByCode(code)
         if (existing != null) return existing.id
 
+        val overrideCatalog = getOverrides().categories.find { it.code == code }?.defaultCatalog
+        val finalCatalogId = overrideCatalog ?: defaultCatalogId
+
         val customPath = databaseSettingsRepository?.getSetting("default_layouts_location")
         val factorySchema = org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager().getFactoryLayouts(name, customPath).formLayoutTemplate ?: "[]"
         val schemaToInsert = factorySchema
@@ -65,7 +87,7 @@ class CategoriesRepository(
             )
 
         val newId = Uuid.random().toString()
-        queries.insertCategory(newId, code, name, schemaToInsert, inventorySchemaToInsert, defaultCatalogId)
+        queries.insertCategory(newId, code, name, schemaToInsert, inventorySchemaToInsert, finalCatalogId)
 
         insertDefaultConditions(newId, code)
 
@@ -119,6 +141,8 @@ class CategoriesRepository(
     ) {
         val newId = Uuid.random().toString()
         val finalCode = if (code.isNullOrBlank()) name.lowercase().replace(Regex("[^a-z0-9]"), "_") else code
+        val overrideCatalog = getOverrides().categories.find { it.code == finalCode }?.defaultCatalog
+        val finalCatalogId = overrideCatalog ?: defaultCatalogId
         val factorySchema =
             if (databaseSettingsRepository != null) {
                 org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager().getFactoryLayouts(name).formLayoutTemplate ?: "[]"
@@ -131,7 +155,7 @@ class CategoriesRepository(
                 finalCode,
             )
 
-        queries.insertCategory(newId, finalCode, name, finalSchema, inventorySchemaToInsert, defaultCatalogId)
+        queries.insertCategory(newId, finalCode, name, finalSchema, inventorySchemaToInsert, finalCatalogId)
         insertDefaultConditions(newId, finalCode)
     }
 
