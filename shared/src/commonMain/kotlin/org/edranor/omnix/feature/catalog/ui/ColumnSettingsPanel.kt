@@ -241,10 +241,7 @@ fun ColumnSettingsPanel(
             val reorderableState =
                 rememberReorderableLazyListState(lazyListState) { from, to ->
                     val isCardLayout = state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD
-                    val displayColumns =
-                        state.visibleColumns.filter { col ->
-                            !isCardLayout || col.internalName != "image"
-                        }
+                    val displayColumns = state.visibleColumns
                     val fromCol = displayColumns.getOrNull(from.index)
                     val toCol = displayColumns.getOrNull(to.index)
                     if (fromCol != null && toCol != null) {
@@ -614,7 +611,7 @@ fun ColumnSettingsPanel(
                                 ) {
                                     val addableColumnsList =
                                         state.availableColumns.filter {
-                                            !state.visibleColumns.contains(it) && (!(state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD) || it.internalName != "image")
+                                            !state.visibleColumns.contains(it)
                                         }.sortedBy { it.title.lowercase() }
                                     if (addableColumnsList.isEmpty()) {
                                         androidx.compose.material3.DropdownMenuItem(
@@ -637,14 +634,11 @@ fun ColumnSettingsPanel(
                         }
 
                         val isCardLayout = state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD
-                        val displayColumns =
-                            state.visibleColumns.filter { col ->
-                                !isCardLayout || col.internalName != "image"
-                            }
+                        val displayColumns = state.visibleColumns
 
                         val addableColumns =
                             state.availableColumns.filter { col ->
-                                !state.visibleColumns.contains(col) && (!isCardLayout || col.internalName != "image")
+                                !state.visibleColumns.contains(col)
                             }
 
                         LazyColumn(

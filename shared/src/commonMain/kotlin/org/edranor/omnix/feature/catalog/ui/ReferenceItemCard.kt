@@ -225,7 +225,9 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                         bodyColumns.forEach { column ->
                             val prefix = columnAbbreviations[column.id] ?: column.displayTitle
 
-                            if (column is TableColumn.DynamicDetail) {
+                            if (column.internalName == "image" || column.internalName == "variant") {
+                                // Rendered separately
+                            } else if (column is TableColumn.DynamicDetail) {
                                 val rawValue =
                                     item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
                                         ?: column.aliases.firstNotNullOfOrNull {
@@ -269,8 +271,6 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                         infoText = item.referenceItem?.sourceFullName,
                                     )
                                 }
-                            } else if (column.internalName == "title" || column.internalName == "image" || column.internalName == "variant") {
-                                // Rendered separately
                             } else {
                                 val value =
                                     item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
@@ -334,7 +334,7 @@ private fun CardField(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-            modifier = Modifier.width(84.dp),
+            modifier = Modifier.padding(end = 2.dp),
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
