@@ -61,7 +61,7 @@ BASE_SCHEMA = """
     "section": "{catalog_ref} {title}"
   },
   {
-    "name": "secondary_images",
+    "name": "image_gallery",
     "label": "Images",
     "type": "image",
     "visibility": {
@@ -472,7 +472,7 @@ def generate_kotlin_file():
     "section": "{catalog_ref} {title}"
   },
   {
-    "name": "secondary_images",
+    "name": "image_gallery",
     "label": "Images",
     "type": "image",
     "visibility": {
