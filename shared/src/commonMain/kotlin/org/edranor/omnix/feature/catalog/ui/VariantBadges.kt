@@ -59,6 +59,7 @@ import org.edranor.omnix.theme.Dimens
 fun VariantBadges(
     item: ReferenceItemModel,
     modifier: Modifier = Modifier,
+    fallbackText: String? = null,
     variantCache: Map<String, List<ReferenceItemModel>> = emptyMap(),
     onLoadMajorVariants: ((String, String) -> Unit)? = null,
     onLoadMinorVariants: ((String, String) -> Unit)? = null,
@@ -82,7 +83,9 @@ fun VariantBadges(
         val ovpBg = if (isDark) org.edranor.omnix.theme.BadgeOvpBgDark else org.edranor.omnix.theme.BadgeOvpBgLight
         val ovpText = if (isDark) org.edranor.omnix.theme.BadgeOvpTextDark else org.edranor.omnix.theme.BadgeOvpTextLight
 
+        var hasPills = false
         if (item.majorVariantRootSourceRef != null && onLoadMajorVariants != null) {
+            hasPills = true
             val isBase = item.sourceRef == item.majorVariantRootSourceRef
             VariantBadgeWithTooltip(
                 text = if (isBase) "Maj (Base)" else "Maj",
@@ -102,6 +105,7 @@ fun VariantBadges(
         }
 
         if (item.minorVariantRootSourceRef != null && onLoadMinorVariants != null) {
+            hasPills = true
             val isBase = item.sourceRef == item.minorVariantRootSourceRef
             VariantBadgeWithTooltip(
                 text = if (isBase) "Min (Base)" else "Min",
@@ -121,6 +125,7 @@ fun VariantBadges(
         }
 
         if (item.overprintRootSourceRef != null && onLoadOverprintVariants != null) {
+            hasPills = true
             val isBase = item.sourceRef == item.overprintRootSourceRef
             VariantBadgeWithTooltip(
                 text = if (isBase) "Ovp (Base)" else "Ovp",
@@ -137,6 +142,10 @@ fun VariantBadges(
                     )
                 },
             )
+        }
+
+        if (!hasPills && fallbackText != null) {
+            Text(text = fallbackText, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -291,6 +300,7 @@ private fun BadgeLabel(
     backgroundColor: Color,
     textColor: Color,
     modifier: Modifier = Modifier,
+    fallbackText: String? = null,
 ) {
     Box(
         modifier = modifier,

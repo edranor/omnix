@@ -48,14 +48,14 @@ fun DetailLayoutSettingsPanel(
                     sectionNames.add(field.name)
                 }
 
-                if (field.type != "section" && field.type != "spacer" && field.visibility.in_details >= 0 && !field.visibility.ignored) {
+                if (field.type != "section" && field.type != "spacer" && field.scopes?.detail?.visible != false && !field.ignored) {
                     val sec = field.section?.takeIf { it.isNotBlank() } ?: defaultSectionName
                     fieldsBySection.getOrPut(sec) { mutableListOf() }.add(field)
                 }
             }
 
             for (sec in fieldsBySection.keys) {
-                fieldsBySection[sec]?.sortBy { it.visibility.in_details }
+                // No longer sort
             }
 
             val orderedSections = mutableListOf<String>()
@@ -95,13 +95,13 @@ fun DetailLayoutSettingsPanel(
                 }
 
                 secFields?.forEach { field ->
-                    val w = field.visibility.editor_width.takeIf { it.isNotBlank() }
+                    val w = field.scopes?.detail?.width?.takeIf { it.isNotBlank() }
                     if (field.type == "image") {
                         defaults.add(
                             org.edranor.omnix.ui.components.table.ImageNode(
                                 id = org.edranor.omnix.core.utils.generateUuidString(),
                                 width = w ?: "small",
-                                alignment = field.visibility.alignment.takeIf { it.isNotBlank() } ?: "center",
+                                alignment = field.scopes?.detail?.alignment?.takeIf { it.isNotBlank() } ?: "center",
                             ),
                         )
                     } else {
@@ -109,8 +109,8 @@ fun DetailLayoutSettingsPanel(
                             org.edranor.omnix.ui.components.table.FieldNode(
                                 id = "dyn_${field.name}",
                                 width = w ?: "medium",
-                                alignment = field.visibility.alignment.takeIf { it.isNotBlank() } ?: "left",
-                                wrap = field.wrap,
+                                alignment = field.scopes?.detail?.alignment?.takeIf { it.isNotBlank() } ?: "left",
+                                wrap = field.scopes?.detail?.wrap ?: false,
                             ),
                         )
                     }
@@ -211,7 +211,10 @@ fun DetailLayoutSettingsPanel(
                             onCheckedChange = { onUpdateDetailSettings(detailSettings.copy(showVariantDescription = it)) },
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        val variantLabel = org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find { it.internalName == "variant" }?.title ?: "Variant"
+                        val variantLabel =
+                            org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
+                                it.internalName == "variant"
+                            }?.title ?: "Variant"
                         Text("Show $variantLabel", style = MaterialTheme.typography.bodyMedium)
                     }
 
@@ -221,7 +224,7 @@ fun DetailLayoutSettingsPanel(
                             onUpdateDetailSettings(
                                 detailSettings.copy(
                                     variantHeadingExpression =
-                                        it.takeIf { s -> s.isNotBlank() },
+                                        it?.takeIf { s -> s.isNotBlank() },
                                 ),
                             )
                         },
@@ -236,7 +239,7 @@ fun DetailLayoutSettingsPanel(
                             onUpdateDetailSettings(
                                 detailSettings.copy(
                                     variantSubHeadingExpression =
-                                        it.takeIf { s -> s.isNotBlank() },
+                                        it?.takeIf { s -> s.isNotBlank() },
                                 ),
                             )
                         },

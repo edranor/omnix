@@ -40,7 +40,7 @@ import kotlinx.serialization.Serializable
 data class FieldDefinition(
     val name: String,
     val label: String? = null,
-    // "text", "number", "tags", "derived"
+    // "text", "number", "tags", "derived", "image", "section", "spacer"
     val type: String = "text",
     val template: String? = null,
     val regex: String? = null,
@@ -49,38 +49,45 @@ data class FieldDefinition(
     val import_aliases: List<String>? = null,
     val read_only: Boolean = false,
     val required: Boolean = false,
-    val wrap: Boolean = false,
-    val visibility: FieldVisibility = FieldVisibility(),
     val section: String? = null,
     val image_background: String? = null,
+    val ignored: Boolean = false,
+    val scopes: FieldScopes? = null,
 )
 
-/**
- * Configuration for field visibility across different UI views.
- *
- * @property ignored If true, the field is entirely hidden.
- * @property in_lists If true, visible in summary lists and tables.
- * @property in_details If true, visible in the detailed view.
- * @property in_editor If true, visible in the item editor.
- * @property editor_width The layout width in the editor ("small", "medium", "full").
- * @property alignment The alignment of the field in its column ("start", "center", "end").
- */
 @Serializable
-data class FieldVisibility(
-    val ignored: Boolean = false,
-    @Serializable(with = VisibilityPositionSerializer::class)
-    val in_lists: Int = 999,
-    @Serializable(with = VisibilityPositionSerializer::class)
-    val in_details: Int = 999,
-    @Serializable(with = VisibilityPositionSerializer::class)
-    val in_editor: Int = 999,
-    @Serializable(with = VisibilityPositionSerializer::class)
-    @kotlinx.serialization.SerialName("in_inventory")
-    val in_inventory_raw: Int? = null,
-    val editor_width: String = "medium",
+data class FieldScopes(
+    val detail: ScopeDetail? = null,
+    val edit: ScopeEdit? = null,
+    val list: ScopeList? = null,
+    val inventory: ScopeInventory? = null,
+)
+
+@Serializable
+data class ScopeDetail(
+    val visible: Boolean = true,
+    val width: String = "medium",
+    @kotlinx.serialization.SerialName("wrap") val wrap: Boolean = false,
     val alignment: String = "center",
-    val show_if_empty: Boolean = false,
-) {
-    val in_inventory: Int
-        get() = in_inventory_raw ?: in_lists
-}
+    @kotlinx.serialization.SerialName("show_if_empty") val showIfEmpty: Boolean = false,
+    val section: String? = null,
+    val label: String? = null,
+)
+
+@Serializable
+data class ScopeEdit(
+    val visible: Boolean = true,
+    val width: String = "medium",
+    @kotlinx.serialization.SerialName("multi_line") val multiLine: Boolean = false,
+    val section: String? = null,
+)
+
+@Serializable
+data class ScopeList(
+    val visible: Boolean = true,
+)
+
+@Serializable
+data class ScopeInventory(
+    val visible: Boolean = true,
+)

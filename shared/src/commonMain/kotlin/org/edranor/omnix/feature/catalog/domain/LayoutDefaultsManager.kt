@@ -8,7 +8,7 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
 @Serializable
 data class CategoryLayouts(
     val layouts: List<LayoutBlueprint>,
-    val schemaDefinition: String? = null,
+    val formLayoutTemplate: String? = null,
 )
 
 /**
@@ -18,8 +18,8 @@ data class CategoryLayouts(
  * 1. Checks the user's `~/Documents/Omnix/Blueprints/` directory for `<category>_layouts.json`.
  * 2. If the file exists, it is parsed and used as the active layout for that category.
  * 3. If parts of the layout are missing (e.g. missing schema or specific scopes), it falls back
- *    to merging those missing pieces from `SysCategoryDefaults.FALLBACKS`.
- * 4. If no external file exists, it falls back entirely to the compiled `SysCategoryDefaults.FALLBACKS`.
+ *    to merging those missing pieces from `SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS`.
+ * 4. If no external file exists, it falls back entirely to the compiled `SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS`.
  */
 class LayoutDefaultsManager {
     private val jsonParser = Json { ignoreUnknownKeys = true }
@@ -41,21 +41,28 @@ class LayoutDefaultsManager {
                 var parsed = jsonParser.decodeFromString<CategoryLayouts>(externalJson)
 
                 // Merge with fallback  the user's file is missing schema or empty layouts
-                val fallbackStr = SysCategoryDefaults.FALLBACKS[cat]
+                val fallbackStr = SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS[cat]
                 if (fallbackStr != null) {
                     val fallback = jsonParser.decodeFromString<CategoryLayouts>(fallbackStr)
 
+                    val defaultSchema =
+                        when (cat) {
+                            "stamps" -> SysCategoryDefaults.STAMP_FORM_LAYOUT_TEMPLATE
+                            "coins" -> SysCategoryDefaults.COIN_FORM_LAYOUT_TEMPLATE
+                            "banknotes" -> SysCategoryDefaults.BANKNOTE_FORM_LAYOUT_TEMPLATE
+                            else -> SysCategoryDefaults.BASE_FORM_LAYOUT_TEMPLATE
+                        }
                     val mergedSchema =
-                        if (parsed.schemaDefinition.isNullOrBlank() || parsed.schemaDefinition == "[]") {
-                            val fbSchema = fallback.schemaDefinition
-                            if (fbSchema.isNullOrBlank() || fbSchema == "[]") SysCategoryDefaults.BASE_SCHEMA else fbSchema
+                        if (parsed.formLayoutTemplate.isNullOrBlank() || parsed.formLayoutTemplate == "[]") {
+                            val fbSchema = fallback.formLayoutTemplate
+                            if (fbSchema.isNullOrBlank() || fbSchema == "[]") defaultSchema else fbSchema
                         } else {
-                            parsed.schemaDefinition
+                            parsed.formLayoutTemplate
                         }
 
                     val mergedLayouts =
                         parsed.layouts.map { layout ->
-                            if (layout.fields.isEmpty()) {
+                            if (layout.template.isEmpty()) {
                                 // If the user's layout has empty fields, fall back to the built-in layout for this scope
                                 fallback.layouts.firstOrNull { it.scope == layout.scope } ?: layout
                             } else {
@@ -70,7 +77,7 @@ class LayoutDefaultsManager {
                         }
                     }
 
-                    parsed = parsed.copy(schemaDefinition = mergedSchema, layouts = mergedLayouts)
+                    parsed = parsed.copy(formLayoutTemplate = mergedSchema, layouts = mergedLayouts)
                 }
 
                 return parsed
@@ -80,12 +87,20 @@ class LayoutDefaultsManager {
         }
 
         // 2. Try to load built-in factories from source tree fallback
-        val fallbackStr = SysCategoryDefaults.FALLBACKS[cat]
+        val fallbackStr = SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS[cat]
         if (fallbackStr != null) {
             try {
                 val parsedFallback = jsonParser.decodeFromString<CategoryLayouts>(fallbackStr)
-                return if (parsedFallback.schemaDefinition.isNullOrBlank() || parsedFallback.schemaDefinition == "[]") {
-                    parsedFallback.copy(schemaDefinition = SysCategoryDefaults.BASE_SCHEMA)
+
+                return if (parsedFallback.formLayoutTemplate.isNullOrBlank() || parsedFallback.formLayoutTemplate == "[]") {
+                    val defaultSchema =
+                        when (cat) {
+                            "stamps" -> SysCategoryDefaults.STAMP_FORM_LAYOUT_TEMPLATE
+                            "coins" -> SysCategoryDefaults.COIN_FORM_LAYOUT_TEMPLATE
+                            "banknotes" -> SysCategoryDefaults.BANKNOTE_FORM_LAYOUT_TEMPLATE
+                            else -> SysCategoryDefaults.BASE_FORM_LAYOUT_TEMPLATE
+                        }
+                    parsedFallback.copy(formLayoutTemplate = defaultSchema)
                 } else {
                     parsedFallback
                 }
@@ -93,7 +108,7 @@ class LayoutDefaultsManager {
                 e.printStackTrace()
             }
         }
-        return CategoryLayouts(emptyList(), schemaDefinition = SysCategoryDefaults.GENERIC_SCHEMA)
+        return CategoryLayouts(emptyList(), formLayoutTemplate = SysCategoryDefaults.GENERIC_FORM_LAYOUT_TEMPLATE)
     }
 
     fun exportLayouts(

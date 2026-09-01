@@ -78,6 +78,7 @@ class InventoryLayoutViewModel(
             var schemaAvailable: List<String>? = null
             var schemaDefaultTable: List<String>? = null
             var schemaDynamicAliases = emptyMap<String, List<String>>()
+            var schemaLabels = emptyMap<String, String>()
 
             try {
                 val jsonArray = Json.parseToJsonElement(schemaStr).jsonArray
@@ -88,12 +89,13 @@ class InventoryLayoutViewModel(
                         ),
                         jsonArray,
                     )
-                schemaAvailable = fields.filter { !it.visibility.ignored && it.type != "spacer" && it.type != "section" }.map { "dyn_" + it.name }
+                schemaAvailable = fields.filter { !it.ignored && it.type != "spacer" && it.type != "section" }.map { "dyn_" + it.name }
                 schemaDefaultTable =
                     fields.filter {
-                        it.visibility.in_inventory >= 0 && !it.visibility.ignored && it.type != "spacer" && it.type != "section"
-                    }.sortedBy { it.visibility.in_inventory }.map { "dyn_" + it.name }
+                        it.scopes?.inventory?.visible != false && !it.ignored && it.type != "spacer" && it.type != "section"
+                    }.map { "dyn_" + it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
+                schemaLabels = fields.associate { it.name to (it.label ?: it.name) }
             } catch (e: Exception) {
                 // Ignore parse errors
             }
@@ -108,7 +110,7 @@ class InventoryLayoutViewModel(
                                 if (allAvailable.any { it.title.equals(dynName, ignoreCase = true) }) {
                                     null
                                 } else {
-                                    TableColumn.DynamicDetail(dynName, aliases = schemaDynamicAliases[dynName] ?: emptyList())
+                                    TableColumn.DynamicDetail(dynName, aliases = schemaDynamicAliases[dynName] ?: emptyList(), label = schemaLabels[dynName] ?: dynName)
                                 }
                             } else {
                                 null
@@ -131,7 +133,7 @@ class InventoryLayoutViewModel(
                                 if (allAvailable.any { it.title.equals(dynName, ignoreCase = true) }) {
                                     null
                                 } else {
-                                    TableColumn.DynamicDetail(dynName, aliases = schemaDynamicAliases[dynName] ?: emptyList())
+                                    TableColumn.DynamicDetail(dynName, aliases = schemaDynamicAliases[dynName] ?: emptyList(), label = schemaLabels[dynName] ?: dynName)
                                 }
                             } else {
                                 null
@@ -215,6 +217,7 @@ class InventoryLayoutViewModel(
 
                 var ignoredKeys = emptySet<String>()
                 var schemaDynamicAliases = emptyMap<String, List<String>>()
+                var schemaLabels = emptyMap<String, String>()
                 try {
                     val category = activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it) }
                     val schemaStr = category?.schemaDefinition ?: "[]"
@@ -226,15 +229,16 @@ class InventoryLayoutViewModel(
                             ),
                             jsonArray,
                         )
-                    ignoredKeys = fields.filter { it.visibility.ignored }.map { it.name }.toSet() + fields.flatMap { it.import_aliases ?: emptyList() }.toSet()
+                    ignoredKeys = fields.filter { it.ignored }.map { it.name }.toSet() + fields.flatMap { it.import_aliases ?: emptyList() }.toSet()
                     schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
+                    schemaLabels = fields.associate { it.name to (it.label ?: it.name) }
                 } catch (e: Exception) {
                 }
 
                 val dynamicKeys = repo.getDistinctDetailKeys(activeCategoryId.value)
                 val newDynamicColumns =
                     dynamicKeys.filter { it !in ignoredKeys }.map {
-                        TableColumn.DynamicDetail(it, aliases = schemaDynamicAliases[it] ?: emptyList())
+                        TableColumn.DynamicDetail(it, aliases = schemaDynamicAliases[it] ?: emptyList(), label = schemaLabels[it] ?: it)
                     }
 
                 val currentAll = _state.value.allColumns
@@ -660,7 +664,7 @@ class InventoryLayoutViewModel(
             val layouts =
                 org.edranor.omnix.feature.catalog.domain.CategoryLayouts(
                     layouts = listOf(tableLayout, cardLayout, galleryLayout, detailLayout, editLayout, invTableLayout, invCardLayout, invGalleryLayout, invDetailLayout, invEditLayout),
-                    schemaDefinition = category.schemaDefinition,
+                    formLayoutTemplate = category.schemaDefinition,
                 )
 
             val customPath = settingsRepository?.defaultLayoutsLocation?.value

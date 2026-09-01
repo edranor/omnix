@@ -38,8 +38,8 @@ fun EditLayoutSettingsPanel(
                 )
             val visibleFields =
                 allFields.filter {
-                    it.type != "section" && it.type != "spacer" && it.type != "image" && it.visibility.in_editor != -1 && !it.visibility.ignored
-                }.sortedBy { it.visibility.in_editor }
+                    it.type != "section" && it.type != "spacer" && it.type != "image" && it.scopes?.edit?.visible != false && !it.ignored
+                }
 
             defaults.addAll(visibleFields.map { org.edranor.omnix.ui.components.table.FieldNode(id = "dyn_${it.name}") })
 

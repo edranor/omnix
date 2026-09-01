@@ -15,7 +15,7 @@ object CoreFieldResolver {
             "variant" -> null
             "face_value" -> item.displayFaceValue
             "denomination" -> item.displayDenominationName
-            "source_ref" -> item.sourceId?.let { "[$it: ${item.sourceRef}]" } ?: item.sourceRef
+            "source_ref" -> item.sourceRef
             "data_source" -> item.sourceFullName ?: item.sourceId
             "publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
             "category" -> item.categoryName ?: item.categoryId

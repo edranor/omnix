@@ -31,11 +31,43 @@ class LayoutSettingsManager(
     private val defaultsManager = LayoutDefaultsManager()
     private val json = Json { ignoreUnknownKeys = true }
 
+    private fun resolveColumn(
+        id: String,
+        allColMap: Map<String, TableColumn>,
+    ): TableColumn? {
+        if (allColMap.containsKey(id)) return allColMap[id]
+
+        // Migration logic: Fallback layouts use fix_ prefix for fields that might be dyn_ now
+        if (id.startsWith("fix_")) {
+            val baseName = id.removePrefix("fix_")
+            val dynId = "dyn_$baseName"
+            if (allColMap.containsKey(dynId)) return allColMap[dynId]
+
+            // Special mappings for old static names
+            if (baseName == "catalog") {
+                return allColMap["fix_catalog_code"] ?: allColMap["dyn_Catalog Ref"] ?: allColMap["dyn_Default CatRef"]
+            }
+        }
+        return null
+    }
+
     private fun mergeWithAllColumns(
         layoutFields: List<LayoutField>,
         allColumns: List<TableColumn>,
     ): List<LayoutField> {
-        val existingIds = layoutFields.map { it.fieldId }.toSet()
+        val allColMap = allColumns.associateBy { it.id }
+
+        val resolvedLayoutFields =
+            layoutFields.mapNotNull { field ->
+                val resolvedCol = resolveColumn(field.fieldId, allColMap)
+                if (resolvedCol != null) {
+                    field.copy(fieldId = resolvedCol.id)
+                } else {
+                    null
+                }
+            }.distinctBy { it.fieldId }
+
+        val existingIds = resolvedLayoutFields.map { it.fieldId }.toSet()
         val isAutoDiscover = layoutFields.isEmpty()
         val defaultIds = TableColumn.defaultColumns.map { it.id }.toSet()
         val missing =
@@ -43,7 +75,7 @@ class LayoutSettingsManager(
                 val isVisible = if (isAutoDiscover) defaultIds.contains(it.id) else false
                 LayoutField(fieldId = it.id, visible = isVisible)
             }
-        return layoutFields + missing
+        return resolvedLayoutFields + missing
     }
 
     fun getSettingKey(
@@ -132,14 +164,14 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val fields = layout.fields.toMutableList()
+        val fields = layout.template.toMutableList()
         val index = fields.indexOfFirst { it.fieldId == fieldId }
         if (index != -1) {
             fields[index] = fields[index].copy(visible = visible)
         } else {
             fields.add(LayoutField(fieldId = fieldId, visible = visible))
         }
-        saveLayout(layout.copy(categoryId = categoryId ?: "default", fields = fields))
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
     }
 
     fun updateFieldAlignment(
@@ -150,14 +182,14 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val fields = layout.fields.toMutableList()
+        val fields = layout.template.toMutableList()
         val index = fields.indexOfFirst { it.fieldId == fieldId }
         if (index != -1) {
             fields[index] = fields[index].copy(alignment = alignment)
         } else {
             fields.add(LayoutField(fieldId = fieldId, alignment = alignment))
         }
-        saveLayout(layout.copy(categoryId = categoryId ?: "default", fields = fields))
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
     }
 
     fun updateFieldWeight(
@@ -168,14 +200,14 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val fields = layout.fields.toMutableList()
+        val fields = layout.template.toMutableList()
         val index = fields.indexOfFirst { it.fieldId == fieldId }
         if (index != -1) {
             fields[index] = fields[index].copy(weight = weight)
         } else {
             fields.add(LayoutField(fieldId = fieldId, weight = weight))
         }
-        saveLayout(layout.copy(categoryId = categoryId ?: "default", fields = fields))
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
     }
 
     // --- Legacy UI Model Support ---
@@ -187,7 +219,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): TableLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val mergedFields = mergeWithAllColumns(layout.fields, allColumns)
+        val mergedFields = mergeWithAllColumns(layout.template, allColumns)
         val visibleIds = mergedFields.filter { it.visible }.map { it.fieldId }
         val allColMap = allColumns.associateBy { it.id }
         val visibleColumns = visibleIds.mapNotNull { allColMap[it] }
@@ -211,7 +243,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): CardLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val mergedFields = mergeWithAllColumns(layout.fields, allColumns)
+        val mergedFields = mergeWithAllColumns(layout.template, allColumns)
         val visibleIds = mergedFields.filter { it.visible }.map { it.fieldId }
         val allColMap = allColumns.associateBy { it.id }
         val visibleColumns = visibleIds.mapNotNull { allColMap[it] }
@@ -335,7 +367,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): EditLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val mergedFields = mergeWithAllColumns(layout.fields, allColumns)
+        val mergedFields = mergeWithAllColumns(layout.template, allColumns)
         val visibleFields = mergedFields.filter { it.visible }.map { org.edranor.omnix.ui.components.table.FieldNode(id = it.fieldId) }
         return EditLayoutSettings(visibleFields)
     }
@@ -347,7 +379,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val allFields = layout.fields.associateBy { it.fieldId }.toMutableMap()
+        val allFields = layout.template.associateBy { it.fieldId }.toMutableMap()
 
         // Mark everything invisible first
         allFields.values.forEach {
@@ -364,7 +396,7 @@ class LayoutSettingsManager(
         // Append remaining invisible fields
         newFieldsList.addAll(allFields.values.filter { !it.visible })
 
-        saveLayout(layout.copy(categoryId = categoryId ?: "default", fields = newFieldsList))
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", template = newFieldsList))
     }
 
     private fun loadAbbreviations(layout: LayoutBlueprint): Map<String, String> {
@@ -398,7 +430,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): Map<String, ColumnAlignment> {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        return layout.fields.associate {
+        return layout.template.associate {
             it.fieldId to
                 runCatching {
                     ColumnAlignment.valueOf(
@@ -416,6 +448,6 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): Map<String, Float> {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        return layout.fields.associate { it.fieldId to it.weight }
+        return layout.template.associate { it.fieldId to it.weight }
     }
 }

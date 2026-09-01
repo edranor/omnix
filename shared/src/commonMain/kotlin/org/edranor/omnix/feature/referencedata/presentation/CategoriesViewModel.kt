@@ -85,16 +85,18 @@ class CategoriesViewModel(
     fun setEditingCategory(category: CategoryModel?) {
         if (category != null && coreSchemaManager != null) {
             val schemaStr = category.schemaDefinition ?: "[]"
-            val schemaFields = try {
-                jsonParser.decodeFromString<List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>(schemaStr)
-            } catch (e: Exception) {
-                emptyList()
-            }
+            val schemaFields =
+                try {
+                    jsonParser.decodeFromString<List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>(schemaStr)
+                } catch (e: Exception) {
+                    emptyList()
+                }
             val normalized = coreSchemaManager.normalizeCategorySchema(schemaFields)
-            val normalizedStr = kotlinx.serialization.json.Json.encodeToString(
-                kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
-                normalized
-            )
+            val normalizedStr =
+                kotlinx.serialization.json.Json.encodeToString(
+                    kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+                    normalized,
+                )
             _editingCategory.value = category.copy(schemaDefinition = normalizedStr)
         } else {
             _editingCategory.value = category
@@ -239,12 +241,11 @@ class CategoriesViewModel(
                     org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                         name = key,
                         type = "text",
-                        visibility =
-                            org.edranor.omnix.feature.catalog.domain.FieldVisibility(
-                                ignored = false,
-                                in_lists = -1,
-                                in_details = 999,
-                                in_editor = 999,
+                        scopes =
+                            org.edranor.omnix.feature.catalog.domain.FieldScopes(
+                                detail = org.edranor.omnix.feature.catalog.domain.ScopeDetail(visible = true),
+                                edit = org.edranor.omnix.feature.catalog.domain.ScopeEdit(visible = true),
+                                list = org.edranor.omnix.feature.catalog.domain.ScopeList(visible = false),
                             ),
                     )
                 }

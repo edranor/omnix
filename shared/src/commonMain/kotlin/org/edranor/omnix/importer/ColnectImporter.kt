@@ -284,7 +284,6 @@ class ColnectImporter(
                                 listOf(
                                     "Name", "Country", "Issued on", "FaceValue", "Currency", "List",
                                     "Quantity", "Condition", "Public Note", "Private Note", "Catalog Codes",
-                                    "Parent Item", "Variant", "Overprint Variant",
                                 )
                             if (value.isNotBlank() && key !in excludedKeys) {
                                 put(key, sanitizeValue(value))
@@ -396,12 +395,11 @@ class ColnectImporter(
                 org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                     name = key,
                     label = key,
-                    visibility =
-                        org.edranor.omnix.feature.catalog.domain.FieldVisibility(
-                            in_lists = -1,
-                            in_details = -1,
-                            in_editor = -1,
-                            in_inventory_raw = -1,
+                    scopes =
+                        org.edranor.omnix.feature.catalog.domain.FieldScopes(
+                            detail = org.edranor.omnix.feature.catalog.domain.ScopeDetail(visible = false),
+                            edit = org.edranor.omnix.feature.catalog.domain.ScopeEdit(visible = false),
+                            list = org.edranor.omnix.feature.catalog.domain.ScopeList(visible = false),
                         ),
                 )
             }

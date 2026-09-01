@@ -19,7 +19,7 @@ enum class LayoutScope {
 data class LayoutBlueprint(
     val categoryId: String? = null,
     val scope: LayoutScope,
-    val fields: List<LayoutField>,
+    val template: List<LayoutField>,
     val properties: Map<String, String> = emptyMap(),
 )
 

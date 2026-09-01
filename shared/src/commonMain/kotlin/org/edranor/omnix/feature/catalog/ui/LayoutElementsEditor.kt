@@ -45,7 +45,7 @@ fun LayoutElementsEditor(
     val usedFields = layoutElements.filterIsInstance<FieldNode>().map { it.id }
     val unusedFields =
         allFields.filter {
-            it.type != "section" && it.type != "spacer" && it.type != "image" && !usedFields.contains("dyn_${it.name}") && !usedFields.contains("fix_${it.name}") && !it.visibility.ignored
+            it.type != "section" && it.type != "spacer" && it.type != "image" && !usedFields.contains("dyn_${it.name}") && !usedFields.contains("fix_${it.name}") && !it.ignored
         }.sortedBy { (it.label ?: it.name).lowercase() }
 
     Row(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall), horizontalArrangement = Arrangement.End) {

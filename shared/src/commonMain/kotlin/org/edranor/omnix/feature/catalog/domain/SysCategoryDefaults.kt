@@ -3,597 +3,2928 @@
 package org.edranor.omnix.feature.catalog.domain
 
 object SysCategoryDefaults {
-    val GENERIC_SCHEMA = """
+    val GENERIC_FORM_LAYOUT_TEMPLATE = """
 [
   {
     "name": "{catalog_ref} {title}",
     "type": "section",
-    "visibility": {
-      "in_lists": false,
-      "in_editor": false,
-      "in_inventory": false,
-      "editor_width": "full"
+    "scopes": {
+      "detail": {
+        "width": "full"
+      },
+      "edit": {
+        "visible": false,
+        "width": "full"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
     }
   },
   {
     "name": "country",
     "label": "Country",
-    "visibility": {
-      "in_lists": false,
-      "in_inventory": false,
-      "editor_width": "small",
-      "alignment": "start"
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "image_gallery",
-    "label": "Images",
-    "type": "image",
-    "visibility": {
-      "in_lists": false,
-      "in_editor": false,
-      "in_inventory": false,
-      "editor_width": "small"
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "issued",
-    "label": "Issue Date",
-    "visibility": {
-      "in_lists": false,
-      "in_inventory": false,
-      "editor_width": "small",
-      "alignment": "start"
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "issue_year",
-    "visibility": {
-      "in_lists": false,
-      "in_inventory": false,
-      "editor_width": "x-small",
-      "alignment": "start"
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Description",
-    "wrap": true,
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_inventory": false,
-      "editor_width": "large",
-      "alignment": "start",
-      "show_if_empty": true
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Catalog Ref",
-    "read_only": true,
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false,
-      "editor_width": "small"
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "publisher",
-    "label": "Publisher",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_inventory": false,
-      "editor_width": "small"
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Tags",
-    "type": "tags",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false,
-      "editor_width": "full"
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "source_ref",
-    "label": "Source Ref",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "title",
-    "label": "Title",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Width",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Height",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "image",
-    "label": "Image",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "category",
-    "label": "Category",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "data_source",
-    "label": "Data Source",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  }
-]
-"""
-
-    val BASE_SCHEMA = """
-[
-  {
-    "name": "{catalog_ref} {title}",
-    "type": "section",
-    "visibility": {
-      "in_lists": false,
-      "in_editor": false,
-      "in_inventory": false,
-      "editor_width": "full"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
     }
-  },
-  {
-    "name": "country",
-    "label": "Country",
-    "visibility": {
-      "in_lists": false,
-      "in_inventory": false,
-      "editor_width": "small",
-      "alignment": "start"
-    },
-    "section": "{catalog_ref} {title}"
   },
   {
     "name": "Source Info",
     "type": "derived",
     "template": "{Data Source}:{Source ref}",
     "read_only": true,
-    "visibility": {
-      "in_lists": false,
-      "in_inventory": false,
-      "editor_width": "small",
-      "alignment": "start"
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "image_gallery",
     "label": "Images",
     "type": "image",
-    "visibility": {
-      "in_lists": false,
-      "in_editor": false,
-      "in_inventory": false,
-      "editor_width": "small"
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small"
+      },
+      "edit": {
+        "visible": false,
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "issued",
     "label": "Issue Date",
-    "visibility": {
-      "in_lists": false,
-      "in_inventory": false,
-      "editor_width": "small",
-      "alignment": "start"
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "issue_year",
-    "visibility": {
-      "in_lists": false,
-      "in_inventory": false,
-      "editor_width": "x-small",
-      "alignment": "start"
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "face_value",
-    "label": "Face Value",
-    "type": "number",
-    "visibility": {
-      "in_lists": false,
-      "in_inventory": false,
-      "editor_width": "x-small",
-      "alignment": "start"
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "x-small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "x-small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "Description",
-    "wrap": true,
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_inventory": false,
-      "editor_width": "large",
-      "alignment": "start",
-      "show_if_empty": true
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "large",
+        "alignment": "start",
+        "show_if_empty": true,
+        "wrap": true
+      },
+      "edit": {
+        "width": "large",
+        "multi_line": true
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "Catalog Ref",
     "read_only": true,
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false,
-      "editor_width": "small"
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "small"
+      },
+      "edit": {
+        "visible": false,
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "publisher",
     "label": "Publisher",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_inventory": false,
-      "editor_width": "small"
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "small"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "Tags",
-    "type": "derived",
-    "template": "{Themes}",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false,
-      "editor_width": "full"
-    },
-    "section": "{catalog_ref} {title}"
+    "type": "tags",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "full"
+      },
+      "edit": {
+        "visible": false,
+        "width": "full"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "Source",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "source_ref",
     "label": "Source Ref",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Printers",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "title",
     "label": "Title",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "denomination",
-    "label": "Denomination",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "Width",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "Height",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Format",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Emission",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "minor_variant",
-    "label": "Minor Variant",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "overprint",
-    "label": "Overprint",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Accuracy",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Score",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Ord Sg",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Ord Yt",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Themes",
-    "type": "tags",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Ord Sn",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "ColnectVariantGroupId",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Ord Mi",
-    "read_only": true,
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "image",
     "label": "Image",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "major_variant",
-    "label": "Major Variant",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "category",
-    "label": "Category",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "data_source",
     "label": "Data Source",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "variant",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "ColnectMajorVariantGroupId",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
-  },
-  {
-    "name": "Print run",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   },
   {
     "name": "Data Source Code",
-    "visibility": {
-      "in_lists": false,
-      "in_details": false,
-      "in_editor": false,
-      "in_inventory": false
-    },
-    "section": "{catalog_ref} {title}"
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
   }
 ]
 """
 
-    val FALLBACKS =
+    val BASE_FORM_LAYOUT_TEMPLATE = """
+[
+  {
+    "name": "{catalog_ref} {title}",
+    "type": "section",
+    "scopes": {
+      "detail": {
+        "width": "full"
+      },
+      "edit": {
+        "visible": false,
+        "width": "full"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "country",
+    "label": "Country",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Source Info",
+    "type": "derived",
+    "template": "{Data Source}:{Source ref}",
+    "read_only": true,
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "image_gallery",
+    "label": "Images",
+    "type": "image",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small"
+      },
+      "edit": {
+        "visible": false,
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "issued",
+    "label": "Issue Date",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "issue_year",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "x-small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "x-small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Description",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "large",
+        "alignment": "start",
+        "show_if_empty": true,
+        "wrap": true
+      },
+      "edit": {
+        "width": "large",
+        "multi_line": true
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Catalog Ref",
+    "read_only": true,
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "small"
+      },
+      "edit": {
+        "visible": false,
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "publisher",
+    "label": "Publisher",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "small"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Tags",
+    "type": "tags",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "full"
+      },
+      "edit": {
+        "visible": false,
+        "width": "full"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Source",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "source_ref",
+    "label": "Source Ref",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "title",
+    "label": "Title",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Width",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Height",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "image",
+    "label": "Image",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "data_source",
+    "label": "Data Source",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Data Source Code",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  }
+]
+"""
+
+    val STAMP_FORM_LAYOUT_TEMPLATE = """
+[
+  {
+    "name": "{catalog_ref} {title}",
+    "type": "section",
+    "scopes": {
+      "detail": {
+        "width": "full"
+      },
+      "edit": {
+        "visible": false,
+        "width": "full"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "country",
+    "label": "Country",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Source Info",
+    "type": "derived",
+    "template": "{Data Source}:{Source ref}",
+    "read_only": true,
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "image_gallery",
+    "label": "Images",
+    "type": "image",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small"
+      },
+      "edit": {
+        "visible": false,
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "issued",
+    "label": "Issue Date",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "issue_year",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "x-small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "x-small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "face_value",
+    "label": "Face Value",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "x-small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "x-small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Description",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "large",
+        "alignment": "start",
+        "show_if_empty": true,
+        "wrap": true
+      },
+      "edit": {
+        "width": "large",
+        "multi_line": true
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Catalog Ref",
+    "read_only": true,
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "small"
+      },
+      "edit": {
+        "visible": false,
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "publisher",
+    "label": "Publisher",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "small"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Tags",
+    "type": "tags",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "full"
+      },
+      "edit": {
+        "visible": false,
+        "width": "full"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Source",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "source_ref",
+    "label": "Source Ref",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Printers",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "title",
+    "label": "Title",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "denomination",
+    "label": "Denomination",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Width",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Height",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Format",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Emission",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "minor_variant",
+    "label": "Minor Variant",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "overprint",
+    "label": "Overprint",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Accuracy",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Score",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Ord Sg",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Ord Yt",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Themes",
+    "type": "tags",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Ord Sn",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Ord Mi",
+    "read_only": true,
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "image",
+    "label": "Image",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "major_variant",
+    "label": "Major Variant",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "category",
+    "label": "Category",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "data_source",
+    "label": "Data Source",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "variant",
+    "label": "Variant",
+    "import_aliases": [
+      "Variant"
+    ],
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Print run",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Data Source Code",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Colors",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Size",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Perforation",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Watermark",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Gum",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  }
+]
+"""
+
+    val COIN_FORM_LAYOUT_TEMPLATE = """
+[
+  {
+    "name": "{catalog_ref} {title}",
+    "type": "section",
+    "scopes": {
+      "detail": {
+        "width": "full"
+      },
+      "edit": {
+        "visible": false,
+        "width": "full"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "country",
+    "label": "Country",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Source Info",
+    "type": "derived",
+    "template": "{Data Source}:{Source ref}",
+    "read_only": true,
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "image_gallery",
+    "label": "Images",
+    "type": "image",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small"
+      },
+      "edit": {
+        "visible": false,
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "issued",
+    "label": "Issue Date",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "issue_year",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "x-small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "x-small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "face_value",
+    "label": "Face Value",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "x-small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "x-small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Description",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "large",
+        "alignment": "start",
+        "show_if_empty": true,
+        "wrap": true
+      },
+      "edit": {
+        "width": "large",
+        "multi_line": true
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Catalog Ref",
+    "read_only": true,
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "small"
+      },
+      "edit": {
+        "visible": false,
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "publisher",
+    "label": "Publisher",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "small"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Tags",
+    "type": "tags",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "full"
+      },
+      "edit": {
+        "visible": false,
+        "width": "full"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Source",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "source_ref",
+    "label": "Source Ref",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "title",
+    "label": "Title",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "denomination",
+    "label": "Denomination",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Width",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Height",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "minor_variant",
+    "label": "Minor Variant",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "overprint",
+    "label": "Overprint",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Themes",
+    "type": "tags",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "image",
+    "label": "Image",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "major_variant",
+    "label": "Major Variant",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "category",
+    "label": "Category",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "data_source",
+    "label": "Data Source",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "variant",
+    "label": "Variant",
+    "import_aliases": [
+      "Variant"
+    ],
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Data Source Code",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Composition",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "EdgeVariety",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Orientation",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Shape",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Rim",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Weight",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Thickness",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Known mintage",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Mints",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Inscriptions",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  }
+]
+"""
+
+    val BANKNOTE_FORM_LAYOUT_TEMPLATE = """
+[
+  {
+    "name": "{catalog_ref} {title}",
+    "type": "section",
+    "scopes": {
+      "detail": {
+        "width": "full"
+      },
+      "edit": {
+        "visible": false,
+        "width": "full"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "country",
+    "label": "Country",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Source Info",
+    "type": "derived",
+    "template": "{Data Source}:{Source ref}",
+    "read_only": true,
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "image_gallery",
+    "label": "Images",
+    "type": "image",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small"
+      },
+      "edit": {
+        "visible": false,
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "issued",
+    "label": "Issue Date",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "issue_year",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "x-small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "x-small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "face_value",
+    "label": "Face Value",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "width": "x-small",
+        "alignment": "start"
+      },
+      "edit": {
+        "width": "x-small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Description",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "large",
+        "alignment": "start",
+        "show_if_empty": true,
+        "wrap": true
+      },
+      "edit": {
+        "width": "large",
+        "multi_line": true
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Catalog Ref",
+    "read_only": true,
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "small"
+      },
+      "edit": {
+        "visible": false,
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "publisher",
+    "label": "Publisher",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "small"
+      },
+      "edit": {
+        "width": "small"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Tags",
+    "type": "tags",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false,
+        "width": "full"
+      },
+      "edit": {
+        "visible": false,
+        "width": "full"
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Source",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "source_ref",
+    "label": "Source Ref",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Printers",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "title",
+    "label": "Title",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "denomination",
+    "label": "Denomination",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Width",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Height",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "minor_variant",
+    "label": "Minor Variant",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "overprint",
+    "label": "Overprint",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Themes",
+    "type": "tags",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "image",
+    "label": "Image",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "major_variant",
+    "label": "Major Variant",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "category",
+    "label": "Category",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "data_source",
+    "label": "Data Source",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "variant",
+    "label": "Variant",
+    "import_aliases": [
+      "Variant"
+    ],
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Data Source Code",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Composition",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Size",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Signatures",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  },
+  {
+    "name": "Distribution",
+    "section": "{catalog_ref} {title}",
+    "scopes": {
+      "detail": {
+        "visible": false
+      },
+      "edit": {
+        "visible": false
+      },
+      "list": {
+        "visible": false
+      },
+      "inventory": {
+        "visible": false
+      }
+    }
+  }
+]
+"""
+
+    val FACTORY_LAYOUT_BLUEPRINTS =
         mapOf(
-            "coins" to """{"layouts":[{"categoryId":"7f0d9650-6739-4945-a56d-f9df71e1368a","scope":"CATALOG_LIST_TABLE","fields":[{"fieldId":"fix_image"},{"fieldId":"fix_catalog"},{"fieldId":"fix_issued"},{"fieldId":"fix_title"},{"fieldId":"fix_variant"},{"fieldId":"fix_face_value"},{"fieldId":"fix_denomination"},{"fieldId":"fix_source_ref"},{"fieldId":"fix_country","visible":false},{"fieldId":"fix_issue_year","visible":false},{"fieldId":"fix_data_source","visible":false},{"fieldId":"fix_publisher","visible":false},{"fieldId":"fix_category","visible":false},{"fieldId":"fix_major_variant","visible":false},{"fieldId":"fix_minor_variant","visible":false},{"fieldId":"fix_overprint","visible":false},{"fieldId":"fix_country","visible":false},{"fieldId":"dyn_Source Info","visible":false},{"fieldId":"dyn_image_gallery","visible":false},{"fieldId":"fix_issued","visible":false},{"fieldId":"fix_face_value","visible":false},{"fieldId":"dyn_Description","visible":false},{"fieldId":"fix_catalog_code","visible":false},{"fieldId":"dyn_Default CatRef","visible":false},{"fieldId":"fix_publisher","visible":false},{"fieldId":"dyn_Tags","visible":false},{"fieldId":"dyn_Source","visible":false},{"fieldId":"fix_source_ref","visible":false},{"fieldId":"dyn_Printers","visible":false},{"fieldId":"fix_title","visible":false},{"fieldId":"fix_denomination","visible":false},{"fieldId":"dyn_Width","visible":false},{"fieldId":"dyn_Height","visible":false},{"fieldId":"dyn_Format","visible":false},{"fieldId":"dyn_Emission","visible":false},{"fieldId":"fix_minor_variant","visible":false},{"fieldId":"fix_overprint","visible":false},{"fieldId":"dyn_Accuracy","visible":false},{"fieldId":"dyn_Score","visible":false},{"fieldId":"dyn_Ord Sg","visible":false},{"fieldId":"dyn_Ord Yt","visible":false},{"fieldId":"dyn_Themes","visible":false},{"fieldId":"dyn_Ord Sn","visible":false},{"fieldId":"dyn_ColnectVariantGroupId","visible":false},{"fieldId":"dyn_Ord Mi","visible":false},{"fieldId":"fix_image","visible":false},{"fieldId":"fix_major_variant","visible":false},{"fieldId":"fix_category","visible":false},{"fieldId":"fix_data_source","visible":false},{"fieldId":"fix_variant","visible":false},{"fieldId":"dyn_ColnectMajorVariantGroupId","visible":false},{"fieldId":"dyn_Print run","visible":false},{"fieldId":"dyn_Data Source Code","visible":false},{"fieldId":"dyn_Series","visible":false},{"fieldId":"dyn_Last issue date","visible":false},{"fieldId":"dyn_Distribution","visible":false},{"fieldId":"dyn_Composition","visible":false},{"fieldId":"dyn_EdgeVariety","visible":false},{"fieldId":"dyn_Orientation","visible":false},{"fieldId":"dyn_Shape","visible":false},{"fieldId":"dyn_Rim","visible":false},{"fieldId":"dyn_Weight","visible":false},{"fieldId":"dyn_Thickness","visible":false},{"fieldId":"dyn_Ord Wc","visible":false},{"fieldId":"dyn_Known mintage","visible":false},{"fieldId":"dyn_Mints","visible":false},{"fieldId":"dyn_Inscriptions","visible":false},{"fieldId":"dyn_Link","visible":false},{"fieldId":"dyn_Variant Year","visible":false},{"fieldId":"dyn_Variant Note","visible":false},{"fieldId":"dyn_ColnectGroupId","visible":false}]},{"scope":"CATALOG_LIST_CARD","fields":[{"fieldId":"fix_image","alignment":"Start","weight":0.5108824},{"fieldId":"fix_catalog","alignment":"Center","weight":0.46558827},{"fieldId":"fix_issued","alignment":"Center","weight":0.5808823},{"fieldId":"fix_face_value","alignment":"Left","weight":0.2},{"fieldId":"dyn_Colors","alignment":"Start","weight":0.79088235},{"fieldId":"dyn_Size","alignment":"Start","weight":0.46558827},{"fieldId":"dyn_Perforation","alignment":"Start","weight":0.597353},{"fieldId":"dyn_Watermark","alignment":"Start","weight":1.1079412}]},{"scope":"CATALOG_LIST_GALLERY","fields":[]},{"scope":"CATALOG_DETAILS","fields":[]},{"scope":"CATALOG_EDIT","fields":[]},{"categoryId":"7f0d9650-6739-4945-a56d-f9df71e1368a","scope":"INVENTORY_LIST_TABLE","fields":[]},{"scope":"INVENTORY_LIST_CARD","fields":[{"fieldId":"fix_image","alignment":"Start","weight":0.5108824},{"fieldId":"fix_catalog","alignment":"Center","weight":0.46558827},{"fieldId":"fix_issued","alignment":"Center","weight":0.5808823},{"fieldId":"fix_face_value","alignment":"Left","weight":0.2},{"fieldId":"dyn_Colors","alignment":"Start","weight":0.79088235},{"fieldId":"dyn_Size","alignment":"Start","weight":0.46558827},{"fieldId":"dyn_Perforation","alignment":"Start","weight":0.597353},{"fieldId":"dyn_Watermark","alignment":"Start","weight":1.1079412}]},{"scope":"INVENTORY_LIST_GALLERY","fields":[]},{"scope":"INVENTORY_DETAILS","fields":[]},{"scope":"INVENTORY_EDIT","fields":[]}]}""",
+            "coins" to """{
+  "layouts": [
+    {
+      "scope": "CATALOG_LIST_TABLE",
+      "template": [
+        {
+          "fieldId": "fix_image",
+          "weight": 0.5
+        },
+        {
+          "fieldId": "fix_catalog",
+          "weight": 1.0
+        },
+        {
+          "fieldId": "fix_title",
+          "weight": 2.0
+        },
+        {
+          "fieldId": "fix_issued",
+          "weight": 0.5
+        },
+        {
+          "fieldId": "dyn_variant",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "scope": "CATALOG_LIST_CARD",
+      "template": [
+        {
+          "fieldId": "fix_image",
+          "weight": 1.0
+        },
+        {
+          "fieldId": "fix_title",
+          "weight": 1.0
+        },
+        {
+          "fieldId": "dyn_variant",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "scope": "CATALOG_DETAILS",
+      "template": []
+    },
+    {
+      "scope": "CATALOG_EDIT",
+      "template": []
+    }
+  ]
+}""",
+            "stamps" to """{
+  "layouts": [
+    {
+      "scope": "CATALOG_LIST_TABLE",
+      "template": [
+        {
+          "fieldId": "fix_image",
+          "weight": 0.5
+        },
+        {
+          "fieldId": "fix_catalog",
+          "weight": 1.0
+        },
+        {
+          "fieldId": "fix_title",
+          "weight": 2.0
+        },
+        {
+          "fieldId": "fix_issued",
+          "weight": 0.5
+        },
+        {
+          "fieldId": "dyn_variant",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "scope": "CATALOG_LIST_CARD",
+      "template": [
+        {
+          "fieldId": "fix_image",
+          "weight": 1.0
+        },
+        {
+          "fieldId": "fix_title",
+          "weight": 1.0
+        },
+        {
+          "fieldId": "dyn_variant",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "scope": "CATALOG_DETAILS",
+      "template": []
+    },
+    {
+      "scope": "CATALOG_EDIT",
+      "template": []
+    }
+  ]
+}""",
+            "banknotes" to """{
+  "layouts": [
+    {
+      "scope": "CATALOG_LIST_TABLE",
+      "template": [
+        {
+          "fieldId": "fix_image",
+          "weight": 0.5
+        },
+        {
+          "fieldId": "fix_catalog",
+          "weight": 1.0
+        },
+        {
+          "fieldId": "fix_title",
+          "weight": 2.0
+        },
+        {
+          "fieldId": "fix_issued",
+          "weight": 0.5
+        },
+        {
+          "fieldId": "dyn_variant",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "scope": "CATALOG_LIST_CARD",
+      "template": [
+        {
+          "fieldId": "fix_image",
+          "weight": 1.0
+        },
+        {
+          "fieldId": "fix_title",
+          "weight": 1.0
+        },
+        {
+          "fieldId": "dyn_variant",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "scope": "CATALOG_DETAILS",
+      "template": []
+    },
+    {
+      "scope": "CATALOG_EDIT",
+      "template": []
+    }
+  ]
+}""",
         )
 }

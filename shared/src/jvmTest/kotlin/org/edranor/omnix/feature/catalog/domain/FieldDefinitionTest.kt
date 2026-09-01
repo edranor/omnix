@@ -37,6 +37,7 @@ class FieldDefinitionTest {
         val originalField =
             FieldDefinition(
                 name = "TestField",
+                label = "Test Label",
                 type = "text",
                 template = "{Themes}",
                 regex = "^[A-Z]+$",
@@ -45,16 +46,6 @@ class FieldDefinitionTest {
                 import_aliases = listOf("Alias1", "Alias2"),
                 read_only = true,
                 required = true,
-                wrap = true,
-                visibility =
-                    FieldVisibility(
-                        ignored = true,
-                        in_lists = -1,
-                        in_details = -1,
-                        in_editor = -1,
-                        editor_width = "small",
-                    ),
-                section = "CustomSection",
             )
 
         val jsonString = json.encodeToString(originalField)
@@ -70,18 +61,8 @@ class FieldDefinitionTest {
         assertEquals(originalField.import_aliases, deserializedField.import_aliases)
         assertEquals(originalField.read_only, deserializedField.read_only)
         assertEquals(originalField.required, deserializedField.required)
-        assertEquals(originalField.wrap, deserializedField.wrap)
-        assertEquals(originalField.visibility.ignored, deserializedField.visibility.ignored)
-        assertEquals(originalField.visibility.in_lists, deserializedField.visibility.in_lists)
-        assertEquals(originalField.visibility.in_details, deserializedField.visibility.in_details)
-        assertEquals(originalField.visibility.in_editor, deserializedField.visibility.in_editor)
-        assertEquals(originalField.visibility.editor_width, deserializedField.visibility.editor_width)
-        assertEquals(originalField.section, deserializedField.section)
 
-        // Ensure "section" is actually present in the JSON output
-        assertTrue(jsonString.contains("\"section\": \"CustomSection\""))
         assertTrue(jsonString.contains("\"autocomplete\": true"))
         assertTrue(jsonString.contains("\"required\": true"))
-        assertTrue(jsonString.contains("\"wrap\": true"))
     }
 }

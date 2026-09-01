@@ -465,253 +465,301 @@ fun main() {
                     )
                 }
 
-                bulkImportFiles?.let { files ->
-                    org.edranor.omnix.ui.BulkImportPreviewDialog(
-                        files = files,
-                        useCase = org.koin.core.context.GlobalContext.get().get(),
-                        onDismiss = { refreshNeeded ->
-                            bulkImportFiles = null
-                            if (refreshNeeded) {
-                                databaseRestartTrigger++
-                            }
-                        },
-                    )
-                }
+                val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+                val m3Colors = if (isDark) org.edranor.omnix.theme.DarkColors else org.edranor.omnix.theme.LightColors
+                val m2Colors =
+                    if (isDark) {
+                        androidx.compose.material.darkColors(
+                            primary = m3Colors.primary,
+                            primaryVariant = m3Colors.primaryContainer,
+                            secondary = m3Colors.secondary,
+                            background = m3Colors.background,
+                            surface = m3Colors.surface,
+                            onPrimary = m3Colors.onPrimary,
+                            onSecondary = m3Colors.onSecondary,
+                            onBackground = m3Colors.onBackground,
+                            onSurface = m3Colors.onSurface,
+                        )
+                    } else {
+                        androidx.compose.material.lightColors(
+                            primary = m3Colors.primary,
+                            primaryVariant = m3Colors.primaryContainer,
+                            secondary = m3Colors.secondary,
+                            background = m3Colors.background,
+                            surface = m3Colors.surface,
+                            onPrimary = m3Colors.onPrimary,
+                            onSecondary = m3Colors.onSecondary,
+                            onBackground = m3Colors.onBackground,
+                            onSurface = m3Colors.onSurface,
+                        )
+                    }
 
-                // Show a popup when import finishes
-                val count = importedCount
-                if (count != null) {
-                    InfoDialog(
-                        title = "Import Complete",
-                        text = "Successfully imported $count items into your collection.",
-                        onDismiss = {
-                            importedCount = null
-                        },
-                    )
-                }
-
-                // Show a popup when backup finishes
-                val path = backupPath
-                if (path != null) {
-                    InfoDialog(
-                        title = "Backup Complete",
-                        text = "Database has been successfully backed up to:\n\n$path",
-                        onDismiss = { backupPath = null },
-                    )
-                }
-
-                // Show a popup when export finishes
-                val ePath = exportedPath
-                if (ePath != null) {
-                    InfoDialog(
-                        title = "Export Complete",
-                        text = "Data has been successfully exported to:\n\n$ePath",
-                        onDismiss = { exportedPath = null },
-                    )
-                }
-
-                if (showSwitchDatabaseDialog) {
-                    val dbDir = getDatabaseWorkspaceDir(appSettingsPrefs)
-                    val currentDb = appSettingsPrefs.get("active_database_name", "omnix.db")
-                    val files =
-                        remember(dbFilesRefreshTrigger) {
-                            File(dbDir).listFiles { f -> f.extension == "db" }?.map { it.name } ?: emptyList()
+                androidx.compose.material3.MaterialTheme(colorScheme = m3Colors) {
+                    androidx.compose.material.MaterialTheme(colors = m2Colors) {
+                        bulkImportFiles?.let { files ->
+                            org.edranor.omnix.ui.BulkImportPreviewDialog(
+                                files = files,
+                                useCase = org.koin.core.context.GlobalContext.get().get(),
+                                onDismiss = { refreshNeeded ->
+                                    bulkImportFiles = null
+                                    if (refreshNeeded) {
+                                        databaseRestartTrigger++
+                                    }
+                                },
+                            )
                         }
 
-                    SwitchDatabaseDialog(
-                        availableDatabases = files,
-                        currentDatabase = currentDb,
-                        onDismiss = { showSwitchDatabaseDialog = false },
-                        onDatabaseSelected = { selectedDb ->
-                            appSettingsPrefs.put("active_database_name", selectedDb)
-                            appSettingsPrefs.flush()
-                            showSwitchDatabaseDialog = false
-                            driver.close()
-                            org.koin.core.context.stopKoin()
-                            databaseRestartTrigger++
-                            databaseSwitched = selectedDb
-                        },
-                    )
-                }
-
-                if (showDeleteDatabaseDialog) {
-                    val dbDir = getDatabaseWorkspaceDir(appSettingsPrefs)
-                    val currentDb = appSettingsPrefs.get("active_database_name", "omnix.db")
-                    val files =
-                        remember(dbFilesRefreshTrigger) {
-                            File(dbDir).listFiles { f -> f.extension == "db" }?.map { it.name } ?: emptyList()
+                        // Show a popup when import finishes
+                        val count = importedCount
+                        if (count != null) {
+                            InfoDialog(
+                                title = "Import Complete",
+                                text = "Successfully imported $count items into your collection.",
+                                onDismiss = {
+                                    importedCount = null
+                                },
+                            )
                         }
 
-                    DeleteDatabaseDialog(
-                        availableDatabases = files,
-                        currentDatabase = currentDb,
-                        onDismiss = { showDeleteDatabaseDialog = false },
-                        onDatabaseDeleted = { db ->
-                            val dbFile = File(dbDir, db)
-                            if (dbFile.exists()) {
-                                dbFile.delete()
-                                dbFilesRefreshTrigger++
-                            }
-                            showDeleteDatabaseDialog = false
-                        },
-                    )
-                }
-
-                if (showDeleteDataFileDialog) {
-                    val transferDir = getTransferLocation(appSettingsPrefs)
-                    val files =
-                        remember(fileRefreshTrigger) {
-                            File(transferDir).listFiles { f ->
-                                f.extension == "csv" || f.extension == "json"
-                            }?.map { it.name } ?: emptyList()
+                        // Show a popup when backup finishes
+                        val path = backupPath
+                        if (path != null) {
+                            InfoDialog(
+                                title = "Backup Complete",
+                                text = "Database has been successfully backed up to:\n\n$path",
+                                onDismiss = { backupPath = null },
+                            )
                         }
 
-                    org.edranor.omnix.ui.DeleteDataFileDialog(
-                        availableFiles = files,
-                        onDismiss = { showDeleteDataFileDialog = false },
-                        onFileDeleted = { file ->
-                            val targetFile = File(transferDir, file)
-                            if (targetFile.exists()) {
-                                targetFile.delete()
-                                fileRefreshTrigger++
-                            }
-                        },
-                    )
-                }
+                        // Show a popup when export finishes
+                        val ePath = exportedPath
+                        if (ePath != null) {
+                            InfoDialog(
+                                title = "Export Complete",
+                                text = "Data has been successfully exported to:\n\n$ePath",
+                                onDismiss = { exportedPath = null },
+                            )
+                        }
 
-                if (showImportDialog) {
-                    val transferDir = getTransferLocation(appSettingsPrefs)
-                    val files =
-                        File(transferDir).listFiles { f ->
-                            f.extension == "csv" || f.extension == "json"
-                        }?.map { it.name } ?: emptyList()
-                    SelectFileDialog(
-                        title = "Select Data File to Import",
-                        availableFiles = files,
-                        onDismiss = { showImportDialog = false },
-                        onFileSelected = { selectedFiles ->
-                            showImportDialog = false
-                            scope.launch(Dispatchers.IO) {
-                                var totalImported = 0
-                                val combinedSettings = mutableMapOf<String, String>()
+                        if (showSwitchDatabaseDialog) {
+                            val dbDir = getDatabaseWorkspaceDir(appSettingsPrefs)
+                            val currentDb = appSettingsPrefs.get("active_database_name", "omnix.db")
+                            val files =
+                                remember(dbFilesRefreshTrigger) {
+                                    File(dbDir).listFiles { f -> f.extension == "db" }?.map { it.name } ?: emptyList()
+                                }
 
-                                for (selectedFile in selectedFiles) {
-                                    val filePath = File(transferDir, selectedFile).absolutePath
-                                    val file = File(filePath)
-                                    var result: org.edranor.omnix.importer.ImportResult? = null
-                                    if (file.exists()) {
-                                        val content = file.readText()
-                                        if (file.extension == "json") {
-                                            val importer =
-                                                org.edranor.omnix.importer.OmnixJsonImporter(
-                                                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
-                                                        database,
-                                                        org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
-                                                    ),
-                                                    org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
-                                                    org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
-                                                    org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
-                                                    org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
-                                                )
-                                            result = importer.importJson(content)
-                                        } else if (content.startsWith("Source:Omnix")) {
-                                            val importer =
-                                                org.edranor.omnix.importer.OmnixCsvImporter(
-                                                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
-                                                        database,
-                                                        org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
-                                                    ),
-                                                    org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
-                                                    org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
-                                                    org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
-                                                    org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
-                                                )
-                                            result = importer.importCsv(content)
-                                        } else {
-                                            val importer =
-                                                ColnectImporter(
-                                                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
-                                                        database,
-                                                        org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
-                                                    ),
-                                                    org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
-                                                    org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
-                                                    org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
-                                                )
-                                            result = importer.importCsv(content, file.name)
+                            SwitchDatabaseDialog(
+                                availableDatabases = files,
+                                currentDatabase = currentDb,
+                                onDismiss = { showSwitchDatabaseDialog = false },
+                                onDatabaseSelected = { selectedDb ->
+                                    appSettingsPrefs.put("active_database_name", selectedDb)
+                                    appSettingsPrefs.flush()
+                                    showSwitchDatabaseDialog = false
+                                    driver.close()
+                                    org.koin.core.context.stopKoin()
+                                    databaseRestartTrigger++
+                                    databaseSwitched = selectedDb
+                                },
+                            )
+                        }
+
+                        if (showDeleteDatabaseDialog) {
+                            val dbDir = getDatabaseWorkspaceDir(appSettingsPrefs)
+                            val currentDb = appSettingsPrefs.get("active_database_name", "omnix.db")
+                            val files =
+                                remember(dbFilesRefreshTrigger) {
+                                    File(dbDir).listFiles { f -> f.extension == "db" }?.map { it.name } ?: emptyList()
+                                }
+
+                            DeleteDatabaseDialog(
+                                availableDatabases = files,
+                                currentDatabase = currentDb,
+                                onDismiss = { showDeleteDatabaseDialog = false },
+                                onDatabaseDeleted = { db ->
+                                    val dbFile = File(dbDir, db)
+                                    if (dbFile.exists()) {
+                                        dbFile.delete()
+                                        dbFilesRefreshTrigger++
+                                    }
+                                    showDeleteDatabaseDialog = false
+                                },
+                            )
+                        }
+
+                        if (showDeleteDataFileDialog) {
+                            val transferDir = getTransferLocation(appSettingsPrefs)
+                            val files =
+                                remember(fileRefreshTrigger) {
+                                    File(transferDir).listFiles { f ->
+                                        f.extension == "csv" || f.extension == "json"
+                                    }?.map { it.name } ?: emptyList()
+                                }
+
+                            org.edranor.omnix.ui.DeleteDataFileDialog(
+                                availableFiles = files,
+                                onDismiss = { showDeleteDataFileDialog = false },
+                                onFileDeleted = { file ->
+                                    val targetFile = File(transferDir, file)
+                                    if (targetFile.exists()) {
+                                        targetFile.delete()
+                                        fileRefreshTrigger++
+                                    }
+                                },
+                            )
+                        }
+
+                        if (showImportDialog) {
+                            val transferDir = getTransferLocation(appSettingsPrefs)
+                            val files =
+                                File(transferDir).listFiles { f ->
+                                    f.extension == "csv" || f.extension == "json"
+                                }?.map { it.name } ?: emptyList()
+                            SelectFileDialog(
+                                title = "Select Data File to Import",
+                                availableFiles = files,
+                                onDismiss = { showImportDialog = false },
+                                onFileSelected = { selectedFiles ->
+                                    showImportDialog = false
+                                    scope.launch(Dispatchers.IO) {
+                                        var totalImported = 0
+                                        val combinedSettings = mutableMapOf<String, String>()
+
+                                        for (selectedFile in selectedFiles) {
+                                            val filePath = File(transferDir, selectedFile).absolutePath
+                                            val file = File(filePath)
+                                            var result: org.edranor.omnix.importer.ImportResult? = null
+                                            if (file.exists()) {
+                                                val content = file.readText()
+                                                if (file.extension == "json") {
+                                                    val importer =
+                                                        org.edranor.omnix.importer.OmnixJsonImporter(
+                                                            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                                                                database,
+                                                                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(
+                                                                    null,
+                                                                ),
+                                                            ),
+                                                            org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                                                            org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                                                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(
+                                                                database,
+                                                                driver,
+                                                            ),
+                                                            org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
+                                                        )
+                                                    result = importer.importJson(content)
+                                                } else if (content.startsWith("Source:Omnix")) {
+                                                    val importer =
+                                                        org.edranor.omnix.importer.OmnixCsvImporter(
+                                                            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                                                                database,
+                                                                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(
+                                                                    null,
+                                                                ),
+                                                            ),
+                                                            org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                                                            org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                                                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(
+                                                                database,
+                                                                driver,
+                                                            ),
+                                                            org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
+                                                        )
+                                                    result = importer.importCsv(content)
+                                                } else {
+                                                    val importer =
+                                                        ColnectImporter(
+                                                            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                                                                database,
+                                                                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(
+                                                                    null,
+                                                                ),
+                                                            ),
+                                                            org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                                                            org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                                                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(
+                                                                database,
+                                                                driver,
+                                                            ),
+                                                        )
+                                                    result = importer.importCsv(content, file.name)
+                                                }
+                                            }
+                                            if (result != null) {
+                                                totalImported += result.importedCount
+                                                result.settingsToImport?.let { combinedSettings.putAll(it) }
+                                            }
+                                        }
+
+                                        javax.swing.SwingUtilities.invokeLater {
+                                            importedCount = totalImported
+                                            if (combinedSettings.isNotEmpty()) {
+                                                settingsToImport = combinedSettings
+                                            }
+                                            pendingRestart = true
                                         }
                                     }
-                                    if (result != null) {
-                                        totalImported += result.importedCount
-                                        result.settingsToImport?.let { combinedSettings.putAll(it) }
+                                },
+                            )
+                        }
+
+                        val importedSettings = settingsToImport
+                        if (importedSettings != null) {
+                            org.edranor.omnix.ui.components.ConfirmationDialog(
+                                title = "Import Custom Settings?",
+                                text = "This file contains custom layouts and rules. Would you like to import them too?",
+                                confirmText = "Import Settings",
+                                cancelText = "Skip",
+                                onConfirm = {
+                                    scope.launch(Dispatchers.IO) {
+                                        importedSettings.forEach { (key, value) ->
+                                            databaseSettingsRepo.upsertSetting(key, value)
+                                        }
+                                        org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifySettingsImported()
+                                        settingsToImport = null
                                     }
-                                }
+                                },
+                                onDismiss = { settingsToImport = null },
+                            )
+                        }
 
-                                javax.swing.SwingUtilities.invokeLater {
-                                    importedCount = totalImported
-                                    if (combinedSettings.isNotEmpty()) {
-                                        settingsToImport = combinedSettings
-                                    }
-                                    pendingRestart = true
-                                }
+                        val pathExp = exportedPath
+                        if (pathExp != null) {
+                            InfoDialog(
+                                title = "Export Complete",
+                                text = "CSV has been successfully exported to:\n\n$pathExp",
+                                onDismiss = { exportedPath = null },
+                            )
+                        }
+
+                        if (pendingRestart && importedCount == null && settingsToImport == null) {
+                            androidx.compose.runtime.LaunchedEffect(Unit) {
+                                pendingRestart = false
+                                databaseRestartTrigger++
                             }
-                        },
-                    )
-                }
+                        }
 
-                val importedSettings = settingsToImport
-                if (importedSettings != null) {
-                    org.edranor.omnix.ui.components.ConfirmationDialog(
-                        title = "Import Custom Settings?",
-                        text = "This file contains custom layouts and rules. Would you like to import them too?",
-                        confirmText = "Import Settings",
-                        cancelText = "Skip",
-                        onConfirm = {
-                            scope.launch(Dispatchers.IO) {
-                                importedSettings.forEach { (key, value) ->
-                                    databaseSettingsRepo.upsertSetting(key, value)
-                                }
-                                org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifySettingsImported()
-                                settingsToImport = null
-                            }
-                        },
-                        onDismiss = { settingsToImport = null },
-                    )
-                }
+                        // Show a popup when restore finishes
+                        if (restoreComplete) {
+                            InfoDialog(
+                                title = "Restore Complete",
+                                text = "Database has been restored successfully.",
+                                onDismiss = { restoreComplete = false },
+                            )
+                        }
 
-                val pathExp = exportedPath
-                if (pathExp != null) {
-                    InfoDialog(
-                        title = "Export Complete",
-                        text = "CSV has been successfully exported to:\n\n$pathExp",
-                        onDismiss = { exportedPath = null },
-                    )
-                }
-
-                if (pendingRestart && importedCount == null && settingsToImport == null) {
-                    androidx.compose.runtime.LaunchedEffect(Unit) {
-                        pendingRestart = false
-                        databaseRestartTrigger++
-                    }
-                }
-            }
-
-            // Show a popup when restore finishes
-            if (restoreComplete) {
-                InfoDialog(
-                    title = "Restore Complete",
-                    text = "Database has been restored successfully.",
-                    onDismiss = { restoreComplete = false },
-                )
-            }
-
-            val switched = databaseSwitched
-            if (switched != null) {
-                InfoDialog(
-                    title = "Database Switched",
-                    text = "Active database is now $switched.",
-                    onDismiss = { databaseSwitched = null },
-                )
+                        val switched = databaseSwitched
+                        if (switched != null) {
+                            InfoDialog(
+                                title = "Database Switched",
+                                text = "Active database is now $switched.",
+                                onDismiss = { databaseSwitched = null },
+                            )
+                        }
+                    } // End Material 2 Theme
+                } // End Material 3 Theme
             }
         }
     }

@@ -187,7 +187,8 @@ fun BlueprintManagerScreen(
         BlueprintSelectionDialog(
             title = "Export Blueprints",
             categoryName = selectedCategory.name,
-            availableLayouts = null, // Export allows selecting any, they will pull from active state
+            // Export allows selecting any, they will pull from active state
+            availableLayouts = null,
             onConfirm = { selection ->
                 viewModel.exportBlueprint(selectedCategory.id, selection)
                 showExportDialog = false
@@ -218,39 +219,39 @@ fun BlueprintSelectionDialog(
     onConfirm: (BlueprintConfigSelection) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var includeSchema by remember { mutableStateOf(availableLayouts == null || !availableLayouts.schemaDefinition.isNullOrBlank()) }
+    var includeSchema by remember { mutableStateOf(availableLayouts == null || !availableLayouts.formLayoutTemplate.isNullOrBlank()) }
     var includeTable by remember {
-        mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_TABLE" })
+        mutableStateOf((availableLayouts?.layouts?.any { it.scope.name == "CATALOG_LIST_TABLE" } ?: true))
     }
     var includeCard by remember {
-        mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_CARD" })
+        mutableStateOf((availableLayouts?.layouts?.any { it.scope.name == "CATALOG_LIST_CARD" } ?: true))
     }
     var includeGallery by remember {
-        mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_GALLERY" })
+        mutableStateOf((availableLayouts?.layouts?.any { it.scope.name == "CATALOG_LIST_GALLERY" } ?: true))
     }
     var includeDetail by remember {
-        mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_DETAILS" })
+        mutableStateOf((availableLayouts?.layouts?.any { it.scope.name == "CATALOG_DETAILS" } ?: true))
     }
     var includeEdit by remember {
         mutableStateOf(
-            availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_EDIT" },
+            (availableLayouts?.layouts?.any { it.scope.name == "CATALOG_EDIT" } ?: true),
         )
     }
 
     var includeInvTable by remember {
-        mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_LIST_TABLE" })
+        mutableStateOf((availableLayouts?.layouts?.any { it.scope.name == "INVENTORY_LIST_TABLE" } ?: true))
     }
     var includeInvCard by remember {
-        mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_LIST_CARD" })
+        mutableStateOf((availableLayouts?.layouts?.any { it.scope.name == "INVENTORY_LIST_CARD" } ?: true))
     }
     var includeInvGallery by remember {
-        mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_LIST_GALLERY" })
+        mutableStateOf((availableLayouts?.layouts?.any { it.scope.name == "INVENTORY_LIST_GALLERY" } ?: true))
     }
     var includeInvDetail by remember {
-        mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_DETAILS" })
+        mutableStateOf((availableLayouts?.layouts?.any { it.scope.name == "INVENTORY_DETAILS" } ?: true))
     }
     var includeInvEdit by remember {
-        mutableStateOf(availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_EDIT" })
+        mutableStateOf((availableLayouts?.layouts?.any { it.scope.name == "INVENTORY_EDIT" } ?: true))
     }
 
     AlertDialog(
@@ -264,7 +265,7 @@ fun BlueprintSelectionDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includeSchema, onCheckedChange = {
                         includeSchema = it
-                    }, enabled = availableLayouts == null || !availableLayouts.schemaDefinition.isNullOrBlank())
+                    }, enabled = availableLayouts == null || !availableLayouts.formLayoutTemplate.isNullOrBlank())
                     Text("Category Schema (Fields)")
                 }
 
@@ -278,31 +279,37 @@ fun BlueprintSelectionDialog(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = includeTable, onCheckedChange = {
                                 includeTable = it
-                            }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_TABLE" })
+                            }, enabled = (availableLayouts?.layouts?.any { it.scope.name == "CATALOG_LIST_TABLE" } ?: true))
                             Text("Table", style = MaterialTheme.typography.bodySmall)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = includeCard, onCheckedChange = {
                                 includeCard = it
-                            }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_CARD" })
+                            }, enabled = (availableLayouts?.layouts?.any { it.scope.name == "CATALOG_LIST_CARD" } ?: true))
                             Text("Card", style = MaterialTheme.typography.bodySmall)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = includeGallery, onCheckedChange = {
-                                includeGallery = it
-                            }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_LIST_GALLERY" })
+                            Checkbox(
+                                checked = includeGallery,
+                                onCheckedChange = { includeGallery = it },
+                                enabled = (availableLayouts?.layouts?.any { it.scope.name == "CATALOG_LIST_GALLERY" } ?: true),
+                            )
                             Text("Gallery", style = MaterialTheme.typography.bodySmall)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = includeDetail, onCheckedChange = {
-                                includeDetail = it
-                            }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_DETAILS" })
+                            Checkbox(
+                                checked = includeDetail,
+                                onCheckedChange = { includeDetail = it },
+                                enabled = (availableLayouts?.layouts?.any { it.scope.name == "CATALOG_DETAILS" } ?: true),
+                            )
                             Text("Details", style = MaterialTheme.typography.bodySmall)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = includeEdit, onCheckedChange = {
-                                includeEdit = it
-                            }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "CATALOG_EDIT" })
+                            Checkbox(
+                                checked = includeEdit,
+                                onCheckedChange = { includeEdit = it },
+                                enabled = (availableLayouts?.layouts?.any { it.scope.name == "CATALOG_EDIT" } ?: true),
+                            )
                             Text("Edit Form", style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -314,33 +321,41 @@ fun BlueprintSelectionDialog(
                             modifier = Modifier.padding(top = Dimens.paddingSmall),
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = includeInvTable, onCheckedChange = {
-                                includeInvTable = it
-                            }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_LIST_TABLE" })
+                            Checkbox(
+                                checked = includeInvTable,
+                                onCheckedChange = { includeInvTable = it },
+                                enabled = (availableLayouts?.layouts?.any { it.scope.name == "INVENTORY_LIST_TABLE" } ?: true),
+                            )
                             Text("Table", style = MaterialTheme.typography.bodySmall)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = includeInvCard, onCheckedChange = {
-                                includeInvCard = it
-                            }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_LIST_CARD" })
+                            Checkbox(
+                                checked = includeInvCard,
+                                onCheckedChange = { includeInvCard = it },
+                                enabled = (availableLayouts?.layouts?.any { it.scope.name == "INVENTORY_LIST_CARD" } ?: true),
+                            )
                             Text("Card", style = MaterialTheme.typography.bodySmall)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = includeInvGallery, onCheckedChange = {
-                                includeInvGallery = it
-                            }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_LIST_GALLERY" })
+                            Checkbox(
+                                checked = includeInvGallery,
+                                onCheckedChange = { includeInvGallery = it },
+                                enabled = (availableLayouts?.layouts?.any { it.scope.name == "INVENTORY_LIST_GALLERY" } ?: true),
+                            )
                             Text("Gallery", style = MaterialTheme.typography.bodySmall)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = includeInvDetail, onCheckedChange = {
-                                includeInvDetail = it
-                            }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_DETAILS" })
+                            Checkbox(
+                                checked = includeInvDetail,
+                                onCheckedChange = { includeInvDetail = it },
+                                enabled = (availableLayouts?.layouts?.any { it.scope.name == "INVENTORY_DETAILS" } ?: true),
+                            )
                             Text("Details", style = MaterialTheme.typography.bodySmall)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = includeInvEdit, onCheckedChange = {
                                 includeInvEdit = it
-                            }, enabled = availableLayouts == null || availableLayouts.layouts.any { it.scope.name == "INVENTORY_EDIT" })
+                            }, enabled = (availableLayouts?.layouts?.any { it.scope.name == "INVENTORY_EDIT" } ?: true))
                             Text("Edit Form", style = MaterialTheme.typography.bodySmall)
                         }
                     }

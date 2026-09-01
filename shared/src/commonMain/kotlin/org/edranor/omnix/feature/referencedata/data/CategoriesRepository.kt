@@ -57,7 +57,7 @@ class CategoriesRepository(
         if (existing != null) return existing.id
 
         val customPath = databaseSettingsRepository?.getSetting("default_layouts_location")
-        val factorySchema = org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager().getFactoryLayouts(name, customPath).schemaDefinition ?: "[]"
+        val factorySchema = org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager().getFactoryLayouts(name, customPath).formLayoutTemplate ?: "[]"
         val schemaToInsert = factorySchema
         val inventorySchemaToInsert =
             categoryGradingDefaultsManager.getDefaultInventorySchemaJson(
@@ -121,7 +121,7 @@ class CategoriesRepository(
         val finalCode = if (code.isNullOrBlank()) name.lowercase().replace(Regex("[^a-z0-9]"), "_") else code
         val factorySchema =
             if (databaseSettingsRepository != null) {
-                org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager().getFactoryLayouts(name).schemaDefinition ?: "[]"
+                org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager().getFactoryLayouts(name).formLayoutTemplate ?: "[]"
             } else {
                 "[]"
             }

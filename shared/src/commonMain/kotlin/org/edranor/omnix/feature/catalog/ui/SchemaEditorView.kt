@@ -55,7 +55,7 @@ fun SchemaEditorView(
             mutableStateListOf(
                 *schema.filter { it.type != "section" && it.type != "spacer" && it.type != "image" }
                     .sortedWith(
-                        compareBy({ it.visibility.ignored }, {
+                        compareBy({ it.ignored }, {
                             (
                                 it.label.takeIf {
                                         l ->
@@ -70,7 +70,7 @@ fun SchemaEditorView(
 
     fun sortSchema() {
         currentSchema.sortWith(
-            compareBy({ it.field.visibility.ignored }, {
+            compareBy({ it.field.ignored }, {
                 (
                     it.field.label.takeIf {
                             l ->
@@ -256,7 +256,7 @@ fun SchemaEditorView(
                             val rotation by animateFloatAsState(targetValue = if (isExpanded) 180f else 0f)
 
                             Surface(
-                                modifier = Modifier.fillMaxWidth().let { if (field.visibility.ignored) it.alpha(0.5f) else it },
+                                modifier = Modifier.fillMaxWidth().let { if (field.ignored) it.alpha(0.5f) else it },
                                 tonalElevation = if (isExpanded) 4.dp else 1.dp,
                                 shadowElevation = if (isExpanded) 4.dp else 1.dp,
                                 shape = MaterialTheme.shapes.small,
@@ -312,7 +312,7 @@ fun SchemaEditorView(
                                             tooltip = {
                                                 PlainTooltip {
                                                     Text(
-                                                        if (field.visibility.ignored) "Restore Field" else "Hide Field",
+                                                        if (field.ignored) "Restore Field" else "Hide Field",
                                                     )
                                                 }
                                             },
@@ -322,7 +322,7 @@ fun SchemaEditorView(
                                                 onClick = {
                                                     val idx = currentSchema.indexOfFirst { it.id == editorField.id }
                                                     if (idx != -1) {
-                                                        currentSchema[idx] = editorField.copy(field = field.copy(visibility = field.visibility.copy(ignored = !field.visibility.ignored)))
+                                                        currentSchema[idx] = editorField.copy(field = field.copy(ignored = !field.ignored))
                                                         sortSchema()
                                                         dispatchUpdate()
                                                     }
@@ -330,7 +330,7 @@ fun SchemaEditorView(
                                                 modifier = Modifier.size(32.dp),
                                             ) {
                                                 Icon(
-                                                    if (field.visibility.ignored) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                                    if (field.ignored) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                                                     contentDescription = "Toggle Visibility",
                                                     modifier = Modifier.size(20.dp),
                                                 )

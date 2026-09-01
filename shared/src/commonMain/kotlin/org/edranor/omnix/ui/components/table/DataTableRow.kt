@@ -210,23 +210,7 @@ fun DataTableRow(
                         )
                     }
                 } else if (item != null) {
-                    if (column is TableColumn.DynamicDetail) {
-                        val nativeFallback = item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.jsonKey) }
-                        val rawValue = nativeFallback ?: (
-                            item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
-                                ?: column.aliases.firstNotNullOfOrNull {
-                                    item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
-                                }
-                                ?: "-"
-                        )
-                        Text(
-                            rawValue,
-                            style = textStyle,
-                            color = color,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        )
-                    } else if (column.internalName == "image") {
+                    if (column.internalName == "image") {
                         val refItem = item.referenceItem
                         if (refItem != null) {
                             CatalogItemImage(
@@ -243,10 +227,21 @@ fun DataTableRow(
                                 contentScale = ContentScale.Fit,
                             )
                         }
-                    } else if (column.internalName == "variant") {
+                    } else if (column.internalName.equals("variant", ignoreCase = true)) {
+                        val fallbackText =
+                            if (column is TableColumn.DynamicDetail) {
+                                item.referenceItem?.details?.let { json ->
+                                    json[column.jsonKey]?.jsonPrimitive?.contentOrNull
+                                        ?: column.aliases.firstNotNullOfOrNull { json[it]?.jsonPrimitive?.contentOrNull }
+                                }
+                            } else {
+                                null
+                            }
+
                         item.referenceItem?.let { refItem ->
                             VariantBadges(
                                 item = refItem,
+                                fallbackText = fallbackText,
                                 variantCache = variantCache,
                                 onLoadMajorVariants = onLoadMajorVariants,
                                 onLoadMinorVariants = onLoadMinorVariants,
@@ -254,6 +249,26 @@ fun DataTableRow(
                                 modifier = Modifier.minimumInteractiveComponentSize(),
                             )
                         }
+                    } else if (column is TableColumn.DynamicDetail) {
+                        val nativeFallback =
+                            item.referenceItem?.let {
+                                org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.jsonKey)
+                            }
+                        val rawValue =
+                            nativeFallback ?: (
+                                item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                                    ?: column.aliases.firstNotNullOfOrNull {
+                                        item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                                    }
+                                    ?: "-"
+                            )
+                        Text(
+                            rawValue,
+                            style = textStyle,
+                            color = color,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
                     } else if (column.internalName == "catalog_code") {
                         val refItem = item.referenceItem
                         val catalogDisplay =
@@ -312,7 +327,9 @@ fun DataTableRow(
                         }
                     } else {
                         val value =
-                            item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
+                            item.referenceItem?.let {
+                                org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName)
+                            }
                                 ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, column.internalName)
 
                         Text(

@@ -42,7 +42,7 @@ fun EditTagsTab(
 ) {
     val tagFields =
         remember(validationRules) {
-            val fields = validationRules.filter { it.type == "tags" && !it.visibility.ignored }.map { it.name }
+            val fields = validationRules.filter { it.type == "tags" && !it.ignored }.map { it.name }
             if (fields.isEmpty()) listOf("Themes") else fields
         }
     var selectedField by remember { mutableStateOf(tagFields.first()) }

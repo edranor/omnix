@@ -158,7 +158,7 @@ fun EditItemDialog(
                 val primaryKey = reverseAliasMap[k.lowercase()] ?: k
                 if (primaryKey == "_user_added_keys") return@forEach
                 val rule = validationRules.firstOrNull { it.name.equals(primaryKey, ignoreCase = true) }
-                if (rule?.visibility?.ignored == true) return@forEach
+                if (rule?.ignored == true) return@forEach
                 val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
                 if (strVal.isNotBlank()) {
                     initialMap[primaryKey] = strVal
@@ -166,7 +166,7 @@ fun EditItemDialog(
             }
             // Add any missing fields from validation rules that should be in editor
             validationRules.forEach { rule ->
-                if (!initialMap.containsKey(rule.name) && rule.visibility.in_editor >= 0 && !rule.visibility.ignored) {
+                if (!initialMap.containsKey(rule.name) && rule.scopes?.edit?.visible != false && !rule.ignored) {
                     initialMap[rule.name] = ""
                 }
             }
@@ -507,7 +507,7 @@ fun EditItemDialog(
                                                 validationRules.firstOrNull {
                                                     it.name.equals(primaryKey, ignoreCase = true)
                                                 }
-                                            if (rule?.visibility?.ignored == true) {
+                                            if (rule?.ignored == true) {
                                                 val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
                                                 newDetails[primaryKey] = strVal
                                             }

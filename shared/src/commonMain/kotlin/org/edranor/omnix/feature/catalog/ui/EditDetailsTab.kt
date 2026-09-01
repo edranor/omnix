@@ -98,7 +98,7 @@ fun EditDetailsTab(
 
         sortedSections.forEach { sectionName ->
             val sectionDef = validationRules.firstOrNull { it.type == "section" && it.name.equals(sectionName, ignoreCase = true) }
-            val isSectionVisible = sectionDef?.let { it.visibility.in_editor >= 0 } ?: true
+            val isSectionVisible = sectionDef?.let { it.scopes?.edit?.visible != false } ?: true
             if (!isSectionVisible) return@forEach
 
             val sectionRules =
@@ -106,7 +106,7 @@ fun EditDetailsTab(
                     val sec = it.section?.takeIf { s -> s.isNotBlank() } ?: defaultSection
 
                     val isVisibleInEditor =
-                        if (it.visibility.in_editor < 0) {
+                        if (it.scopes?.edit?.visible == false) {
                             false
                         } else if (editSettings != null && editSettings.layoutElements.isNotEmpty()) {
                             val mappedId = "fix_${it.name.lowercase().replace(" ", "_")}"
@@ -240,7 +240,7 @@ fun EditDetailsTab(
                                 val key = ruleForRemovable?.name ?: (itemToRender as String)
                                 val isCoreProperty = key.lowercase() in listOf("country", "title", "catalog_code", "source_ref", "data_source", "data_source_code", "publisher", "issued", "issue_year", "face_value", "denomination", "variant", "major_variant", "minor_variant", "overprint", "category")
 
-                                val editorWidthStr = ruleForRemovable?.visibility?.editor_width?.lowercase() ?: "medium"
+                                val editorWidthStr = ruleForRemovable?.scopes?.edit?.width?.lowercase() ?: "medium"
                                 val itemTwelfths =
                                     when (editorWidthStr) {
                                         "tiny", "x-small" -> 3 // 1/4
@@ -287,7 +287,7 @@ fun EditDetailsTab(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     isError = title.isBlank(),
                                                     supportingText = { if (title.isBlank()) Text("Title cannot be empty.") },
-                                                    singleLine = !(ruleForRemovable?.wrap ?: false),
+                                                    singleLine = !(ruleForRemovable?.scopes?.edit?.multiLine ?: false),
                                                 )
                                             }
                                             "country" -> {
@@ -393,7 +393,7 @@ fun EditDetailsTab(
                                                     ) {
                                                         OutlinedTextField(
                                                             value = denominationText ?: "",
-                                                            onValueChange = { newValue ->
+                                                            onValueChange = { newValue: String ->
                                                                 onDenominationTextChange(newValue)
                                                                 isTyping = true
                                                                 expanded = true
@@ -466,14 +466,17 @@ fun EditDetailsTab(
                                             }
                                             // org.edranor.omnix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION -> {
                                             "skip" -> {
-                                                val variantLabel = org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find { it.internalName == "variant" }?.title ?: "Variant"
+                                                val variantLabel =
+                                                    org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
+                                                        it.internalName == "variant"
+                                                    }?.title ?: "Variant"
                                                 OutlinedTextField(
                                                     value = "",
                                                     onValueChange = {},
                                                     label = { Text(ruleForRemovable?.label ?: variantLabel) },
                                                     modifier = Modifier.fillMaxWidth(),
                                                     enabled = false,
-                                                    singleLine = !(ruleForRemovable?.wrap ?: false),
+                                                    singleLine = !(ruleForRemovable?.scopes?.edit?.multiLine ?: false),
                                                 )
                                             }
                                             // org.edranor.omnix.feature.catalog.domain.FixedFields.CATEGORY -> {
@@ -501,7 +504,7 @@ fun EditDetailsTab(
                                     val value = if (index != -1) detailsList[index].second else ""
                                     val isReadOnly = readOnlyKeys.any { it.equals(key, ignoreCase = true) }
 
-                                    val isRemovable = ruleForRemovable?.visibility?.in_editor?.let { it < 0 } ?: true
+                                    val isRemovable = ruleForRemovable?.scopes?.edit?.visible == false
                                     val unusedKeys =
                                         availableDynamicKeys.filter {
                                                 availableKey ->
@@ -629,7 +632,7 @@ fun EditDetailsTab(
                                                     ) {
                                                         OutlinedTextField(
                                                             value = value,
-                                                            onValueChange = { newValue ->
+                                                            onValueChange = { newValue: String ->
                                                                 if (index != -1) {
                                                                     detailsList[index] = key to newValue
                                                                 } else {
@@ -666,7 +669,7 @@ fun EditDetailsTab(
                                                                 },
                                                             enabled = true,
                                                             readOnly = isReadOnly,
-                                                            singleLine = !rule.wrap,
+                                                            singleLine = !(rule.scopes?.edit?.multiLine ?: false),
                                                             isError = isError,
                                                             supportingText = { errorMsg?.let { Text(it) } },
                                                         )
@@ -707,7 +710,7 @@ fun EditDetailsTab(
                                                 } else {
                                                     OutlinedTextField(
                                                         value = value,
-                                                        onValueChange = { newValue ->
+                                                        onValueChange = { newValue: String ->
                                                             if (index != -1) {
                                                                 detailsList[index] = key to newValue
                                                             } else {
@@ -727,7 +730,7 @@ fun EditDetailsTab(
                                                                 )
                                                             }
                                                         },
-                                                        singleLine = !(rule?.wrap ?: false),
+                                                        singleLine = !(rule?.scopes?.edit?.multiLine ?: false),
                                                         isError = isError,
                                                         supportingText = {
                                                             if (isTagsField) {
