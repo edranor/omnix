@@ -47,7 +47,8 @@ class LayoutDefaultsManager {
 
                     val mergedSchema =
                         if (parsed.schemaDefinition.isNullOrBlank() || parsed.schemaDefinition == "[]") {
-                            fallback.schemaDefinition
+                            val fbSchema = fallback.schemaDefinition
+                            if (fbSchema.isNullOrBlank() || fbSchema == "[]") SysCategoryDefaults.BASE_SCHEMA else fbSchema
                         } else {
                             parsed.schemaDefinition
                         }
@@ -82,12 +83,17 @@ class LayoutDefaultsManager {
         val fallbackStr = SysCategoryDefaults.FALLBACKS[cat]
         if (fallbackStr != null) {
             try {
-                return jsonParser.decodeFromString<CategoryLayouts>(fallbackStr)
+                val parsedFallback = jsonParser.decodeFromString<CategoryLayouts>(fallbackStr)
+                return if (parsedFallback.schemaDefinition.isNullOrBlank() || parsedFallback.schemaDefinition == "[]") {
+                    parsedFallback.copy(schemaDefinition = SysCategoryDefaults.BASE_SCHEMA)
+                } else {
+                    parsedFallback
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
-        return CategoryLayouts(emptyList(), schemaDefinition = SysCategoryDefaults.BASE_SCHEMA)
+        return CategoryLayouts(emptyList(), schemaDefinition = SysCategoryDefaults.GENERIC_SCHEMA)
     }
 
     fun exportLayouts(

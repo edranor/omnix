@@ -211,6 +211,20 @@ The architecture uses a strict 3-tier fallback system to determine what layout c
 
 *Note: Layout blueprints (Tiers 2 & 3) are ONLY invoked to seed the layout upon initial category creation. After that, any user tweaks are saved to Tier 1 and will shadow the blueprints.*
 
+### Default Schemas and Columns
+The fallback architecture relies on three primary files to construct the fallback schemas and column fields when the application initializes or resets:
+
+1. **`SysCategoryDefaults.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/SysCategoryDefaults.kt`)**
+   - **`BASE_SCHEMA`**: The massive JSON blueprint defining every single dynamic field available in the app (e.g., `Face Value`, `Ord Sg`, `Colnect IDs`). This is primarily injected into well-known built-in categories (like coins or stamps) that require hyper-specific domain fields.
+   - **`GENERIC_SCHEMA`**: A highly stripped-down version of `BASE_SCHEMA` that only includes universally common fields (like `Description`, `Width`, `Height`, `Tags`). This schema is automatically injected as a fallback when a user creates a brand new, completely unknown custom category, keeping the category schema editor clean from domain-bleed.
+   - **`FALLBACKS`**: The hardcoded JSON layouts for specific categories (e.g., `coins`). This dictates which columns should appear by default in the Table and Card views when a user clicks "Reset to Blueprint".
+
+2. **`CoreSchemaManager.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/CoreSchemaManager.kt`)**
+   - Defines the `DEFAULT_SCHEMA`, which outlines the strict static properties that every item absolutely must have to exist (e.g., `image`, `title`, `country`, `issue_year`, `category`).
+
+3. **`TableColumn.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/ui/components/table/TableColumn.kt`)**
+   - Defines the core data structures (`CoreDetail`, `DynamicDetail`) that bridge the JSON schemas to the UI framework. It also holds the `defaultColumns` list which acts as the ultimate failsafe column collection if blue-print auto-discovery mechanisms fail.
+
 ### View-Driven Layout Elements
 Visual elements (Spacers, Sections, Images) are purely view-related. They do NOT exist in the core Data Schema (`FieldDefinition`). Instead, they are defined in the `layoutElements` list within the View Settings (e.g., `DetailLayoutSettings`, `EditLayoutSettings`) managed by the View Layout Editors.
 
