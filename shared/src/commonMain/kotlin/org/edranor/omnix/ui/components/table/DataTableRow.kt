@@ -211,12 +211,14 @@ fun DataTableRow(
                     }
                 } else if (item != null) {
                     if (column is TableColumn.DynamicDetail) {
-                        val rawValue =
+                        val nativeFallback = item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.jsonKey) }
+                        val rawValue = nativeFallback ?: (
                             item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
                                 ?: column.aliases.firstNotNullOfOrNull {
                                     item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
                                 }
                                 ?: "-"
+                        )
                         Text(
                             rawValue,
                             style = textStyle,
