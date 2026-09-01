@@ -112,7 +112,7 @@ class CoreSchemaManager(
                 FieldDefinition("image", "Image", "image"),
                 FieldDefinition("title", "Title", "text"),
                 FieldDefinition("country", "Country", "text"),
-                FieldDefinition("issue_year", "Year", "text"),
+                FieldDefinition("issue_year", "Year", "number"),
                 FieldDefinition("category", "Category", "text"),
                 FieldDefinition("catalog_code", "Catalog Ref", "text"),
                 FieldDefinition("issued", "Issue Date", "text"),
