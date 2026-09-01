@@ -30,7 +30,8 @@ open class TableColumn(
         val jsonKey: String,
         val abbr: String? = null,
         val aliases: List<String> = emptyList(),
-    ) : TableColumn("dyn_$jsonKey", jsonKey, 1.0f, abbreviation = abbr) {
+        val label: String = jsonKey,
+    ) : TableColumn("dyn_$jsonKey", label, 1.0f, abbreviation = abbr) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is TableColumn) return false
@@ -50,7 +51,7 @@ open class TableColumn(
 
         val defaultColumns: List<TableColumn> get() =
             availableStaticColumns.filter {
-                it.internalName in listOf("image", "country", "catalog_code", "issued", "title", "variant", "face_value", "denomination", "source_ref")
+                it.internalName in listOf("image", "country", "catalog_code", "issued", "title", "source_ref")
             }
     }
 }
