@@ -211,7 +211,8 @@ fun DetailLayoutSettingsPanel(
                             onCheckedChange = { onUpdateDetailSettings(detailSettings.copy(showVariantDescription = it)) },
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Show Variant Description", style = MaterialTheme.typography.bodyMedium)
+                        val variantLabel = org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find { it.internalName == "variant" }?.title ?: "Variant"
+                        Text("Show $variantLabel", style = MaterialTheme.typography.bodyMedium)
                     }
 
                     OutlinedTextField(

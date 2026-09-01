@@ -466,10 +466,11 @@ fun EditDetailsTab(
                                             }
                                             // org.edranor.omnix.feature.catalog.domain.FixedFields.VARIANT_DESCRIPTION -> {
                                             "skip" -> {
+                                                val variantLabel = org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find { it.internalName == "variant" }?.title ?: "Variant"
                                                 OutlinedTextField(
                                                     value = "",
                                                     onValueChange = {},
-                                                    label = { Text(ruleForRemovable?.label ?: "Variant Description") },
+                                                    label = { Text(ruleForRemovable?.label ?: variantLabel) },
                                                     modifier = Modifier.fillMaxWidth(),
                                                     enabled = false,
                                                     singleLine = !(ruleForRemovable?.wrap ?: false),
