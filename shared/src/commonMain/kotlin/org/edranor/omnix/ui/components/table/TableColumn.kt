@@ -51,7 +51,7 @@ open class TableColumn(
 
         val defaultColumns: List<TableColumn> get() =
             availableStaticColumns.filter {
-                it.internalName in listOf("image", "country", "catalog_code", "issued", "title", "source_ref")
+                it.internalName in listOf("image", "country", "catalog_code", "issued", "issue_year", "title", "source_ref")
             }
     }
 }
