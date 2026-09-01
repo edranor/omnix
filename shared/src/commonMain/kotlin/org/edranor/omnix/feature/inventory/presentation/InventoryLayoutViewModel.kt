@@ -107,7 +107,7 @@ class InventoryLayoutViewModel(
                         allAvailable.find { it.id == id }
                             ?: if (id.startsWith("dyn_")) {
                                 val dynName = id.removePrefix("dyn_")
-                                if (allAvailable.any { it.title.equals(dynName, ignoreCase = true) }) {
+                                if (allAvailable.any { it.internalName.equals(dynName, ignoreCase = true) }) {
                                     null
                                 } else {
                                     TableColumn.DynamicDetail(dynName, aliases = schemaDynamicAliases[dynName] ?: emptyList(), label = schemaLabels[dynName] ?: dynName)
@@ -130,7 +130,7 @@ class InventoryLayoutViewModel(
                         allAvailable.find { it.id == id }
                             ?: if (id.startsWith("dyn_")) {
                                 val dynName = id.removePrefix("dyn_")
-                                if (allAvailable.any { it.title.equals(dynName, ignoreCase = true) }) {
+                                if (allAvailable.any { it.internalName.equals(dynName, ignoreCase = true) }) {
                                     null
                                 } else {
                                     TableColumn.DynamicDetail(dynName, aliases = schemaDynamicAliases[dynName] ?: emptyList(), label = schemaLabels[dynName] ?: dynName)

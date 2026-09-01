@@ -124,7 +124,7 @@ class CatalogLayoutViewModel(
                         TableColumn.availableStaticColumns.find { it.id == id }
                             ?: if (id.startsWith("dyn_")) {
                                 val dynName = id.removePrefix("dyn_")
-                                if (TableColumn.availableStaticColumns.any { it.title.equals(dynName, ignoreCase = true) }) {
+                                if (TableColumn.availableStaticColumns.any { it.internalName.equals(dynName, ignoreCase = true) }) {
                                     null
                                 } else {
                                     TableColumn.DynamicDetail(dynName, aliases = schemaDynamicAliases[dynName] ?: emptyList(), label = schemaLabels[dynName] ?: dynName)
@@ -146,7 +146,7 @@ class CatalogLayoutViewModel(
                         TableColumn.availableStaticColumns.find { it.id == id }
                             ?: if (id.startsWith("dyn_")) {
                                 val dynName = id.removePrefix("dyn_")
-                                if (TableColumn.availableStaticColumns.any { it.title.equals(dynName, ignoreCase = true) }) {
+                                if (TableColumn.availableStaticColumns.any { it.internalName.equals(dynName, ignoreCase = true) }) {
                                     null
                                 } else {
                                     TableColumn.DynamicDetail(dynName, aliases = schemaDynamicAliases[dynName] ?: emptyList(), label = schemaLabels[dynName] ?: dynName)
