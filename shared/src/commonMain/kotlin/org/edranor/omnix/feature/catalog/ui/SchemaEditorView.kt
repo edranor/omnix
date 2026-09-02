@@ -394,7 +394,7 @@ fun SchemaEditorView(
                                                         expanded = typeMenuExpanded,
                                                         onDismissRequest = { typeMenuExpanded = false },
                                                     ) {
-                                                        listOf("text", "number", "tags", "derived", "boolean").forEach { t ->
+                                                        listOf("text", "number", "tags", "derived", "boolean", "image").forEach { t ->
                                                             DropdownMenuItem(
                                                                 text = { Text(t) },
                                                                 onClick = {
@@ -406,6 +406,51 @@ fun SchemaEditorView(
                                                                     typeMenuExpanded = false
                                                                 },
                                                             )
+                                                        }
+                                                    }
+                                                }
+                                                
+                                                if (field.type.equals("image", ignoreCase = true)) {
+                                                    Spacer(modifier = Modifier.width(16.dp))
+                                                    Text(
+                                                        "Image Background: ",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                    var bgMenuExpanded by remember { mutableStateOf(false) }
+                                                    Box {
+                                                        OutlinedButton(
+                                                            onClick = { bgMenuExpanded = true },
+                                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                            modifier = Modifier.height(32.dp),
+                                                        ) {
+                                                            Text(
+                                                                (field.image_background ?: "black").replaceFirstChar { it.uppercase() },
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                            )
+                                                            Icon(
+                                                                Icons.Outlined.ArrowDropDown,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(16.dp),
+                                                            )
+                                                        }
+                                                        DropdownMenu(
+                                                            expanded = bgMenuExpanded,
+                                                            onDismissRequest = { bgMenuExpanded = false },
+                                                        ) {
+                                                            listOf("black", "white", "transparent").forEach { bg ->
+                                                                DropdownMenuItem(
+                                                                    text = { Text(bg.replaceFirstChar { it.uppercase() }) },
+                                                                    onClick = {
+                                                                        val idx = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                                        if (idx != -1) {
+                                                                            currentSchema[idx] = editorField.copy(field = field.copy(image_background = bg))
+                                                                            dispatchUpdate()
+                                                                        }
+                                                                        bgMenuExpanded = false
+                                                                    },
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -557,7 +602,7 @@ fun SchemaEditorView(
                                                 "category" -> "reference_item.category_name"
                                                 "publisher" -> "reference_item.default_catalog_name"
                                                 "source id" -> "reference_item.source_ref"
-                                                "image gallery" -> "reference_item.images (List)"
+                                                "image gallery", "image" -> "reference_item.images (List)"
                                                 "themes" -> "reference_item_tags (List)"
                                                 "variant", "major_variant", "minor_variant", "overprint" -> "reference_item.variant_root_source_ref"
                                                 else -> "reference_item.details['${field.name}']"
