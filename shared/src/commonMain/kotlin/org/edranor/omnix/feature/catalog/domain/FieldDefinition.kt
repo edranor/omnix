@@ -47,5 +47,4 @@ data class FieldDefinition(
     val read_only: Boolean = false,
     val required: Boolean = false,
     val ignored: Boolean = false,
-    val image_background: String? = null,
 )
