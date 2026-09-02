@@ -241,12 +241,7 @@ class CategoriesViewModel(
                     org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                         name = key,
                         type = "text",
-                        scopes =
-                            org.edranor.omnix.feature.catalog.domain.FieldScopes(
-                                detail = org.edranor.omnix.feature.catalog.domain.ScopeDetail(visible = true),
-                                edit = org.edranor.omnix.feature.catalog.domain.ScopeEdit(visible = true),
-                                list = org.edranor.omnix.feature.catalog.domain.ScopeList(visible = false),
-                            ),
+                        
                     )
                 }
 

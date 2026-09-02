@@ -398,12 +398,6 @@ class ColnectImporter(
                 org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                     name = key,
                     label = key,
-                    scopes =
-                        org.edranor.omnix.feature.catalog.domain.FieldScopes(
-                            detail = org.edranor.omnix.feature.catalog.domain.ScopeDetail(visible = false),
-                            edit = org.edranor.omnix.feature.catalog.domain.ScopeEdit(visible = false),
-                            list = org.edranor.omnix.feature.catalog.domain.ScopeList(visible = false),
-                        ),
                 )
             }
 

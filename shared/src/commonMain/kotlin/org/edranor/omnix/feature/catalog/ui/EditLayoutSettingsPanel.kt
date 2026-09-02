@@ -27,31 +27,7 @@ fun EditLayoutSettingsPanel(
 ) {
     var layoutElements by remember(editSettings) { mutableStateOf(editSettings.layoutElements) }
 
-    LaunchedEffect(editSettings) {
-        if (editSettings.layoutElements.isEmpty()) {
-            val defaults =
-                mutableListOf<org.edranor.omnix.ui.components.table.LayoutNode>(
-                    org.edranor.omnix.ui.components.table.SectionNode(
-                        id = org.edranor.omnix.core.utils.generateUuidString(),
-                        name = "General Information",
-                    ),
-                )
-            val visibleFields =
-                allFields.filter {
-                    it.type != "section" && it.type != "spacer" && it.type != "image" && it.scopes?.edit?.visible != false && !it.ignored
-                }
-
-            defaults.addAll(visibleFields.map { org.edranor.omnix.ui.components.table.FieldNode(id = "dyn_${it.name}") })
-
-            defaults.add(
-                org.edranor.omnix.ui.components.table.SectionNode(id = org.edranor.omnix.core.utils.generateUuidString(), name = "Images"),
-            )
-            defaults.add(org.edranor.omnix.ui.components.table.ImageNode(id = org.edranor.omnix.core.utils.generateUuidString()))
-            layoutElements = defaults
-            onUpdateEditSettings(defaults)
-        }
-    }
-
+    
     Card(
         modifier = Modifier.width(Dimens.settingsPanelWidth + 50.dp).fillMaxHeight(),
         elevation = CardDefaults.cardElevation(defaultElevation = Dimens.settingsPanelElevation),

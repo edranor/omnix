@@ -35,7 +35,7 @@ class SectionTest {
         val fields =
             listOf(
                 FieldDefinition(name = "Core Section", type = "section"),
-                FieldDefinition(name = "Title", type = "text", section = "Core Section"),
+                FieldDefinition(name = "Title", type = "text"),
             )
 
         val jsonString = json.encodeToString(fields)

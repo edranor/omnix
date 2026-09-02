@@ -163,7 +163,9 @@ fun SchemaEditorView(
                                     title = { Text("Re-apply Schema") },
                                     text = {
                                         Text(
-                                            "Are you sure you want to re-apply this schema to all items in the database? This will update item fields to match the schema defaults.",
+                                            "" +
+                                                "Are you sure you want to re-apply this schema to all items in the database? " +
+                                                "This will update item fields to match the schema defaults.",
                                         )
                                     },
                                     confirmButton = {
@@ -348,7 +350,13 @@ fun SchemaEditorView(
                                                 onValueChange = { newLabel ->
                                                     val idx = currentSchema.indexOfFirst { it.id == editorField.id }
                                                     if (idx != -1) {
-                                                        currentSchema[idx] = editorField.copy(field = field.copy(label = newLabel.takeIf { it.isNotBlank() }))
+                                                        currentSchema[idx] =
+                                                            editorField.copy(
+                                                                field =
+                                                                    field.copy(
+                                                                        label = newLabel.takeIf { it.isNotBlank() },
+                                                                    ),
+                                                            )
                                                         dispatchUpdate()
                                                     }
                                                 },
@@ -414,7 +422,13 @@ fun SchemaEditorView(
                                                         Modifier.clickable {
                                                             val idx = currentSchema.indexOfFirst { it.id == editorField.id }
                                                             if (idx != -1) {
-                                                                currentSchema[idx] = editorField.copy(field = field.copy(read_only = !field.read_only))
+                                                                currentSchema[idx] =
+                                                                    editorField.copy(
+                                                                        field =
+                                                                            field.copy(
+                                                                                read_only = !field.read_only,
+                                                                            ),
+                                                                    )
                                                                 dispatchUpdate()
                                                             }
                                                         },
@@ -437,7 +451,13 @@ fun SchemaEditorView(
                                                         Modifier.clickable {
                                                             val idx = currentSchema.indexOfFirst { it.id == editorField.id }
                                                             if (idx != -1) {
-                                                                currentSchema[idx] = editorField.copy(field = field.copy(required = !field.required))
+                                                                currentSchema[idx] =
+                                                                    editorField.copy(
+                                                                        field =
+                                                                            field.copy(
+                                                                                required = !field.required,
+                                                                            ),
+                                                                    )
                                                                 dispatchUpdate()
                                                             }
                                                         },
@@ -514,7 +534,9 @@ fun SchemaEditorView(
                                             Spacer(modifier = Modifier.height(16.dp))
 
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                                if (field.name.equals("image", ignoreCase = true) || field.type.equals("image", ignoreCase = true)) {
+                                                if (field.name.equals("image", ignoreCase = true) ||
+                                                    field.type.equals("image", ignoreCase = true)
+                                                ) {
                                                     Row(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         modifier = Modifier.padding(bottom = 12.dp),
@@ -532,7 +554,7 @@ fun SchemaEditorView(
                                                                 modifier = Modifier.height(32.dp),
                                                             ) {
                                                                 Text(
-                                                                    field.image_background?.replaceFirstChar { it.uppercase() } ?: "Black",
+                                                                    "Black",
                                                                     style = MaterialTheme.typography.bodySmall,
                                                                 )
                                                                 Icon(
@@ -551,7 +573,6 @@ fun SchemaEditorView(
                                                                         onClick = {
                                                                             val idx = currentSchema.indexOfFirst { it.id == editorField.id }
                                                                             if (idx != -1) {
-                                                                                currentSchema[idx] = editorField.copy(field = field.copy(image_background = bg))
                                                                                 dispatchUpdate()
                                                                             }
                                                                             bgMenuExpanded = false

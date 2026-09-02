@@ -1,30 +1,50 @@
 import json
 import os
+import uuid
 
 BLUEPRINTS_DIR = os.path.expanduser("~/Documents/Omnix/Blueprints")
 OUTPUT_FILE = "shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/SysCategoryDefaults.kt"
 
-# Extracted from original BASE_FORM_LAYOUT_TEMPLATE, updated to use "scopes" instead of "visibility"
+if os.path.exists("../shared"):
+    OUTPUT_FILE = "../" + OUTPUT_FILE
+
 ORIGINAL_FIELDS = [
   {"name": "{catalog_ref} {title}", "type": "section", "scopes": {"detail": {"width": "full"}, "edit": {"visible": False, "width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "country", "label": "Country", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Source Info", "type": "derived", "template": "{Data Source}:{Source ref}", "read_only": True, "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "image_gallery", "label": "Images", "type": "image", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "small"}, "edit": {"visible": False, "width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "issued", "label": "Issue Date", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "issue_year", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "x-small", "alignment": "start"}, "edit": {"width": "x-small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "face_value", "label": "Face Value", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "x-small", "alignment": "start"}, "edit": {"width": "x-small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Description", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False, "width": "large", "alignment": "start", "show_if_empty": True, "wrap": True}, "edit": {"width": "large", "multi_line": True}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Catalog Ref", "read_only": True, "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False, "width": "small"}, "edit": {"visible": False, "width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "publisher", "label": "Publisher", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False, "width": "small"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Tags", "type": "tags", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False, "width": "full"}, "edit": {"visible": False, "width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Source", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "source_ref", "label": "Source Ref", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Printers", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "title", "label": "Title", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "denomination", "label": "Denomination", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Width", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Height", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Format", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Source Info", "label": "Source", "type": "derived", "template": "{data_source} : {source_ref}", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"visible": False, "width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "image_gallery", "label": "Gallery", "type": "image", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "full", "alignment": "center"}, "edit": {"visible": False, "width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "issued", "label": "Issued", "type": "text", "section": "Technical Details", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "issue_year", "label": "Issue Year", "type": "number", "section": "Technical Details", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Description", "section": "Description", "scopes": {"detail": {"width": "full", "alignment": "start", "wrap": True}, "edit": {"width": "full", "multi_line": True}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Catalog Ref", "section": "Reference Information", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"visible": False, "width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "publisher", "label": "Publisher", "section": "Reference Information", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Tags", "type": "tags", "section": "Reference Information", "scopes": {"detail": {"width": "full", "alignment": "start", "wrap": True}, "edit": {"width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Source", "section": "Reference Information", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "source_ref", "label": "Source ID", "section": "Reference Information", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "title", "label": "Title", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False, "width": "large", "alignment": "start"}, "edit": {"width": "large"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Width", "section": "Technical Details", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Height", "section": "Technical Details", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "face_value", "label": "Face Value", "section": "Technical Details", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "denomination", "label": "Denomination", "section": "Technical Details", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Colors", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Size", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Perforation", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Watermark", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Format", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Gum", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Printers", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Composition", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "EdgeVariety", "label": "Edge", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Orientation", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Shape", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Rim", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Weight", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Thickness", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Known mintage", "label": "Known Mintage", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Mints", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Inscriptions", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Signatures", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Distribution", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Emission", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "minor_variant", "label": "Minor Variant", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "overprint", "label": "Overprint", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
@@ -48,29 +68,96 @@ ORIGINAL_FIELDS = [
 
 def build_schema(allowed_fields):
     schema = []
-    # Add fields from original list if they match
     for f in ORIGINAL_FIELDS:
         if f["name"] in allowed_fields or allowed_fields == "*":
-            schema.append(f)
-    # Add fields that were not in original list
+            new_f = f.copy()
+            new_f.pop("section", None)
+            new_f.pop("scopes", None)
+            new_f.pop("image_background", None)
+            schema.append(new_f)
+            
     existing = set([f["name"] for f in schema])
     if allowed_fields != "*":
         for fn in allowed_fields:
             if fn not in existing:
-                schema.append({
-                    "name": fn,
-                    "section": "{catalog_ref} {title}",
-                    "scopes": {
-                        "detail": {"visible": False},
-                        "edit": {"visible": False},
-                        "list": {"visible": False},
-                        "inventory": {"visible": False}
-                    }
-                })
+                schema.append({"name": fn})
     return json.dumps(schema, indent=2)
 
+def build_layout_elements(allowed_fields, scope_type):
+    fields_by_section = {}
+    default_section = "General Information"
+    section_names = []
+    
+    for f in ORIGINAL_FIELDS:
+        if f["name"] in allowed_fields or allowed_fields == "*":
+            type_val = f.get("type", "text")
+            if type_val == "section":
+                section_names.append(f["name"])
+            
+            scopes = f.get("scopes", {})
+            scope_data = scopes.get(scope_type, {})
+            visible = scope_data.get("visible", True)
+            ignored = f.get("ignored", False)
+            
+            if type_val != "section" and type_val != "spacer" and visible and not ignored:
+                sec = f.get("section")
+                if not sec or not sec.strip():
+                    sec = default_section
+                
+                if sec not in fields_by_section:
+                    fields_by_section[sec] = []
+                fields_by_section[sec].append(f)
+                
+    ordered_sections = []
+    for sn in section_names:
+        if sn.lower() != default_section.lower():
+            ordered_sections.append(sn)
+            
+    if len(section_names) > 0 or default_section in fields_by_section:
+        ordered_sections.append(default_section)
+        
+    for s in fields_by_section.keys():
+        if s not in ordered_sections:
+            ordered_sections.append(s)
+            
+    nodes = []
+    for sec in ordered_sections:
+        sec_fields = fields_by_section.get(sec, [])
+        if not sec_fields:
+            continue
+            
+        nodes.append({
+            "type": "section",
+            "id": str(uuid.uuid4()),
+            "name": sec
+        })
+        
+        for f in sec_fields:
+            type_val = f.get("type", "text")
+            scope_data = f.get("scopes", {}).get(scope_type, {})
+            
+            if type_val == "image":
+                nodes.append({
+                    "type": "image",
+                    "id": f["name"],
+                    "width": scope_data.get("width", "full"),
+                    "alignment": scope_data.get("alignment", "center")
+                })
+            else:
+                nodes.append({
+                    "type": "field",
+                    "id": f["name"],
+                    "labelOverride": scope_data.get("label", None),
+                    "width": scope_data.get("width", "medium"),
+                    "alignment": scope_data.get("alignment", "start" if scope_type == "detail" else "left"),
+                    "wrap": scope_data.get("wrap", False),
+                    "reserveSpace": scope_data.get("show_if_empty", False)
+                })
+                
+    return json.dumps(nodes)
+
 CORE_FIELDS = [
-    "{catalog_ref} {title}", "country", "Source Info", "image_gallery", "issued", "issue_year",
+    "{catalog_ref} {title}", "country", "image_gallery", "issued", "issue_year",
     "Description", "Catalog Ref", "publisher", "Tags", "Source", "source_ref", "title",
     "Width", "Height", "image", "data_source", "Data Source Code"
 ]
@@ -85,6 +172,48 @@ STAMP_FORM_LAYOUT_TEMPLATE_STR = build_schema(STAMP_FIELDS)
 COIN_FORM_LAYOUT_TEMPLATE_STR = build_schema(COIN_FIELDS)
 BANKNOTE_FORM_LAYOUT_TEMPLATE_STR = build_schema(BANKNOTE_FIELDS)
 
+FIELD_LISTS = {
+    "stamps": STAMP_FIELDS,
+    "coins": COIN_FIELDS,
+    "banknotes": BANKNOTE_FIELDS,
+}
+
+# Generate generic layouts to use as fallback for missing categories
+generic_layouts_dict = {
+  "layouts": [
+    {
+      "scope": "CATALOG_LIST_TABLE",
+      "template": [
+        {"fieldId": "fix_image", "weight": 0.5},
+        {"fieldId": "fix_catalog", "weight": 1.0},
+        {"fieldId": "fix_title", "weight": 2.0},
+        {"fieldId": "fix_issued", "weight": 0.5},
+      ]
+    },
+    {
+      "scope": "CATALOG_LIST_CARD",
+      "template": [
+        {"fieldId": "fix_image", "weight": 1.0},
+        {"fieldId": "fix_title", "weight": 1.0}
+      ]
+    },
+    {
+      "scope": "CATALOG_DETAILS",
+      "template": [],
+      "properties": {
+          "layoutElements": build_layout_elements(CORE_FIELDS, "detail")
+      }
+    },
+    {
+      "scope": "CATALOG_EDIT",
+      "template": [],
+      "properties": {
+          "layoutElements": build_layout_elements(CORE_FIELDS, "edit")
+      }
+    }
+  ]
+}
+
 def generate_kotlin_file():
     layouts = {}
     if os.path.exists(BLUEPRINTS_DIR):
@@ -94,12 +223,19 @@ def generate_kotlin_file():
                 with open(os.path.join(BLUEPRINTS_DIR, filename), "r") as fd:
                     content = fd.read().strip()
                     parsed = json.loads(content)
-                    if cat_name == "stamps":
+                    
+                    if cat_name in ["stamps", "coins", "banknotes"]:
                         parsed.pop("formLayoutTemplate", None)
-                    elif cat_name == "coins":
-                        parsed.pop("formLayoutTemplate", None)
-                    elif cat_name == "banknotes":
-                        parsed.pop("formLayoutTemplate", None)
+                        
+                        for layout in parsed.get("layouts", []):
+                            if layout.get("scope") == "CATALOG_DETAILS":
+                                if "properties" not in layout:
+                                    layout["properties"] = {}
+                                layout["properties"]["layoutElements"] = build_layout_elements(FIELD_LISTS[cat_name], "detail")
+                            elif layout.get("scope") == "CATALOG_EDIT":
+                                if "properties" not in layout:
+                                    layout["properties"] = {}
+                                layout["properties"]["layoutElements"] = build_layout_elements(FIELD_LISTS[cat_name], "edit")
 
                     layouts[cat_name] = json.dumps(parsed, indent=2)
 
@@ -110,6 +246,8 @@ def generate_kotlin_file():
     kt_code += '    val STAMP_FORM_LAYOUT_TEMPLATE = """\n' + STAMP_FORM_LAYOUT_TEMPLATE_STR + '\n"""\n\n'
     kt_code += '    val COIN_FORM_LAYOUT_TEMPLATE = """\n' + COIN_FORM_LAYOUT_TEMPLATE_STR + '\n"""\n\n'
     kt_code += '    val BANKNOTE_FORM_LAYOUT_TEMPLATE = """\n' + BANKNOTE_FORM_LAYOUT_TEMPLATE_STR + '\n"""\n\n'
+    
+    kt_code += '    val GENERIC_LAYOUTS = """\n' + json.dumps(generic_layouts_dict, indent=2) + '\n"""\n\n'
 
     kt_code += '    val FACTORY_LAYOUT_BLUEPRINTS = mapOf(\n'
     

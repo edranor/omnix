@@ -166,7 +166,7 @@ fun EditItemDialog(
             }
             // Add any missing fields from validation rules that should be in editor
             validationRules.forEach { rule ->
-                if (!initialMap.containsKey(rule.name) && rule.scopes?.edit?.visible != false && !rule.ignored) {
+                if (!initialMap.containsKey(rule.name)  && !rule.ignored) {
                     initialMap[rule.name] = ""
                 }
             }
@@ -450,7 +450,7 @@ fun EditItemDialog(
                                         onDeleteImage,
                                         onToggleWatermark,
                                         onReorderImages,
-                                        imageBackground = validationRules.find { it.name == "image" || it.type == "image" }?.image_background ?: "black",
+                                        imageBackground = "black",
                                     )
                                 2 -> EditCatalogsTab(catalogsList, publishers)
                                 3 -> EditTagsTab(detailsList, autocompleteValues, validationRules)

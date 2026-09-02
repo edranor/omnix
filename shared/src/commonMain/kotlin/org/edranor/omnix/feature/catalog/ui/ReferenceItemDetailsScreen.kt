@@ -160,12 +160,8 @@ fun ReferenceItemDetailsScreen(
                             name = fixedName,
                             label = coreField.label,
                             type = coreField.type,
-                            section = null,
-                            scopes =
-                                org.edranor.omnix.feature.catalog.domain.FieldScopes(
-                                    detail = org.edranor.omnix.feature.catalog.domain.ScopeDetail(visible = true),
-                                    edit = org.edranor.omnix.feature.catalog.domain.ScopeEdit(visible = true),
-                                ),
+                            
+                            
                         ),
                     )
                 }
@@ -184,12 +180,8 @@ fun ReferenceItemDetailsScreen(
                         org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                             name = colName,
                             type = "text",
-                            section = null,
-                            scopes =
-                                org.edranor.omnix.feature.catalog.domain.FieldScopes(
-                                    detail = org.edranor.omnix.feature.catalog.domain.ScopeDetail(visible = isPresentInItem),
-                                    edit = org.edranor.omnix.feature.catalog.domain.ScopeEdit(visible = isPresentInItem),
-                                ),
+                            
+                            
                         ),
                     )
                     updatedNames.add(colName.lowercase())
@@ -202,12 +194,8 @@ fun ReferenceItemDetailsScreen(
                         org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                             name = colName,
                             type = "text",
-                            section = null,
-                            scopes =
-                                org.edranor.omnix.feature.catalog.domain.FieldScopes(
-                                    detail = org.edranor.omnix.feature.catalog.domain.ScopeDetail(visible = true),
-                                    edit = org.edranor.omnix.feature.catalog.domain.ScopeEdit(visible = true),
-                                ),
+                            
+                            
                         ),
                     )
                     updatedNames.add(colName.lowercase())
@@ -809,10 +797,7 @@ private fun DetailsTab(
                             org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                                 name = "Spacer_${element.id}",
                                 type = "spacer",
-                                scopes =
-                                    org.edranor.omnix.feature.catalog.domain.FieldScopes(
-                                        detail = org.edranor.omnix.feature.catalog.domain.ScopeDetail(width = element.width),
-                                    ),
+                                
                             ),
                         )
                     }
@@ -825,10 +810,7 @@ private fun DetailsTab(
                             org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                                 name = "ImageGallery",
                                 type = "image",
-                                scopes =
-                                    org.edranor.omnix.feature.catalog.domain.FieldScopes(
-                                        detail = org.edranor.omnix.feature.catalog.domain.ScopeDetail(width = element.width),
-                                    ),
+                                
                             ),
                         )
                     }
@@ -860,7 +842,7 @@ private fun DetailsTab(
 
                             field =
                                 field.copy(
-                                    scopes = field.scopes?.copy(detail = field.scopes.detail?.copy(width = newWidth, alignment = element.alignment, showIfEmpty = element.reserveSpace, wrap = element.wrap) ?: org.edranor.omnix.feature.catalog.domain.ScopeDetail(width = newWidth, alignment = element.alignment, showIfEmpty = element.reserveSpace, wrap = element.wrap)) ?: org.edranor.omnix.feature.catalog.domain.FieldScopes(detail = org.edranor.omnix.feature.catalog.domain.ScopeDetail(width = newWidth, alignment = element.alignment, showIfEmpty = element.reserveSpace, wrap = element.wrap)),
+                                    
                                 )
                             fieldsBySection[currentSec]?.add(field)
                         } else {
@@ -887,8 +869,8 @@ private fun DetailsTab(
                     sections.add(field.name)
                 }
 
-                if (field.type != "section" && field.scopes?.detail?.visible != false) {
-                    val sec = field.section?.takeIf { it.isNotBlank() } ?: defaultSection
+                if (field.type != "section" && true) {
+                    val sec = defaultSection
                     fieldsBySection.getOrPut(sec) { mutableListOf() }.add(field)
                 }
             }
@@ -946,20 +928,20 @@ private fun DetailsTab(
                 return DetailFieldData(
                     "Spacer",
                     "BLANK_VALUE",
-                    field.scopes?.detail?.width ?: "medium",
-                    field.scopes?.detail?.wrap ?: false,
-                    field.scopes?.detail?.alignment ?: "center",
-                    field.scopes?.detail?.showIfEmpty ?: false,
+                    "medium",
+                    false,
+                    "center",
+                    false,
                 )
             }
             if (field.type == "image") {
                 return DetailFieldData(
                     field.name,
                     "__IMAGE_GALLERY__",
-                    field.scopes?.detail?.width ?: "medium",
-                    field.scopes?.detail?.wrap ?: false,
-                    field.scopes?.detail?.alignment ?: "center",
-                    field.scopes?.detail?.showIfEmpty ?: false,
+                    "medium",
+                    false,
+                    "center",
+                    false,
                 )
             }
 
@@ -986,10 +968,10 @@ private fun DetailsTab(
                 return DetailFieldData(
                     field.label ?: field.name,
                     derivedValue,
-                    field.scopes?.detail?.width ?: "medium",
-                    field.scopes?.detail?.wrap ?: false,
-                    field.scopes?.detail?.alignment ?: "center",
-                    field.scopes?.detail?.showIfEmpty ?: false,
+                    "medium",
+                    false,
+                    "center",
+                    false,
                 )
             }
 
@@ -1018,10 +1000,10 @@ private fun DetailsTab(
             return DetailFieldData(
                 field.label ?: field.name,
                 baseValue,
-                field.scopes?.detail?.width ?: "medium",
-                field.scopes?.detail?.wrap ?: false,
-                field.scopes?.detail?.alignment ?: "center",
-                field.scopes?.detail?.showIfEmpty ?: false,
+                "medium",
+                false,
+                "center",
+                false,
             )
         }
 
@@ -1053,9 +1035,9 @@ private fun DetailsTab(
 
             val secDef =
                 schema.firstOrNull { it.type == "section" && it.name.equals(secName, ignoreCase = true) }
-                    ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = secName, type = "section", scopes = org.edranor.omnix.feature.catalog.domain.FieldScopes(detail = org.edranor.omnix.feature.catalog.domain.ScopeDetail(width = defaultWidth)))
+                    ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = secName, type = "section", )
 
-            val widthStr = secDef.scopes?.detail?.width ?: if (secName.equals("Images", ignoreCase = true)) "small" else "full"
+            val widthStr = "medium" ?: if (secName.equals("Images", ignoreCase = true)) "small" else "full"
             val cols =
                 when (widthStr.lowercase()) {
                     "tiny" -> 2
@@ -1089,7 +1071,7 @@ private fun DetailsTab(
                 var rowTotalCols = 0
                 rowPanels.forEach { (secDef, secName) ->
 
-                    val wStr = secDef.scopes?.detail?.width ?: if (secName.equals("Images", ignoreCase = true)) "small" else "full"
+                    val wStr = "medium" ?: if (secName.equals("Images", ignoreCase = true)) "small" else "full"
                     val cols =
                         when (wStr.lowercase()) {
                             "tiny" -> 2

@@ -53,7 +53,7 @@ class ParseJsonToStateTest {
                 DynamicFieldModel(
                     name = fieldDef.name,
                     type = fieldDef.type,
-                    section = fieldDef.section ?: "other",
+                    section = "other",
                 )
             }
 

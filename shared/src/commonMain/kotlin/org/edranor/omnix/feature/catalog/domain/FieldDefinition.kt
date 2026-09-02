@@ -32,15 +32,12 @@ import kotlinx.serialization.Serializable
  * @property import_aliases Alternate names used during import mapping.
  * @property read_only Whether the field can be edited by the user.
  * @property required Whether the field must have a value.
- * @property wrap Whether text should wrap in UI displays.
- * @property visibility Settings controlling where the field appears.
- * @property section The UI section where this field should be grouped.
  */
 @Serializable
 data class FieldDefinition(
     val name: String,
     val label: String? = null,
-    // "text", "number", "tags", "derived", "image", "section", "spacer"
+    // "text", "number", "tags", "derived", "image"
     val type: String = "text",
     val template: String? = null,
     val regex: String? = null,
@@ -49,45 +46,5 @@ data class FieldDefinition(
     val import_aliases: List<String>? = null,
     val read_only: Boolean = false,
     val required: Boolean = false,
-    val section: String? = null,
-    val image_background: String? = null,
     val ignored: Boolean = false,
-    val scopes: FieldScopes? = null,
-)
-
-@Serializable
-data class FieldScopes(
-    val detail: ScopeDetail? = null,
-    val edit: ScopeEdit? = null,
-    val list: ScopeList? = null,
-    val inventory: ScopeInventory? = null,
-)
-
-@Serializable
-data class ScopeDetail(
-    val visible: Boolean = true,
-    val width: String = "medium",
-    @kotlinx.serialization.SerialName("wrap") val wrap: Boolean = false,
-    val alignment: String = "center",
-    @kotlinx.serialization.SerialName("show_if_empty") val showIfEmpty: Boolean = false,
-    val section: String? = null,
-    val label: String? = null,
-)
-
-@Serializable
-data class ScopeEdit(
-    val visible: Boolean = true,
-    val width: String = "medium",
-    @kotlinx.serialization.SerialName("multi_line") val multiLine: Boolean = false,
-    val section: String? = null,
-)
-
-@Serializable
-data class ScopeList(
-    val visible: Boolean = true,
-)
-
-@Serializable
-data class ScopeInventory(
-    val visible: Boolean = true,
 )

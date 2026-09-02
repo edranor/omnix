@@ -104,13 +104,13 @@ class CatalogLayoutViewModel(
                 schemaAvailable = fields.filter { !it.ignored && it.type != "spacer" && it.type != "section" }.map { "dyn_" + it.name }
                 schemaDefaultTable =
                     fields.filter {
-                        it.scopes?.list?.visible != false && !it.ignored && it.type != "spacer" && it.type != "section"
+                        !it.ignored && it.type != "spacer" && it.type != "section"
                     }.map { "dyn_" + it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
                 schemaLabels = fields.associate { it.name to (it.label ?: it.name) }
 
                 val imageFields = fields.filter { it.name.equals("image", ignoreCase = true) || it.type == "image" }
-                val configuredBg = imageFields.firstNotNullOfOrNull { it.image_background }
+                val configuredBg = "black"
                 if (configuredBg != null) {
                     defaultImageBackground = configuredBg
                 }

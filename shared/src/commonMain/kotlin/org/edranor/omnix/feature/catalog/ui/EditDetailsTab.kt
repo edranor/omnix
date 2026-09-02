@@ -72,15 +72,9 @@ fun EditDetailsTab(
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
         val defaultSection = validationRules.firstOrNull { it.type == "section" }?.name ?: "General Information"
-        val allSections = validationRules.map { it.section?.takeIf { s -> s.isNotBlank() } ?: defaultSection }.distinct().toMutableSet()
+        val allSections = (editSettings?.layoutElements?.filterIsInstance<org.edranor.omnix.ui.components.table.SectionNode>()?.map { it.name } ?: listOf(defaultSection)).distinct().toMutableSet()
 
-        val orderedSections = mutableListOf<String>()
-        validationRules.forEach { rule ->
-            val sec = rule.section?.takeIf { it.isNotBlank() } ?: defaultSection
-            if (!orderedSections.any { it.equals(sec, ignoreCase = true) }) {
-                orderedSections.add(sec)
-            }
-        }
+        val orderedSections = allSections.toMutableList()
 
         val orphanKeysExist =
             detailsList.any { (key, _) ->
@@ -97,31 +91,33 @@ fun EditDetailsTab(
         val sortedSections = orderedSections
 
         sortedSections.forEach { sectionName ->
-            val sectionDef = validationRules.firstOrNull { it.type == "section" && it.name.equals(sectionName, ignoreCase = true) }
-            val isSectionVisible = sectionDef?.let { it.scopes?.edit?.visible != false } ?: true
-            if (!isSectionVisible) return@forEach
+            
 
             val sectionRules =
                 validationRules.filter {
-                    val sec = it.section?.takeIf { s -> s.isNotBlank() } ?: defaultSection
-
+                    
                     val isVisibleInEditor =
-                        if (it.scopes?.edit?.visible == false) {
-                            false
-                        } else if (editSettings != null && editSettings.layoutElements.isNotEmpty()) {
-                            val mappedId = "fix_${it.name.lowercase().replace(" ", "_")}"
-                            val fixedId =
-                                org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
-                                        c ->
-                                    c.id.equals(mappedId, ignoreCase = true)
-                                }?.id
+                        if (editSettings != null && editSettings.layoutElements.isNotEmpty()) {
                             val dynId = "dyn_${it.name}"
-                            editSettings.layoutElements.any { it.id == fixedId } || editSettings.layoutElements.any { it.id == dynId }
+                            val fixId = "fix_${it.name.lowercase().replace(" ", "_")}"
+                            var currentSec = defaultSection
+                            var foundInSection = false
+                            for (el in editSettings.layoutElements) {
+                                if (el is org.edranor.omnix.ui.components.table.SectionNode) {
+                                    currentSec = el.name
+                                } else if (el is org.edranor.omnix.ui.components.table.FieldNode) {
+                                    if ((el.id == dynId || el.id.equals(fixId, ignoreCase = true)) && currentSec.equals(sectionName, ignoreCase = true)) {
+                                        foundInSection = true
+                                        break
+                                    }
+                                }
+                            }
+                            foundInSection
                         } else {
                             true
                         }
-                    it.type != "section" && isVisibleInEditor &&
-                        sec.lowercase() == sectionName.lowercase()
+                    it.type != "section" && isVisibleInEditor
+    
                 }
 
             // For the default section, we also need to include keys from detailsList that don't have a schema rule
@@ -240,7 +236,7 @@ fun EditDetailsTab(
                                 val key = ruleForRemovable?.name ?: (itemToRender as String)
                                 val isCoreProperty = key.lowercase() in listOf("country", "title", "catalog_code", "source_ref", "data_source", "data_source_code", "publisher", "issued", "issue_year", "face_value", "denomination", "variant", "major_variant", "minor_variant", "overprint", "category")
 
-                                val editorWidthStr = ruleForRemovable?.scopes?.edit?.width?.lowercase() ?: "medium"
+                                val editorWidthStr = "medium"
                                 val itemTwelfths =
                                     when (editorWidthStr) {
                                         "tiny", "x-small" -> 3 // 1/4
@@ -287,7 +283,7 @@ fun EditDetailsTab(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     isError = title.isBlank(),
                                                     supportingText = { if (title.isBlank()) Text("Title cannot be empty.") },
-                                                    singleLine = !(ruleForRemovable?.scopes?.edit?.multiLine ?: false),
+                                                    singleLine = !(false),
                                                 )
                                             }
                                             "country" -> {
@@ -476,7 +472,7 @@ fun EditDetailsTab(
                                                     label = { Text(ruleForRemovable?.label ?: variantLabel) },
                                                     modifier = Modifier.fillMaxWidth(),
                                                     enabled = false,
-                                                    singleLine = !(ruleForRemovable?.scopes?.edit?.multiLine ?: false),
+                                                    singleLine = !(false),
                                                 )
                                             }
                                             // org.edranor.omnix.feature.catalog.domain.FixedFields.CATEGORY -> {
@@ -504,7 +500,7 @@ fun EditDetailsTab(
                                     val value = if (index != -1) detailsList[index].second else ""
                                     val isReadOnly = readOnlyKeys.any { it.equals(key, ignoreCase = true) }
 
-                                    val isRemovable = ruleForRemovable?.scopes?.edit?.visible == false
+                                    val isRemovable = false
                                     val unusedKeys =
                                         availableDynamicKeys.filter {
                                                 availableKey ->
@@ -669,7 +665,7 @@ fun EditDetailsTab(
                                                                 },
                                                             enabled = true,
                                                             readOnly = isReadOnly,
-                                                            singleLine = !(rule.scopes?.edit?.multiLine ?: false),
+                                                            singleLine = !(false),
                                                             isError = isError,
                                                             supportingText = { errorMsg?.let { Text(it) } },
                                                         )
@@ -730,7 +726,7 @@ fun EditDetailsTab(
                                                                 )
                                                             }
                                                         },
-                                                        singleLine = !(rule?.scopes?.edit?.multiLine ?: false),
+                                                        singleLine = !(false),
                                                         isError = isError,
                                                         supportingText = {
                                                             if (isTagsField) {
