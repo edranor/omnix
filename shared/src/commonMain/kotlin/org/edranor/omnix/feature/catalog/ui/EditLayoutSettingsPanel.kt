@@ -27,7 +27,6 @@ fun EditLayoutSettingsPanel(
 ) {
     var layoutElements by remember(editSettings) { mutableStateOf(editSettings.layoutElements) }
 
-    
     Card(
         modifier = Modifier.width(Dimens.settingsPanelWidth + 50.dp).fillMaxHeight(),
         elevation = CardDefaults.cardElevation(defaultElevation = Dimens.settingsPanelElevation),

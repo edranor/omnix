@@ -127,10 +127,10 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
                 if (column is org.edranor.omnix.ui.components.table.TableColumn.DynamicDetail) {
                     refItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
                         ?: column.aliases.firstNotNullOfOrNull { refItem?.details?.get(it)?.jsonPrimitive?.contentOrNull }
-                } else if (column.internalName == "title") {
+                } else if (((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "title") {
                     refItem?.title
                 } else {
-                    refItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
+                    refItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) }
                 }
             }.joinToString(" - ").ifBlank { "Untitled" }
         } else {
@@ -168,7 +168,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
             Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
                 val defaultCatNames = items.mapNotNull { it.referenceItem?.defaultCatalogName }.distinct()
                 val isMixed = defaultCatNames.size > 1
-                val catalogColumn = resolvedColumns.find { it.column.internalName == "catalog_code" }
+                val catalogColumn = resolvedColumns.find { ((it.column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: it.column.internalName) == "catalog_code" }
                 val catalogBaseName = catalogColumn?.customAbbreviation ?: catalogColumn?.column?.displayTitle ?: "Catalog"
                 val catalogHeader =
                     when {
@@ -179,7 +179,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
 
                 val sourceCodes = items.mapNotNull { it.referenceItem?.sourceCode }.distinct()
                 val isMixedSource = sourceCodes.size > 1
-                val sourceColumn = resolvedColumns.find { it.column.internalName == "source_ref" }
+                val sourceColumn = resolvedColumns.find { ((it.column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: it.column.internalName) == "source_ref" }
                 val sourceBaseName = sourceColumn?.customAbbreviation ?: sourceColumn?.column?.displayTitle ?: "Source Ref"
                 val sourceHeader =
                     when {

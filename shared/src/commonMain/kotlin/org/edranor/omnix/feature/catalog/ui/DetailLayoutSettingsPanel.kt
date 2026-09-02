@@ -39,7 +39,6 @@ fun DetailLayoutSettingsPanel(
     var showHeadingFormulaEditor by remember { mutableStateOf(false) }
     var showSubHeadingFormulaEditor by remember { mutableStateOf(false) }
 
-
     Card(
         modifier = Modifier.width(Dimens.settingsPanelWidth + 50.dp).fillMaxHeight(),
         elevation = CardDefaults.cardElevation(defaultElevation = Dimens.settingsPanelElevation),
@@ -131,7 +130,7 @@ fun DetailLayoutSettingsPanel(
                         Spacer(modifier = Modifier.width(8.dp))
                         val variantLabel =
                             org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
-                                it.internalName == "variant"
+                                (((it as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: it.internalName) == "variant")
                             }?.title ?: "Variant"
                         Text("Show Description in Variant Tab", style = MaterialTheme.typography.bodyMedium)
                     }
@@ -188,10 +187,15 @@ fun DetailLayoutSettingsPanel(
                     if (showHeadingFormulaEditor) {
                         FormulaEditorDialog(
                             initialTemplate = detailSettings.variantHeadingExpression ?: "",
-                            availableFields = baseSchema.filter { it.type != "section" && it.type != "spacer" && it.name !in listOf("major_variant", "minor_variant", "overprint", "variant") }.map { it.name }.sortedBy { it.lowercase() },
+                            availableFields =
+                                baseSchema.filter {
+                                    it.type != "section" && it.type != "spacer" && it.name !in listOf("major_variant", "minor_variant", "overprint", "variant")
+                                }.map { it.name }.sortedBy { it.lowercase() },
                             onDismissRequest = { showHeadingFormulaEditor = false },
                             onSave = { newFormula ->
-                                onUpdateDetailSettings(detailSettings.copy(variantHeadingExpression = newFormula.takeIf { it.isNotBlank() }))
+                                onUpdateDetailSettings(
+                                    detailSettings.copy(variantHeadingExpression = newFormula.takeIf { it.isNotBlank() }),
+                                )
                                 showHeadingFormulaEditor = false
                             },
                         )
@@ -200,10 +204,15 @@ fun DetailLayoutSettingsPanel(
                     if (showSubHeadingFormulaEditor) {
                         FormulaEditorDialog(
                             initialTemplate = detailSettings.variantSubHeadingExpression ?: "",
-                            availableFields = baseSchema.filter { it.type != "section" && it.type != "spacer" && it.name !in listOf("major_variant", "minor_variant", "overprint", "variant") }.map { it.name }.sortedBy { it.lowercase() },
+                            availableFields =
+                                baseSchema.filter {
+                                    it.type != "section" && it.type != "spacer" && it.name !in listOf("major_variant", "minor_variant", "overprint", "variant")
+                                }.map { it.name }.sortedBy { it.lowercase() },
                             onDismissRequest = { showSubHeadingFormulaEditor = false },
                             onSave = { newFormula ->
-                                onUpdateDetailSettings(detailSettings.copy(variantSubHeadingExpression = newFormula.takeIf { it.isNotBlank() }))
+                                onUpdateDetailSettings(
+                                    detailSettings.copy(variantSubHeadingExpression = newFormula.takeIf { it.isNotBlank() }),
+                                )
                                 showSubHeadingFormulaEditor = false
                             },
                         )

@@ -788,10 +788,13 @@ private fun DetailsTab(
                             if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
                         }
                         fieldsBySection[currentSec]?.add(
-                            Pair(org.edranor.omnix.feature.catalog.domain.FieldDefinition(
-                                name = "Spacer_${element.id}",
-                                type = "spacer",
-                            ), "full")
+                            Pair(
+                                org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                                    name = "Spacer_${element.id}",
+                                    type = "spacer",
+                                ),
+                                "full",
+                            ),
                         )
                     }
                     is org.edranor.omnix.ui.components.table.ImageNode -> {
@@ -800,10 +803,13 @@ private fun DetailsTab(
                             if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
                         }
                         fieldsBySection[currentSec]?.add(
-                            Pair(org.edranor.omnix.feature.catalog.domain.FieldDefinition(
-                                name = "ImageGallery",
-                                type = "image",
-                            ), element.width)
+                            Pair(
+                                org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                                    name = "ImageGallery",
+                                    type = "image",
+                                ),
+                                element.width,
+                            ),
                         )
                     }
                     is org.edranor.omnix.ui.components.table.FieldNode -> {
@@ -837,7 +843,13 @@ private fun DetailsTab(
                             fieldsBySection[currentSec]?.add(Pair(field, newWidth))
                         } else {
                             fieldsBySection[currentSec]?.add(
-                                Pair(org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = fieldName, label = element.labelOverride), element.width)
+                                Pair(
+                                    org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                                        name = fieldName,
+                                        label = element.labelOverride,
+                                    ),
+                                    element.width,
+                                ),
                             )
                         }
                     }
@@ -912,7 +924,10 @@ private fun DetailsTab(
                 ) as kotlinx.serialization.json.JsonObject
             }
 
-        fun getFieldValue(field: org.edranor.omnix.feature.catalog.domain.FieldDefinition, wStr: String = "medium"): DetailFieldData {
+        fun getFieldValue(
+            field: org.edranor.omnix.feature.catalog.domain.FieldDefinition,
+            wStr: String = "medium",
+        ): DetailFieldData {
             val key = field.name
             if (field.type == "spacer") {
                 return DetailFieldData(
@@ -1738,11 +1753,11 @@ private fun evaluateVariantTemplate(
             val coreCol =
                 org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
                     it.title.equals(fieldName, ignoreCase = true) || it.internalName.equals(fieldName, ignoreCase = true)
-                }
+                } as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail
 
             val value =
                 if (coreCol != null) {
-                    org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(item, coreCol.internalName)
+                    org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(item, coreCol.coreMapping ?: "")
                 } else {
                     item.details[fieldName]?.jsonPrimitive?.content
                 } ?: ""

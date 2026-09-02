@@ -187,7 +187,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                             ?: column.aliases.firstNotNullOfOrNull {
                                 item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
                             }
-                    } else if (column?.internalName == "title") {
+                    } else if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column?.internalName) == "title")) {
                         item.referenceItem?.title
                     } else if (column != null) {
                         item.referenceItem?.let {

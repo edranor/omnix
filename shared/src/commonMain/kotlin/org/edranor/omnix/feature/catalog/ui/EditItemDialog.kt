@@ -166,7 +166,7 @@ fun EditItemDialog(
             }
             // Add any missing fields from validation rules that should be in editor
             validationRules.forEach { rule ->
-                if (!initialMap.containsKey(rule.name)  && !rule.ignored) {
+                if (!initialMap.containsKey(rule.name) && !rule.ignored) {
                     initialMap[rule.name] = ""
                 }
             }

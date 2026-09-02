@@ -24,6 +24,7 @@ open class TableColumn(
         val label: String,
         val align: ColumnAlignment = ColumnAlignment.Left,
         val w: Float = 1.0f,
+        val coreMapping: String? = null,
     ) : TableColumn("fix_$name", label, w, align)
 
     data class DynamicDetail(
@@ -48,7 +49,7 @@ open class TableColumn(
         // For now, these lists act as a bridge so we don't break the entire app before Dependency Injection handles it.
         var availableStaticColumns: List<TableColumn> =
             org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.map {
-                CoreDetail(it.name, it.label ?: it.name)
+                CoreDetail(it.name, it.label ?: it.name, coreMapping = it.core_mapping)
             }
         var availableInventoryColumns: List<TableColumn> = emptyList()
 

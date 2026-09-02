@@ -47,4 +47,5 @@ data class FieldDefinition(
     val read_only: Boolean = false,
     val required: Boolean = false,
     val ignored: Boolean = false,
+    val core_mapping: String? = null,
 )

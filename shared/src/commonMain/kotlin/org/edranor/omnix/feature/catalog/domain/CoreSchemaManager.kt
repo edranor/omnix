@@ -96,6 +96,7 @@ class CoreSchemaManager(
                         field.label?.takeIf {
                             it.isNotBlank() && !it.equals(field.name, ignoreCase = true)
                         } ?: coreField?.label ?: field.label,
+                    core_mapping = coreField?.core_mapping ?: field.core_mapping,
                 )
             }
 
@@ -113,16 +114,16 @@ class CoreSchemaManager(
 
         val DEFAULT_SCHEMA =
             listOf(
-                FieldDefinition("Images", "Images", "image"),
-                FieldDefinition("Title", "Title", "text"),
-                FieldDefinition("Country", "Country", "text"),
-                FieldDefinition("Issue Year", "Year", "number"),
-                FieldDefinition("Category", "Category", "text"),
-                FieldDefinition("Catalog Ref", "Catalog Ref", "text"),
-                FieldDefinition("Issue Date", "Issue Date", "text"),
-                FieldDefinition("Source ID", "Source ID", "text"),
-                FieldDefinition("Data Source", "Data Source", "text"),
-                FieldDefinition("Publisher", "Publisher", "text"),
+                FieldDefinition("Images", "Images", "image", core_mapping = "image"),
+                FieldDefinition("Title", "Title", "text", core_mapping = "title"),
+                FieldDefinition("Country", "Country", "text", core_mapping = "country"),
+                FieldDefinition("Issue Year", "Year", "number", core_mapping = "issue_year"),
+                FieldDefinition("Category", "Category", "text", core_mapping = "category"),
+                FieldDefinition("Catalog Ref", "Catalog Ref", "text", core_mapping = "catalog_code"),
+                FieldDefinition("Issue Date", "Issue Date", "text", core_mapping = "issued"),
+                FieldDefinition("Source ID", "Source ID", "text", core_mapping = "source_ref"),
+                FieldDefinition("Data Source", "Data Source", "text", core_mapping = "data_source"),
+                FieldDefinition("Publisher", "Publisher", "text", core_mapping = "publisher"),
             )
     }
 }

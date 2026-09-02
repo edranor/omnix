@@ -241,7 +241,6 @@ class CategoriesViewModel(
                     org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                         name = key,
                         type = "text",
-                        
                     )
                 }
 

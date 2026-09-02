@@ -156,7 +156,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
             val titleEligibleColumns = visibleColumns.filter { it.internalName != "variant" && it.internalName != "image" }
             val titleColumns = titleEligibleColumns.take(titleFieldCount)
             val bodyColumns = visibleColumns.filter { it !in titleColumns || repeatedTitleColumnIds.contains(it.id) }
-            val showVariants = visibleColumns.any { it.internalName == "variant" }
+            val showVariants = visibleColumns.any { (((it as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: it.internalName) == "variant") }
 
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (titleColumns.isNotEmpty()) {
@@ -173,7 +173,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                             item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
                                         }
                                 } else {
-                                    if (column.internalName == "title") {
+                                    if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "title")) {
                                         item.referenceItem?.title
                                     } else {
                                         item.referenceItem?.let {
@@ -225,7 +225,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                         bodyColumns.forEach { column ->
                             val prefix = columnAbbreviations[column.id] ?: column.displayTitle
 
-                            if (column.internalName == "image" || column.internalName == "variant") {
+                            if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "image") || (((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "variant")) {
                                 // Rendered separately
                             } else if (column is TableColumn.DynamicDetail) {
                                 val rawValue =
@@ -240,7 +240,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                            } else if (column.internalName == "catalog_code") {
+                            } else if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "catalog_code")) {
                                 val displayCat =
                                     item.referenceItem?.catalogCode?.let {
                                         val publisherInfo = item.referenceItem?.defaultCatalogName?.let { name -> " ($name)" } ?: ""
@@ -262,7 +262,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                     infoText = tooltipInfo,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
-                            } else if (column.internalName == "source_ref") {
+                            } else if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "source_ref")) {
                                 item.referenceItem?.sourceRef?.let { sourceRef ->
                                     val sourceInfo = item.referenceItem?.sourceCode?.let { " ($it)" } ?: ""
                                     CardField(
@@ -273,8 +273,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                 }
                             } else {
                                 val value =
-                                    item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName) }
-                                        ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, column.internalName)
+                                    item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) }
+                                        ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName)
                                 if (!value.isNullOrBlank()) {
                                     CardField(label = prefix, value = value)
                                 }

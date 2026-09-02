@@ -514,8 +514,9 @@ object SysCategoryDefaults {
 }
 """
 
-    val FACTORY_LAYOUT_BLUEPRINTS = mapOf(
-        "coins" to """{
+    val FACTORY_LAYOUT_BLUEPRINTS =
+        mapOf(
+            "coins" to """{
   "layouts": [
     {
       "scope": "CATALOG_LIST_TABLE",
@@ -575,7 +576,7 @@ object SysCategoryDefaults {
     }
   ]
 }""",
-        "stamps" to """{
+            "stamps" to """{
   "layouts": [
     {
       "scope": "CATALOG_LIST_TABLE",
@@ -635,7 +636,7 @@ object SysCategoryDefaults {
     }
   ]
 }""",
-        "banknotes" to """{
+            "banknotes" to """{
   "layouts": [
     {
       "scope": "CATALOG_LIST_TABLE",
@@ -695,5 +696,5 @@ object SysCategoryDefaults {
     }
   ]
 }""",
-    )
+        )
 }

@@ -1,0 +1,10 @@
+CoreDetail: id=fix_Images, internalName=Images, coreMapping=image
+CoreDetail: id=fix_Title, internalName=Title, coreMapping=title
+CoreDetail: id=fix_Country, internalName=Country, coreMapping=country
+CoreDetail: id=fix_Issue Year, internalName=Issue Year, coreMapping=issue_year
+CoreDetail: id=fix_Category, internalName=Category, coreMapping=category
+CoreDetail: id=fix_Catalog Ref, internalName=Catalog Ref, coreMapping=catalog_code
+CoreDetail: id=fix_Issue Date, internalName=Issue Date, coreMapping=issued
+CoreDetail: id=fix_Source ID, internalName=Source ID, coreMapping=source_ref
+CoreDetail: id=fix_Data Source, internalName=Data Source, coreMapping=data_source
+CoreDetail: id=fix_Publisher, internalName=Publisher, coreMapping=publisher

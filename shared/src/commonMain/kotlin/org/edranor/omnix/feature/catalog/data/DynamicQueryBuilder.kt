@@ -135,18 +135,23 @@ class DynamicQueryBuilder {
      * @return The corresponding SQL representation of the field, or null if unknown.
      */
     fun mapFieldToColumn(field: String): String? {
-        return when (field.lowercase()) {
+        val coreMapping =
+            org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.find {
+                it.name.equals(field, ignoreCase = true)
+            }?.core_mapping
+        val normalizedField = coreMapping ?: field.lowercase()
+        return when (normalizedField) {
             "country", "country.name" -> "co.name"
             "country.code" -> "co.code"
             "country.short_name", "country.shortname" -> "co.short_name"
             "year", "issue_year", "issue year" -> "c.issue_year"
-            "date", "issue_date", "issuedate", "issue date" -> "c.issue_date_num"
+            "issued", "date", "issue_date", "issuedate", "issue date" -> "c.issue_date_num"
             "face_value", "face value" -> "c.face_value_num"
             "title" -> "c.title"
-            "catalog.code", "catalog ref" -> "icc.code_value"
-            "source.name", "data source" -> "ds.name"
+            "catalog_code", "catalog.code", "catalog ref" -> "icc.code_value"
+            "data_source", "source.name", "data source" -> "ds.name"
             "source.code" -> "ds.code"
-            "source.ref" -> "c.source_ref"
+            "source_ref", "source.ref" -> "c.source_ref"
             "format" -> "json_extract(c.details, '$.Format')"
             "series" -> "json_extract(c.details, '$.Series')"
             "emission", "emissions" -> "json_extract(c.details, '$.Emission')"

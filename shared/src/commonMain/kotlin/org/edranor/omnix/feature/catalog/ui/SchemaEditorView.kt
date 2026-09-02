@@ -114,7 +114,10 @@ fun SchemaEditorView(
         if (editorField != null) {
             FormulaEditorDialog(
                 initialTemplate = editorField.field.template ?: "",
-                availableFields = currentSchema.filter { it.field.type != "section" && it.field.type != "spacer" }.map { it.field.name }.sortedBy { it.lowercase() },
+                availableFields =
+                    currentSchema.filter {
+                        it.field.type != "section" && it.field.type != "spacer"
+                    }.map { it.field.name }.sortedBy { it.lowercase() },
                 onDismissRequest = { formulaEditorFieldId = null },
                 onSave = { newFormula ->
                     val idx = currentSchema.indexOfFirst { it.id == editorField.id }
@@ -482,9 +485,13 @@ fun SchemaEditorView(
                                                 ) {
                                                     IconButton(
                                                         onClick = { fieldToDelete = editorField.id },
-                                                        modifier = Modifier.size(24.dp)
+                                                        modifier = Modifier.size(24.dp),
                                                     ) {
-                                                        Icon(Icons.Outlined.Delete, contentDescription = "Delete from Schema", modifier = Modifier.size(20.dp))
+                                                        Icon(
+                                                            Icons.Outlined.Delete,
+                                                            contentDescription = "Delete from Schema",
+                                                            modifier = Modifier.size(20.dp),
+                                                        )
                                                     }
                                                 }
                                             }
@@ -544,31 +551,35 @@ fun SchemaEditorView(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 textStyle = MaterialTheme.typography.bodySmall,
                                             )
-                                            
+
                                             Spacer(modifier = Modifier.height(16.dp))
-                                            
-                                            val dbMapping = when (field.name.lowercase()) {
-                                                "title" -> "reference_item.title"
-                                                "country" -> "reference_item.country_name"
-                                                "issue date" -> "reference_item.issue_date"
-                                                "issue year" -> "reference_item.issue_year"
-                                                "face value" -> "reference_item.face_value"
-                                                "denomination" -> "reference_item.denomination_name"
-                                                "category" -> "reference_item.category_name"
-                                                "publisher" -> "reference_item.default_catalog_name"
-                                                "source id" -> "reference_item.source_ref"
-                                                "image gallery", "images" -> "reference_item.images (List)"
-                                                "themes" -> "reference_item_tags (List)"
-                                                "variant", "major_variant", "minor_variant", "overprint" -> "reference_item.variant_root_source_ref"
-                                                else -> "reference_item.details['${field.name}']"
-                                            }
+
+                                            val dbMapping =
+                                                when (field.name.lowercase()) {
+                                                    "title" -> "reference_item.title"
+                                                    "country" -> "reference_item.country_name"
+                                                    "issue date" -> "reference_item.issue_date"
+                                                    "issue year" -> "reference_item.issue_year"
+                                                    "face value" -> "reference_item.face_value"
+                                                    "denomination" -> "reference_item.denomination_name"
+                                                    "category" -> "reference_item.category_name"
+                                                    "publisher" -> "reference_item.default_catalog_name"
+                                                    "source id" -> "reference_item.source_ref"
+                                                    "image gallery", "images" -> "reference_item.images (List)"
+                                                    "themes" -> "reference_item_tags (List)"
+                                                    "variant",
+                                                    "major_variant",
+                                                    "minor_variant",
+                                                    "overprint",
+                                                    -> "reference_item.variant_root_source_ref"
+                                                    else -> "reference_item.details['${field.name}']"
+                                                }
                                             Text(
                                                 "Database mapping: $dbMapping",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
-
-                                                                                    }
+                                        }
                                     }
                                 }
                             }

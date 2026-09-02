@@ -108,7 +108,9 @@ class LayoutDefaultsManager {
                 e.printStackTrace()
             }
         }
-        return jsonParser.decodeFromString<CategoryLayouts>(SysCategoryDefaults.GENERIC_LAYOUTS).copy(formLayoutTemplate = SysCategoryDefaults.GENERIC_FORM_LAYOUT_TEMPLATE)
+        return jsonParser.decodeFromString<CategoryLayouts>(
+            SysCategoryDefaults.GENERIC_LAYOUTS,
+        ).copy(formLayoutTemplate = SysCategoryDefaults.GENERIC_FORM_LAYOUT_TEMPLATE)
     }
 
     fun exportLayouts(

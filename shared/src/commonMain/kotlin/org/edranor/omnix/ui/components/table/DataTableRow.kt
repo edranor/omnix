@@ -175,6 +175,7 @@ fun DataTableRow(
     ) {
         for (resolved in resolvedColumns) {
             val column = resolved.column
+            val mappingKey = (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName
             val align =
                 when (resolved.alignment) {
                     ColumnAlignment.Center -> Alignment.Center
@@ -184,9 +185,9 @@ fun DataTableRow(
             Box(modifier = Modifier.weight(resolved.weight), contentAlignment = align) {
                 if (isHeader) {
                     val (headerText, tooltipText) =
-                        if (column.internalName == "catalog_code" && catalogHeaderOverride != null) {
+                        if (mappingKey == "catalog_code" && catalogHeaderOverride != null) {
                             catalogHeaderOverride to catalogHeaderTooltip
-                        } else if (column.internalName == "source_ref" && sourceHeaderOverride != null) {
+                        } else if (mappingKey == "source_ref" && sourceHeaderOverride != null) {
                             sourceHeaderOverride to sourceHeaderTooltip
                         } else {
                             (resolved.customAbbreviation ?: column.displayTitle) to null
@@ -210,7 +211,7 @@ fun DataTableRow(
                         )
                     }
                 } else if (item != null) {
-                    if (column.internalName == "image") {
+                    if (mappingKey == "image") {
                         val refItem = item.referenceItem
                         if (refItem != null) {
                             CatalogItemImage(
@@ -227,7 +228,7 @@ fun DataTableRow(
                                 contentScale = ContentScale.Fit,
                             )
                         }
-                    } else if (column.internalName.equals("variant", ignoreCase = true)) {
+                    } else if (mappingKey.equals("variant", ignoreCase = true)) {
                         val fallbackText =
                             if (column is TableColumn.DynamicDetail) {
                                 item.referenceItem?.details?.let { json ->
@@ -269,7 +270,7 @@ fun DataTableRow(
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
-                    } else if (column.internalName == "catalog_code") {
+                    } else if (mappingKey == "catalog_code") {
                         val refItem = item.referenceItem
                         val catalogDisplay =
                             if (refItem?.defaultCatalogName != null && isMixedCatalog) {
@@ -295,7 +296,7 @@ fun DataTableRow(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
-                    } else if (column.internalName == "source_ref") {
+                    } else if (mappingKey == "source_ref") {
                         val refItem = item.referenceItem
                         if (refItem == null) {
                             Text("-", style = textStyle, color = color)
@@ -328,9 +329,9 @@ fun DataTableRow(
                     } else {
                         val value =
                             item.referenceItem?.let {
-                                org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, column.internalName)
+                                org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, mappingKey)
                             }
-                                ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, column.internalName)
+                                ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, mappingKey)
 
                         Text(
                             value ?: "-",
