@@ -13,11 +13,7 @@ object SysCategoryDefaults {
     "name": "Country",
     "label": "Country"
   },
-  {
-    "name": "Image Gallery",
-    "label": "Gallery",
-    "type": "image"
-  },
+
   {
     "name": "Issue Date",
     "label": "Issued",
@@ -84,11 +80,7 @@ object SysCategoryDefaults {
     "name": "Country",
     "label": "Country"
   },
-  {
-    "name": "Image Gallery",
-    "label": "Gallery",
-    "type": "image"
-  },
+
   {
     "name": "Issue Date",
     "label": "Issued",
@@ -155,11 +147,7 @@ object SysCategoryDefaults {
     "name": "Country",
     "label": "Country"
   },
-  {
-    "name": "Image Gallery",
-    "label": "Gallery",
-    "type": "image"
-  },
+
   {
     "name": "Issue Date",
     "label": "Issued",
@@ -307,11 +295,7 @@ object SysCategoryDefaults {
     "name": "Country",
     "label": "Country"
   },
-  {
-    "name": "Image Gallery",
-    "label": "Gallery",
-    "type": "image"
-  },
+
   {
     "name": "Issue Date",
     "label": "Issued",
@@ -445,11 +429,7 @@ object SysCategoryDefaults {
     "name": "Country",
     "label": "Country"
   },
-  {
-    "name": "Image Gallery",
-    "label": "Gallery",
-    "type": "image"
-  },
+
   {
     "name": "Issue Date",
     "label": "Issued",

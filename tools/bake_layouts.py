@@ -12,7 +12,6 @@ ORIGINAL_FIELDS = [
   {"name": "{catalog_ref} {title}", "type": "section", "scopes": {"detail": {"width": "full"}, "edit": {"visible": False, "width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Country", "label": "Country", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Source Info", "label": "Source", "type": "derived", "template": "{data_source} : {source_ref}", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"visible": False, "width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Image Gallery", "label": "Gallery", "type": "image", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "full", "alignment": "center"}, "edit": {"visible": False, "width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Issue Date", "label": "Issued", "type": "text", "section": "Technical Details", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Issue Year", "label": "Issue Year", "type": "number", "section": "Technical Details", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Description", "section": "Description", "scopes": {"detail": {"width": "full", "alignment": "start", "wrap": True}, "edit": {"width": "full", "multi_line": True}, "list": {"visible": False}, "inventory": {"visible": False}}},
@@ -55,7 +54,7 @@ ORIGINAL_FIELDS = [
   {"name": "Ord Sn", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "ColnectVariantGroupId", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Ord Mi", "read_only": True, "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Images", "label": "Images", "type": "image", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Images", "label": "Images", "type": "image", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "full", "alignment": "center"}, "edit": {"visible": False, "width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "major_variant", "label": "Major Variant", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Category", "label": "Category", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Data Source", "label": "Data Source", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
@@ -156,7 +155,7 @@ def build_layout_elements(allowed_fields, scope_type):
     return json.dumps(nodes)
 
 CORE_FIELDS = [
-    "{catalog_ref} {title}", "Country", "Image Gallery", "Issue Date", "Issue Year",
+    "{catalog_ref} {title}", "Country", "Issue Date", "Issue Year",
     "Description", "Catalog Ref", "Publisher", "Source", "Source ID", "Title",
     "Width", "Height", "Images", "Data Source", "Data Source Code"
 ]
