@@ -44,8 +44,13 @@ class LayoutSettingsManager(
             if (allColMap.containsKey(dynId)) return allColMap[dynId]
 
             // Special mappings for old static names
-            if (baseName == "catalog") {
-                return allColMap["fix_catalog_code"] ?: allColMap["dyn_Catalog Ref"] ?: allColMap["dyn_Default CatRef"]
+            when (baseName.lowercase()) {
+                "image", "image_gallery" -> return allColMap["fix_Images"]
+                "catalog", "catalog_code" -> return allColMap["fix_Catalog Ref"] ?: allColMap["dyn_Catalog Ref"]
+                "title" -> return allColMap["fix_Title"]
+                "issued", "issue_date" -> return allColMap["fix_Issue Date"]
+                "issue_year" -> return allColMap["fix_Issue Year"]
+                "country" -> return allColMap["fix_Country"]
             }
         }
         return null

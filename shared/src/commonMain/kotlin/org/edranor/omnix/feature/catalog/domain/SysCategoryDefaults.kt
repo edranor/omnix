@@ -466,19 +466,19 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_TABLE",
       "template": [
         {
-          "fieldId": "fix_image",
+          "fieldId": "fix_Images",
           "weight": 0.5
         },
         {
-          "fieldId": "fix_catalog",
+          "fieldId": "fix_Catalog Ref",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_title",
+          "fieldId": "fix_Title",
           "weight": 2.0
         },
         {
-          "fieldId": "fix_issued",
+          "fieldId": "fix_Issue Date",
           "weight": 0.5
         }
       ]
@@ -487,11 +487,11 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_CARD",
       "template": [
         {
-          "fieldId": "fix_image",
+          "fieldId": "fix_Images",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_title",
+          "fieldId": "fix_Title",
           "weight": 1.0
         }
       ]
@@ -521,19 +521,19 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_TABLE",
       "template": [
         {
-          "fieldId": "fix_image",
+          "fieldId": "fix_Images",
           "weight": 0.5
         },
         {
-          "fieldId": "fix_catalog",
+          "fieldId": "fix_Catalog Ref",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_title",
+          "fieldId": "fix_Title",
           "weight": 2.0
         },
         {
-          "fieldId": "fix_issued",
+          "fieldId": "fix_Issue Date",
           "weight": 0.5
         },
         {
@@ -546,11 +546,11 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_CARD",
       "template": [
         {
-          "fieldId": "fix_image",
+          "fieldId": "fix_Images",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_title",
+          "fieldId": "fix_Title",
           "weight": 1.0
         },
         {
@@ -581,19 +581,19 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_TABLE",
       "template": [
         {
-          "fieldId": "fix_image",
+          "fieldId": "fix_Images",
           "weight": 0.5
         },
         {
-          "fieldId": "fix_catalog",
+          "fieldId": "fix_Catalog Ref",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_title",
+          "fieldId": "fix_Title",
           "weight": 2.0
         },
         {
-          "fieldId": "fix_issued",
+          "fieldId": "fix_Issue Date",
           "weight": 0.5
         },
         {
@@ -606,11 +606,11 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_CARD",
       "template": [
         {
-          "fieldId": "fix_image",
+          "fieldId": "fix_Images",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_title",
+          "fieldId": "fix_Title",
           "weight": 1.0
         },
         {
@@ -641,19 +641,19 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_TABLE",
       "template": [
         {
-          "fieldId": "fix_image",
+          "fieldId": "fix_Images",
           "weight": 0.5
         },
         {
-          "fieldId": "fix_catalog",
+          "fieldId": "fix_Catalog Ref",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_title",
+          "fieldId": "fix_Title",
           "weight": 2.0
         },
         {
-          "fieldId": "fix_issued",
+          "fieldId": "fix_Issue Date",
           "weight": 0.5
         },
         {
@@ -666,11 +666,11 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_CARD",
       "template": [
         {
-          "fieldId": "fix_image",
+          "fieldId": "fix_Images",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_title",
+          "fieldId": "fix_Title",
           "weight": 1.0
         },
         {
