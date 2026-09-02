@@ -101,8 +101,8 @@ fun EditDetailsTab(
                 validationRules.filter {
                     val isVisibleInEditor =
                         if (editSettings != null && editSettings.layoutElements.isNotEmpty()) {
-                            val dynId = "dyn_${it.name}"
-                            val fixId = "fix_${it.name.lowercase().replace(" ", "_")}"
+                            val dynId = it.name
+                            val fixId = it.name
                             var currentSec = defaultSection
                             var foundInSection = false
                             for (el in editSettings.layoutElements) {
@@ -128,13 +128,13 @@ fun EditDetailsTab(
                     detailsList.map { it.first }.filter { key ->
                         val isVisibleInEditor =
                             if (editSettings != null && editSettings.layoutElements.isNotEmpty()) {
-                                val mappedId = "fix_${key.lowercase().replace(" ", "_")}"
+                                val mappedId = key
                                 val fixedId =
                                     org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
                                             c ->
                                         c.id.equals(mappedId, ignoreCase = true)
                                     }?.id
-                                val dynId = "dyn_$key"
+                                val dynId = key
                                 editSettings.layoutElements.any { it.id == fixedId } || editSettings.layoutElements.any { it.id == dynId }
                             } else {
                                 true

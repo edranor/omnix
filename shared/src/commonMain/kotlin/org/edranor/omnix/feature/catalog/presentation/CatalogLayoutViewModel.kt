@@ -101,11 +101,11 @@ class CatalogLayoutViewModel(
                         ),
                         jsonArray,
                     )
-                schemaAvailable = fields.filter { !it.ignored && it.type != "spacer" && it.type != "section" }.map { "dyn_" + it.name }
+                schemaAvailable = fields.filter { !it.ignored && it.type != "spacer" && it.type != "section" }.map { it.name }
                 schemaDefaultTable =
                     fields.filter {
                         !it.ignored && it.type != "spacer" && it.type != "section"
-                    }.map { "dyn_" + it.name }
+                    }.map { it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
                 schemaLabels = fields.associate { it.name to (it.label ?: it.name) }
 
@@ -121,17 +121,21 @@ class CatalogLayoutViewModel(
             var schemaAvailableCols =
                 (TableColumn.availableStaticColumns.map { it.id } + (schemaAvailable ?: emptyList()))
                     .distinct().mapNotNull { id ->
-                        TableColumn.availableStaticColumns.find { it.id == id }
-                            ?: if (id.startsWith("dyn_")) {
-                                val dynName = id.removePrefix("dyn_")
-                                if (TableColumn.availableStaticColumns.any { it.internalName.equals(dynName, ignoreCase = true) }) {
-                                    null
-                                } else {
-                                    TableColumn.DynamicDetail(dynName, aliases = schemaDynamicAliases[dynName] ?: emptyList(), label = schemaLabels[dynName] ?: dynName)
-                                }
-                            } else {
+                        val staticCol = TableColumn.availableStaticColumns.find { it.id == id }
+                        if (staticCol != null) {
+                            staticCol
+                        } else {
+                            val dynName = id
+                            if (TableColumn.availableStaticColumns.any { it.internalName.equals(dynName, ignoreCase = true) }) {
                                 null
+                            } else {
+                                TableColumn.DynamicDetail(
+                                    dynName,
+                                    aliases = schemaDynamicAliases[dynName] ?: emptyList(),
+                                    label = schemaLabels[dynName] ?: dynName,
+                                )
                             }
+                        }
                     }
             if (schemaAvailableCols.none {
                     it.internalName == "image"
@@ -143,17 +147,21 @@ class CatalogLayoutViewModel(
             var schemaDefaultCols =
                 emptyList<String>() // Replaced CategoryDefaultsManager
                     .distinct().mapNotNull { id ->
-                        TableColumn.availableStaticColumns.find { it.id == id }
-                            ?: if (id.startsWith("dyn_")) {
-                                val dynName = id.removePrefix("dyn_")
-                                if (TableColumn.availableStaticColumns.any { it.internalName.equals(dynName, ignoreCase = true) }) {
-                                    null
-                                } else {
-                                    TableColumn.DynamicDetail(dynName, aliases = schemaDynamicAliases[dynName] ?: emptyList(), label = schemaLabels[dynName] ?: dynName)
-                                }
-                            } else {
+                        val staticCol = TableColumn.availableStaticColumns.find { it.id == id }
+                        if (staticCol != null) {
+                            staticCol
+                        } else {
+                            val dynName = id
+                            if (TableColumn.availableStaticColumns.any { it.internalName.equals(dynName, ignoreCase = true) }) {
                                 null
+                            } else {
+                                TableColumn.DynamicDetail(
+                                    dynName,
+                                    aliases = schemaDynamicAliases[dynName] ?: emptyList(),
+                                    label = schemaLabels[dynName] ?: dynName,
+                                )
                             }
+                        }
                     }
             if (schemaDefaultCols.none {
                     it.internalName == "image"

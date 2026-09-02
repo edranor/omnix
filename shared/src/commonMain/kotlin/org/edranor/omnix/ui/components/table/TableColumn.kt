@@ -17,7 +17,7 @@ open class TableColumn(
         get() = abbreviation ?: title
 
     val internalName: String
-        get() = if (id.startsWith("fix_")) id.removePrefix("fix_") else id.removePrefix("dyn_")
+        get() = if (id.startsWith("fix_")) id else id
 
     data class CoreDetail(
         val name: String,
@@ -25,14 +25,14 @@ open class TableColumn(
         val align: ColumnAlignment = ColumnAlignment.Left,
         val w: Float = 1.0f,
         val coreMapping: String? = null,
-    ) : TableColumn("fix_$name", label, w, align)
+    ) : TableColumn(name, label, w, align)
 
     data class DynamicDetail(
         val jsonKey: String,
         val abbr: String? = null,
         val aliases: List<String> = emptyList(),
         val label: String = jsonKey,
-    ) : TableColumn("dyn_$jsonKey", label, 1.0f, abbreviation = abbr) {
+    ) : TableColumn(jsonKey, label, 1.0f, abbreviation = abbr) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is TableColumn) return false

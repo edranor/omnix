@@ -24,8 +24,10 @@ data class LayoutBlueprint(
 )
 
 @Serializable
+@kotlinx.serialization.ExperimentalSerializationApi
 data class LayoutField(
-    val fieldId: String,
+    @kotlinx.serialization.json.JsonNames("fieldId")
+    val name: String,
     val visible: Boolean = true,
     val widthTwelfths: Int = 12,
     val alignment: String = "start",

@@ -45,7 +45,7 @@ fun LayoutElementsEditor(
     val usedFields = layoutElements.filterIsInstance<FieldNode>().map { it.id }
     val unusedFields =
         allFields.filter {
-            it.type != "section" && it.type != "spacer" && it.type != "image" && !usedFields.contains("dyn_${it.name}") && !usedFields.contains("fix_${it.name}") && !it.ignored
+            it.type != "section" && it.type != "spacer" && it.type != "image" && !usedFields.contains(it.name) && !it.ignored
         }.sortedBy { (it.label ?: it.name).lowercase() }
 
     Row(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall), horizontalArrangement = Arrangement.End) {
@@ -125,7 +125,7 @@ fun LayoutElementsEditor(
                                     val newLayout = layoutElements.toMutableList()
                                     newLayout.add(
                                         FieldNode(
-                                            id = "dyn_${field.name}",
+                                            id = field.name,
                                             width = "small",
                                             wrap = false,
                                             alignment = "left",
@@ -262,7 +262,7 @@ fun LayoutElementsEditor(
                                     )
                                 }
                                 is FieldNode -> {
-                                    val fieldName = element.id.removePrefix("dyn_").removePrefix("fix_")
+                                    val fieldName = element.id
                                     val fieldDef = allFields.find { it.name == fieldName }
                                     val displayLabel = element.labelOverride?.takeIf { it.isNotBlank() } ?: fieldDef?.label?.takeIf { it.isNotBlank() } ?: fieldName
 
@@ -632,7 +632,7 @@ fun LayoutElementsEditor(
                         }
 
                         if (element is FieldNode) {
-                            val fieldName = element.id.removePrefix("dyn_").removePrefix("fix_")
+                            val fieldName = element.id
                             val fieldDef = allFields.find { it.name == fieldName }
 
                             androidx.compose.animation.AnimatedVisibility(visible = isExpanded) {

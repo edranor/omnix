@@ -122,7 +122,7 @@ data class LayoutState(
     val columnWeights: Map<String, Float> = emptyMap(),
     val cardSettings: CardLayoutSettings = CardLayoutSettings(emptyList(), 32f, 16f, 120f, 120f, 1, 16f, 8f, true, emptySet(), emptyMap()),
     val tableSettings: TableLayoutSettings = TableLayoutSettings(emptyList(), 16f, 0, emptySet(), emptyMap()),
-    val gallerySettings: GalleryLayoutSettings = GalleryLayoutSettings(120f, "fix_Catalog Ref", null, false, true),
+    val gallerySettings: GalleryLayoutSettings = GalleryLayoutSettings(120f, "Catalog Ref", null, false, true),
     val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyMap()),
     val editSettings: EditLayoutSettings = EditLayoutSettings(emptyList()),
     val isDiscoveringFields: Boolean = false,

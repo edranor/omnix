@@ -813,7 +813,7 @@ private fun DetailsTab(
                         )
                     }
                     is org.edranor.omnix.ui.components.table.FieldNode -> {
-                        val fieldName = element.id.removePrefix("dyn_").removePrefix("fix_")
+                        val fieldName = element.id
                         var field = schema.find { it.name.equals(fieldName, ignoreCase = true) }
 
                         if (fieldsBySection[currentSec] == null) {

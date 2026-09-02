@@ -354,7 +354,7 @@ class CatalogLayoutViewModelTest {
             val state = viewModel.state.first()
             val dynamicCols = state.allColumns.filterIsInstance<TableColumn.DynamicDetail>()
             assertEquals(2, dynamicCols.size)
-            assertTrue(dynamicCols.any { it.id == "dyn_color" })
-            assertTrue(dynamicCols.any { it.id == "dyn_perforation" })
+            assertTrue(dynamicCols.any { it.id == "color" })
+            assertTrue(dynamicCols.any { it.id == "perforation" })
         }
 }

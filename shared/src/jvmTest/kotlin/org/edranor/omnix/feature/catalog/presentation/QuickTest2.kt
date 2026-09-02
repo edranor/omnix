@@ -2,8 +2,8 @@ package org.edranor.omnix.feature.catalog.presentation
 
 import org.edranor.omnix.ui.components.table.TableColumn
 import org.junit.Test
-import kotlin.test.assertTrue
 import java.io.File
+import kotlin.test.assertTrue
 
 class QuickTest2 {
     @Test

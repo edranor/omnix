@@ -1,1 +1,1 @@
-Copied CoreDetail: id=fix_Images, internalName=Images, coreMapping=image
+Copied CoreDetail: id=image, internalName=image, coreMapping=null

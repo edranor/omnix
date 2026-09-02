@@ -23,7 +23,7 @@ class LayoutElementsEditorTest {
         val initialLayout =
             listOf(
                 SectionNode(id = "sec1", name = "My First Section"),
-                FieldNode(id = "dyn_title"),
+                FieldNode(id = "title"),
             )
 
         composeTestRule.setContent {
@@ -45,7 +45,7 @@ class LayoutElementsEditorTest {
         // Verify the callback removed the first item
         assertEquals(1, updatedLayouts.size)
         assertTrue(updatedLayouts[0] is FieldNode)
-        assertEquals("dyn_title", updatedLayouts[0].id)
+        assertEquals("title", updatedLayouts[0].id)
     }
 
     @Test
@@ -53,7 +53,7 @@ class LayoutElementsEditorTest {
         var updatedLayouts: List<LayoutNode> = emptyList()
         val initialLayout =
             listOf(
-                FieldNode(id = "dyn_author"),
+                FieldNode(id = "author"),
             )
 
         composeTestRule.setContent {

@@ -466,19 +466,19 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_TABLE",
       "template": [
         {
-          "fieldId": "fix_Images",
+          "name": "Images",
           "weight": 0.5
         },
         {
-          "fieldId": "fix_Catalog Ref",
+          "name": "Catalog Ref",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_Title",
+          "name": "Title",
           "weight": 2.0
         },
         {
-          "fieldId": "fix_Issue Date",
+          "name": "Issue Date",
           "weight": 0.5
         }
       ]
@@ -487,11 +487,11 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_CARD",
       "template": [
         {
-          "fieldId": "fix_Images",
+          "name": "Images",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_Title",
+          "name": "Title",
           "weight": 1.0
         }
       ]
@@ -522,23 +522,23 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_TABLE",
       "template": [
         {
-          "fieldId": "fix_Images",
+          "name": "Images",
           "weight": 0.5
         },
         {
-          "fieldId": "fix_Catalog Ref",
+          "name": "Catalog Ref",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_Title",
+          "name": "Title",
           "weight": 2.0
         },
         {
-          "fieldId": "fix_Issue Date",
+          "name": "Issue Date",
           "weight": 0.5
         },
         {
-          "fieldId": "dyn_variant",
+          "name": "variant",
           "weight": 0.5
         }
       ]
@@ -547,15 +547,15 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_CARD",
       "template": [
         {
-          "fieldId": "fix_Images",
+          "name": "Images",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_Title",
+          "name": "Title",
           "weight": 1.0
         },
         {
-          "fieldId": "dyn_variant",
+          "name": "variant",
           "weight": 1.0
         }
       ]
@@ -582,23 +582,23 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_TABLE",
       "template": [
         {
-          "fieldId": "fix_Images",
+          "name": "Images",
           "weight": 0.5
         },
         {
-          "fieldId": "fix_Catalog Ref",
+          "name": "Catalog Ref",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_Title",
+          "name": "Title",
           "weight": 2.0
         },
         {
-          "fieldId": "fix_Issue Date",
+          "name": "Issue Date",
           "weight": 0.5
         },
         {
-          "fieldId": "dyn_variant",
+          "name": "variant",
           "weight": 0.5
         }
       ]
@@ -607,15 +607,15 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_CARD",
       "template": [
         {
-          "fieldId": "fix_Images",
+          "name": "Images",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_Title",
+          "name": "Title",
           "weight": 1.0
         },
         {
-          "fieldId": "dyn_variant",
+          "name": "variant",
           "weight": 1.0
         }
       ]
@@ -642,23 +642,23 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_TABLE",
       "template": [
         {
-          "fieldId": "fix_Images",
+          "name": "Images",
           "weight": 0.5
         },
         {
-          "fieldId": "fix_Catalog Ref",
+          "name": "Catalog Ref",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_Title",
+          "name": "Title",
           "weight": 2.0
         },
         {
-          "fieldId": "fix_Issue Date",
+          "name": "Issue Date",
           "weight": 0.5
         },
         {
-          "fieldId": "dyn_variant",
+          "name": "variant",
           "weight": 0.5
         }
       ]
@@ -667,15 +667,15 @@ object SysCategoryDefaults {
       "scope": "CATALOG_LIST_CARD",
       "template": [
         {
-          "fieldId": "fix_Images",
+          "name": "Images",
           "weight": 1.0
         },
         {
-          "fieldId": "fix_Title",
+          "name": "Title",
           "weight": 1.0
         },
         {
-          "fieldId": "dyn_variant",
+          "name": "variant",
           "weight": 1.0
         }
       ]

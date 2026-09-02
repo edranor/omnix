@@ -13,13 +13,13 @@ private fun mergeWithAllColumns(
     layoutFields: List<LayoutField>,
     allColumns: List<TableColumn>,
 ): List<LayoutField> {
-    val existingIds = layoutFields.map { it.fieldId }.toSet()
+    val existingIds = layoutFields.map { it.name }.toSet()
     val isAutoDiscover = layoutFields.isEmpty()
     val defaultIds = TableColumn.defaultColumns.map { it.id }.toSet()
     val missing =
         allColumns.filter { !existingIds.contains(it.id) }.map {
             val isVisible = if (isAutoDiscover) defaultIds.contains(it.id) else false
-            LayoutField(fieldId = it.id, visible = isVisible)
+            LayoutField(name = it.id, visible = isVisible)
         }
     return layoutFields + missing
 }
@@ -37,23 +37,32 @@ class LayoutSettingsManager(
     ): TableColumn? {
         if (allColMap.containsKey(id)) return allColMap[id]
 
-        // Migration logic: Fallback layouts use fix_ prefix for fields that might be dyn_ now
-        if (id.startsWith("fix_")) {
-            val baseName = id.removePrefix("fix_")
-            val dynId = "dyn_$baseName"
-            if (allColMap.containsKey(dynId)) return allColMap[dynId]
+        // Core schema unification migration
+        val baseName = id
 
-            // Special mappings for old static names
-            when (baseName.lowercase()) {
-                "image", "image_gallery" -> return allColMap["fix_Images"]
-                "catalog", "catalog_code" -> return allColMap["fix_Catalog Ref"] ?: allColMap["dyn_Catalog Ref"]
-                "title" -> return allColMap["fix_Title"]
-                "issued", "issue_date" -> return allColMap["fix_Issue Date"]
-                "issue_year" -> return allColMap["fix_Issue Year"]
-                "country" -> return allColMap["fix_Country"]
-            }
+        // 1. First try matching the raw un-prefixed name directly (exact case)
+        if (allColMap.containsKey(baseName)) return allColMap[baseName]
+
+        // 2. Try case-insensitive match
+        val insensitiveMatch = allColMap.values.find { it.id.equals(baseName, ignoreCase = true) }
+        if (insensitiveMatch != null) return insensitiveMatch
+
+        // 3. Fallback for legacy database snake_case names
+        return when (baseName.lowercase()) {
+            "image", "image_gallery" -> allColMap["Images"]
+            "catalog", "catalog_code" -> allColMap["Catalog Ref"]
+            "title" -> allColMap["Title"]
+            "issued", "issue_date" -> allColMap["Issue Date"]
+            "issue_year" -> allColMap["Issue Year"]
+            "country" -> allColMap["Country"]
+            "face_value" -> allColMap["Face Value"]
+            "denomination" -> allColMap["Denomination"]
+            "source_ref", "source_id" -> allColMap["Source ID"]
+            "data_source" -> allColMap["Data Source"]
+            "publisher" -> allColMap["Publisher"]
+            "category" -> allColMap["Category"]
+            else -> null
         }
-        return null
     }
 
     private fun mergeWithAllColumns(
@@ -64,21 +73,21 @@ class LayoutSettingsManager(
 
         val resolvedLayoutFields =
             layoutFields.mapNotNull { field ->
-                val resolvedCol = resolveColumn(field.fieldId, allColMap)
+                val resolvedCol = resolveColumn(field.name, allColMap)
                 if (resolvedCol != null) {
-                    field.copy(fieldId = resolvedCol.id)
+                    field.copy(name = resolvedCol.id)
                 } else {
                     null
                 }
-            }.distinctBy { it.fieldId }
+            }.distinctBy { it.name }
 
-        val existingIds = resolvedLayoutFields.map { it.fieldId }.toSet()
+        val existingIds = resolvedLayoutFields.map { it.name }.toSet()
         val isAutoDiscover = layoutFields.isEmpty()
         val defaultIds = TableColumn.defaultColumns.map { it.id }.toSet()
         val missing =
             allColumns.filter { !existingIds.contains(it.id) }.map {
                 val isVisible = if (isAutoDiscover) defaultIds.contains(it.id) else false
-                LayoutField(fieldId = it.id, visible = isVisible)
+                LayoutField(name = it.id, visible = isVisible)
             }
         return resolvedLayoutFields + missing
     }
@@ -170,11 +179,11 @@ class LayoutSettingsManager(
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val fields = layout.template.toMutableList()
-        val index = fields.indexOfFirst { it.fieldId == fieldId }
+        val index = fields.indexOfFirst { it.name == fieldId }
         if (index != -1) {
             fields[index] = fields[index].copy(visible = visible)
         } else {
-            fields.add(LayoutField(fieldId = fieldId, visible = visible))
+            fields.add(LayoutField(name = fieldId, visible = visible))
         }
         saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
     }
@@ -188,11 +197,11 @@ class LayoutSettingsManager(
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val fields = layout.template.toMutableList()
-        val index = fields.indexOfFirst { it.fieldId == fieldId }
+        val index = fields.indexOfFirst { it.name == fieldId }
         if (index != -1) {
             fields[index] = fields[index].copy(alignment = alignment)
         } else {
-            fields.add(LayoutField(fieldId = fieldId, alignment = alignment))
+            fields.add(LayoutField(name = fieldId, alignment = alignment))
         }
         saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
     }
@@ -206,11 +215,11 @@ class LayoutSettingsManager(
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val fields = layout.template.toMutableList()
-        val index = fields.indexOfFirst { it.fieldId == fieldId }
+        val index = fields.indexOfFirst { it.name == fieldId }
         if (index != -1) {
             fields[index] = fields[index].copy(weight = weight)
         } else {
-            fields.add(LayoutField(fieldId = fieldId, weight = weight))
+            fields.add(LayoutField(name = fieldId, weight = weight))
         }
         saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
     }
@@ -225,7 +234,7 @@ class LayoutSettingsManager(
     ): TableLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val mergedFields = mergeWithAllColumns(layout.template, allColumns)
-        val visibleIds = mergedFields.filter { it.visible }.map { it.fieldId }
+        val visibleIds = mergedFields.filter { it.visible }.map { it.name }
         val allColMap = allColumns.associateBy { it.id }
         val visibleColumns = visibleIds.mapNotNull { allColMap[it] }
 
@@ -249,7 +258,7 @@ class LayoutSettingsManager(
     ): CardLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val mergedFields = mergeWithAllColumns(layout.template, allColumns)
-        val visibleIds = mergedFields.filter { it.visible }.map { it.fieldId }
+        val visibleIds = mergedFields.filter { it.visible }.map { it.name }
         val allColMap = allColumns.associateBy { it.id }
         val visibleColumns = visibleIds.mapNotNull { allColMap[it] }
 
@@ -327,31 +336,36 @@ class LayoutSettingsManager(
                 emptyList()
             }
 
-        
         // Migrate legacy IDs in layoutElements
-        val migratedLayoutElements = layoutElements.map { node ->
-            if (node is FieldNode && node.id.startsWith("fix_")) {
-                val baseName = node.id.removePrefix("fix_")
-                val newBaseName = when (baseName.lowercase()) {
-                    "image", "image_gallery" -> "Images"
-                    "catalog", "catalog_code" -> "Catalog Ref"
-                    "title" -> "Title"
-                    "issued", "issue_date" -> "Issue Date"
-                    "issue_year" -> "Issue Year"
-                    "country" -> "Country"
-                    "face_value" -> "Face Value"
-                    "denomination" -> "Denomination"
-                    "source_ref", "source_id" -> "Source ID"
-                    "data_source" -> "Data Source"
-                    "publisher" -> "Publisher"
-                    "category" -> "Category"
-                    else -> baseName
+        val migratedLayoutElements =
+            layoutElements.map { node ->
+                if (node is FieldNode) {
+                    val baseName = node.id
+                    val newBaseName =
+                        when (baseName.lowercase()) {
+                            "image", "image_gallery" -> "Images"
+                            "catalog", "catalog_code" -> "Catalog Ref"
+                            "title" -> "Title"
+                            "issued", "issue_date" -> "Issue Date"
+                            "issue_year" -> "Issue Year"
+                            "country" -> "Country"
+                            "face_value" -> "Face Value"
+                            "denomination" -> "Denomination"
+                            "source_ref", "source_id" -> "Source ID"
+                            "data_source" -> "Data Source"
+                            "publisher" -> "Publisher"
+                            "category" -> "Category"
+                            else -> baseName
+                        }
+                    if (newBaseName != node.id) {
+                        node.copy(id = newBaseName)
+                    } else {
+                        node
+                    }
+                } else {
+                    node
                 }
-                node.copy(id = "fix_$newBaseName")
-            } else {
-                node
             }
-        }
 
         return DetailLayoutSettings(
             layoutElements = migratedLayoutElements,
@@ -399,7 +413,7 @@ class LayoutSettingsManager(
     ): EditLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val mergedFields = mergeWithAllColumns(layout.template, allColumns)
-        val visibleFields = mergedFields.filter { it.visible }.map { org.edranor.omnix.ui.components.table.FieldNode(id = it.fieldId) }
+        val visibleFields = mergedFields.filter { it.visible }.map { org.edranor.omnix.ui.components.table.FieldNode(id = it.name) }
         return EditLayoutSettings(visibleFields)
     }
 
@@ -410,11 +424,11 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val allFields = layout.template.associateBy { it.fieldId }.toMutableMap()
+        val allFields = layout.template.associateBy { it.name }.toMutableMap()
 
         // Mark everything invisible first
         allFields.values.forEach {
-            allFields[it.fieldId] = it.copy(visible = false)
+            allFields[it.name] = it.copy(visible = false)
         }
 
         // Create or update visible fields in order
@@ -462,7 +476,7 @@ class LayoutSettingsManager(
     ): Map<String, ColumnAlignment> {
         val layout = loadLayout(categoryId, scope, categoryCode)
         return layout.template.associate {
-            it.fieldId to
+            it.name to
                 runCatching {
                     ColumnAlignment.valueOf(
                         it.alignment.replaceFirstChar {
@@ -479,6 +493,6 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): Map<String, Float> {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        return layout.template.associate { it.fieldId to it.weight }
+        return layout.template.associate { it.name to it.weight }
     }
 }

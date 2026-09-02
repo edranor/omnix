@@ -156,7 +156,10 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
             val titleEligibleColumns = visibleColumns.filter { it.internalName != "variant" && it.internalName != "image" }
             val titleColumns = titleEligibleColumns.take(titleFieldCount)
             val bodyColumns = visibleColumns.filter { it !in titleColumns || repeatedTitleColumnIds.contains(it.id) }
-            val showVariants = visibleColumns.any { (((it as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: it.internalName) == "variant") }
+            val showVariants =
+                visibleColumns.any {
+                    (((it as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: it.internalName) == "variant")
+                }
 
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (titleColumns.isNotEmpty()) {
@@ -273,7 +276,9 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                 }
                             } else {
                                 val value =
-                                    item.referenceItem?.let { org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) }
+                                    item.referenceItem?.let {
+                                        org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName)
+                                    }
                                         ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName)
                                 if (!value.isNullOrBlank()) {
                                     CardField(label = prefix, value = value)
