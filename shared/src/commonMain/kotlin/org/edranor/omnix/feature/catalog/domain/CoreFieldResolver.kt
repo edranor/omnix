@@ -7,17 +7,17 @@ object CoreFieldResolver {
     ): String? {
         return when (internalName) {
             "image" -> item.primaryImage
-            "country" -> item.displayCountry
-            "catalog_code" -> item.defaultCatalogName?.let { "[$it: ${item.catalogCode}]" } ?: item.catalogCode
-            "issued" -> item.issueDate
-            "issue_year" -> item.issueYear?.toString()
-            "title" -> item.title
+            "Country" -> item.displayCountry
+            "Catalog Ref" -> item.defaultCatalogName?.let { "[$it: ${item.catalogCode}]" } ?: item.catalogCode
+            "Issue Date" -> item.issueDate
+            "Issue Year" -> item.issueYear?.toString()
+            "Title" -> item.title
             "variant" -> null
             "face_value" -> item.displayFaceValue
             "denomination" -> item.displayDenominationName
-            "source_ref" -> item.sourceRef
-            "data_source" -> item.sourceFullName ?: item.sourceId
-            "publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
+            "Source ID" -> item.sourceRef
+            "Data Source" -> item.sourceFullName ?: item.sourceId
+            "Publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
             "category" -> item.categoryName ?: item.categoryId
             "major_variant" -> item.majorVariantRootSourceRef
             "minor_variant" -> item.minorVariantRootSourceRef

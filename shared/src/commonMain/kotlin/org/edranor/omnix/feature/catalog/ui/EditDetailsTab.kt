@@ -72,7 +72,12 @@ fun EditDetailsTab(
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
         val defaultSection = validationRules.firstOrNull { it.type == "section" }?.name ?: "General Information"
-        val allSections = (editSettings?.layoutElements?.filterIsInstance<org.edranor.omnix.ui.components.table.SectionNode>()?.map { it.name } ?: listOf(defaultSection)).distinct().toMutableSet()
+        val allSections =
+            (
+                editSettings?.layoutElements?.filterIsInstance<org.edranor.omnix.ui.components.table.SectionNode>()?.map {
+                    it.name
+                } ?: listOf(defaultSection)
+            ).distinct().toMutableSet()
 
         val orderedSections = allSections.toMutableList()
 
@@ -91,11 +96,9 @@ fun EditDetailsTab(
         val sortedSections = orderedSections
 
         sortedSections.forEach { sectionName ->
-            
 
             val sectionRules =
                 validationRules.filter {
-                    
                     val isVisibleInEditor =
                         if (editSettings != null && editSettings.layoutElements.isNotEmpty()) {
                             val dynId = "dyn_${it.name}"
@@ -117,7 +120,6 @@ fun EditDetailsTab(
                             true
                         }
                     it.type != "section" && isVisibleInEditor
-    
                 }
 
             // For the default section, we also need to include keys from detailsList that don't have a schema rule
@@ -176,9 +178,9 @@ fun EditDetailsTab(
                             val normalizedName = cleanFieldName
                             val value =
                                 when (normalizedName.lowercase()) {
-                                    "catalog_code" -> catalogRef.takeIf { it.isNotBlank() } ?: "n/a"
+                                    "catalog ref" -> catalogRef.takeIf { it.isNotBlank() } ?: "n/a"
                                     "title" -> title.takeIf { it.isNotBlank() } ?: "Untitled"
-                                    "issued" -> issueDate
+                                    "issue date" -> issueDate
                                     "face_value" -> faceValue
                                     "country" -> displayCountry
                                     "publisher" -> publisherName
@@ -234,7 +236,7 @@ fun EditDetailsTab(
                             for (itemToRender in itemsToRender) {
                                 val ruleForRemovable = itemToRender as? org.edranor.omnix.feature.catalog.domain.FieldDefinition
                                 val key = ruleForRemovable?.name ?: (itemToRender as String)
-                                val isCoreProperty = key.lowercase() in listOf("country", "title", "catalog_code", "source_ref", "data_source", "data_source_code", "publisher", "issued", "issue_year", "face_value", "denomination", "variant", "major_variant", "minor_variant", "overprint", "category")
+                                val isCoreProperty = key.lowercase() in listOf("country", "title", "catalog ref", "source id", "data source", "data_source_code", "publisher", "issue date", "issue year", "face value", "denomination", "variant", "major_variant", "minor_variant", "overprint", "category")
 
                                 val editorWidthStr = "medium"
                                 val itemTwelfths =
@@ -304,7 +306,7 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
-                                            "catalog_code" -> {
+                                            "catalog ref" -> {
                                                 OutlinedTextField(
                                                     value = catalogRef,
                                                     onValueChange = onCatalogRefChange,
@@ -313,7 +315,7 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
-                                            "source_ref" -> {
+                                            "source id" -> {
                                                 OutlinedTextField(
                                                     value = sourceRef,
                                                     onValueChange = { },
@@ -323,7 +325,7 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
-                                            "data_source" -> {
+                                            "data source" -> {
                                                 OutlinedTextField(
                                                     value = item.sourceFullName ?: item.sourceCode ?: "",
                                                     onValueChange = { },
@@ -343,7 +345,7 @@ fun EditDetailsTab(
                                                     singleLine = true,
                                                 )
                                             }
-                                            "issued", "issue_year" -> {
+                                            "issue date", "issue year" -> {
                                                 OutlinedTextField(
                                                     value = issueDate,
                                                     onValueChange = onIssueDateChange,

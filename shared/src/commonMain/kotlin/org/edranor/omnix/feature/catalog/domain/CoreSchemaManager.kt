@@ -113,16 +113,16 @@ class CoreSchemaManager(
 
         val DEFAULT_SCHEMA =
             listOf(
-                FieldDefinition("image", "Image", "image"),
-                FieldDefinition("title", "Title", "text"),
-                FieldDefinition("country", "Country", "text"),
-                FieldDefinition("issue_year", "Year", "number"),
-                FieldDefinition("category", "Category", "text"),
-                FieldDefinition("catalog_code", "Catalog Ref", "text"),
-                FieldDefinition("issued", "Issue Date", "text"),
-                FieldDefinition("source_ref", "Source Ref", "text"),
-                FieldDefinition("data_source", "Data Source", "text"),
-                FieldDefinition("publisher", "Publisher", "text"),
+                FieldDefinition("Images", "Images", "image"),
+                FieldDefinition("Title", "Title", "text"),
+                FieldDefinition("Country", "Country", "text"),
+                FieldDefinition("Issue Year", "Year", "number"),
+                FieldDefinition("Category", "Category", "text"),
+                FieldDefinition("Catalog Ref", "Catalog Ref", "text"),
+                FieldDefinition("Issue Date", "Issue Date", "text"),
+                FieldDefinition("Source ID", "Source ID", "text"),
+                FieldDefinition("Data Source", "Data Source", "text"),
+                FieldDefinition("Publisher", "Publisher", "text"),
             )
     }
 }
