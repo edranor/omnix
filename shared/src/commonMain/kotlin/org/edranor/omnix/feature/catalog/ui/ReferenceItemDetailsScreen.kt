@@ -160,8 +160,6 @@ fun ReferenceItemDetailsScreen(
                             name = fixedName,
                             label = coreField.label,
                             type = coreField.type,
-                            
-                            
                         ),
                     )
                 }
@@ -180,8 +178,6 @@ fun ReferenceItemDetailsScreen(
                         org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                             name = colName,
                             type = "text",
-                            
-                            
                         ),
                     )
                     updatedNames.add(colName.lowercase())
@@ -194,8 +190,6 @@ fun ReferenceItemDetailsScreen(
                         org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                             name = colName,
                             type = "text",
-                            
-                            
                         ),
                     )
                     updatedNames.add(colName.lowercase())
@@ -772,7 +766,7 @@ private fun DetailsTab(
         val defaultSection =
             "" +
                 "General Information"
-        val fieldsBySection = mutableMapOf<String, MutableList<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>()
+        val fieldsBySection = mutableMapOf<String, MutableList<Pair<org.edranor.omnix.feature.catalog.domain.FieldDefinition, String>>>()
 
         val finalSections = mutableListOf<String>()
 
@@ -794,11 +788,10 @@ private fun DetailsTab(
                             if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
                         }
                         fieldsBySection[currentSec]?.add(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                            Pair(org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                                 name = "Spacer_${element.id}",
                                 type = "spacer",
-                                
-                            ),
+                            ), "full")
                         )
                     }
                     is org.edranor.omnix.ui.components.table.ImageNode -> {
@@ -807,11 +800,10 @@ private fun DetailsTab(
                             if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
                         }
                         fieldsBySection[currentSec]?.add(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                            Pair(org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                                 name = "ImageGallery",
                                 type = "image",
-                                
-                            ),
+                            ), element.width)
                         )
                     }
                     is org.edranor.omnix.ui.components.table.FieldNode -> {
@@ -841,13 +833,11 @@ private fun DetailsTab(
                             val newWidth = widthMap[element.width.lowercase()] ?: "medium"
 
                             field =
-                                field.copy(
-                                    
-                                )
-                            fieldsBySection[currentSec]?.add(field)
+                                field.copy()
+                            fieldsBySection[currentSec]?.add(Pair(field, newWidth))
                         } else {
                             fieldsBySection[currentSec]?.add(
-                                org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = fieldName, label = element.labelOverride),
+                                Pair(org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = fieldName, label = element.labelOverride), element.width)
                             )
                         }
                     }
@@ -871,7 +861,7 @@ private fun DetailsTab(
 
                 if (field.type != "section" && true) {
                     val sec = defaultSection
-                    fieldsBySection.getOrPut(sec) { mutableListOf() }.add(field)
+                    fieldsBySection.getOrPut(sec) { mutableListOf() }.add(Pair(field, "medium"))
                 }
             }
 
@@ -893,7 +883,7 @@ private fun DetailsTab(
                 orphanKeys.forEach { key ->
                     fieldsBySection.getOrPut(
                         defaultSection,
-                    ) { mutableListOf() }.add(org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = key))
+                    ) { mutableListOf() }.add(Pair(org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = key), "medium"))
                 }
             }
 
@@ -922,13 +912,13 @@ private fun DetailsTab(
                 ) as kotlinx.serialization.json.JsonObject
             }
 
-        fun getFieldValue(field: org.edranor.omnix.feature.catalog.domain.FieldDefinition): DetailFieldData {
+        fun getFieldValue(field: org.edranor.omnix.feature.catalog.domain.FieldDefinition, wStr: String = "medium"): DetailFieldData {
             val key = field.name
             if (field.type == "spacer") {
                 return DetailFieldData(
                     "Spacer",
                     "BLANK_VALUE",
-                    "medium",
+                    wStr,
                     false,
                     "center",
                     false,
@@ -938,7 +928,7 @@ private fun DetailsTab(
                 return DetailFieldData(
                     field.name,
                     "__IMAGE_GALLERY__",
-                    "medium",
+                    wStr,
                     false,
                     "center",
                     false,
@@ -968,7 +958,7 @@ private fun DetailsTab(
                 return DetailFieldData(
                     field.label ?: field.name,
                     derivedValue,
-                    "medium",
+                    wStr,
                     false,
                     "center",
                     false,
@@ -1000,7 +990,7 @@ private fun DetailsTab(
             return DetailFieldData(
                 field.label ?: field.name,
                 baseValue,
-                "medium",
+                wStr,
                 false,
                 "center",
                 false,
@@ -1019,7 +1009,7 @@ private fun DetailsTab(
                 val fieldDef =
                     schema.firstOrNull { it.name.equals(normalizedName, ignoreCase = true) }
                         ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = normalizedName, type = "text")
-                val value = getFieldValue(fieldDef).value ?: ""
+                val value = getFieldValue(fieldDef, "medium").value ?: ""
                 result = result.replace(match.value, value)
             }
             return result
@@ -1035,9 +1025,9 @@ private fun DetailsTab(
 
             val secDef =
                 schema.firstOrNull { it.type == "section" && it.name.equals(secName, ignoreCase = true) }
-                    ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = secName, type = "section", )
+                    ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = secName, type = "section")
 
-            val widthStr = "medium" ?: if (secName.equals("Images", ignoreCase = true)) "small" else "full"
+            val widthStr = if (secName.equals("Images", ignoreCase = true)) "small" else "full"
             val cols =
                 when (widthStr.lowercase()) {
                     "tiny" -> 2
@@ -1071,7 +1061,7 @@ private fun DetailsTab(
                 var rowTotalCols = 0
                 rowPanels.forEach { (secDef, secName) ->
 
-                    val wStr = "medium" ?: if (secName.equals("Images", ignoreCase = true)) "small" else "full"
+                    val wStr = if (secName.equals("Images", ignoreCase = true)) "small" else "full"
                     val cols =
                         when (wStr.lowercase()) {
                             "tiny" -> 2
@@ -1087,7 +1077,7 @@ private fun DetailsTab(
 
                     Box(modifier = Modifier.weight(cols.toFloat())) {
                         val fields = fieldsBySection[secName] ?: emptyList()
-                        val items = fields.map { getFieldValue(it) }
+                        val items = fields.map { getFieldValue(it.first, it.second) }
                         val secLabel = secDef.label ?: secName
                         DetailSection(
                             title = resolveTitle(secLabel),
