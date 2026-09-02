@@ -61,7 +61,8 @@ object SysCategoryDefaults {
   },
   {
     "name": "Images",
-    "label": "Image"
+    "label": "Images",
+    "type": "image"
   },
   {
     "name": "Data Source",
@@ -131,7 +132,8 @@ object SysCategoryDefaults {
   },
   {
     "name": "Images",
-    "label": "Image"
+    "label": "Images",
+    "type": "image"
   },
   {
     "name": "Data Source",
@@ -264,7 +266,8 @@ object SysCategoryDefaults {
   },
   {
     "name": "Images",
-    "label": "Image"
+    "label": "Images",
+    "type": "image"
   },
   {
     "name": "major_variant",
@@ -404,7 +407,8 @@ object SysCategoryDefaults {
   },
   {
     "name": "Images",
-    "label": "Image"
+    "label": "Images",
+    "type": "image"
   },
   {
     "name": "major_variant",
@@ -524,7 +528,8 @@ object SysCategoryDefaults {
   },
   {
     "name": "Images",
-    "label": "Image"
+    "label": "Images",
+    "type": "image"
   },
   {
     "name": "major_variant",
