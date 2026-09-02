@@ -55,7 +55,7 @@ ORIGINAL_FIELDS = [
   {"name": "Ord Sn", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "ColnectVariantGroupId", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Ord Mi", "read_only": True, "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "image", "label": "Image", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Images", "label": "Images", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "major_variant", "label": "Major Variant", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Category", "label": "Category", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Data Source", "label": "Data Source", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
@@ -158,7 +158,7 @@ def build_layout_elements(allowed_fields, scope_type):
 CORE_FIELDS = [
     "{catalog_ref} {title}", "Country", "Image Gallery", "Issue Date", "Issue Year",
     "Description", "Catalog Ref", "Publisher", "Source", "Source ID", "Title",
-    "Width", "Height", "image", "Data Source", "Data Source Code"
+    "Width", "Height", "Images", "Data Source", "Data Source Code"
 ]
 
 STAMP_FIELDS = CORE_FIELDS + ["Face Value", "Denomination", "variant", "overprint", "major_variant", "minor_variant", "Category", "Colors", "Size", "Perforation", "Watermark", "Format", "Emission", "Gum", "Themes", "Printers", "Print run", "Accuracy", "Score", "Ord Sg", "Ord Yt", "Ord Sn", "Ord Mi"]

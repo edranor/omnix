@@ -60,7 +60,7 @@ object SysCategoryDefaults {
     "name": "Height"
   },
   {
-    "name": "image",
+    "name": "Images",
     "label": "Image"
   },
   {
@@ -130,7 +130,7 @@ object SysCategoryDefaults {
     "name": "Height"
   },
   {
-    "name": "image",
+    "name": "Images",
     "label": "Image"
   },
   {
@@ -263,7 +263,7 @@ object SysCategoryDefaults {
     "read_only": true
   },
   {
-    "name": "image",
+    "name": "Images",
     "label": "Image"
   },
   {
@@ -403,7 +403,7 @@ object SysCategoryDefaults {
     "type": "tags"
   },
   {
-    "name": "image",
+    "name": "Images",
     "label": "Image"
   },
   {
@@ -523,7 +523,7 @@ object SysCategoryDefaults {
     "type": "tags"
   },
   {
-    "name": "image",
+    "name": "Images",
     "label": "Image"
   },
   {
