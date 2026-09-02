@@ -415,6 +415,7 @@ fun SchemaEditorView(
                                             Row(
                                                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                                 horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
                                             ) {
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
@@ -473,6 +474,19 @@ fun SchemaEditorView(
                                                         modifier = Modifier.padding(start = 4.dp),
                                                     )
                                                 }
+                                                Spacer(modifier = Modifier.weight(1f))
+                                                TooltipBox(
+                                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                                    tooltip = { PlainTooltip { Text("Delete from Schema") } },
+                                                    state = rememberTooltipState(),
+                                                ) {
+                                                    IconButton(
+                                                        onClick = { fieldToDelete = editorField.id },
+                                                        modifier = Modifier.size(24.dp)
+                                                    ) {
+                                                        Icon(Icons.Outlined.Delete, contentDescription = "Delete from Schema", modifier = Modifier.size(20.dp))
+                                                    }
+                                                }
                                             }
 
                                             // Derived Formula / Allowed Values / Regex
@@ -530,68 +544,31 @@ fun SchemaEditorView(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 textStyle = MaterialTheme.typography.bodySmall,
                                             )
-
+                                            
                                             Spacer(modifier = Modifier.height(16.dp))
-
-                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                                if (field.name.equals("image", ignoreCase = true) ||
-                                                    field.type.equals("image", ignoreCase = true)
-                                                ) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        modifier = Modifier.padding(bottom = 12.dp),
-                                                    ) {
-                                                        Text(
-                                                            "Image Background: ",
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            fontWeight = FontWeight.Bold,
-                                                        )
-                                                        var bgMenuExpanded by remember { mutableStateOf(false) }
-                                                        Box {
-                                                            OutlinedButton(
-                                                                onClick = { bgMenuExpanded = true },
-                                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                                                modifier = Modifier.height(32.dp),
-                                                            ) {
-                                                                Text(
-                                                                    "Black",
-                                                                    style = MaterialTheme.typography.bodySmall,
-                                                                )
-                                                                Icon(
-                                                                    Icons.Outlined.ArrowDropDown,
-                                                                    contentDescription = null,
-                                                                    modifier = Modifier.size(16.dp),
-                                                                )
-                                                            }
-                                                            DropdownMenu(
-                                                                expanded = bgMenuExpanded,
-                                                                onDismissRequest = { bgMenuExpanded = false },
-                                                            ) {
-                                                                listOf("black", "white", "transparent").forEach { bg ->
-                                                                    DropdownMenuItem(
-                                                                        text = { Text(bg.replaceFirstChar { it.uppercase() }) },
-                                                                        onClick = {
-                                                                            val idx = currentSchema.indexOfFirst { it.id == editorField.id }
-                                                                            if (idx != -1) {
-                                                                                dispatchUpdate()
-                                                                            }
-                                                                            bgMenuExpanded = false
-                                                                        },
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                                TextButton(
-                                                    onClick = { fieldToDelete = editorField.id },
-                                                ) {
-                                                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                    Spacer(modifier = Modifier.width(4.dp))
-                                                    Text("Delete from Schema")
-                                                }
+                                            
+                                            val dbMapping = when (field.name.lowercase()) {
+                                                "title" -> "reference_item.title"
+                                                "country" -> "reference_item.country_name"
+                                                "issue date" -> "reference_item.issue_date"
+                                                "issue year" -> "reference_item.issue_year"
+                                                "face value" -> "reference_item.face_value"
+                                                "denomination" -> "reference_item.denomination_name"
+                                                "category" -> "reference_item.category_name"
+                                                "publisher" -> "reference_item.default_catalog_name"
+                                                "source id" -> "reference_item.source_ref"
+                                                "image gallery" -> "reference_item.images (List)"
+                                                "themes" -> "reference_item_tags (List)"
+                                                "variant", "major_variant", "minor_variant", "overprint" -> "reference_item.variant_root_source_ref"
+                                                else -> "reference_item.details['${field.name}']"
                                             }
-                                        }
+                                            Text(
+                                                "Database mapping: $dbMapping",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+
+                                                                                    }
                                     }
                                 }
                             }

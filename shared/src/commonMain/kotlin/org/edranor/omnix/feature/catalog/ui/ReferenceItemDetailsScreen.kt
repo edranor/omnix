@@ -974,7 +974,8 @@ private fun DetailsTab(
                     "data_source" -> item.sourceFullName ?: item.sourceCode
                     "data_source_code" -> item.sourceCode
                     "publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
-                    "issue date", "issue year" -> item.issueDate
+                    "issue date" -> item.issueDate
+                    "issue year" -> item.issueYear?.toString() ?: ""
                     "face value" -> item.displayFaceValue
                     "denomination" -> item.displayDenominationName
                     "variant", "major_variant", "minor_variant", "overprint" -> item.majorVariantRootSourceRef ?: item.minorVariantRootSourceRef ?: item.overprintRootSourceRef
