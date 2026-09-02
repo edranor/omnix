@@ -45,28 +45,6 @@ object SysCategoryDefaults {
     }
   },
   {
-    "name": "Source Info",
-    "type": "derived",
-    "template": "{Data Source}:{Source ref}",
-    "read_only": true,
-    "section": "{catalog_ref} {title}",
-    "scopes": {
-      "detail": {
-        "width": "small",
-        "alignment": "start"
-      },
-      "edit": {
-        "width": "small"
-      },
-      "list": {
-        "visible": false
-      },
-      "inventory": {
-        "visible": false
-      }
-    }
-  },
-  {
     "name": "image_gallery",
     "label": "Images",
     "type": "image",
@@ -191,7 +169,8 @@ object SysCategoryDefaults {
     }
   },
   {
-    "name": "Tags",
+    "name": "Themes",
+    "label": "Tags",
     "type": "tags",
     "section": "{catalog_ref} {title}",
     "scopes": {
@@ -331,7 +310,8 @@ object SysCategoryDefaults {
         "visible": false
       }
     }
-  },
+  },layo
+  
   {
     "name": "Data Source Code",
     "section": "{catalog_ref} {title}",
@@ -377,28 +357,6 @@ object SysCategoryDefaults {
   {
     "name": "country",
     "label": "Country",
-    "section": "{catalog_ref} {title}",
-    "scopes": {
-      "detail": {
-        "width": "small",
-        "alignment": "start"
-      },
-      "edit": {
-        "width": "small"
-      },
-      "list": {
-        "visible": false
-      },
-      "inventory": {
-        "visible": false
-      }
-    }
-  },
-  {
-    "name": "Source Info",
-    "type": "derived",
-    "template": "{Data Source}:{Source ref}",
-    "read_only": true,
     "section": "{catalog_ref} {title}",
     "scopes": {
       "detail": {
@@ -541,7 +499,8 @@ object SysCategoryDefaults {
     }
   },
   {
-    "name": "Tags",
+    "name": "Themes",
+    "label": "Tags",
     "type": "tags",
     "section": "{catalog_ref} {title}",
     "scopes": {
@@ -745,28 +704,6 @@ object SysCategoryDefaults {
     }
   },
   {
-    "name": "Source Info",
-    "type": "derived",
-    "template": "{Data Source}:{Source ref}",
-    "read_only": true,
-    "section": "{catalog_ref} {title}",
-    "scopes": {
-      "detail": {
-        "width": "small",
-        "alignment": "start"
-      },
-      "edit": {
-        "width": "small"
-      },
-      "list": {
-        "visible": false
-      },
-      "inventory": {
-        "visible": false
-      }
-    }
-  },
-  {
     "name": "image_gallery",
     "label": "Images",
     "type": "image",
@@ -911,7 +848,8 @@ object SysCategoryDefaults {
     }
   },
   {
-    "name": "Tags",
+    "name": "Themes",
+    "label": "Tags",
     "type": "tags",
     "section": "{catalog_ref} {title}",
     "scopes": {
@@ -1181,25 +1119,6 @@ object SysCategoryDefaults {
   },
   {
     "name": "Ord Yt",
-    "section": "{catalog_ref} {title}",
-    "scopes": {
-      "detail": {
-        "visible": false
-      },
-      "edit": {
-        "visible": false
-      },
-      "list": {
-        "visible": false
-      },
-      "inventory": {
-        "visible": false
-      }
-    }
-  },
-  {
-    "name": "Themes",
-    "type": "tags",
     "section": "{catalog_ref} {title}",
     "scopes": {
       "detail": {
@@ -1522,28 +1441,6 @@ object SysCategoryDefaults {
     }
   },
   {
-    "name": "Source Info",
-    "type": "derived",
-    "template": "{Data Source}:{Source ref}",
-    "read_only": true,
-    "section": "{catalog_ref} {title}",
-    "scopes": {
-      "detail": {
-        "width": "small",
-        "alignment": "start"
-      },
-      "edit": {
-        "width": "small"
-      },
-      "list": {
-        "visible": false
-      },
-      "inventory": {
-        "visible": false
-      }
-    }
-  },
-  {
     "name": "image_gallery",
     "label": "Images",
     "type": "image",
@@ -1688,7 +1585,8 @@ object SysCategoryDefaults {
     }
   },
   {
-    "name": "Tags",
+    "name": "Themes",
+    "label": "Tags",
     "type": "tags",
     "section": "{catalog_ref} {title}",
     "scopes": {
@@ -1832,25 +1730,6 @@ object SysCategoryDefaults {
   {
     "name": "overprint",
     "label": "Overprint",
-    "section": "{catalog_ref} {title}",
-    "scopes": {
-      "detail": {
-        "visible": false
-      },
-      "edit": {
-        "visible": false
-      },
-      "list": {
-        "visible": false
-      },
-      "inventory": {
-        "visible": false
-      }
-    }
-  },
-  {
-    "name": "Themes",
-    "type": "tags",
     "section": "{catalog_ref} {title}",
     "scopes": {
       "detail": {
@@ -2208,28 +2087,6 @@ object SysCategoryDefaults {
     }
   },
   {
-    "name": "Source Info",
-    "type": "derived",
-    "template": "{Data Source}:{Source ref}",
-    "read_only": true,
-    "section": "{catalog_ref} {title}",
-    "scopes": {
-      "detail": {
-        "width": "small",
-        "alignment": "start"
-      },
-      "edit": {
-        "width": "small"
-      },
-      "list": {
-        "visible": false
-      },
-      "inventory": {
-        "visible": false
-      }
-    }
-  },
-  {
     "name": "image_gallery",
     "label": "Images",
     "type": "image",
@@ -2374,7 +2231,8 @@ object SysCategoryDefaults {
     }
   },
   {
-    "name": "Tags",
+    "name": "Themes",
+    "label": "Tags",
     "type": "tags",
     "section": "{catalog_ref} {title}",
     "scopes": {
@@ -2536,25 +2394,6 @@ object SysCategoryDefaults {
   {
     "name": "overprint",
     "label": "Overprint",
-    "section": "{catalog_ref} {title}",
-    "scopes": {
-      "detail": {
-        "visible": false
-      },
-      "edit": {
-        "visible": false
-      },
-      "list": {
-        "visible": false
-      },
-      "inventory": {
-        "visible": false
-      }
-    }
-  },
-  {
-    "name": "Themes",
-    "type": "tags",
     "section": "{catalog_ref} {title}",
     "scopes": {
       "detail": {

@@ -1445,7 +1445,7 @@ private fun TagsSection(
                 if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString().replace("\"", "")
             }
         } ?: ""
-    val assignedTags = assignedThemesStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    val assignedTags = assignedThemesStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
     val availableTags = allTags.filter { it !in assignedTags }
 

@@ -50,7 +50,7 @@ fun EditTagsTab(
     val fieldIndex = detailsList.indexOfFirst { it.first == selectedField }
     val assignedStr = if (fieldIndex >= 0) detailsList[fieldIndex].second else ""
 
-    val assignedTags = assignedStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    val assignedTags = assignedStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     val availableTags = (autocompleteValues[selectedField] ?: emptyList()).filter { it !in assignedTags }.sorted()
 
     fun updateTags(newTags: Set<String>) {

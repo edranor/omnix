@@ -291,7 +291,7 @@ class ItemDetailsViewModel(
                                 }
 
                                 if (rule.type == "tags") {
-                                    values.addAll(rawValues.flatMap { it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() })
+                                    values.addAll(rawValues.flatMap { it.split(Regex("[,|]")) }.map { it.trim() }.filter { it.isNotEmpty() })
                                 } else {
                                     values.addAll(rawValues)
                                 }
@@ -477,7 +477,7 @@ class ItemDetailsViewModel(
                 if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString().replace("\"", "")
             } ?: ""
 
-        val tagsList = currentTagsStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+        val tagsList = currentTagsStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
 
         if (assign) tagsList.add(tag) else tagsList.remove(tag)
 

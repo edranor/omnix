@@ -478,9 +478,9 @@ class ReferenceItemsRepository(
                 list.forEach { detailsJsonStr ->
                     try {
                         val detailsJson = Json.parseToJsonElement(detailsJsonStr).jsonObject
-                        val themesStr = (detailsJson["Themes"] ?: detailsJson["tags"])?.let { it as? kotlinx.serialization.json.JsonPrimitive }?.content ?: ""
+                        val themesStr = (detailsJson["Themes"] ?: detailsJson["Tags"] ?: detailsJson["tags"])?.let { it as? kotlinx.serialization.json.JsonPrimitive }?.content ?: ""
                         if (themesStr.isNotBlank()) {
-                            themesStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach {
+                            themesStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.forEach {
                                 allThemes.add(it)
                             }
                         }
