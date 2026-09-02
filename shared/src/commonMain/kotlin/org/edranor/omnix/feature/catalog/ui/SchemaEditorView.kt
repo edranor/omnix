@@ -114,7 +114,7 @@ fun SchemaEditorView(
         if (editorField != null) {
             FormulaEditorDialog(
                 initialTemplate = editorField.field.template ?: "",
-                availableFields = currentSchema.map { it.field.name },
+                availableFields = currentSchema.filter { it.field.type != "section" && it.field.type != "spacer" }.map { it.field.name }.sorted(),
                 onDismissRequest = { formulaEditorFieldId = null },
                 onSave = { newFormula ->
                     val idx = currentSchema.indexOfFirst { it.id == editorField.id }
