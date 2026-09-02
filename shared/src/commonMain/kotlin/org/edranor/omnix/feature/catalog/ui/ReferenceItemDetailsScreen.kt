@@ -970,12 +970,12 @@ private fun DetailsTab(
                     "country" -> item.displayCountry
                     "title" -> item.title
                     "catalog_code" -> item.catalogCode ?: "n/a"
-                    "source_ref" -> item.sourceRef
+                    "source id" -> item.sourceRef
                     "data_source" -> item.sourceFullName ?: item.sourceCode
                     "data_source_code" -> item.sourceCode
                     "publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
-                    "issued", "issue_year" -> item.issueDate
-                    "face_value" -> item.displayFaceValue
+                    "issue date", "issue year" -> item.issueDate
+                    "face value" -> item.displayFaceValue
                     "denomination" -> item.displayDenominationName
                     "variant", "major_variant", "minor_variant", "overprint" -> item.majorVariantRootSourceRef ?: item.minorVariantRootSourceRef ?: item.overprintRootSourceRef
                     else -> {

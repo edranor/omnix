@@ -10,22 +10,21 @@ if os.path.exists("../shared"):
 
 ORIGINAL_FIELDS = [
   {"name": "{catalog_ref} {title}", "type": "section", "scopes": {"detail": {"width": "full"}, "edit": {"visible": False, "width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "country", "label": "Country", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Country", "label": "Country", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Source Info", "label": "Source", "type": "derived", "template": "{data_source} : {source_ref}", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"visible": False, "width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "image_gallery", "label": "Gallery", "type": "image", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "full", "alignment": "center"}, "edit": {"visible": False, "width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "issued", "label": "Issued", "type": "text", "section": "Technical Details", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "issue_year", "label": "Issue Year", "type": "number", "section": "Technical Details", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Image Gallery", "label": "Gallery", "type": "image", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "full", "alignment": "center"}, "edit": {"visible": False, "width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Issue Date", "label": "Issued", "type": "text", "section": "Technical Details", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Issue Year", "label": "Issue Year", "type": "number", "section": "Technical Details", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Description", "section": "Description", "scopes": {"detail": {"width": "full", "alignment": "start", "wrap": True}, "edit": {"width": "full", "multi_line": True}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Catalog Ref", "section": "Reference Information", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"visible": False, "width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "publisher", "label": "Publisher", "section": "Reference Information", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Tags", "type": "tags", "section": "Reference Information", "scopes": {"detail": {"width": "full", "alignment": "start", "wrap": True}, "edit": {"width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Publisher", "label": "Publisher", "section": "Reference Information", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Source", "section": "Reference Information", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "source_ref", "label": "Source ID", "section": "Reference Information", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "title", "label": "Title", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False, "width": "large", "alignment": "start"}, "edit": {"width": "large"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Source ID", "label": "Source ID", "section": "Reference Information", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Title", "label": "Title", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False, "width": "large", "alignment": "start"}, "edit": {"width": "large"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Width", "section": "Technical Details", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Height", "section": "Technical Details", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "face_value", "label": "Face Value", "section": "Technical Details", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "denomination", "label": "Denomination", "section": "Technical Details", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Face Value", "label": "Face Value", "section": "Technical Details", "scopes": {"detail": {"width": "small", "alignment": "start"}, "edit": {"width": "small"}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Denomination", "label": "Denomination", "section": "Technical Details", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Colors", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Size", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Perforation", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
@@ -52,14 +51,14 @@ ORIGINAL_FIELDS = [
   {"name": "Score", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Ord Sg", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Ord Yt", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Themes", "type": "tags", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Themes", "type": "tags", "section": "Reference Information", "scopes": {"detail": {"width": "full", "alignment": "start", "wrap": True}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Ord Sn", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "ColnectVariantGroupId", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Ord Mi", "read_only": True, "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "image", "label": "Image", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "major_variant", "label": "Major Variant", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "category", "label": "Category", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "data_source", "label": "Data Source", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Category", "label": "Category", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Data Source", "label": "Data Source", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "variant", "label": "Variant", "import_aliases": ["Variant"], "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "ColnectMajorVariantGroupId", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Print run", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
@@ -157,14 +156,14 @@ def build_layout_elements(allowed_fields, scope_type):
     return json.dumps(nodes)
 
 CORE_FIELDS = [
-    "{catalog_ref} {title}", "country", "image_gallery", "issued", "issue_year",
-    "Description", "Catalog Ref", "publisher", "Tags", "Source", "source_ref", "title",
-    "Width", "Height", "image", "data_source", "Data Source Code"
+    "{catalog_ref} {title}", "Country", "Image Gallery", "Issue Date", "Issue Year",
+    "Description", "Catalog Ref", "Publisher", "Source", "Source ID", "Title",
+    "Width", "Height", "image", "Data Source", "Data Source Code"
 ]
 
-STAMP_FIELDS = CORE_FIELDS + ["face_value", "denomination", "variant", "overprint", "major_variant", "minor_variant", "category", "Colors", "Size", "Perforation", "Watermark", "Format", "Emission", "Gum", "Themes", "Printers", "Print run", "Accuracy", "Score", "Ord Sg", "Ord Yt", "Ord Sn", "Ord Mi"]
-COIN_FIELDS = CORE_FIELDS + ["face_value", "denomination", "variant", "overprint", "major_variant", "minor_variant", "category", "Composition", "EdgeVariety", "Orientation", "Shape", "Rim", "Weight", "Thickness", "Themes", "Known mintage", "Mints", "Inscriptions"]
-BANKNOTE_FIELDS = CORE_FIELDS + ["face_value", "denomination", "variant", "overprint", "major_variant", "minor_variant", "category", "Composition", "Size", "Themes", "Printers", "Signatures", "Distribution"]
+STAMP_FIELDS = CORE_FIELDS + ["Face Value", "Denomination", "variant", "overprint", "major_variant", "minor_variant", "Category", "Colors", "Size", "Perforation", "Watermark", "Format", "Emission", "Gum", "Themes", "Printers", "Print run", "Accuracy", "Score", "Ord Sg", "Ord Yt", "Ord Sn", "Ord Mi"]
+COIN_FIELDS = CORE_FIELDS + ["Face Value", "Denomination", "variant", "overprint", "major_variant", "minor_variant", "Category", "Composition", "EdgeVariety", "Orientation", "Shape", "Rim", "Weight", "Thickness", "Themes", "Known mintage", "Mints", "Inscriptions"]
+BANKNOTE_FIELDS = CORE_FIELDS + ["Face Value", "Denomination", "variant", "overprint", "major_variant", "minor_variant", "Category", "Composition", "Size", "Themes", "Printers", "Signatures", "Distribution"]
 
 GENERIC_FORM_LAYOUT_TEMPLATE_STR = build_schema(CORE_FIELDS)
 BASE_FORM_LAYOUT_TEMPLATE_STR = build_schema(CORE_FIELDS)
@@ -249,7 +248,7 @@ def generate_kotlin_file():
     
     kt_code += '    val GENERIC_LAYOUTS = """\n' + json.dumps(generic_layouts_dict, indent=2) + '\n"""\n\n'
 
-    kt_code += '    val FACTORY_LAYOUT_BLUEPRINTS = mapOf(\n'
+    kt_code += '    val FACTORY_LAYOUT_BLUEPRINTS = mapOf<String, String>(\n'
     
     for cat_name, json_str in layouts.items():
         kt_code += '        "' + cat_name + '" to """' + json_str + '""",\n'

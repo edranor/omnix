@@ -304,12 +304,12 @@ class ColnectImporter(
                     )
                 val nativeFields =
                     mapOf(
-                        "title" to name,
-                        "issued" to issuedOn,
-                        "face_value" to (formattedFaceValue ?: ""),
-                        "source_ref" to (colnectId ?: ""),
-                        "data_source" to "Colnect",
-                        "data_source_code" to "colnect",
+                        "Title" to name,
+                        "Issue Date" to issuedOn,
+                        "Face Value" to (formattedFaceValue ?: ""),
+                        "Source ID" to (colnectId ?: ""),
+                        "Data Source" to "Colnect",
+                        "Data Source Code" to "colnect",
                     )
                 val finalDetailsWithDerivedJson =
                     org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
