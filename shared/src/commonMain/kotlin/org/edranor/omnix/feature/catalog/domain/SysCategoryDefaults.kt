@@ -210,14 +210,6 @@ object SysCategoryDefaults {
     "name": "Emission"
   },
   {
-    "name": "minor_variant",
-    "label": "Minor Variant"
-  },
-  {
-    "name": "overprint",
-    "label": "Overprint"
-  },
-  {
     "name": "Accuracy"
   },
   {
@@ -246,23 +238,12 @@ object SysCategoryDefaults {
     "type": "image"
   },
   {
-    "name": "major_variant",
-    "label": "Major Variant"
-  },
-  {
     "name": "Category",
     "label": "Category"
   },
   {
     "name": "Data Source",
     "label": "Data Source"
-  },
-  {
-    "name": "variant",
-    "label": "Variant",
-    "import_aliases": [
-      "Variant"
-    ]
   },
   {
     "name": "Print run"
@@ -362,14 +343,6 @@ object SysCategoryDefaults {
     "name": "Inscriptions"
   },
   {
-    "name": "minor_variant",
-    "label": "Minor Variant"
-  },
-  {
-    "name": "overprint",
-    "label": "Overprint"
-  },
-  {
     "name": "Themes",
     "type": "tags"
   },
@@ -379,23 +352,12 @@ object SysCategoryDefaults {
     "type": "image"
   },
   {
-    "name": "major_variant",
-    "label": "Major Variant"
-  },
-  {
     "name": "Category",
     "label": "Category"
   },
   {
     "name": "Data Source",
     "label": "Data Source"
-  },
-  {
-    "name": "variant",
-    "label": "Variant",
-    "import_aliases": [
-      "Variant"
-    ]
   },
   {
     "name": "Data Source Code"
@@ -475,14 +437,6 @@ object SysCategoryDefaults {
     "name": "Distribution"
   },
   {
-    "name": "minor_variant",
-    "label": "Minor Variant"
-  },
-  {
-    "name": "overprint",
-    "label": "Overprint"
-  },
-  {
     "name": "Themes",
     "type": "tags"
   },
@@ -492,23 +446,12 @@ object SysCategoryDefaults {
     "type": "image"
   },
   {
-    "name": "major_variant",
-    "label": "Major Variant"
-  },
-  {
     "name": "Category",
     "label": "Category"
   },
   {
     "name": "Data Source",
     "label": "Data Source"
-  },
-  {
-    "name": "variant",
-    "label": "Variant",
-    "import_aliases": [
-      "Variant"
-    ]
   },
   {
     "name": "Data Source Code"

@@ -43,9 +43,7 @@ ORIGINAL_FIELDS = [
   {"name": "Inscriptions", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Signatures", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Distribution", "section": "Technical Details", "scopes": {"detail": {"width": "medium", "alignment": "start"}, "edit": {"width": "medium"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Emission", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "minor_variant", "label": "Minor Variant", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "overprint", "label": "Overprint", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Emission", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}}, {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}}, {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Accuracy", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Score", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Ord Sg", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
@@ -54,11 +52,9 @@ ORIGINAL_FIELDS = [
   {"name": "Ord Sn", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "ColnectVariantGroupId", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Ord Mi", "read_only": True, "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Images", "label": "Images", "type": "image", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "full", "alignment": "center"}, "edit": {"visible": False, "width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "major_variant", "label": "Major Variant", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Images", "label": "Images", "type": "image", "section": "{catalog_ref} {title}", "scopes": {"detail": {"width": "full", "alignment": "center"}, "edit": {"visible": False, "width": "full"}, "list": {"visible": False}, "inventory": {"visible": False}}}, {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Category", "label": "Category", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "Data Source", "label": "Data Source", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
-  {"name": "variant", "label": "Variant", "import_aliases": ["Variant"], "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
+  {"name": "Data Source", "label": "Data Source", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}}, {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "ColnectMajorVariantGroupId", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Print run", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}},
   {"name": "Data Source Code", "section": "{catalog_ref} {title}", "scopes": {"detail": {"visible": False}, "edit": {"visible": False}, "list": {"visible": False}, "inventory": {"visible": False}}}
@@ -160,9 +156,9 @@ CORE_FIELDS = [
     "Width", "Height", "Images", "Data Source", "Data Source Code"
 ]
 
-STAMP_FIELDS = CORE_FIELDS + ["Face Value", "Denomination", "variant", "overprint", "major_variant", "minor_variant", "Category", "Colors", "Size", "Perforation", "Watermark", "Format", "Emission", "Gum", "Themes", "Printers", "Print run", "Accuracy", "Score", "Ord Sg", "Ord Yt", "Ord Sn", "Ord Mi"]
-COIN_FIELDS = CORE_FIELDS + ["Face Value", "Denomination", "variant", "overprint", "major_variant", "minor_variant", "Category", "Composition", "EdgeVariety", "Orientation", "Shape", "Rim", "Weight", "Thickness", "Themes", "Known mintage", "Mints", "Inscriptions"]
-BANKNOTE_FIELDS = CORE_FIELDS + ["Face Value", "Denomination", "variant", "overprint", "major_variant", "minor_variant", "Category", "Composition", "Size", "Themes", "Printers", "Signatures", "Distribution"]
+STAMP_FIELDS = CORE_FIELDS + ["Face Value", "Denomination", "Category", "Colors", "Size", "Perforation", "Watermark", "Format", "Emission", "Gum", "Themes", "Printers", "Print run", "Accuracy", "Score", "Ord Sg", "Ord Yt", "Ord Sn", "Ord Mi"]
+COIN_FIELDS = CORE_FIELDS + ["Face Value", "Denomination", "Category", "Composition", "EdgeVariety", "Orientation", "Shape", "Rim", "Weight", "Thickness", "Themes", "Known mintage", "Mints", "Inscriptions"]
+BANKNOTE_FIELDS = CORE_FIELDS + ["Face Value", "Denomination", "Category", "Composition", "Size", "Themes", "Printers", "Signatures", "Distribution"]
 
 GENERIC_FORM_LAYOUT_TEMPLATE_STR = build_schema(CORE_FIELDS)
 BASE_FORM_LAYOUT_TEMPLATE_STR = build_schema(CORE_FIELDS)

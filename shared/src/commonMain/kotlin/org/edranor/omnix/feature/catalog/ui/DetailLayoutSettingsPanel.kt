@@ -188,7 +188,7 @@ fun DetailLayoutSettingsPanel(
                     if (showHeadingFormulaEditor) {
                         FormulaEditorDialog(
                             initialTemplate = detailSettings.variantHeadingExpression ?: "",
-                            availableFields = allFields.map { it.name },
+                            availableFields = allFields.filter { it.type != "section" && it.type != "spacer" && it.name !in listOf("major_variant", "minor_variant", "overprint", "variant") }.map { it.name }.sorted(),
                             onDismissRequest = { showHeadingFormulaEditor = false },
                             onSave = { newFormula ->
                                 onUpdateDetailSettings(detailSettings.copy(variantHeadingExpression = newFormula.takeIf { it.isNotBlank() }))
@@ -200,7 +200,7 @@ fun DetailLayoutSettingsPanel(
                     if (showSubHeadingFormulaEditor) {
                         FormulaEditorDialog(
                             initialTemplate = detailSettings.variantSubHeadingExpression ?: "",
-                            availableFields = allFields.map { it.name },
+                            availableFields = allFields.filter { it.type != "section" && it.type != "spacer" && it.name !in listOf("major_variant", "minor_variant", "overprint", "variant") }.map { it.name }.sorted(),
                             onDismissRequest = { showSubHeadingFormulaEditor = false },
                             onSave = { newFormula ->
                                 onUpdateDetailSettings(detailSettings.copy(variantSubHeadingExpression = newFormula.takeIf { it.isNotBlank() }))
