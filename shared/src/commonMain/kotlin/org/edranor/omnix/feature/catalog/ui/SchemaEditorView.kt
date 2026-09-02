@@ -47,13 +47,13 @@ fun SchemaEditorView(
     onSaveAsBlueprint: ((List<FieldDefinition>, () -> Unit) -> Unit)? = null,
     onReapplySchema: (() -> Unit)? = null,
 ) {
-    val originalLayoutElements = remember(schema) { schema.filter { it.type == "section" || it.type == "spacer" || it.type == "image" } }
+    val originalLayoutElements = remember(schema) { schema.filter { it.type == "section" || it.type == "spacer" } }
 
     // Sort fields alphabetically by name
     val currentSchema =
         remember {
             mutableStateListOf(
-                *schema.filter { it.type != "section" && it.type != "spacer" && it.type != "image" }
+                *schema.filter { it.type != "section" && it.type != "spacer" }
                     .sortedWith(
                         compareBy({ it.ignored }, {
                             (
@@ -602,7 +602,7 @@ fun SchemaEditorView(
                                                 "category" -> "reference_item.category_name"
                                                 "publisher" -> "reference_item.default_catalog_name"
                                                 "source id" -> "reference_item.source_ref"
-                                                "image gallery", "image" -> "reference_item.images (List)"
+                                                "image gallery", "images" -> "reference_item.images (List)"
                                                 "themes" -> "reference_item_tags (List)"
                                                 "variant", "major_variant", "minor_variant", "overprint" -> "reference_item.variant_root_source_ref"
                                                 else -> "reference_item.details['${field.name}']"
