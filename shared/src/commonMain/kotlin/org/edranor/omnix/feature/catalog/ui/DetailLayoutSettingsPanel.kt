@@ -36,7 +36,10 @@ fun DetailLayoutSettingsPanel(
 ) {
     var layoutElements by remember(detailSettings) { mutableStateOf(detailSettings.layoutElements) }
 
-    
+    var showHeadingFormulaEditor by remember { mutableStateOf(false) }
+    var showSubHeadingFormulaEditor by remember { mutableStateOf(false) }
+
+
     Card(
         modifier = Modifier.width(Dimens.settingsPanelWidth + 50.dp).fillMaxHeight(),
         elevation = CardDefaults.cardElevation(defaultElevation = Dimens.settingsPanelElevation),
@@ -130,8 +133,17 @@ fun DetailLayoutSettingsPanel(
                             org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
                                 it.internalName == "variant"
                             }?.title ?: "Variant"
-                        Text("Show $variantLabel", style = MaterialTheme.typography.bodyMedium)
+                        Text("Show Description in Variant Tab", style = MaterialTheme.typography.bodyMedium)
                     }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    ImageBackgroundDropdown(
+                        currentValue = detailSettings.imageBackground,
+                        onValueChange = { onUpdateDetailSettings(detailSettings.copy(imageBackground = it)) },
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     OutlinedTextField(
                         value = detailSettings.variantHeadingExpression ?: "",
@@ -145,6 +157,11 @@ fun DetailLayoutSettingsPanel(
                         },
                         label = { Text("Variant Heading Template") },
                         placeholder = { Text("\${catalogCode} \${title}") },
+                        trailingIcon = {
+                            IconButton(onClick = { showHeadingFormulaEditor = true }) {
+                                Icon(Icons.Outlined.Edit, contentDescription = "Edit Template")
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall),
                     )
 
@@ -160,15 +177,37 @@ fun DetailLayoutSettingsPanel(
                         },
                         label = { Text("Variant Sub-heading Template") },
                         placeholder = { Text("\${Variant Note}") },
+                        trailingIcon = {
+                            IconButton(onClick = { showSubHeadingFormulaEditor = true }) {
+                                Icon(Icons.Outlined.Edit, contentDescription = "Edit Template")
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = Dimens.paddingExtraSmall),
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    if (showHeadingFormulaEditor) {
+                        FormulaEditorDialog(
+                            initialTemplate = detailSettings.variantHeadingExpression ?: "",
+                            availableFields = allFields.map { it.name },
+                            onDismissRequest = { showHeadingFormulaEditor = false },
+                            onSave = { newFormula ->
+                                onUpdateDetailSettings(detailSettings.copy(variantHeadingExpression = newFormula.takeIf { it.isNotBlank() }))
+                                showHeadingFormulaEditor = false
+                            },
+                        )
+                    }
 
-                    ImageBackgroundDropdown(
-                        currentValue = detailSettings.imageBackground,
-                        onValueChange = { onUpdateDetailSettings(detailSettings.copy(imageBackground = it)) },
-                    )
+                    if (showSubHeadingFormulaEditor) {
+                        FormulaEditorDialog(
+                            initialTemplate = detailSettings.variantSubHeadingExpression ?: "",
+                            availableFields = allFields.map { it.name },
+                            onDismissRequest = { showSubHeadingFormulaEditor = false },
+                            onSave = { newFormula ->
+                                onUpdateDetailSettings(detailSettings.copy(variantSubHeadingExpression = newFormula.takeIf { it.isNotBlank() }))
+                                showSubHeadingFormulaEditor = false
+                            },
+                        )
+                    }
                 }
             }
 

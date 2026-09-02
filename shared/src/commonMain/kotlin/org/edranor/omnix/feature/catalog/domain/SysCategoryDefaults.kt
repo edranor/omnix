@@ -35,10 +35,6 @@ object SysCategoryDefaults {
     "label": "Publisher"
   },
   {
-    "name": "Tags",
-    "type": "tags"
-  },
-  {
     "name": "Source"
   },
   {
@@ -102,10 +98,6 @@ object SysCategoryDefaults {
     "label": "Publisher"
   },
   {
-    "name": "Tags",
-    "type": "tags"
-  },
-  {
     "name": "Source"
   },
   {
@@ -167,10 +159,6 @@ object SysCategoryDefaults {
   {
     "name": "Publisher",
     "label": "Publisher"
-  },
-  {
-    "name": "Tags",
-    "type": "tags"
   },
   {
     "name": "Source"
@@ -317,10 +305,6 @@ object SysCategoryDefaults {
     "label": "Publisher"
   },
   {
-    "name": "Tags",
-    "type": "tags"
-  },
-  {
     "name": "Source"
   },
   {
@@ -449,10 +433,6 @@ object SysCategoryDefaults {
   {
     "name": "Publisher",
     "label": "Publisher"
-  },
-  {
-    "name": "Tags",
-    "type": "tags"
   },
   {
     "name": "Source"
