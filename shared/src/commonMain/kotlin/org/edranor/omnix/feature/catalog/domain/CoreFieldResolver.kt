@@ -3,21 +3,21 @@ package org.edranor.omnix.feature.catalog.domain
 object CoreFieldResolver {
     fun getReferenceValue(
         item: ReferenceItemModel,
-        internalName: String,
+        coreMapping: String,
     ): String? {
-        return when (internalName) {
+        return when (coreMapping) {
             "image" -> item.primaryImage
-            "Country" -> item.displayCountry
-            "Catalog Ref" -> item.defaultCatalogName?.let { "[$it: ${item.catalogCode}]" } ?: item.catalogCode
-            "Issue Date" -> item.issueDate
-            "Issue Year" -> item.issueYear?.toString()
-            "Title" -> item.title
+            "country" -> item.displayCountry
+            "catalog_code" -> item.defaultCatalogName?.let { "[$it: ${item.catalogCode}]" } ?: item.catalogCode
+            "issued" -> item.issueDate
+            "issue_year" -> item.issueYear?.toString()
+            "title" -> item.title
             "variant" -> null
             "face_value" -> item.displayFaceValue
             "denomination" -> item.displayDenominationName
-            "Source ID" -> item.sourceRef
-            "Data Source" -> item.sourceFullName ?: item.sourceId
-            "Publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
+            "source_ref" -> item.sourceRef
+            "data_source" -> item.sourceFullName ?: item.sourceId
+            "publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
             "category" -> item.categoryName ?: item.categoryId
             "major_variant" -> item.majorVariantRootSourceRef
             "minor_variant" -> item.minorVariantRootSourceRef
@@ -28,15 +28,15 @@ object CoreFieldResolver {
 
     fun getInventoryValue(
         item: org.edranor.omnix.feature.catalog.domain.TableRowData,
-        internalName: String,
+        coreMapping: String,
     ): String? {
-        return when (internalName) {
+        return when (coreMapping) {
             "inventory_status" -> item.inventoryStatus
             "purchase_price" -> item.purchasePrice?.toString()
             "acquisition_date" -> item.acquisitionDate
             "quantity" -> item.inventoryQuantity?.toString()
             "location" -> item.locationSummaries
-            else -> item.referenceItem?.let { getReferenceValue(it, internalName) }
+            else -> item.referenceItem?.let { getReferenceValue(it, coreMapping) }
         }
     }
 }
