@@ -5,6 +5,32 @@ import kotlinx.serialization.json.Json
 import org.edranor.omnix.data.repository.DatabaseSettingsRepository
 import org.edranor.omnix.data.repository.SettingsRepository
 
+
+    private fun migrateLegacySchema(schema: List<FieldDefinition>): List<FieldDefinition> {
+        var modified = false
+        val newSchema = schema.map { field ->
+            val legacyName = field.name
+            // Find a match in DEFAULT_SCHEMA either by exact coreMapping or by name match (ignoring case and underscores)
+            val defaultField = CoreSchemaManager.DEFAULT_SCHEMA.find { 
+                it.core_mapping == field.core_mapping || 
+                it.core_mapping == legacyName || 
+                it.name.replace(" ", "_").equals(legacyName.replace(" ", "_"), ignoreCase = true) 
+            }
+            
+            if (defaultField != null && (field.name != defaultField.name || field.core_mapping != defaultField.core_mapping)) {
+                modified = true
+                field.copy(
+                    name = defaultField.name,
+                    core_mapping = defaultField.core_mapping
+                )
+            } else {
+                field
+            }
+        }
+        
+        return newSchema
+    }
+
 class CoreSchemaManager(
     private val databaseSettingsRepository: DatabaseSettingsRepository,
     private val settingsRepository: SettingsRepository,
@@ -15,7 +41,8 @@ class CoreSchemaManager(
     fun getDatabaseSchema(): List<FieldDefinition>? {
         return databaseSettingsRepository.getSetting(SETTINGS_KEY)?.takeIf { it.isNotBlank() }?.let {
             try {
-                json.decodeFromString<List<FieldDefinition>>(it)
+                val parsed = json.decodeFromString<List<FieldDefinition>>(it)
+                migrateLegacySchema(parsed)
             } catch (e: Exception) {
                 null
             }
@@ -25,7 +52,8 @@ class CoreSchemaManager(
     fun getGlobalSchema(): List<FieldDefinition>? {
         return settingsRepository.getSetting(SETTINGS_KEY)?.takeIf { it.isNotBlank() }?.let {
             try {
-                json.decodeFromString<List<FieldDefinition>>(it)
+                val parsed = json.decodeFromString<List<FieldDefinition>>(it)
+                migrateLegacySchema(parsed)
             } catch (e: Exception) {
                 null
             }
