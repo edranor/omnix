@@ -193,7 +193,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                         item.referenceItem?.let {
                             org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(
                                 it,
-                                column.internalName,
+                                (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName,
                             )
                         }
                     } else {
