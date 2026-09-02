@@ -291,7 +291,9 @@ class ItemDetailsViewModel(
                                 }
 
                                 if (rule.type == "tags") {
-                                    values.addAll(rawValues.flatMap { it.split(Regex("[,|]")) }.map { it.trim() }.filter { it.isNotEmpty() })
+                                    values.addAll(
+                                        rawValues.flatMap { it.split(Regex("[,|]")) }.map { it.trim() }.filter { it.isNotEmpty() },
+                                    )
                                 } else {
                                     values.addAll(rawValues)
                                 }
