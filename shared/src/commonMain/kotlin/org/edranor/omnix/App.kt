@@ -151,7 +151,7 @@ fun App(
             val schema = coreSchemaManager.getCoreSchema()
             org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
                 schema.map {
-                    org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name)
+                    org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name, coreMapping = it.core_mapping)
                 }
         }
 
@@ -171,7 +171,7 @@ fun App(
                         val resolvedSchema = coreSchemaManager.getCoreSchema()
                         org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
                             resolvedSchema.map {
-                                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name)
+                                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name, coreMapping = it.core_mapping)
                             }
                         showCoreSchemaEditor = false
                     },
