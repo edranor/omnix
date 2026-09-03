@@ -62,7 +62,13 @@ class CategoriesRepository(
             val allOverrides = listOf(defaultOverrides) + fileOverrides
 
             val allCategories = allOverrides.flatMap { it.categories }
-            overridesCache = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides(allCategories, emptyList(), emptyList())
+            val globalDefault = allOverrides.firstNotNullOfOrNull { it.globalDefaultCatalog }
+            overridesCache = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides(
+                globalDefaultCatalog = globalDefault,
+                categories = allCategories,
+                countries = emptyList(),
+                denominations = emptyList()
+            )
         }
         return overridesCache!!
     }
@@ -80,7 +86,7 @@ class CategoriesRepository(
         if (existing != null) return existing.id
 
         val overrideCatalog = getOverrides().categories.find { it.code == code }?.defaultCatalog
-        val finalCatalogId = resolvePublisherId(overrideCatalog ?: defaultCatalogId)
+        val finalCatalogId = resolvePublisherId(overrideCatalog ?: defaultCatalogId ?: getOverrides().globalDefaultCatalog)
 
         val customPath = databaseSettingsRepository?.getSetting("default_layouts_location")
         val factorySchema = org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager().getFactoryLayouts(name, customPath).schemaDefinition ?: "[]"

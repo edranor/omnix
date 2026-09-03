@@ -158,8 +158,9 @@ private fun OverridesTabs(
                 onUpdate = { newMap -> onUpdate(overrides.copy(publishers = newMap)) }
             )
             2 -> CategoryListEditor(
+                globalDefaultCatalog = overrides.globalDefaultCatalog,
                 items = overrides.categories,
-                onUpdate = { newList -> onUpdate(overrides.copy(categories = newList)) }
+                onUpdate = { newGlobal, newList -> onUpdate(overrides.copy(globalDefaultCatalog = newGlobal, categories = newList)) }
             )
             3 -> CountryListEditor(
                 items = overrides.countries,
@@ -239,47 +240,58 @@ private fun MapEditor(
 
 @Composable
 private fun CategoryListEditor(
+    globalDefaultCatalog: String?,
     items: List<org.edranor.omnix.feature.referencedata.domain.CategorySeed>,
-    onUpdate: (List<org.edranor.omnix.feature.referencedata.domain.CategorySeed>) -> Unit
+    onUpdate: (String?, List<org.edranor.omnix.feature.referencedata.domain.CategorySeed>) -> Unit
 ) {
-    LazyColumn {
-        items(items.size) { index ->
-            val item = items[index]
-            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = item.name,
-                    onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(name = it) }) },
-                    label = { Text("Name") },
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                OutlinedTextField(
-                    value = item.code ?: "",
-                    onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(code = it.takeIf { it.isNotBlank() }) }) },
-                    label = { Text("Code (Optional)") },
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                OutlinedTextField(
-                    value = item.defaultCatalog ?: "",
-                    onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(defaultCatalog = it.takeIf { it.isNotBlank() }) }) },
-                    label = { Text("Default Catalog Code") },
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                IconButton(onClick = { onUpdate(items.toMutableList().apply { removeAt(index) }) }) {
-                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurface)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = globalDefaultCatalog ?: "",
+            onValueChange = { onUpdate(it.takeIf { it.isNotBlank() }, items) },
+            label = { Text("Global Default Catalog Code (e.g. Col)") },
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
+        )
+        Text("Category-Specific Overrides:", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+        
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(items.size) { index ->
+                val item = items[index]
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = item.name,
+                        onValueChange = { onUpdate(globalDefaultCatalog, items.toMutableList().apply { this[index] = item.copy(name = it) }) },
+                        label = { Text("Name") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = item.code ?: "",
+                        onValueChange = { onUpdate(globalDefaultCatalog, items.toMutableList().apply { this[index] = item.copy(code = it.takeIf { it.isNotBlank() }) }) },
+                        label = { Text("Code (Optional)") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = item.defaultCatalog ?: "",
+                        onValueChange = { onUpdate(globalDefaultCatalog, items.toMutableList().apply { this[index] = item.copy(defaultCatalog = it.takeIf { it.isNotBlank() }) }) },
+                        label = { Text("Default Catalog Code") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    IconButton(onClick = { onUpdate(globalDefaultCatalog, items.toMutableList().apply { removeAt(index) }) }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
             }
-        }
-        item {
-            Button(
-                onClick = { onUpdate(items + org.edranor.omnix.feature.referencedata.domain.CategorySeed(name = "")) },
-                modifier = Modifier.padding(top = 8.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add")
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Add Category")
+            item {
+                Button(
+                    onClick = { onUpdate(globalDefaultCatalog, items + org.edranor.omnix.feature.referencedata.domain.CategorySeed(name = "")) },
+                    modifier = Modifier.padding(top = 8.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Add")
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Add Category")
+                }
             }
         }
     }

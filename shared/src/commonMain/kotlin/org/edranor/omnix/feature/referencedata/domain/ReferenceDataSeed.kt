@@ -31,6 +31,7 @@ data class CategorySeed(
 
 @Serializable
 data class ReferenceDataOverrides(
+    val globalDefaultCatalog: String? = null,
     val categories: List<CategorySeed> = emptyList(),
     val countries: List<CountrySeed> = emptyList(),
     val denominations: List<DenominationSeed> = emptyList(),
