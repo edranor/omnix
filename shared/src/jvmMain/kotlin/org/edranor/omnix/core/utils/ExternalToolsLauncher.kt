@@ -22,6 +22,12 @@ import java.io.File
 import java.net.URI
 
 actual class ExternalToolsLauncher {
+    actual fun listJsonFiles(directoryPath: String): List<String> {
+        val dir = java.io.File(directoryPath)
+        if (!dir.exists() || !dir.isDirectory) return emptyList()
+        return dir.listFiles { _, name -> name.endsWith(".json") }?.map { it.name } ?: emptyList()
+    }
+
     actual fun listTemplates(directoryPath: String): List<String> {
         val dir = File(directoryPath)
         if (!dir.exists() || !dir.isDirectory) return emptyList()

@@ -18,6 +18,8 @@
 package org.edranor.omnix.core.utils
 
 actual class ExternalToolsLauncher {
+    actual fun listJsonFiles(directoryPath: String): List<String> = emptyList()
+
     actual fun listTemplates(directoryPath: String): List<String> = emptyList()
 
     actual fun createDefaultTemplate(

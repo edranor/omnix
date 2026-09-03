@@ -43,19 +43,17 @@ class CountriesRepository(
         if (overridesCache == null) {
             val manager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager()
             val defaultOverrides = manager.getOverrides()
-            val colnectOverrides = manager.getOverrides("colnect_reference_data.json")
-            val omnixOverrides = manager.getOverrides("omnix_reference_data.json")
 
-            val sources = queries.getAllDataSources().executeAsList()
-            val dbSourceOverrides =
-                sources.mapNotNull { source ->
-                    val code = source.code?.lowercase()
-                    if (code != null && code != "colnect" && code != "omnix") {
-                        manager.getOverrides("${code}_reference_data.json")
-                    } else null
-                }
+            val customPath = null // databaseSettingsRepository not available
+            // ("default_layouts_location")
+            val blueprintsDir = if (customPath.isNullOrBlank()) org.edranor.omnix.core.utils.ExternalToolsLauncher().getLayoutsDir() else customPath
+            val jsonFiles = org.edranor.omnix.core.utils.ExternalToolsLauncher().listJsonFiles(blueprintsDir).filter { filename -> filename.endsWith("_reference_data.json") }
 
-            val allOverrides = listOf(defaultOverrides, colnectOverrides, omnixOverrides) + dbSourceOverrides
+            val fileOverrides = jsonFiles.map { filename ->
+                manager.getOverrides(filename)
+            }
+
+            val allOverrides = listOf(defaultOverrides) + fileOverrides
 
             val allCountries = allOverrides.flatMap { it.countries }
             val allDenoms = allOverrides.flatMap { it.denominations }

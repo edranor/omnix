@@ -26,6 +26,8 @@ expect class ExternalToolsLauncher() {
      */
     fun listTemplates(directoryPath: String): List<String>
 
+    fun listJsonFiles(directoryPath: String): List<String>
+
     /**
      * Copies a bundled default template to the target directory.
      * @return true if successful, false if it already exists or failed.
