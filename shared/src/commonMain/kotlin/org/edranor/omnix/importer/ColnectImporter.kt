@@ -387,29 +387,6 @@ class ColnectImporter(
             }
         }
 
-        // --- Update schema definition with newly discovered dynamic fields ---
-        val existingNames = schema.map { it.name }.toSet()
-        val existingAliases = schema.flatMap { it.import_aliases ?: emptyList() }.toSet()
-
-        val newFields =
-            dynamicKeysEncountered.filter { key ->
-                key !in existingNames && key !in existingAliases
-            }.map { key ->
-                org.edranor.omnix.feature.catalog.domain.FieldDefinition(
-                    name = key,
-                    label = key,
-                    type = if (key.equals("Images", ignoreCase = true) || key.equals("Image Gallery", ignoreCase = true) || key.equals("Image", ignoreCase = true)) org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE else org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
-                )
-            }
-
-        if (newFields.isNotEmpty()) {
-            val updatedSchema = schema + newFields
-            val updatedSchemaStr = jsonParser.encodeToString(updatedSchema)
-            category?.copy(schemaDefinition = updatedSchemaStr)?.let {
-                categoriesRepository.upsertCategory(it)
-            }
-        }
-
         referenceItemsRepository.normalizeMinorVariantRoots()
         return ImportResult(importedCount, errors)
     }
