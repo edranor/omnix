@@ -171,7 +171,7 @@ class ColnectImporter(
                 "Afa" to "AFA",
                 "Zum" to "Zumstein",
                 "Col" to "Colnect",
-                "WCC" to "World Coin Catalog",
+                "WCC" to "World Coin Council",
                 "Wor" to "World Coin Encyclopedia"
             ) + customPublishers
 
@@ -385,12 +385,14 @@ class ColnectImporter(
                             if (parts.size != 2) continue
 
                             val rawCatCodeId = parts[0].trim()
-                            val catCodeId = catalogAliases[rawCatCodeId] ?: rawCatCodeId
+                            val aliasedCodeId = catalogAliases.entries.find { it.key.equals(rawCatCodeId, ignoreCase = true) }?.value ?: rawCatCodeId
+                            val matchedKnown = knownCatalogs.entries.find { it.key.equals(aliasedCodeId, ignoreCase = true) }
+                            val catCodeId = matchedKnown?.key ?: aliasedCodeId
                             val catCodeVal = parts[1].trim()
 
                             val catId =
                                 catalogIdMap.getOrPut(catCodeId) {
-                                    val fallbackName = knownCatalogs[catCodeId] ?: catCodeId
+                                    val fallbackName = matchedKnown?.value ?: catCodeId
                                     publishersRepository.getOrCreatePublisher(catCodeId, fallbackName)
                                 }
 
