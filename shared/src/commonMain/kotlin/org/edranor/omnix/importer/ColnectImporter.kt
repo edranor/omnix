@@ -398,7 +398,7 @@ class ColnectImporter(
                 org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                     name = key,
                     label = key,
-                    type = if (key.equals("Images", ignoreCase = true) || key.equals("Image Gallery", ignoreCase = true) || key.equals("Image", ignoreCase = true)) "image" else "text",
+                    type = if (key.equals("Images", ignoreCase = true) || key.equals("Image Gallery", ignoreCase = true) || key.equals("Image", ignoreCase = true)) org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE else org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                 )
             }
 

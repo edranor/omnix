@@ -8,7 +8,7 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
 @Serializable
 data class CategoryLayouts(
     val layouts: List<LayoutBlueprint>,
-    val formLayoutTemplate: String? = null,
+    val schemaDefinition: String? = null,
 )
 
 /**
@@ -47,17 +47,17 @@ class LayoutDefaultsManager {
 
                     val defaultSchema =
                         when (cat) {
-                            "stamps" -> SysCategoryDefaults.STAMP_FORM_LAYOUT_TEMPLATE
-                            "coins" -> SysCategoryDefaults.COIN_FORM_LAYOUT_TEMPLATE
-                            "banknotes" -> SysCategoryDefaults.BANKNOTE_FORM_LAYOUT_TEMPLATE
-                            else -> SysCategoryDefaults.BASE_FORM_LAYOUT_TEMPLATE
+                            "stamps" -> SysCategoryDefaults.STAMP_CATEGORY_SCHEMA_DEFAULT
+                            "coins" -> SysCategoryDefaults.COIN_CATEGORY_SCHEMA_DEFAULT
+                            "banknotes" -> SysCategoryDefaults.BANKNOTE_CATEGORY_SCHEMA_DEFAULT
+                            else -> SysCategoryDefaults.BASE_CATEGORY_SCHEMA_DEFAULT
                         }
                     val mergedSchema =
-                        if (parsed.formLayoutTemplate.isNullOrBlank() || parsed.formLayoutTemplate == "[]") {
-                            val fbSchema = fallback.formLayoutTemplate
+                        if (parsed.schemaDefinition.isNullOrBlank() || parsed.schemaDefinition == "[]") {
+                            val fbSchema = fallback.schemaDefinition
                             if (fbSchema.isNullOrBlank() || fbSchema == "[]") defaultSchema else fbSchema
                         } else {
-                            parsed.formLayoutTemplate
+                            parsed.schemaDefinition
                         }
 
                     val mergedLayouts =
@@ -77,7 +77,7 @@ class LayoutDefaultsManager {
                         }
                     }
 
-                    parsed = parsed.copy(formLayoutTemplate = mergedSchema, layouts = mergedLayouts)
+                    parsed = parsed.copy(schemaDefinition = mergedSchema, layouts = mergedLayouts)
                 }
 
                 return parsed
@@ -92,15 +92,15 @@ class LayoutDefaultsManager {
             try {
                 val parsedFallback = jsonParser.decodeFromString<CategoryLayouts>(fallbackStr)
 
-                return if (parsedFallback.formLayoutTemplate.isNullOrBlank() || parsedFallback.formLayoutTemplate == "[]") {
+                return if (parsedFallback.schemaDefinition.isNullOrBlank() || parsedFallback.schemaDefinition == "[]") {
                     val defaultSchema =
                         when (cat) {
-                            "stamps" -> SysCategoryDefaults.STAMP_FORM_LAYOUT_TEMPLATE
-                            "coins" -> SysCategoryDefaults.COIN_FORM_LAYOUT_TEMPLATE
-                            "banknotes" -> SysCategoryDefaults.BANKNOTE_FORM_LAYOUT_TEMPLATE
-                            else -> SysCategoryDefaults.BASE_FORM_LAYOUT_TEMPLATE
+                            "stamps" -> SysCategoryDefaults.STAMP_CATEGORY_SCHEMA_DEFAULT
+                            "coins" -> SysCategoryDefaults.COIN_CATEGORY_SCHEMA_DEFAULT
+                            "banknotes" -> SysCategoryDefaults.BANKNOTE_CATEGORY_SCHEMA_DEFAULT
+                            else -> SysCategoryDefaults.BASE_CATEGORY_SCHEMA_DEFAULT
                         }
-                    parsedFallback.copy(formLayoutTemplate = defaultSchema)
+                    parsedFallback.copy(schemaDefinition = defaultSchema)
                 } else {
                     parsedFallback
                 }
@@ -110,7 +110,7 @@ class LayoutDefaultsManager {
         }
         return jsonParser.decodeFromString<CategoryLayouts>(
             SysCategoryDefaults.GENERIC_LAYOUTS,
-        ).copy(formLayoutTemplate = SysCategoryDefaults.GENERIC_FORM_LAYOUT_TEMPLATE)
+        ).copy(schemaDefinition = SysCategoryDefaults.GENERIC_CATEGORY_SCHEMA_DEFAULT)
     }
 
     fun exportLayouts(

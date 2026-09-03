@@ -275,7 +275,7 @@ class ItemDetailsViewModel(
 
                             val autocompleteMap = mutableMapOf<String, List<String>>()
                             rules.filter {
-                                it.autocomplete || it.type == "tags" || it.name.equals("denomination", ignoreCase = true)
+                                it.autocomplete || it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS || it.name.equals("denomination", ignoreCase = true)
                             }.forEach {
                                     rule ->
                                 if (rule.name.equals("denomination", ignoreCase = true) && item.countryId != null) {
@@ -290,7 +290,7 @@ class ItemDetailsViewModel(
                                     rawValues.addAll(referenceItemsRepository.getDistinctDetailValues(alias, item.categoryId))
                                 }
 
-                                if (rule.type == "tags") {
+                                if (rule.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS) {
                                     values.addAll(
                                         rawValues.flatMap { it.split(Regex("[,|]")) }.map { it.trim() }.filter { it.isNotEmpty() },
                                     )
@@ -464,7 +464,10 @@ class ItemDetailsViewModel(
 
     val tagsFieldName: StateFlow<String> =
         _validationRules.map { rules ->
-            val tagField = rules.find { it.type == "tags" } ?: rules.find { it.name.equals("Tags", ignoreCase = true) }
+            val tagField =
+                rules.find {
+                    it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS
+                } ?: rules.find { it.name.equals("Tags", ignoreCase = true) }
             tagField?.name ?: "Themes"
         }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(), "Themes")
 

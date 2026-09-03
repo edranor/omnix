@@ -42,15 +42,15 @@ class CategoryGradingDefaultsManager(
                     mapOf(
                         "stamp" to
                             listOf(
-                                InventoryFieldDefinition("Gum", type = "dropdown", allowed_values = listOf("Superb", "XF (Extremely Fine)", "VF (Very Fine)", "F (Fine)", "VG (Very Good)")),
-                                InventoryFieldDefinition("Centering", type = "dropdown", allowed_values = listOf("Superb", "XF (Extremely Fine)", "VF (Very Fine)", "F (Fine)", "VG (Very Good)")),
-                                InventoryFieldDefinition("Faults", type = "text"),
+                                InventoryFieldDefinition("Gum", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST, allowed_values = listOf("Superb", "XF (Extremely Fine)", "VF (Very Fine)", "F (Fine)", "VG (Very Good)")),
+                                InventoryFieldDefinition("Centering", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST, allowed_values = listOf("Superb", "XF (Extremely Fine)", "VF (Very Fine)", "F (Fine)", "VG (Very Good)")),
+                                InventoryFieldDefinition("Faults", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT),
                             ),
                         "coin" to
                             listOf(
-                                InventoryFieldDefinition("Strike", type = "dropdown", allowed_values = listOf("Full Steps", "Full Bell Lines", "Full Bands")),
-                                InventoryFieldDefinition("Luster", type = "text"),
-                                InventoryFieldDefinition("Eye Appeal", type = "text"),
+                                InventoryFieldDefinition("Strike", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST, allowed_values = listOf("Full Steps", "Full Bell Lines", "Full Bands")),
+                                InventoryFieldDefinition("Luster", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT),
+                                InventoryFieldDefinition("Eye Appeal", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT),
                             ),
                     ),
             )

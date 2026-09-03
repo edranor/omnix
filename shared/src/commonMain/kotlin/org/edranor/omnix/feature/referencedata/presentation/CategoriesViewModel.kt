@@ -240,7 +240,7 @@ class CategoriesViewModel(
                 keys.filter { it !in existingFieldNames && it !in existingAliases && it != "_user_added_keys" }.sorted().map { key ->
                     org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                         name = key,
-                        type = "text",
+                        type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                     )
                 }
 

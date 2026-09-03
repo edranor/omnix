@@ -47,13 +47,13 @@ fun SchemaEditorView(
     onSaveAsBlueprint: ((List<FieldDefinition>, () -> Unit) -> Unit)? = null,
     onReapplySchema: (() -> Unit)? = null,
 ) {
-    val originalLayoutElements = remember(schema) { schema.filter { it.type == "section" || it.type == "spacer" } }
+    val originalLayoutElements = remember(schema) { schema.filter { false } }
 
     // Sort fields alphabetically by name
     val currentSchema =
         remember {
             mutableStateListOf(
-                *schema.filter { it.type != "section" && it.type != "spacer" }
+                *schema.filter { true }
                     .sortedWith(
                         compareBy({ it.ignored }, {
                             (
@@ -116,7 +116,7 @@ fun SchemaEditorView(
                 initialTemplate = editorField.field.template ?: "",
                 availableFields =
                     currentSchema.filter {
-                        it.field.type != "section" && it.field.type != "spacer"
+                        true
                     }.map { it.field.name }.sortedBy { it.lowercase() },
                 onDismissRequest = { formulaEditorFieldId = null },
                 onSave = { newFormula ->
@@ -233,7 +233,13 @@ fun SchemaEditorView(
                                     Button(onClick = {
                                         if (newFieldName.isNotBlank()) {
                                             currentSchema.add(
-                                                EditorField(field = FieldDefinition(name = newFieldName.trim(), type = "text")),
+                                                EditorField(
+                                                    field =
+                                                        FieldDefinition(
+                                                            name = newFieldName.trim(),
+                                                            type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                                                        ),
+                                                ),
                                             )
                                             sortSchema()
                                             dispatchUpdate()
@@ -257,7 +263,7 @@ fun SchemaEditorView(
                         itemsIndexed(currentSchema, key = { _, item -> item.id }) { index, editorField ->
                             val field = editorField.field
                             val isExpanded = expandedFieldId == editorField.id
-                            val isDerived = field.type == "derived"
+                            val isDerived = field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED
                             val rotation by animateFloatAsState(targetValue = if (isExpanded) 180f else 0f)
 
                             Surface(
@@ -302,7 +308,7 @@ fun SchemaEditorView(
                                             modifier = Modifier.padding(end = 8.dp),
                                         ) {
                                             Text(
-                                                field.type,
+                                                field.type.name,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             )
@@ -386,7 +392,7 @@ fun SchemaEditorView(
                                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                                         modifier = Modifier.height(32.dp),
                                                     ) {
-                                                        Text(field.type, style = MaterialTheme.typography.bodySmall)
+                                                        Text(field.type.name.lowercase(), style = MaterialTheme.typography.bodySmall)
                                                         Icon(
                                                             Icons.Outlined.ArrowDropDown,
                                                             contentDescription = null,
@@ -397,9 +403,9 @@ fun SchemaEditorView(
                                                         expanded = typeMenuExpanded,
                                                         onDismissRequest = { typeMenuExpanded = false },
                                                     ) {
-                                                        listOf("text", "number", "tags", "derived", "boolean", "image").forEach { t ->
+                                                        org.edranor.omnix.feature.catalog.domain.FieldDataType.entries.forEach { t ->
                                                             DropdownMenuItem(
-                                                                text = { Text(t) },
+                                                                text = { Text(t.name) },
                                                                 onClick = {
                                                                     val idx = currentSchema.indexOfFirst { it.id == editorField.id }
                                                                     if (idx != -1) {
@@ -513,7 +519,7 @@ fun SchemaEditorView(
                                                 )
                                             }
 
-                                            if (field.type == "text" || field.type == "number" || field.type == "tags") {
+                                            if (field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT || field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.NUMBER || field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS) {
                                                 OutlinedTextField(
                                                     value = field.allowed_values?.joinToString(", ") ?: "",
                                                     onValueChange = { t ->

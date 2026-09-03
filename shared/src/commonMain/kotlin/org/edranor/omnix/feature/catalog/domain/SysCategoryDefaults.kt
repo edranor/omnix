@@ -3,17 +3,12 @@
 package org.edranor.omnix.feature.catalog.domain
 
 object SysCategoryDefaults {
-    val GENERIC_FORM_LAYOUT_TEMPLATE = """
+    val GENERIC_CATEGORY_SCHEMA_DEFAULT = """
 [
-  {
-    "name": "{catalog_ref} {title}",
-    "type": "section"
-  },
   {
     "name": "Country",
     "label": "Country"
   },
-
   {
     "name": "Issue Date",
     "label": "Issued",
@@ -66,17 +61,12 @@ object SysCategoryDefaults {
 ]
 """
 
-    val BASE_FORM_LAYOUT_TEMPLATE = """
+    val BASE_CATEGORY_SCHEMA_DEFAULT = """
 [
-  {
-    "name": "{catalog_ref} {title}",
-    "type": "section"
-  },
   {
     "name": "Country",
     "label": "Country"
   },
-
   {
     "name": "Issue Date",
     "label": "Issued",
@@ -129,17 +119,12 @@ object SysCategoryDefaults {
 ]
 """
 
-    val STAMP_FORM_LAYOUT_TEMPLATE = """
+    val STAMP_CATEGORY_SCHEMA_DEFAULT = """
 [
-  {
-    "name": "{catalog_ref} {title}",
-    "type": "section"
-  },
   {
     "name": "Country",
     "label": "Country"
   },
-
   {
     "name": "Issue Date",
     "label": "Issued",
@@ -254,17 +239,12 @@ object SysCategoryDefaults {
 ]
 """
 
-    val COIN_FORM_LAYOUT_TEMPLATE = """
+    val COIN_CATEGORY_SCHEMA_DEFAULT = """
 [
-  {
-    "name": "{catalog_ref} {title}",
-    "type": "section"
-  },
   {
     "name": "Country",
     "label": "Country"
   },
-
   {
     "name": "Issue Date",
     "label": "Issued",
@@ -365,17 +345,12 @@ object SysCategoryDefaults {
 ]
 """
 
-    val BANKNOTE_FORM_LAYOUT_TEMPLATE = """
+    val BANKNOTE_CATEGORY_SCHEMA_DEFAULT = """
 [
-  {
-    "name": "{catalog_ref} {title}",
-    "type": "section"
-  },
   {
     "name": "Country",
     "label": "Country"
   },
-
   {
     "name": "Issue Date",
     "label": "Issued",

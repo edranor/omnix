@@ -71,7 +71,7 @@ fun EditDetailsTab(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
-        val defaultSection = validationRules.firstOrNull { it.type == "section" }?.name ?: "General Information"
+        val defaultSection = "General Information"
         val allSections =
             (
                 editSettings?.layoutElements?.filterIsInstance<org.edranor.omnix.ui.components.table.SectionNode>()?.map {
@@ -81,12 +81,12 @@ fun EditDetailsTab(
 
         val orderedSections = allSections.toMutableList()
 
-        val orphanKeysExist =
-            detailsList.any { (key, _) ->
-                !validationRules.any {
-                    it.name.equals(key, ignoreCase = true) || it.import_aliases?.any { a -> a.equals(key, ignoreCase = true) } == true
-                }
+        val orphanKeysExist = false //
+        detailsList.any { (key, _) ->
+            !validationRules.any {
+                it.name.equals(key, ignoreCase = true) || it.import_aliases?.any { a -> a.equals(key, ignoreCase = true) } == true
             }
+        }
         // Ensure defaultSection is first if it exists
         if (orderedSections.any { it.equals(defaultSection, ignoreCase = true) }) {
             orderedSections.removeAll { it.equals(defaultSection, ignoreCase = true) }
@@ -119,36 +119,40 @@ fun EditDetailsTab(
                         } else {
                             true
                         }
-                    it.type != "section" && isVisibleInEditor
+                    isVisibleInEditor
                 }
 
             // For the default section, we also need to include keys from detailsList that don't have a schema rule
             val orphanKeysInDetails =
-                if (sectionName.equals(defaultSection, ignoreCase = true)) {
-                    detailsList.map { it.first }.filter { key ->
-                        val isVisibleInEditor =
-                            if (editSettings != null && editSettings.layoutElements.isNotEmpty()) {
-                                val mappedId = key
-                                val fixedId =
-                                    org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
-                                            c ->
-                                        c.id.equals(mappedId, ignoreCase = true)
-                                    }?.id
-                                val dynId = key
-                                editSettings.layoutElements.any { it.id == fixedId } || editSettings.layoutElements.any { it.id == dynId }
-                            } else {
-                                true
-                            }
-                        isVisibleInEditor &&
-                            !validationRules.any {
-                                it.name.equals(key, ignoreCase = true) || it.import_aliases?.any {
-                                        a ->
-                                    a.equals(key, ignoreCase = true)
-                                } == true
-                            }
-                    }
+                if (false) {
+                    listOf<String>()
                 } else {
-                    emptyList()
+                    if (sectionName.equals(defaultSection, ignoreCase = true)) {
+                        detailsList.map { it.first }.filter { key ->
+                            val isVisibleInEditor =
+                                if (editSettings != null && editSettings.layoutElements.isNotEmpty()) {
+                                    val mappedId = key
+                                    val fixedId =
+                                        org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
+                                                c ->
+                                            c.id.equals(mappedId, ignoreCase = true)
+                                        }?.id
+                                    val dynId = key
+                                    editSettings.layoutElements.any { it.id == fixedId } || editSettings.layoutElements.any { it.id == dynId }
+                                } else {
+                                    true
+                                }
+                            isVisibleInEditor &&
+                                !validationRules.any {
+                                    it.name.equals(key, ignoreCase = true) || it.import_aliases?.any {
+                                            a ->
+                                        a.equals(key, ignoreCase = true)
+                                    } == true
+                                }
+                        }
+                    } else {
+                        emptyList()
+                    }
                 }
 
             if (sectionRules.isEmpty() && orphanKeysInDetails.isEmpty()) return@forEach
@@ -166,9 +170,7 @@ fun EditDetailsTab(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val rawSectionLabel =
-                            validationRules.firstOrNull {
-                                it.type == "section" && it.name.equals(sectionName, ignoreCase = true)
-                            }?.label ?: sectionName
+                            sectionName
 
                         var sectionLabel = rawSectionLabel
                         val regex = Regex("\\{([^}]+)\\}")
@@ -260,10 +262,10 @@ fun EditDetailsTab(
                                         (maxW - space * 11) / 12 * itemTwelfths + space * (itemTwelfths - 1) - (0.5.dp * itemTwelfths),
                                     )
 
-                                if (ruleForRemovable?.type == "image") {
+                                if (ruleForRemovable?.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE) {
                                     continue
                                 }
-                                if (ruleForRemovable?.type == "spacer") {
+                                if (false) {
                                     androidx.compose.foundation.layout.Spacer(modifier = widthModifier.height(56.dp))
                                     currentRowTwelfths += itemTwelfths
                                     continue
@@ -552,7 +554,7 @@ fun EditDetailsTab(
                                             var errorMsg = if (isValueBlank && isRequired) "Required" else null
 
                                             if (!isValueBlank && rule != null) {
-                                                if (rule.type == "number" && value.toDoubleOrNull() == null) {
+                                                if (rule.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.NUMBER && value.toDoubleOrNull() == null) {
                                                     isError = true
                                                     errorMsg = "Invalid"
                                                 } else if (rule.regex != null && !Regex(rule.regex).matches(value)) {
@@ -561,7 +563,7 @@ fun EditDetailsTab(
                                                 }
                                             }
 
-                                            if (rule?.type == "enum" && rule.allowed_values != null) {
+                                            if (rule?.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST && rule.allowed_values != null) {
                                                 var expanded by remember { mutableStateOf(false) }
                                                 ExposedDropdownMenuBox(
                                                     expanded = expanded,
@@ -606,7 +608,7 @@ fun EditDetailsTab(
                                                     }
                                                 }
                                             } else {
-                                                val isTagsField = rule?.type == "tags"
+                                                val isTagsField = rule?.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS
                                                 val isAutocomplete = rule?.autocomplete == true && !isTagsField
 
                                                 if (isAutocomplete) {
@@ -739,7 +741,7 @@ fun EditDetailsTab(
                                                             }
                                                         },
                                                         keyboardOptions =
-                                                            if (rule?.type == "number") {
+                                                            if (rule?.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.NUMBER) {
                                                                 androidx.compose.foundation.text.KeyboardOptions(
                                                                     keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
                                                                 )

@@ -101,15 +101,18 @@ class CatalogLayoutViewModel(
                         ),
                         jsonArray,
                     )
-                schemaAvailable = fields.filter { !it.ignored && it.type != "spacer" && it.type != "section" }.map { it.name }
+                schemaAvailable = fields.filter { !it.ignored && true }.map { it.name }
                 schemaDefaultTable =
                     fields.filter {
-                        !it.ignored && it.type != "spacer" && it.type != "section"
+                        !it.ignored && true
                     }.map { it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
                 schemaLabels = fields.associate { it.name to (it.label ?: it.name) }
 
-                val imageFields = fields.filter { it.name.equals("image", ignoreCase = true) || it.type == "image" }
+                val imageFields =
+                    fields.filter {
+                        it.name.equals("image", ignoreCase = true) || it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE
+                    }
                 val configuredBg = "black"
                 if (configuredBg != null) {
                     defaultImageBackground = configuredBg
@@ -727,7 +730,7 @@ class CatalogLayoutViewModel(
             val layouts =
                 org.edranor.omnix.feature.catalog.domain.CategoryLayouts(
                     layouts = listOf(tableLayout, cardLayout, galleryLayout, detailLayout, editLayout, invTableLayout, invCardLayout, invGalleryLayout, invDetailLayout, invEditLayout),
-                    formLayoutTemplate = category.schemaDefinition,
+                    schemaDefinition = category.schemaDefinition,
                 )
 
             val customPath = settingsRepository?.defaultLayoutsLocation?.value

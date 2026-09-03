@@ -89,10 +89,10 @@ class InventoryLayoutViewModel(
                         ),
                         jsonArray,
                     )
-                schemaAvailable = fields.filter { !it.ignored && it.type != "spacer" && it.type != "section" }.map { it.name }
+                schemaAvailable = fields.filter { !it.ignored }.map { it.name }
                 schemaDefaultTable =
                     fields.filter {
-                        !it.ignored && it.type != "spacer" && it.type != "section"
+                        !it.ignored
                     }.map { it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
                 schemaLabels = fields.associate { it.name to (it.label ?: it.name) }
@@ -672,7 +672,7 @@ class InventoryLayoutViewModel(
             val layouts =
                 org.edranor.omnix.feature.catalog.domain.CategoryLayouts(
                     layouts = listOf(tableLayout, cardLayout, galleryLayout, detailLayout, editLayout, invTableLayout, invCardLayout, invGalleryLayout, invDetailLayout, invEditLayout),
-                    formLayoutTemplate = category.schemaDefinition,
+                    schemaDefinition = category.schemaDefinition,
                 )
 
             val customPath = settingsRepository?.defaultLayoutsLocation?.value

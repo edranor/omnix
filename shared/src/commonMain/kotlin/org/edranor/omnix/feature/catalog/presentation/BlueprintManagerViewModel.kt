@@ -101,7 +101,7 @@ class BlueprintManagerViewModel(
             val categoryLayouts =
                 CategoryLayouts(
                     layouts = layouts,
-                    formLayoutTemplate = schemaDef,
+                    schemaDefinition = schemaDef,
                 )
 
             try {
@@ -140,12 +140,12 @@ class BlueprintManagerViewModel(
         viewModelScope.launch(Dispatchers.Default) {
             val category = categoriesRepository?.getCategoryById(categoryId) ?: return@launch
 
-            if (selection.includeSchema && !layouts.formLayoutTemplate.isNullOrBlank()) {
+            if (selection.includeSchema && !layouts.schemaDefinition.isNullOrBlank()) {
                 categoriesRepository.updateCategory(
                     id = category.id,
                     code = category.code,
                     name = category.name,
-                    schemaDefinition = layouts.formLayoutTemplate,
+                    schemaDefinition = layouts.schemaDefinition,
                     defaultCatalogId = category.defaultCatalogId,
                 )
             }

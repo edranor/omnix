@@ -159,7 +159,7 @@ fun InventoryAllocationDialog(
 
                 inventorySchema.forEach { field ->
                     when (field.type) {
-                        "dropdown" -> {
+                        org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST -> {
                             var expanded by remember { mutableStateOf(false) }
                             ExposedDropdownMenuBox(
                                 expanded = expanded,

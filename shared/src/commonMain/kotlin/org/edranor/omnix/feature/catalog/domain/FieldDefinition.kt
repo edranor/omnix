@@ -24,7 +24,7 @@ import kotlinx.serialization.Serializable
  *
  * @property name The internal identifier of the field.
  * @property label The display name of the field.
- * @property type The data type of the field ("text", "number", "tags", "derived").
+ * @property type The data type of the field.
  * @property template The template string for derived fields.
  * @property regex Regular expression for validation.
  * @property allowed_values List of allowed values for enum-like fields.
@@ -37,8 +37,7 @@ import kotlinx.serialization.Serializable
 data class FieldDefinition(
     val name: String,
     val label: String? = null,
-    // "text", "number", "tags", "derived", "image"
-    val type: String = "text",
+    val type: FieldDataType = FieldDataType.TEXT,
     val template: String? = null,
     val regex: String? = null,
     val allowed_values: List<String>? = null,

@@ -189,7 +189,7 @@ fun DetailLayoutSettingsPanel(
                             initialTemplate = detailSettings.variantHeadingExpression ?: "",
                             availableFields =
                                 baseSchema.filter {
-                                    it.type != "section" && it.type != "spacer" && it.name !in listOf("major_variant", "minor_variant", "overprint", "variant")
+                                    true && it.name !in listOf("major_variant", "minor_variant", "overprint", "variant")
                                 }.map { it.name }.sortedBy { it.lowercase() },
                             onDismissRequest = { showHeadingFormulaEditor = false },
                             onSave = { newFormula ->
@@ -206,7 +206,7 @@ fun DetailLayoutSettingsPanel(
                             initialTemplate = detailSettings.variantSubHeadingExpression ?: "",
                             availableFields =
                                 baseSchema.filter {
-                                    it.type != "section" && it.type != "spacer" && it.name !in listOf("major_variant", "minor_variant", "overprint", "variant")
+                                    true && it.name !in listOf("major_variant", "minor_variant", "overprint", "variant")
                                 }.map { it.name }.sortedBy { it.lowercase() },
                             onDismissRequest = { showSubHeadingFormulaEditor = false },
                             onSave = { newFormula ->

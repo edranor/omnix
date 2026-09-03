@@ -40,7 +40,9 @@ object DerivedFieldsHelper {
     ): JsonObject {
         val mutableDetails = details.toMutableMap()
 
-        schema.filter { it.type == "derived" && !it.template.isNullOrBlank() }.forEach { derivedField ->
+        schema.filter {
+            it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED && !it.template.isNullOrBlank()
+        }.forEach { derivedField ->
             val template = derivedField.template ?: return@forEach
             var result = template
 

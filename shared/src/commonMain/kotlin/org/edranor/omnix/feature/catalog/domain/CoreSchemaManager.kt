@@ -143,16 +143,66 @@ class CoreSchemaManager(
 
         val DEFAULT_SCHEMA =
             listOf(
-                FieldDefinition("Images", "Images", "image", core_mapping = "image"),
-                FieldDefinition("Title", "Title", "text", core_mapping = "title"),
-                FieldDefinition("Country", "Country", "text", core_mapping = "country"),
-                FieldDefinition("Issue Year", "Year", "number", core_mapping = "issue_year"),
-                FieldDefinition("Category", "Category", "text", core_mapping = "category"),
-                FieldDefinition("Catalog Ref", "Catalog Ref", "text", core_mapping = "catalog_code"),
-                FieldDefinition("Issue Date", "Issue Date", "text", core_mapping = "issued"),
-                FieldDefinition("Source ID", "Source ID", "text", core_mapping = "source_ref"),
-                FieldDefinition("Data Source", "Data Source", "text", core_mapping = "data_source"),
-                FieldDefinition("Publisher", "Publisher", "text", core_mapping = "publisher"),
+                FieldDefinition(
+                    "Images",
+                    "Images",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE,
+                    core_mapping = "image",
+                ),
+                FieldDefinition(
+                    "Title",
+                    "Title",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "title",
+                ),
+                FieldDefinition(
+                    "Country",
+                    "Country",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "country",
+                ),
+                FieldDefinition(
+                    "Issue Year",
+                    "Year",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.NUMBER,
+                    core_mapping = "issue_year",
+                ),
+                FieldDefinition(
+                    "Category",
+                    "Category",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "category",
+                ),
+                FieldDefinition(
+                    "Catalog Ref",
+                    "Catalog Ref",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "catalog_code",
+                ),
+                FieldDefinition(
+                    "Issue Date",
+                    "Issue Date",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "issued",
+                ),
+                FieldDefinition(
+                    "Source ID",
+                    "Source ID",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "source_ref",
+                ),
+                FieldDefinition(
+                    "Data Source",
+                    "Data Source",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "data_source",
+                ),
+                FieldDefinition(
+                    "Publisher",
+                    "Publisher",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "publisher",
+                ),
             )
     }
 }

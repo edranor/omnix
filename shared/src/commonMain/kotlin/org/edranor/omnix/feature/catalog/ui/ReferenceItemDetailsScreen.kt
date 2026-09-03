@@ -177,7 +177,7 @@ fun ReferenceItemDetailsScreen(
                     rules.add(
                         org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                             name = colName,
-                            type = "text",
+                            type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                         ),
                     )
                     updatedNames.add(colName.lowercase())
@@ -189,7 +189,7 @@ fun ReferenceItemDetailsScreen(
                     rules.add(
                         org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                             name = colName,
-                            type = "text",
+                            type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                         ),
                     )
                     updatedNames.add(colName.lowercase())
@@ -791,7 +791,7 @@ private fun DetailsTab(
                             Pair(
                                 org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                                     name = "Spacer_${element.id}",
-                                    type = "spacer",
+                                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                                 ),
                                 "full",
                             ),
@@ -806,7 +806,7 @@ private fun DetailsTab(
                             Pair(
                                 org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                                     name = "ImageGallery",
-                                    type = "image",
+                                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE,
                                 ),
                                 element.width,
                             ),
@@ -867,11 +867,11 @@ private fun DetailsTab(
         } else {
             // Legacy default layout logic if no layout elements are defined
             for (field in schema) {
-                if (field.type == "section") {
+                if (false) {
                     sections.add(field.name)
                 }
 
-                if (field.type != "section" && true) {
+                if (true) {
                     val sec = defaultSection
                     fieldsBySection.getOrPut(sec) { mutableListOf() }.add(Pair(field, "medium"))
                 }
@@ -882,20 +882,34 @@ private fun DetailsTab(
             }
 
             val orphanKeys =
-                item.details.keys.filter { key ->
-                    key != "_user_added_keys" &&
-                        schema.none {
-                            it.name.equals(key, ignoreCase = true) || it.import_aliases?.any {
-                                    a ->
-                                a.equals(key, ignoreCase = true)
-                            } == true
-                        }
-                }.sorted()
-            if (orphanKeys.isNotEmpty()) {
+                if (false) {
+                    emptyList<String>()
+                } else {
+                    item.details.keys.filter { key ->
+                        key != "_user_added_keys" &&
+                            schema.none {
+                                it.name.equals(key, ignoreCase = true) || it.import_aliases?.any {
+                                        a ->
+                                    a.equals(key, ignoreCase = true)
+                                } == true
+                            }
+                    }.sorted()
+                }
+            if (false) {
                 orphanKeys.forEach { key ->
                     fieldsBySection.getOrPut(
                         defaultSection,
-                    ) { mutableListOf() }.add(Pair(org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = key), "medium"))
+                    ) {
+                        mutableListOf()
+                    }.add(
+                        Pair(
+                            org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                                name = key,
+                                type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                            ),
+                            "medium",
+                        ),
+                    )
                 }
             }
 
@@ -905,7 +919,10 @@ private fun DetailsTab(
             if (sections.isNotEmpty() || !fieldsBySection[defaultSection].isNullOrEmpty()) {
                 orderedSections.add(defaultSection)
             }
-            val hasImages = orderedSections.any { it.equals("Images", ignoreCase = true) } || schema.any { it.type == "image" }
+            val hasImages =
+                orderedSections.any {
+                    it.equals("Images", ignoreCase = true)
+                } || schema.any { it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE }
             finalSections.addAll(orderedSections)
             if (!hasImages) {
                 if (finalSections.isNotEmpty()) {
@@ -929,7 +946,7 @@ private fun DetailsTab(
             wStr: String = "medium",
         ): DetailFieldData {
             val key = field.name
-            if (field.type == "spacer") {
+            if (field.name.startsWith("Spacer_")) {
                 return DetailFieldData(
                     "Spacer",
                     "BLANK_VALUE",
@@ -939,7 +956,7 @@ private fun DetailsTab(
                     false,
                 )
             }
-            if (field.type == "image") {
+            if (field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE) {
                 return DetailFieldData(
                     field.name,
                     "__IMAGE_GALLERY__",
@@ -950,7 +967,7 @@ private fun DetailsTab(
                 )
             }
 
-            if (field.type == "derived" && !field.template.isNullOrBlank()) {
+            if (field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED && !field.template.isNullOrBlank()) {
                 var derivedValue = field.template ?: ""
                 val regex = Regex("\\$?\\{([^}]+)\\}")
                 regex.findAll(derivedValue).forEach { match ->
@@ -963,7 +980,7 @@ private fun DetailsTab(
                     val mappedFieldName = org.edranor.omnix.feature.catalog.domain.FormulaBindings.resolveAlias(cleanFieldName)
                     val fieldDef =
                         schema.firstOrNull { it.name.equals(mappedFieldName, ignoreCase = true) }
-                            ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = mappedFieldName, type = "text")
+                            ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = mappedFieldName, type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT)
 
                     var valStr = getFieldValue(fieldDef).value ?: ""
                     if (valStr.isBlank() || valStr == "n/a") valStr = fallback
@@ -1024,7 +1041,7 @@ private fun DetailsTab(
 
                 val fieldDef =
                     schema.firstOrNull { it.name.equals(normalizedName, ignoreCase = true) }
-                        ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = normalizedName, type = "text")
+                        ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = normalizedName, type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT)
                 val value = getFieldValue(fieldDef, "medium").value ?: ""
                 result = result.replace(match.value, value)
             }
@@ -1040,8 +1057,8 @@ private fun DetailsTab(
             val defaultWidth = if (isImages) "small" else "full"
 
             val secDef =
-                schema.firstOrNull { it.type == "section" && it.name.equals(secName, ignoreCase = true) }
-                    ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = secName, type = "section")
+                schema.firstOrNull { it.name.equals(secName, ignoreCase = true) }
+                    ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = secName, type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT)
 
             val widthStr = if (secName.equals("Images", ignoreCase = true)) "small" else "full"
             val cols =

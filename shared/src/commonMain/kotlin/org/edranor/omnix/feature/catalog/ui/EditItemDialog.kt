@@ -208,7 +208,7 @@ fun EditItemDialog(
             }
 
             if (rule != null) {
-                if (rule.type == "number" && value.toDoubleOrNull() == null) return@any true
+                if (rule.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.NUMBER && value.toDoubleOrNull() == null) return@any true
                 if (rule.regex != null && !Regex(rule.regex).matches(value)) return@any true
             }
             false

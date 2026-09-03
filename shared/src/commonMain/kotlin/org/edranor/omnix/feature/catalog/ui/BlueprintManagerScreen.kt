@@ -219,7 +219,7 @@ fun BlueprintSelectionDialog(
     onConfirm: (BlueprintConfigSelection) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var includeSchema by remember { mutableStateOf(availableLayouts == null || !availableLayouts.formLayoutTemplate.isNullOrBlank()) }
+    var includeSchema by remember { mutableStateOf(availableLayouts == null || !availableLayouts.schemaDefinition.isNullOrBlank()) }
     var includeTable by remember {
         mutableStateOf((availableLayouts?.layouts?.any { it.scope.name == "CATALOG_LIST_TABLE" } ?: true))
     }
@@ -265,7 +265,7 @@ fun BlueprintSelectionDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includeSchema, onCheckedChange = {
                         includeSchema = it
-                    }, enabled = availableLayouts == null || !availableLayouts.formLayoutTemplate.isNullOrBlank())
+                    }, enabled = availableLayouts == null || !availableLayouts.schemaDefinition.isNullOrBlank())
                     Text("Category Schema (Fields)")
                 }
 

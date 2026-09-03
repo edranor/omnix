@@ -266,7 +266,7 @@ fun DefaultGradingScreen(
                                     }
                                     IconButton(onClick = {
                                         newName = field.name
-                                        isDropdown = field.type == "dropdown"
+                                        isDropdown = field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST
                                         allowedValuesStr = field.allowed_values?.joinToString(",") ?: ""
                                         tempFields = tempFields.toMutableList().apply { removeAt(index) }
                                     }) {
@@ -310,7 +310,7 @@ fun DefaultGradingScreen(
                                             val field =
                                                 InventoryFieldDefinition(
                                                     name = newName.trim(),
-                                                    type = if (isDropdown) "dropdown" else "text",
+                                                    type = if (isDropdown) org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST else org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                                                     allowed_values =
                                                         if (isDropdown) {
                                                             allowedValuesStr.split(
