@@ -291,42 +291,6 @@ class OmnixCsvImporter(
                 }
             }
         }
-
-        // --- Update schema definition for each category with newly discovered dynamic fields ---
-        dynamicKeysPerCategory.forEach { (catId, keys) ->
-            val category = categoriesRepository.getCategoryById(catId)
-            val schemaStr = category?.schemaDefinition
-            val schema =
-                if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
-                    try {
-                        jsonParser.decodeFromString<List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>(schemaStr)
-                    } catch (e: Exception) {
-                        emptyList()
-                    }
-                } else {
-                    emptyList()
-                }
-
-            val existingNames = schema.map { it.name }.toSet()
-            val existingAliases = schema.flatMap { it.import_aliases ?: emptyList() }.toSet()
-
-            val newFields =
-                keys.filter { key ->
-                    key !in existingNames && key !in existingAliases
-                }.map { key ->
-                    org.edranor.omnix.feature.catalog.domain.FieldDefinition(
-                        name = key,
-                        label = key,
-                    )
-                }
-
-            if (newFields.isNotEmpty()) {
-                val updatedSchema = schema + newFields
-                val updatedSchemaStr = jsonParser.encodeToString(updatedSchema)
-                category?.copy(schemaDefinition = updatedSchemaStr)?.let {
-                    categoriesRepository.upsertCategory(it)
-                }
-            }
         }
 
         return ImportResult(importedCount, errors, settingsMap)
