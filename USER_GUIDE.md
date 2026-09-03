@@ -440,16 +440,16 @@ Even though the references are loose, they are heavily indexed (e.g., `idx_refer
 
 The database is logically divided into four distinct layers to enforce separation of concerns:
 
-1. **Catalog Layer:** The abstract definitions and rules. This represents the global, immutable knowledge base (e.g., `reference_item`, `country`, `category_schema`).
+1. **Catalog Layer:** The abstract definitions and rules. This represents the global master reference catalog (e.g., `reference_item`, `country`, `category_schema`). While acting as the foundation, users still retain full control to edit schemas and customize catalog data.
 2. **Inventory Layer:** The user's actual, physical collections. This tracks ownership, condition, purchase price, and location (`inventory_item`, `location`).
-3. **Presentation Layer:** The Album Engine. This manages the physical layouts for printing or viewing specific layouts (`printable_album`, `printable_page`, `page_placement`).
+3. **Presentation Layer:** The Album Engine. This manages the physical layouts for printing or viewing specific layouts (`printable_album`, `printable_page`, `page_element`).
 4. **Settings Layer (Hybrid Architecture):** Omnix splits settings into two domains. Data-driven configurations (like transformation rules and UI layouts) are saved in the `system_settings` database table so they travel securely with your data. Local, device-specific settings (like the active database name and window bounds) are intentionally kept *outside* the database using the native OS preferences API:
     - **Windows:** Registry (`HKEY_CURRENT_USER\Software\JavaSoft\Prefs\omnix_settings`)
     - **macOS:** `~/Library/Preferences/com.apple.java.util.prefs.plist`
     - **Linux:** `~/.java/.userPrefs/omnix_settings/prefs.xml`
 
 ### Summary
-The Omnix database deliberately trades some traditional strict relational normalization (like absolute referential integrity and strict column definitions) for the flexibility required to build an offline-capable, incrementally synced app dealing with highly heterogeneous data types.
+The Omnix database deliberately trades some traditional strict relational normalization (like absolute referential integrity and strict column definitions) for the flexibility required to build an offline-capable, incrementally synced app dealing with highly heterogeneous data types. (Note: While item data uses flexible JSON, the category schemas themselves are strictly enforced to prevent runaway data pollution.)
 
 ---
 

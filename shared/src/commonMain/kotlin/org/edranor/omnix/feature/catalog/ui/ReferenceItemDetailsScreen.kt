@@ -608,8 +608,16 @@ fun ReferenceItemDetailsScreen(
                                     tonalElevation = 2.dp,
                                     shadowElevation = 8.dp,
                                 ) {
+                                    var suggestedFields by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<String>>(emptyList()) }
+                                    val activeCat = item?.categoryId
+                                    androidx.compose.runtime.LaunchedEffect(activeCat, showSchemaEditor) {
+                                        if (showSchemaEditor) {
+                                            suggestedFields = viewModel.getOrphanKeys(activeCat ?: "")
+                                        }
+                                    }
                                     SchemaEditorView(
                                         schema = fullSchema,
+                                        suggestedFields = suggestedFields,
                                         onUpdateSchema = { newSchema ->
                                             viewModel.updateCategorySchema(newSchema)
                                             layoutViewModel.reloadLayout()

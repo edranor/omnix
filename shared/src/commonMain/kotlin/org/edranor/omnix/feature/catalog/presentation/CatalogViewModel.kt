@@ -514,6 +514,27 @@ class CatalogViewModel(
         }
     }
 
+
+    suspend fun getOrphanKeys(): List<String> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val categoryId = _activeCategoryId.value ?: return@withContext emptyList()
+        val allKeys = repository?.getDynamicKeysForCategory(categoryId) ?: emptySet()
+        val category = categoriesRepository?.getCategoryById(categoryId) ?: return@withContext emptyList()
+        val existingKeys = try {
+            val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+            if (category.schemaDefinition.isNotBlank() && category.schemaDefinition != "[]") {
+                jsonParser.decodeFromString(
+                    kotlinx.serialization.builtins.ListSerializer(
+                        org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
+                    ),
+                    category.schemaDefinition,
+                ).map { it.name.lowercase() }.toSet()
+            } else emptySet()
+        } catch (e: Exception) {
+            emptySet()
+        }
+        allKeys.filter { it.lowercase() !in existingKeys }.sorted()
+    }
+
     fun getCategorySchema(): List<org.edranor.omnix.feature.catalog.domain.FieldDefinition> {
         val categoryId = _activeCategoryId.value ?: return emptyList()
         val category = categoriesRepository?.getCategoryById(categoryId) ?: return emptyList()
