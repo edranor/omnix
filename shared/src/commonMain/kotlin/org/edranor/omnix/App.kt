@@ -480,6 +480,7 @@ fun App(
                             org.edranor.omnix.feature.catalog.ui.BlueprintManagerScreen(
                                 viewModel = org.koin.compose.koinInject(),
                                 modifier = Modifier.fillMaxSize(),
+                                onClose = { currentDestination = AppDestination.Catalog }
                             )
                         is AppDestination.Settings ->
                             SettingsScreen(

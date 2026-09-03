@@ -21,6 +21,7 @@ import org.edranor.omnix.theme.Dimens
 fun BlueprintManagerScreen(
     viewModel: BlueprintManagerViewModel,
     modifier: Modifier = Modifier,
+    onClose: () -> Unit = {},
 ) {
     val categories by viewModel.categories.collectAsState()
     val selectedCategoryId by viewModel.selectedCategoryId.collectAsState()
@@ -49,6 +50,11 @@ fun BlueprintManagerScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Blueprint Manager") },
+                actions = {
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Close")
+                    }
+                },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -386,3 +392,4 @@ fun BlueprintSelectionDialog(
         },
     )
 }
+ 
