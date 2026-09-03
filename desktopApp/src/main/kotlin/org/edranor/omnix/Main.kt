@@ -363,7 +363,7 @@ fun main() {
                 var exportedPath by remember { mutableStateOf<String?>(null) }
                 var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
                 var showDeleteDatabaseDialog by remember { mutableStateOf(false) }
-                var showDeleteDataFileDialog by remember { mutableStateOf(false) }
+                
                 var fileRefreshTrigger by remember { mutableStateOf(0) }
                 var dbFilesRefreshTrigger by remember { mutableStateOf(0) }
                 var showImportDialog by remember { mutableStateOf(false) }
@@ -445,9 +445,7 @@ fun main() {
                         onDeleteDatabaseRequested = {
                             showDeleteDatabaseDialog = true
                         },
-                        onDeleteDataFileRequested = {
-                            showDeleteDataFileDialog = true
-                        },
+
                         onExitRequested = {
                             saveWindowState(prefs, windowState)
                             exitApplication()
@@ -588,27 +586,7 @@ fun main() {
                             )
                         }
 
-                        if (showDeleteDataFileDialog) {
-                            val transferDir = getTransferLocation(appSettingsPrefs)
-                            val files =
-                                remember(fileRefreshTrigger) {
-                                    File(transferDir).listFiles { f ->
-                                        f.extension == "csv" || f.extension == "json"
-                                    }?.map { it.name } ?: emptyList()
-                                }
 
-                            org.edranor.omnix.ui.DeleteDataFileDialog(
-                                availableFiles = files,
-                                onDismiss = { showDeleteDataFileDialog = false },
-                                onFileDeleted = { file ->
-                                    val targetFile = File(transferDir, file)
-                                    if (targetFile.exists()) {
-                                        targetFile.delete()
-                                        fileRefreshTrigger++
-                                    }
-                                },
-                            )
-                        }
 
                         if (showImportDialog) {
                             val transferDir = getTransferLocation(appSettingsPrefs)

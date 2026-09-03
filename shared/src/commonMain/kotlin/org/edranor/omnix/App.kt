@@ -108,7 +108,6 @@ sealed class AppDestination {
  * @param onExportRequested Callback invoked when the user requests a database export.
  * @param onSwitchDatabaseRequested Callback invoked to switch to a different database.
  * @param onDeleteDatabaseRequested Callback invoked to delete a database.
- * @param onDeleteDataFileRequested Callback invoked to delete an exported data file.
  * @param onExitRequested Callback invoked to exit the application.
  * @param onSelectDirectory Callback invoked to select a directory for settings or exports.
  * @param koin Pre-built Koin instance to use instead of starting a new one.
@@ -124,7 +123,6 @@ fun App(
     onExportRequested: (String, String) -> Unit = { _, _ -> },
     onSwitchDatabaseRequested: (() -> Unit)? = null,
     onDeleteDatabaseRequested: (() -> Unit)? = null,
-    onDeleteDataFileRequested: (() -> Unit)? = null,
     onExitRequested: (() -> Unit)? = null,
     onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
@@ -277,14 +275,7 @@ fun App(
                                     onClick = { showExportDialog = true },
                                     modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                                 )
-                                if (onDeleteDataFileRequested != null) {
-                                    NavigationDrawerItem(
-                                        label = { Text("Delete Data File...") },
-                                        selected = false,
-                                        onClick = { onDeleteDataFileRequested() },
-                                        modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                    )
-                                }
+
 
                                 HorizontalDivider(modifier = Modifier.padding(start = 32.dp, end = 16.dp, top = 8.dp, bottom = 4.dp))
                                 Text(
