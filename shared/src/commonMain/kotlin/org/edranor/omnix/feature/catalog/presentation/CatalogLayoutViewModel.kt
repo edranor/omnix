@@ -90,7 +90,7 @@ class CatalogLayoutViewModel(
             var schemaDefaultTable: List<String>? = null
             var schemaDynamicAliases = emptyMap<String, List<String>>()
             var schemaLabels = emptyMap<String, String>()
-            var defaultImageBackground = "black"
+            var defaultImageBackground = "white"
 
             try {
                 val jsonArray = Json.parseToJsonElement(schemaStr).jsonArray
@@ -113,10 +113,7 @@ class CatalogLayoutViewModel(
                     fields.filter {
                         it.name.equals("image", ignoreCase = true) || it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE
                     }
-                val configuredBg = "black"
-                if (configuredBg != null) {
-                    defaultImageBackground = configuredBg
-                }
+
             } catch (e: Exception) {
                 // Ignore parse errors
             }
