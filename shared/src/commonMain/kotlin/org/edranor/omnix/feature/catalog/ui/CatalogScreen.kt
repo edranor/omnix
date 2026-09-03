@@ -1293,8 +1293,16 @@ fun CatalogScreen(
                             tonalElevation = 2.dp,
                             shadowElevation = 8.dp,
                         ) {
+                            var suggestedFields by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<String>>(emptyList()) }
+                            val activeCat by viewModel.activeCategoryId.collectAsState(initial = null)
+                            androidx.compose.runtime.LaunchedEffect(activeCat, showSchemaEditor) {
+                                if (showSchemaEditor) {
+                                    suggestedFields = viewModel.getOrphanKeys()
+                                }
+                            }
                             SchemaEditorView(
                                 schema = viewModel.getCategorySchema(),
+                                suggestedFields = suggestedFields,
                                 onUpdateSchema = { newSchema ->
                                     viewModel.updateCategorySchema(newSchema)
                                     layoutViewModel.reloadLayout()
