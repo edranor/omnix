@@ -144,6 +144,7 @@ fun App(
 
     val koinContent: @Composable () -> Unit = {
         var showCoreSchemaEditor by remember { mutableStateOf(false) }
+        var showImportOverridesEditor by remember { mutableStateOf(false) }
         val coreSchemaManager = org.koin.compose.koinInject<org.edranor.omnix.feature.catalog.domain.CoreSchemaManager>()
         LaunchedEffect(Unit) {
             val schema = coreSchemaManager.getCoreSchema()
@@ -175,6 +176,18 @@ fun App(
                     },
                     onDismissRequest = { showCoreSchemaEditor = false },
                 )
+            }
+            if (showImportOverridesEditor) {
+                androidx.compose.ui.window.Dialog(
+                    onDismissRequest = { showImportOverridesEditor = false },
+                    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+                ) {
+                    androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize()) {
+                        org.edranor.omnix.feature.referencedata.ui.ImportOverridesEditor(
+                            onClose = { showImportOverridesEditor = false }
+                        )
+                    }
+                }
             }
             val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
             val scope = rememberCoroutineScope()
@@ -273,6 +286,15 @@ fun App(
                                     label = { Text("Export Data...") },
                                     selected = false,
                                     onClick = { showExportDialog = true },
+                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                                )
+                                NavigationDrawerItem(
+                                    label = { Text("Import Overrides (Global)...") },
+                                    selected = false,
+                                    onClick = {
+                                        showImportOverridesEditor = true
+                                        scope.launch { drawerState.close() }
+                                    },
                                     modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                                 )
 

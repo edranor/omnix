@@ -60,6 +60,7 @@ val appModule =
         factory { org.edranor.omnix.feature.catalog.presentation.AddToAlbumViewModel(get(), get()) }
         factory { PublishersViewModel(getOrNull()) }
         factory { CategoriesViewModel(get(), get(), get(), coreSchemaManager = getOrNull()) }
+        factory { org.edranor.omnix.feature.referencedata.presentation.ImportOverridesViewModel() }
         factory { ConditionsViewModel(getOrNull(), getOrNull()) }
         factory { org.edranor.omnix.feature.referencedata.presentation.SchemaEditorViewModel(get()) }
         factory { CountriesViewModel(getOrNull(), getOrNull(), getOrNull()) }

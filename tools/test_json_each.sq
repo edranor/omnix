@@ -1,0 +1,3 @@
+CREATE TABLE test_table (id INTEGER PRIMARY KEY, details TEXT);
+INSERT INTO test_table (details) VALUES ('{"a": 1, "b": 2}'), ('{"b": 3, "c": 4}');
+SELECT DISTINCT key FROM test_table, json_each(test_table.details);
