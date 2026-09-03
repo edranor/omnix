@@ -22,6 +22,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -108,6 +109,7 @@ fun CatalogItemImage(
     contentScale: ContentScale = ContentScale.Fit,
     alignment: Alignment = Alignment.Center,
     backgroundColor: Color? = null,
+    lightboxBackgroundColor: Color? = null,
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
     enableHoverZoom: Boolean = true,
     onHoverChange: ((Boolean) -> Unit)? = null,
@@ -275,19 +277,28 @@ fun CatalogItemImage(
             showLightbox = false
         }
 
-        androidx.compose.ui.window.Dialog(onDismissRequest = closeLightbox) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = closeLightbox,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            val actualLightboxColor = lightboxBackgroundColor ?: containerColor
+            val isLight = actualLightboxColor == Color.White || actualLightboxColor == Color.Transparent
+            val textColor = if (isLight) Color.Black else Color.White
+            
             Box(
                 modifier =
-                    Modifier.fillMaxSize().clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { closeLightbox() },
+                    Modifier.fillMaxSize()
+                        .background(actualLightboxColor)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { closeLightbox() },
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = containerColor,
-                    contentColor = if (containerColor == Color.White || containerColor == Color.Transparent) Color.Black else Color.White,
+                    color = Color.Transparent,
+                    contentColor = textColor,
                     modifier =
                         Modifier.padding(32.dp)
                             .fillMaxWidth()

@@ -2049,6 +2049,7 @@ fun EmbeddedImageGallery(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
                     alignment = alignment,
                     backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
+                    lightboxBackgroundColor = parseImageBackground(imageBackground),
                     enableHoverZoom = false,
                 )
             }
@@ -2104,6 +2105,7 @@ fun EmbeddedImageGallery(
                                 onLoadImageBlob = onLoadImageBlob,
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 2.dp),
                                 backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
+                                lightboxBackgroundColor = parseImageBackground(imageBackground),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                                 enableHoverZoom = false,
                                 targetSize = 512,
