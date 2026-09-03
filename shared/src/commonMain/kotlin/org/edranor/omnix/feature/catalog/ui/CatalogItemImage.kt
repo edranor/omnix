@@ -277,27 +277,22 @@ fun CatalogItemImage(
             showLightbox = false
         }
 
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = closeLightbox,
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = closeLightbox) {
             val actualLightboxColor = lightboxBackgroundColor ?: containerColor
             val isLight = actualLightboxColor == Color.White || actualLightboxColor == Color.Transparent
             val textColor = if (isLight) Color.Black else Color.White
             
             Box(
                 modifier =
-                    Modifier.fillMaxSize()
-                        .background(actualLightboxColor)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { closeLightbox() },
+                    Modifier.fillMaxSize().clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { closeLightbox() },
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color.Transparent,
+                    color = actualLightboxColor,
                     contentColor = textColor,
                     modifier =
                         Modifier.padding(32.dp)
