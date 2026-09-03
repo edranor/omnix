@@ -50,6 +50,10 @@ class PublishersRepository(
     ): String {
         val existing = queries.getPublisherByCode(code).executeAsOneOrNull()
         if (existing != null) {
+            // Auto-heal publishers that were created with identical code and name during early seeding
+            if (existing.name == existing.code && name != existing.code) {
+                queries.upsertPublisher(existing.id, code, name)
+            }
             return existing.id
         }
         val newId = "cat_${code.hashCode().toUInt()}"

@@ -171,7 +171,7 @@ class ColnectImporter(
                 "Afa" to "AFA",
                 "Zum" to "Zumstein",
                 "Col" to "Colnect",
-                "WCC" to "World Coin Council",
+                "WCC" to "World Coin Catalog",
                 "Wor" to "World Coin Encyclopedia"
             ) + customPublishers
 
