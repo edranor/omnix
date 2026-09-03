@@ -291,7 +291,6 @@ class OmnixCsvImporter(
                 }
             }
         }
-        }
 
         return ImportResult(importedCount, errors, settingsMap)
     }
