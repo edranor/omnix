@@ -450,7 +450,7 @@ fun EditItemDialog(
                                         onDeleteImage,
                                         onToggleAltImage,
                                         onReorderImages,
-                                        imageBackground = "black",
+                                        imageBackground = "white",
                                     )
                                 2 -> EditCatalogsTab(catalogsList, publishers)
                                 3 -> EditTagsTab(detailsList, autocompleteValues, validationRules)

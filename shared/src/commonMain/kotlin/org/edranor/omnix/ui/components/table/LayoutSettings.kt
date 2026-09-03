@@ -125,5 +125,5 @@ data class LayoutState(
     val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyMap()),
     val editSettings: EditLayoutSettings = EditLayoutSettings(emptyList()),
     val isDiscoveringFields: Boolean = false,
-    val defaultImageBackground: String = "black",
+    val defaultImageBackground: String = "white",
 )

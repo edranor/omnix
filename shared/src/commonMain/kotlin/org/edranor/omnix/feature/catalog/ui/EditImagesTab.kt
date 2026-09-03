@@ -41,7 +41,7 @@ fun EditImagesTab(
     onDeleteImage: (String) -> Unit,
     onToggleAltImage: ((String, Boolean) -> Unit)? = null,
     onReorderImages: (List<String>) -> Unit,
-    imageBackground: String = "black",
+    imageBackground: String = "white",
     onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }

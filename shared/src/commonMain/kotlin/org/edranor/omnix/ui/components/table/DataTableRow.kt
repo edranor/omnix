@@ -111,7 +111,7 @@ fun DataTableRow(
     onLoadOverprintVariants: ((String, String) -> Unit)? = null,
     onImageDropped: ((ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
-    imageBackground: String = "black",
+    imageBackground: String = "white",
     onDelete: (() -> Unit)? = null,
     onView: (() -> Unit)? = null,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),

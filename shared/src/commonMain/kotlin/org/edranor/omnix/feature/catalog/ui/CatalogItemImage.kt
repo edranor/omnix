@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -170,14 +171,10 @@ fun CatalogItemImage(
         }
 
     val border =
-        if (backgroundColor != null && imageResource != null && backgroundColor != Color.Transparent) {
-            null // Don't draw border if background is overridden (usually means it's inside a panel)
-        } else if (isDraggingOver) {
+        if (isDraggingOver) {
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else if (imageResource == null) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
         } else {
-            null
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
         }
 
     val dragAndHoverModifier =
@@ -290,7 +287,8 @@ fun CatalogItemImage(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color.Black.copy(alpha = 0.8f),
+                    color = containerColor,
+                    contentColor = if (containerColor == Color.White || containerColor == Color.Transparent) Color.Black else Color.White,
                     modifier =
                         Modifier.padding(32.dp)
                             .fillMaxWidth()
@@ -301,7 +299,7 @@ fun CatalogItemImage(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         if (allImages.isEmpty()) {
                             Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                                Text("No image available", color = Color.White)
+                                Text("No image available", color = LocalContentColor.current)
                             }
                         } else {
                             val coroutineScope = rememberCoroutineScope()
@@ -325,7 +323,7 @@ fun CatalogItemImage(
                                     onClick = closeLightbox,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
                                 ) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = Color.White)
+                                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = LocalContentColor.current)
                                 }
                             }
 
@@ -344,12 +342,18 @@ fun CatalogItemImage(
                                             }
                                         },
                                     ) {
-                                        if (pagerState.currentPage > 0) Icon(Icons.Outlined.ChevronLeft, "Previous", tint = Color.White)
+                                        if (pagerState.currentPage > 0) {
+                                            Icon(
+                                                Icons.Outlined.ChevronLeft,
+                                                "Previous",
+                                                tint = LocalContentColor.current,
+                                            )
+                                        }
                                     }
 
                                     androidx.compose.material3.Text(
                                         text = "${pagerState.currentPage + 1} of ${allImages.size}",
-                                        color = Color.White,
+                                        color = LocalContentColor.current,
                                         style = MaterialTheme.typography.labelMedium,
                                         modifier = Modifier.padding(horizontal = 8.dp),
                                     )
@@ -367,7 +371,7 @@ fun CatalogItemImage(
                                             Icon(
                                                 Icons.Outlined.ChevronRight,
                                                 "Next",
-                                                tint = Color.White,
+                                                tint = LocalContentColor.current,
                                             )
                                         }
                                     }

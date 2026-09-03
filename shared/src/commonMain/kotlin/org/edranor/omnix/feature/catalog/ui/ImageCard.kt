@@ -44,7 +44,7 @@ fun ImageCard(
     onDelete: () -> Unit,
     onMoveLeft: (() -> Unit)? = null,
     onMoveRight: (() -> Unit)? = null,
-    imageBackground: String = "black",
+    imageBackground: String = "white",
 ) {
     Card(
         modifier = modifier.fillMaxWidth().aspectRatio(1f),

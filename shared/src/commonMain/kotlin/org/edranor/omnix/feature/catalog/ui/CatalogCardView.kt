@@ -76,7 +76,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
     cardTitleSpacing: Float,
     cardRepeatedTitleColumnIds: Set<String>,
     cardShowImages: Boolean = true,
-    imageBackground: String = "black",
+    imageBackground: String = "white",
     onImageDropped: ((String, ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDeleteReferenceItem: ((String) -> Unit)? = null,

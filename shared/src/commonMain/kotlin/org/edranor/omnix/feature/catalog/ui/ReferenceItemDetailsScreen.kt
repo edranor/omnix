@@ -752,7 +752,7 @@ private fun DetailsTab(
     onToggleTag: ((String, Boolean) -> Unit)? = null,
     tagsFieldName: String = "",
     aliases: List<String> = emptyList(),
-    imageBackground: String = "black",
+    imageBackground: String = "white",
 ) {
     Column(
         modifier =
@@ -1163,7 +1163,7 @@ private fun DetailGrid(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     columns: Int = 2,
     arrangeVertically: Boolean = false,
-    imageBackground: String = "black",
+    imageBackground: String = "white",
 ) {
     val validItems = items.filter { !it.value.isNullOrBlank() || it.value == "BLANK_VALUE" || it.showIfEmpty }
     if (validItems.isEmpty()) return
@@ -1211,7 +1211,7 @@ private fun DetailSection(
     arrangeVertically: Boolean = false,
     modifier: Modifier = Modifier,
     alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center,
-    imageBackground: String = "black",
+    imageBackground: String = "white",
 ) {
     val validItems = items.filter { !it.value.isNullOrBlank() || it.value == "BLANK_VALUE" || it.showIfEmpty }
     if (validItems.isEmpty() && items.isNotEmpty()) return
@@ -1250,7 +1250,7 @@ private fun DetailRow(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     wrapValue: Boolean = true,
     alignmentValue: String = "center",
-    imageBackground: String = "black",
+    imageBackground: String = "white",
 ) {
     if (value == "__IMAGE_GALLERY__" && refItem != null && onLoadImageBlob != null) {
         val align =
@@ -1558,7 +1558,7 @@ private fun CatalogsTab(item: org.edranor.omnix.feature.catalog.domain.Reference
 private fun ImagesTab(
     item: ReferenceItemModel,
     onLoadImageBlob: suspend (String) -> ByteArray?,
-    imageBackground: String = "black",
+    imageBackground: String = "white",
 ) {
     val allImages =
         buildList {
@@ -2011,7 +2011,7 @@ private fun InventoryTab(
 fun EmbeddedImageGallery(
     item: ReferenceItemModel,
     onLoadImageBlob: suspend (String) -> ByteArray?,
-    imageBackground: String = "black",
+    imageBackground: String = "white",
     modifier: Modifier = Modifier,
     alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center,
 ) {

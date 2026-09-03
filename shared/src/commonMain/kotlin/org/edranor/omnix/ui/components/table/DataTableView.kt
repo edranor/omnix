@@ -80,7 +80,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
     tableColumnSpacing: Float = 16f,
     onImageDropped: ((String, ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
-    imageBackground: String = "black",
+    imageBackground: String = "white",
     onDeleteReferenceItem: ((String) -> Unit)? = null,
     onViewReferenceItem: ((String) -> Unit)? = null,
     onAddToInventory: ((String) -> Unit)? = null,

@@ -103,7 +103,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
     titleSpacing: Float = 8f,
     repeatedTitleColumnIds: Set<String> = emptySet(),
     cardShowImages: Boolean = true,
-    imageBackground: String = "black",
+    imageBackground: String = "white",
     onImageDropped: ((ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDelete: (() -> Unit)? = null,

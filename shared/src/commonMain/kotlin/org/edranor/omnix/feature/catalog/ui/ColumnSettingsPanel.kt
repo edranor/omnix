@@ -981,7 +981,7 @@ fun ImageBackgroundDropdown(
                 modifier = Modifier.height(32.dp),
             ) {
                 androidx.compose.material3.Text(
-                    (currentValue ?: "black").replaceFirstChar { it.uppercase() },
+                    (currentValue ?: "white").replaceFirstChar { it.uppercase() },
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                 )
                 androidx.compose.material3.Icon(
@@ -994,7 +994,7 @@ fun ImageBackgroundDropdown(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
             ) {
-                listOf("black", "white", "transparent").forEach { bg ->
+                listOf("white", "black", "transparent").forEach { bg ->
                     androidx.compose.material3.DropdownMenuItem(
                         text = { androidx.compose.material3.Text(bg.replaceFirstChar { it.uppercase() }) },
                         onClick = {
