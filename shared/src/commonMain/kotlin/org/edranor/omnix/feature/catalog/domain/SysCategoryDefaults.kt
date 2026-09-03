@@ -514,9 +514,7 @@ object SysCategoryDefaults {
 }
 """
 
-    val FACTORY_LAYOUT_BLUEPRINTS =
-        mapOf(
-            "coins" to """{
+    val COINS_LAYOUT_BLUEPRINTS = """{
   "layouts": [
     {
       "scope": "CATALOG_LIST_TABLE",
@@ -575,8 +573,9 @@ object SysCategoryDefaults {
       }
     }
   ]
-}""",
-            "stamps" to """{
+}"""
+
+    val STAMPS_LAYOUT_BLUEPRINTS = """{
   "layouts": [
     {
       "scope": "CATALOG_LIST_TABLE",
@@ -635,8 +634,9 @@ object SysCategoryDefaults {
       }
     }
   ]
-}""",
-            "banknotes" to """{
+}"""
+
+    val BANKNOTES_LAYOUT_BLUEPRINTS = """{
   "layouts": [
     {
       "scope": "CATALOG_LIST_TABLE",
@@ -695,6 +695,12 @@ object SysCategoryDefaults {
       }
     }
   ]
-}""",
+}"""
+
+    val FACTORY_LAYOUT_BLUEPRINTS =
+        mapOf(
+            "coins" to COINS_LAYOUT_BLUEPRINTS,
+            "stamps" to STAMPS_LAYOUT_BLUEPRINTS,
+            "banknotes" to BANKNOTES_LAYOUT_BLUEPRINTS,
         )
 }
