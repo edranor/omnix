@@ -791,3 +791,9 @@ WHERE i.reference_item_id = ?;
 
 getAllSourceRefsForSource:
 SELECT source_ref FROM reference_item WHERE source_id = ?;
+
+getDetailsForCategory:
+SELECT details
+FROM reference_item
+WHERE category_id = ?
+LIMIT 2000;

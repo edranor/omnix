@@ -236,6 +236,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onSave = vm::saveCategory,
                             onInferSchema = vm::inferSchemaForCategory,
                             onClearError = vm::clearError,
+                            onFetchOrphanKeys = vm::getOrphanKeys,
                         )
                     }
                     "Denominations" -> {

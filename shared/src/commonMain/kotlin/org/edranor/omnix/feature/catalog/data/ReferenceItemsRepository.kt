@@ -638,6 +638,22 @@ class ReferenceItemsRepository(
      *
      * @param block The block of code to execute within the transaction.
      */
+    fun getDynamicKeysForCategory(categoryId: String): Set<String> {
+        val detailsStrings = queries.getDetailsForCategory(categoryId).executeAsList().map { it.details }
+        val keys = mutableSetOf<String>()
+        detailsStrings.forEach { detailsJson ->
+            if (!detailsJson.isNullOrBlank()) {
+                try {
+                    val jsonObj = Json.parseToJsonElement(detailsJson).jsonObject
+                    keys.addAll(jsonObj.keys)
+                } catch (e: Exception) {
+                    // Ignore
+                }
+            }
+        }
+        return keys
+    }
+
     fun transaction(block: () -> Unit) {
         database.transaction {
             block()

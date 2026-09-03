@@ -74,6 +74,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun SchemaEditorWrapper(
     initialSchema: String,
+    categoryId: String,
+    onFetchOrphanKeys: (suspend (String) -> List<String>)? = null,
     onClose: () -> Unit,
     onSave: (String, Boolean) -> Unit,
 ) {
@@ -90,8 +92,17 @@ fun SchemaEditorWrapper(
         )
     }
 
+
+    var suggestedFields by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<String>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(categoryId) {
+        if (onFetchOrphanKeys != null) {
+            suggestedFields = onFetchOrphanKeys(categoryId)
+        }
+    }
+
     org.edranor.omnix.feature.catalog.ui.SchemaEditorView(
         schema = schemaList,
+        suggestedFields = suggestedFields,
         onUpdateSchema = { newList -> schemaList = newList },
         onClose = {
             try {
@@ -147,6 +158,7 @@ fun CategoryEditor(
     ) -> Unit,
     onInferSchema: suspend (categoryId: String, currentSchema: String) -> String,
     onClearError: () -> Unit,
+    onFetchOrphanKeys: (suspend (String) -> List<String>)? = null,
 ) {
     val columns =
         listOf(
@@ -186,6 +198,8 @@ fun CategoryEditor(
             directSchemaEditCategory?.let { cat ->
                 SchemaEditorWrapper(
                     initialSchema = cat.schemaDefinition,
+                    categoryId = cat.id,
+                    onFetchOrphanKeys = onFetchOrphanKeys,
                     onClose = { directSchemaEditCategory = null },
                     onSave = { newSchema, reapply ->
                         onSetEditing(cat)

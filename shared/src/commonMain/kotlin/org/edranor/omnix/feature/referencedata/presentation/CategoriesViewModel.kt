@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.data.*
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
@@ -142,6 +144,19 @@ class CategoriesViewModel(
      * @param schemaDefinition The schema definition JSON string.
      * @param defaultCatalogId The optional default catalog ID for this category.
      */
+    suspend fun getOrphanKeys(categoryId: String): List<String> = withContext(defaultDispatcher) {
+        val allKeys = referenceItemsRepository?.getDynamicKeysForCategory(categoryId) ?: emptySet()
+        val category = repository?.getCategoryById(categoryId) ?: return@withContext emptyList()
+                val existingKeys = try {
+            Json { ignoreUnknownKeys = true }.decodeFromString<List<FieldDefinition>>(category.schemaDefinition)
+                .map { it.name.lowercase() }
+                .toSet()
+        } catch (e: Exception) {
+            emptySet()
+        }
+        allKeys.filter { it.lowercase() !in existingKeys }.sorted()
+    }
+
     fun saveCategory(
         code: String,
         name: String,

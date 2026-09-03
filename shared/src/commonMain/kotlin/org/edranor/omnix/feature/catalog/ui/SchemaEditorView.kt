@@ -37,6 +37,7 @@ data class EditorField(val id: String = generateUuidString(), val field: FieldDe
 @Composable
 fun SchemaEditorView(
     schema: List<FieldDefinition>,
+    suggestedFields: List<String> = emptyList(),
     onUpdateSchema: (List<FieldDefinition>) -> Unit,
     showCatalogsAsTab: Boolean = true,
     onUpdateShowCatalogsAsTab: ((Boolean) -> Unit)? = null,
@@ -222,12 +223,32 @@ fun SchemaEditorView(
                                 onDismissRequest = { showAddCustom = false },
                                 title = { Text("New Custom Field") },
                                 text = {
-                                    OutlinedTextField(
-                                        value = newFieldName,
-                                        onValueChange = { newFieldName = it },
-                                        label = { Text("Field Name") },
-                                        singleLine = true,
-                                    )
+                                    Column {
+                                        OutlinedTextField(
+                                            value = newFieldName,
+                                            onValueChange = { newFieldName = it },
+                                            label = { Text("Field Name") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        if (suggestedFields.isNotEmpty()) {
+                                            Spacer(modifier = Modifier.height(16.dp))
+                                            Text("Orphan Fields from Database:", style = MaterialTheme.typography.labelMedium)
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            androidx.compose.foundation.lazy.LazyRow(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                items(suggestedFields.size) { index ->
+                                                    val field = suggestedFields[index]
+                                                    SuggestionChip(
+                                                        onClick = { newFieldName = field },
+                                                        label = { Text(field) }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 },
                                 confirmButton = {
                                     Button(onClick = {
