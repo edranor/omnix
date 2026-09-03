@@ -94,10 +94,9 @@ class CategoriesRepository(
         return newId
     }
 
-    
     private fun resolvePublisherId(catalogIdOrCode: String?): String? {
         if (catalogIdOrCode.isNullOrBlank()) return null
-        
+
         var publisher = queries.getPublisherById(catalogIdOrCode).executeAsOneOrNull()
         if (publisher == null) {
             publisher = queries.getPublisherByCode(catalogIdOrCode).executeAsOneOrNull()
