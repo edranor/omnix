@@ -50,14 +50,21 @@ class CategoriesRepository(
         if (overridesCache == null) {
             val manager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager()
             val defaultOverrides = manager.getOverrides()
+            val colnectOverrides = manager.getOverrides("colnect_reference_data.json")
+            val omnixOverrides = manager.getOverrides("omnix_reference_data.json")
 
             val sources = queries.getAllDataSources().executeAsList()
-            val sourceOverrides =
+            val dbSourceOverrides =
                 sources.mapNotNull { source ->
-                    source.code?.let { code -> manager.getOverrides("${code.lowercase()}_reference_data.json") }
+                    val code = source.code?.lowercase()
+                    if (code != null && code != "colnect" && code != "omnix") {
+                        manager.getOverrides("${code}_reference_data.json")
+                    } else null
                 }
 
-            val allCategories = defaultOverrides.categories + sourceOverrides.flatMap { it.categories }
+            val allOverrides = listOf(defaultOverrides, colnectOverrides, omnixOverrides) + dbSourceOverrides
+
+            val allCategories = allOverrides.flatMap { it.categories }
             overridesCache = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides(allCategories, emptyList(), emptyList())
         }
         return overridesCache!!
@@ -125,13 +132,19 @@ class CategoriesRepository(
      */
     fun upsertCategory(category: org.edranor.omnix.feature.referencedata.domain.CategoryModel) {
         val existing = category.code?.let { getCategoryByCode(it) }
+        
+        val finalCode = category.code ?: existing?.code
+        val overrideCatalog = finalCode?.let { getOverrides().categories.find { cat -> cat.code == it }?.defaultCatalog }
+        val catalogToUse = overrideCatalog ?: category.defaultCatalogId ?: existing?.defaultCatalogId
+        val finalCatalogId = resolvePublisherId(catalogToUse)
+        
         queries.upsertCategory(
             category.id,
             category.code,
             category.name,
             category.schemaDefinition,
             category.inventorySchemaDefinition,
-            category.defaultCatalogId,
+            finalCatalogId,
         )
         if (existing == null && category.code != null) {
             insertDefaultConditions(category.id, category.code)
