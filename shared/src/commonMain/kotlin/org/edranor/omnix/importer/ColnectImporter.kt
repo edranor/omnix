@@ -160,6 +160,9 @@ class ColnectImporter(
                 "Scc" to "Sassone",
                 "Afa" to "AFA",
                 "Zum" to "Zumstein",
+                "Col" to "Colnect",
+                "WCC" to "World Coin Catalog",
+                "Wor" to "World Coin Encyclopedia"
             )
 
         val sourceCode = source.lowercase()
@@ -365,7 +368,10 @@ class ColnectImporter(
                             val parts = codePair.split(":")
                             if (parts.size != 2) continue
 
-                            val catCodeId = parts[0].trim()
+                            var catCodeId = parts[0].trim()
+                            if (catCodeId.equals("Colnect Codes", ignoreCase = true) || catCodeId.equals("Colnect Code", ignoreCase = true)) {
+                                catCodeId = "Col"
+                            }
                             val catCodeVal = parts[1].trim()
 
                             val catId =
