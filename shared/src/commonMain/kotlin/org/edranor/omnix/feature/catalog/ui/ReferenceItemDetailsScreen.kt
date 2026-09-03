@@ -761,6 +761,7 @@ private fun DetailsTab(
     tagsFieldName: String = "",
     aliases: List<String> = emptyList(),
     imageBackground: String = "white",
+    columnAlignments: Map<String, org.edranor.omnix.ui.components.table.ColumnAlignment> = emptyMap(),
 ) {
     Column(
         modifier =
@@ -1000,7 +1001,7 @@ private fun DetailsTab(
                     derivedValue,
                     wStr,
                     false,
-                    "center",
+                    columnAlignments[field.name]?.name?.lowercase() ?: "left",
                     false,
                 )
             }
@@ -1033,7 +1034,7 @@ private fun DetailsTab(
                 baseValue,
                 wStr,
                 false,
-                "center",
+                columnAlignments[field.name]?.name?.lowercase() ?: "left",
                 false,
             )
         }
