@@ -368,10 +368,8 @@ class ColnectImporter(
                             val parts = codePair.split(":")
                             if (parts.size != 2) continue
 
-                            var catCodeId = parts[0].trim()
-                            if (catCodeId.equals("Colnect Codes", ignoreCase = true) || catCodeId.equals("Colnect Code", ignoreCase = true)) {
-                                catCodeId = "Col"
-                            }
+                            val rawCatCodeId = parts[0].trim()
+                            val catCodeId = catalogAliases[rawCatCodeId] ?: rawCatCodeId
                             val catCodeVal = parts[1].trim()
 
                             val catId =
