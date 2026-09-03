@@ -150,6 +150,16 @@ class ColnectImporter(
             }
         }
 
+        val overridesManager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager()
+        val defaultOverrides = overridesManager.getOverrides()
+        val blueprintsDir = org.edranor.omnix.core.utils.ExternalToolsLauncher().getLayoutsDir()
+        val jsonFiles = org.edranor.omnix.core.utils.ExternalToolsLauncher().listJsonFiles(blueprintsDir).filter { it.endsWith("_reference_data.json") }
+        val fileOverrides = jsonFiles.map { overridesManager.getOverrides(it) }
+        val allOverrides = listOf(defaultOverrides) + fileOverrides
+        
+        val customPublishers = allOverrides.flatMap { it.publishers.entries }.associate { it.key to it.value }
+        val customAliases = allOverrides.flatMap { it.catalogAliases.entries }.associate { it.key to it.value }
+
         val knownCatalogs =
             mapOf(
                 "Sg" to "Stanley Gibbons",
@@ -163,7 +173,13 @@ class ColnectImporter(
                 "Col" to "Colnect",
                 "WCC" to "World Coin Catalog",
                 "Wor" to "World Coin Encyclopedia"
-            )
+            ) + customPublishers
+
+        val catalogAliases =
+            mapOf(
+                "Colnect Codes" to "Col",
+                "Colnect Code" to "Col"
+            ) + customAliases
 
         val sourceCode = source.lowercase()
         referenceItemsRepository.ensureDataSourceExists("src_$sourceCode", source, sourceCode)

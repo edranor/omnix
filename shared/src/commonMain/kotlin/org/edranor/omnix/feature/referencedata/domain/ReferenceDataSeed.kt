@@ -34,4 +34,6 @@ data class ReferenceDataOverrides(
     val categories: List<CategorySeed> = emptyList(),
     val countries: List<CountrySeed> = emptyList(),
     val denominations: List<DenominationSeed> = emptyList(),
+    val publishers: Map<String, String> = emptyMap(),
+    val catalogAliases: Map<String, String> = emptyMap(),
 )
