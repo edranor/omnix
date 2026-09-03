@@ -25,6 +25,9 @@ import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.junit.Test
 import kotlin.test.assertEquals
 
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
 class ParseJsonToStateTest {
     @Test
     fun testParseGeneratesMissingSections() {
@@ -49,11 +52,13 @@ class ParseJsonToStateTest {
             )
 
         val mappedFields =
-            parsedFields.map { fieldDef ->
+            parsedFields.mapIndexed { index, fieldDef ->
+                val rawObj = schemaArr[index].jsonObject
+                val sectionVal = rawObj["section"]?.jsonPrimitive?.content ?: "other"
                 DynamicFieldModel(
                     name = fieldDef.name,
                     type = fieldDef.type.name.lowercase(),
-                    section = "other",
+                    section = sectionVal,
                 )
             }
 
