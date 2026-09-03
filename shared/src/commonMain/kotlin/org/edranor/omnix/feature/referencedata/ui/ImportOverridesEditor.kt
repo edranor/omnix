@@ -128,10 +128,10 @@ private fun OverridesTabs(
     onUpdate: (ReferenceDataOverrides) -> Unit
 ) {
     var selectedTab by remember { mutableStateOf(0) }
-    val tabs = listOf("Catalog Aliases", "Publishers")
+    val tabs = listOf("Catalog Aliases", "Publishers", "Categories", "Countries", "Denominations")
 
     Column {
-        TabRow(selectedTabIndex = selectedTab) {
+        ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
             tabs.forEachIndexed { index, title ->
                 Tab(
                     selected = selectedTab == index,
@@ -156,6 +156,18 @@ private fun OverridesTabs(
                 valueLabel = "Name (e.g. Colnect)",
                 onUpdate = { newMap -> onUpdate(overrides.copy(publishers = newMap)) }
             )
+            2 -> CategoryListEditor(
+                items = overrides.categories,
+                onUpdate = { newList -> onUpdate(overrides.copy(categories = newList)) }
+            )
+            3 -> CountryListEditor(
+                items = overrides.countries,
+                onUpdate = { newList -> onUpdate(overrides.copy(countries = newList)) }
+            )
+            4 -> DenominationListEditor(
+                items = overrides.denominations,
+                onUpdate = { newList -> onUpdate(overrides.copy(denominations = newList)) }
+            )
         }
     }
 }
@@ -168,7 +180,6 @@ private fun MapEditor(
     onUpdate: (Map<String, String>) -> Unit
 ) {
     val items = map.toList()
-
     LazyColumn {
         items(items.size) { index ->
             val (key, value) = items[index]
@@ -220,6 +231,183 @@ private fun MapEditor(
                 Icon(Icons.Default.Add, contentDescription = "Add")
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Add Entry")
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryListEditor(
+    items: List<org.edranor.omnix.feature.referencedata.domain.CategorySeed>,
+    onUpdate: (List<org.edranor.omnix.feature.referencedata.domain.CategorySeed>) -> Unit
+) {
+    LazyColumn {
+        items(items.size) { index ->
+            val item = items[index]
+            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = item.name,
+                    onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(name = it) }) },
+                    label = { Text("Name") },
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                OutlinedTextField(
+                    value = item.code ?: "",
+                    onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(code = it.takeIf { it.isNotBlank() }) }) },
+                    label = { Text("Code (Optional)") },
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                OutlinedTextField(
+                    value = item.defaultCatalog ?: "",
+                    onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(defaultCatalog = it.takeIf { it.isNotBlank() }) }) },
+                    label = { Text("Default Catalog Code") },
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                IconButton(onClick = { onUpdate(items.toMutableList().apply { removeAt(index) }) }) {
+                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        item {
+            Button(
+                onClick = { onUpdate(items + org.edranor.omnix.feature.referencedata.domain.CategorySeed(name = "")) },
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Add Category")
+            }
+        }
+    }
+}
+
+@Composable
+private fun CountryListEditor(
+    items: List<org.edranor.omnix.feature.referencedata.domain.CountrySeed>,
+    onUpdate: (List<org.edranor.omnix.feature.referencedata.domain.CountrySeed>) -> Unit
+) {
+    LazyColumn {
+        items(items.size) { index ->
+            val item = items[index]
+            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = item.name,
+                    onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(name = it) }) },
+                    label = { Text("Name") },
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                OutlinedTextField(
+                    value = item.code ?: "",
+                    onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(code = it.takeIf { it.isNotBlank() }) }) },
+                    label = { Text("Code (Optional)") },
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                OutlinedTextField(
+                    value = item.shortName ?: "",
+                    onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(shortName = it.takeIf { it.isNotBlank() }) }) },
+                    label = { Text("Short Name (Optional)") },
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                IconButton(onClick = { onUpdate(items.toMutableList().apply { removeAt(index) }) }) {
+                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        item {
+            Button(
+                onClick = { onUpdate(items + org.edranor.omnix.feature.referencedata.domain.CountrySeed(name = "")) },
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Add Country")
+            }
+        }
+    }
+}
+
+@Composable
+private fun DenominationListEditor(
+    items: List<org.edranor.omnix.feature.referencedata.domain.DenominationSeed>,
+    onUpdate: (List<org.edranor.omnix.feature.referencedata.domain.DenominationSeed>) -> Unit
+) {
+    LazyColumn {
+        items(items.size) { index ->
+            val item = items[index]
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = item.countryName,
+                        onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(countryName = it) }) },
+                        label = { Text("Country Name") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = item.names.joinToString(", "),
+                        onValueChange = { 
+                            val parsed = it.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                            onUpdate(items.toMutableList().apply { this[index] = item.copy(names = parsed) }) 
+                        },
+                        label = { Text("Names (comma separated)") },
+                        modifier = Modifier.weight(2f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    IconButton(onClick = { onUpdate(items.toMutableList().apply { removeAt(index) }) }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = item.symbol ?: "",
+                        onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(symbol = it.takeIf { it.isNotBlank() }) }) },
+                        label = { Text("Symbol") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = item.displayName ?: "",
+                        onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(displayName = it.takeIf { it.isNotBlank() }) }) },
+                        label = { Text("Display Name") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = item.baseMultiplier.toString(),
+                        onValueChange = { 
+                            val v = it.toDoubleOrNull() ?: 1.0
+                            onUpdate(items.toMutableList().apply { this[index] = item.copy(baseMultiplier = v) }) 
+                        },
+                        label = { Text("Multiplier") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Checkbox(
+                            checked = item.isSymbolPrefix,
+                            onCheckedChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(isSymbolPrefix = it) }) }
+                        )
+                        Text("Prefix Symbol")
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(top = 16.dp))
+            }
+        }
+        item {
+            Button(
+                onClick = { onUpdate(items + org.edranor.omnix.feature.referencedata.domain.DenominationSeed(countryName = "", names = emptyList())) },
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Add Denomination")
             }
         }
     }
