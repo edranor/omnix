@@ -76,7 +76,7 @@ class CategoriesRepository(
         if (existing != null) return existing.id
 
         val overrideCatalog = getOverrides().categories.find { it.code == code }?.defaultCatalog
-        val finalCatalogId = overrideCatalog ?: defaultCatalogId
+        val finalCatalogId = resolvePublisherId(overrideCatalog ?: defaultCatalogId)
 
         val customPath = databaseSettingsRepository?.getSetting("default_layouts_location")
         val factorySchema = org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager().getFactoryLayouts(name, customPath).schemaDefinition ?: "[]"
@@ -92,6 +92,22 @@ class CategoriesRepository(
         insertDefaultConditions(newId, code)
 
         return newId
+    }
+
+    
+    private fun resolvePublisherId(catalogIdOrCode: String?): String? {
+        if (catalogIdOrCode.isNullOrBlank()) return null
+        
+        var publisher = queries.getPublisherById(catalogIdOrCode).executeAsOneOrNull()
+        if (publisher == null) {
+            publisher = queries.getPublisherByCode(catalogIdOrCode).executeAsOneOrNull()
+            if (publisher == null) {
+                val pubId = "cat_${catalogIdOrCode.hashCode().toUInt()}"
+                queries.insertPublisher(pubId, catalogIdOrCode, catalogIdOrCode)
+                publisher = queries.getPublisherByCode(catalogIdOrCode).executeAsOneOrNull()
+            }
+        }
+        return publisher?.id
     }
 
     private fun insertDefaultConditions(
@@ -142,7 +158,7 @@ class CategoriesRepository(
         val newId = Uuid.random().toString()
         val finalCode = if (code.isNullOrBlank()) name.lowercase().replace(Regex("[^a-z0-9]"), "_") else code
         val overrideCatalog = getOverrides().categories.find { it.code == finalCode }?.defaultCatalog
-        val finalCatalogId = overrideCatalog ?: defaultCatalogId
+        val finalCatalogId = resolvePublisherId(overrideCatalog ?: defaultCatalogId)
         val factorySchema =
             if (databaseSettingsRepository != null) {
                 org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager().getFactoryLayouts(name).schemaDefinition ?: "[]"
@@ -166,9 +182,10 @@ class CategoriesRepository(
         schemaDefinition: String?,
         defaultCatalogId: String?,
     ) {
+        val finalCatalogId = resolvePublisherId(defaultCatalogId)
         val existing = getCategoryById(id)
         val invSchema = existing?.inventorySchemaDefinition ?: "[]"
-        queries.updateCategory(code, name, schemaDefinition ?: "[]", invSchema, defaultCatalogId, id)
+        queries.updateCategory(code, name, schemaDefinition ?: "[]", invSchema, finalCatalogId, id)
         org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyCategoryUpdated(id)
     }
 

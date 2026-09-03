@@ -416,6 +416,10 @@ VALUES (?, ?, ?);
 getPublisherByCode:
 SELECT * FROM publisher WHERE code = ?;
 
+getPublisherById:
+SELECT * FROM publisher WHERE id = ?;
+
+
 getAllPublishers:
 SELECT * FROM publisher ORDER BY name ASC
 LIMIT :limit OFFSET :offset;
