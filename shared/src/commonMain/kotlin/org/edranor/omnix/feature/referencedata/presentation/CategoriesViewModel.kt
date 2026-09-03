@@ -49,6 +49,14 @@ class CategoriesViewModel(
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
     private val prettyJson = kotlinx.serialization.json.Json { prettyPrint = true }
 
+    init {
+        println("CategoriesViewModel INIT")
+        println("repository: $repository")
+        println("publishersRepository: $publishersRepository")
+        println("referenceItemsRepository: $referenceItemsRepository")
+    }
+
+
     private val _appError = MutableStateFlow<String?>(null)
 
     /** StateFlow containing the current application error message, or null if no error. */
@@ -145,16 +153,28 @@ class CategoriesViewModel(
      * @param defaultCatalogId The optional default catalog ID for this category.
      */
     suspend fun getOrphanKeys(categoryId: String): List<String> = withContext(defaultDispatcher) {
+        println("Fetching orphans for categoryId: $categoryId")
+        if (referenceItemsRepository == null) {
+            println("ERROR: referenceItemsRepository is NULL!")
+        }
         val allKeys = referenceItemsRepository?.getDynamicKeysForCategory(categoryId) ?: emptySet()
-        val category = repository?.getCategoryById(categoryId) ?: return@withContext emptyList()
-                val existingKeys = try {
+        println("Found allKeys: $allKeys")
+        
+        val category = repository?.getCategoryById(categoryId) ?: return@withContext emptyList<String>().also { println("ERROR: category is NULL!") }
+        
+        val existingKeys = try {
             Json { ignoreUnknownKeys = true }.decodeFromString<List<FieldDefinition>>(category.schemaDefinition)
                 .map { it.name.lowercase() }
                 .toSet()
         } catch (e: Exception) {
+            println("ERROR decoding schema: ${e.message}")
             emptySet()
         }
-        allKeys.filter { it.lowercase() !in existingKeys }.sorted()
+        println("Existing keys: $existingKeys")
+        
+        val orphans = allKeys.filter { it.lowercase() !in existingKeys }.sorted()
+        println("Returning orphans: $orphans")
+        orphans
     }
 
     fun saveCategory(
