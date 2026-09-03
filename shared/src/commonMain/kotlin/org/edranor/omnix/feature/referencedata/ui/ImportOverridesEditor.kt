@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,7 +36,7 @@ fun ImportOverridesEditor(
         ) {
             Text("Global Import Configuration", style = MaterialTheme.typography.titleLarge)
             IconButton(onClick = onClose) {
-                Icon(Icons.Default.Delete, contentDescription = "Close", tint = androidx.compose.ui.graphics.Color.Transparent)
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurface)
             }
         }
 
@@ -215,7 +216,7 @@ private fun MapEditor(
                     newMap.remove(key)
                     onUpdate(newMap)
                 }) {
-                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -267,7 +268,7 @@ private fun CategoryListEditor(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 IconButton(onClick = { onUpdate(items.toMutableList().apply { removeAt(index) }) }) {
-                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -315,7 +316,7 @@ private fun CountryListEditor(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 IconButton(onClick = { onUpdate(items.toMutableList().apply { removeAt(index) }) }) {
-                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -360,7 +361,7 @@ private fun DenominationListEditor(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     IconButton(onClick = { onUpdate(items.toMutableList().apply { removeAt(index) }) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
+                        Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
