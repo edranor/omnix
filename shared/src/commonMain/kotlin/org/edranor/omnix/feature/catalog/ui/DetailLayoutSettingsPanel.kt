@@ -119,22 +119,6 @@ fun DetailLayoutSettingsPanel(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.paddingSmall, vertical = 0.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        androidx.compose.material3.Checkbox(
-                            checked = detailSettings.showVariantDescription,
-                            onCheckedChange = { onUpdateDetailSettings(detailSettings.copy(showVariantDescription = it)) },
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        val variantLabel =
-                            org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.find {
-                                (((it as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: it.internalName) == "variant")
-                            }?.title ?: "Variant"
-                        Text("Show Description in Variant Tab", style = MaterialTheme.typography.bodyMedium)
-                    }
-
                     Spacer(modifier = Modifier.height(16.dp))
 
                     ImageBackgroundDropdown(

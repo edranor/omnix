@@ -68,7 +68,6 @@ data class DetailLayoutSettings(
     val abbreviations: Map<String, String> = emptyMap(),
     val variantHeadingExpression: String? = null,
     val variantSubHeadingExpression: String? = null,
-    val showVariantDescription: Boolean = true,
     val imageBackground: String? = null,
 )
 

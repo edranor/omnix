@@ -372,7 +372,6 @@ class LayoutSettingsManager(
             abbreviations = loadAbbreviations(layout),
             variantHeadingExpression = layout.properties["variantHeadingExpression"],
             variantSubHeadingExpression = layout.properties["variantSubHeadingExpression"],
-            showVariantDescription = layout.properties["showVariantDescription"]?.toBooleanStrictOrNull() ?: true,
             imageBackground = layout.properties["imageBackground"],
         )
     }
@@ -401,7 +400,7 @@ class LayoutSettingsManager(
         } else {
             props.remove("imageBackground")
         }
-        props["showVariantDescription"] = settings.showVariantDescription.toString()
+        props.remove("showVariantDescription")
         saveLayout(layout.copy(categoryId = categoryId ?: "default", properties = props))
     }
 

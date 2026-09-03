@@ -1872,18 +1872,6 @@ private fun VariantRow(
                             }
                         }
                     }
-
-                    if (detailSettings.showVariantDescription) {
-                        variant.details["Description"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { desc ->
-                            val formattedDesc = desc.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                            Text(
-                                text = formattedDesc,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                            )
-                        }
-                    }
                 }
             }
         }
