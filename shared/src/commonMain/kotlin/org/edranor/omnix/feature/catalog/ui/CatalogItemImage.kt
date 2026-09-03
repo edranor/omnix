@@ -91,10 +91,9 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
  */
 fun parseImageBackground(bg: String?): Color {
     return when (bg?.lowercase()) {
-        "white" -> Color.White
         "transparent" -> Color.Transparent
         "black" -> Color.Black
-        else -> Color.Black // Default to black
+        else -> Color.White // Default to white
     }
 }
 
