@@ -32,7 +32,12 @@ class DerivedFieldsHelperTest {
             }
         val schema =
             listOf(
-                FieldDefinition(name = "Size", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED, label = "Size", template = "{Width} x {Height}"),
+                FieldDefinition(
+                    name = "Size",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED,
+                    label = "Size",
+                    template = "{Width} x {Height}",
+                ),
             )
 
         val result = DerivedFieldsHelper.applyDerivedFields(details, schema)
@@ -49,7 +54,12 @@ class DerivedFieldsHelperTest {
             }
         val schema =
             listOf(
-                FieldDefinition(name = "Size", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED, label = "Size", template = "{Width} x {Height} {Units|mm}"),
+                FieldDefinition(
+                    name = "Size",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED,
+                    label = "Size",
+                    template = "{Width} x {Height} {Units|mm}",
+                ),
             )
 
         val result = DerivedFieldsHelper.applyDerivedFields(details, schema)
@@ -66,7 +76,12 @@ class DerivedFieldsHelperTest {
             }
         val schema =
             listOf(
-                FieldDefinition(name = "Size", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED, label = "Size", template = "{Width} x {Height} {Units|mm}"),
+                FieldDefinition(
+                    name = "Size",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED,
+                    label = "Size",
+                    template = "{Width} x {Height} {Units|mm}",
+                ),
             )
 
         val result = DerivedFieldsHelper.applyDerivedFields(details, schema)
@@ -81,8 +96,18 @@ class DerivedFieldsHelperTest {
             }
         val schema =
             listOf(
-                FieldDefinition(name = "Derived1", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED, label = "D1", template = null),
-                FieldDefinition(name = "Derived2", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED, label = "D2", template = "   "),
+                FieldDefinition(
+                    name = "Derived1",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED,
+                    label = "D1",
+                    template = null,
+                ),
+                FieldDefinition(
+                    name = "Derived2",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED,
+                    label = "D2",
+                    template = "   ",
+                ),
             )
 
         val result = DerivedFieldsHelper.applyDerivedFields(details, schema)

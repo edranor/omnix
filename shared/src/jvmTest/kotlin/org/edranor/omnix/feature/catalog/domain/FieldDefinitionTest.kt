@@ -38,7 +38,7 @@ class FieldDefinitionTest {
             FieldDefinition(
                 name = "TestField",
                 label = "Test Label",
-                type = "text",
+                type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                 template = "{Themes}",
                 regex = "^[A-Z]+$",
                 allowed_values = listOf("A", "B", "C"),

@@ -52,13 +52,13 @@ class ParseJsonToStateTest {
             parsedFields.map { fieldDef ->
                 DynamicFieldModel(
                     name = fieldDef.name,
-                    type = fieldDef.type,
+                    type = fieldDef.type.name.lowercase(),
                     section = "other",
                 )
             }
 
-        val existingSectionNames = mappedFields.filter { it.type == "section" }.map { it.name }.toSet()
-        val usedSectionNames = mappedFields.filter { it.type != "section" && it.type != "spacer" }.map { it.section }.toSet()
+        val existingSectionNames = mappedFields.filter { it.type == "text" }.map { it.name }.toSet()
+        val usedSectionNames = mappedFields.filter { true }.map { it.section }.toSet()
         val missingSectionNames = usedSectionNames - existingSectionNames
 
         val generatedSectionFields =

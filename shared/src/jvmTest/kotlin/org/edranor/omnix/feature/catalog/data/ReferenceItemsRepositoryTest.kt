@@ -341,7 +341,7 @@ class ReferenceItemsRepositoryTest {
                 listOf(
                     org.edranor.omnix.feature.catalog.domain.FieldDefinition(
                         name = "NewKey",
-                        type = "text",
+                        type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                     ),
                 )
 

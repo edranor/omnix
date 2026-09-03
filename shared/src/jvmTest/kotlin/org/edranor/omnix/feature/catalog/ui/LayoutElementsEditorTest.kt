@@ -28,7 +28,14 @@ class LayoutElementsEditorTest {
 
         composeTestRule.setContent {
             LayoutElementsEditor(
-                allFields = listOf(FieldDefinition(name = "title", type = "text", label = "Title")),
+                allFields =
+                    listOf(
+                        FieldDefinition(
+                            name = "title",
+                            type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                            label = "Title",
+                        ),
+                    ),
                 layoutElements = initialLayout,
                 onUpdateLayoutElements = { updatedLayouts = it },
             )
@@ -58,7 +65,14 @@ class LayoutElementsEditorTest {
 
         composeTestRule.setContent {
             LayoutElementsEditor(
-                allFields = listOf(FieldDefinition(name = "author", type = "text", label = "Author Name")),
+                allFields =
+                    listOf(
+                        FieldDefinition(
+                            name = "author",
+                            type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                            label = "Author Name",
+                        ),
+                    ),
                 layoutElements = initialLayout,
                 onUpdateLayoutElements = { updatedLayouts = it },
             )

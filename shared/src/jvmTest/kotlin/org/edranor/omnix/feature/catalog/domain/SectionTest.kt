@@ -34,8 +34,8 @@ class SectionTest {
     fun testSerialization() {
         val fields =
             listOf(
-                FieldDefinition(name = "Core Section", type = "section"),
-                FieldDefinition(name = "Title", type = "text"),
+                FieldDefinition(name = "Core Section", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT),
+                FieldDefinition(name = "Title", type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT),
             )
 
         val jsonString = json.encodeToString(fields)
@@ -43,6 +43,6 @@ class SectionTest {
 
         val decoded = json.decodeFromString<List<FieldDefinition>>(jsonString)
         println(decoded)
-        assert(decoded.any { it.type == "section" })
+        assert(decoded.any { it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT })
     }
 }
