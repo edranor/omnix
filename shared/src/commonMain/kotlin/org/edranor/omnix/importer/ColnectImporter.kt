@@ -128,7 +128,7 @@ class ColnectImporter(
         if (onMatch != null) {
             val rawCat = onMatch.groupValues[1].trim()
             categoryName = rawCat.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-            categoryId = categoryName.lowercase()
+            categoryId = categoryName.lowercase().replace(Regex("[^a-z0-9]"), "_")
             source = onMatch.groupValues[2].trim()
         } else {
             // fallbacks if regex doesn't match
