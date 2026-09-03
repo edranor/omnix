@@ -95,7 +95,7 @@ class ItemDetailsViewModel(
                     var newFaceValue = currentItem.faceValue
                     var newDenominationText = currentItem.denominationName
                     var newImageBase64: String? = null
-                    var newImageIsWatermark = false
+                    var newImageIsAltImage = false
 
                     response.updates.forEach { (k, v) ->
                         when (k) {
@@ -104,12 +104,12 @@ class ItemDetailsViewModel(
                             "face_value" -> newFaceValue = v
                             "denomination_name" -> newDenominationText = v
                             "new_image_base64" -> newImageBase64 = v
-                            "new_image_is_watermark" -> {
+                            "new_image_is_alt_image" -> {
                                 val isStamp =
                                     currentItem.categoryId?.contains("stamp", ignoreCase = true) == true ||
                                         currentItem.categoryCode?.contains("stamp", ignoreCase = true) == true ||
                                         currentItem.categoryName?.contains("stamp", ignoreCase = true) == true
-                                if (isStamp) newImageIsWatermark = (v == "1")
+                                if (isStamp) newImageIsAltImage = (v == "1")
                             }
                             else -> existingMap[k] = v
                         }
@@ -134,7 +134,7 @@ class ItemDetailsViewModel(
                         try {
                             @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
                             val imageBytes = kotlin.io.encoding.Base64.decode(base64String)
-                            addImage(imageBytes, newImageIsWatermark)
+                            addImage(imageBytes, newImageIsAltImage)
                         } catch (e: Exception) {
                             _uiEvents.emit("Failed to process returned image: ${e.message}")
                         }
@@ -526,7 +526,7 @@ class ItemDetailsViewModel(
 
     fun addImage(
         imageData: ByteArray,
-        isWatermark: Boolean = false,
+        isAltImage: Boolean = false,
     ) {
         val currentItem = item.value ?: return
         viewModelScope.launch {
@@ -537,7 +537,7 @@ class ItemDetailsViewModel(
                     itemId = currentItem.id,
                     imageData = imageData,
                     isPrimary = images.isEmpty(),
-                    isWatermark = if (isWatermark) 1L else 0L,
+                    isAltImage = if (isAltImage) 1L else 0L,
                     sortOrder = maxSort + 1,
                 )
                 loadItem(currentItem.id)
@@ -547,13 +547,13 @@ class ItemDetailsViewModel(
         }
     }
 
-    fun toggleImageWatermark(
+    fun toggleAltImage(
         imageId: String,
-        isWatermark: Boolean,
+        isAltImage: Boolean,
     ) {
         viewModelScope.launch {
             try {
-                referenceItemsRepository.setImageWatermark(imageId, isWatermark)
+                referenceItemsRepository.setAltImage(imageId, isAltImage)
                 val images = referenceItemsRepository.getImagesForReferenceItem(item.value?.id ?: "").firstOrNull() ?: emptyList()
                 _itemImages.value = images
             } catch (e: Exception) {

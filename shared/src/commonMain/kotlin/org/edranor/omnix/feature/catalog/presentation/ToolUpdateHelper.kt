@@ -34,7 +34,7 @@ object ToolUpdateHelper {
                 "issue_date" -> newIssueDate = v
                 "face_value" -> newFaceValue = v
                 "denomination_name" -> newDenominationText = v
-                "new_image_base64", "new_image_is_watermark" -> { /* Ignore, handled separately */ }
+                "new_image_base64", "new_image_is_alt_image" -> { /* Ignore, handled separately */ }
                 else -> existingMap[k] = v
             }
         }
@@ -56,7 +56,7 @@ object ToolUpdateHelper {
 
         val newlyAddedKeys =
             updates.keys.filter {
-                !item.details.containsKey(it) && it !in listOf("title", "issue_date", "face_value", "denomination_name", "new_image_base64", "new_image_is_watermark")
+                !item.details.containsKey(it) && it !in listOf("title", "issue_date", "face_value", "denomination_name", "new_image_base64", "new_image_is_alt_image")
             }
         val finalUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
 

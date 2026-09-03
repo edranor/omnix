@@ -39,7 +39,7 @@ fun EditImagesTab(
     onAddImage: (ByteArray) -> Unit,
     onSetPrimaryImage: (String) -> Unit,
     onDeleteImage: (String) -> Unit,
-    onToggleWatermark: ((String, Boolean) -> Unit)? = null,
+    onToggleAltImage: ((String, Boolean) -> Unit)? = null,
     onReorderImages: (List<String>) -> Unit,
     imageBackground: String = "black",
     onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
@@ -95,8 +95,8 @@ fun EditImagesTab(
                         ),
                     image = image,
                     isPrimary = index == 0,
-                    isWatermark = image.is_watermark == 1L,
-                    onToggleWatermark = onToggleWatermark?.let { { it(image.id, image.is_watermark != 1L) } },
+                    isAltImage = image.is_alt_image == 1L,
+                    onToggleAltImage = onToggleAltImage?.let { { it(image.id, image.is_alt_image != 1L) } },
                     onSetPrimary = {
                         // Move to index 0 instantly if "Set Primary" is clicked
                         val newList = localImages.map { it.id }.toMutableList()

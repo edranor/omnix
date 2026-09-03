@@ -38,9 +38,9 @@ fun ImageCard(
     modifier: Modifier = Modifier,
     image: org.edranor.omnix.database.Reference_item_image,
     isPrimary: Boolean,
-    isWatermark: Boolean = false,
+    isAltImage: Boolean = false,
     onSetPrimary: () -> Unit,
-    onToggleWatermark: (() -> Unit)? = null,
+    onToggleAltImage: (() -> Unit)? = null,
     onDelete: () -> Unit,
     onMoveLeft: (() -> Unit)? = null,
     onMoveRight: (() -> Unit)? = null,
@@ -105,7 +105,7 @@ fun ImageCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            if (onToggleWatermark != null) {
+                            if (onToggleAltImage != null) {
                                 TooltipBox(
                                     positionProvider =
                                         TooltipDefaults.rememberTooltipPositionProvider(
@@ -115,20 +115,20 @@ fun ImageCard(
                                         PlainTooltip(
                                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        ) { Text("Watermark") }
+                                        ) { Text("Alt Image") }
                                     },
                                     state = rememberTooltipState(),
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.clickable { onToggleWatermark() },
+                                        modifier = Modifier.clickable { onToggleAltImage() },
                                     ) {
                                         Checkbox(
-                                            checked = isWatermark,
-                                            onCheckedChange = { onToggleWatermark() },
+                                            checked = isAltImage,
+                                            onCheckedChange = { onToggleAltImage() },
                                             modifier = Modifier.scale(0.7f).size(24.dp),
                                         )
-                                        Text("Wmk", style = MaterialTheme.typography.labelSmall)
+                                        Text("Alt", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }

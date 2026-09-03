@@ -37,7 +37,7 @@ fun ReferenceItemsRepository.insertImage(
     originalFilename: String? = null,
     imageId: String? = null,
     isPrimary: Boolean = true,
-    isWatermark: Long = 0L,
+    isAltImage: Long = 0L,
     sortOrder: Long = 0,
 ): String {
     val newId = imageId ?: org.edranor.omnix.core.utils.generateUuidString()
@@ -47,7 +47,7 @@ fun ReferenceItemsRepository.insertImage(
         original_filename = originalFilename,
         image_data = imageData,
         is_primary = if (isPrimary) 1 else 0,
-        is_watermark = isWatermark,
+        is_alt_image = isAltImage,
         sort_order = sortOrder,
     )
     return newId
@@ -68,11 +68,11 @@ fun ReferenceItemsRepository.getImagesForReferenceItem(
         .mapToList(dbDispatcher)
 }
 
-suspend fun ReferenceItemsRepository.setImageWatermark(
+suspend fun ReferenceItemsRepository.setAltImage(
     imageId: String,
-    isWatermark: Boolean,
+    isAltImage: Boolean,
 ) = withContext(dbDispatcher) {
-    queries.updateImageWatermark(if (isWatermark) 1L else 0L, imageId)
+    queries.updateImageAltState(if (isAltImage) 1L else 0L, imageId)
 }
 
 suspend fun ReferenceItemsRepository.deleteReferenceItemImage(id: String) =

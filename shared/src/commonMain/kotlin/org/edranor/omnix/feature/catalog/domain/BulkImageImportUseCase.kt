@@ -96,7 +96,7 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                     }
                 } else {
                     val lowerName = originalFilename.lowercase()
-                    val isWatermark = if (lowerName.contains("watermark") || lowerName.endsWith("back") || lowerName.contains("-back")) 1L else 0L
+                    val isAltImage = if (lowerName.contains("watermark") || lowerName.endsWith("back") || lowerName.contains("-back")) 1L else 0L
                     val maxSort = database.collectiblesQueries.getImagesForReferenceItem(itemId).executeAsList().maxOfOrNull { it.sort_order } ?: -1L
 
                     database.collectiblesQueries.insertReferenceItemImage(
@@ -105,7 +105,7 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                         original_filename = originalFilename,
                         image_data = imageData,
                         is_primary = if (maxSort == -1L) 1L else 0L,
-                        is_watermark = isWatermark,
+                        is_alt_image = isAltImage,
                         sort_order = maxSort + 1,
                     )
                     hasSuccess = true

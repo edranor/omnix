@@ -718,7 +718,7 @@ fun ReferenceItemDetailsScreen(
                 onAddImage = viewModel::addImage,
                 onSetPrimaryImage = viewModel::setPrimaryImage,
                 onDeleteImage = viewModel::deleteImage,
-                onToggleWatermark = viewModel::toggleImageWatermark,
+                onToggleAltImage = viewModel::toggleAltImage,
                 onReorderImages = viewModel::reorderImages,
                 onSearchReferenceItem = { query -> viewModel.searchReferenceItems(query, currentItemForEdit.categoryId) },
             )
@@ -1902,10 +1902,10 @@ private fun VariantRow(
                     onHoverChange = { isImageHovered = it },
                 )
             }
-            if (variant.watermarkImage != null) {
+            if (variant.altImage != null) {
                 CatalogItemImage(
                     item = variant,
-                    imagePath = variant.watermarkImage,
+                    imagePath = variant.altImage,
                     modifier = Modifier.size(96.dp),
                     enableHoverZoom = true,
                     onLoadImageBlob = onLoadImageBlob,

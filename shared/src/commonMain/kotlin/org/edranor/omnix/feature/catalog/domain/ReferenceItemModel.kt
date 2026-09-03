@@ -71,7 +71,7 @@ data class CatalogReference(
  * @property sourceFullName The full name of the primary source.
  * @property allCatalogs A list of all catalog references associated with this item.
  * @property primaryImage The primary image path or URL.
- * @property watermarkImage The watermark image path or URL. The primary image path or URL.
+ * @property altImage The watermark image path or URL. The primary image path or URL.
  * @property images A list of all image paths or URLs associated with this item.
  * @property details Additional sparse metadata details stored as JSON.
  */
@@ -111,7 +111,7 @@ data class ReferenceItemModel(
     val sourceFullName: String? = null,
     val allCatalogs: List<CatalogReference> = emptyList(),
     val primaryImage: String? = null,
-    val watermarkImage: String? = null,
+    val altImage: String? = null,
     val images: List<String> = emptyList(),
     val details: JsonObject,
 ) : TableRowData {
@@ -251,7 +251,7 @@ fun org.edranor.omnix.database.GetReferenceItemsPaged.toDomainModel(): Reference
                 }
             },
         primaryImage = primary_image_path,
-        watermarkImage = watermark_image_path,
+        altImage = alt_image_path,
         images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
@@ -302,7 +302,7 @@ fun org.edranor.omnix.database.SearchReferenceItemsPaged.toDomainModel(): Refere
                 }
             },
         primaryImage = primary_image_path,
-        watermarkImage = watermark_image_path,
+        altImage = alt_image_path,
         images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
@@ -353,7 +353,7 @@ fun org.edranor.omnix.database.GetMinorVariants.toDomainModel(): ReferenceItemMo
                 }
             },
         primaryImage = primary_image_path,
-        watermarkImage = watermark_image_path,
+        altImage = alt_image_path,
         images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
@@ -404,7 +404,7 @@ fun org.edranor.omnix.database.GetMajorVariants.toDomainModel(): ReferenceItemMo
                 }
             },
         primaryImage = primary_image_path,
-        watermarkImage = watermark_image_path,
+        altImage = alt_image_path,
         images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
@@ -455,7 +455,7 @@ fun org.edranor.omnix.database.GetOverprintVariants.toDomainModel(): ReferenceIt
                 }
             },
         primaryImage = primary_image_path,
-        watermarkImage = watermark_image_path,
+        altImage = alt_image_path,
         images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
     )
@@ -505,7 +505,7 @@ fun org.edranor.omnix.database.GetReferenceItemById.toDomainModel(): ReferenceIt
                 }
             },
         primaryImage = primary_image_path,
-        watermarkImage = watermark_image_path,
+        altImage = alt_image_path,
         images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = kotlinx.serialization.json.Json.parseToJsonElement(details ?: "{}") as kotlinx.serialization.json.JsonObject,
     )
@@ -555,7 +555,7 @@ fun org.edranor.omnix.database.GetReferenceItemsByIds.toDomainModel(): Reference
                 }
             },
         primaryImage = primary_image_path,
-        watermarkImage = watermark_image_path,
+        altImage = alt_image_path,
         images = all_images_string.split("|||").filter { it.isNotBlank() },
         details = kotlinx.serialization.json.Json.parseToJsonElement(details ?: "{}") as kotlinx.serialization.json.JsonObject,
     )

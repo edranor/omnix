@@ -246,7 +246,7 @@ class CatalogViewModel(
                         updatedItem.categoryId?.contains("stamp", ignoreCase = true) == true ||
                             updatedItem.categoryCode?.contains("stamp", ignoreCase = true) == true ||
                             updatedItem.categoryName?.contains("stamp", ignoreCase = true) == true
-                    val isWatermark = isStamp && response.updates["new_image_is_watermark"] == "1"
+                    val isAltImage = isStamp && response.updates["new_image_is_alt_image"] == "1"
                     newImageBase64?.let { base64String ->
                         try {
                             @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
@@ -255,7 +255,7 @@ class CatalogViewModel(
                                 itemId = updatedItem.id,
                                 imageData = imageBytes,
                                 isPrimary = false,
-                                isWatermark = if (isWatermark) 1L else 0L,
+                                isAltImage = if (isAltImage) 1L else 0L,
                                 sortOrder = 0,
                             )
                         } catch (e: Exception) {

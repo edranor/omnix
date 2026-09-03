@@ -85,7 +85,7 @@ private fun processImageFile(
     database: org.edranor.omnix.database.OmnixDatabase,
     driver: app.cash.sqldelight.db.SqlDriver,
 ): Boolean {
-    val sourceRef = file.nameWithoutExtension.replace(Regex("-(?i)back"), "").replace(Regex("-(?i)watermark"), "")
+    val sourceRef = file.nameWithoutExtension.replace(Regex("-(?i)back"), "").replace(Regex("-(?i)altImage"), "")
     var itemId: String? = null
     var categoryId: String = ""
 
@@ -126,9 +126,9 @@ private fun processImageFile(
 
         val hasWatermarkKeywords =
             categoryId.contains("stamp", true) ||
-                file.name.contains("watermark", true) ||
+                file.name.contains("altImage", true) ||
                 file.name.contains("-back", true)
-        val isWatermark = hasWatermarkKeywords && isWatermarkImage(file)
+        val isAltImage = hasWatermarkKeywords && isAltImageImage(file)
 
         database.collectiblesQueries.insertReferenceItemImage(
             id = imageId,
@@ -136,7 +136,7 @@ private fun processImageFile(
             original_filename = file.name,
             image_data = fileBytes,
             is_primary = isPrimary,
-            is_watermark = if (isWatermark) 1L else 0L,
+            is_alt_image = if (isAltImage) 1L else 0L,
             sort_order = newSortOrder,
         )
         println("Linked ${file.name} to item ID: $itemId")
@@ -147,9 +147,9 @@ private fun processImageFile(
     }
 }
 
-private fun isWatermarkImage(file: File): Boolean {
+private fun isAltImageImage(file: File): Boolean {
     val nameLower = file.name.lowercase()
-    if (nameLower.contains("watermark") || nameLower.contains("-back")) return true
+    if (nameLower.contains("altImage") || nameLower.contains("-back")) return true
 
     val img =
         try {
@@ -178,5 +178,5 @@ private fun isWatermarkImage(file: File): Boolean {
         }
     }
     val colorRatio = colorPixels.toDouble() / totalPixels
-    return colorRatio < 0.1 // Less than 10% color = watermark
+    return colorRatio < 0.1 // Less than 10% color = altImage
 }

@@ -97,7 +97,7 @@ fun EditItemDialog(
     onAddImage: (ByteArray) -> Unit,
     onSetPrimaryImage: (String) -> Unit,
     onDeleteImage: (String) -> Unit,
-    onToggleWatermark: (String, Boolean) -> Unit,
+    onToggleAltImage: (String, Boolean) -> Unit,
     onReorderImages: (List<String>) -> Unit,
     onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
 ) {
@@ -448,7 +448,7 @@ fun EditItemDialog(
                                         onAddImage,
                                         onSetPrimaryImage,
                                         onDeleteImage,
-                                        onToggleWatermark,
+                                        onToggleAltImage,
                                         onReorderImages,
                                         imageBackground = "black",
                                     )
