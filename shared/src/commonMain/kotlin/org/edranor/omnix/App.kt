@@ -313,7 +313,7 @@ fun App(
                                     modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                                 )
                                 NavigationDrawerItem(
-                                    label = { Text("Core Fields Schema...") },
+                                    label = { Text("Core Fields Default Schema...") },
                                     selected = false,
                                     onClick = {
                                         showCoreSchemaEditor = true
