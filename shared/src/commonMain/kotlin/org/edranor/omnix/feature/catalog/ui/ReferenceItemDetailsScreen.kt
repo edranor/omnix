@@ -993,15 +993,18 @@ private fun DetailsTab(
 
                     var valStr = getFieldValue(fieldDef).value ?: ""
                     if (valStr.isBlank() || valStr == "n/a") valStr = fallback
-
                     derivedValue = derivedValue.replace(match.value, valStr)
                 }
+
+                val fieldNode = detailSettings?.layoutElements?.filterIsInstance<org.edranor.omnix.ui.components.table.FieldNode>()?.find { it.id.equals(field.name, ignoreCase = true) }
+                val finalAlign = fieldNode?.alignment ?: columnAlignments[field.name]?.name?.lowercase() ?: "left"
+
                 return DetailFieldData(
                     field.label ?: field.name,
                     derivedValue,
                     wStr,
                     false,
-                    columnAlignments[field.name]?.name?.lowercase() ?: "left",
+                    finalAlign,
                     false,
                 )
             }
@@ -1029,12 +1032,16 @@ private fun DetailsTab(
                         v
                     }
                 }
+            val fieldNode = detailSettings?.layoutElements?.filterIsInstance<org.edranor.omnix.ui.components.table.FieldNode>()?.find { it.id.equals(field.name, ignoreCase = true) }
+            val finalAlign = fieldNode?.alignment ?: columnAlignments[field.name]?.name?.lowercase() ?: "left"
+            val wrapValue = fieldNode?.wrap ?: true
+
             return DetailFieldData(
                 field.label ?: field.name,
                 baseValue,
                 wStr,
-                false,
-                columnAlignments[field.name]?.name?.lowercase() ?: "left",
+                wrapValue,
+                finalAlign,
                 false,
             )
         }
