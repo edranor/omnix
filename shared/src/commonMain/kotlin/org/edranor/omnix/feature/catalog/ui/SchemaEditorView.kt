@@ -69,6 +69,16 @@ fun SchemaEditorView(
             )
         }
 
+    val allSuggestedFields =
+        remember(suggestedFields, currentSchema.size) {
+            val currentKeys = currentSchema.map { it.field.name.lowercase() }
+            val stdFields =
+                org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA
+                    .map { it.name }
+                    .filter { it.lowercase() !in currentKeys && it !in suggestedFields }
+            (stdFields + suggestedFields).sortedBy { it.lowercase() }
+        }
+
     fun sortSchema() {
         currentSchema.sortWith(
             compareBy({ it.field.ignored }, {
@@ -231,16 +241,17 @@ fun SchemaEditorView(
                                             singleLine = true,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
-                                        if (suggestedFields.isNotEmpty()) {
+                                        if (allSuggestedFields.isNotEmpty()) {
                                             Spacer(modifier = Modifier.height(16.dp))
-                                            Text("Orphan Fields from Database:", style = MaterialTheme.typography.labelMedium)
+                                            Text("Suggested Fields:", style = MaterialTheme.typography.labelMedium)
                                             Spacer(modifier = Modifier.height(8.dp))
-                                            androidx.compose.foundation.lazy.LazyRow(
+                                            @OptIn(ExperimentalLayoutApi::class)
+                                            FlowRow(
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                                 modifier = Modifier.fillMaxWidth(),
                                             ) {
-                                                items(suggestedFields.size) { index ->
-                                                    val field = suggestedFields[index]
+                                                allSuggestedFields.forEach { field ->
                                                     SuggestionChip(
                                                         onClick = { newFieldName = field },
                                                         label = { Text(field) },
@@ -253,13 +264,19 @@ fun SchemaEditorView(
                                 confirmButton = {
                                     Button(onClick = {
                                         if (newFieldName.isNotBlank()) {
+                                            val fieldName = newFieldName.trim()
+                                            val defaultMatch =
+                                                org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
+                                                    .DEFAULT_SCHEMA
+                                                    .find { it.name.equals(fieldName, ignoreCase = true) }
                                             currentSchema.add(
                                                 EditorField(
                                                     field =
-                                                        FieldDefinition(
-                                                            name = newFieldName.trim(),
-                                                            type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
-                                                        ),
+                                                        defaultMatch?.copy(ignored = false)
+                                                            ?: FieldDefinition(
+                                                                name = fieldName,
+                                                                type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                                                            ),
                                                 ),
                                             )
                                             sortSchema()
@@ -540,7 +557,11 @@ fun SchemaEditorView(
                                                 )
                                             }
 
-                                            if (field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT || field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.NUMBER || field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS) {
+                                            if (
+                                                field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT ||
+                                                field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.NUMBER ||
+                                                field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS
+                                            ) {
                                                 OutlinedTextField(
                                                     value = field.allowed_values?.joinToString(", ") ?: "",
                                                     onValueChange = { t ->

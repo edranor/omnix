@@ -38,6 +38,8 @@ object FormulaBindings {
             "country.iso_code" to "countryCode",
             "country code" to "countryCode",
             "country.code" to "countryCode",
+            "iso code" to "countryCode",
+            "short name" to "countryShortName",
             "issue.year" to "issueYear",
             "issue year" to "issueYear",
             "year" to "issueYear",

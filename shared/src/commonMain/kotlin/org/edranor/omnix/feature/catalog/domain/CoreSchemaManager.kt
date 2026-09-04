@@ -162,6 +162,20 @@ class CoreSchemaManager(
                     core_mapping = "country",
                 ),
                 FieldDefinition(
+                    "Country Code",
+                    "ISO Code",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "country.code",
+                    ignored = true,
+                ),
+                FieldDefinition(
+                    "Short Name",
+                    "Short Name",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "country.short_name",
+                    ignored = true,
+                ),
+                FieldDefinition(
                     "Issue Year",
                     "Year",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.NUMBER,
