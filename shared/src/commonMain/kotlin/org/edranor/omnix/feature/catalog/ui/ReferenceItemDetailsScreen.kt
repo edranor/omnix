@@ -608,7 +608,11 @@ fun ReferenceItemDetailsScreen(
                                     tonalElevation = 2.dp,
                                     shadowElevation = 8.dp,
                                 ) {
-                                    var suggestedFields by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<String>>(emptyList()) }
+                                    var suggestedFields by androidx.compose.runtime.remember {
+                                        androidx.compose.runtime.mutableStateOf<List<String>>(
+                                            emptyList(),
+                                        )
+                                    }
                                     val activeCat = item?.categoryId
                                     androidx.compose.runtime.LaunchedEffect(activeCat, showSchemaEditor) {
                                         if (showSchemaEditor) {
@@ -996,7 +1000,10 @@ private fun DetailsTab(
                     derivedValue = derivedValue.replace(match.value, valStr)
                 }
 
-                val fieldNode = detailSettings?.layoutElements?.filterIsInstance<org.edranor.omnix.ui.components.table.FieldNode>()?.find { it.id.equals(field.name, ignoreCase = true) }
+                val fieldNode =
+                    detailSettings?.layoutElements?.filterIsInstance<org.edranor.omnix.ui.components.table.FieldNode>()?.find {
+                        it.id.equals(field.name, ignoreCase = true)
+                    }
                 val finalAlign = fieldNode?.alignment ?: columnAlignments[field.name]?.name?.lowercase() ?: "left"
 
                 return DetailFieldData(
@@ -1032,7 +1039,10 @@ private fun DetailsTab(
                         v
                     }
                 }
-            val fieldNode = detailSettings?.layoutElements?.filterIsInstance<org.edranor.omnix.ui.components.table.FieldNode>()?.find { it.id.equals(field.name, ignoreCase = true) }
+            val fieldNode =
+                detailSettings?.layoutElements?.filterIsInstance<org.edranor.omnix.ui.components.table.FieldNode>()?.find {
+                    it.id.equals(field.name, ignoreCase = true)
+                }
             val finalAlign = fieldNode?.alignment ?: columnAlignments[field.name]?.name?.lowercase() ?: "left"
             val wrapValue = fieldNode?.wrap ?: true
 

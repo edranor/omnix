@@ -73,14 +73,7 @@ fun AdvancedSortDialog(
 ) {
     val fieldGroups =
         remember(dynamicDetailFields, showInventoryFields) {
-            val detailsMap =
-                (
-                    listOf(
-                        "Series", "Themes", "Color", "Composition", "Format", "Shape",
-                        "Emission", "Watermark", "Printer", "Perforation", "Paper",
-                        "Gum", "Orientation", "Weight", "Edge", "Currency", "Size",
-                    ) + dynamicDetailFields
-                ).distinct().sorted().associateWith { it }
+            val detailsMap = dynamicDetailFields.distinct().sorted().associateWith { it }
 
             val groups =
                 mutableMapOf(

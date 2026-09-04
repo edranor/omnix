@@ -172,7 +172,7 @@ class DynamicQueryBuilder {
             "dataset_id" -> "c.dataset_id"
             "inventory_id" -> "i.id"
             "id" -> "c.id"
-            else -> null
+            else -> "json_extract(c.details, '$.$field')"
         }
     }
 }

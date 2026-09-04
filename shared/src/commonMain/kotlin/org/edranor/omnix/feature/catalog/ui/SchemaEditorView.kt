@@ -229,7 +229,7 @@ fun SchemaEditorView(
                                             onValueChange = { newFieldName = it },
                                             label = { Text("Field Name") },
                                             singleLine = true,
-                                            modifier = Modifier.fillMaxWidth()
+                                            modifier = Modifier.fillMaxWidth(),
                                         )
                                         if (suggestedFields.isNotEmpty()) {
                                             Spacer(modifier = Modifier.height(16.dp))
@@ -237,13 +237,13 @@ fun SchemaEditorView(
                                             Spacer(modifier = Modifier.height(8.dp))
                                             androidx.compose.foundation.lazy.LazyRow(
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                modifier = Modifier.fillMaxWidth()
+                                                modifier = Modifier.fillMaxWidth(),
                                             ) {
                                                 items(suggestedFields.size) { index ->
                                                     val field = suggestedFields[index]
                                                     SuggestionChip(
                                                         onClick = { newFieldName = field },
-                                                        label = { Text(field) }
+                                                        label = { Text(field) },
                                                     )
                                                 }
                                             }

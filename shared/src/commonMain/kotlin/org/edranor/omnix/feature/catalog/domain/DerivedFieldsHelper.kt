@@ -46,8 +46,8 @@ object DerivedFieldsHelper {
             val template = derivedField.template ?: return@forEach
             var result = template
 
-            // Replace {FieldName} or {FieldName|FallbackValue} with the actual value from details
-            val regex = Regex("\\{([^}]+)\\}")
+            // Replace ${FieldName} or ${FieldName|FallbackValue} with the actual value from details
+            val regex = Regex("\\$\\{([^}]+)\\}")
             val matches = regex.findAll(template)
 
             for (match in matches) {

@@ -47,11 +47,16 @@ class CountriesRepository(
             val customPath = null // databaseSettingsRepository not available
             // ("default_layouts_location")
             val blueprintsDir = if (customPath.isNullOrBlank()) org.edranor.omnix.core.utils.ExternalToolsLauncher().getLayoutsDir() else customPath
-            val jsonFiles = org.edranor.omnix.core.utils.ExternalToolsLauncher().listJsonFiles(blueprintsDir).filter { filename -> filename.endsWith("_reference_data.json") }
+            val jsonFiles =
+                org.edranor.omnix.core.utils.ExternalToolsLauncher().listJsonFiles(blueprintsDir).filter {
+                        filename ->
+                    filename.endsWith("_reference_data.json")
+                }
 
-            val fileOverrides = jsonFiles.map { filename ->
-                manager.getOverrides(filename)
-            }
+            val fileOverrides =
+                jsonFiles.map { filename ->
+                    manager.getOverrides(filename)
+                }
 
             val allOverrides = listOf(defaultOverrides) + fileOverrides
 

@@ -113,7 +113,6 @@ class CatalogLayoutViewModel(
                     fields.filter {
                         it.name.equals("image", ignoreCase = true) || it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE
                     }
-
             } catch (e: Exception) {
                 // Ignore parse errors
             }
@@ -405,8 +404,13 @@ class CatalogLayoutViewModel(
             }
         }
 
-        // removed saveAllColumns
-        // removed saveVisibleColumns
+        val scope = if (isTable) org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_TABLE else org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD
+        settingsManager.saveFieldOrder(
+            activeCategoryId.value,
+            scope,
+            list.map { it.id },
+            activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
+        )
     }
 
     fun resetTableToBlueprint() {

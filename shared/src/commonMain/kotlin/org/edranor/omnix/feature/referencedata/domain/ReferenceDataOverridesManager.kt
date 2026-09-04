@@ -6,7 +6,11 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
 
 class ReferenceDataOverridesManager {
     private val jsonParser = Json { ignoreUnknownKeys = true }
-    private val jsonSerializer = Json { encodeDefaults = true; prettyPrint = true }
+    private val jsonSerializer =
+        Json {
+            encodeDefaults = true
+            prettyPrint = true
+        }
     private val launcher = ExternalToolsLauncher()
 
     fun getOverrides(

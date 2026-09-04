@@ -41,7 +41,7 @@ fun FormulaEditorDialog(
                 ) {
                     availableFields.forEach { field ->
                         AssistChip(
-                            onClick = { text += "{$field}" },
+                            onClick = { text += "\${$field}" },
                             label = { Text(field) },
                         )
                     }

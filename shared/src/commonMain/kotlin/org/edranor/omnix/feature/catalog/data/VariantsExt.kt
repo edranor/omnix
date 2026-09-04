@@ -336,11 +336,20 @@ suspend fun ReferenceItemsRepository.reapplySchemaToCategory(
                                 "country" to (item.country_name ?: ""),
                                 "publisher" to (item.default_catalog_full_name ?: item.default_catalog_name ?: ""),
                             )
+
+                        val model = item.toDomainModel()
+                        val contextJson =
+                            kotlinx.serialization.json.Json.encodeToJsonElement(
+                                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel.serializer(),
+                                model,
+                            ) as kotlinx.serialization.json.JsonObject
+
                         val newDetails =
                             org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
-                                detailsObj,
-                                schema,
-                                nativeFields,
+                                details = detailsObj,
+                                schema = schema,
+                                nativeFields = nativeFields,
+                                itemContext = contextJson,
                             )
 
                         queries.updateReferenceItem(

@@ -92,7 +92,6 @@ fun SchemaEditorWrapper(
         )
     }
 
-
     var suggestedFields by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<String>>(emptyList()) }
     androidx.compose.runtime.LaunchedEffect(categoryId) {
         if (onFetchOrphanKeys != null) {

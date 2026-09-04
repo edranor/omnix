@@ -363,7 +363,7 @@ fun main() {
                 var exportedPath by remember { mutableStateOf<String?>(null) }
                 var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
                 var showDeleteDatabaseDialog by remember { mutableStateOf(false) }
-                
+
                 var fileRefreshTrigger by remember { mutableStateOf(0) }
                 var dbFilesRefreshTrigger by remember { mutableStateOf(0) }
                 var showImportDialog by remember { mutableStateOf(false) }
@@ -445,7 +445,6 @@ fun main() {
                         onDeleteDatabaseRequested = {
                             showDeleteDatabaseDialog = true
                         },
-
                         onExitRequested = {
                             saveWindowState(prefs, windowState)
                             exitApplication()
@@ -585,8 +584,6 @@ fun main() {
                                 },
                             )
                         }
-
-
 
                         if (showImportDialog) {
                             val transferDir = getTransferLocation(appSettingsPrefs)

@@ -53,22 +53,28 @@ class CategoriesRepository(
 
             val customPath = databaseSettingsRepository?.getSetting("default_layouts_location")
             val blueprintsDir = if (customPath.isNullOrBlank()) org.edranor.omnix.core.utils.ExternalToolsLauncher().getLayoutsDir() else customPath
-            val jsonFiles = org.edranor.omnix.core.utils.ExternalToolsLauncher().listJsonFiles(blueprintsDir).filter { filename -> filename.endsWith("_reference_data.json") }
+            val jsonFiles =
+                org.edranor.omnix.core.utils.ExternalToolsLauncher().listJsonFiles(blueprintsDir).filter {
+                        filename ->
+                    filename.endsWith("_reference_data.json")
+                }
 
-            val fileOverrides = jsonFiles.map { filename ->
-                manager.getOverrides(filename)
-            }
+            val fileOverrides =
+                jsonFiles.map { filename ->
+                    manager.getOverrides(filename)
+                }
 
             val allOverrides = listOf(defaultOverrides) + fileOverrides
 
             val allCategories = allOverrides.flatMap { it.categories }
             val globalDefault = allOverrides.firstNotNullOfOrNull { it.globalDefaultCatalog }
-            overridesCache = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides(
-                globalDefaultCatalog = globalDefault,
-                categories = allCategories,
-                countries = emptyList(),
-                denominations = emptyList()
-            )
+            overridesCache =
+                org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides(
+                    globalDefaultCatalog = globalDefault,
+                    categories = allCategories,
+                    countries = emptyList(),
+                    denominations = emptyList(),
+                )
         }
         return overridesCache!!
     }
@@ -135,12 +141,12 @@ class CategoriesRepository(
      */
     fun upsertCategory(category: org.edranor.omnix.feature.referencedata.domain.CategoryModel) {
         val existing = category.code?.let { getCategoryByCode(it) }
-        
+
         val finalCode = category.code ?: existing?.code
         val overrideCatalog = finalCode?.let { getOverrides().categories.find { cat -> cat.code == it }?.defaultCatalog }
         val catalogToUse = overrideCatalog ?: category.defaultCatalogId ?: existing?.defaultCatalogId
         val finalCatalogId = resolvePublisherId(catalogToUse)
-        
+
         queries.upsertCategory(
             category.id,
             category.code,

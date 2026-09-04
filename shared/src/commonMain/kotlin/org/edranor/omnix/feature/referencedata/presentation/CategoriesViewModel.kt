@@ -28,9 +28,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.data.*
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
+import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 
@@ -55,7 +55,6 @@ class CategoriesViewModel(
         println("publishersRepository: $publishersRepository")
         println("referenceItemsRepository: $referenceItemsRepository")
     }
-
 
     private val _appError = MutableStateFlow<String?>(null)
 
@@ -152,30 +151,35 @@ class CategoriesViewModel(
      * @param schemaDefinition The schema definition JSON string.
      * @param defaultCatalogId The optional default catalog ID for this category.
      */
-    suspend fun getOrphanKeys(categoryId: String): List<String> = withContext(defaultDispatcher) {
-        println("Fetching orphans for categoryId: $categoryId")
-        if (referenceItemsRepository == null) {
-            println("ERROR: referenceItemsRepository is NULL!")
+    suspend fun getOrphanKeys(categoryId: String): List<String> =
+        withContext(defaultDispatcher) {
+            println("Fetching orphans for categoryId: $categoryId")
+            if (referenceItemsRepository == null) {
+                println("ERROR: referenceItemsRepository is NULL!")
+            }
+            val allKeys = referenceItemsRepository?.getDynamicKeysForCategory(categoryId) ?: emptySet()
+            println("Found allKeys: $allKeys")
+
+            val category =
+                repository?.getCategoryById(categoryId) ?: return@withContext emptyList<String>().also {
+                    println("ERROR: category is NULL!")
+                }
+
+            val existingKeys =
+                try {
+                    Json { ignoreUnknownKeys = true }.decodeFromString<List<FieldDefinition>>(category.schemaDefinition)
+                        .map { it.name.lowercase() }
+                        .toSet()
+                } catch (e: Exception) {
+                    println("ERROR decoding schema: ${e.message}")
+                    emptySet()
+                }
+            println("Existing keys: $existingKeys")
+
+            val orphans = allKeys.filter { it.lowercase() !in existingKeys }.sorted()
+            println("Returning orphans: $orphans")
+            orphans
         }
-        val allKeys = referenceItemsRepository?.getDynamicKeysForCategory(categoryId) ?: emptySet()
-        println("Found allKeys: $allKeys")
-        
-        val category = repository?.getCategoryById(categoryId) ?: return@withContext emptyList<String>().also { println("ERROR: category is NULL!") }
-        
-        val existingKeys = try {
-            Json { ignoreUnknownKeys = true }.decodeFromString<List<FieldDefinition>>(category.schemaDefinition)
-                .map { it.name.lowercase() }
-                .toSet()
-        } catch (e: Exception) {
-            println("ERROR decoding schema: ${e.message}")
-            emptySet()
-        }
-        println("Existing keys: $existingKeys")
-        
-        val orphans = allKeys.filter { it.lowercase() !in existingKeys }.sorted()
-        println("Returning orphans: $orphans")
-        orphans
-    }
 
     fun saveCategory(
         code: String,

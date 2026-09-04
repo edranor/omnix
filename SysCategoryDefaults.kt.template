@@ -29,7 +29,7 @@ object SysCategoryDefaults {
   {
     "name": "Source Info",
     "type": "derived",
-    "template": "{Data Source}:{Source ref}",
+    "template": "${Data Source}:${Source ref}",
     "read_only": true,
     "visibility": {
       "in_lists": false,
@@ -111,7 +111,7 @@ object SysCategoryDefaults {
   {
     "name": "Tags",
     "type": "derived",
-    "template": "{Themes}",
+    "template": "${Themes}",
     "visibility": {
       "in_lists": false,
       "in_details": false,
@@ -231,7 +231,7 @@ object SysCategoryDefaults {
   {
     "name": "Source Info",
     "type": "derived",
-    "template": "{Data Source}:{Source ref}",
+    "template": "${Data Source}:${Source ref}",
     "read_only": true,
     "visibility": {
       "in_lists": false,
@@ -313,7 +313,7 @@ object SysCategoryDefaults {
   {
     "name": "Tags",
     "type": "derived",
-    "template": "{Themes}",
+    "template": "${Themes}",
     "visibility": {
       "in_lists": false,
       "in_details": false,
@@ -433,7 +433,7 @@ object SysCategoryDefaults {
   {
     "name": "Source Info",
     "type": "derived",
-    "template": "{Data Source}:{Source ref}",
+    "template": "${Data Source}:${Source ref}",
     "read_only": true,
     "visibility": {
       "in_lists": false,
@@ -515,7 +515,7 @@ object SysCategoryDefaults {
   {
     "name": "Tags",
     "type": "derived",
-    "template": "{Themes}",
+    "template": "${Themes}",
     "visibility": {
       "in_lists": false,
       "in_details": false,
@@ -913,7 +913,7 @@ object SysCategoryDefaults {
   {
     "name": "Source Info",
     "type": "derived",
-    "template": "{Data Source}:{Source ref}",
+    "template": "${Data Source}:${Source ref}",
     "read_only": true,
     "visibility": {
       "in_lists": false,
@@ -995,7 +995,7 @@ object SysCategoryDefaults {
   {
     "name": "Tags",
     "type": "derived",
-    "template": "{Themes}",
+    "template": "${Themes}",
     "visibility": {
       "in_lists": false,
       "in_details": false,
@@ -1382,7 +1382,7 @@ object SysCategoryDefaults {
   {
     "name": "Source Info",
     "type": "derived",
-    "template": "{Data Source}:{Source ref}",
+    "template": "${Data Source}:${Source ref}",
     "read_only": true,
     "visibility": {
       "in_lists": false,
@@ -1464,7 +1464,7 @@ object SysCategoryDefaults {
   {
     "name": "Tags",
     "type": "derived",
-    "template": "{Themes}",
+    "template": "${Themes}",
     "visibility": {
       "in_lists": false,
       "in_details": false,

@@ -180,11 +180,11 @@ fun App(
             if (showImportOverridesEditor) {
                 androidx.compose.ui.window.Dialog(
                     onDismissRequest = { showImportOverridesEditor = false },
-                    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+                    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
                 ) {
                     androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize()) {
                         org.edranor.omnix.feature.referencedata.ui.ImportOverridesEditor(
-                            onClose = { showImportOverridesEditor = false }
+                            onClose = { showImportOverridesEditor = false },
                         )
                     }
                 }
@@ -297,7 +297,6 @@ fun App(
                                     },
                                     modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                                 )
-
 
                                 HorizontalDivider(modifier = Modifier.padding(start = 32.dp, end = 16.dp, top = 8.dp, bottom = 4.dp))
                                 Text(
@@ -480,7 +479,7 @@ fun App(
                             org.edranor.omnix.feature.catalog.ui.BlueprintManagerScreen(
                                 viewModel = org.koin.compose.koinInject(),
                                 modifier = Modifier.fillMaxSize(),
-                                onClose = { currentDestination = AppDestination.Catalog }
+                                onClose = { currentDestination = AppDestination.Catalog },
                             )
                         is AppDestination.Settings ->
                             SettingsScreen(

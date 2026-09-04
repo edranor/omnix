@@ -87,7 +87,7 @@ class CatalogViewModelTest {
         runTest {
             val layoutViewModel = CatalogLayoutViewModel(settingsRepository, databaseSettingsRepository, repository, categoriesRepository)
             layoutViewModel.setActiveCategory("dummyId")
-            
+
             // Find a column that is currently visible to toggle off
             val visibleCols = layoutViewModel.state.value.tableSettings.visibleColumns
             if (visibleCols.isEmpty()) return@runTest

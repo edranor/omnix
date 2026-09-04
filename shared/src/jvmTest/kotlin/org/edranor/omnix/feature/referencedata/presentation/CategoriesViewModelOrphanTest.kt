@@ -5,7 +5,8 @@ import org.junit.Test
 
 class CategoriesViewModelOrphanTest {
     @Test
-    fun testGetOrphans() = runBlocking {
-        println("We need a mock or the real DB to test.")
-    }
+    fun testGetOrphans() =
+        runBlocking {
+            println("We need a mock or the real DB to test.")
+        }
 }

@@ -36,7 +36,7 @@ class DerivedFieldsHelperTest {
                     name = "Size",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED,
                     label = "Size",
-                    template = "{Width} x {Height}",
+                    template = "\${Width} x \${Height}",
                 ),
             )
 
@@ -58,7 +58,7 @@ class DerivedFieldsHelperTest {
                     name = "Size",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED,
                     label = "Size",
-                    template = "{Width} x {Height} {Units|mm}",
+                    template = "\${Width} x \${Height} \${Units|mm}",
                 ),
             )
 
@@ -80,7 +80,7 @@ class DerivedFieldsHelperTest {
                     name = "Size",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED,
                     label = "Size",
-                    template = "{Width} x {Height} {Units|mm}",
+                    template = "\${Width} x \${Height} \${Units|mm}",
                 ),
             )
 
@@ -112,5 +112,25 @@ class DerivedFieldsHelperTest {
 
         val result = DerivedFieldsHelper.applyDerivedFields(details, schema)
         assertEquals(1, result.size) // Only color, derived ones ignored
+    }
+
+    @Test
+    fun testApplyDerivedFields_WithCountryAlias() {
+        val details = buildJsonObject {}
+        val schema =
+            listOf(
+                FieldDefinition(
+                    name = "GroupHeader",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED,
+                    label = "GroupHeader",
+                    template = "\${Country}",
+                ),
+            )
+        val itemContext =
+            buildJsonObject {
+                put("countryName", "France")
+            }
+        val result = DerivedFieldsHelper.applyDerivedFields(details, schema, itemContext = itemContext)
+        assertEquals("France", (result["GroupHeader"] as JsonPrimitive).content)
     }
 }

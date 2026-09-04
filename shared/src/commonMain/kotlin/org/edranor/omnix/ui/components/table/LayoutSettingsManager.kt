@@ -188,6 +188,27 @@ class LayoutSettingsManager(
         saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
     }
 
+    fun saveFieldOrder(
+        categoryId: String?,
+        scope: LayoutScope,
+        orderedFieldIds: List<String>,
+        categoryCode: String? = null,
+    ) {
+        val layout = loadLayout(categoryId, scope, categoryCode)
+        val currentFields = layout.template.associateBy { it.name }.toMutableMap()
+
+        val newFields = mutableListOf<org.edranor.omnix.feature.catalog.domain.LayoutField>()
+        for (id in orderedFieldIds) {
+            val field = currentFields.remove(id) ?: org.edranor.omnix.feature.catalog.domain.LayoutField(name = id, visible = true)
+            newFields.add(field)
+        }
+
+        // Add any remaining fields that were not explicitly ordered to the end
+        newFields.addAll(currentFields.values)
+
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", template = newFields))
+    }
+
     fun updateFieldAlignment(
         categoryId: String?,
         scope: LayoutScope,
