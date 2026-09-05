@@ -1021,13 +1021,13 @@ private fun DetailsTab(
                     "country" -> item.displayCountry
                     "title" -> item.title
                     "catalog_code" -> item.catalogCode ?: "n/a"
-                    "source id" -> item.sourceRef
+                    "source id", "source_id", "source_ref" -> item.sourceRef
                     "data_source" -> item.sourceFullName ?: item.sourceCode
                     "data_source_code" -> item.sourceCode
                     "publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
-                    "issue date" -> item.issueDate
-                    "issue year" -> item.issueYear?.toString() ?: ""
-                    "face value" -> item.displayFaceValue
+                    "issue date", "issue_date", "issued" -> item.issueDate
+                    "issue year", "issue_year" -> item.issueYear?.toString() ?: ""
+                    "face value", "face_value" -> item.displayFaceValue
                     "denomination" -> item.displayDenominationName
                     "variant", "major_variant", "minor_variant", "overprint" -> item.majorVariantRootSourceRef ?: item.minorVariantRootSourceRef ?: item.overprintRootSourceRef
                     else -> {

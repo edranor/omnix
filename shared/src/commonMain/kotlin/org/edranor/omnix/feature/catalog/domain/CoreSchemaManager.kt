@@ -217,6 +217,42 @@ class CoreSchemaManager(
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                     core_mapping = "publisher",
                 ),
+                FieldDefinition(
+                    "Face Value",
+                    "Face Value",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "face_value",
+                ),
+                FieldDefinition(
+                    "Denomination",
+                    "Denomination",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "denomination",
+                ),
+                FieldDefinition(
+                    "Variant",
+                    "Variant",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "variant",
+                ),
+                FieldDefinition(
+                    "Major Variant",
+                    "Major Variant",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "major_variant",
+                ),
+                FieldDefinition(
+                    "Minor Variant",
+                    "Minor Variant",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "minor_variant",
+                ),
+                FieldDefinition(
+                    "Overprint",
+                    "Overprint",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "overprint",
+                ),
             )
     }
 }

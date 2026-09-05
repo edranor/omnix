@@ -16,7 +16,6 @@
  */
 
 package org.edranor.omnix.feature.catalog.ui
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
@@ -68,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
@@ -733,6 +734,7 @@ fun ColumnSettingsPanel(
  * @param onColumnAlignmentToggle Callback invoked when the column's alignment is toggled.
  * @param onAbbreviationChange Callback invoked when the abbreviation is changed.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 private fun ColumnSettingsRow(
@@ -753,9 +755,11 @@ private fun ColumnSettingsRow(
     onAbbreviationChange: (TableColumn, String) -> Unit,
 ) {
     var isExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val bringIntoViewRequester = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
+        modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall).bringIntoViewRequester(bringIntoViewRequester),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -770,7 +774,15 @@ private fun ColumnSettingsRow(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .clickable { isExpanded = !isExpanded }
+                        .clickable {
+                            isExpanded = !isExpanded
+                            if (isExpanded) {
+                                coroutineScope.launch {
+                                    kotlinx.coroutines.delay(200) // Wait for AnimatedVisibility
+                                    bringIntoViewRequester.bringIntoView()
+                                }
+                            }
+                        }
                         .padding(Dimens.paddingSmall),
                 verticalAlignment = Alignment.Top,
             ) {
@@ -799,7 +811,15 @@ private fun ColumnSettingsRow(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = {
+                    isExpanded = !isExpanded
+                    if (isExpanded) {
+                        coroutineScope.launch {
+                            kotlinx.coroutines.delay(200)
+                            bringIntoViewRequester.bringIntoView()
+                        }
+                    }
+                }, modifier = Modifier.size(32.dp)) {
                     Icon(
                         if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                         contentDescription = "Expand",

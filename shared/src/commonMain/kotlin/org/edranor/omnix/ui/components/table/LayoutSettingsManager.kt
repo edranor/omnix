@@ -38,7 +38,7 @@ class LayoutSettingsManager(
         if (allColMap.containsKey(id)) return allColMap[id]
 
         // Core schema unification migration
-        val baseName = id
+        val baseName = id.removePrefix("fix_").removePrefix("dyn_")
 
         // 1. First try matching the raw un-prefixed name directly (exact case)
         if (allColMap.containsKey(baseName)) return allColMap[baseName]
@@ -179,9 +179,18 @@ class LayoutSettingsManager(
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val fields = layout.template.toMutableList()
-        val index = fields.indexOfFirst { it.name == fieldId }
-        if (index != -1) {
-            fields[index] = fields[index].copy(visible = visible)
+        val cleanFieldId = fieldId.removePrefix("fix_").removePrefix("dyn_")
+        val matchingIndices =
+            fields.indices.filter {
+                fields[it].name.removePrefix("fix_").removePrefix("dyn_").equals(cleanFieldId, ignoreCase = true)
+            }
+        if (matchingIndices.isNotEmpty()) {
+            val firstIndex = matchingIndices.first()
+            fields[firstIndex] = fields[firstIndex].copy(name = fieldId, visible = visible)
+            // Remove any duplicates starting from the back
+            for (i in matchingIndices.drop(1).reversed()) {
+                fields.removeAt(i)
+            }
         } else {
             fields.add(LayoutField(name = fieldId, visible = visible))
         }
@@ -195,12 +204,13 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val currentFields = layout.template.associateBy { it.name }.toMutableMap()
+        val currentFields = layout.template.associateBy { it.name.removePrefix("fix_").removePrefix("dyn_").lowercase() }.toMutableMap()
 
         val newFields = mutableListOf<org.edranor.omnix.feature.catalog.domain.LayoutField>()
         for (id in orderedFieldIds) {
-            val field = currentFields.remove(id) ?: org.edranor.omnix.feature.catalog.domain.LayoutField(name = id, visible = true)
-            newFields.add(field)
+            val key = id.removePrefix("fix_").removePrefix("dyn_").lowercase()
+            val field = currentFields.remove(key) ?: org.edranor.omnix.feature.catalog.domain.LayoutField(name = id, visible = true)
+            newFields.add(field.copy(name = id))
         }
 
         // Add any remaining fields that were not explicitly ordered to the end
@@ -218,9 +228,17 @@ class LayoutSettingsManager(
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val fields = layout.template.toMutableList()
-        val index = fields.indexOfFirst { it.name == fieldId }
-        if (index != -1) {
-            fields[index] = fields[index].copy(alignment = alignment)
+        val cleanFieldId = fieldId.removePrefix("fix_").removePrefix("dyn_")
+        val matchingIndices =
+            fields.indices.filter {
+                fields[it].name.removePrefix("fix_").removePrefix("dyn_").equals(cleanFieldId, ignoreCase = true)
+            }
+        if (matchingIndices.isNotEmpty()) {
+            val firstIndex = matchingIndices.first()
+            fields[firstIndex] = fields[firstIndex].copy(name = fieldId, alignment = alignment)
+            for (i in matchingIndices.drop(1).reversed()) {
+                fields.removeAt(i)
+            }
         } else {
             fields.add(LayoutField(name = fieldId, alignment = alignment))
         }
@@ -236,9 +254,17 @@ class LayoutSettingsManager(
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
         val fields = layout.template.toMutableList()
-        val index = fields.indexOfFirst { it.name == fieldId }
-        if (index != -1) {
-            fields[index] = fields[index].copy(weight = weight)
+        val cleanFieldId = fieldId.removePrefix("fix_").removePrefix("dyn_")
+        val matchingIndices =
+            fields.indices.filter {
+                fields[it].name.removePrefix("fix_").removePrefix("dyn_").equals(cleanFieldId, ignoreCase = true)
+            }
+        if (matchingIndices.isNotEmpty()) {
+            val firstIndex = matchingIndices.first()
+            fields[firstIndex] = fields[firstIndex].copy(name = fieldId, weight = weight)
+            for (i in matchingIndices.drop(1).reversed()) {
+                fields.removeAt(i)
+            }
         } else {
             fields.add(LayoutField(name = fieldId, weight = weight))
         }
@@ -361,7 +387,7 @@ class LayoutSettingsManager(
         val migratedLayoutElements =
             layoutElements.map { node ->
                 if (node is FieldNode) {
-                    val baseName = node.id
+                    val baseName = node.id.removePrefix("fix_").removePrefix("dyn_")
                     val newBaseName =
                         when (baseName.lowercase()) {
                             "image", "image_gallery" -> "Images"

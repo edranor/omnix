@@ -17,7 +17,7 @@ open class TableColumn(
         get() = abbreviation ?: title
 
     val internalName: String
-        get() = if (id.startsWith("fix_")) id else id
+        get() = id.removePrefix("fix_").removePrefix("dyn_")
 
     data class CoreDetail(
         val name: String,

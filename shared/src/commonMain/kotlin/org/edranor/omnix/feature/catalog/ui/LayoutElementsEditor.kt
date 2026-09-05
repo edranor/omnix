@@ -1,11 +1,11 @@
 package org.edranor.omnix.feature.catalog.ui
-
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -18,6 +18,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.theme.Dimens
@@ -174,7 +175,9 @@ fun LayoutElementsEditor(
                     singleLine = true,
                     modifier =
                         Modifier.focusRequester(focusRequester).onKeyEvent {
-                            if (it.key == androidx.compose.ui.input.key.Key.Enter && it.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) {
+                            if (it.key == androidx.compose.ui.input.key.Key.Enter &&
+                                it.type == androidx.compose.ui.input.key.KeyEventType.KeyUp
+                            ) {
                                 addAction()
                                 true
                             } else {
@@ -211,13 +214,18 @@ fun LayoutElementsEditor(
             ReorderableItem(reorderableState, key = element.id) { isDragging ->
                 val elevation by animateDpAsState(if (isDragging) 8.dp else 1.dp)
 
+                @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+                var isExpanded by remember { mutableStateOf(false) }
+
+                @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+                val bringIntoViewRequester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                val coroutineScope = rememberCoroutineScope()
+
                 Card(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).bringIntoViewRequester(bringIntoViewRequester),
                     elevation = CardDefaults.cardElevation(defaultElevation = elevation),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 ) {
-                    var isExpanded by remember { mutableStateOf(false) }
-
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier =
@@ -226,6 +234,12 @@ fun LayoutElementsEditor(
                                     indication = null,
                                 ) {
                                     isExpanded = !isExpanded
+                                    if (isExpanded) {
+                                        coroutineScope.launch {
+                                            kotlinx.coroutines.delay(200)
+                                            bringIntoViewRequester.bringIntoView()
+                                        }
+                                    }
                                 }.padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -264,7 +278,9 @@ fun LayoutElementsEditor(
                                 is FieldNode -> {
                                     val fieldName = element.id
                                     val fieldDef = allFields.find { it.name == fieldName }
-                                    val displayLabel = element.labelOverride?.takeIf { it.isNotBlank() } ?: fieldDef?.label?.takeIf { it.isNotBlank() } ?: fieldName
+                                    val displayLabel =
+                                        element.labelOverride?.takeIf { it.isNotBlank() }
+                                            ?: fieldDef?.label?.takeIf { it.isNotBlank() } ?: fieldName
 
                                     Text(
                                         text = displayLabel,
@@ -292,7 +308,15 @@ fun LayoutElementsEditor(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            IconButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.size(32.dp)) {
+                            IconButton(onClick = {
+                                isExpanded = !isExpanded
+                                if (isExpanded) {
+                                    coroutineScope.launch {
+                                        kotlinx.coroutines.delay(200)
+                                        bringIntoViewRequester.bringIntoView()
+                                    }
+                                }
+                            }, modifier = Modifier.size(32.dp)) {
                                 Icon(
                                     if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                     contentDescription = "Edit",
@@ -580,7 +604,12 @@ fun LayoutElementsEditor(
                                                     Icon(
                                                         Icons.Outlined.FormatAlignLeft,
                                                         contentDescription = "Left",
-                                                        tint = if (element.alignment == "left") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        tint =
+                                                            if (element.alignment == "left") {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            },
                                                         modifier = Modifier.size(20.dp),
                                                     )
                                                 }
@@ -600,7 +629,12 @@ fun LayoutElementsEditor(
                                                     Icon(
                                                         Icons.Outlined.FormatAlignCenter,
                                                         contentDescription = "Center",
-                                                        tint = if (element.alignment == "center") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        tint =
+                                                            if (element.alignment == "center") {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            },
                                                         modifier = Modifier.size(20.dp),
                                                     )
                                                 }
@@ -620,7 +654,12 @@ fun LayoutElementsEditor(
                                                     Icon(
                                                         Icons.Outlined.FormatAlignRight,
                                                         contentDescription = "Right",
-                                                        tint = if (element.alignment == "right") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        tint =
+                                                            if (element.alignment == "right") {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            },
                                                         modifier = Modifier.size(20.dp),
                                                     )
                                                 }
@@ -763,7 +802,12 @@ fun LayoutElementsEditor(
                                                     Icon(
                                                         Icons.Outlined.FormatAlignLeft,
                                                         contentDescription = "Left",
-                                                        tint = if (element.alignment == "left") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        tint =
+                                                            if (element.alignment == "left") {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            },
                                                         modifier = Modifier.size(20.dp),
                                                     )
                                                 }
@@ -782,7 +826,12 @@ fun LayoutElementsEditor(
                                                     Icon(
                                                         Icons.Outlined.FormatAlignCenter,
                                                         contentDescription = "Center",
-                                                        tint = if (element.alignment == "center") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        tint =
+                                                            if (element.alignment == "center") {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            },
                                                         modifier = Modifier.size(20.dp),
                                                     )
                                                 }
@@ -801,7 +850,12 @@ fun LayoutElementsEditor(
                                                     Icon(
                                                         Icons.Outlined.FormatAlignRight,
                                                         contentDescription = "Right",
-                                                        tint = if (element.alignment == "right") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        tint =
+                                                            if (element.alignment == "right") {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            },
                                                         modifier = Modifier.size(20.dp),
                                                     )
                                                 }
