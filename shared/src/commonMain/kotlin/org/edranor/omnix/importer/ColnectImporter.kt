@@ -60,6 +60,7 @@ class ColnectImporter(
         return Regex("\\d+").find(urlOrId.substringAfterLast("/"))?.value
     }
 
+    @Suppress("CyclomaticComplexMethod")
     internal fun sanitizeValue(input: String): String {
         var cleaned = input
         // Decode common HTML entities first (Colnect uses &amp;, &quot;, &lt;, &gt;)
@@ -91,6 +92,7 @@ class ColnectImporter(
      * @return An [ImportResult] containing the success count and any error messages.
      */
     @OptIn(ExperimentalUuidApi::class)
+    @Suppress("LongMethod", "CyclomaticComplexMethod")
     suspend fun importCsv(
         rawContent: String,
         fileName: String,

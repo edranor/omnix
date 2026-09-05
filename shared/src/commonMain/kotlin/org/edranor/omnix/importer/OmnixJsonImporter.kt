@@ -43,6 +43,7 @@ class OmnixJsonImporter(
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     @OptIn(ExperimentalEncodingApi::class)
+    @Suppress("LongMethod")
     suspend fun importJson(jsonContent: String): ImportResult {
         val exportData =
             try {

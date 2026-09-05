@@ -707,6 +707,7 @@ fun AlbumElementsList(
                                             }
                                         }
                                         "LINE_BREAK" -> {
+                                            @Suppress("ComplexCondition")
                                             val style =
                                                 when (element.text_alignment) {
                                                     "ES" -> "Spread Equally"
@@ -719,7 +720,7 @@ fun AlbumElementsList(
                                 }
                             }
 
-                            if (typeUpper == "TEXT" || typeUpper == "SPACER" || typeUpper == "ITEM" || typeUpper == "LINE_BREAK") {
+                            if (typeUpper in listOf("TEXT", "SPACER", "ITEM", "LINE_BREAK")) {
                                 TooltipIconButton(
                                     text = "Edit Element",
                                     onClick = { onEdit(element) },

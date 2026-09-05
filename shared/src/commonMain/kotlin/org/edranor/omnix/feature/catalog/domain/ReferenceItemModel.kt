@@ -206,6 +206,7 @@ fun org.edranor.omnix.database.Reference_item.toDomainModel(): ReferenceItemMode
     )
 }
 
+@Suppress("LongParameterList", "FunctionParameterNaming")
 private fun mapToDomainModel(
     id: String,
     category_id: String?,

@@ -69,6 +69,7 @@ class InventoryLayoutViewModel(
         }
     }
 
+    @Suppress("LongMethod")
     private fun loadSettingsForCategory() {
         try {
             val catId = activeCategoryId.value

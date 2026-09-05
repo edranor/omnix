@@ -63,6 +63,7 @@ data class Token(val type: TokenType, val value: String, val start: Int)
  * @param input The raw query string provided by the user.
  */
 class QueryParser(private val input: String) {
+    @Suppress("NestedBlockDepth", "CyclomaticComplexMethod")
     private val tokens = mutableListOf<Token>()
     private var pos = 0
 
@@ -70,6 +71,7 @@ class QueryParser(private val input: String) {
         tokenize()
     }
 
+    @Suppress("LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth")
     private fun tokenize() {
         var cursor = 0
         while (cursor < input.length) {

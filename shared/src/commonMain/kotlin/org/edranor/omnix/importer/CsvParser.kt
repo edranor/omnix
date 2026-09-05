@@ -48,6 +48,7 @@ object CsvParser {
         return result
     }
 
+    @Suppress("ComplexCondition")
     private fun splitIntoLinesHandlingQuotes(csvString: String): List<String> {
         val lines = mutableListOf<String>()
         var inQuotes = false

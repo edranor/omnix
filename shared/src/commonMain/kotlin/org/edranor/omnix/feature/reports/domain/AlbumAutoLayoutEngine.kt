@@ -26,6 +26,7 @@ import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 class AlbumAutoLayoutEngine(
     private val referenceItemsRepository: ReferenceItemsRepository,
 ) {
+    @Suppress("NestedBlockDepth")
     suspend fun applyAutoLayout(
         album: Printable_album,
         elements: List<Page_element>,

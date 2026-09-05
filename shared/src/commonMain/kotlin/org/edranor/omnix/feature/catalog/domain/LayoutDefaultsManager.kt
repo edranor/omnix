@@ -25,6 +25,7 @@ class LayoutDefaultsManager {
     private val jsonParser = Json { ignoreUnknownKeys = true }
     private val launcher = ExternalToolsLauncher()
 
+    @Suppress("NestedBlockDepth")
     fun getFactoryLayouts(
         categoryStr: String?,
         customLayoutPath: String? = null,

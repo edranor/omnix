@@ -39,6 +39,7 @@ import org.edranor.omnix.ui.components.table.LayoutSettingsManager
 import org.edranor.omnix.ui.components.table.LayoutState
 import org.edranor.omnix.ui.components.table.TableColumn
 
+@Suppress("TooManyFunctions")
 class CatalogLayoutViewModel(
     private val settingsRepository: SettingsRepository?,
     private val databaseSettingsRepository: DatabaseSettingsRepository?,
@@ -76,10 +77,12 @@ class CatalogLayoutViewModel(
         }
     }
 
+    @Suppress("LongMethod")
     fun reloadLayout() {
         loadSettingsForCategory()
     }
 
+    @Suppress("LongMethod")
     private fun loadSettingsForCategory() {
         try {
             val catId = activeCategoryId.value

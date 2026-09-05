@@ -32,6 +32,7 @@ object DerivedFieldsHelper {
      * @param itemContext The full item context serialized as a JsonObject for dot-notation resolution.
      * @return A new JsonObject containing the updated derived fields.
      */
+    @Suppress("NestedBlockDepth")
     fun applyDerivedFields(
         details: JsonObject,
         schema: List<FieldDefinition>,

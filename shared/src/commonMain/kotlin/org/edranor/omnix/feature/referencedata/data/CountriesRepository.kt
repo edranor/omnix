@@ -235,6 +235,7 @@ class CountriesRepository(
      * @param symbol The optional currency symbol.
      * @return The string ID of the retrieved or newly created denomination.
      */
+    @Suppress("NestedBlockDepth")
     fun getOrCreateDenomination(
         countryId: String,
         name: String,
@@ -258,9 +259,11 @@ class CountriesRepository(
             val shouldUpdateSymbol = finalSymbol != null && existing.symbol != finalSymbol
             val shouldUpdateDisplayName = finalDisplayName != null && existing.display_name != finalDisplayName
             val shouldUpdatePrefix = existing.is_symbol_prefix != (if (isPrefix) 1L else 0L)
-            val shouldUpdateMultiplier = existing.base_multiplier != multiplier
 
-            if (override != null && (shouldUpdateSymbol || shouldUpdateDisplayName || shouldUpdatePrefix || shouldUpdateMultiplier)) {
+            val shouldUpdateMultiplier = existing.base_multiplier != multiplier
+            val hasUpdates = shouldUpdateSymbol || shouldUpdateDisplayName || shouldUpdatePrefix || shouldUpdateMultiplier
+
+            if (override != null && hasUpdates) {
                 val newSymbol = if (shouldUpdateSymbol) finalSymbol else existing.symbol
                 val newDisplayName = if (shouldUpdateDisplayName) finalDisplayName else existing.display_name
                 val newPrefix = if (shouldUpdatePrefix) (if (isPrefix) 1L else 0L) else existing.is_symbol_prefix

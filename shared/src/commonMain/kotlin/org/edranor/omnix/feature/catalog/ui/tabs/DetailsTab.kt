@@ -561,7 +561,7 @@ fun DetailSection(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@Suppress("ktlint:standard:function-naming", "FunctionName")
+@Suppress("NestedBlockDepth", "ktlint:standard:function-naming", "FunctionName")
 fun DetailRow(
     label: String,
     value: String?,

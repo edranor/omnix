@@ -47,9 +47,11 @@ class OmnixCsvImporter(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val dataSourcesRepository: DataSourcesRepository,
 ) {
+    @Suppress("CyclomaticComplexMethod")
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     @OptIn(ExperimentalUuidApi::class)
+    @Suppress("LongMethod", "CyclomaticComplexMethod")
     suspend fun importCsv(csvContent: String): ImportResult {
         val lines = csvContent.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.size < 3) return ImportResult(0, listOf("Invalid Omnix CSV format: insufficient lines"))

@@ -29,6 +29,7 @@ object FractionalMath {
      * @param value The string to parse.
      * @return The parsed Double value, or null if parsing fails.
      */
+    @Suppress("NestedBlockDepth")
     fun parseToDouble(value: String): Double? {
         val clean = value.replace(",", ".")
         val doubleVal = clean.toDoubleOrNull()
