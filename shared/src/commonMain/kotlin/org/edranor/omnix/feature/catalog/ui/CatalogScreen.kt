@@ -17,32 +17,18 @@
 
 package org.edranor.omnix.feature.catalog.ui
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DisplaySettings
-import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewAgenda
-import androidx.compose.material.icons.outlined.ViewModule
-import androidx.compose.material.icons.outlined.ViewQuilt
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -53,11 +39,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -274,7 +257,6 @@ fun CatalogScreen(
     var showSettingsPanel by remember { mutableStateOf(false) }
     var showSchemaEditor by remember { mutableStateOf(false) }
     var panelOnLeft by remember { mutableStateOf(false) }
-    var showCategoryDropdown by remember { mutableStateOf(false) }
     var searchModeRawText by remember { mutableStateOf(false) }
     var sortModeRawText by remember { mutableStateOf(false) }
 
@@ -351,335 +333,65 @@ fun CatalogScreen(
             }
         },
         topBar = {
-            TopAppBar(
-                title = {
-                    val activeCat = categories.find { it.id == activeCategoryId }
-                    val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
-                    val titleText = activeCat?.let { "Catalog - ${it.name}" } ?: "Catalog"
-                    val displayTitle = if (currentDataset != null) "$titleText - ${currentDataset.name}" else titleText
-
-                    Box {
-                        TextButton(onClick = { showCategoryDropdown = true }) {
-                            Text(
-                                displayTitle,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                            Text(stringResource(Res.string.str), color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-
-                        DropdownMenu(
-                            expanded = showCategoryDropdown,
-                            onDismissRequest = { showCategoryDropdown = false },
-                        ) {
-                            categories.forEach { cat ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = cat.name,
-                                            fontWeight =
-                                                if (cat.id == activeCategoryId) {
-                                                    androidx.compose.ui.text.font.FontWeight.Bold
-                                                } else {
-                                                    null
-                                                },
-                                        )
-                                    },
-                                    onClick = {
-                                        viewModel.setActiveCategory(cat.id)
-                                        showCategoryDropdown = false
-                                    },
-                                )
-                                if (cat.id == activeCategoryId && savedDatasets.isNotEmpty()) {
-                                    DropdownMenuItem(
-                                        text = { Text("  ↳ All items", style = MaterialTheme.typography.bodyMedium) },
-                                        onClick = {
-                                            viewModel.setSearchQuery("")
-                                            showCategoryDropdown = false
-                                        },
-                                    )
-                                    savedDatasets.forEach { dataset ->
-                                        DropdownMenuItem(
-                                            text = { Text("  ↳ ${dataset.name}", style = MaterialTheme.typography.bodyMedium) },
-                                            onClick = {
-                                                viewModel.setSearchQuery(dataset.queryString)
-                                                if (dataset.sortQuery != null) {
-                                                    viewModel.setSortQuery(dataset.sortQuery)
-                                                } else {
-                                                    viewModel.setSortQuery("")
-                                                }
-                                                showCategoryDropdown = false
-                                            },
-                                        )
-                                    }
-                                    androidx.compose.material3.HorizontalDivider()
-                                    DropdownMenuItem(
-                                        text = { Text("  Manage Datasets...", style = MaterialTheme.typography.bodyMedium) },
-                                        onClick = {
-                                            showManageDatasetsDialog = true
-                                            showCategoryDropdown = false
-                                        },
-                                    )
+            org.edranor.omnix.feature.catalog.ui.components.CatalogTopAppBar(
+                categories = categories,
+                activeCategoryId = activeCategoryId,
+                savedDatasets = savedDatasets,
+                searchQuery = searchQuery,
+                sortQuery = sortQuery,
+                layoutMode = layoutMode,
+                totalCount = totalCount,
+                showSettingsPanel = showSettingsPanel,
+                showSearchBar = showSearchBar,
+                showSortBar = showSortBar,
+                onOpenDrawer = onOpenDrawer,
+                onQuickSwitch = onQuickSwitch,
+                onSetActiveCategory = { viewModel.setActiveCategory(it) },
+                onSetSearchQuery = { viewModel.setSearchQuery(it) },
+                onSetSortQuery = { viewModel.setSortQuery(it) },
+                onSetLayoutMode = { layoutViewModel.setLayoutMode(it) },
+                onShowManageDatasetsDialog = { showManageDatasetsDialog = true },
+                onShowSaveDatasetDialog = { showSaveDatasetDialog = true },
+                onShowBulkDeleteDialog = { showBulkDeleteDialog = true },
+                onSetShowSettingsPanel = {
+                    showSettingsPanel = it
+                    if (it) {
+                        showSearchBar = false
+                        showSortBar = false
+                    }
+                },
+                onSetShowSearchBar = {
+                    showSearchBar = it
+                    if (it) showSettingsPanel = false
+                },
+                onSetShowSortBar = {
+                    showSortBar = it
+                    if (it) showSettingsPanel = false
+                },
+                onExportCsvClick = {
+                    coroutineScope.launch {
+                        val csvContent = viewModel.exportCsv()
+                        if (csvContent != null) {
+                            val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
+                            val timestamp = org.edranor.omnix.core.utils.getFormattedTimestamp()
+                            val currentDataset =
+                                savedDatasets.find {
+                                    it.queryString == searchQuery && searchQuery.isNotEmpty()
                                 }
-                            }
-                        }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onOpenDrawer) {
-                        Text(stringResource(Res.string.str_1), style = MaterialTheme.typography.titleLarge)
-                    }
-                },
-                actions = {
-                    var showMoreActionsMenu by remember { mutableStateOf(false) }
-                    val scope = rememberCoroutineScope()
-
-                    val layoutSettingsLabel =
-                        when (layoutMode) {
-                            org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> "Table Layout Settings"
-                            org.edranor.omnix.ui.components.table.LayoutMode.CARD -> "Card Layout Settings"
-                            org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> "Gallery Layout Settings"
-                        }
-
-                    TooltipBox(
-                        positionProvider =
-                            TooltipDefaults.rememberTooltipPositionProvider(
-                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                            ),
-                        tooltip = { PlainTooltip { Text(layoutSettingsLabel) } },
-                        state = rememberTooltipState(),
-                    ) {
-                        IconButton(
-                            onClick = {
-                                showSettingsPanel = !showSettingsPanel
-                                if (showSettingsPanel) {
-                                    showSearchBar = false
-                                    showSortBar = false
+                            val fileName =
+                                if (currentDataset != null) {
+                                    val sanitizedDatasetName =
+                                        currentDataset.name
+                                            .replace(" ", "__")
+                                            .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                                    "omnix_${catName.lowercase()}_${sanitizedDatasetName}_$timestamp.csv"
+                                } else {
+                                    "omnix_${catName.lowercase()}_$timestamp.csv"
                                 }
-                            },
-                            enabled = activeCategoryId != null,
-                        ) {
-                            androidx.compose.material3.Icon(
-                                imageVector = Icons.Outlined.DisplaySettings,
-                                contentDescription = layoutSettingsLabel,
-                                tint =
-                                    if (activeCategoryId != null) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                    },
-                            )
-                        }
-                    }
-
-                    TooltipBox(
-                        positionProvider =
-                            TooltipDefaults.rememberTooltipPositionProvider(
-                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                            ),
-                        tooltip = { PlainTooltip { Text("Toggle Search Bar") } },
-                        state = rememberTooltipState(),
-                    ) {
-                        IconButton(onClick = {
-                            showSearchBar = !showSearchBar
-                            if (showSearchBar) showSettingsPanel = false
-                        }) {
-                            androidx.compose.material3.Icon(
-                                imageVector = Icons.Outlined.Search,
-                                contentDescription = "Toggle Search Bar",
-                            )
-                        }
-                    }
-                    TooltipBox(
-                        positionProvider =
-                            TooltipDefaults.rememberTooltipPositionProvider(
-                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                            ),
-                        tooltip = { PlainTooltip { Text("Toggle Sort Bar") } },
-                        state = rememberTooltipState(),
-                    ) {
-                        IconButton(onClick = {
-                            showSortBar = !showSortBar
-                            if (showSortBar) showSettingsPanel = false
-                        }) {
-                            androidx.compose.material3.Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = "Toggle Sort Bar",
-                            )
-                        }
-                    }
-                    var layoutDropdownExpanded by remember { mutableStateOf(false) }
-                    TooltipBox(
-                        positionProvider =
-                            TooltipDefaults.rememberTooltipPositionProvider(
-                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                            ),
-                        tooltip = { PlainTooltip { Text("Layout Mode") } },
-                        state = rememberTooltipState(),
-                    ) {
-                        Box {
-                            IconButton(
-                                onClick = { layoutDropdownExpanded = true },
-                                enabled = activeCategoryId != null,
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = Icons.Outlined.ViewQuilt,
-                                    contentDescription = "Change Layout Mode",
-                                    tint =
-                                        if (activeCategoryId != null) {
-                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                        },
-                                )
-                            }
-                            androidx.compose.material3.DropdownMenu(
-                                expanded = layoutDropdownExpanded,
-                                onDismissRequest = { layoutDropdownExpanded = false },
-                            ) {
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text("Table View") },
-                                    leadingIcon = {
-                                        androidx.compose.material3.Icon(
-                                            Icons.AutoMirrored.Filled.ViewList,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    onClick = {
-                                        layoutViewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
-                                        layoutDropdownExpanded = false
-                                        showSettingsPanel = false
-                                    },
-                                )
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text("Card View") },
-                                    leadingIcon = { androidx.compose.material3.Icon(Icons.Outlined.ViewAgenda, contentDescription = null) },
-                                    onClick = {
-                                        layoutViewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
-                                        layoutDropdownExpanded = false
-                                        showSettingsPanel = false
-                                    },
-                                )
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text("Gallery View") },
-                                    leadingIcon = { androidx.compose.material3.Icon(Icons.Outlined.ViewModule, contentDescription = null) },
-                                    onClick = {
-                                        layoutViewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.GALLERY)
-                                        layoutDropdownExpanded = false
-                                        showSettingsPanel = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-                            tooltip = { PlainTooltip { Text("Save Dataset") } },
-                            state = rememberTooltipState(),
-                        ) {
-                            IconButton(onClick = { showSaveDatasetDialog = true }) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = Icons.Outlined.Bookmarks,
-                                    contentDescription = "Save Dataset",
-                                )
-                            }
-                        }
-                    }
-
-                    TooltipBox(
-                        positionProvider =
-                            TooltipDefaults.rememberTooltipPositionProvider(
-                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                            ),
-                        tooltip = { PlainTooltip { Text("Switch to Inventory") } },
-                        state = rememberTooltipState(),
-                    ) {
-                        IconButton(onClick = onQuickSwitch) {
-                            androidx.compose.material3.Icon(
-                                imageVector = Icons.Outlined.Inventory,
-                                contentDescription = "Switch to Inventory",
-                            )
-                        }
-                    }
-
-                    Box {
-                        IconButton(onClick = { showMoreActionsMenu = true }) {
-                            androidx.compose.material3.Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "More options",
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = showMoreActionsMenu,
-                            onDismissRequest = { showMoreActionsMenu = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Export to CSV") },
-                                leadingIcon = { androidx.compose.material3.Icon(Icons.Outlined.Share, "Export") },
-                                onClick = {
-                                    showMoreActionsMenu = false
-                                    scope.launch {
-                                        val csvContent = viewModel.exportCsv()
-                                        if (csvContent != null) {
-                                            val catName = viewModel.categories.value.find { it.id == activeCategoryId }?.name ?: "export"
-                                            val timestamp = org.edranor.omnix.core.utils.getFormattedTimestamp()
-                                            val currentDataset =
-                                                savedDatasets.find {
-                                                    it.queryString == searchQuery && searchQuery.isNotEmpty()
-                                                }
-                                            val fileName =
-                                                if (currentDataset != null) {
-                                                    val sanitizedDatasetName =
-                                                        currentDataset.name
-                                                            .replace(" ", "__")
-                                                            .replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                                                    "omnix_${catName.lowercase()}_${sanitizedDatasetName}_$timestamp.csv"
-                                                } else {
-                                                    "omnix_${catName.lowercase()}_$timestamp.csv"
-                                                }
-                                            onExportCsvRequested(csvContent, fileName)
-                                        }
-                                    }
-                                },
-                                enabled = activeCategoryId != null,
-                            )
-                            if (totalCount > 0) {
-                                DropdownMenuItem(
-                                    text = { Text("Delete All Matching Items") },
-                                    leadingIcon = {
-                                        androidx.compose.material3.Icon(
-                                            Icons.Outlined.Delete,
-                                            "Delete",
-                                        )
-                                    },
-                                    onClick = {
-                                        showBulkDeleteDialog = true
-                                        showMoreActionsMenu = false
-                                    },
-                                )
-                            }
+                            onExportCsvRequested(csvContent, fileName)
                         }
                     }
                 },
-                modifier =
-                    Modifier.background(
-                        androidx.compose.ui.graphics.Brush.horizontalGradient(
-                            colors =
-                                listOf(
-                                    MaterialTheme.colorScheme.primaryContainer,
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                ),
-                        ),
-                    ),
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
             )
         },
     ) { padding ->

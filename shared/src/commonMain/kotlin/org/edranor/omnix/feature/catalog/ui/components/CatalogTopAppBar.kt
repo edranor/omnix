@@ -1,0 +1,384 @@
+package org.edranor.omnix.feature.catalog.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DisplaySettings
+import androidx.compose.material.icons.outlined.Inventory
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material.icons.outlined.ViewModule
+import androidx.compose.material.icons.outlined.ViewQuilt
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import omnix.shared.generated.resources.Res
+import omnix.shared.generated.resources.str
+import omnix.shared.generated.resources.str_1
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.ui.components.table.LayoutMode
+import org.jetbrains.compose.resources.stringResource
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CatalogTopAppBar(
+    categories: List<CategoryModel>,
+    activeCategoryId: String?,
+    savedDatasets: List<SavedDatasetModel>,
+    searchQuery: String,
+    sortQuery: String,
+    layoutMode: LayoutMode,
+    totalCount: Long,
+    showSettingsPanel: Boolean,
+    showSearchBar: Boolean,
+    showSortBar: Boolean,
+    onOpenDrawer: () -> Unit,
+    onQuickSwitch: () -> Unit,
+    onSetActiveCategory: (String) -> Unit,
+    onSetSearchQuery: (String) -> Unit,
+    onSetSortQuery: (String) -> Unit,
+    onSetLayoutMode: (LayoutMode) -> Unit,
+    onShowManageDatasetsDialog: () -> Unit,
+    onShowSaveDatasetDialog: () -> Unit,
+    onShowBulkDeleteDialog: () -> Unit,
+    onSetShowSettingsPanel: (Boolean) -> Unit,
+    onSetShowSearchBar: (Boolean) -> Unit,
+    onSetShowSortBar: (Boolean) -> Unit,
+    onExportCsvClick: () -> Unit,
+) {
+    var showCategoryDropdown by remember { mutableStateOf(false) }
+
+    TopAppBar(
+        title = {
+            val activeCat = categories.find { it.id == activeCategoryId }
+            val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
+            val titleText = activeCat?.let { "Catalog - ${it.name}" } ?: "Catalog"
+            val displayTitle = if (currentDataset != null) "$titleText - ${currentDataset.name}" else titleText
+
+            Box {
+                TextButton(onClick = { showCategoryDropdown = true }) {
+                    Text(
+                        displayTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Text(stringResource(Res.string.str), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+
+                DropdownMenu(
+                    expanded = showCategoryDropdown,
+                    onDismissRequest = { showCategoryDropdown = false },
+                ) {
+                    categories.forEach { cat ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = cat.name,
+                                    fontWeight =
+                                        if (cat.id == activeCategoryId) {
+                                            FontWeight.Bold
+                                        } else {
+                                            null
+                                        },
+                                )
+                            },
+                            onClick = {
+                                onSetActiveCategory(cat.id)
+                                showCategoryDropdown = false
+                            },
+                        )
+                        if (cat.id == activeCategoryId && savedDatasets.isNotEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text("  ↳ All items", style = MaterialTheme.typography.bodyMedium) },
+                                onClick = {
+                                    onSetSearchQuery("")
+                                    showCategoryDropdown = false
+                                },
+                            )
+                            savedDatasets.forEach { dataset ->
+                                DropdownMenuItem(
+                                    text = { Text("  ↳ ${dataset.name}", style = MaterialTheme.typography.bodyMedium) },
+                                    onClick = {
+                                        onSetSearchQuery(dataset.queryString)
+                                        if (dataset.sortQuery != null) {
+                                            onSetSortQuery(dataset.sortQuery)
+                                        } else {
+                                            onSetSortQuery("")
+                                        }
+                                        showCategoryDropdown = false
+                                    },
+                                )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("  Manage Datasets...", style = MaterialTheme.typography.bodyMedium) },
+                                onClick = {
+                                    onShowManageDatasetsDialog()
+                                    showCategoryDropdown = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        navigationIcon = {
+            IconButton(onClick = onOpenDrawer) {
+                Text(stringResource(Res.string.str_1), style = MaterialTheme.typography.titleLarge)
+            }
+        },
+        actions = {
+            var showMoreActionsMenu by remember { mutableStateOf(false) }
+
+            val layoutSettingsLabel =
+                when (layoutMode) {
+                    LayoutMode.TABLE -> "Table Layout Settings"
+                    LayoutMode.CARD -> "Card Layout Settings"
+                    LayoutMode.GALLERY -> "Gallery Layout Settings"
+                }
+
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text(layoutSettingsLabel) } },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(
+                    onClick = {
+                        val newState = !showSettingsPanel
+                        onSetShowSettingsPanel(newState)
+                    },
+                    enabled = activeCategoryId != null,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DisplaySettings,
+                        contentDescription = layoutSettingsLabel,
+                        tint =
+                            if (activeCategoryId != null) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            },
+                    )
+                }
+            }
+
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text("Toggle Search Bar") } },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(onClick = {
+                    val newState = !showSearchBar
+                    onSetShowSearchBar(newState)
+                }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = "Toggle Search Bar",
+                    )
+                }
+            }
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text("Toggle Sort Bar") } },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(onClick = {
+                    val newState = !showSortBar
+                    onSetShowSortBar(newState)
+                }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Sort,
+                        contentDescription = "Toggle Sort Bar",
+                    )
+                }
+            }
+            var layoutDropdownExpanded by remember { mutableStateOf(false) }
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text("Layout Mode") } },
+                state = rememberTooltipState(),
+            ) {
+                Box {
+                    IconButton(
+                        onClick = { layoutDropdownExpanded = true },
+                        enabled = activeCategoryId != null,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ViewQuilt,
+                            contentDescription = "Change Layout Mode",
+                            tint =
+                                if (activeCategoryId != null) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                },
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = layoutDropdownExpanded,
+                        onDismissRequest = { layoutDropdownExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Table View") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ViewList,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                onSetLayoutMode(LayoutMode.TABLE)
+                                layoutDropdownExpanded = false
+                                onSetShowSettingsPanel(false)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Card View") },
+                            leadingIcon = { Icon(Icons.Outlined.ViewAgenda, contentDescription = null) },
+                            onClick = {
+                                onSetLayoutMode(LayoutMode.CARD)
+                                layoutDropdownExpanded = false
+                                onSetShowSettingsPanel(false)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Gallery View") },
+                            leadingIcon = { Icon(Icons.Outlined.ViewModule, contentDescription = null) },
+                            onClick = {
+                                onSetLayoutMode(LayoutMode.GALLERY)
+                                layoutDropdownExpanded = false
+                                onSetShowSettingsPanel(false)
+                            },
+                        )
+                    }
+                }
+            }
+
+            if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text("Save Dataset") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = onShowSaveDatasetDialog) {
+                        Icon(
+                            imageVector = Icons.Outlined.Bookmarks,
+                            contentDescription = "Save Dataset",
+                        )
+                    }
+                }
+            }
+
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text("Switch to Inventory") } },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(onClick = onQuickSwitch) {
+                    Icon(
+                        imageVector = Icons.Outlined.Inventory,
+                        contentDescription = "Switch to Inventory",
+                    )
+                }
+            }
+
+            Box {
+                IconButton(onClick = { showMoreActionsMenu = true }) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "More options",
+                    )
+                }
+                DropdownMenu(
+                    expanded = showMoreActionsMenu,
+                    onDismissRequest = { showMoreActionsMenu = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Export to CSV") },
+                        leadingIcon = { Icon(Icons.Outlined.Share, "Export") },
+                        onClick = {
+                            showMoreActionsMenu = false
+                            onExportCsvClick()
+                        },
+                        enabled = activeCategoryId != null,
+                    )
+                    if (totalCount > 0) {
+                        DropdownMenuItem(
+                            text = { Text("Delete All Matching Items") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.Delete,
+                                    "Delete",
+                                )
+                            },
+                            onClick = {
+                                onShowBulkDeleteDialog()
+                                showMoreActionsMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+        },
+        modifier =
+            Modifier.background(
+                Brush.horizontalGradient(
+                    colors =
+                        listOf(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                ),
+            ),
+        colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+    )
+}
