@@ -16,7 +16,6 @@
  */
 
 package org.edranor.omnix.feature.catalog.ui
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
@@ -34,7 +32,6 @@ import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DisplaySettings
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
@@ -80,6 +77,7 @@ import org.edranor.omnix.domain.query.QueryExpr
 import org.edranor.omnix.domain.query.QueryParser
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
+import org.edranor.omnix.feature.catalog.ui.dialogs.*
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.table.DataTableView
 import org.jetbrains.compose.resources.stringResource
@@ -214,137 +212,54 @@ fun CatalogScreen(
     }
 
     var datasetToDelete by remember { mutableStateOf<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel?>(null) }
-    if (datasetToDelete != null) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { datasetToDelete = null },
-            title = { Text("Delete Dataset") },
-            text = { Text("Are you sure you want to delete '${datasetToDelete?.name}'?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datasetToDelete?.let {
-                            viewModel.deleteDataset(it.id)
-                            coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '${it.name}' deleted") }
-                        }
-                        datasetToDelete = null
-                    },
-                ) { Text("Delete") }
-            },
-            dismissButton = {
-                TextButton(onClick = { datasetToDelete = null }) { Text("Cancel") }
-            },
-        )
-    }
+
+    DeleteDatasetDialog(
+        datasetToDelete = datasetToDelete,
+        onDismissRequest = { datasetToDelete = null },
+        onDeleteConfirm = { dataset ->
+            viewModel.deleteDataset(dataset.id)
+            coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '${dataset.name}' deleted") }
+            datasetToDelete = null
+        },
+    )
 
     var datasetToRename by remember { mutableStateOf<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel?>(null) }
-    var renameText by remember { mutableStateOf("") }
 
-    if (datasetToRename != null) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { datasetToRename = null },
-            title = { Text("Rename Dataset") },
-            text = {
-                androidx.compose.material3.OutlinedTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it },
-                    label = { Text("Dataset Name") },
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (renameText.isNotBlank()) {
-                            datasetToRename?.let { viewModel.renameDataset(it.id, renameText.trim()) }
-                            datasetToRename = null
-                        }
-                    },
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { datasetToRename = null }) { Text("Cancel") }
-            },
-        )
-    }
+    RenameDatasetDialog(
+        datasetToRename = datasetToRename,
+        onDismissRequest = { datasetToRename = null },
+        onRenameConfirm = { dataset, newName ->
+            viewModel.renameDataset(dataset.id, newName)
+            datasetToRename = null
+        },
+    )
 
     var showManageDatasetsDialog by remember { mutableStateOf(false) }
-    if (showManageDatasetsDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showManageDatasetsDialog = false },
-            title = { Text("Manage Datasets") },
-            text = {
-                androidx.compose.foundation.layout.Column(
-                    modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                ) {
-                    if (savedDatasets.isEmpty()) {
-                        Text("No saved datasets.")
-                    } else {
-                        savedDatasets.forEach { dataset ->
-                            androidx.compose.foundation.layout.Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(dataset.name, modifier = Modifier.weight(1f))
-                                androidx.compose.foundation.layout.Row {
-                                    IconButton(
-                                        onClick = {
-                                            datasetToRename = dataset
-                                            renameText = dataset.name
-                                        },
-                                    ) {
-                                        androidx.compose.material3.Icon(
-                                            imageVector = Icons.Outlined.Edit,
-                                            contentDescription = "Rename Dataset",
-                                        )
-                                    }
-                                    IconButton(onClick = { datasetToDelete = dataset }) {
-                                        androidx.compose.material3.Icon(
-                                            imageVector = Icons.Outlined.Delete,
-                                            contentDescription = "Delete Dataset",
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showManageDatasetsDialog = false }) { Text("Close") }
-            },
-        )
-    }
 
-    if (showBulkDeleteDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showBulkDeleteDialog = false },
-            title = { Text("Delete Items") },
-            text = {
-                Text(
-                    "You are about to delete ALL $totalCount items matching your current search/filter. This action cannot be undone.",
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteAllMatchingItems(
-                            onSuccess = {
-                                coroutineScope.launch { snackbarHostState.showSnackbar("Deleted $totalCount items") }
-                            },
-                            onError = { error ->
-                                coroutineScope.launch { snackbarHostState.showSnackbar(error) }
-                            },
-                        )
-                        showBulkDeleteDialog = false
-                    },
-                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showBulkDeleteDialog = false }) { Text("Cancel") }
-            },
-        )
-    }
+    ManageDatasetsDialog(
+        showDialog = showManageDatasetsDialog,
+        savedDatasets = savedDatasets,
+        onDismissRequest = { showManageDatasetsDialog = false },
+        onRenameClick = { dataset -> datasetToRename = dataset },
+        onDeleteClick = { dataset -> datasetToDelete = dataset },
+    )
+
+    BulkDeleteDialog(
+        showDialog = showBulkDeleteDialog,
+        totalCount = totalCount,
+        onDismissRequest = { showBulkDeleteDialog = false },
+        onDeleteConfirm = {
+            viewModel.deleteAllMatchingItems(
+                onSuccess = {
+                    coroutineScope.launch { snackbarHostState.showSnackbar("Deleted $totalCount items") }
+                },
+                onError = { error ->
+                    coroutineScope.launch { snackbarHostState.showSnackbar(error) }
+                },
+            )
+            showBulkDeleteDialog = false
+        },
+    )
 
     val variantCache by viewModel.variantCache.collectAsState()
     val tools by viewModel.customTools.collectAsState()
