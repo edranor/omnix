@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+import org.edranor.omnix.feature.catalog.ui.components.ImageBackgroundDropdown
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.table.DetailLayoutSettings
