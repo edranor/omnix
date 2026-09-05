@@ -1,0 +1,135 @@
+package org.edranor.omnix.feature.catalog.ui.components
+
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
+import org.edranor.omnix.feature.catalog.ui.dialogs.*
+import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
+import org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog
+import org.edranor.omnix.feature.catalog.ui.SaveDatasetDialog
+
+
+@Composable
+fun CatalogDialogOrchestrator(
+    viewModel: CatalogViewModel,
+    snackbarHostState: SnackbarHostState,
+    coroutineScope: CoroutineScope,
+    showAdvancedSearch: Boolean,
+    onShowAdvancedSearchChange: (Boolean) -> Unit,
+    showAdvancedSort: Boolean,
+    onShowAdvancedSortChange: (Boolean) -> Unit,
+    showSaveDatasetDialog: Boolean,
+    onShowSaveDatasetDialogChange: (Boolean) -> Unit,
+    showManageDatasetsDialog: Boolean,
+    onShowManageDatasetsDialogChange: (Boolean) -> Unit,
+    showBulkDeleteDialog: Boolean,
+    onShowBulkDeleteDialogChange: (Boolean) -> Unit,
+    onShowSearchBarChange: (Boolean) -> Unit,
+    onShowSortBarChange: (Boolean) -> Unit,
+    dynamicDetails: List<String>,
+) {
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val sortQuery by viewModel.sortQuery.collectAsState()
+    val savedDatasets by viewModel.savedDatasets.collectAsState()
+    val totalCount by viewModel.totalItems.collectAsState(initial = 0L)
+
+    if (showAdvancedSearch) {
+        AdvancedSearchDialog(
+            initialQuery = searchQuery,
+            onDismissRequest = { onShowAdvancedSearchChange(false) },
+            onApplyQuery = { queryStr ->
+                viewModel.setSearchQuery(queryStr)
+                onShowSearchBarChange(true)
+            },
+            fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) },
+            fetchMatchCount = { query -> viewModel.getMatchCount(query) },
+            dynamicDetailFields = dynamicDetails,
+        )
+    }
+
+    if (showAdvancedSort) {
+        AdvancedSortDialog(
+            initialSortQuery = sortQuery,
+            onDismissRequest = { onShowAdvancedSortChange(false) },
+            onApplySort = { queryStr ->
+                viewModel.setSortQuery(queryStr)
+                onShowSortBarChange(true)
+            },
+            dynamicDetailFields = dynamicDetails,
+        )
+    }
+
+    if (showSaveDatasetDialog) {
+        SaveDatasetDialog(
+            existingDatasets = savedDatasets,
+            hasActiveSort = sortQuery.isNotBlank(),
+            onDismiss = { onShowSaveDatasetDialogChange(false) },
+            onSaveNew = { name, includeSort ->
+                viewModel.saveDataset(name, searchQuery, if (includeSort) sortQuery else null)
+                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '\$name' saved successfully") }
+                onShowSaveDatasetDialogChange(false)
+            },
+            onUpdateExisting = { datasetId, includeSort ->
+                viewModel.updateDataset(datasetId, searchQuery, if (includeSort) sortQuery else null)
+                val name = savedDatasets.find { it.id == datasetId }?.name ?: "Dataset"
+                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '\$name' updated successfully") }
+                onShowSaveDatasetDialogChange(false)
+            },
+        )
+    }
+
+    var datasetToDelete by remember { mutableStateOf<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel?>(null) }
+
+    DeleteDatasetDialog(
+        datasetToDelete = datasetToDelete,
+        onDismissRequest = { datasetToDelete = null },
+        onDeleteConfirm = { dataset ->
+            viewModel.deleteDataset(dataset.id)
+            coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '\${dataset.name}' deleted") }
+            datasetToDelete = null
+        },
+    )
+
+    var datasetToRename by remember { mutableStateOf<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel?>(null) }
+
+    RenameDatasetDialog(
+        datasetToRename = datasetToRename,
+        onDismissRequest = { datasetToRename = null },
+        onRenameConfirm = { dataset, newName ->
+            viewModel.renameDataset(dataset.id, newName)
+            datasetToRename = null
+        },
+    )
+
+    ManageDatasetsDialog(
+        showDialog = showManageDatasetsDialog,
+        savedDatasets = savedDatasets,
+        onDismissRequest = { onShowManageDatasetsDialogChange(false) },
+        onRenameClick = { dataset -> datasetToRename = dataset },
+        onDeleteClick = { dataset -> datasetToDelete = dataset },
+    )
+
+    BulkDeleteDialog(
+        showDialog = showBulkDeleteDialog,
+        totalCount = totalCount,
+        onDismissRequest = { onShowBulkDeleteDialogChange(false) },
+        onDeleteConfirm = {
+            viewModel.deleteAllMatchingItems(
+                onSuccess = {
+                    coroutineScope.launch { snackbarHostState.showSnackbar("Deleted \$totalCount items") }
+                },
+                onError = { error ->
+                    coroutineScope.launch { snackbarHostState.showSnackbar(error) }
+                },
+            )
+            onShowBulkDeleteDialogChange(false)
+        },
+    )
+}

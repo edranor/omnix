@@ -108,6 +108,9 @@ fun CatalogScreen(
     var showSearchBar by remember { mutableStateOf(false) }
     var showSortBar by remember { mutableStateOf(false) }
     var showBulkDeleteDialog by remember { mutableStateOf(false) }
+    val sortQuery by viewModel.sortQuery.collectAsState()
+    var showAdvancedSort by remember { mutableStateOf(false) }
+    var showManageDatasetsDialog by remember { mutableStateOf(false) }
     var allocationItemId by remember { mutableStateOf<String?>(null) }
     var initialAllocationStatus by remember { mutableStateOf<org.edranor.omnix.feature.inventory.domain.InventoryStatus?>(null) }
     var addToAlbumItemId by remember { mutableStateOf<String?>(null) }
@@ -146,102 +149,23 @@ fun CatalogScreen(
                 .sorted()
         }
 
-    if (showAdvancedSearch) {
-        AdvancedSearchDialog(
-            initialQuery = searchQuery,
-            onDismissRequest = { showAdvancedSearch = false },
-            onApplyQuery = { queryStr ->
-                viewModel.setSearchQuery(queryStr)
-                showSearchBar = true
-            },
-            fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) },
-            fetchMatchCount = { query -> viewModel.getMatchCount(query) },
-            dynamicDetailFields = dynamicDetails,
-        )
-    }
-
-    val sortQuery by viewModel.sortQuery.collectAsState()
-    var showAdvancedSort by remember { mutableStateOf(false) }
-
-    if (showAdvancedSort) {
-        AdvancedSortDialog(
-            initialSortQuery = sortQuery,
-            onDismissRequest = { showAdvancedSort = false },
-            onApplySort = { queryStr ->
-                viewModel.setSortQuery(queryStr)
-                showSortBar = true
-            },
-            dynamicDetailFields = dynamicDetails,
-        )
-    }
-
-    if (showSaveDatasetDialog) {
-        SaveDatasetDialog(
-            existingDatasets = savedDatasets,
-            hasActiveSort = sortQuery.isNotBlank(),
-            onDismiss = { showSaveDatasetDialog = false },
-            onSaveNew = { name, includeSort ->
-                viewModel.saveDataset(name, searchQuery, if (includeSort) sortQuery else null)
-                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' saved successfully") }
-                showSaveDatasetDialog = false
-            },
-            onUpdateExisting = { datasetId, includeSort ->
-                viewModel.updateDataset(datasetId, searchQuery, if (includeSort) sortQuery else null)
-                val name = savedDatasets.find { it.id == datasetId }?.name ?: "Dataset"
-                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' updated successfully") }
-                showSaveDatasetDialog = false
-            },
-        )
-    }
-
-    var datasetToDelete by remember { mutableStateOf<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel?>(null) }
-
-    DeleteDatasetDialog(
-        datasetToDelete = datasetToDelete,
-        onDismissRequest = { datasetToDelete = null },
-        onDeleteConfirm = { dataset ->
-            viewModel.deleteDataset(dataset.id)
-            coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '${dataset.name}' deleted") }
-            datasetToDelete = null
-        },
-    )
-
-    var datasetToRename by remember { mutableStateOf<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel?>(null) }
-
-    RenameDatasetDialog(
-        datasetToRename = datasetToRename,
-        onDismissRequest = { datasetToRename = null },
-        onRenameConfirm = { dataset, newName ->
-            viewModel.renameDataset(dataset.id, newName)
-            datasetToRename = null
-        },
-    )
-
-    var showManageDatasetsDialog by remember { mutableStateOf(false) }
-
-    ManageDatasetsDialog(
-        showDialog = showManageDatasetsDialog,
-        savedDatasets = savedDatasets,
-        onDismissRequest = { showManageDatasetsDialog = false },
-        onRenameClick = { dataset -> datasetToRename = dataset },
-        onDeleteClick = { dataset -> datasetToDelete = dataset },
-    )
-
-    BulkDeleteDialog(
-        showDialog = showBulkDeleteDialog,
-        totalCount = totalCount,
-        onDismissRequest = { showBulkDeleteDialog = false },
-        onDeleteConfirm = {
-            viewModel.deleteAllMatchingItems(
-                onSuccess = {
-                    coroutineScope.launch { snackbarHostState.showSnackbar("Deleted $totalCount items") }
-                },
-                onError = { error ->
-                    coroutineScope.launch { snackbarHostState.showSnackbar(error) }
-                },
-            )
-            showBulkDeleteDialog = false
-        },
+    org.edranor.omnix.feature.catalog.ui.components.CatalogDialogOrchestrator(
+        viewModel = viewModel,
+        snackbarHostState = snackbarHostState,
+        coroutineScope = coroutineScope,
+        showAdvancedSearch = showAdvancedSearch,
+        onShowAdvancedSearchChange = { showAdvancedSearch = it },
+        showAdvancedSort = showAdvancedSort,
+        onShowAdvancedSortChange = { showAdvancedSort = it },
+        showSaveDatasetDialog = showSaveDatasetDialog,
+        onShowSaveDatasetDialogChange = { showSaveDatasetDialog = it },
+        showManageDatasetsDialog = showManageDatasetsDialog,
+        onShowManageDatasetsDialogChange = { showManageDatasetsDialog = it },
+        showBulkDeleteDialog = showBulkDeleteDialog,
+        onShowBulkDeleteDialogChange = { showBulkDeleteDialog = it },
+        onShowSearchBarChange = { showSearchBar = it },
+        onShowSortBarChange = { showSortBar = it },
+        dynamicDetails = dynamicDetails,
     )
 
     val variantCache by viewModel.variantCache.collectAsState()
