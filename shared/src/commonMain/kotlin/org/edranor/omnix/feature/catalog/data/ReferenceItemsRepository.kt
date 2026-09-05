@@ -171,12 +171,7 @@ class ReferenceItemsRepository(
             val sql =
                 """
                 SELECT c.id
-                FROM reference_item c
-                LEFT JOIN country co ON co.id = c.country_id
-                LEFT JOIN category_schema cs ON cs.id = c.category_id
-                LEFT JOIN data_source ds ON ds.id = c.source_id
-                LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-                LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                $BASE_CATALOG_JOIN_CLAUSE
                 $whereClause
                 $orderByClause
                 LIMIT $limit OFFSET $offset
@@ -232,12 +227,7 @@ class ReferenceItemsRepository(
             val sql =
                 """
                 SELECT COUNT(c.id)
-                FROM reference_item c
-                LEFT JOIN country co ON co.id = c.country_id
-                LEFT JOIN category_schema cs ON cs.id = c.category_id
-                LEFT JOIN data_source ds ON ds.id = c.source_id
-                LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-                LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                $BASE_CATALOG_JOIN_CLAUSE
                 $whereClause
                 """.trimIndent()
 
@@ -317,12 +307,7 @@ class ReferenceItemsRepository(
             val sql =
                 """
                 SELECT c.id
-                FROM reference_item c
-                LEFT JOIN country co ON co.id = c.country_id
-                LEFT JOIN category_schema cs ON cs.id = c.category_id
-                LEFT JOIN data_source ds ON ds.id = c.source_id
-                LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-                LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                $BASE_CATALOG_JOIN_CLAUSE
                 $whereClause
                 $orderByClause
                 """.trimIndent()
@@ -387,12 +372,7 @@ class ReferenceItemsRepository(
             val sql =
                 """
                 SELECT DISTINCT $column
-                FROM reference_item c
-                LEFT JOIN country co ON co.id = c.country_id
-                LEFT JOIN category_schema cs ON cs.id = c.category_id
-                LEFT JOIN data_source ds ON ds.id = c.source_id
-                LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-                LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                $BASE_CATALOG_JOIN_CLAUSE
                 $whereClause AND $column IS NOT NULL AND $column != ''
                 ORDER BY $column ASC
                 LIMIT 100
@@ -658,5 +638,16 @@ class ReferenceItemsRepository(
         return queries.getInventorySummaryForReferenceItem(referenceItemId)
             .asFlow()
             .mapToList(dispatcher)
+    }
+
+    companion object {
+        private const val BASE_CATALOG_JOIN_CLAUSE = """
+            FROM reference_item c
+            LEFT JOIN country co ON co.id = c.country_id
+            LEFT JOIN category_schema cs ON cs.id = c.category_id
+            LEFT JOIN data_source ds ON ds.id = c.source_id
+            LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+            LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+        """
     }
 }
