@@ -289,48 +289,15 @@ fun CatalogScreen(
             }
         },
         bottomBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                shadowElevation = 4.dp,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                androidx.compose.foundation.layout.Row(
-                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(horizontal = Dimens.paddingMedium),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
-                    val activeCat = categories.find { it.id == activeCategoryId }
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        val leftText =
-                            buildString {
-                                append("Data: $activeDatabaseName")
-                                if (activeCat != null) {
-                                    append(" | ${activeCat.name}")
-                                }
-                                if (currentDataset != null) {
-                                    append(" | ${currentDataset.name}")
-                                }
-                            }
-                        Text(
-                            text = leftText,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                        Text(
-                            text =
-                                if (searchQuery.isNotBlank() || currentDataset != null) {
-                                    "Dataset: $totalCount  Total: $databaseTotalItems"
-                                } else {
-                                    "Total: $databaseTotalItems"
-                                },
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
+            org.edranor.omnix.feature.catalog.ui.components.CatalogBottomAppBar(
+                savedDatasets = savedDatasets,
+                searchQuery = searchQuery,
+                categories = categories,
+                activeCategoryId = activeCategoryId,
+                activeDatabaseName = activeDatabaseName,
+                totalCount = totalCount,
+                databaseTotalItems = databaseTotalItems,
+            )
         },
         topBar = {
             org.edranor.omnix.feature.catalog.ui.components.CatalogTopAppBar(
