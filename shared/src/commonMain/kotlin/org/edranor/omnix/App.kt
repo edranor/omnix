@@ -197,8 +197,10 @@ fun App(
 
             if (showExportDialog) {
                 val catalogViewModel = org.koin.compose.koinInject<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
+                val datasetsViewModel = org.koin.compose.koinInject<org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel>()
                 org.edranor.omnix.feature.catalog.ui.ExportDialog(
                     viewModel = catalogViewModel,
+                    datasetsViewModel = datasetsViewModel,
                     onDismiss = { showExportDialog = false },
                     onExportRequested = onExportRequested,
                 )

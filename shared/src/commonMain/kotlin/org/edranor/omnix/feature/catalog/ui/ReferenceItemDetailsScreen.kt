@@ -19,37 +19,19 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.DisplaySettings
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.LibraryAdd
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -57,9 +39,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -70,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
 import org.edranor.omnix.feature.catalog.ui.tabs.*
@@ -99,6 +77,7 @@ fun ReferenceItemDetailsScreen(
     layoutViewModel: org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel = koinViewModel(),
     settingsViewModel: org.edranor.omnix.feature.settings.presentation.SettingsViewModel = koinViewModel(),
     catalogViewModel: org.edranor.omnix.feature.catalog.presentation.CatalogViewModel = koinViewModel(),
+    datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel = koinViewModel(),
     coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager = org.koin.compose.koinInject(),
 ) {
     val searchQuery by catalogViewModel.searchQuery.collectAsState()
@@ -106,7 +85,7 @@ fun ReferenceItemDetailsScreen(
     val activeCategoryId by catalogViewModel.activeCategoryId.collectAsState()
     val activeDatabaseName by catalogViewModel.activeDatabaseName.collectAsState()
     val categories by catalogViewModel.categories.collectAsState()
-    val savedDatasets by catalogViewModel.savedDatasets.collectAsState()
+    val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
     val totalCount = catalogViewModel.totalItems.collectAsState(initial = 0L).value
     val databaseTotalItems by catalogViewModel.databaseTotalItems.collectAsState()
 
@@ -235,76 +214,19 @@ fun ReferenceItemDetailsScreen(
 
     Scaffold(
         bottomBar = {
-            androidx.compose.material3.Surface(
-                color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                androidx.compose.foundation.layout.Row(
-                    modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
-                    val activeCat = categories.find { it.id == activeCategoryId }
-
-                    // LHS
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        val leftText =
-                            buildString {
-                                append("Data: $activeDatabaseName")
-                                if (activeCat != null) append(" | ${activeCat.name}")
-                                if (currentDataset != null) append(" | ${currentDataset.name}")
-                            }
-                        androidx.compose.material3.Text(
-                            text = leftText,
-                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        )
-                    }
-
-                    // Center (Navigation)
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        if (navState.total > 1 && navState.currentIndex >= 0) {
-                            androidx.compose.foundation.layout.Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                androidx.compose.material3.IconButton(
-                                    onClick = { viewModel.navigateToPrevious() },
-                                    enabled = navState.currentIndex > 0,
-                                ) {
-                                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.ChevronLeft, "Previous")
-                                }
-                                androidx.compose.material3.Text(
-                                    "${navState.currentIndex + 1} of ${navState.total}",
-                                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                )
-                                androidx.compose.material3.IconButton(
-                                    onClick = { viewModel.navigateToNext() },
-                                    enabled = navState.currentIndex < navState.total - 1,
-                                ) {
-                                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.ChevronRight, "Next")
-                                }
-                            }
-                        }
-                    }
-
-                    // RHS
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                        androidx.compose.material3.Text(
-                            text =
-                                if (searchQuery.isNotBlank() || currentDataset != null) {
-                                    "Dataset: $totalCount  Total: $databaseTotalItems"
-                                } else {
-                                    "Total: $databaseTotalItems"
-                                },
-                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
+            val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
+            val activeCat = categories.find { it.id == activeCategoryId }
+            org.edranor.omnix.feature.catalog.ui.components.ItemDetailsBottomAppBar(
+                activeDatabaseName = activeDatabaseName,
+                activeCategoryName = activeCat?.name,
+                currentDatasetName = currentDataset?.name,
+                navState = navState,
+                totalCount = totalCount,
+                databaseTotalItems = databaseTotalItems,
+                searchQuery = searchQuery,
+                onPrevious = viewModel::navigateToPrevious,
+                onNext = viewModel::navigateToNext,
+            )
         },
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
@@ -320,184 +242,19 @@ fun ReferenceItemDetailsScreen(
             Column(
                 modifier = Modifier.fillMaxSize(),
             ) {
-                // Header (Styled like EditItemDialog)
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth().height(64.dp).background(
-                            androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                colors =
-                                    listOf(
-                                        MaterialTheme.colorScheme.primaryContainer,
-                                        MaterialTheme.colorScheme.surfaceVariant,
-                                    ),
-                            ),
-                        ).padding(horizontal = Dimens.paddingLarge),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "Item Details",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        var toolsExpanded by remember { mutableStateOf(false) }
-
-                        TooltipBox(
-                            positionProvider =
-                                TooltipDefaults.rememberTooltipPositionProvider(
-                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                ),
-                            tooltip = { PlainTooltip { Text("Detail Layout Settings") } },
-                            state = rememberTooltipState(),
-                        ) {
-                            IconButton(onClick = { showSettings = !showSettings }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.DisplaySettings,
-                                    contentDescription = "Detail Layout Settings",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        if (customTools.isNotEmpty()) {
-                            Box {
-                                TooltipBox(
-                                    positionProvider =
-                                        TooltipDefaults.rememberTooltipPositionProvider(
-                                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                        ),
-                                    tooltip = { PlainTooltip { Text("External Tools") } },
-                                    state = rememberTooltipState(),
-                                ) {
-                                    IconButton(onClick = { toolsExpanded = true }) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Build,
-                                            contentDescription = "External Tools",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                DropdownMenu(
-                                    expanded = toolsExpanded,
-                                    onDismissRequest = { toolsExpanded = false },
-                                ) {
-                                    customTools.forEach { tool ->
-                                        DropdownMenuItem(
-                                            text = { Text(tool.name) },
-                                            onClick = {
-                                                toolsExpanded = false
-                                                viewModel.executeTool(tool)
-                                            },
-                                            leadingIcon = {
-                                                if (tool.type == org.edranor.omnix.core.domain.tools.CustomToolType.WEB_URL) {
-                                                    Icon(Icons.Outlined.Search, contentDescription = null)
-                                                } else {
-                                                    Icon(Icons.Outlined.Build, contentDescription = null)
-                                                }
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        val externalUrl = item?.getExternalUrl()
-                        if (externalUrl != null) {
-                            TooltipBox(
-                                positionProvider =
-                                    TooltipDefaults.rememberTooltipPositionProvider(
-                                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                    ),
-                                tooltip = { PlainTooltip { Text("Open in Browser") } },
-                                state = rememberTooltipState(),
-                            ) {
-                                IconButton(onClick = { uriHandler.openUri(externalUrl) }) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                        contentDescription = "Open in Browser",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-
-                        TooltipBox(
-                            positionProvider =
-                                TooltipDefaults.rememberTooltipPositionProvider(
-                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                ),
-                            tooltip = { PlainTooltip { Text("Add to Collection") } },
-                            state = rememberTooltipState(),
-                        ) {
-                            IconButton(onClick = {
-                                allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
-                                showAllocationDialog = true
-                            }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.LibraryAdd,
-                                    contentDescription = "Add to Collection",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        TooltipBox(
-                            positionProvider =
-                                TooltipDefaults.rememberTooltipPositionProvider(
-                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                ),
-                            tooltip = { PlainTooltip { Text("Add to Wishlist") } },
-                            state = rememberTooltipState(),
-                        ) {
-                            IconButton(onClick = {
-                                allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED
-                                showAllocationDialog = true
-                            }) {
-                                WishlistAddIcon(
-                                    contentDescription = "Add to Wishlist",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        TooltipBox(
-                            positionProvider =
-                                TooltipDefaults.rememberTooltipPositionProvider(
-                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                ),
-                            tooltip = { PlainTooltip { Text("Edit Item") } },
-                            state = rememberTooltipState(),
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    viewModel.loadItem(itemId)
-                                    showEditDialog = true
-                                },
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Edit,
-                                    contentDescription = "Edit",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-
-                        TooltipBox(
-                            positionProvider =
-                                TooltipDefaults.rememberTooltipPositionProvider(
-                                    positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                ),
-                            tooltip = { PlainTooltip { Text("Back") } },
-                            state = rememberTooltipState(),
-                        ) {
-                            IconButton(onClick = onBack) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
+                // Header
+                org.edranor.omnix.feature.catalog.ui.components.ItemDetailsHeader(
+                    onWishlistClicked = {
+                        allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED
+                        showAllocationDialog = true
+                    },
+                    onEditClicked = {
+                        viewModel.loadItem(itemId)
+                        showEditDialog = true
+                    },
+                    onSettingsClicked = { showSettings = !showSettings },
+                    onBackClicked = onBack,
+                )
                 HorizontalDivider()
 
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {

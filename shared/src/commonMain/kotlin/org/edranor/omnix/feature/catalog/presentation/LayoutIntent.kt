@@ -1,0 +1,59 @@
+package org.edranor.omnix.feature.catalog.presentation
+
+sealed class LayoutIntent {
+    data class SetLayoutMode(val mode: org.edranor.omnix.ui.components.table.LayoutMode) : LayoutIntent()
+
+    data class ToggleColumn(val column: org.edranor.omnix.ui.components.table.TableColumn) : LayoutIntent()
+
+    data class ReorderColumn(val fromIndex: Int, val toIndex: Int) : LayoutIntent()
+
+    data class ToggleColumnAlignment(val column: org.edranor.omnix.ui.components.table.TableColumn) : LayoutIntent()
+
+    data class SetColumnWeight(val column: org.edranor.omnix.ui.components.table.TableColumn, val weight: Float) : LayoutIntent()
+
+    data class SetColumnAbbreviation(val column: org.edranor.omnix.ui.components.table.TableColumn, val abbr: String) : LayoutIntent()
+
+    data class SetDetailColumnAbbreviation(val columnId: String, val abbr: String) : LayoutIntent()
+
+    data class SetCardImageBackground(val bg: String?) : LayoutIntent()
+
+    data class SetTableImageBackground(val bg: String?) : LayoutIntent()
+
+    data class SetGalleryImageBackground(val bg: String?) : LayoutIntent()
+
+    data class SetDetailImageBackground(val bg: String?) : LayoutIntent()
+
+    data class SetCardColumnSpacing(val spacing: Float) : LayoutIntent()
+
+    data class SetCardImageSpacing(val spacing: Float) : LayoutIntent()
+
+    data class SetCardImageSize(val size: Float) : LayoutIntent()
+
+    data class SetCardMaxHeight(val height: Float) : LayoutIntent()
+
+    data class SetCardTitleFieldCount(val count: Int) : LayoutIntent()
+
+    data class SetCardTitleFontSize(val size: Float) : LayoutIntent()
+
+    data class SetCardTitleSpacing(val spacing: Float) : LayoutIntent()
+
+    data class ToggleCardRepeatedTitleColumn(val column: org.edranor.omnix.ui.components.table.TableColumn) : LayoutIntent()
+
+    data class ToggleCardShowImages(val dummy: Boolean = false) : LayoutIntent()
+
+    data class SetTableTitleFieldCount(val count: Int) : LayoutIntent()
+
+    data class SetTableColumnSpacing(val spacing: Float) : LayoutIntent()
+
+    data class ToggleTableRepeatedTitleColumn(val column: org.edranor.omnix.ui.components.table.TableColumn) : LayoutIntent()
+
+    data class SetGalleryItemSize(val size: Float) : LayoutIntent()
+
+    data class SetGalleryCaptionFieldId(val id: String?) : LayoutIntent()
+
+    data class SetGalleryCaptionFieldId2(val id: String?) : LayoutIntent()
+
+    data class SetGalleryForceSquareAspect(val force: Boolean) : LayoutIntent()
+
+    data class SetGalleryShowImages(val show: Boolean) : LayoutIntent()
+}

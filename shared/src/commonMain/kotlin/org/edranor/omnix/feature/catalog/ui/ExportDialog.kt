@@ -47,11 +47,12 @@ enum class ExportFormat { CSV, JSON }
 @Composable
 fun ExportDialog(
     viewModel: CatalogViewModel,
+    datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel,
     onDismiss: () -> Unit,
     onExportRequested: (String, String) -> Unit,
 ) {
     val categories by viewModel.categories.collectAsState()
-    val savedDatasets by viewModel.savedDatasets.collectAsState()
+    val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
     val activeCategoryId by viewModel.activeCategoryId.collectAsState()
 
     var selectedCategoryId by remember(activeCategoryId) { mutableStateOf(activeCategoryId) }

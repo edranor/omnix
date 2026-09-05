@@ -535,159 +535,207 @@ class CatalogLayoutViewModel(
         _state.update { it.copy(detailSettings = it.detailSettings.copy(abbreviations = map)) }
     }
 
-    fun setCardImageBackground(bg: String?) {
-        _state.update { it.copy(cardSettings = it.cardSettings.copy(imageBackground = bg)) }
+    fun processIntent(intent: LayoutIntent) {
+        when (intent) {
+            is LayoutIntent.SetLayoutMode -> setLayoutMode(intent.mode)
+            is LayoutIntent.ToggleColumn -> toggleColumn(intent.column)
+            is LayoutIntent.ReorderColumn -> reorderColumn(intent.fromIndex, intent.toIndex)
+            is LayoutIntent.ToggleColumnAlignment -> toggleColumnAlignment(intent.column)
+            is LayoutIntent.SetColumnWeight -> setColumnWeight(intent.column, intent.weight)
+            is LayoutIntent.SetColumnAbbreviation -> setColumnAbbreviation(intent.column, intent.abbr)
+            is LayoutIntent.SetDetailColumnAbbreviation -> setDetailColumnAbbreviation(intent.columnId, intent.abbr)
+
+            is LayoutIntent.SetCardImageBackground ->
+                updateCardProperty(
+                    "imageBackground",
+                    intent.bg,
+                ) { it.copy(imageBackground = intent.bg) }
+            is LayoutIntent.SetTableImageBackground ->
+                updateTableProperty(
+                    "imageBackground",
+                    intent.bg,
+                ) { it.copy(imageBackground = intent.bg) }
+            is LayoutIntent.SetGalleryImageBackground ->
+                updateGalleryProperty(
+                    "imageBackground",
+                    intent.bg,
+                ) { it.copy(imageBackground = intent.bg) }
+            is LayoutIntent.SetDetailImageBackground ->
+                updateDetailProperty(
+                    "imageBackground",
+                    intent.bg,
+                ) { it.copy(imageBackground = intent.bg) }
+
+            is LayoutIntent.SetCardColumnSpacing ->
+                updateCardProperty(
+                    "columnSpacing",
+                    intent.spacing,
+                ) { it.copy(columnSpacing = intent.spacing) }
+            is LayoutIntent.SetCardImageSpacing ->
+                updateCardProperty(
+                    "imageSpacing",
+                    intent.spacing,
+                ) { it.copy(imageSpacing = intent.spacing) }
+            is LayoutIntent.SetCardImageSize -> updateCardProperty("imageSize", intent.size) { it.copy(imageSize = intent.size) }
+            is LayoutIntent.SetCardMaxHeight -> updateCardProperty("maxHeight", intent.height) { it.copy(maxHeight = intent.height) }
+            is LayoutIntent.SetCardTitleFieldCount ->
+                updateCardProperty(
+                    "titleFieldCount",
+                    intent.count,
+                ) { it.copy(titleFieldCount = intent.count) }
+            is LayoutIntent.SetCardTitleFontSize ->
+                updateCardProperty(
+                    "titleFontSize",
+                    intent.size,
+                ) { it.copy(titleFontSize = intent.size) }
+            is LayoutIntent.SetCardTitleSpacing ->
+                updateCardProperty(
+                    "titleSpacing",
+                    intent.spacing,
+                ) { it.copy(titleSpacing = intent.spacing) }
+            is LayoutIntent.ToggleCardRepeatedTitleColumn -> toggleCardRepeatedTitleColumn(intent.column)
+            is LayoutIntent.ToggleCardShowImages ->
+                updateCardProperty("showImages", !_state.value.cardSettings.showImages) {
+                    it.copy(showImages = !it.showImages)
+                }
+
+            is LayoutIntent.SetTableTitleFieldCount ->
+                updateTableProperty(
+                    "titleFieldCount",
+                    intent.count,
+                ) { it.copy(titleFieldCount = intent.count) }
+            is LayoutIntent.SetTableColumnSpacing ->
+                updateTableProperty(
+                    "columnSpacing",
+                    intent.spacing,
+                ) { it.copy(columnSpacing = intent.spacing) }
+            is LayoutIntent.ToggleTableRepeatedTitleColumn -> toggleTableRepeatedTitleColumn(intent.column)
+
+            is LayoutIntent.SetGalleryItemSize -> updateGalleryProperty("itemSize", intent.size) { it.copy(itemSize = intent.size) }
+            is LayoutIntent.SetGalleryCaptionFieldId ->
+                updateGalleryProperty(
+                    "captionFieldId",
+                    intent.id,
+                ) { it.copy(captionFieldId = intent.id) }
+            is LayoutIntent.SetGalleryCaptionFieldId2 ->
+                updateGalleryProperty(
+                    "captionFieldId2",
+                    intent.id,
+                ) { it.copy(captionFieldId2 = intent.id) }
+            is LayoutIntent.SetGalleryForceSquareAspect ->
+                updateGalleryProperty("forceSquareAspect", intent.force) {
+                    it.copy(forceSquareAspect = intent.force)
+                }
+            is LayoutIntent.SetGalleryShowImages -> updateGalleryProperty("showImages", intent.show) { it.copy(showImages = intent.show) }
+        }
+    }
+
+    private inline fun <T> updateCardProperty(
+        key: String,
+        value: T,
+        crossinline updateState: (
+            org.edranor.omnix.ui.components.table.CardLayoutSettings,
+        ) -> org.edranor.omnix.ui.components.table.CardLayoutSettings,
+    ) {
+        _state.update { it.copy(cardSettings = updateState(it.cardSettings)) }
         settingsManager.updateLayoutProperty(
             activeCategoryId.value,
             org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
-            "imageBackground",
-            bg,
+            key,
+            value?.toString(),
         )
     }
 
-    fun setTableImageBackground(bg: String?) {
-        _state.update { it.copy(tableSettings = it.tableSettings.copy(imageBackground = bg)) }
+    private inline fun <T> updateTableProperty(
+        key: String,
+        value: T,
+        crossinline updateState: (
+            org.edranor.omnix.ui.components.table.TableLayoutSettings,
+        ) -> org.edranor.omnix.ui.components.table.TableLayoutSettings,
+    ) {
+        _state.update { it.copy(tableSettings = updateState(it.tableSettings)) }
         settingsManager.updateLayoutProperty(
             activeCategoryId.value,
             org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_TABLE,
-            "imageBackground",
-            bg,
+            key,
+            value?.toString(),
         )
     }
 
-    fun setGalleryImageBackground(bg: String?) {
-        _state.update { it.copy(gallerySettings = it.gallerySettings.copy(imageBackground = bg)) }
+    private inline fun <T> updateGalleryProperty(
+        key: String,
+        value: T,
+        crossinline updateState: (
+            org.edranor.omnix.ui.components.table.GalleryLayoutSettings,
+        ) -> org.edranor.omnix.ui.components.table.GalleryLayoutSettings,
+    ) {
+        _state.update { it.copy(gallerySettings = updateState(it.gallerySettings)) }
         settingsManager.updateLayoutProperty(
             activeCategoryId.value,
             org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_GALLERY,
-            "imageBackground",
-            bg,
+            key,
+            value?.toString(),
         )
     }
 
-    fun setDetailImageBackground(bg: String?) {
-        _state.update { it.copy(detailSettings = it.detailSettings.copy(imageBackground = bg)) }
+    private inline fun <T> updateDetailProperty(
+        key: String,
+        value: T,
+        crossinline updateState: (
+            org.edranor.omnix.ui.components.table.DetailLayoutSettings,
+        ) -> org.edranor.omnix.ui.components.table.DetailLayoutSettings,
+    ) {
+        _state.update { it.copy(detailSettings = updateState(it.detailSettings)) }
         settingsManager.updateLayoutProperty(
             activeCategoryId.value,
             org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_DETAILS,
-            "imageBackground",
-            bg,
+            key,
+            value?.toString(),
         )
     }
 
-    fun setCardColumnSpacing(spacing: Float) {
-        _state.update { it.copy(cardSettings = it.cardSettings.copy(columnSpacing = spacing)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
-            "columnSpacing",
-            spacing.toString(),
-        )
+    fun toggleEditField(fieldId: String) {
+        // Obsolete
     }
 
-    fun setCardImageSpacing(spacing: Float) {
-        _state.update { it.copy(cardSettings = it.cardSettings.copy(imageSpacing = spacing)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
-            "imageSpacing",
-            spacing.toString(),
+    fun updateDetailSettings(settings: org.edranor.omnix.ui.components.table.DetailLayoutSettings) {
+        val catId = activeCategoryId.value
+        val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
+        settingsManager.saveDetailSettings(
+            catId,
+            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_DETAILS,
+            settings,
+            cat,
         )
+        _state.update {
+            it.copy(detailSettings = settings)
+        }
     }
 
-    fun setCardImageSize(size: Float) {
-        _state.update { it.copy(cardSettings = it.cardSettings.copy(imageSize = size)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
-            "imageSize",
-            size.toString(),
+    fun updateEditSettings(layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) {
+        val catId = activeCategoryId.value
+        val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
+        settingsManager.saveEditSettings(
+            catId,
+            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_EDIT,
+            layoutElements,
+            cat,
         )
+        _state.update {
+            it.copy(editSettings = it.editSettings.copy(layoutElements = layoutElements))
+        }
     }
 
-    fun setCardMaxHeight(height: Float) {
-        _state.update { it.copy(cardSettings = it.cardSettings.copy(maxHeight = height)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
-            "maxHeight",
-            height.toString(),
-        )
-    }
-
-    fun setCardTitleFieldCount(count: Int) {
-        _state.update { it.copy(cardSettings = it.cardSettings.copy(titleFieldCount = count)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
-            "titleFieldCount",
-            count.toString(),
-        )
-    }
-
-    fun setCardTitleFontSize(size: Float) {
-        _state.update { it.copy(cardSettings = it.cardSettings.copy(titleFontSize = size)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
-            "titleFontSize",
-            size.toString(),
-        )
-    }
-
-    fun setCardTitleSpacing(spacing: Float) {
-        _state.update { it.copy(cardSettings = it.cardSettings.copy(titleSpacing = spacing)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
-            "titleSpacing",
-            spacing.toString(),
-        )
-    }
-
-    fun toggleCardRepeatedTitleColumn(column: TableColumn) {
+    fun toggleCardRepeatedTitleColumn(column: org.edranor.omnix.ui.components.table.TableColumn) {
         val current = _state.value.cardSettings.repeatedTitleColumnIds.toMutableSet()
         if (current.contains(column.id)) current.remove(column.id) else current.add(column.id)
         _state.update { it.copy(cardSettings = it.cardSettings.copy(repeatedTitleColumnIds = current)) }
-        // removed saveSetting fallback
     }
 
-    fun setTableTitleFieldCount(count: Int) {
-        _state.update { it.copy(tableSettings = it.tableSettings.copy(titleFieldCount = count)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_TABLE,
-            "titleFieldCount",
-            count.toString(),
-        )
-    }
-
-    fun setTableColumnSpacing(spacing: Float) {
-        _state.update { it.copy(tableSettings = it.tableSettings.copy(columnSpacing = spacing)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_TABLE,
-            "columnSpacing",
-            spacing.toString(),
-        )
-    }
-
-    fun toggleCardShowImages() {
-        val newValue = !_state.value.cardSettings.showImages
-        _state.update { it.copy(cardSettings = it.cardSettings.copy(showImages = newValue)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
-            "showImages",
-            newValue.toString(),
-        )
-    }
-
-    fun toggleTableRepeatedTitleColumn(column: TableColumn) {
+    fun toggleTableRepeatedTitleColumn(column: org.edranor.omnix.ui.components.table.TableColumn) {
         val current = _state.value.tableSettings.repeatedTitleColumnIds.toMutableSet()
         if (current.contains(column.id)) current.remove(column.id) else current.add(column.id)
         _state.update { it.copy(tableSettings = it.tableSettings.copy(repeatedTitleColumnIds = current)) }
-        // removed saveSetting fallback
     }
 
     fun saveCurrentLayoutAsDefault(
@@ -743,88 +791,6 @@ class CatalogLayoutViewModel(
             withContext(Dispatchers.Main) {
                 onSuccess()
             }
-        }
-    }
-
-    fun setGalleryItemSize(size: Float) {
-        _state.update { it.copy(gallerySettings = it.gallerySettings.copy(itemSize = size)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_GALLERY,
-            "itemSize",
-            size.toString(),
-        )
-    }
-
-    fun setGalleryCaptionFieldId(id: String?) {
-        _state.update { it.copy(gallerySettings = it.gallerySettings.copy(captionFieldId = id)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_GALLERY,
-            "captionFieldId",
-            id ?: "",
-        )
-    }
-
-    fun setGalleryCaptionFieldId2(id: String?) {
-        _state.update { it.copy(gallerySettings = it.gallerySettings.copy(captionFieldId2 = id)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_GALLERY,
-            "captionFieldId2",
-            id ?: "",
-        )
-    }
-
-    fun setGalleryForceSquareAspect(force: Boolean) {
-        _state.update { it.copy(gallerySettings = it.gallerySettings.copy(forceSquareAspect = force)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_GALLERY,
-            "forceSquareAspect",
-            force.toString(),
-        )
-    }
-
-    fun setGalleryShowImages(show: Boolean) {
-        _state.update { it.copy(gallerySettings = it.gallerySettings.copy(showImages = show)) }
-        settingsManager.updateLayoutProperty(
-            activeCategoryId.value,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_GALLERY,
-            "showImages",
-            show.toString(),
-        )
-    }
-
-    fun toggleEditField(fieldId: String) {
-        // Obsolete
-    }
-
-    fun updateDetailSettings(settings: org.edranor.omnix.ui.components.table.DetailLayoutSettings) {
-        val catId = activeCategoryId.value
-        val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
-        settingsManager.saveDetailSettings(
-            catId,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_DETAILS,
-            settings,
-            cat,
-        )
-        _state.update {
-            it.copy(detailSettings = settings)
-        }
-    }
-
-    fun updateEditSettings(layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) {
-        val catId = activeCategoryId.value
-        val cat = catId?.let { categoriesRepository?.getCategoryById(it)?.code }
-        settingsManager.saveEditSettings(
-            catId,
-            org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_EDIT,
-            layoutElements,
-            cat,
-        )
-        _state.update {
-            it.copy(editSettings = it.editSettings.copy(layoutElements = layoutElements))
         }
     }
 }

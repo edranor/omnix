@@ -90,6 +90,7 @@ fun CatalogScreen(
     onCloseRequest: () -> Unit = {},
     onQuickSwitch: () -> Unit = {},
     viewModel: CatalogViewModel = koinViewModel(),
+    datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel = koinViewModel(),
     layoutViewModel: CatalogLayoutViewModel = koinViewModel(),
 ) {
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -98,7 +99,7 @@ fun CatalogScreen(
     val totalCount = viewModel.totalItems.collectAsState(initial = 0L).value
     val databaseTotalItems by viewModel.databaseTotalItems.collectAsState()
     val activeDatabaseName by viewModel.activeDatabaseName.collectAsState()
-    val savedDatasets by viewModel.savedDatasets.collectAsState()
+    val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -150,6 +151,7 @@ fun CatalogScreen(
         }
 
     org.edranor.omnix.feature.catalog.ui.components.CatalogDialogOrchestrator(
+        datasetsViewModel = datasetsViewModel,
         viewModel = viewModel,
         snackbarHostState = snackbarHostState,
         coroutineScope = coroutineScope,
@@ -176,6 +178,7 @@ fun CatalogScreen(
 
     LaunchedEffect(activeCategoryId) {
         layoutViewModel.setActiveCategory(activeCategoryId)
+        datasetsViewModel.setActiveCategory(activeCategoryId)
     }
 
     var showSettingsPanel by remember { mutableStateOf(false) }
@@ -878,30 +881,123 @@ fun CatalogScreen(
                                 ),
                             events =
                                 ColumnSettingsEvents(
-                                    onToggle = layoutViewModel::toggleColumn,
-                                    onAlignmentToggle = layoutViewModel::toggleColumnAlignment,
-                                    onWeightChange = layoutViewModel::setColumnWeight,
-                                    onAbbreviationChange = layoutViewModel::setColumnAbbreviation,
-                                    onReorder = layoutViewModel::reorderColumn,
+                                    onToggle = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.ToggleColumn(it),
+                                        )
+                                    },
+                                    onAlignmentToggle = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.ToggleColumnAlignment(it),
+                                        )
+                                    },
+                                    onWeightChange = {
+                                            id,
+                                            weight,
+                                        ->
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetColumnWeight(id, weight),
+                                        )
+                                    },
+                                    onAbbreviationChange = {
+                                            col,
+                                            abbr,
+                                        ->
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetColumnAbbreviation(col, abbr),
+                                        )
+                                    },
+                                    onReorder = {
+                                            from,
+                                            to,
+                                        ->
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.ReorderColumn(from, to),
+                                        )
+                                    },
                                     onToggleSide = { panelOnLeft = !panelOnLeft },
                                     onClose = { showSettingsPanel = false },
                                     onResetToBlueprint = layoutViewModel::resetTableToBlueprint,
-                                    onCardColumnSpacingChange = layoutViewModel::setCardColumnSpacing,
-                                    onCardImageSpacingChange = layoutViewModel::setCardImageSpacing,
-                                    onCardImageSizeChange = layoutViewModel::setCardImageSize,
-                                    onCardMaxHeightChange = layoutViewModel::setCardMaxHeight,
-                                    onCardTitleFieldCountChange = layoutViewModel::setCardTitleFieldCount,
-                                    onCardTitleFontSizeChange = layoutViewModel::setCardTitleFontSize,
-                                    onCardTitleSpacingChange = layoutViewModel::setCardTitleSpacing,
-                                    onToggleCardRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
-                                    onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
-                                    onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
-                                    onTableColumnSpacingChange = layoutViewModel::setTableColumnSpacing,
-                                    onGalleryItemSizeChange = layoutViewModel::setGalleryItemSize,
-                                    onGalleryCaptionFieldIdChange = layoutViewModel::setGalleryCaptionFieldId,
-                                    onGalleryCaptionFieldIdChange2 = layoutViewModel::setGalleryCaptionFieldId2,
-                                    onGalleryForceSquareAspectChange = layoutViewModel::setGalleryForceSquareAspect,
-                                    onGalleryShowImagesChange = layoutViewModel::setGalleryShowImages,
+                                    onCardColumnSpacingChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardColumnSpacing(it),
+                                        )
+                                    },
+                                    onCardImageSpacingChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardImageSpacing(it),
+                                        )
+                                    },
+                                    onCardImageSizeChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardImageSize(it),
+                                        )
+                                    },
+                                    onCardMaxHeightChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardMaxHeight(it),
+                                        )
+                                    },
+                                    onCardTitleFieldCountChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardTitleFieldCount(it),
+                                        )
+                                    },
+                                    onCardTitleFontSizeChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardTitleFontSize(it),
+                                        )
+                                    },
+                                    onCardTitleSpacingChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardTitleSpacing(it),
+                                        )
+                                    },
+                                    onToggleCardRepeatTitleColumn = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.ToggleCardRepeatedTitleColumn(it),
+                                        )
+                                    },
+                                    onTableTitleFieldCountChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetTableTitleFieldCount(it),
+                                        )
+                                    },
+                                    onToggleTableRepeatTitleColumn = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.ToggleTableRepeatedTitleColumn(it),
+                                        )
+                                    },
+                                    onTableColumnSpacingChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetTableColumnSpacing(it),
+                                        )
+                                    },
+                                    onGalleryItemSizeChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetGalleryItemSize(it),
+                                        )
+                                    },
+                                    onGalleryCaptionFieldIdChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetGalleryCaptionFieldId(it),
+                                        )
+                                    },
+                                    onGalleryCaptionFieldIdChange2 = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetGalleryCaptionFieldId2(it),
+                                        )
+                                    },
+                                    onGalleryForceSquareAspectChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetGalleryForceSquareAspect(it),
+                                        )
+                                    },
+                                    onGalleryShowImagesChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetGalleryShowImages(it),
+                                        )
+                                    },
                                     onOpenSchemaEditor = { showSchemaEditor = true },
                                     onDiscoverDynamicFields = {
                                         layoutViewModel.discoverDynamicFields { totalFields, newFieldsCount ->
@@ -910,10 +1006,26 @@ fun CatalogScreen(
                                             }
                                         }
                                     },
-                                    onTableImageBackgroundChange = layoutViewModel::setTableImageBackground,
-                                    onCardImageBackgroundChange = layoutViewModel::setCardImageBackground,
-                                    onGalleryImageBackgroundChange = layoutViewModel::setGalleryImageBackground,
-                                    onToggleCardShowImages = layoutViewModel::toggleCardShowImages,
+                                    onTableImageBackgroundChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetTableImageBackground(it),
+                                        )
+                                    },
+                                    onCardImageBackgroundChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardImageBackground(it),
+                                        )
+                                    },
+                                    onGalleryImageBackgroundChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetGalleryImageBackground(it),
+                                        )
+                                    },
+                                    onToggleCardShowImages = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.ToggleCardShowImages(),
+                                        )
+                                    },
                                     onSaveAsDefault = {
                                         layoutViewModel.saveCurrentLayoutAsDefault(
                                             onSuccess = {

@@ -10,15 +10,15 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
-import org.edranor.omnix.feature.catalog.ui.dialogs.*
 import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
 import org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog
 import org.edranor.omnix.feature.catalog.ui.SaveDatasetDialog
-
+import org.edranor.omnix.feature.catalog.ui.dialogs.*
 
 @Composable
 fun CatalogDialogOrchestrator(
     viewModel: CatalogViewModel,
+    datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel,
     snackbarHostState: SnackbarHostState,
     coroutineScope: CoroutineScope,
     showAdvancedSearch: Boolean,
@@ -37,7 +37,7 @@ fun CatalogDialogOrchestrator(
 ) {
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortQuery by viewModel.sortQuery.collectAsState()
-    val savedDatasets by viewModel.savedDatasets.collectAsState()
+    val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
     val totalCount by viewModel.totalItems.collectAsState(initial = 0L)
 
     if (showAdvancedSearch) {
@@ -72,12 +72,12 @@ fun CatalogDialogOrchestrator(
             hasActiveSort = sortQuery.isNotBlank(),
             onDismiss = { onShowSaveDatasetDialogChange(false) },
             onSaveNew = { name, includeSort ->
-                viewModel.saveDataset(name, searchQuery, if (includeSort) sortQuery else null)
+                datasetsViewModel.saveDataset(name, searchQuery, if (includeSort) sortQuery else null)
                 coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '\$name' saved successfully") }
                 onShowSaveDatasetDialogChange(false)
             },
             onUpdateExisting = { datasetId, includeSort ->
-                viewModel.updateDataset(datasetId, searchQuery, if (includeSort) sortQuery else null)
+                datasetsViewModel.updateDataset(datasetId, searchQuery, if (includeSort) sortQuery else null)
                 val name = savedDatasets.find { it.id == datasetId }?.name ?: "Dataset"
                 coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '\$name' updated successfully") }
                 onShowSaveDatasetDialogChange(false)
@@ -91,7 +91,7 @@ fun CatalogDialogOrchestrator(
         datasetToDelete = datasetToDelete,
         onDismissRequest = { datasetToDelete = null },
         onDeleteConfirm = { dataset ->
-            viewModel.deleteDataset(dataset.id)
+            datasetsViewModel.deleteDataset(dataset.id)
             coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '\${dataset.name}' deleted") }
             datasetToDelete = null
         },
@@ -103,7 +103,7 @@ fun CatalogDialogOrchestrator(
         datasetToRename = datasetToRename,
         onDismissRequest = { datasetToRename = null },
         onRenameConfirm = { dataset, newName ->
-            viewModel.renameDataset(dataset.id, newName)
+            datasetsViewModel.renameDataset(dataset.id, newName)
             datasetToRename = null
         },
     )

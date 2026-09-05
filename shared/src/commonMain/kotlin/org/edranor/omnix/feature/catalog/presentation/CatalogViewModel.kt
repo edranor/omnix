@@ -58,7 +58,7 @@ class CatalogViewModel(
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager,
 ) : ViewModel() {
     private val _customTools = kotlinx.coroutines.flow.MutableStateFlow<List<org.edranor.omnix.core.domain.tools.CustomTool>>(emptyList())
-    val customTools: kotlinx.coroutines.flow.StateFlow<List<org.edranor.omnix.core.domain.tools.CustomTool>> = _customTools.asStateFlow()
+    val customTools: StateFlow<List<org.edranor.omnix.core.domain.tools.CustomTool>> = _customTools.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -299,16 +299,9 @@ class CatalogViewModel(
         return repository.getDistinctValues(field, ast, _activeCategoryId.value)
     }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val savedDatasets: StateFlow<List<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel>> =
-        _activeCategoryId.flatMapLatest { categoryId ->
-            if (categoryId != null && repository != null) {
-                repository.getSavedDatasets(categoryId, listOf("CATALOG"))
-            } else {
-                flowOf(emptyList())
-            }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val _variantCache = MutableStateFlow<Map<String, List<ReferenceItemModel>>>(emptyMap())
 
+    /** Cache of loaded variants (major, minor, overprint) mapped by a derived key. */
     val activeDatabaseName: StateFlow<String> =
         settingsRepository?.activeDatabaseName
             ?.map { it.removeSuffix(".db") }
@@ -320,49 +313,6 @@ class CatalogViewModel(
             ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
             ?: MutableStateFlow(0L)
 
-    fun saveDataset(
-        name: String,
-        query: String,
-        sortQuery: String? = null,
-    ) {
-        val categoryId = _activeCategoryId.value ?: return
-        if (repository == null) return
-        viewModelScope.launch {
-            repository.saveDataset(categoryId, name, query, sortQuery)
-        }
-    }
-
-    fun deleteDataset(id: String) {
-        if (repository == null) return
-        viewModelScope.launch {
-            repository.deleteDataset(id)
-        }
-    }
-
-    fun updateDataset(
-        id: String,
-        query: String,
-        sortQuery: String? = null,
-    ) {
-        if (repository == null) return
-        viewModelScope.launch {
-            repository.updateDataset(id, query, sortQuery)
-        }
-    }
-
-    fun renameDataset(
-        id: String,
-        newName: String,
-    ) {
-        if (repository == null) return
-        viewModelScope.launch {
-            repository.renameDataset(id, newName)
-        }
-    }
-
-    private val _variantCache = MutableStateFlow<Map<String, List<ReferenceItemModel>>>(emptyMap())
-
-    /** Cache of loaded variants (major, minor, overprint) mapped by a derived key. */
     val variantCache: StateFlow<Map<String, List<ReferenceItemModel>>> = _variantCache.asStateFlow()
 
     /**
