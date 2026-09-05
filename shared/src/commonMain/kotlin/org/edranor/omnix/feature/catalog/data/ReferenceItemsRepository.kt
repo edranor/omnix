@@ -470,25 +470,17 @@ class ReferenceItemsRepository(
      * @return A flow emitting a list of unique tags.
      */
     fun getAllTags(): Flow<List<String>> {
-        return queries.getAllReferenceItemDetails(categoryId = null)
+        return queries.getAllTagsRaw(categoryId = null)
             .asFlow()
             .mapToList(dispatcher)
             .map { list ->
                 val allThemes = mutableSetOf<String>()
-                list.forEach { detailsJsonStr ->
-                    try {
-                        val detailsJson = Json.parseToJsonElement(detailsJsonStr).jsonObject
-                        val themesStr =
-                            (detailsJson["Themes"] ?: detailsJson["Tags"] ?: detailsJson["tags"])?.let {
-                                it as? kotlinx.serialization.json.JsonPrimitive
-                            }?.content ?: ""
-                        if (themesStr.isNotBlank()) {
-                            themesStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.forEach {
-                                allThemes.add(it)
-                            }
+                list.forEach { row ->
+                    val themesStr = row.tag_string
+                    if (!themesStr.isNullOrBlank()) {
+                        themesStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.forEach {
+                            allThemes.add(it)
                         }
-                    } catch (e: Exception) {
-                        // ignore parse errors
                     }
                 }
                 allThemes.sorted()

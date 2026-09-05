@@ -668,6 +668,19 @@ SELECT DISTINCT details
 FROM reference_item 
 WHERE details IS NOT NULL AND details != '{}' AND (:categoryId IS NULL OR category_id = :categoryId);
 
+getAllTagsRaw:
+SELECT DISTINCT CAST(
+    COALESCE(
+        json_extract(details, '$.Themes'),
+        json_extract(details, '$.Tags'),
+        json_extract(details, '$.tags')
+    ) AS TEXT) AS tag_string
+FROM reference_item
+WHERE details IS NOT NULL 
+  AND (:categoryId IS NULL OR category_id = :categoryId);
+
+
+
 getDistinctValuesForDetailKey:
 SELECT DISTINCT CAST(json_extract(details, '$.' || :key) AS TEXT)
 FROM reference_item

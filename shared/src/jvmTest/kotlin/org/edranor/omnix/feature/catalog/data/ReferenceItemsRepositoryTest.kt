@@ -139,6 +139,41 @@ class ReferenceItemsRepositoryTest {
         }
 
     @Test
+    fun testGetAllTags() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            repository.insertReferenceItem(
+                createDummyItem("tag-1", "Stamp 1").copy(
+                    details =
+                        buildJsonObject {
+                            put("Themes", "Animals, Cats")
+                        },
+                ),
+            )
+            repository.insertReferenceItem(
+                createDummyItem("tag-2", "Stamp 2").copy(
+                    details =
+                        buildJsonObject {
+                            put("Tags", "Dogs|Animals")
+                        },
+                ),
+            )
+            repository.insertReferenceItem(
+                createDummyItem("tag-3", "Stamp 3").copy(
+                    details =
+                        buildJsonObject {
+                            put("tags", "Birds")
+                        },
+                ),
+            )
+
+            val tags = repository.getAllTags().first()
+            assertEquals(listOf("Animals", "Birds", "Cats", "Dogs"), tags)
+        }
+
+    @Test
     fun testDataSources() =
         runTest {
             // Test that ensureDataSourceExists inserts successfully
