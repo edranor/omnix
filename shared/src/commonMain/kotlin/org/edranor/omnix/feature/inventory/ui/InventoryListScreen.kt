@@ -453,7 +453,7 @@ fun InventoryListScreen(
                                     text = { Text("Table View") },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = null) },
                                     onClick = {
-                                        layoutViewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
+                                        layoutViewModel.layoutManager.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
                                         layoutDropdownExpanded = false
                                         showSettingsPanel = false
                                     },
@@ -462,7 +462,7 @@ fun InventoryListScreen(
                                     text = { Text("Card View") },
                                     leadingIcon = { Icon(Icons.Outlined.ViewAgenda, contentDescription = null) },
                                     onClick = {
-                                        layoutViewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
+                                        layoutViewModel.layoutManager.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
                                         layoutDropdownExpanded = false
                                         showSettingsPanel = false
                                     },
@@ -471,7 +471,7 @@ fun InventoryListScreen(
                                     text = { Text("Gallery View") },
                                     leadingIcon = { Icon(Icons.Outlined.ViewModule, contentDescription = null) },
                                     onClick = {
-                                        layoutViewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.GALLERY)
+                                        layoutViewModel.layoutManager.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.GALLERY)
                                         layoutDropdownExpanded = false
                                         showSettingsPanel = false
                                     },
@@ -866,30 +866,30 @@ fun InventoryListScreen(
                             ),
                         events =
                             ColumnSettingsEvents(
-                                onToggle = layoutViewModel::toggleColumn,
-                                onAlignmentToggle = layoutViewModel::toggleColumnAlignment,
-                                onWeightChange = layoutViewModel::setColumnWeight,
-                                onAbbreviationChange = layoutViewModel::setColumnAbbreviation,
-                                onReorder = layoutViewModel::reorderColumn,
+                                onToggle = layoutViewModel.layoutManager::toggleColumn,
+                                onAlignmentToggle = layoutViewModel.layoutManager::toggleColumnAlignment,
+                                onWeightChange = layoutViewModel.layoutManager::setColumnWeight,
+                                onAbbreviationChange = layoutViewModel.layoutManager::setColumnAbbreviation,
+                                onReorder = layoutViewModel.layoutManager::reorderColumn,
                                 onToggleSide = { panelOnLeft = !panelOnLeft },
                                 onClose = { showSettingsPanel = false },
-                                onResetToBlueprint = layoutViewModel::resetToBlueprint,
-                                onCardColumnSpacingChange = layoutViewModel::setCardColumnSpacing,
-                                onCardImageSpacingChange = layoutViewModel::setCardImageSpacing,
-                                onCardImageSizeChange = layoutViewModel::setCardImageSize,
-                                onCardMaxHeightChange = layoutViewModel::setCardMaxHeight,
-                                onCardTitleFieldCountChange = layoutViewModel::setCardTitleFieldCount,
-                                onCardTitleFontSizeChange = layoutViewModel::setCardTitleFontSize,
-                                onCardTitleSpacingChange = layoutViewModel::setCardTitleSpacing,
-                                onToggleCardRepeatTitleColumn = layoutViewModel::toggleCardRepeatedTitleColumn,
-                                onTableTitleFieldCountChange = layoutViewModel::setTableTitleFieldCount,
-                                onToggleTableRepeatTitleColumn = layoutViewModel::toggleTableRepeatedTitleColumn,
-                                onTableColumnSpacingChange = layoutViewModel::setTableColumnSpacing,
-                                onGalleryItemSizeChange = layoutViewModel::setGalleryItemSize,
-                                onGalleryCaptionFieldIdChange = layoutViewModel::setGalleryCaptionFieldId,
-                                onGalleryCaptionFieldIdChange2 = layoutViewModel::setGalleryCaptionFieldId2,
-                                onGalleryForceSquareAspectChange = layoutViewModel::setGalleryForceSquareAspect,
-                                onGalleryShowImagesChange = layoutViewModel::setGalleryShowImages,
+                                onResetToBlueprint = layoutViewModel.layoutManager::resetToBlueprint,
+                                onCardColumnSpacingChange = layoutViewModel.layoutManager::setCardColumnSpacing,
+                                onCardImageSpacingChange = layoutViewModel.layoutManager::setCardImageSpacing,
+                                onCardImageSizeChange = layoutViewModel.layoutManager::setCardImageSize,
+                                onCardMaxHeightChange = layoutViewModel.layoutManager::setCardMaxHeight,
+                                onCardTitleFieldCountChange = layoutViewModel.layoutManager::setCardTitleFieldCount,
+                                onCardTitleFontSizeChange = layoutViewModel.layoutManager::setCardTitleFontSize,
+                                onCardTitleSpacingChange = layoutViewModel.layoutManager::setCardTitleSpacing,
+                                onToggleCardRepeatTitleColumn = layoutViewModel.layoutManager::toggleCardRepeatedTitleColumn,
+                                onTableTitleFieldCountChange = layoutViewModel.layoutManager::setTableTitleFieldCount,
+                                onToggleTableRepeatTitleColumn = layoutViewModel.layoutManager::toggleTableRepeatedTitleColumn,
+                                onTableColumnSpacingChange = layoutViewModel.layoutManager::setTableColumnSpacing,
+                                onGalleryItemSizeChange = layoutViewModel.layoutManager::setGalleryItemSize,
+                                onGalleryCaptionFieldIdChange = layoutViewModel.layoutManager::setGalleryCaptionFieldId,
+                                onGalleryCaptionFieldIdChange2 = layoutViewModel.layoutManager::setGalleryCaptionFieldId2,
+                                onGalleryForceSquareAspectChange = layoutViewModel.layoutManager::setGalleryForceSquareAspect,
+                                onGalleryShowImagesChange = layoutViewModel.layoutManager::setGalleryShowImages,
                                 onDiscoverDynamicFields = {
                                     layoutViewModel.discoverDynamicFields { totalFields, newFieldsCount ->
                                         coroutineScope.launch {
@@ -897,7 +897,7 @@ fun InventoryListScreen(
                                         }
                                     }
                                 },
-                                onToggleCardShowImages = layoutViewModel::toggleCardShowImages,
+                                onToggleCardShowImages = layoutViewModel.layoutManager::toggleCardShowImages,
                                 onSaveAsDefault = {
                                     layoutViewModel.saveCurrentLayoutAsDefault(
                                         onSuccess = {

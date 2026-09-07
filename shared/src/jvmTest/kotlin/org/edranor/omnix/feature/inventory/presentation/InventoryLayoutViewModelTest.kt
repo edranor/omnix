@@ -109,7 +109,7 @@ class InventoryLayoutViewModelTest {
     @Test
     fun testToggleTableView() =
         runTest {
-            viewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
+            viewModel.layoutManager.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
             assertFalse(viewModel.state.value.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
         }
 
@@ -142,10 +142,10 @@ class InventoryLayoutViewModelTest {
             // Default is usually Left
             assertEquals(ColumnAlignment.Left, titleCol.alignment)
 
-            viewModel.toggleColumnAlignment(titleCol)
+            viewModel.layoutManager.toggleColumnAlignment(titleCol)
             assertEquals(ColumnAlignment.Center, viewModel.state.value.columnAlignments[titleCol.id])
 
-            viewModel.toggleColumnAlignment(titleCol)
+            viewModel.layoutManager.toggleColumnAlignment(titleCol)
             assertEquals(ColumnAlignment.Right, viewModel.state.value.columnAlignments[titleCol.id])
         }
 
@@ -164,7 +164,7 @@ class InventoryLayoutViewModelTest {
             val secondCol = initialColumns[1]
 
             // Swap 0 and 1
-            viewModel.reorderColumn(0, 1)
+            viewModel.layoutManager.reorderColumn(0, 1)
 
             val newColumns = viewModel.state.value.allColumns
             assertEquals(secondCol.id, newColumns[0].id)
@@ -183,7 +183,7 @@ class InventoryLayoutViewModelTest {
             val col = state.allColumns.first()
             val initialVisible = state.tableSettings.visibleColumns.contains(col)
 
-            viewModel.toggleColumn(col)
+            viewModel.layoutManager.toggleColumn(col)
             val newState = viewModel.state.value
             assertEquals(!initialVisible, newState.tableSettings.visibleColumns.contains(col))
         }
@@ -198,12 +198,12 @@ class InventoryLayoutViewModelTest {
 
             val col = TableColumn.CoreDetail("title", "Title")
 
-            viewModel.setColumnAbbreviation(col, "Ttl")
+            viewModel.layoutManager.setColumnAbbreviation(col, "Ttl")
             assertEquals("Ttl", viewModel.state.value.tableSettings.abbreviations[col.id])
 
             // Switch to card view to test card abbreviations
-            viewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
-            viewModel.setColumnAbbreviation(col, "TtlCard")
+            viewModel.layoutManager.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
+            viewModel.layoutManager.setColumnAbbreviation(col, "TtlCard")
             assertEquals("TtlCard", viewModel.state.value.cardSettings.abbreviations[col.id])
         }
 
@@ -214,7 +214,7 @@ class InventoryLayoutViewModelTest {
             advanceUntilIdle()
             viewModel.setActiveCategory(categoriesRepository.getAllCategories().first().first().id)
             advanceUntilIdle()
-            viewModel.updateDetailSettings(
+            viewModel.layoutManager.updateDetailSettings(
                 settings =
                     org.edranor.omnix.ui.components.table.DetailLayoutSettings(
                         layoutElements =
@@ -234,46 +234,46 @@ class InventoryLayoutViewModelTest {
                 detailSettings.layoutElements,
             )
 
-            viewModel.setDetailColumnAbbreviation("field1", "F1")
+            viewModel.layoutManager.setDetailColumnAbbreviation("field1", "F1")
             assertEquals("F1", viewModel.state.value.detailSettings.abbreviations["field1"])
         }
 
     @Test
     fun testCardSettingsToggles() =
         runTest {
-            viewModel.setCardColumnSpacing(20f)
+            viewModel.layoutManager.setCardColumnSpacing(20f)
             assertEquals(20f, viewModel.state.value.cardSettings.columnSpacing)
 
-            viewModel.setCardImageSpacing(10f)
+            viewModel.layoutManager.setCardImageSpacing(10f)
             assertEquals(10f, viewModel.state.value.cardSettings.imageSpacing)
 
-            viewModel.setCardImageSize(100f)
+            viewModel.layoutManager.setCardImageSize(100f)
             assertEquals(100f, viewModel.state.value.cardSettings.imageSize)
 
-            viewModel.setCardMaxHeight(200f)
+            viewModel.layoutManager.setCardMaxHeight(200f)
             assertEquals(200f, viewModel.state.value.cardSettings.maxHeight)
 
-            viewModel.setCardTitleFieldCount(2)
+            viewModel.layoutManager.setCardTitleFieldCount(2)
             assertEquals(2, viewModel.state.value.cardSettings.titleFieldCount)
 
-            viewModel.setCardTitleFontSize(18f)
+            viewModel.layoutManager.setCardTitleFontSize(18f)
             assertEquals(18f, viewModel.state.value.cardSettings.titleFontSize)
 
-            viewModel.setCardTitleSpacing(12f)
+            viewModel.layoutManager.setCardTitleSpacing(12f)
             assertEquals(12f, viewModel.state.value.cardSettings.titleSpacing)
 
             val initialShowImages = viewModel.state.value.cardSettings.showImages
-            viewModel.toggleCardShowImages()
+            viewModel.layoutManager.toggleCardShowImages()
             assertEquals(!initialShowImages, viewModel.state.value.cardSettings.showImages)
         }
 
     @Test
     fun testTableSettingsToggles() =
         runTest {
-            viewModel.setTableTitleFieldCount(3)
+            viewModel.layoutManager.setTableTitleFieldCount(3)
             assertEquals(3, viewModel.state.value.tableSettings.titleFieldCount)
 
-            viewModel.setTableColumnSpacing(24f)
+            viewModel.layoutManager.setTableColumnSpacing(24f)
             assertEquals(24f, viewModel.state.value.tableSettings.columnSpacing)
         }
 
@@ -283,17 +283,17 @@ class InventoryLayoutViewModelTest {
             val col = TableColumn.CoreDetail("title", "Title")
 
             // Table View
-            viewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
-            viewModel.toggleTableRepeatedTitleColumn(col)
+            viewModel.layoutManager.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.TABLE)
+            viewModel.layoutManager.toggleTableRepeatedTitleColumn(col)
             assertTrue(viewModel.state.value.tableSettings.repeatedTitleColumnIds.contains(col.id))
-            viewModel.toggleTableRepeatedTitleColumn(col)
+            viewModel.layoutManager.toggleTableRepeatedTitleColumn(col)
             assertFalse(viewModel.state.value.tableSettings.repeatedTitleColumnIds.contains(col.id))
 
             // Card View
-            viewModel.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
-            viewModel.toggleCardRepeatedTitleColumn(col)
+            viewModel.layoutManager.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.CARD)
+            viewModel.layoutManager.toggleCardRepeatedTitleColumn(col)
             assertTrue(viewModel.state.value.cardSettings.repeatedTitleColumnIds.contains(col.id))
-            viewModel.toggleCardRepeatedTitleColumn(col)
+            viewModel.layoutManager.toggleCardRepeatedTitleColumn(col)
             assertFalse(viewModel.state.value.cardSettings.repeatedTitleColumnIds.contains(col.id))
         }
 
@@ -301,7 +301,7 @@ class InventoryLayoutViewModelTest {
     fun testSetColumnWeight() =
         runTest {
             val col = TableColumn.CoreDetail("title", "Title")
-            viewModel.setColumnWeight(col, 2.5f)
+            viewModel.layoutManager.setColumnWeight(col, 2.5f)
             assertEquals(2.5f, viewModel.state.value.columnWeights[col.id])
         }
 

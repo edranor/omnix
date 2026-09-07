@@ -74,10 +74,10 @@ class CatalogViewModelTest {
             if (visibleCols.isEmpty()) return@runTest
             val columnToToggleOff = visibleCols.first()
 
-            layoutViewModel.toggleColumn(columnToToggleOff)
+            layoutViewModel.layoutManager.toggleColumn(columnToToggleOff)
             assertFalse(layoutViewModel.state.value.tableSettings.visibleColumns.contains(columnToToggleOff))
 
-            layoutViewModel.toggleColumn(columnToToggleOff)
+            layoutViewModel.layoutManager.toggleColumn(columnToToggleOff)
             assertTrue(layoutViewModel.state.value.tableSettings.visibleColumns.contains(columnToToggleOff))
         }
 

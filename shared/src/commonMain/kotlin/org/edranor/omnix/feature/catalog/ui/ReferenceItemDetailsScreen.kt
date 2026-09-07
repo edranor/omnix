@@ -382,10 +382,10 @@ fun ReferenceItemDetailsScreen(
                                     allFields = fullSchema,
                                     baseSchema = currentValidationRules,
                                     detailSettings = layoutState.detailSettings,
-                                    onUpdateDetailSettings = layoutViewModel::updateDetailSettings,
+                                    onUpdateDetailSettings = layoutViewModel.layoutManager::updateDetailSettings,
                                     onOpenSchemaEditor = { showSchemaEditor = true },
                                     onToggleSide = { panelOnLeft = !panelOnLeft },
-                                    onResetToBlueprint = layoutViewModel::resetDetailToBlueprint,
+                                    onResetToBlueprint = layoutViewModel.layoutManager::resetToBlueprint,
                                     onClose = { showSettings = false },
                                     showCatalogsAsTab = showCatalogsAsTab,
                                     onUpdateShowCatalogsAsTab = settingsViewModel::updateShowCatalogsAsTab,
@@ -421,7 +421,7 @@ fun ReferenceItemDetailsScreen(
                 publishers = publishers,
                 dataSources = dataSources,
                 editVisibleFields = layoutState.editSettings.layoutElements,
-                onUpdateEditSettings = { layoutViewModel.updateEditSettings(it) },
+                onUpdateEditSettings = { layoutViewModel.layoutManager.updateEditSettings(it) },
                 initialTab = selectedTabName,
                 onTabChanged = { newTab ->
                     if (tabs.contains(newTab)) {

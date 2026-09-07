@@ -244,7 +244,7 @@ fun CatalogScreen(
                 onSetActiveCategory = { viewModel.setActiveCategory(it) },
                 onSetSearchQuery = { viewModel.setSearchQuery(it) },
                 onSetSortQuery = { viewModel.setSortQuery(it) },
-                onSetLayoutMode = { layoutViewModel.setLayoutMode(it) },
+                onSetLayoutMode = { layoutViewModel.layoutManager.setLayoutMode(it) },
                 onShowManageDatasetsDialog = { showManageDatasetsDialog = true },
                 onShowSaveDatasetDialog = { showSaveDatasetDialog = true },
                 onShowBulkDeleteDialog = { showBulkDeleteDialog = true },
@@ -918,7 +918,7 @@ fun CatalogScreen(
                                     },
                                     onToggleSide = { panelOnLeft = !panelOnLeft },
                                     onClose = { showSettingsPanel = false },
-                                    onResetToBlueprint = layoutViewModel::resetTableToBlueprint,
+                                    onResetToBlueprint = layoutViewModel.layoutManager::resetToBlueprint,
                                     onCardColumnSpacingChange = {
                                         layoutViewModel.processIntent(
                                             org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardColumnSpacing(it),
