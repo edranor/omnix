@@ -77,7 +77,7 @@ fun CatalogEditor(
         )
 
     CrudListEditor(
-        title = "Manage Catalogs",
+        title = "Manage Publishers",
         items = catalogs,
         columns = columns,
         onAddClick = { onSetAdding(true) },
@@ -93,7 +93,7 @@ fun CatalogEditor(
                         onSetAdding(false)
                         onSetEditing(null)
                     },
-                    title = { Text(if (isAdding) "Add Catalog" else "Edit Catalog") },
+                    title = { Text(if (isAdding) "Add Publisher" else "Edit Publisher") },
                     text = {
                         Column {
                             OutlinedTextField(
@@ -127,7 +127,7 @@ fun CatalogEditor(
             if (deletingCatalog != null) {
                 AlertDialog(
                     onDismissRequest = onCancelDelete,
-                    title = { Text(stringResource(Res.string.delete_catalog)) },
+                    title = { Text("Delete Publisher") },
                     text = { Text("Are you sure you want to delete '${deletingCatalog.name}'?") },
                     confirmButton = {
                         Button(onClick = onConfirmDelete) { Text(stringResource(Res.string.delete)) }
