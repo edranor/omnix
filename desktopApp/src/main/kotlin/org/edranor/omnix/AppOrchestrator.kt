@@ -1,6 +1,5 @@
 package org.edranor.omnix
 
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import org.edranor.omnix.database.OmnixDatabase
 import java.awt.FileDialog
 import java.awt.Frame
@@ -12,71 +11,43 @@ import javax.swing.JFileChooser
 
 const val DEFAULT_DATABASE_NAME = "omnix.db"
 
-class AppOrchestrator(private val prefs: Preferences) {
+class AppOrchestrator(
+    private val prefs: Preferences,
+    private val defaultDatabaseName: String = "omnix.db",
+    private val userHomeDir: String = System.getProperty("user.home")
+) {
     fun getDatabaseWorkspaceDir(): String {
         val configured = prefs.get("database_workspace_dir", "")
         if (configured.isNotEmpty()) return configured
-        return System.getProperty("user.home") + File.separator + "Documents" + File.separator + "Omnix" + File.separator + "Databases"
+        return userHomeDir + File.separator + "Documents" + File.separator + "Omnix" + File.separator + "Databases"
     }
 
     fun initDatabase(): Pair<app.cash.sqldelight.db.SqlDriver, OmnixDatabase> {
         val dbDir = getDatabaseWorkspaceDir()
         File(dbDir).mkdirs()
 
-        val dbName = prefs.get("active_database_name", DEFAULT_DATABASE_NAME)
+        val dbName = prefs.get("active_database_name", defaultDatabaseName)
         val dbFile = File(dbDir, dbName)
 
-        val legacyFile = File("omnix.db")
-        if (dbName == "omnix.db" && !dbFile.exists() && legacyFile.exists()) {
+        val legacyFile = File(defaultDatabaseName)
+        if (dbName == defaultDatabaseName && !dbFile.exists() && legacyFile.exists()) {
             legacyFile.copyTo(dbFile)
         }
 
-        val driver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
-
-        val currentVer =
-            driver.executeQuery(
-                identifier = null,
-                sql = "PRAGMA user_version;",
-                mapper = { cursor ->
-                    app.cash.sqldelight.db.QueryResult.Value(
-                        if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L,
-                    )
-                },
-                parameters = 0,
-                binders = null,
-            ).value
-
-        val tablesCount =
-            driver.executeQuery(
-                identifier = null,
-                sql = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';",
-                mapper = { cursor ->
-                    app.cash.sqldelight.db.QueryResult.Value(
-                        if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L,
-                    )
-                },
-                parameters = 0,
-                binders = null,
-            ).value
-
-        val schemaVer = OmnixDatabase.Schema.version
-
-        if (currentVer == 0L) {
-            if (tablesCount == 0L) {
-                OmnixDatabase.Schema.create(driver).value
-            } else {
-                val legacyVer = 1L
-                if (legacyVer < schemaVer) {
-                    OmnixDatabase.Schema.migrate(driver, legacyVer, schemaVer).value
+        val koinApp = org.koin.core.context.startKoin {
+            modules(
+                org.edranor.omnix.di.desktopAppModule,
+                org.koin.dsl.module {
+                    single<String>(org.koin.core.qualifier.named("dbPath")) { dbFile.absolutePath }
+                    single<java.util.prefs.Preferences> { prefs }
                 }
-            }
-            driver.execute(null, "PRAGMA user_version = $schemaVer", 0)
-        } else if (currentVer < schemaVer) {
-            OmnixDatabase.Schema.migrate(driver, currentVer, schemaVer).value
-            driver.execute(null, "PRAGMA user_version = $schemaVer", 0)
+            )
         }
 
-        return Pair(driver, OmnixDatabase(driver))
+        val driver = koinApp.koin.get<app.cash.sqldelight.db.SqlDriver>()
+        val database = koinApp.koin.get<OmnixDatabase>()
+        org.koin.core.context.stopKoin()
+        return Pair(driver, database)
     }
 
     fun getBackupLocation(): String {
@@ -85,7 +56,7 @@ class AppOrchestrator(private val prefs: Preferences) {
             if (configured.isNotEmpty()) {
                 configured
             } else {
-                System.getProperty("user.home") + File.separator + "Documents" +
+                userHomeDir + File.separator + "Documents" +
                     File.separator + "Omnix" + File.separator + "Backups"
             }
         val file = File(location)
@@ -101,7 +72,7 @@ class AppOrchestrator(private val prefs: Preferences) {
             if (configured.isNotEmpty()) {
                 configured
             } else {
-                System.getProperty("user.home") + File.separator + "Documents" +
+                userHomeDir + File.separator + "Documents" +
                     File.separator + "Omnix" + File.separator + "Transfers"
             }
         val file = File(location)
@@ -128,7 +99,7 @@ class AppOrchestrator(private val prefs: Preferences) {
         val timestamp = LocalDateTime.now().format(formatter)
 
         val dbDir = getDatabaseWorkspaceDir()
-        val dbName = prefs.get("active_database_name", "omnix.db")
+        val dbName = prefs.get("active_database_name", defaultDatabaseName)
         val nameWithoutExt = dbName.removeSuffix(".db")
         val fileName = "${nameWithoutExt}_backup_$timestamp.db"
 
@@ -156,7 +127,7 @@ class AppOrchestrator(private val prefs: Preferences) {
         if (selectedDir != null && selectedFile != null) {
             val sourceFile = File(selectedDir, selectedFile)
             val dbDir = getDatabaseWorkspaceDir()
-            val dbName = prefs.get("active_database_name", "omnix.db")
+            val dbName = prefs.get("active_database_name", defaultDatabaseName)
             val destFile = File(dbDir, dbName)
             if (sourceFile.exists()) {
                 sourceFile.copyTo(destFile, overwrite = true)

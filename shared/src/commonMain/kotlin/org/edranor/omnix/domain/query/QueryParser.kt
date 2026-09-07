@@ -160,41 +160,46 @@ class QueryParser(private val input: String) {
                     "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES" -> tokens.add(Token(TokenType.OPERATOR, text.uppercase(), start))
                     "IS" -> {
                         val savedCursor = cursor
-                        while (cursor < input.length && input[cursor].isWhitespace()) cursor++
-                        val nextStart = cursor
-                        while (cursor < input.length && !input[cursor].isWhitespace() &&
-                            input[cursor] !in listOf('(', ')', ',', ':', '=', '>', '<', '"', '\'')
-                        ) {
-                            cursor++
-                        }
-                        val nextText = input.substring(nextStart, cursor).uppercase()
-                        if (nextText == "NULL") {
-                            tokens.add(Token(TokenType.OPERATOR, "IS NULL", start))
-                        } else if (nextText == "NOT") {
-                            while (cursor < input.length && input[cursor].isWhitespace()) cursor++
-                            val thirdStart = cursor
-                            while (cursor < input.length && !input[cursor].isWhitespace() &&
-                                input[cursor] !in listOf('(', ')', ',', ':', '=', '>', '<', '"', '\'')
-                            ) {
-                                cursor++
-                            }
-                            val thirdText = input.substring(thirdStart, cursor).uppercase()
-                            if (thirdText == "NULL") {
-                                tokens.add(Token(TokenType.OPERATOR, "IS NOT NULL", start))
-                            } else {
-                                cursor = savedCursor
-                                tokens.add(Token(TokenType.IDENTIFIER, text, start))
-                            }
-                        } else {
-                            cursor = savedCursor
-                            tokens.add(Token(TokenType.IDENTIFIER, text, start))
-                        }
+                        val parsed = parseIsOperator(cursor, input, savedCursor, start, text)
+                        cursor = parsed.first
+                        if (parsed.second != null) tokens.add(parsed.second!!)
                     }
                     else -> tokens.add(Token(TokenType.IDENTIFIER, text, start))
                 }
             }
         }
         tokens.add(Token(TokenType.EOF, "", cursor))
+    }
+
+    private fun parseIsOperator(cursor: Int, input: String, savedCursor: Int, start: Int, text: String): Pair<Int, Token?> {
+        var tempCursor = cursor
+        while (tempCursor < input.length && input[tempCursor].isWhitespace()) tempCursor++
+        val nextStart = tempCursor
+        while (tempCursor < input.length && !input[tempCursor].isWhitespace() &&
+            input[tempCursor] !in listOf('(', ')', ',', ':', '=', '>', '<', '"', '\'')
+        ) {
+            tempCursor++
+        }
+        val nextText = input.substring(nextStart, tempCursor).uppercase()
+        if (nextText == "NULL") {
+            return Pair(tempCursor, Token(TokenType.OPERATOR, "IS NULL", start))
+        } else if (nextText == "NOT") {
+            while (tempCursor < input.length && input[tempCursor].isWhitespace()) tempCursor++
+            val thirdStart = tempCursor
+            while (tempCursor < input.length && !input[tempCursor].isWhitespace() &&
+                input[tempCursor] !in listOf('(', ')', ',', ':', '=', '>', '<', '"', '\'')
+            ) {
+                tempCursor++
+            }
+            val thirdText = input.substring(thirdStart, tempCursor).uppercase()
+            if (thirdText == "NULL") {
+                return Pair(tempCursor, Token(TokenType.OPERATOR, "IS NOT NULL", start))
+            } else {
+                return Pair(savedCursor, Token(TokenType.IDENTIFIER, text, start))
+            }
+        } else {
+            return Pair(savedCursor, Token(TokenType.IDENTIFIER, text, start))
+        }
     }
 
     private fun peek(): Token = if (pos < tokens.size) tokens[pos] else tokens.last()

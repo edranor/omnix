@@ -17,7 +17,6 @@
 
 package org.edranor.omnix
 
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import org.edranor.omnix.database.OmnixDatabase
 import java.io.File
 import java.util.UUID
@@ -41,8 +40,19 @@ fun main() {
         return
     }
 
-    val driver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
-    val database = OmnixDatabase(driver)
+    val koinApp = org.koin.core.context.startKoin {
+        modules(
+            org.edranor.omnix.di.appModule,
+            org.edranor.omnix.di.repositoryModule,
+            org.edranor.omnix.di.desktopAppModule,
+            org.koin.dsl.module {
+                single<String>(org.koin.core.qualifier.named("dbPath")) { dbFile.absolutePath }
+                single<java.util.prefs.Preferences> { java.util.prefs.Preferences.userRoot().node("import_dummy") }
+            }
+        )
+    }
+    val driver = koinApp.koin.get<app.cash.sqldelight.db.SqlDriver>()
+    val database = koinApp.koin.get<OmnixDatabase>()
 
     val imagesDir = File("import-images")
     if (!imagesDir.exists() || !imagesDir.isDirectory) {
@@ -78,6 +88,7 @@ fun main() {
     }
 
     println("\nDone! Linked $linkedCount images. ($notFoundCount not found)")
+    org.koin.core.context.stopKoin()
 }
 
 private fun processImageFile(

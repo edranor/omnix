@@ -19,7 +19,6 @@
 
 package org.edranor.omnix
 
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.importer.ColnectImporter
 import java.io.File
@@ -33,21 +32,24 @@ fun main() {
 
     // Connect to the real database file on disk (creates it if missing)
     val dbFile = File("omnix.db")
-    val isNewDb = !dbFile.exists()
-    val driver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
-
-    if (isNewDb) {
-        println("Creating new database schema at ${dbFile.absolutePath}")
-        OmnixDatabase.Schema.create(driver)
+    val koinApp = org.koin.core.context.startKoin {
+        modules(
+            org.edranor.omnix.di.appModule,
+            org.edranor.omnix.di.repositoryModule,
+            org.edranor.omnix.di.desktopAppModule,
+            org.koin.dsl.module {
+                single<String>(org.koin.core.qualifier.named("dbPath")) { dbFile.absolutePath }
+                single<java.util.prefs.Preferences> { java.util.prefs.Preferences.userRoot().node("import_dummy") }
+            }
+        )
     }
+    
+    val driver = koinApp.koin.get<app.cash.sqldelight.db.SqlDriver>()
 
-    val database = OmnixDatabase(driver)
-    val db = database
-    val defaultsManager = org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)
-    val categoriesRepo = org.edranor.omnix.feature.referencedata.data.CategoriesRepository(db, defaultsManager)
-    val publishersRepo = org.edranor.omnix.feature.catalog.data.PublishersRepository(db)
-    val countriesRepo = org.edranor.omnix.feature.referencedata.data.CountriesRepository(db)
-    val referenceItemsRepo = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(db, driver)
+    val categoriesRepo = koinApp.koin.get<org.edranor.omnix.feature.referencedata.data.CategoriesRepository>()
+    val publishersRepo = koinApp.koin.get<org.edranor.omnix.feature.catalog.data.PublishersRepository>()
+    val countriesRepo = koinApp.koin.get<org.edranor.omnix.feature.referencedata.data.CountriesRepository>()
+    val referenceItemsRepo = koinApp.koin.get<org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository>()
 
     val importer = ColnectImporter(categoriesRepo, publishersRepo, countriesRepo, referenceItemsRepo)
 
@@ -79,5 +81,6 @@ fun main() {
         }
     }
 
+    org.koin.core.context.stopKoin()
     println("Done! You can now run the Desktop App to see your items.")
 }

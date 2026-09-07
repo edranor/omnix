@@ -210,6 +210,20 @@ class CategoriesRepository(
         org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyCategoryUpdated(id)
     }
 
+    fun updateCategorySchema(
+        id: String,
+        code: String?,
+        name: String,
+        schema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+        defaultCatalogId: String?,
+    ) {
+        val schemaStr = kotlinx.serialization.json.Json.encodeToString(
+            kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+            schema
+        )
+        updateCategory(id, code, name, schemaStr, defaultCatalogId)
+    }
+
     fun deleteCategory(id: String) {
         queries.deleteCategory(id)
     }

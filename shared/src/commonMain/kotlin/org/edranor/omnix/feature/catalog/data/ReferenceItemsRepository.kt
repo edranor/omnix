@@ -192,16 +192,7 @@ class ReferenceItemsRepository(
                     },
                     parameters = builder.binds.size,
                     binders = {
-                        builder.binds.forEachIndexed { index, bind ->
-                            when (bind) {
-                                is String -> bindString(index, bind)
-                                is Long -> bindLong(index, bind)
-                                is Double -> bindDouble(index, bind)
-                                is Int -> bindLong(index, bind.toLong())
-                                is Boolean -> bindLong(index, if (bind) 1L else 0L)
-                                else -> bindString(index, bind.toString())
-                            }
-                        }
+                        bindDynamicParams(builder.binds)
                     },
                 ).value
 
@@ -245,16 +236,7 @@ class ReferenceItemsRepository(
                 },
                 parameters = builder.binds.size,
                 binders = {
-                    builder.binds.forEachIndexed { index, bind ->
-                        when (bind) {
-                            is String -> bindString(index, bind)
-                            is Long -> bindLong(index, bind)
-                            is Double -> bindDouble(index, bind)
-                            is Int -> bindLong(index, bind.toLong())
-                            is Boolean -> bindLong(index, if (bind) 1L else 0L)
-                            else -> bindString(index, bind.toString())
-                        }
-                    }
+                    bindDynamicParams(builder.binds)
                 },
             ).value
         }
@@ -326,16 +308,7 @@ class ReferenceItemsRepository(
                 },
                 parameters = builder.binds.size,
                 binders = {
-                    builder.binds.forEachIndexed { index, bind ->
-                        when (bind) {
-                            is String -> bindString(index, bind)
-                            is Long -> bindLong(index, bind)
-                            is Double -> bindDouble(index, bind)
-                            is Int -> bindLong(index, bind.toLong())
-                            is Boolean -> bindLong(index, if (bind) 1L else 0L)
-                            else -> bindString(index, bind.toString())
-                        }
-                    }
+                    bindDynamicParams(builder.binds)
                 },
             )
             result
@@ -392,16 +365,7 @@ class ReferenceItemsRepository(
                 },
                 parameters = builder.binds.size,
                 binders = {
-                    builder.binds.forEachIndexed { index, bind ->
-                        when (bind) {
-                            is String -> bindString(index, bind)
-                            is Long -> bindLong(index, bind)
-                            is Double -> bindDouble(index, bind)
-                            is Int -> bindLong(index, bind.toLong())
-                            is Boolean -> bindLong(index, if (bind) 1L else 0L)
-                            else -> bindString(index, bind.toString())
-                        }
-                    }
+                    bindDynamicParams(builder.binds)
                 },
             )
             result
@@ -641,6 +605,19 @@ class ReferenceItemsRepository(
             .asFlow()
             .mapToList(dbDispatcher)
             .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    private fun app.cash.sqldelight.db.SqlPreparedStatement.bindDynamicParams(binds: List<Any>) {
+        binds.forEachIndexed { index, bind ->
+            when (bind) {
+                is String -> bindString(index, bind)
+                is Long -> bindLong(index, bind)
+                is Double -> bindDouble(index, bind)
+                is Int -> bindLong(index, bind.toLong())
+                is Boolean -> bindLong(index, if (bind) 1L else 0L)
+                else -> bindString(index, bind.toString())
+            }
+        }
     }
 
     companion object {

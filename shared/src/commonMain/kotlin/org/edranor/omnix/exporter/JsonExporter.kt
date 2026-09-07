@@ -106,25 +106,7 @@ class JsonExporter(
                 val denomination = item.denominationId?.value?.let { denominationMap[it] }
                 val source = item.sourceId?.value?.let { dataSourceMap[it] }
 
-                val exportImages =
-                    if (includeImages) {
-                        val dbImages = referenceItemsRepository.getAllReferenceItemImages().filter { it.referenceItemId == item.id }
-                        dbImages.mapNotNull { dbImg ->
-                            val bytes = dbImg.imageData
-                            if (bytes != null && bytes.isNotEmpty()) {
-                                ExportImageModel(
-                                    id = dbImg.id,
-                                    isPrimary = dbImg.isPrimary == 1L,
-                                    createdAt = dbImg.createdAt,
-                                    base64Data = Base64.encode(bytes),
-                                )
-                            } else {
-                                null
-                            }
-                        }.takeIf { it.isNotEmpty() }
-                    } else {
-                        null
-                    }
+                val exportImages = getExportImages(item, includeImages)
 
                 OmnixExportItem(
                     item = item,
@@ -153,5 +135,24 @@ class JsonExporter(
             }
 
         return json.encodeToString(exportData)
+    }
+
+    @OptIn(ExperimentalEncodingApi::class)
+    private suspend fun getExportImages(item: ReferenceItemModel, includeImages: Boolean): List<ExportImageModel>? {
+        if (!includeImages) return null
+        val dbImages = referenceItemsRepository.getAllReferenceItemImages().filter { it.referenceItemId == item.id }
+        return dbImages.mapNotNull { dbImg ->
+            val bytes = dbImg.imageData
+            if (bytes != null && bytes.isNotEmpty()) {
+                ExportImageModel(
+                    id = dbImg.id,
+                    isPrimary = dbImg.isPrimary == 1L,
+                    createdAt = dbImg.createdAt,
+                    base64Data = Base64.encode(bytes),
+                )
+            } else {
+                null
+            }
+        }.takeIf { it.isNotEmpty() }
     }
 }

@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
@@ -20,17 +19,11 @@ class CategorySchemaViewModel(
         if (categoriesRepository == null) return
         val category = categoriesRepository.getCategoryById(categoryId) ?: return
 
-        val newSchemaStr =
-            Json.encodeToString(
-                kotlinx.serialization.builtins.ListSerializer(FieldDefinition.serializer()),
-                newSchema,
-            )
-
-        categoriesRepository.updateCategory(
+        categoriesRepository.updateCategorySchema(
             id = category.id,
             code = category.code,
             name = category.name,
-            schemaDefinition = newSchemaStr,
+            schema = newSchema,
             defaultCatalogId = category.defaultCatalogId,
         )
     }
@@ -43,17 +36,11 @@ class CategorySchemaViewModel(
         if (categoriesRepository == null) return
         val category = categoriesRepository.getCategoryById(categoryId) ?: return
 
-        val newSchemaStr =
-            Json.encodeToString(
-                kotlinx.serialization.builtins.ListSerializer(FieldDefinition.serializer()),
-                newSchema,
-            )
-
-        categoriesRepository.updateCategory(
+        categoriesRepository.updateCategorySchema(
             id = category.id,
             code = category.code,
             name = category.name,
-            schemaDefinition = newSchemaStr,
+            schema = newSchema,
             defaultCatalogId = category.defaultCatalogId,
         )
 
