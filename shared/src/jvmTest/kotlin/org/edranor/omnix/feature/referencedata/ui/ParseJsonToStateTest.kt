@@ -22,8 +22,8 @@ package org.edranor.omnix.feature.referencedata.ui
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import kotlin.test.assertEquals
 

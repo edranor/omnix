@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -111,16 +110,16 @@ class CsvExporter(
             row.add(item.id)
             row.add(item.title)
 
-            val category = categoryMap[item.categoryId]
+            val category = item.categoryId?.value?.let { categoryMap[it] }
             row.add(category?.name ?: "")
 
-            val country = countryMap[item.countryId]
+            val country = item.countryId?.value?.let { countryMap[it] }
             row.add(country?.name ?: "")
 
-            val denomination = denominationMap[item.denominationId]
+            val denomination = item.denominationId?.value?.let { denominationMap[it] }
             row.add(denomination?.name ?: "")
 
-            val source = dataSourceMap[item.sourceId]
+            val source = item.sourceId?.value?.let { dataSourceMap[it] }
             row.add(source?.name ?: "")
 
             row.add(item.issueYear?.toString() ?: "")
@@ -129,7 +128,7 @@ class CsvExporter(
             row.add(item.allCatalogs.joinToString(", ") { "${it.code}:${it.value}" })
 
             for (key in allKeys) {
-                row.add(item.details[key]?.jsonPrimitive?.content ?: "")
+                row.add(item.details[key] ?: "")
             }
 
             val exportCategory =

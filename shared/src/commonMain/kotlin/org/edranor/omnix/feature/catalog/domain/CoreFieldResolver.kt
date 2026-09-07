@@ -18,9 +18,9 @@ object CoreFieldResolver {
             "face_value" -> item.displayFaceValue
             "denomination" -> item.displayDenominationName
             "source_ref" -> item.sourceRef
-            "data_source" -> item.sourceFullName ?: item.sourceId
+            "data_source" -> item.sourceFullName ?: item.sourceId?.value
             "publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
-            "category" -> item.categoryName ?: item.categoryId
+            "category" -> item.categoryName ?: item.categoryId?.value
             "major_variant" -> item.majorVariantRootSourceRef
             "minor_variant" -> item.minorVariantRootSourceRef
             "overprint" -> item.overprintRootSourceRef

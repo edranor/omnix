@@ -47,8 +47,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CodeWithInfoPopup
@@ -171,9 +169,9 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                         val titleText =
                             titleColumns.mapNotNull { column ->
                                 if (column is TableColumn.DynamicDetail) {
-                                    item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                                    item.referenceItem?.details?.get(column.jsonKey)
                                         ?: column.aliases.firstNotNullOfOrNull {
-                                            item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                                            item.referenceItem?.details?.get(it)
                                         }
                                 } else {
                                     if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "title")) {
@@ -232,9 +230,9 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                 // Rendered separately
                             } else if (column is TableColumn.DynamicDetail) {
                                 val rawValue =
-                                    item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                                    item.referenceItem?.details?.get(column.jsonKey)
                                         ?: column.aliases.firstNotNullOfOrNull {
-                                            item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                                            item.referenceItem?.details?.get(it)
                                         }
                                 if (!rawValue.isNullOrBlank()) {
                                     CardField(

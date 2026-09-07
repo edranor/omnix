@@ -28,7 +28,7 @@ import org.edranor.omnix.feature.catalog.ui.components.*
 
 @Composable
 fun InventoryTab(
-    inventorySummary: List<org.edranor.omnix.database.GetInventorySummaryForReferenceItem>,
+    inventorySummary: List<org.edranor.omnix.feature.inventory.domain.InventorySummaryModel>,
     onEditItem: (String) -> Unit,
 ) {
     if (inventorySummary.isEmpty()) {
@@ -44,7 +44,7 @@ fun InventoryTab(
     ) {
         items(
             count = inventorySummary.size,
-            key = { index -> inventorySummary[index].id + (inventorySummary[index].location_name ?: "") },
+            key = { index -> inventorySummary[index].id + (inventorySummary[index].locationName ?: "") },
         ) { index ->
             val summary = inventorySummary[index]
             Card(
@@ -62,19 +62,19 @@ fun InventoryTab(
                             Icon(androidx.compose.material.icons.Icons.Outlined.Edit, contentDescription = "Edit Item")
                         }
                     }
-                    if (summary.condition_code != null) {
-                        Text("Condition: ${summary.condition_code}")
+                    if (summary.conditionCode != null) {
+                        Text("Condition: ${summary.conditionCode}")
                     }
-                    if (summary.location_name != null) {
-                        Text("Location: ${summary.location_name} (Qty: ${summary.quantity ?: 1})")
+                    if (summary.locationName != null) {
+                        Text("Location: ${summary.locationName} (Qty: ${summary.quantity ?: 1})")
                     } else {
                         Text("Location: Unassigned (Qty: ${summary.quantity ?: 1})")
                     }
-                    if (summary.purchase_price != null) {
-                        Text("Purchase Price: ${summary.purchase_price}")
+                    if (summary.purchasePrice != null) {
+                        Text("Purchase Price: ${summary.purchasePrice}")
                     }
-                    if (summary.acquisition_date != null) {
-                        Text("Acquired: ${summary.acquisition_date}")
+                    if (summary.acquisitionDate != null) {
+                        Text("Acquired: ${summary.acquisitionDate}")
                     }
                 }
             }

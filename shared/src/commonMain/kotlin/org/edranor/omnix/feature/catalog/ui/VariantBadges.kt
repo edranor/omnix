@@ -97,7 +97,7 @@ fun VariantBadges(
                 rootSourceRef = item.majorVariantRootSourceRef,
                 onLoadVariants = {
                     onLoadMajorVariants(
-                        item.majorVariantRootSourceId ?: item.sourceId ?: "",
+                        item.majorVariantRootSourceId?.value ?: item.sourceId?.value ?: "",
                         item.majorVariantRootSourceRef,
                     )
                 },
@@ -117,7 +117,7 @@ fun VariantBadges(
                 rootSourceRef = item.minorVariantRootSourceRef,
                 onLoadVariants = {
                     onLoadMinorVariants(
-                        item.minorVariantRootSourceId ?: item.sourceId ?: "",
+                        item.minorVariantRootSourceId?.value ?: item.sourceId?.value ?: "",
                         item.minorVariantRootSourceRef,
                     )
                 },
@@ -137,7 +137,7 @@ fun VariantBadges(
                 rootSourceRef = item.overprintRootSourceRef,
                 onLoadVariants = {
                     onLoadOverprintVariants(
-                        item.overprintRootSourceId ?: item.sourceId ?: "",
+                        item.overprintRootSourceId?.value ?: item.sourceId?.value ?: "",
                         item.overprintRootSourceRef,
                     )
                 },

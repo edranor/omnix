@@ -97,7 +97,7 @@ class TransformationRulesViewModelTest {
 
     @Test
     fun testAddAndUpdateRule() =
-        runTest {
+        runTest(testDispatcher) {
             // Add rule
             viewModel.addRule(
                 targetField = "color",
@@ -134,7 +134,7 @@ class TransformationRulesViewModelTest {
 
     @Test
     fun testDeleteRule() =
-        runTest {
+        runTest(testDispatcher) {
             viewModel.addRule(
                 targetField = "color",
                 expression = "Red",

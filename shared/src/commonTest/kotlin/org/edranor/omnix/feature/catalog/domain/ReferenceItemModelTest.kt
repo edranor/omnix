@@ -30,11 +30,11 @@ class ReferenceItemModelTest {
         categoryName: String? = null,
         sourceId: String? = null,
         sourceRef: String? = null,
-        details: kotlinx.serialization.json.JsonObject? = null,
+        details: Map<String, String>? = null,
     ): ReferenceItemModel {
         return ReferenceItemModel(
             id = id,
-            categoryId = categoryId,
+            categoryId = categoryId?.let { org.edranor.omnix.feature.catalog.domain.CategoryId(it) },
             categoryCode = categoryCode,
             categoryName = categoryName,
             countryId = null,
@@ -51,9 +51,9 @@ class ReferenceItemModelTest {
             denominationSymbol = null,
             denominationDisplayName = null,
             denominationIsSymbolPrefix = false,
-            sourceId = sourceId,
+            sourceId = sourceId?.let { org.edranor.omnix.feature.catalog.domain.SourceId(it) },
             sourceRef = sourceRef,
-            details = details ?: kotlinx.serialization.json.JsonObject(emptyMap()),
+            details = details ?: emptyMap(),
             majorVariantRootSourceId = null,
             majorVariantRootSourceRef = null,
             minorVariantRootSourceId = null,
@@ -193,10 +193,7 @@ class ReferenceItemModelTest {
                 categoryId = "uuid_cat",
                 sourceId = "src_colnect",
                 sourceRef = "12345",
-                details =
-                    kotlinx.serialization.json.JsonObject(
-                        mapOf("ExternalUrl" to kotlinx.serialization.json.JsonPrimitive("https://colnect.com/en/stamps/stamp/12345")),
-                    ),
+                details = mapOf("ExternalUrl" to "https://colnect.com/en/stamps/stamp/12345"),
             )
         kotlin.test.assertEquals("https://colnect.com/en/stamps/stamp/12345", model.getExternalUrl())
     }
@@ -209,10 +206,7 @@ class ReferenceItemModelTest {
                 categoryId = "cat_coins",
                 sourceId = "src_colnect",
                 sourceRef = "54321",
-                details =
-                    kotlinx.serialization.json.JsonObject(
-                        mapOf("Link" to kotlinx.serialization.json.JsonPrimitive("https://colnect.com/en/coins/coin/54321")),
-                    ),
+                details = mapOf("Link" to "https://colnect.com/en/coins/coin/54321"),
             )
         kotlin.test.assertEquals("https://colnect.com/en/coins/coin/54321", model.getExternalUrl())
     }

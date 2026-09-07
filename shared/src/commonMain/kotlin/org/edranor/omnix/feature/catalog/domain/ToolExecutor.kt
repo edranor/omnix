@@ -5,8 +5,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.PluginResponse
@@ -83,26 +81,26 @@ class ToolExecutor(
         result = result.replace("{reference_item.face_value}", processValue(item.faceValue ?: ""))
 
         // country
-        result = result.replace("{country.id}", processValue(item.countryId ?: ""))
+        result = result.replace("{country.id}", processValue(item.countryId?.value ?: ""))
         result = result.replace("{country.code}", processValue(item.countryCode ?: ""))
         result = result.replace("{country.name}", processValue(item.countryName ?: ""))
         result = result.replace("{country.short_name}", processValue(item.countryShortName ?: ""))
         // Retain display_country for backwards compatibility/convenience
-        result = result.replace("{country.display_name}", processValue(item.displayCountry ?: item.countryId ?: ""))
+        result = result.replace("{country.display_name}", processValue(item.displayCountry ?: item.countryId?.value ?: ""))
 
         // category
-        result = result.replace("{category.id}", processValue(item.categoryId ?: ""))
+        result = result.replace("{category.id}", processValue(item.categoryId?.value ?: ""))
         result = result.replace("{category.code}", processValue(item.categoryCode ?: ""))
         result = result.replace("{category.name}", processValue(item.categoryName ?: ""))
 
         // denomination
-        result = result.replace("{denomination.id}", processValue(item.denominationId ?: ""))
+        result = result.replace("{denomination.id}", processValue(item.denominationId?.value ?: ""))
         result = result.replace("{denomination.name}", processValue(item.denominationName ?: ""))
         result = result.replace("{denomination.symbol}", processValue(item.denominationSymbol ?: ""))
         result = result.replace("{denomination.display_name}", processValue(item.displayDenominationName ?: ""))
 
         // data_source
-        result = result.replace("{data_source.id}", processValue(item.sourceId ?: ""))
+        result = result.replace("{data_source.id}", processValue(item.sourceId?.value ?: ""))
         result = result.replace("{data_source.ref}", processValue(item.sourceRef ?: ""))
         result = result.replace("{data_source.code}", processValue(item.sourceCode ?: ""))
         result = result.replace("{data_source.name}", processValue(item.sourceFullName ?: ""))
@@ -115,7 +113,7 @@ class ToolExecutor(
         result =
             placeholderRegex.replace(result) { matchResult ->
                 val key = matchResult.groupValues[1]
-                val value = item.details[key]?.jsonPrimitive?.contentOrNull ?: ""
+                val value = item.details[key] ?: ""
                 processValue(value)
             }
 

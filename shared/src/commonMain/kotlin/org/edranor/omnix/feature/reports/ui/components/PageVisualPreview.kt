@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.database.Page_element
 import org.edranor.omnix.database.Printable_album
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -165,8 +164,8 @@ fun PageVisualPreview(
                                     h = 40.0
                                     if (item != null) {
                                         val sizeStr =
-                                            item.details["Size"]?.jsonPrimitive?.content
-                                                ?: item.details["Format"]?.jsonPrimitive?.content
+                                            item.details["Size"]
+                                                ?: item.details["Format"]
                                         if (sizeStr != null) {
                                             val regex = Regex("""([\d.]+)\s*x\s*([\d.]+)""")
                                             val match = regex.find(sizeStr)

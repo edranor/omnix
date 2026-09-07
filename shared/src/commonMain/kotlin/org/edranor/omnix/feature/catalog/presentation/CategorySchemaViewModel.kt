@@ -72,7 +72,7 @@ class CategorySchemaViewModel(
         val observedKeys = mutableSetOf<String>()
 
         items.forEach { item ->
-            item.details.jsonObject.keys.forEach { k ->
+            item.details.keys.forEach { k ->
                 observedKeys.add(k)
             }
         }

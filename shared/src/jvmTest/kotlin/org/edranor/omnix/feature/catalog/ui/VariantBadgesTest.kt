@@ -23,6 +23,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.SourceId
+import org.edranor.omnix.feature.catalog.domain.DenominationId
 import org.junit.Rule
 import kotlin.test.Test
 
@@ -38,8 +42,8 @@ class VariantBadgesTest {
         overprintRootSourceRef: String? = null,
     ) = ReferenceItemModel(
         id = id,
-        categoryId = "category1",
-        categoryCode = null, categoryName = null, countryId = "country1",
+        categoryId = CategoryId("category1"),
+        categoryCode = null, categoryName = null, countryId = CountryId("country1"),
         countryName = "Country",
         countryShortName = "CO",
         title = "Title $id",
@@ -53,7 +57,7 @@ class VariantBadgesTest {
         denominationSymbol = null,
         denominationDisplayName = null,
         denominationIsSymbolPrefix = false,
-        sourceId = "source1",
+        sourceId = SourceId("source1"),
         sourceRef = sourceRef,
         majorVariantRootSourceId = null,
         majorVariantRootSourceRef = majorVariantRootSourceRef,
@@ -69,7 +73,7 @@ class VariantBadgesTest {
         allCatalogs = emptyList(),
         primaryImage = null,
         images = emptyList(),
-        details = kotlinx.serialization.json.JsonObject(emptyMap()),
+        details = emptyMap(),
     )
 
     @Test

@@ -34,6 +34,7 @@ import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.data.repository.DatabaseSettingsRepository
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.ui.components.table.ColumnAlignment
@@ -311,7 +312,7 @@ class InventoryLayoutViewModelTest {
             val item =
                 org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
                     id = "item1",
-                    categoryId = "cat1",
+                    categoryId = CategoryId("cat1"),
                     categoryCode = null, categoryName = null, countryId = null,
                     countryName = null,
                     countryShortName = null,
@@ -333,11 +334,7 @@ class InventoryLayoutViewModelTest {
                     overprintRootSourceRef = null,
                     catalogCode = null,
                     defaultCatalogName = null,
-                    details =
-                        kotlinx.serialization.json.buildJsonObject {
-                            put("color", kotlinx.serialization.json.JsonPrimitive("Red"))
-                            put("perforation", kotlinx.serialization.json.JsonPrimitive("14"))
-                        },
+                    details = mapOf("color" to "red", "perforation" to "12"),
                 )
             referenceItemsRepository.insertReferenceItem(item)
 

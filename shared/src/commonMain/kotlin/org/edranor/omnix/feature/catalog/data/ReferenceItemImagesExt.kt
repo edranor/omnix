@@ -5,15 +5,19 @@ import app.cash.sqldelight.coroutines.mapToList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
+import kotlinx.coroutines.flow.map
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
+import org.edranor.omnix.feature.catalog.domain.toDomainModel
+
 suspend fun ReferenceItemsRepository.getImageBlob(id: String): ByteArray? {
     return withContext(dbDispatcher) {
         queries.getReferenceItemImageBlob(id).executeAsOneOrNull()?.image_data
     }
 }
 
-suspend fun ReferenceItemsRepository.getAllReferenceItemImages(): List<org.edranor.omnix.database.Reference_item_image> {
+suspend fun ReferenceItemsRepository.getAllReferenceItemImages(): List<ReferenceItemImageModel> {
     return withContext(dbDispatcher) {
-        queries.getAllReferenceItemImages().executeAsList()
+        queries.getAllReferenceItemImages().executeAsList().map { it.toDomainModel() }
     }
 }
 
@@ -62,10 +66,11 @@ fun ReferenceItemsRepository.updateImageSortOrder(
 
 fun ReferenceItemsRepository.getImagesForReferenceItem(
     referenceItemId: String,
-): Flow<List<org.edranor.omnix.database.Reference_item_image>> {
+): Flow<List<ReferenceItemImageModel>> {
     return queries.getImagesForReferenceItem(referenceItemId)
         .asFlow()
         .mapToList(dbDispatcher)
+        .map { list -> list.map { it.toDomainModel() } }
 }
 
 suspend fun ReferenceItemsRepository.setAltImage(

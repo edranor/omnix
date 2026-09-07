@@ -24,6 +24,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.Dispatchers
 import org.edranor.omnix.database.OmnixDatabase
 import org.junit.Before
 import kotlin.test.Test
@@ -37,12 +40,18 @@ class CategoriesRepositoryTest {
 
     @Before
     fun setup() {
+        val testDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(testDispatcher)
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
-        val testDispatcher = UnconfinedTestDispatcher()
         repository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
+    }
+
+    @org.junit.After
+    fun teardown() {
+        Dispatchers.resetMain()
     }
 
     @Test

@@ -35,10 +35,11 @@ fun CatalogDialogOrchestrator(
     onShowSortBarChange: (Boolean) -> Unit,
     dynamicDetails: List<String>,
 ) {
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val sortQuery by viewModel.sortQuery.collectAsState()
+    val state by viewModel.state.collectAsState()
+    val searchQuery = state.searchQuery
+    val sortQuery = state.sortQuery
     val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
-    val totalCount by viewModel.totalItems.collectAsState(initial = 0L)
+    val totalCount = state.totalItems
 
     if (showAdvancedSearch) {
         AdvancedSearchDialog(

@@ -51,9 +51,10 @@ fun ExportDialog(
     onDismiss: () -> Unit,
     onExportRequested: (String, String) -> Unit,
 ) {
-    val categories by viewModel.categories.collectAsState()
+    val state by viewModel.state.collectAsState()
+    val categories = state.categories
     val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
-    val activeCategoryId by viewModel.activeCategoryId.collectAsState()
+    val activeCategoryId = state.activeCategoryId
 
     var selectedCategoryId by remember(activeCategoryId) { mutableStateOf(activeCategoryId) }
     var selectedDatasetId by remember { mutableStateOf<String?>(null) } // null means "All"
@@ -197,7 +198,7 @@ fun ExportDialog(
                 onClick = {
                     isExporting = true
                     scope.launch {
-                        val originalQuery = viewModel.searchQuery.value
+                        val originalQuery = viewModel.state.value.searchQuery
                         val dataset = savedDatasets.find { it.id == selectedDatasetId }
                         if (dataset != null) {
                             viewModel.setSearchQuery(dataset.queryString)

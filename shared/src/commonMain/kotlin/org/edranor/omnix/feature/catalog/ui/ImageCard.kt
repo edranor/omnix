@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun ImageCard(
     modifier: Modifier = Modifier,
-    image: org.edranor.omnix.database.Reference_item_image,
+    image: org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel,
     isPrimary: Boolean,
     isAltImage: Boolean = false,
     onSetPrimary: () -> Unit,
@@ -62,8 +62,8 @@ fun ImageCard(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (image.image_data != null) {
-                    val bitmap = remember(image.image_data) { org.edranor.omnix.core.utils.decodeImageBitmap(image.image_data) }
+                if (image.imageData != null) {
+                    val bitmap = remember(image.imageData) { org.edranor.omnix.core.utils.decodeImageBitmap(image.imageData) }
                     if (bitmap != null) {
                         Surface(
                             modifier =

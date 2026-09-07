@@ -60,12 +60,8 @@ fun TagsSection(
     showUnassigned: Boolean = true,
 ) {
     val assignedThemesStr =
-        item.details[tagsFieldName]?.let {
-            if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString().replace("\"", "")
-        } ?: aliases.firstNotNullOfOrNull { alias ->
-            item.details[alias]?.let {
-                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString().replace("\"", "")
-            }
+        item.details[tagsFieldName] ?: aliases.firstNotNullOfOrNull { alias ->
+            item.details[alias]
         } ?: ""
     val assignedTags = assignedThemesStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 

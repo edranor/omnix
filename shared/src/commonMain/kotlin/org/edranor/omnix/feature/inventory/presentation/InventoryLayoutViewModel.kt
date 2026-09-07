@@ -44,8 +44,9 @@ class InventoryLayoutViewModel(
     private val databaseSettingsRepository: DatabaseSettingsRepository?,
     private val repository: ReferenceItemsRepository?,
     private val categoriesRepository: CategoriesRepository?,
+    private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : ViewModel() {
-    private val jsonParser = Json { ignoreUnknownKeys = true }
+
     private val settingsManager = LayoutSettingsManager(settingsRepository, databaseSettingsRepository)
 
     private val activeCategoryId = MutableStateFlow<String?>(null)
@@ -82,14 +83,7 @@ class InventoryLayoutViewModel(
             var schemaLabels = emptyMap<String, String>()
 
             try {
-                val jsonArray = Json.parseToJsonElement(schemaStr).jsonArray
-                val fields =
-                    jsonParser.decodeFromJsonElement(
-                        kotlinx.serialization.builtins.ListSerializer(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
-                        ),
-                        jsonArray,
-                    )
+                val fields = coreSchemaManager?.parseSchema(schemaStr) ?: emptyList()
                 schemaAvailable = fields.filter { !it.ignored }.map { it.name }
                 schemaDefaultTable =
                     fields.filter {
@@ -230,14 +224,7 @@ class InventoryLayoutViewModel(
                 try {
                     val category = activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it) }
                     val schemaStr = category?.schemaDefinition ?: "[]"
-                    val jsonArray = Json.parseToJsonElement(schemaStr).jsonArray
-                    val fields =
-                        jsonParser.decodeFromJsonElement(
-                            kotlinx.serialization.builtins.ListSerializer(
-                                org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
-                            ),
-                            jsonArray,
-                        )
+                    val fields = coreSchemaManager?.parseSchema(schemaStr) ?: emptyList()
                     ignoredKeys = fields.filter { it.ignored }.map { it.name }.toSet() + fields.flatMap { it.import_aliases ?: emptyList() }.toSet()
                     schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
                     schemaLabels = fields.associate { it.name to (it.label ?: it.name) }

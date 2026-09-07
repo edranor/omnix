@@ -27,7 +27,11 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.DenominationId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.SourceId
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.junit.Before
 import org.junit.Test
@@ -61,8 +65,8 @@ class ReferenceItemsRepositoryTest {
             repository.insertReferenceItem(
                 ReferenceItemModel(
                     id = "item1",
-                    categoryId = "cat1",
-                    categoryCode = null, categoryName = null, countryId = "co1",
+                    categoryId = CategoryId("cat1"),
+                    categoryCode = null, categoryName = null, countryId = CountryId("co1"),
                     countryName = "United Kingdom",
                     countryShortName = "UK",
                     title = "Stamp 1",
@@ -71,12 +75,12 @@ class ReferenceItemsRepositoryTest {
                     issueDateNum = 20000101L,
                     faceValue = "1.00",
                     faceValueNum = 1.0,
-                    denominationId = "d1",
+                    denominationId = DenominationId("d1"),
                     denominationName = "Pound",
                     denominationSymbol = "£",
                     denominationDisplayName = null,
                     denominationIsSymbolPrefix = false,
-                    sourceId = "src_colnect",
+                    sourceId = SourceId("src_colnect"),
                     sourceRef = "c1",
                     majorVariantRootSourceId = null,
                     majorVariantRootSourceRef = null,
@@ -87,10 +91,10 @@ class ReferenceItemsRepositoryTest {
                     catalogCode = null,
                     defaultCatalogName = null,
                     details =
-                        buildJsonObject {
-                            put("Watermark", "Crown")
-                            put("Color", "Red")
-                        },
+                        mapOf(
+                            "Watermark" to "Crown",
+                            "Color" to "Red"
+                        ),
                 ),
             )
 
@@ -98,8 +102,8 @@ class ReferenceItemsRepositoryTest {
             repository.insertReferenceItem(
                 ReferenceItemModel(
                     id = "item2",
-                    categoryId = "cat1",
-                    categoryCode = null, categoryName = null, countryId = "co1",
+                    categoryId = CategoryId("cat1"),
+                    categoryCode = null, categoryName = null, countryId = CountryId("co1"),
                     countryName = "United Kingdom",
                     countryShortName = "UK",
                     title = "Stamp 2",
@@ -108,12 +112,12 @@ class ReferenceItemsRepositoryTest {
                     issueDateNum = 20010101L,
                     faceValue = "2.00",
                     faceValueNum = 2.0,
-                    denominationId = "d1",
+                    denominationId = DenominationId("d1"),
                     denominationName = "Pound",
                     denominationSymbol = "£",
                     denominationDisplayName = null,
                     denominationIsSymbolPrefix = false,
-                    sourceId = "src_colnect",
+                    sourceId = SourceId("src_colnect"),
                     sourceRef = "c2",
                     majorVariantRootSourceId = null,
                     majorVariantRootSourceRef = null,
@@ -124,10 +128,10 @@ class ReferenceItemsRepositoryTest {
                     catalogCode = null,
                     defaultCatalogName = null,
                     details =
-                        buildJsonObject {
-                            put("Color", "Blue")
-                            put("Printer", "Harrison & Sons")
-                        },
+                        mapOf(
+                            "Color" to "Blue",
+                            "Printer" to "Harrison & Sons"
+                        ),
                 ),
             )
 
@@ -147,25 +151,25 @@ class ReferenceItemsRepositoryTest {
             repository.insertReferenceItem(
                 createDummyItem("tag-1", "Stamp 1").copy(
                     details =
-                        buildJsonObject {
-                            put("Themes", "Animals, Cats")
-                        },
+                        mapOf(
+                            "Themes" to "Animals, Cats"
+                        ),
                 ),
             )
             repository.insertReferenceItem(
                 createDummyItem("tag-2", "Stamp 2").copy(
                     details =
-                        buildJsonObject {
-                            put("Tags", "Dogs|Animals")
-                        },
+                        mapOf(
+                            "Tags" to "Dogs|Animals"
+                        ),
                 ),
             )
             repository.insertReferenceItem(
                 createDummyItem("tag-3", "Stamp 3").copy(
                     details =
-                        buildJsonObject {
-                            put("tags", "Birds")
-                        },
+                        mapOf(
+                            "tags" to "Birds"
+                        ),
                 ),
             )
 
@@ -204,8 +208,8 @@ class ReferenceItemsRepositoryTest {
             repository.insertReferenceItem(
                 ReferenceItemModel(
                     id = itemId,
-                    categoryId = "cat1",
-                    categoryCode = null, categoryName = null, countryId = "co1",
+                    categoryId = CategoryId("cat1"),
+                    categoryCode = null, categoryName = null, countryId = CountryId("co1"),
                     countryName = "United Kingdom",
                     countryShortName = "UK",
                     title = "Stamp with Image",
@@ -214,12 +218,12 @@ class ReferenceItemsRepositoryTest {
                     issueDateNum = 20000101L,
                     faceValue = "1.00",
                     faceValueNum = 1.0,
-                    denominationId = "d1",
+                    denominationId = DenominationId("d1"),
                     denominationName = "Pound",
                     denominationSymbol = "£",
                     denominationDisplayName = null,
                     denominationIsSymbolPrefix = false,
-                    sourceId = "src_colnect",
+                    sourceId = SourceId("src_colnect"),
                     sourceRef = "c_image",
                     majorVariantRootSourceId = null,
                     majorVariantRootSourceRef = null,
@@ -229,7 +233,7 @@ class ReferenceItemsRepositoryTest {
                     overprintRootSourceRef = null,
                     catalogCode = null,
                     defaultCatalogName = null,
-                    details = buildJsonObject { },
+                    details = emptyMap(),
                 ),
             )
 
@@ -248,8 +252,8 @@ class ReferenceItemsRepositoryTest {
         categoryId: String = "cat1",
     ) = ReferenceItemModel(
         id = id,
-        categoryId = categoryId,
-        categoryCode = null, categoryName = null, countryId = "co1",
+        categoryId = CategoryId(categoryId),
+        categoryCode = null, categoryName = null, countryId = CountryId("co1"),
         countryName = "United Kingdom",
         countryShortName = "UK",
         title = title,
@@ -258,12 +262,12 @@ class ReferenceItemsRepositoryTest {
         issueDateNum = 20000101L,
         faceValue = "1.00",
         faceValueNum = 1.0,
-        denominationId = "d1",
+        denominationId = DenominationId("d1"),
         denominationName = "Pound",
         denominationSymbol = "£",
         denominationDisplayName = null,
         denominationIsSymbolPrefix = false,
-        sourceId = "src_colnect",
+        sourceId = SourceId("src_colnect"),
         sourceRef = "c_$id",
         majorVariantRootSourceId = null,
         majorVariantRootSourceRef = null,
@@ -273,7 +277,7 @@ class ReferenceItemsRepositoryTest {
         overprintRootSourceRef = null,
         catalogCode = null,
         defaultCatalogName = null,
-        details = buildJsonObject { },
+        details = emptyMap(),
     )
 
     @Test
@@ -366,9 +370,9 @@ class ReferenceItemsRepositoryTest {
             repository.insertReferenceItem(
                 createDummyItem("schema-1", "Stamp 1").copy(
                     details =
-                        buildJsonObject {
-                            put("OldKey", "Value")
-                        },
+                        mapOf(
+                            "OldKey" to "Value"
+                        ),
                 ),
             )
 

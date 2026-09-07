@@ -483,7 +483,7 @@ fun EditDetailsTab(
                                             // org.edranor.omnix.feature.catalog.domain.FixedFields.CATEGORY -> {
                                             "category", "skip2" -> {
                                                 val categoryStr =
-                                                    item.categoryId?.removePrefix("cat_")?.replaceFirstChar {
+                                                    item.categoryId?.value?.removePrefix("cat_")?.replaceFirstChar {
                                                         if (it.isLowerCase()) it.titlecase() else it.toString()
                                                     } ?: "Category"
                                                 OutlinedTextField(

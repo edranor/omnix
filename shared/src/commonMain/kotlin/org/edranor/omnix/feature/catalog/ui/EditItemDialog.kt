@@ -67,7 +67,7 @@ import org.edranor.omnix.theme.Dimens
 @Composable
 fun EditItemDialog(
     item: ReferenceItemModel,
-    itemImages: List<org.edranor.omnix.database.Reference_item_image>,
+    itemImages: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel>,
     availableDynamicKeys: List<String>,
     validationRules: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
     onUpdateSchema: ((List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) -> Unit)? = null,
@@ -106,23 +106,17 @@ fun EditItemDialog(
     var faceValue by remember { mutableStateOf(item.faceValue ?: "") }
     var displayCountry by remember {
         mutableStateOf(
-            item.details["Country"]?.let {
-                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else null
-            } ?: item.displayCountry ?: "",
+            item.details["Country"] ?: item.displayCountry ?: "",
         )
     }
     var publisherName by remember {
         mutableStateOf(
-            item.details["Publisher"]?.let {
-                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else null
-            } ?: item.defaultCatalogFullName ?: item.defaultCatalogName ?: "",
+            item.details["Publisher"] ?: item.defaultCatalogFullName ?: item.defaultCatalogName ?: "",
         )
     }
     var catalogRef by remember {
         mutableStateOf(
-            item.details["Catalog Ref"]?.let {
-                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else null
-            } ?: item.catalogCode ?: "",
+            item.details["Catalog Ref"] ?: item.catalogCode ?: "",
         )
     }
     var denominationText by remember {
@@ -139,11 +133,7 @@ fun EditItemDialog(
     val userAddedKeys =
         remember {
             item.details["_user_added_keys"]?.let {
-                if (it is JsonArray) {
-                    it.map { el -> if (el is JsonPrimitive) el.content else el.toString() }.toSet()
-                } else {
-                    emptySet()
-                }
+                it.split(",").filter { key -> key.isNotBlank() }.toSet()
             } ?: emptySet()
         }
 
@@ -159,7 +149,7 @@ fun EditItemDialog(
                 if (primaryKey == "_user_added_keys") return@forEach
                 val rule = validationRules.firstOrNull { it.name.equals(primaryKey, ignoreCase = true) }
                 if (rule?.ignored == true) return@forEach
-                val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
+                val strVal = v
                 if (strVal.isNotBlank()) {
                     initialMap[primaryKey] = strVal
                 }
@@ -228,11 +218,11 @@ fun EditItemDialog(
     var selectedTabIndex by remember { mutableIntStateOf(tabs.indexOf(initialTab).coerceAtLeast(0)) }
     val catalogsList = remember { mutableStateListOf(*item.allCatalogs.toTypedArray()) }
 
-    var majorVariantSourceId by remember { mutableStateOf(item.majorVariantRootSourceId ?: item.sourceId ?: "") }
+    var majorVariantSourceId by remember { mutableStateOf(item.majorVariantRootSourceId?.value ?: item.sourceId?.value ?: "") }
     var majorVariantSourceRef by remember { mutableStateOf(item.majorVariantRootSourceRef ?: "") }
-    var minorVariantSourceId by remember { mutableStateOf(item.minorVariantRootSourceId ?: item.sourceId ?: "") }
+    var minorVariantSourceId by remember { mutableStateOf(item.minorVariantRootSourceId?.value ?: item.sourceId?.value ?: "") }
     var minorVariantSourceRef by remember { mutableStateOf(item.minorVariantRootSourceRef ?: "") }
-    var overprintSourceId by remember { mutableStateOf(item.overprintRootSourceId ?: item.sourceId ?: "") }
+    var overprintSourceId by remember { mutableStateOf(item.overprintRootSourceId?.value ?: item.sourceId?.value ?: "") }
     var overprintSourceRef by remember { mutableStateOf(item.overprintRootSourceRef ?: "") }
 
     var searchVariantFor by remember { mutableStateOf<String?>(null) }
@@ -508,8 +498,7 @@ fun EditItemDialog(
                                                     it.name.equals(primaryKey, ignoreCase = true)
                                                 }
                                             if (rule?.ignored == true) {
-                                                val strVal = if (v is JsonPrimitive) v.content else v.toString().replace("\"", "")
-                                                newDetails[primaryKey] = strVal
+                                                newDetails[primaryKey] = v
                                             }
                                         }
                                         if (userAddedKeys.isNotEmpty()) {

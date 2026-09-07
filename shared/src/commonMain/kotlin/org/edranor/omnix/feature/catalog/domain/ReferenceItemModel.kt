@@ -19,7 +19,7 @@ package org.edranor.omnix.feature.catalog.domain
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.edranor.omnix.database.Reference_item
 
 /**
@@ -78,10 +78,10 @@ data class CatalogReference(
 @Serializable
 data class ReferenceItemModel(
     override val id: String,
-    val categoryId: String?,
+    val categoryId: org.edranor.omnix.feature.catalog.domain.CategoryId?,
     val categoryCode: String? = null,
     val categoryName: String? = null,
-    val countryId: String?,
+    val countryId: org.edranor.omnix.feature.catalog.domain.CountryId?,
     val countryName: String?,
     val countryCode: String? = null,
     val countryShortName: String?,
@@ -91,18 +91,18 @@ data class ReferenceItemModel(
     val issueDateNum: Long? = null,
     val faceValue: String? = null,
     val faceValueNum: Double?,
-    val denominationId: String?,
+    val denominationId: org.edranor.omnix.feature.catalog.domain.DenominationId?,
     val denominationName: String?,
     val denominationSymbol: String?,
     val denominationDisplayName: String?,
     val denominationIsSymbolPrefix: Boolean,
-    val sourceId: String?,
+    val sourceId: org.edranor.omnix.feature.catalog.domain.SourceId?,
     val sourceRef: String?,
-    val majorVariantRootSourceId: String?,
+    val majorVariantRootSourceId: org.edranor.omnix.feature.catalog.domain.SourceId?,
     val majorVariantRootSourceRef: String?,
-    val minorVariantRootSourceId: String?,
+    val minorVariantRootSourceId: org.edranor.omnix.feature.catalog.domain.SourceId?,
     val minorVariantRootSourceRef: String?,
-    val overprintRootSourceId: String?,
+    val overprintRootSourceId: org.edranor.omnix.feature.catalog.domain.SourceId?,
     val overprintRootSourceRef: String?,
     val catalogCode: String?,
     val defaultCatalogName: String?,
@@ -113,8 +113,9 @@ data class ReferenceItemModel(
     val primaryImage: String? = null,
     val altImage: String? = null,
     val images: List<String> = emptyList(),
-    val details: JsonObject,
+    val details: Map<String, String>,
 ) : TableRowData {
+
     override val referenceItem: ReferenceItemModel
         get() = this
     override val inventoryStatus: String? = null
@@ -127,10 +128,10 @@ data class ReferenceItemModel(
         get() = countryShortName?.takeIf { it.isNotBlank() } ?: countryName
 
     val composition: String?
-        get() = details["composition"]?.toString()?.replace("\"", "")
+        get() = details["composition"]
 
     val color: String?
-        get() = details["Colors"]?.toString()?.replace("\"", "")
+        get() = details["Colors"]
 
     val displayDenominationName: String?
         get() = denominationDisplayName ?: denominationName
@@ -157,8 +158,7 @@ data class ReferenceItemModel(
         }
 
     fun getExternalUrl(): String? {
-        return details["ExternalUrl"]?.toString()?.replace("\"", "")
-            ?: details["Link"]?.toString()?.replace("\"", "")
+        return details["ExternalUrl"] ?: details["Link"]
     }
 }
 
@@ -169,10 +169,10 @@ data class ReferenceItemModel(
 fun org.edranor.omnix.database.Reference_item.toDomainModel(): ReferenceItemModel {
     return ReferenceItemModel(
         id = id,
-        categoryId = category_id,
+        categoryId = category_id?.let { CategoryId(it) },
         categoryCode = null,
         categoryName = null,
-        countryId = country_id,
+        countryId = country_id?.let { CountryId(it) },
         // Raw table doesn't have the joined name
         countryName = null,
         countryCode = null,
@@ -183,18 +183,18 @@ fun org.edranor.omnix.database.Reference_item.toDomainModel(): ReferenceItemMode
         issueDateNum = issue_date_num,
         faceValue = face_value,
         faceValueNum = face_value_num,
-        denominationId = denomination_id,
+        denominationId = denomination_id?.let { DenominationId(it) },
         denominationName = null,
         denominationSymbol = null,
         denominationDisplayName = null,
         denominationIsSymbolPrefix = false,
-        sourceId = source_id,
+        sourceId = source_id?.let { SourceId(it) },
         sourceRef = source_ref,
-        majorVariantRootSourceId = major_variant_root_source_id,
+        majorVariantRootSourceId = major_variant_root_source_id?.let { SourceId(it) },
         majorVariantRootSourceRef = major_variant_root_source_ref,
-        minorVariantRootSourceId = minor_variant_root_source_id,
+        minorVariantRootSourceId = minor_variant_root_source_id?.let { SourceId(it) },
         minorVariantRootSourceRef = minor_variant_root_source_ref,
-        overprintRootSourceId = overprint_root_source_id,
+        overprintRootSourceId = overprint_root_source_id?.let { SourceId(it) },
         overprintRootSourceRef = overprint_root_source_ref,
         catalogCode = null,
         defaultCatalogName = null,
@@ -202,8 +202,23 @@ fun org.edranor.omnix.database.Reference_item.toDomainModel(): ReferenceItemMode
         sourceCode = null,
         sourceFullName = null,
         allCatalogs = emptyList(),
-        details = Json.parseToJsonElement(details ?: "{}") as JsonObject,
+        details = parseDetailsJson(details),
     )
+}
+
+private fun parseDetailsJson(jsonString: String?): Map<String, String> {
+    if (jsonString.isNullOrBlank()) return emptyMap()
+    return try {
+        val jsonElement = Json.parseToJsonElement(jsonString)
+        if (jsonElement is kotlinx.serialization.json.JsonObject) {
+            jsonElement.mapValues { 
+                val v = it.value
+                if (v is kotlinx.serialization.json.JsonPrimitive && v.isString) v.content else v.toString()
+            }
+        } else emptyMap()
+    } catch (e: Exception) {
+        emptyMap()
+    }
 }
 
 @Suppress("LongParameterList", "FunctionParameterNaming")
@@ -248,10 +263,10 @@ private fun mapToDomainModel(
 ): ReferenceItemModel {
     return ReferenceItemModel(
         id = id,
-        categoryId = category_id,
+        categoryId = category_id?.let { CategoryId(it) },
         categoryCode = category_code,
         categoryName = category_name,
-        countryId = country_id,
+        countryId = country_id?.let { CountryId(it) },
         countryName = country_name,
         countryCode = country_code,
         countryShortName = country_short_name,
@@ -261,18 +276,18 @@ private fun mapToDomainModel(
         issueDateNum = issue_date_num,
         faceValue = face_value,
         faceValueNum = face_value_num,
-        denominationId = denomination_id,
+        denominationId = denomination_id?.let { DenominationId(it) },
         denominationName = denomination_name,
         denominationSymbol = denomination_symbol,
         denominationDisplayName = denomination_display_name,
         denominationIsSymbolPrefix = denomination_is_symbol_prefix == 1L,
-        sourceId = source_id,
+        sourceId = source_id?.let { SourceId(it) },
         sourceRef = source_ref,
-        majorVariantRootSourceId = major_variant_root_source_id,
+        majorVariantRootSourceId = major_variant_root_source_id?.let { SourceId(it) },
         majorVariantRootSourceRef = major_variant_root_source_ref,
-        minorVariantRootSourceId = minor_variant_root_source_id,
+        minorVariantRootSourceId = minor_variant_root_source_id?.let { SourceId(it) },
         minorVariantRootSourceRef = minor_variant_root_source_ref,
-        overprintRootSourceId = overprint_root_source_id,
+        overprintRootSourceId = overprint_root_source_id?.let { SourceId(it) },
         overprintRootSourceRef = overprint_root_source_ref,
         catalogCode = catalog_code,
         defaultCatalogName = default_catalog_name,
@@ -291,7 +306,7 @@ private fun mapToDomainModel(
         primaryImage = primary_image_path,
         altImage = alt_image_path,
         images = all_images_string.split("|||").filter { it.isNotBlank() },
-        details = kotlinx.serialization.json.Json.parseToJsonElement(details ?: "{}") as kotlinx.serialization.json.JsonObject,
+        details = parseDetailsJson(details),
     )
 }
 

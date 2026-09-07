@@ -233,10 +233,10 @@ class OmnixCsvImporter(
                 val itemModel =
                     ReferenceItemModel(
                         id = existingId ?: Uuid.random().toString(),
-                        categoryId = categoryIdToUse,
+                        categoryId = categoryIdToUse?.let { org.edranor.omnix.feature.catalog.domain.CategoryId(it) },
                         categoryCode = null,
                         categoryName = null,
-                        countryId = countryId,
+                        countryId = countryId?.let { org.edranor.omnix.feature.catalog.domain.CountryId(it) },
                         countryName = countryName,
                         countryShortName = countryShortName ?: countryName,
                         title = title,
@@ -252,12 +252,12 @@ class OmnixCsvImporter(
                                     it,
                                 )
                             }?.times(denominationModel?.baseMultiplier ?: 1.0),
-                        denominationId = denominationModel?.id,
+                        denominationId = denominationModel?.id?.let { org.edranor.omnix.feature.catalog.domain.DenominationId(it) },
                         denominationName = denominationModel?.name ?: rowData["Denomination"]?.takeIf { it.isNotBlank() },
                         denominationSymbol = denominationModel?.symbol,
                         denominationDisplayName = denominationModel?.displayName,
                         denominationIsSymbolPrefix = denominationModel?.isSymbolPrefix ?: false,
-                        sourceId = dataSourceModel?.id ?: "src_omnix",
+                        sourceId = (dataSourceModel?.id ?: "src_omnix").let { org.edranor.omnix.feature.catalog.domain.SourceId(it) },
                         sourceRef = sourceRef,
                         majorVariantRootSourceId = null,
                         majorVariantRootSourceRef = null,
@@ -267,7 +267,14 @@ class OmnixCsvImporter(
                         overprintRootSourceRef = null,
                         catalogCode = null,
                         defaultCatalogName = null,
-                        details = finalDetailsJson,
+                        details = finalDetailsJson.mapValues {
+                            val v = it.value
+                            if (v is kotlinx.serialization.json.JsonPrimitive) {
+                                v.content
+                            } else {
+                                v.toString().replace("\"", "")
+                            }
+                        },
                     )
 
                 try {

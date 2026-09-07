@@ -44,8 +44,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.domain.TableRowData
 import org.edranor.omnix.ui.components.table.TableColumn
 
@@ -183,9 +181,9 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                 } else {
                     val column = allColumns.find { it.id == id }
                     if (column is TableColumn.DynamicDetail) {
-                        item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                        item.referenceItem?.details?.get(column.jsonKey)
                             ?: column.aliases.firstNotNullOfOrNull {
-                                item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                                item.referenceItem?.details?.get(it)
                             }
                     } else if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column?.internalName) == "title")) {
                         item.referenceItem?.title

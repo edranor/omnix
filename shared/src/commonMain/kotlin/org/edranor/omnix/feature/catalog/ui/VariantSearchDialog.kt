@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 
 /**
@@ -100,17 +99,17 @@ fun VariantSearchDialog(
                             ListItem(
                                 headlineContent = { Text(item.title) },
                                 supportingContent = {
-                                    val variantNote = item.details["Variant Note"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-                                    val minorVariant = item.details["Minor Variant"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+                                    val variantNote = item.details["Variant Note"]?.takeIf { it.isNotBlank() }
+                                    val minorVariant = item.details["Minor Variant"]?.takeIf { it.isNotBlank() }
 
                                     val extraInfo =
                                         buildString {
                                             if (variantNote != null) append(" • Note: $variantNote")
                                             if (minorVariant != null) append(" • Minor Var: $minorVariant")
                                         }
-                                    Text("Year: ${item.issueYear ?: "N/A"}$extraInfo • ID: ${item.sourceRef} • Source: ${item.sourceId}")
+                                    Text("Year: ${item.issueYear ?: "N/A"}$extraInfo • ID: ${item.sourceRef} • Source: ${item.sourceId?.value}")
                                 },
-                                modifier = Modifier.clickable { onItemSelected(item.sourceId ?: "", item.sourceRef ?: "") },
+                                modifier = Modifier.clickable { onItemSelected(item.sourceId?.value ?: "", item.sourceRef ?: "") },
                             )
                             HorizontalDivider()
                         }

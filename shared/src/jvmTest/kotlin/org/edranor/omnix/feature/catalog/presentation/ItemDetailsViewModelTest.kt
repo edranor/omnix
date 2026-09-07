@@ -1,23 +1,7 @@
 @file:Suppress("ktlint:standard:max-line-length")
 
-/*
- * Copyright (C) 2026 Robert Scott
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 package org.edranor.omnix.feature.catalog.presentation
+
 import androidx.lifecycle.viewModelScope
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +20,7 @@ import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
 import org.junit.After
 import org.junit.Before
+import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -100,36 +85,24 @@ class ItemDetailsViewModelTest {
             val item =
                 ReferenceItemModel(
                     id = "item1",
-                    categoryId = "cat1",
+                    categoryId = CategoryId("cat1"),
                     categoryCode = null, categoryName = null, countryId = null,
-                    countryName = null,
-                    countryShortName = null,
-                    title = "Item 1",
-                    issueYear = 2020,
-                    faceValueNum = null,
-                    denominationId = null,
-                    denominationName = null,
-                    denominationSymbol = null,
-                    denominationDisplayName = null,
-                    denominationIsSymbolPrefix = false,
-                    sourceId = null,
-                    sourceRef = null,
-                    majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null,
-                    minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null,
-                    overprintRootSourceId = null,
-                    overprintRootSourceRef = null,
-                    catalogCode = null,
-                    defaultCatalogName = null,
-                    details = kotlinx.serialization.json.buildJsonObject {},
+                    countryName = null, countryShortName = null, title = "Item 1",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    sourceId = null, sourceRef = null, majorVariantRootSourceId = null,
+                    majorVariantRootSourceRef = null, minorVariantRootSourceId = null,
+                    minorVariantRootSourceRef = null, overprintRootSourceId = null,
+                    overprintRootSourceRef = null, catalogCode = null,
+                    defaultCatalogName = null, details = emptyMap(),
                 )
             referenceItemsRepository.insertReferenceItem(item)
 
             viewModel.loadItem("item1")
             advanceUntilIdle()
 
-            val loadedItem = viewModel.item.first { it != null }
+            val loadedItem = viewModel.state.first { it.item != null }.item
             assertNotNull(loadedItem)
             assertEquals("item1", loadedItem.id)
             assertEquals("Item 1", loadedItem.title)
@@ -142,75 +115,45 @@ class ItemDetailsViewModelTest {
 
             val item =
                 ReferenceItemModel(
-                    id = "item1",
-                    categoryId = "cat1",
+                    id = "item1", categoryId = CategoryId("cat1"),
                     categoryCode = null, categoryName = null, countryId = null,
-                    countryName = null,
-                    countryShortName = null,
-                    title = "Item 1",
-                    issueYear = 2020,
-                    faceValueNum = null,
-                    denominationId = null,
-                    denominationName = null,
-                    denominationSymbol = null,
-                    denominationDisplayName = null,
-                    denominationIsSymbolPrefix = false,
-                    sourceId = null,
-                    sourceRef = null,
-                    majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null,
-                    minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null,
-                    overprintRootSourceId = null,
-                    overprintRootSourceRef = null,
-                    catalogCode = null,
-                    defaultCatalogName = null,
-                    details = kotlinx.serialization.json.buildJsonObject {},
+                    countryName = null, countryShortName = null, title = "Item 1",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    sourceId = null, sourceRef = null, majorVariantRootSourceId = null,
+                    majorVariantRootSourceRef = null, minorVariantRootSourceId = null,
+                    minorVariantRootSourceRef = null, overprintRootSourceId = null,
+                    overprintRootSourceRef = null, catalogCode = null,
+                    defaultCatalogName = null, details = emptyMap(),
                 )
             referenceItemsRepository.insertReferenceItem(item)
 
             viewModel.loadItem("item1")
             advanceUntilIdle()
 
-            // Toggle to add tag2
             viewModel.toggleTag("tag2", true)
             advanceUntilIdle()
 
             var updatedItem =
-                viewModel.item.first {
-                    val tags =
-                        it?.details?.get("Themes")?.let {
-                                t ->
-                            if (t is kotlinx.serialization.json.JsonPrimitive) t.content else t.toString().replace("\"", "")
-                        } ?: ""
+                viewModel.state.first {
+                    val tags = it.item?.details?.get("Themes") ?: ""
                     tags.contains("tag2")
-                }
+                }.item
             assertNotNull(updatedItem)
-            var tagsStr =
-                updatedItem.details["Themes"]?.let {
-                        t ->
-                    if (t is kotlinx.serialization.json.JsonPrimitive) t.content else t.toString().replace("\"", "")
-                } ?: ""
+            var tagsStr = updatedItem.details["Themes"] ?: ""
             assertTrue(tagsStr.contains("tag2"))
 
-            // Toggle to remove tag2
             viewModel.toggleTag("tag2", false)
             advanceUntilIdle()
 
             updatedItem =
-                viewModel.item.first {
-                    val tags =
-                        it?.details?.get("Themes")?.let {
-                                t ->
-                            if (t is kotlinx.serialization.json.JsonPrimitive) t.content else t.toString().replace("\"", "")
-                        } ?: ""
+                viewModel.state.first {
+                    val tags = it.item?.details?.get("Themes") ?: ""
                     !tags.contains("tag2")
-                }
+                }.item
             assertNotNull(updatedItem)
-            tagsStr = updatedItem.details["Themes"]?.let {
-                    t ->
-                if (t is kotlinx.serialization.json.JsonPrimitive) t.content else t.toString().replace("\"", "")
-            } ?: ""
+            tagsStr = updatedItem.details["Themes"] ?: ""
             assertFalse(tagsStr.contains("tag2"))
         }
 
@@ -220,30 +163,17 @@ class ItemDetailsViewModelTest {
             database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", "[]", null)
             val item =
                 ReferenceItemModel(
-                    id = "item2",
-                    categoryId = "cat1",
+                    id = "item2", categoryId = CategoryId("cat1"),
                     categoryCode = null, categoryName = null, countryId = null,
-                    countryName = null,
-                    countryShortName = null,
-                    title = "Old Title",
-                    issueYear = 2020,
-                    faceValueNum = null,
-                    denominationId = null,
-                    denominationName = null,
-                    denominationSymbol = null,
-                    denominationDisplayName = null,
-                    denominationIsSymbolPrefix = false,
-                    sourceId = null,
-                    sourceRef = null,
-                    majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null,
-                    minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null,
-                    overprintRootSourceId = null,
-                    overprintRootSourceRef = null,
-                    catalogCode = null,
-                    defaultCatalogName = null,
-                    details = kotlinx.serialization.json.buildJsonObject {},
+                    countryName = null, countryShortName = null, title = "Old Title",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    sourceId = null, sourceRef = null, majorVariantRootSourceId = null,
+                    majorVariantRootSourceRef = null, minorVariantRootSourceId = null,
+                    minorVariantRootSourceRef = null, overprintRootSourceId = null,
+                    overprintRootSourceRef = null, catalogCode = null,
+                    defaultCatalogName = null, details = emptyMap(),
                 )
             referenceItemsRepository.insertReferenceItem(item)
 
@@ -258,15 +188,12 @@ class ItemDetailsViewModelTest {
             )
             advanceUntilIdle()
 
-            val updatedItem = viewModel.item.first { it?.title == "New Title" }
+            val updatedItem = viewModel.state.first { it.item?.title == "New Title" }.item
             assertNotNull(updatedItem)
             assertEquals("New Title", updatedItem.title)
             assertEquals("2024-01-01", updatedItem.issueDate)
             assertEquals("10", updatedItem.faceValue)
-            val color =
-                updatedItem.details["Color"]?.let {
-                    if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString().replace("\"", "")
-                }
+            val color = updatedItem.details["Color"]
             assertEquals("Red", color)
         }
 
@@ -276,30 +203,17 @@ class ItemDetailsViewModelTest {
             database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", "[]", null)
             val item =
                 ReferenceItemModel(
-                    id = "item3",
-                    categoryId = "cat1",
+                    id = "item3", categoryId = CategoryId("cat1"),
                     categoryCode = null, categoryName = null, countryId = null,
-                    countryName = null,
-                    countryShortName = null,
-                    title = "Old Title",
-                    issueYear = 2020,
-                    faceValueNum = null,
-                    denominationId = null,
-                    denominationName = null,
-                    denominationSymbol = null,
-                    denominationDisplayName = null,
-                    denominationIsSymbolPrefix = false,
-                    sourceId = null,
-                    sourceRef = null,
-                    majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null,
-                    minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null,
-                    overprintRootSourceId = null,
-                    overprintRootSourceRef = null,
-                    catalogCode = null,
-                    defaultCatalogName = null,
-                    details = kotlinx.serialization.json.buildJsonObject {},
+                    countryName = null, countryShortName = null, title = "Old Title",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    sourceId = null, sourceRef = null, majorVariantRootSourceId = null,
+                    majorVariantRootSourceRef = null, minorVariantRootSourceId = null,
+                    minorVariantRootSourceRef = null, overprintRootSourceId = null,
+                    overprintRootSourceRef = null, catalogCode = null,
+                    defaultCatalogName = null, details = emptyMap(),
                 )
             referenceItemsRepository.insertReferenceItem(item)
 
@@ -322,30 +236,17 @@ class ItemDetailsViewModelTest {
             database.collectiblesQueries.insertCategory("cat1", "code", "Category 1", "[]", "[]", null)
             val item =
                 ReferenceItemModel(
-                    id = "item4",
-                    categoryId = "cat1",
+                    id = "item4", categoryId = CategoryId("cat1"),
                     categoryCode = null, categoryName = null, countryId = null,
-                    countryName = null,
-                    countryShortName = null,
-                    title = "Old Title",
-                    issueYear = 2020,
-                    faceValueNum = null,
-                    denominationId = null,
-                    denominationName = null,
-                    denominationSymbol = null,
-                    denominationDisplayName = null,
-                    denominationIsSymbolPrefix = false,
-                    sourceId = null,
-                    sourceRef = null,
-                    majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null,
-                    minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null,
-                    overprintRootSourceId = null,
-                    overprintRootSourceRef = null,
-                    catalogCode = null,
-                    defaultCatalogName = null,
-                    details = kotlinx.serialization.json.buildJsonObject {},
+                    countryName = null, countryShortName = null, title = "Old Title",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    sourceId = null, sourceRef = null, majorVariantRootSourceId = null,
+                    majorVariantRootSourceRef = null, minorVariantRootSourceId = null,
+                    minorVariantRootSourceRef = null, overprintRootSourceId = null,
+                    overprintRootSourceRef = null, catalogCode = null,
+                    defaultCatalogName = null, details = emptyMap(),
                 )
             referenceItemsRepository.insertReferenceItem(item)
 

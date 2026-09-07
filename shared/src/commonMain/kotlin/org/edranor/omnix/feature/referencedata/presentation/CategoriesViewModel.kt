@@ -46,7 +46,7 @@ class CategoriesViewModel(
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : ViewModel() {
-    private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
     private val prettyJson = kotlinx.serialization.json.Json { prettyPrint = true }
 
     init {
@@ -94,18 +94,9 @@ class CategoriesViewModel(
     fun setEditingCategory(category: CategoryModel?) {
         if (category != null && coreSchemaManager != null) {
             val schemaStr = category.schemaDefinition ?: "[]"
-            val schemaFields =
-                try {
-                    jsonParser.decodeFromString<List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>(schemaStr)
-                } catch (e: Exception) {
-                    emptyList()
-                }
+            val schemaFields = coreSchemaManager.parseSchema(schemaStr)
             val normalized = coreSchemaManager.normalizeCategorySchema(schemaFields)
-            val normalizedStr =
-                kotlinx.serialization.json.Json.encodeToString(
-                    kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
-                    normalized,
-                )
+            val normalizedStr = coreSchemaManager.encodeSchema(normalized)
             _editingCategory.value = category.copy(schemaDefinition = normalizedStr)
         } else {
             _editingCategory.value = category
@@ -227,21 +218,7 @@ class CategoriesViewModel(
         viewModelScope.launch {
             val category = repository?.getCategoryById(categoryId) ?: return@launch
             val schemaStr = category.schemaDefinition
-            val schema =
-                try {
-                    val jsonArray =
-                        kotlinx.serialization.json.Json.parseToJsonElement(if (schemaStr.isBlank()) "[]" else schemaStr).let {
-                            if (it is kotlinx.serialization.json.JsonArray) it else kotlinx.serialization.json.JsonArray(emptyList())
-                        }
-                    jsonParser.decodeFromJsonElement(
-                        kotlinx.serialization.builtins.ListSerializer(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
-                        ),
-                        jsonArray,
-                    )
-                } catch (e: Exception) {
-                    emptyList()
-                }
+            val schema = coreSchemaManager?.parseSchema(schemaStr) ?: emptyList()
 
             referenceItemsRepository?.reapplySchemaToCategory(categoryId, schema)
         }
@@ -255,23 +232,7 @@ class CategoriesViewModel(
             val keys = referenceItemsRepository?.inferSchemaKeysFromData(categoryId) ?: emptyList()
             if (keys.isEmpty()) return@withContext currentSchema
 
-            val currentFields =
-                try {
-                    val jsonArray =
-                        kotlinx.serialization.json.Json.parseToJsonElement(
-                            if (currentSchema.isBlank()) "[]" else currentSchema,
-                        ).let {
-                            if (it is kotlinx.serialization.json.JsonArray) it else kotlinx.serialization.json.JsonArray(emptyList())
-                        }
-                    jsonParser.decodeFromJsonElement(
-                        kotlinx.serialization.builtins.ListSerializer(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
-                        ),
-                        jsonArray,
-                    )
-                } catch (e: Exception) {
-                    emptyList()
-                }
+            val currentFields = coreSchemaManager?.parseSchema(currentSchema) ?: emptyList()
 
             val existingFieldNames = currentFields.map { it.name }.toSet()
             val existingAliases = currentFields.flatMap { it.import_aliases ?: emptyList() }.toSet()

@@ -43,8 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
 import org.edranor.omnix.feature.catalog.ui.ReferenceItemContextMenu
@@ -232,8 +230,8 @@ fun DataTableRow(
                         val fallbackText =
                             if (column is TableColumn.DynamicDetail) {
                                 item.referenceItem?.details?.let { json ->
-                                    json[column.jsonKey]?.jsonPrimitive?.contentOrNull
-                                        ?: column.aliases.firstNotNullOfOrNull { json[it]?.jsonPrimitive?.contentOrNull }
+                                    json[column.jsonKey]
+                                        ?: column.aliases.firstNotNullOfOrNull { json[it] }
                                 }
                             } else {
                                 null
@@ -257,9 +255,9 @@ fun DataTableRow(
                             }
                         val rawValue =
                             nativeFallback ?: (
-                                item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
+                                item.referenceItem?.details?.get(column.jsonKey)
                                     ?: column.aliases.firstNotNullOfOrNull {
-                                        item.referenceItem?.details?.get(it)?.jsonPrimitive?.contentOrNull
+                                        item.referenceItem?.details?.get(it)
                                     }
                                     ?: "-"
                             )

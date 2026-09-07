@@ -39,6 +39,54 @@ class CoreSchemaManager(
     private val json = Json { ignoreUnknownKeys = true }
     private var schemaCache: List<FieldDefinition>? = null
 
+    fun parseToJsonElement(jsonStr: String): kotlinx.serialization.json.JsonElement {
+        if (jsonStr.isBlank()) return kotlinx.serialization.json.JsonObject(emptyMap())
+        return try {
+            json.parseToJsonElement(jsonStr)
+        } catch (e: Exception) {
+            kotlinx.serialization.json.JsonObject(emptyMap())
+        }
+    }
+
+    fun parseToJsonArray(jsonStr: String): kotlinx.serialization.json.JsonArray {
+        if (jsonStr.isBlank()) return kotlinx.serialization.json.JsonArray(emptyList())
+        return try {
+            json.parseToJsonElement(jsonStr).let {
+                if (it is kotlinx.serialization.json.JsonArray) it else kotlinx.serialization.json.JsonArray(emptyList())
+            }
+        } catch (e: Exception) {
+            kotlinx.serialization.json.JsonArray(emptyList())
+        }
+    }
+
+    fun parseToJsonObject(jsonStr: String): kotlinx.serialization.json.JsonObject {
+        if (jsonStr.isBlank()) return kotlinx.serialization.json.JsonObject(emptyMap())
+        return try {
+            json.parseToJsonElement(jsonStr).let {
+                if (it is kotlinx.serialization.json.JsonObject) it else kotlinx.serialization.json.JsonObject(emptyMap())
+            }
+        } catch (e: Exception) {
+            kotlinx.serialization.json.JsonObject(emptyMap())
+        }
+    }
+
+    fun parseSchema(jsonStr: String): List<FieldDefinition> {
+        if (jsonStr.isBlank()) return emptyList()
+        return try {
+            json.decodeFromString<List<FieldDefinition>>(jsonStr)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun encodeSchema(schema: List<FieldDefinition>): String {
+        return try {
+            json.encodeToString(schema)
+        } catch (e: Exception) {
+            "[]"
+        }
+    }
+
     fun getDatabaseSchema(): List<FieldDefinition>? {
         return databaseSettingsRepository.getSetting(SETTINGS_KEY)?.takeIf { it.isNotBlank() }?.let {
             try {

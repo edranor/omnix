@@ -55,7 +55,7 @@ val appModule =
     module {
         factory { org.edranor.omnix.exporter.CsvExporter(get(), get(), get(), get(), get()) }
         factory { org.edranor.omnix.exporter.JsonExporter(get(), get(), get(), get(), get(), get()) }
-        factory { CatalogLayoutViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
+        factory { CatalogLayoutViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
         factory { CatalogViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), get()) }
         factory { org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel(getOrNull()) }
         factory { org.edranor.omnix.feature.catalog.presentation.CategorySchemaViewModel(getOrNull()) }
@@ -100,6 +100,7 @@ val appModule =
         }
         factory {
             org.edranor.omnix.feature.inventory.presentation.InventoryLayoutViewModel(
+                getOrNull(),
                 getOrNull(),
                 getOrNull(),
                 getOrNull(),

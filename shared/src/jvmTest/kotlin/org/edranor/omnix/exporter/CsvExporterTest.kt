@@ -24,6 +24,10 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.DenominationId
+import org.edranor.omnix.feature.catalog.domain.SourceId
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
@@ -63,7 +67,7 @@ class CsvExporterTest {
             val item =
                 ReferenceItemModel(
                     id = "test_item_1",
-                    categoryId = "stamps",
+                    categoryId = CategoryId("stamps"),
                     categoryCode = "stamps", categoryName = "Stamps", countryId = null,
                     countryName = "Test Country",
                     countryShortName = "TC",
@@ -73,12 +77,12 @@ class CsvExporterTest {
                     issueDateNum = 20230101L,
                     faceValue = "1",
                     faceValueNum = 1.0,
-                    denominationId = "d1",
+                    denominationId = DenominationId("d1"),
                     denominationName = null,
                     denominationSymbol = null,
                     denominationDisplayName = null,
                     denominationIsSymbolPrefix = false,
-                    sourceId = "src_omnix",
+                    sourceId = SourceId("src_omnix"),
                     sourceRef = "ref1",
                     majorVariantRootSourceId = null,
                     majorVariantRootSourceRef = null,
@@ -88,7 +92,7 @@ class CsvExporterTest {
                     overprintRootSourceRef = null,
                     catalogCode = null,
                     defaultCatalogName = null,
-                    details = buildJsonObject { put("Color", "Red") },
+                    details = mapOf("Color" to "Red"),
                 )
 
             val csv = exporter.exportCsv(listOf(item), catId)

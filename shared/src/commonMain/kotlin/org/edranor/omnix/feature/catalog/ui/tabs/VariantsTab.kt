@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.*
 import org.edranor.omnix.feature.catalog.ui.components.*
@@ -193,7 +192,7 @@ fun evaluateVariantTemplate(
                 if (coreCol != null) {
                     org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(item, coreCol.coreMapping ?: "")
                 } else {
-                    item.details[fieldName]?.jsonPrimitive?.content
+                    item.details[fieldName]
                 } ?: ""
 
             if (value.isBlank()) fallback else value
@@ -266,9 +265,9 @@ fun VariantRow(
                             // Default fallback
                             variant.issueDate?.let { add("Issued: $it") }
                             variant.faceValue?.let { add("Face Value: $it") }
-                            variant.details["Watermark"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Wmk: $it") }
-                            variant.details["Colors"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Colour: $it") }
-                            variant.details["Perforation"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { add("Perf: $it") }
+                            variant.details["Watermark"]?.takeIf { it.isNotBlank() }?.let { add("Wmk: $it") }
+                            variant.details["Colors"]?.takeIf { it.isNotBlank() }?.let { add("Colour: $it") }
+                            variant.details["Perforation"]?.takeIf { it.isNotBlank() }?.let { add("Perf: $it") }
                         }
                     }
 

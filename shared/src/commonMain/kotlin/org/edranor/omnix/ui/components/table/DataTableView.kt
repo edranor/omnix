@@ -35,8 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.theme.Dimens
 
@@ -125,8 +123,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
         if (titleColumns.isNotEmpty()) {
             titleColumns.mapNotNull { column ->
                 if (column is org.edranor.omnix.ui.components.table.TableColumn.DynamicDetail) {
-                    refItem?.details?.get(column.jsonKey)?.jsonPrimitive?.contentOrNull
-                        ?: column.aliases.firstNotNullOfOrNull { refItem?.details?.get(it)?.jsonPrimitive?.contentOrNull }
+                    refItem?.details?.get(column.jsonKey)
+                        ?: column.aliases.firstNotNullOfOrNull { refItem?.details?.get(it) }
                 } else if (((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "title") {
                     refItem?.title
                 } else {

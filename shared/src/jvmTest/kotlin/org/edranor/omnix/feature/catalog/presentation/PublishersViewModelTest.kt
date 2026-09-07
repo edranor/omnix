@@ -62,11 +62,7 @@ class PublishersViewModelTest {
 
     @Before
     fun setup() {
-        val testDispatcher = UnconfinedTestDispatcher()
-        try {
-            Dispatchers.setMain(testDispatcher)
-        } catch (e: IllegalStateException) {
-        }
+        Dispatchers.setMain(testDispatcher)
         driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
@@ -77,15 +73,12 @@ class PublishersViewModelTest {
     @After
     fun tearDown() {
         viewModel.viewModelScope.cancel()
-        try {
-            Dispatchers.resetMain()
-        } catch (e: IllegalStateException) {
-        }
+        Dispatchers.resetMain()
     }
 
     @Test
     fun testSavePublisher() =
-        runTest {
+        runTest(testDispatcher) {
             viewModel.setAddingPublisher(true)
             viewModel.savePublisher("P1", "Publisher 1")
             advanceUntilIdle()
@@ -111,7 +104,7 @@ class PublishersViewModelTest {
 
     @Test
     fun testDeletePublisher() =
-        runTest {
+        runTest(testDispatcher) {
             viewModel.setAddingPublisher(true)
             viewModel.savePublisher("P1", "Publisher 1")
             advanceUntilIdle()

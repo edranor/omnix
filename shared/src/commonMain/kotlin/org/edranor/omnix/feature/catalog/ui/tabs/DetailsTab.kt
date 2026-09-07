@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.*
 import org.edranor.omnix.feature.catalog.ui.components.*
@@ -327,7 +326,7 @@ fun DetailsTab(
                     "variant", "major_variant", "minor_variant", "overprint" -> item.majorVariantRootSourceRef ?: item.minorVariantRootSourceRef ?: item.overprintRootSourceRef
                     else -> {
                         val aliases = field.import_aliases ?: emptyList()
-                        var v = item.details[key]?.jsonPrimitive?.content ?: aliases.firstNotNullOfOrNull { item.details[it]?.jsonPrimitive?.content }
+                        var v = item.details[key] ?: aliases.firstNotNullOfOrNull { item.details[it] }
                         if (v == null) {
                             v = org.edranor.omnix.feature.catalog.domain.JsonPathResolver.resolve(itemContext, key)
                         }

@@ -80,21 +80,23 @@ fun ReferenceItemDetailsScreen(
     datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel = koinViewModel(),
     coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager = org.koin.compose.koinInject(),
 ) {
-    val searchQuery by catalogViewModel.searchQuery.collectAsState()
-    val sortQuery by catalogViewModel.sortQuery.collectAsState()
-    val activeCategoryId by catalogViewModel.activeCategoryId.collectAsState()
-    val activeDatabaseName by catalogViewModel.activeDatabaseName.collectAsState()
-    val categories by catalogViewModel.categories.collectAsState()
+    val catalogState by catalogViewModel.state.collectAsState()
+    val searchQuery = catalogState.searchQuery
+    val sortQuery = catalogState.sortQuery
+    val activeCategoryId = catalogState.activeCategoryId
+    val activeDatabaseName = catalogState.activeDatabaseName
+    val categories = catalogState.categories
     val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
-    val totalCount = catalogViewModel.totalItems.collectAsState(initial = 0L).value
-    val databaseTotalItems by catalogViewModel.databaseTotalItems.collectAsState()
+    val totalCount = catalogState.totalItems
+    val databaseTotalItems = catalogState.databaseTotalItems
 
     LaunchedEffect(searchQuery, sortQuery, activeCategoryId) {
         viewModel.initNavigation(searchQuery, sortQuery, activeCategoryId)
     }
 
     val uriHandler = LocalUriHandler.current
-    val item by viewModel.item.collectAsState()
+    val state by viewModel.state.collectAsState()
+    val item = state.item
     val layoutState by layoutViewModel.state.collectAsState()
     // removed generalFields
     // removed specificsFields
@@ -102,7 +104,7 @@ fun ReferenceItemDetailsScreen(
     val detailColumnAbbreviations = layoutState.detailSettings.abbreviations
     val allColumns = layoutState.allColumns
 
-    val currentValidationRules by viewModel.validationRules.collectAsState()
+    val currentValidationRules = state.validationRules
     val fullSchema =
         remember(currentValidationRules, allColumns, item?.details) {
             val rules = coreSchemaManager.normalizeCategorySchema(currentValidationRules).toMutableList()
@@ -156,15 +158,15 @@ fun ReferenceItemDetailsScreen(
             rules
         }
 
-    val imageBlob by viewModel.imageBlob.collectAsState()
-    val itemImages by viewModel.itemImages.collectAsState()
-    val majorVariants by viewModel.majorVariants.collectAsState()
-    val minorVariants by viewModel.minorVariants.collectAsState()
-    val overprintVariants by viewModel.overprintVariants.collectAsState()
-    val allTags by viewModel.allTags.collectAsState()
-    val tagsFieldName by viewModel.tagsFieldName.collectAsState()
-    val inventorySummary by viewModel.inventorySummary.collectAsState()
-    val customTools by viewModel.customTools.collectAsState()
+    val imageBlob = state.imageBlob
+    val itemImages = state.itemImages
+    val majorVariants = state.majorVariants
+    val minorVariants = state.minorVariants
+    val overprintVariants = state.overprintVariants
+    val allTags = state.allTags
+    val tagsFieldName = state.tagsFieldName
+    val inventorySummary = state.inventorySummary
+    val customTools = state.customTools
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -184,7 +186,7 @@ fun ReferenceItemDetailsScreen(
 
     LaunchedEffect(item?.categoryId) {
         item?.categoryId?.let {
-            layoutViewModel.setActiveCategory(it)
+            layoutViewModel.setActiveCategory(it.value)
         }
     }
 
@@ -210,7 +212,7 @@ fun ReferenceItemDetailsScreen(
     var editingInventoryItemId by remember { mutableStateOf<String?>(null) }
     var allocationStatus by remember { mutableStateOf(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED) }
 
-    val navState by viewModel.navigationState.collectAsState()
+    val navState = state.navigationState
 
     Scaffold(
         bottomBar = {
@@ -277,7 +279,7 @@ fun ReferenceItemDetailsScreen(
                             } else {
                                 when (tabs.getOrNull(selectedTabIndex)) {
                                     "Details" -> {
-                                        val validationRulesMap = viewModel.validationRules.collectAsState().value.associateBy { it.name }
+                                        val validationRulesMap = state.validationRules.associateBy { it.name }
                                         val aliases =
                                             validationRulesMap.entries.firstOrNull {
                                                 it.key.equals(tagsFieldName, ignoreCase = true)
@@ -286,7 +288,7 @@ fun ReferenceItemDetailsScreen(
                                             item = currentItem,
                                             detailSettings = layoutState.detailSettings,
                                             onLoadImageBlob = viewModel::loadImageBlob,
-                                            schema = viewModel.validationRules.collectAsState().value,
+                                            schema = state.validationRules,
                                             showCatalogsSection = !showCatalogsAsTab,
                                             showTagsSection = !showTagsAsTab,
                                             allTags = allTags,
@@ -304,7 +306,7 @@ fun ReferenceItemDetailsScreen(
                                         )
                                     "Catalogs" -> CatalogsTab(currentItem)
                                     "Tags" -> {
-                                        val validationRulesMap = viewModel.validationRules.collectAsState().value.associateBy { it.name }
+                                        val validationRulesMap = state.validationRules.associateBy { it.name }
                                         val aliases =
                                             validationRulesMap.entries.firstOrNull {
                                                 it.key.equals(tagsFieldName, ignoreCase = true)
@@ -351,7 +353,7 @@ fun ReferenceItemDetailsScreen(
                                     val activeCat = item?.categoryId
                                     androidx.compose.runtime.LaunchedEffect(activeCat, showSchemaEditor) {
                                         if (showSchemaEditor) {
-                                            suggestedFields = viewModel.getOrphanKeys(activeCat ?: "")
+                                            suggestedFields = viewModel.getOrphanKeys(activeCat?.value ?: "")
                                         }
                                     }
                                     SchemaEditorView(
@@ -405,10 +407,10 @@ fun ReferenceItemDetailsScreen(
                         .filterIsInstance<org.edranor.omnix.ui.components.table.TableColumn.DynamicDetail>()
                         .map { it.jsonKey } + (currentItemForEdit.details.keys.filter { it != "_user_added_keys" })
                 ).distinct()
-            val validationRules by viewModel.validationRules.collectAsState()
-            val autocompleteValues by viewModel.autocompleteValues.collectAsState()
-            val publishers by viewModel.publishers.collectAsState()
-            val dataSources by viewModel.dataSources.collectAsState()
+            val validationRules = state.validationRules
+            val autocompleteValues = state.autocompleteValues
+            val publishers = state.publishers
+            val dataSources = state.dataSources
             EditItemDialog(
                 item = currentItemForEdit,
                 itemImages = itemImages,
@@ -467,7 +469,7 @@ fun ReferenceItemDetailsScreen(
                 onDeleteImage = viewModel::deleteImage,
                 onToggleAltImage = viewModel::toggleAltImage,
                 onReorderImages = viewModel::reorderImages,
-                onSearchReferenceItem = { query -> viewModel.searchReferenceItems(query, currentItemForEdit.categoryId) },
+                onSearchReferenceItem = { query -> viewModel.searchReferenceItems(query, currentItemForEdit.categoryId?.value) },
             )
         }
 

@@ -93,12 +93,13 @@ fun CatalogScreen(
     datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel = koinViewModel(),
     layoutViewModel: CatalogLayoutViewModel = koinViewModel(),
 ) {
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val currentPage by viewModel.currentPage.collectAsState()
-    val items by viewModel.items.collectAsState(initial = null)
-    val totalCount = viewModel.totalItems.collectAsState(initial = 0L).value
-    val databaseTotalItems by viewModel.databaseTotalItems.collectAsState()
-    val activeDatabaseName by viewModel.activeDatabaseName.collectAsState()
+    val state by viewModel.state.collectAsState()
+    val searchQuery = state.searchQuery
+    val currentPage = state.currentPage
+    val items = state.items
+    val totalCount = state.totalItems
+    val databaseTotalItems = state.databaseTotalItems
+    val activeDatabaseName = state.activeDatabaseName
     val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -109,7 +110,7 @@ fun CatalogScreen(
     var showSearchBar by remember { mutableStateOf(false) }
     var showSortBar by remember { mutableStateOf(false) }
     var showBulkDeleteDialog by remember { mutableStateOf(false) }
-    val sortQuery by viewModel.sortQuery.collectAsState()
+    val sortQuery = state.sortQuery
     var showAdvancedSort by remember { mutableStateOf(false) }
     var showManageDatasetsDialog by remember { mutableStateOf(false) }
     var allocationItemId by remember { mutableStateOf<String?>(null) }
@@ -170,11 +171,11 @@ fun CatalogScreen(
         dynamicDetails = dynamicDetails,
     )
 
-    val variantCache by viewModel.variantCache.collectAsState()
-    val tools by viewModel.customTools.collectAsState()
+    val variantCache = state.variantCache
+    val tools = state.customTools
 
-    val categories by viewModel.categories.collectAsState()
-    val activeCategoryId by viewModel.activeCategoryId.collectAsState()
+    val categories = state.categories
+    val activeCategoryId = state.activeCategoryId
 
     LaunchedEffect(activeCategoryId) {
         layoutViewModel.setActiveCategory(activeCategoryId)
@@ -819,7 +820,7 @@ fun CatalogScreen(
                                     emptyList(),
                                 )
                             }
-                            val activeCat by viewModel.activeCategoryId.collectAsState(initial = null)
+                            val activeCat = state.activeCategoryId
                             androidx.compose.runtime.LaunchedEffect(activeCat, showSchemaEditor) {
                                 if (showSchemaEditor) {
                                     suggestedFields = viewModel.getOrphanKeys()

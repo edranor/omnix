@@ -350,10 +350,10 @@ class ColnectImporter(
                 val model =
                     ReferenceItemModel(
                         id = modelId,
-                        categoryId = actualCategoryId,
+                        categoryId = actualCategoryId?.let { org.edranor.omnix.feature.catalog.domain.CategoryId(it) },
                         categoryCode = categoryId,
                         categoryName = categoryName,
-                        countryId = countryId,
+                        countryId = countryId?.let { org.edranor.omnix.feature.catalog.domain.CountryId(it) },
                         countryName = countryName,
                         countryShortName = null,
                         title = name,
@@ -362,22 +362,29 @@ class ColnectImporter(
                         issueDateNum = org.edranor.omnix.feature.catalog.domain.parseDateToNum(issuedOn),
                         faceValue = finalFaceValue,
                         faceValueNum = finalFaceValueNum,
-                        denominationId = finalDenominationId,
+                        denominationId = finalDenominationId?.let { org.edranor.omnix.feature.catalog.domain.DenominationId(it) },
                         denominationName = null,
                         denominationSymbol = null,
                         denominationDisplayName = null,
                         denominationIsSymbolPrefix = false,
-                        sourceId = "src_colnect",
+                        sourceId = org.edranor.omnix.feature.catalog.domain.SourceId("src_colnect"),
                         sourceRef = colnectId,
-                        majorVariantRootSourceId = majorRoot?.let { "src_colnect" },
+                        majorVariantRootSourceId = majorRoot?.let { org.edranor.omnix.feature.catalog.domain.SourceId("src_colnect") },
                         majorVariantRootSourceRef = majorRoot,
-                        minorVariantRootSourceId = minorRoot?.let { "src_colnect" },
+                        minorVariantRootSourceId = minorRoot?.let { org.edranor.omnix.feature.catalog.domain.SourceId("src_colnect") },
                         minorVariantRootSourceRef = minorRoot,
-                        overprintRootSourceId = overprintRoot?.let { "src_colnect" },
+                        overprintRootSourceId = overprintRoot?.let { org.edranor.omnix.feature.catalog.domain.SourceId("src_colnect") },
                         overprintRootSourceRef = overprintRoot,
                         catalogCode = null,
                         defaultCatalogName = null,
-                        details = finalDetailsWithDerivedJson,
+                        details = finalDetailsWithDerivedJson.mapValues {
+                            val v = it.value
+                            if (v is kotlinx.serialization.json.JsonPrimitive) {
+                                v.content
+                            } else {
+                                v.toString().replace("\"", "")
+                            }
+                        },
                     )
 
                 try {

@@ -18,7 +18,6 @@
 package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.flow.first
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.database.Page_element
 import org.edranor.omnix.database.Printable_album
 import org.edranor.omnix.database.Printable_page
@@ -51,7 +50,7 @@ class AlbumEasyGenerator(
                                 title = refItem.title.replace("\"", "\\\"")
                                 try {
                                     val details = refItem.details
-                                    val sizeStr = details["Size"]?.jsonPrimitive?.content ?: details["Format"]?.jsonPrimitive?.content
+                                    val sizeStr = details["Size"] ?: details["Format"]
                                     if (sizeStr != null) {
                                         val parsed = parseDimensions(sizeStr)
                                         if (parsed != null) {

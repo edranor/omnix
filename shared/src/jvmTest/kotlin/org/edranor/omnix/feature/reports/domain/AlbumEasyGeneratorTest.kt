@@ -32,6 +32,10 @@ import org.edranor.omnix.database.Printable_page
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.junit.Before
+import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.SourceId
+import org.edranor.omnix.feature.catalog.domain.DenominationId
 import org.junit.Test
 import kotlin.test.assertTrue
 
@@ -60,8 +64,8 @@ class AlbumEasyGeneratorTest {
         repository.insertReferenceItem(
             ReferenceItemModel(
                 id = "item1",
-                categoryId = "cat1",
-                categoryCode = null, categoryName = null, countryId = "co1",
+                categoryId = CategoryId("cat1"),
+                categoryCode = null, categoryName = null, countryId = CountryId("co1"),
                 countryName = "United Kingdom",
                 countryShortName = "UK",
                 title = "Penny Black",
@@ -70,12 +74,12 @@ class AlbumEasyGeneratorTest {
                 issueDateNum = 18400501L,
                 faceValue = "1.00",
                 faceValueNum = 1.0,
-                denominationId = "d1",
+                denominationId = DenominationId("d1"),
                 denominationName = "Penny",
                 denominationSymbol = "p",
                 denominationDisplayName = null,
                 denominationIsSymbolPrefix = false,
-                sourceId = "src_colnect",
+                sourceId = SourceId("src_colnect"),
                 sourceRef = "c1",
                 majorVariantRootSourceId = null,
                 majorVariantRootSourceRef = null,
@@ -85,10 +89,7 @@ class AlbumEasyGeneratorTest {
                 overprintRootSourceRef = null,
                 catalogCode = null,
                 defaultCatalogName = null,
-                details =
-                    buildJsonObject {
-                        put("Size", "20 x 24 mm")
-                    },
+                details = mapOf("Size" to "20 x 24 mm"),
             ),
         )
     }

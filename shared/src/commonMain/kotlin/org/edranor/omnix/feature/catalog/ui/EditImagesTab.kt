@@ -35,7 +35,7 @@ import sh.calvin.reorderable.ReorderableItem
  */
 @Composable
 fun EditImagesTab(
-    itemImages: List<org.edranor.omnix.database.Reference_item_image>,
+    itemImages: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel>,
     onAddImage: (ByteArray) -> Unit,
     onSetPrimaryImage: (String) -> Unit,
     onDeleteImage: (String) -> Unit,
@@ -95,8 +95,8 @@ fun EditImagesTab(
                         ),
                     image = image,
                     isPrimary = index == 0,
-                    isAltImage = image.is_alt_image == 1L,
-                    onToggleAltImage = onToggleAltImage?.let { { it(image.id, image.is_alt_image != 1L) } },
+                    isAltImage = image.isAltImage == 1L,
+                    onToggleAltImage = onToggleAltImage?.let { { it(image.id, image.isAltImage != 1L) } },
                     onSetPrimary = {
                         // Move to index 0 instantly if "Set Primary" is clicked
                         val newList = localImages.map { it.id }.toMutableList()

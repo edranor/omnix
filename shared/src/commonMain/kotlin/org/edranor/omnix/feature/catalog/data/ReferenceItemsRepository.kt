@@ -28,6 +28,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.feature.inventory.domain.toDomainModel
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.edranor.omnix.database.OmnixDatabase
@@ -583,24 +585,24 @@ class ReferenceItemsRepository(
     fun insertReferenceItem(item: ReferenceItemModel) {
         queries.insertReferenceItem(
             id = item.id,
-            category_id = item.categoryId,
-            country_id = item.countryId,
+            category_id = item.categoryId?.value,
+            country_id = item.countryId?.value,
             title = item.title,
             issue_year = item.issueYear,
             issue_date = item.issueDate,
             issue_date_num = item.issueDateNum,
             face_value = item.faceValue,
             face_value_num = item.faceValueNum,
-            denomination_id = item.denominationId,
-            source_id = item.sourceId,
+            denomination_id = item.denominationId?.value,
+            source_id = item.sourceId?.value,
             source_ref = item.sourceRef,
-            major_variant_root_source_id = item.majorVariantRootSourceId,
+            major_variant_root_source_id = item.majorVariantRootSourceId?.value,
             major_variant_root_source_ref = item.majorVariantRootSourceRef,
-            minor_variant_root_source_id = item.minorVariantRootSourceId,
+            minor_variant_root_source_id = item.minorVariantRootSourceId?.value,
             minor_variant_root_source_ref = item.minorVariantRootSourceRef,
-            overprint_root_source_id = item.overprintRootSourceId,
+            overprint_root_source_id = item.overprintRootSourceId?.value,
             overprint_root_source_ref = item.overprintRootSourceRef,
-            details = item.details.toString(),
+            details = kotlinx.serialization.json.Json.encodeToString(item.details),
         )
     }
 
@@ -634,10 +636,11 @@ class ReferenceItemsRepository(
 
     fun getInventorySummaryForReferenceItem(
         referenceItemId: String,
-    ): Flow<List<org.edranor.omnix.database.GetInventorySummaryForReferenceItem>> {
+    ): Flow<List<org.edranor.omnix.feature.inventory.domain.InventorySummaryModel>> {
         return queries.getInventorySummaryForReferenceItem(referenceItemId)
             .asFlow()
-            .mapToList(dispatcher)
+            .mapToList(dbDispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
     }
 
     companion object {

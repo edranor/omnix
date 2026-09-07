@@ -266,11 +266,14 @@ suspend fun ReferenceItemsRepository.reapplyFormattingRules(
             for (dbItem in dbItems) {
                 val model = dbItem.toDomainModel()
 
+                val detailsJsonObject = kotlinx.serialization.json.JsonObject(
+                    model.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }
+                )
                 val updatedDetails =
                     org.edranor.omnix.feature.catalog.domain.CalculatedFieldTransformer.applyRules(
-                        sourceId = model.sourceId,
+                        sourceId = model.sourceId?.value,
                         categoryName = null,
-                        details = model.details,
+                        details = detailsJsonObject,
                         rules = rules,
                     )
 
@@ -282,22 +285,22 @@ suspend fun ReferenceItemsRepository.reapplyFormattingRules(
                 if (updatedDetails.toString() != model.details.toString() || newIssueDateNum != model.issueDateNum) {
                     queries.insertReferenceItem(
                         id = model.id,
-                        category_id = model.categoryId,
-                        country_id = model.countryId,
+                        category_id = model.categoryId?.value,
+                        country_id = model.countryId?.value,
                         title = model.title,
                         issue_year = model.issueYear,
                         issue_date = model.issueDate,
                         issue_date_num = newIssueDateNum,
                         face_value = model.faceValue,
                         face_value_num = model.faceValueNum,
-                        denomination_id = model.denominationId,
-                        source_id = model.sourceId,
+                        denomination_id = model.denominationId?.value,
+                        source_id = model.sourceId?.value,
                         source_ref = model.sourceRef,
-                        major_variant_root_source_id = model.majorVariantRootSourceId,
+                        major_variant_root_source_id = model.majorVariantRootSourceId?.value,
                         major_variant_root_source_ref = model.majorVariantRootSourceRef,
-                        minor_variant_root_source_id = model.minorVariantRootSourceId,
+                        minor_variant_root_source_id = model.minorVariantRootSourceId?.value,
                         minor_variant_root_source_ref = model.minorVariantRootSourceRef,
-                        overprint_root_source_id = model.overprintRootSourceId,
+                        overprint_root_source_id = model.overprintRootSourceId?.value,
                         overprint_root_source_ref = model.overprintRootSourceRef,
                         details = updatedDetails.toString(),
                     )

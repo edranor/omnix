@@ -28,7 +28,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
@@ -79,7 +78,7 @@ fun InventoryAllocationDialog(
             try {
                 val parsed = Json.parseToJsonElement(item.customAttributes).jsonObject
                 parsed.forEach { (k, v) ->
-                    dynamicValues[k] = v.jsonPrimitive.content
+                    dynamicValues[k] = if (v is kotlinx.serialization.json.JsonPrimitive) v.content else v.toString().replace("\"", "")
                 }
             } catch (e: Exception) {
                 // Ignore parse errors

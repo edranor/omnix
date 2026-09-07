@@ -49,7 +49,7 @@ class InventoryAllocationViewModel(
             val item = referenceItemsRepository.getReferenceItemById(referenceItemId).firstOrNull()
             val catId = item?.categoryId
             if (catId != null) {
-                val category = categoriesRepository.getCategoryById(catId)
+                val category = categoriesRepository.getCategoryById(catId.value)
                 val schemaStr = category?.inventorySchemaDefinition ?: "[]"
                 try {
                     val decoded = jsonParser.decodeFromString<List<InventoryFieldDefinition>>(schemaStr)

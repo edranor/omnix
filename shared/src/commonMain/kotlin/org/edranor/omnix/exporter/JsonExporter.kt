@@ -97,25 +97,25 @@ class JsonExporter(
 
         val exportItems =
             items.map { item ->
-                val category = categoryMap[item.categoryId]
+                val category = item.categoryId?.value?.let { categoryMap[it] }
                 val exportCategory =
                     category?.let {
                         ExportCategoryModel(it, it.defaultCatalogId?.let { id -> publisherMap[id] })
                     }
-                val country = countryMap[item.countryId]
-                val denomination = denominationMap[item.denominationId]
-                val source = dataSourceMap[item.sourceId]
+                val country = item.countryId?.value?.let { countryMap[it] }
+                val denomination = item.denominationId?.value?.let { denominationMap[it] }
+                val source = item.sourceId?.value?.let { dataSourceMap[it] }
 
                 val exportImages =
                     if (includeImages) {
-                        val dbImages = referenceItemsRepository.getAllReferenceItemImages().filter { it.reference_item_id == item.id }
+                        val dbImages = referenceItemsRepository.getAllReferenceItemImages().filter { it.referenceItemId == item.id }
                         dbImages.mapNotNull { dbImg ->
-                            val bytes = dbImg.image_data
+                            val bytes = dbImg.imageData
                             if (bytes != null && bytes.isNotEmpty()) {
                                 ExportImageModel(
                                     id = dbImg.id,
-                                    isPrimary = dbImg.is_primary == 1L,
-                                    createdAt = dbImg.created_at,
+                                    isPrimary = dbImg.isPrimary == 1L,
+                                    createdAt = dbImg.createdAt,
                                     base64Data = Base64.encode(bytes),
                                 )
                             } else {

@@ -29,6 +29,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.inventory.data.InventoryRepository
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
@@ -101,7 +102,7 @@ class InventoryAllocationViewModelTest {
             val refItem =
                 org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
                     id = "ref1",
-                    categoryId = "cat1",
+                    categoryId = CategoryId("cat1"),
                     categoryCode = null, categoryName = null, countryId = null,
                     countryName = null,
                     countryShortName = null,
@@ -123,7 +124,7 @@ class InventoryAllocationViewModelTest {
                     overprintRootSourceRef = null,
                     catalogCode = null,
                     defaultCatalogName = null,
-                    details = kotlinx.serialization.json.buildJsonObject {},
+                    details = emptyMap(),
                 )
             val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
             refItemsRepository.insertReferenceItem(refItem)
@@ -147,6 +148,6 @@ class InventoryAllocationViewModelTest {
             // Verify it was inserted
             val summary = refItemsRepository.getInventorySummaryForReferenceItem("ref1").first()
             assertEquals(1, summary.size)
-            assertEquals(5L, summary[0].quantity)
+            assertEquals<Long>(5L, summary[0].quantity?.toLong() ?: 0L)
         }
 }

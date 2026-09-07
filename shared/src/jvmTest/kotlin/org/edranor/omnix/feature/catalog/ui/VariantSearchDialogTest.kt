@@ -25,7 +25,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import kotlinx.coroutines.delay
+import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.CountryId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.SourceId
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,8 +43,8 @@ class VariantSearchDialogTest {
         title: String,
     ) = ReferenceItemModel(
         id = id,
-        categoryId = "category1",
-        categoryCode = null, categoryName = null, countryId = "country1",
+        categoryId = CategoryId("category1"),
+        categoryCode = null, categoryName = null, countryId = CountryId("country1"),
         countryName = "Country",
         countryShortName = "CO",
         title = title,
@@ -55,7 +58,7 @@ class VariantSearchDialogTest {
         denominationSymbol = null,
         denominationDisplayName = null,
         denominationIsSymbolPrefix = false,
-        sourceId = "src_$id",
+        sourceId = SourceId("src_$id"),
         sourceRef = "ref_$id",
         majorVariantRootSourceId = null,
         majorVariantRootSourceRef = null,
@@ -71,7 +74,7 @@ class VariantSearchDialogTest {
         allCatalogs = emptyList(),
         primaryImage = null,
         images = emptyList(),
-        details = kotlinx.serialization.json.JsonObject(emptyMap()),
+        details = emptyMap(),
     )
 
     @Test

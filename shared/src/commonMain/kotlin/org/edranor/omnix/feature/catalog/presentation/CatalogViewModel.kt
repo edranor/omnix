@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.data.*
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
@@ -40,13 +42,6 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 
-/**
- * ViewModel managing the state and data loading for the catalog presentation.
- * It handles pagination, search queries, active category selection, and loading variant details.
- *
- * @property repository Repository for retrieving catalog items and variants.
- * @property categoriesRepository Repository for retrieving the list of available categories.
- */
 class CatalogViewModel(
     private val repository: ReferenceItemsRepository?,
     private val categoriesRepository: CategoriesRepository?,
@@ -57,136 +52,114 @@ class CatalogViewModel(
     private val customToolsManager: org.edranor.omnix.core.domain.tools.CustomToolsManager? = null,
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager,
 ) : ViewModel() {
-    private val _customTools = kotlinx.coroutines.flow.MutableStateFlow<List<org.edranor.omnix.core.domain.tools.CustomTool>>(emptyList())
-    val customTools: StateFlow<List<org.edranor.omnix.core.domain.tools.CustomTool>> = _customTools.asStateFlow()
+
+    private val _state = MutableStateFlow(CatalogViewState())
+    val state: StateFlow<CatalogViewState> = _state.asStateFlow()
+
+    val pageSize = 100L
+    private val refreshTrigger = MutableStateFlow(0)
 
     init {
         viewModelScope.launch {
             customToolsManager?.tools?.collect { tools ->
-                _customTools.value = tools
+                _state.update { it.copy(customTools = tools) }
             }
         }
-    }
-
-    private val _searchQuery = MutableStateFlow("")
-
-    /** State representing the current search query string. */
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
-
-    private val _currentPage = MutableStateFlow(0)
-
-    /** State representing the current page index for pagination. */
-    val currentPage: StateFlow<Int> = _currentPage.asStateFlow()
-
-    private val _categories = MutableStateFlow<List<CategoryModel>>(emptyList())
-
-    /** State representing the available categories. */
-    val categories: StateFlow<List<CategoryModel>> = _categories.asStateFlow()
-
-    private val _activeCategoryId = MutableStateFlow<String?>(null)
-
-    /** State representing the currently active category ID. */
-    val activeCategoryId: StateFlow<String?> = _activeCategoryId.asStateFlow()
-
-    init {
         viewModelScope.launch {
             categoriesRepository?.getAllCategories()?.collect { cats ->
-                _categories.value = cats
-                if (_activeCategoryId.value == null && cats.isNotEmpty()) {
-                    setActiveCategory(cats.first().id)
+                _state.update { 
+                    val currentActive = it.activeCategoryId
+                    val newActive = if (currentActive == null && cats.isNotEmpty()) cats.first().id else currentActive
+                    it.copy(categories = cats, activeCategoryId = newActive)
                 }
             }
         }
-    }
-
-    /**
-     * Sets the active category and resets the pagination to the first page.
-     *
-     * @param categoryId The ID of the category to activate.
-     */
-    fun setActiveCategory(categoryId: String?) {
-        if (_activeCategoryId.value != categoryId) {
-            _activeCategoryId.value = categoryId
-            _currentPage.value = 0
-        }
-    }
-
-    val pageSize = 100L
-
-    private val refreshTrigger = MutableStateFlow(0)
-
-    private val _sortQuery = MutableStateFlow("")
-    val sortQuery: StateFlow<String> = _sortQuery.asStateFlow()
-
-    fun setSortQuery(query: String) {
-        _sortQuery.value = query
-        _currentPage.value = 0
-    }
-
-    /** Stream of the total count of catalog items matching the search query and active category. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val totalItems =
-        combine(_searchQuery, _activeCategoryId) { query, categoryId ->
-            Pair(query, categoryId)
-        }.flatMapLatest { (query, categoryId) ->
-            if (query.isBlank()) {
-                repository?.getReferenceItemsCount(categoryId) ?: flowOf(0L)
-            } else {
-                try {
-                    val ast =
-                        org.edranor.omnix.domain.query.QueryParser(query).parse()
-                            ?: throw IllegalArgumentException("Empty parse result")
-                    kotlinx.coroutines.flow.flow {
-                        emit(repository?.searchByAstCount(ast, categoryId) ?: 0L)
-                    }
-                } catch (e: Exception) {
-                    repository?.searchReferenceItemsCount(query, categoryId) ?: flowOf(0L)
-                }
+        viewModelScope.launch {
+            settingsRepository?.activeDatabaseName?.collect { dbName ->
+                _state.update { it.copy(activeDatabaseName = dbName.removeSuffix(".db")) }
             }
         }
-
-    /** Paged stream of catalog items based on current search query, page, and active category. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val items: kotlinx.coroutines.flow.Flow<List<ReferenceItemModel>> =
-        combine(
-            combine(_searchQuery, _activeCategoryId, _sortQuery) { query, categoryId, sortQuery ->
-                org.edranor.omnix.domain.query.SortQueryState(query, 0, categoryId, sortQuery)
-            },
-            totalItems,
-            refreshTrigger,
-        ) { state, _, _ -> state }.flatMapLatest { state ->
-            _currentPage.value = 0
-            _currentPage.map { page ->
-                val offset = page * pageSize
-                val sortAst = org.edranor.omnix.domain.query.SortParser(state.sortQuery).parse()
-
-                val newItems =
-                    if (state.query.isBlank()) {
-                        repository?.searchByAstPaged(null, pageSize, offset, state.categoryId, sortAst)
-                            ?: emptyList<ReferenceItemModel>()
+        viewModelScope.launch {
+            repository?.getReferenceItemsCount(null)?.collect { count ->
+                _state.update { it.copy(databaseTotalItems = count) }
+            }
+        }
+        viewModelScope.launch {
+            _state.map { Pair(it.searchQuery, it.activeCategoryId) }.distinctUntilChanged()
+                .flatMapLatest { (query, categoryId) ->
+                    if (query.isBlank()) {
+                        repository?.getReferenceItemsCount(categoryId) ?: flowOf(0L)
                     } else {
                         try {
                             val ast =
-                                org.edranor.omnix.domain.query.QueryParser(state.query)
-                                    .parse()
+                                org.edranor.omnix.domain.query.QueryParser(query).parse()
                                     ?: throw IllegalArgumentException("Empty parse result")
-                            repository?.searchByAstPaged(ast, pageSize, offset, state.categoryId, sortAst)
-                                ?: emptyList<ReferenceItemModel>()
+                            kotlinx.coroutines.flow.flow {
+                                emit(repository?.searchByAstCount(ast, categoryId) ?: 0L)
+                            }
                         } catch (e: Exception) {
-                            println("Search parse error: ${e.message}, falling back to legacy search.")
-                            repository?.searchReferenceItemsPaged(state.query, pageSize, offset, state.categoryId)
-                                ?.first()
-                                ?: emptyList<ReferenceItemModel>()
+                            repository?.searchReferenceItemsCount(query, categoryId) ?: flowOf(0L)
                         }
                     }
-                Pair(page, newItems)
-            }.scan(emptyList<ReferenceItemModel>()) { acc, (page, newItems) ->
-                if (page == 0) newItems else acc + newItems
-            }
+                }.collect { count ->
+                    _state.update { it.copy(totalItems = count) }
+                }
         }
 
+        viewModelScope.launch {
+            combine(
+                _state.map { org.edranor.omnix.domain.query.SortQueryState(it.searchQuery, 0, it.activeCategoryId, it.sortQuery) }.distinctUntilChanged(),
+                _state.map { it.totalItems }.distinctUntilChanged(),
+                refreshTrigger,
+            ) { searchState, _, _ -> searchState }.flatMapLatest { searchState ->
+                _state.update { it.copy(currentPage = 0) }
+                _state.map { it.currentPage }.distinctUntilChanged().map { page ->
+                    val offset = page * pageSize
+                    val sortAst = try { org.edranor.omnix.domain.query.SortParser(searchState.sortQuery).parse() ?: emptyList() } catch(e:Exception) { emptyList() }
+
+                    val newItems =
+                        if (searchState.query.isBlank()) {
+                            repository?.searchByAstPaged(null, pageSize, offset, searchState.categoryId, sortAst)
+                                ?: emptyList<ReferenceItemModel>()
+                        } else {
+                            try {
+                                val ast =
+                                    org.edranor.omnix.domain.query.QueryParser(searchState.query)
+                                        .parse()
+                                        ?: throw IllegalArgumentException("Empty parse result")
+                                repository?.searchByAstPaged(ast, pageSize, offset, searchState.categoryId, sortAst)
+                                    ?: emptyList<ReferenceItemModel>()
+                            } catch (e: Exception) {
+                                println("Search parse error: ${e.message}, falling back to legacy search.")
+                                repository?.searchReferenceItemsPaged(searchState.query, pageSize, offset, searchState.categoryId)
+                                    ?.first()
+                                    ?: emptyList<ReferenceItemModel>()
+                            }
+                        }
+                    Pair(page, newItems)
+                }.scan(emptyList<ReferenceItemModel>()) { acc, (page, newItems) ->
+                    if (page == 0) newItems else acc + newItems
+                }
+            }.collect { newItemsList ->
+                _state.update { it.copy(items = newItemsList) }
+            }
+        }
+    }
+
+    fun setActiveCategory(categoryId: String?) {
+        if (_state.value.activeCategoryId != categoryId) {
+            _state.update { it.copy(activeCategoryId = categoryId, currentPage = 0) }
+        }
+    }
+
+    fun setSortQuery(query: String) {
+        _state.update { it.copy(sortQuery = query, currentPage = 0) }
+    }
+
+
+
     suspend fun getMatchCount(query: String): Long {
-        val categoryId = _activeCategoryId.value
+        val categoryId = _state.value.activeCategoryId
         val repo = repository ?: return 0L
         if (query.isBlank()) {
             return repo.getReferenceItemsCount(categoryId).firstOrNull() ?: 0L
@@ -200,12 +173,6 @@ class CatalogViewModel(
             repo.searchReferenceItemsCount(query, categoryId).firstOrNull() ?: 0L
         }
     }
-
-    /**
-     * Updates the search query and resets the pagination to the first page.
-     *
-     * @param query The new search string.
-     */
 
     private val _uiEvents = kotlinx.coroutines.flow.MutableSharedFlow<String>()
     val uiEvents = _uiEvents.asSharedFlow()
@@ -230,20 +197,20 @@ class CatalogViewModel(
                         issueDate = updatedItem.issueDate,
                         issueDateNum = updatedItem.issueDateNum,
                         faceValue = updatedItem.faceValue,
-                        denominationId = updatedItem.denominationId,
+                        denominationId = updatedItem.denominationId?.value,
                         detailsJson = updatedItem.details.toString(),
-                        majorVariantRootSourceId = updatedItem.majorVariantRootSourceId,
+                        majorVariantRootSourceId = updatedItem.majorVariantRootSourceId?.value,
                         majorVariantRootSourceRef = updatedItem.majorVariantRootSourceRef,
-                        minorVariantRootSourceId = updatedItem.minorVariantRootSourceId,
+                        minorVariantRootSourceId = updatedItem.minorVariantRootSourceId?.value,
                         minorVariantRootSourceRef = updatedItem.minorVariantRootSourceRef,
-                        overprintRootSourceId = updatedItem.overprintRootSourceId,
+                        overprintRootSourceId = updatedItem.overprintRootSourceId?.value,
                         overprintRootSourceRef = updatedItem.overprintRootSourceRef,
                         catalogs = updatedItem.allCatalogs,
                     )
 
                     val newImageBase64 = response.updates["new_image_base64"]
                     val isStamp =
-                        updatedItem.categoryId?.contains("stamp", ignoreCase = true) == true ||
+                        updatedItem.categoryId?.value?.contains("stamp", ignoreCase = true) == true ||
                             updatedItem.categoryCode?.contains("stamp", ignoreCase = true) == true ||
                             updatedItem.categoryName?.contains("stamp", ignoreCase = true) == true
                     val isAltImage = isStamp && response.updates["new_image_is_alt_image"] == "1"
@@ -272,17 +239,11 @@ class CatalogViewModel(
     }
 
     fun setSearchQuery(query: String) {
-        _searchQuery.value = query
-        _currentPage.value = 0
+        _state.update { it.copy(searchQuery = query, currentPage = 0) }
     }
 
-    /**
-     * Updates the current page index.
-     *
-     * @param page The new page index.
-     */
     fun setPage(page: Int) {
-        _currentPage.value = page
+        _state.update { it.copy(currentPage = page) }
     }
 
     suspend fun getFieldSuggestions(
@@ -296,47 +257,27 @@ class CatalogViewModel(
             } catch (e: Exception) {
                 null
             }
-        return repository.getDistinctValues(field, ast, _activeCategoryId.value)
+        return repository.getDistinctValues(field, ast, _state.value.activeCategoryId)
     }
 
-    private val _variantCache = MutableStateFlow<Map<String, List<ReferenceItemModel>>>(emptyMap())
-
-    /** Cache of loaded variants (major, minor, overprint) mapped by a derived key. */
-    val activeDatabaseName: StateFlow<String> =
-        settingsRepository?.activeDatabaseName
-            ?.map { it.removeSuffix(".db") }
-            ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "omnix")
-            ?: MutableStateFlow("omnix")
-
-    val databaseTotalItems: StateFlow<Long> =
-        repository?.getReferenceItemsCount(null)
-            ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
-            ?: MutableStateFlow(0L)
-
-    val variantCache: StateFlow<Map<String, List<ReferenceItemModel>>> = _variantCache.asStateFlow()
-
-    /**
-     * Loads major variants for a given source reference into the cache, if not already loaded.
-     *
-     * @param sourceRef The source reference of the parent item.
-     */
     fun loadMajorVariants(
         sourceId: String,
         sourceRef: String,
     ) {
-        if (_variantCache.value.containsKey("major_${sourceId}_$sourceRef")) return
+        val key = "major_${sourceId}_$sourceRef"
+        if (_state.value.variantCache.containsKey(key)) return
         viewModelScope.launch {
             repository?.getMajorVariants(sourceId, sourceRef)?.collect { list ->
-                _variantCache.value = _variantCache.value + ("major_${sourceId}_$sourceRef" to list)
+                _state.update { it.copy(variantCache = it.variantCache + (key to list)) }
             }
         }
     }
 
     private suspend fun getAllItemsForExport(catId: String): List<ReferenceItemModel> {
-        val query = _searchQuery.value
-        val sortQueryStr = _sortQuery.value
+        val query = _state.value.searchQuery
+        val sortQueryStr = _state.value.sortQuery
         val limit = Long.MAX_VALUE
-        val sortAst = org.edranor.omnix.domain.query.SortParser(sortQueryStr).parse()
+        val sortAst = try { org.edranor.omnix.domain.query.SortParser(sortQueryStr).parse() ?: emptyList() } catch(e:Exception) { emptyList() }
 
         return if (query.isBlank()) {
             repository?.searchByAstPaged(null, limit, 0, catId, sortAst) ?: emptyList()
@@ -356,7 +297,7 @@ class CatalogViewModel(
         onSuccess: (() -> Unit)? = null,
         onError: ((String) -> Unit)? = null,
     ) {
-        val catId = activeCategoryId.value ?: return
+        val catId = _state.value.activeCategoryId ?: return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
             try {
                 val allItems = getAllItemsForExport(catId)
@@ -371,54 +312,43 @@ class CatalogViewModel(
     }
 
     suspend fun exportCsv(): String? {
-        val catId = activeCategoryId.value ?: return null
+        val catId = _state.value.activeCategoryId ?: return null
         val allItems = getAllItemsForExport(catId)
         return exporter?.exportCsv(allItems, catId)
     }
 
     suspend fun exportJson(includeImages: Boolean = true): String? {
-        val catId = activeCategoryId.value ?: return null
+        val catId = _state.value.activeCategoryId ?: return null
         val allItems = getAllItemsForExport(catId)
         return jsonExporter?.exportJson(allItems, catId, includeImages)
     }
 
-    /**
-     * Loads minor variants for a given source reference into the cache, if not already loaded.
-     *
-     * @param sourceRef The source reference of the parent item.
-     */
     fun loadMinorVariants(
         sourceId: String,
         sourceRef: String,
     ) {
-        if (_variantCache.value.containsKey("minor_${sourceId}_$sourceRef")) return
+        val key = "minor_${sourceId}_$sourceRef"
+        if (_state.value.variantCache.containsKey(key)) return
         viewModelScope.launch {
             repository?.getMinorVariants(sourceId, sourceRef)?.collect { list ->
-                _variantCache.value = _variantCache.value + ("minor_${sourceId}_$sourceRef" to list)
+                _state.update { it.copy(variantCache = it.variantCache + (key to list)) }
             }
         }
     }
 
-    /**
-     * Loads overprint variants for a given source reference into the cache, if not already loaded.
-     *
-     * @param sourceRef The source reference of the parent item.
-     */
     fun loadOverprintVariants(
         sourceId: String,
         sourceRef: String,
     ) {
-        if (_variantCache.value.containsKey("overprint_${sourceId}_$sourceRef")) return
+        val key = "overprint_${sourceId}_$sourceRef"
+        if (_state.value.variantCache.containsKey(key)) return
         viewModelScope.launch {
             repository?.getOverprintVariants(sourceId, sourceRef)?.collect { list ->
-                _variantCache.value = _variantCache.value + ("overprint_${sourceId}_$sourceRef" to list)
+                _state.update { it.copy(variantCache = it.variantCache + (key to list)) }
             }
         }
     }
 
-    /**
-     * Saves an image dropped onto the catalog item card into the database.
-     */
     fun saveImage(
         itemId: String,
         imageData: ByteArray,
@@ -439,16 +369,10 @@ class CatalogViewModel(
         }
     }
 
-    /**
-     * Loads the raw byte array of an image blob from the database.
-     */
     suspend fun loadImageBlob(id: String): ByteArray? {
         return repository?.getImageBlob(id)
     }
 
-    /**
-     * Deletes a reference item from the database.
-     */
     fun deleteReferenceItem(
         id: String,
         onError: ((String) -> Unit)? = null,
@@ -466,19 +390,13 @@ class CatalogViewModel(
 
     suspend fun getOrphanKeys(): List<String> =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val categoryId = _activeCategoryId.value ?: return@withContext emptyList()
+            val categoryId = _state.value.activeCategoryId ?: return@withContext emptyList()
             val allKeys = repository?.getDynamicKeysForCategory(categoryId) ?: emptySet()
             val category = categoriesRepository?.getCategoryById(categoryId) ?: return@withContext emptyList()
             val existingKeys =
                 try {
-                    val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
                     if (category.schemaDefinition.isNotBlank() && category.schemaDefinition != "[]") {
-                        jsonParser.decodeFromString(
-                            kotlinx.serialization.builtins.ListSerializer(
-                                org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
-                            ),
-                            category.schemaDefinition,
-                        ).map { it.name.lowercase() }.toSet()
+                        coreSchemaManager.parseSchema(category.schemaDefinition).map { it.name.lowercase() }.toSet()
                     } else {
                         emptySet()
                     }
@@ -489,18 +407,11 @@ class CatalogViewModel(
         }
 
     fun getCategorySchema(): List<org.edranor.omnix.feature.catalog.domain.FieldDefinition> {
-        val categoryId = _activeCategoryId.value ?: return emptyList()
+        val categoryId = _state.value.activeCategoryId ?: return emptyList()
         val category = categoriesRepository?.getCategoryById(categoryId) ?: return emptyList()
         return try {
-            val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
             if (category.schemaDefinition.isNotBlank()) {
-                val raw =
-                    jsonParser.decodeFromString(
-                        kotlinx.serialization.builtins.ListSerializer(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
-                        ),
-                        category.schemaDefinition,
-                    )
+                val raw = coreSchemaManager.parseSchema(category.schemaDefinition)
                 coreSchemaManager.normalizeCategorySchema(raw)
             } else {
                 emptyList()
@@ -511,7 +422,7 @@ class CatalogViewModel(
     }
 
     fun updateCategorySchema(newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) {
-        val categoryId = _activeCategoryId.value ?: return
+        val categoryId = _state.value.activeCategoryId ?: return
         val category = categoriesRepository?.getCategoryById(categoryId) ?: return
 
         val newSchemaStr =
@@ -530,23 +441,17 @@ class CatalogViewModel(
 
     fun triggerReapplySchema() {
         viewModelScope.launch {
-            val categoryId = _activeCategoryId.value ?: return@launch
+            val categoryId = _state.value.activeCategoryId ?: return@launch
             val category = categoriesRepository?.getCategoryById(categoryId) ?: return@launch
             val schemaStr = category.schemaDefinition
             val schema =
                 try {
-                    val jsonArray =
-                        kotlinx.serialization.json.Json.parseToJsonElement(if (schemaStr.isBlank()) "[]" else schemaStr).let {
-                            if (it is kotlinx.serialization.json.JsonArray) it else kotlinx.serialization.json.JsonArray(emptyList())
-                        }
-                    val raw =
-                        kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromJsonElement(
-                            kotlinx.serialization.builtins.ListSerializer(
-                                org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
-                            ),
-                            jsonArray,
-                        )
-                    coreSchemaManager.normalizeCategorySchema(raw)
+                    if (schemaStr.isNotBlank()) {
+                        val raw = coreSchemaManager.parseSchema(schemaStr)
+                        coreSchemaManager.normalizeCategorySchema(raw)
+                    } else {
+                        emptyList()
+                    }
                 } catch (e: Exception) {
                     emptyList()
                 }
@@ -559,7 +464,7 @@ class CatalogViewModel(
         newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
         onSuccess: () -> Unit = {},
     ) {
-        val categoryId = _activeCategoryId.value ?: return
+        val categoryId = _state.value.activeCategoryId ?: return
         val category = categoriesRepository?.getCategoryById(categoryId) ?: return
 
         val newSchemaStr =

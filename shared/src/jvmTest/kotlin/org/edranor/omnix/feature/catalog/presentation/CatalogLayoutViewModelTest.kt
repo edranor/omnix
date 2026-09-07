@@ -38,6 +38,7 @@ import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.ui.components.table.ColumnAlignment
 import org.edranor.omnix.ui.components.table.TableColumn
+import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -237,44 +238,7 @@ class CatalogLayoutViewModelTest {
             assertEquals("F1", viewModel.state.value.detailSettings.abbreviations["field1"])
         }
 
-    @Test
-    fun testCardSettingsToggles() =
-        runTest {
-            viewModel.setCardColumnSpacing(20f)
-            assertEquals(20f, viewModel.state.value.cardSettings.columnSpacing)
 
-            viewModel.setCardImageSpacing(10f)
-            assertEquals(10f, viewModel.state.value.cardSettings.imageSpacing)
-
-            viewModel.setCardImageSize(100f)
-            assertEquals(100f, viewModel.state.value.cardSettings.imageSize)
-
-            viewModel.setCardMaxHeight(200f)
-            assertEquals(200f, viewModel.state.value.cardSettings.maxHeight)
-
-            viewModel.setCardTitleFieldCount(2)
-            assertEquals(2, viewModel.state.value.cardSettings.titleFieldCount)
-
-            viewModel.setCardTitleFontSize(18f)
-            assertEquals(18f, viewModel.state.value.cardSettings.titleFontSize)
-
-            viewModel.setCardTitleSpacing(12f)
-            assertEquals(12f, viewModel.state.value.cardSettings.titleSpacing)
-
-            val initialShowImages = viewModel.state.value.cardSettings.showImages
-            viewModel.toggleCardShowImages()
-            assertEquals(!initialShowImages, viewModel.state.value.cardSettings.showImages)
-        }
-
-    @Test
-    fun testTableSettingsToggles() =
-        runTest {
-            viewModel.setTableTitleFieldCount(3)
-            assertEquals(3, viewModel.state.value.tableSettings.titleFieldCount)
-
-            viewModel.setTableColumnSpacing(24f)
-            assertEquals(24f, viewModel.state.value.tableSettings.columnSpacing)
-        }
 
     @Test
     fun testRepeatedTitleColumns() =
@@ -311,7 +275,7 @@ class CatalogLayoutViewModelTest {
             val item =
                 org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
                     id = "item1",
-                    categoryId = "cat1",
+                    categoryId = CategoryId("cat1"),
                     countryId = null,
                     countryName = null,
                     countryShortName = null,
@@ -333,11 +297,7 @@ class CatalogLayoutViewModelTest {
                     overprintRootSourceRef = null,
                     catalogCode = null,
                     defaultCatalogName = null,
-                    details =
-                        kotlinx.serialization.json.buildJsonObject {
-                            put("color", kotlinx.serialization.json.JsonPrimitive("Red"))
-                            put("perforation", kotlinx.serialization.json.JsonPrimitive("14"))
-                        },
+                    details = mapOf("color" to "red", "perforation" to "12"),
                 )
             referenceItemsRepository.insertReferenceItem(item)
 

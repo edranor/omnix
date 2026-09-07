@@ -18,7 +18,6 @@
 package org.edranor.omnix.feature.catalog.domain
 
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,7 +35,7 @@ class CalculatedFieldTransformerTest {
         val result = CalculatedFieldTransformer.applyRules("src_colnect", "Stamps", details)
 
         assertTrue(result.containsKey("Size"))
-        assertEquals("20x30mm", result["Size"]?.jsonPrimitive?.content)
+        assertEquals("20x30mm", result["Size"]?.let { if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString() })
     }
 
     @Test
@@ -59,7 +58,7 @@ class CalculatedFieldTransformerTest {
         val result = CalculatedFieldTransformer.applyRules("test_src", "Stamps", details, listOf(rule))
 
         assertTrue(result.containsKey("Area"))
-        assertEquals("20*30", result["Area"]?.jsonPrimitive?.content)
+        assertEquals("20*30", result["Area"]?.let { if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString() })
     }
 
     @Test

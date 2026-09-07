@@ -17,7 +17,6 @@
 
 package org.edranor.omnix.exporter
 
-import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.ui.components.table.TableColumn
 
@@ -27,9 +26,9 @@ class InventoryExporter {
         column: TableColumn,
     ): String {
         if (column is TableColumn.DynamicDetail) {
-            return item.referenceItem?.details?.get(column.jsonKey)?.jsonPrimitive?.content
+            return item.referenceItem?.details?.get(column.jsonKey)
                 ?: column.aliases.firstNotNullOfOrNull {
-                    item.referenceItem?.details?.get(it)?.jsonPrimitive?.content
+                    item.referenceItem?.details?.get(it)
                 }
                 ?: ""
         }
