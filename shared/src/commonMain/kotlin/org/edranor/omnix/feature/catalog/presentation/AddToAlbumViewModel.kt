@@ -25,29 +25,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.data.repository.SettingsRepository
-import org.edranor.omnix.database.Page_element
-import org.edranor.omnix.database.Printable_album
-import org.edranor.omnix.database.Printable_page
 import org.edranor.omnix.feature.reports.data.AlbumRepository
+import org.edranor.omnix.feature.reports.domain.AlbumModel
+import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageModel
+
+data class AddToAlbumViewState(
+    val albums: List<AlbumModel> = emptyList(),
+    val pages: List<PageModel> = emptyList(),
+    val selectedAlbum: AlbumModel? = null,
+    val selectedPage: PageModel? = null,
+    val isConfirmMode: Boolean = false,
+)
 
 class AddToAlbumViewModel(
     private val albumRepository: AlbumRepository,
     private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
-    private val _albums = MutableStateFlow<List<Printable_album>>(emptyList())
-    val albums: StateFlow<List<Printable_album>> = _albums.asStateFlow()
-
-    private val _pages = MutableStateFlow<List<Printable_page>>(emptyList())
-    val pages: StateFlow<List<Printable_page>> = _pages.asStateFlow()
-
-    private val _selectedAlbum = MutableStateFlow<Printable_album?>(null)
-    val selectedAlbum: StateFlow<Printable_album?> = _selectedAlbum.asStateFlow()
-
-    private val _selectedPage = MutableStateFlow<Printable_page?>(null)
-    val selectedPage: StateFlow<Printable_page?> = _selectedPage.asStateFlow()
-
-    private val _isConfirmMode = MutableStateFlow(false)
-    val isConfirmMode: StateFlow<Boolean> = _isConfirmMode.asStateFlow()
+    private val _state = MutableStateFlow(AddToAlbumViewState())
+    val state: StateFlow<AddToAlbumViewState> = _state.asStateFlow()
 
     init {
         loadInitialState()
@@ -56,55 +52,60 @@ class AddToAlbumViewModel(
     private fun loadInitialState() {
         viewModelScope.launch {
             val allAlbums = albumRepository.getAllAlbums()
-            _albums.value = allAlbums
+            _state.value = _state.value.copy(albums = allAlbums)
 
             if (allAlbums.isNotEmpty()) {
                 val lastAlbumId = settingsRepository.lastSelectedAlbumId.value
                 val lastPageId = settingsRepository.lastSelectedPageId.value
 
                 var initialAlbum = allAlbums.find { it.id == lastAlbumId }
-                var initialPage: Printable_page? = null
+                var initialPage: PageModel? = null
 
                 if (initialAlbum != null) {
                     val albumPages = albumRepository.getPagesForAlbum(initialAlbum.id)
-                    _pages.value = albumPages
+                    _state.value = _state.value.copy(pages = albumPages)
                     initialPage = albumPages.find { it.id == lastPageId }
 
                     if (initialPage != null) {
                         // Both album and page exist from previous selection, show confirm mode
-                        _isConfirmMode.value = true
+                        _state.value = _state.value.copy(isConfirmMode = true)
                     } else if (albumPages.isNotEmpty()) {
                         initialPage = albumPages.first()
                     }
                 } else {
                     initialAlbum = allAlbums.first()
                     val albumPages = albumRepository.getPagesForAlbum(initialAlbum.id)
-                    _pages.value = albumPages
+                    _state.value = _state.value.copy(pages = albumPages)
                     initialPage = albumPages.firstOrNull()
                 }
 
-                _selectedAlbum.value = initialAlbum
-                _selectedPage.value = initialPage
+                _state.value = _state.value.copy(selectedAlbum = initialAlbum, selectedPage = initialPage)
             }
         }
     }
 
     fun selectAlbum(albumId: String) {
         viewModelScope.launch {
-            val album = _albums.value.find { it.id == albumId } ?: return@launch
-            _selectedAlbum.value = album
+            val album = _state.value.albums.find { it.id == albumId } ?: return@launch
             val albumPages = albumRepository.getPagesForAlbum(album.id)
-            _pages.value = albumPages
-            _selectedPage.value = albumPages.firstOrNull()
+            _state.value =
+                _state.value.copy(
+                    selectedAlbum = album,
+                    pages = albumPages,
+                    selectedPage = albumPages.firstOrNull(),
+                )
         }
     }
 
     fun selectPage(pageId: String) {
-        _selectedPage.value = _pages.value.find { it.id == pageId }
+        _state.value =
+            _state.value.copy(
+                selectedPage = _state.value.pages.find { it.id == pageId },
+            )
     }
 
     fun enterSelectionMode() {
-        _isConfirmMode.value = false
+        _state.value = _state.value.copy(isConfirmMode = false)
     }
 
     fun addReferenceItemToPage(
@@ -112,26 +113,26 @@ class AddToAlbumViewModel(
         inventoryItemId: String? = null,
         onSuccess: () -> Unit,
     ) {
-        val pageId = _selectedPage.value?.id ?: return
-        val albumId = _selectedAlbum.value?.id ?: return
+        val pageId = _state.value.selectedPage?.id ?: return
+        val albumId = _state.value.selectedAlbum?.id ?: return
 
         viewModelScope.launch {
             val currentElements = albumRepository.getElementsForPage(pageId)
             val currentSeq = currentElements.maxOfOrNull { it.sequence } ?: 0
 
             val newElement =
-                Page_element(
+                PageElementModel(
                     id = "elem_" + generateUuidString(),
-                    page_id = pageId,
+                    pageId = pageId,
                     sequence = currentSeq + 1,
-                    element_type = "item",
-                    inventory_item_id = inventoryItemId,
-                    reference_item_id = referenceItemId,
+                    elementType = "item",
+                    inventoryItemId = inventoryItemId,
+                    referenceItemId = referenceItemId,
                     width = 0.0,
-                    text_content = null,
-                    text_alignment = null,
-                    h_position = 0.0,
-                    v_position = 0.0,
+                    textContent = null,
+                    textAlignment = null,
+                    hPosition = 0.0,
+                    vPosition = 0.0,
                 )
 
             albumRepository.insertElement(newElement)

@@ -18,9 +18,6 @@
 package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.flow.first
-import org.edranor.omnix.database.Page_element
-import org.edranor.omnix.database.Printable_album
-import org.edranor.omnix.database.Printable_page
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 
 class AlbumEasyGenerator(
@@ -31,15 +28,15 @@ class AlbumEasyGenerator(
      * Generates the raw `.txt` content for AlbumEasy based on the template and database definitions.
      */
     suspend fun generateContent(
-        album: Printable_album,
-        pages: List<Pair<Printable_page, List<Page_element>>>,
+        album: AlbumModel,
+        pages: List<Pair<PageModel, List<PageElementModel>>>,
         templateContent: String,
     ): String {
         val pageModels =
             pages.map { (page, elements) ->
                 val elementModels =
                     elements.map { element ->
-                        val refId = element.reference_item_id
+                        val refId = element.referenceItemId
                         var w = 40.0
                         var h = 40.0
                         var title = ""
@@ -64,19 +61,19 @@ class AlbumEasyGenerator(
                         }
 
                         mapOf(
-                            "type" to element.element_type.uppercase(),
+                            "type" to element.elementType.uppercase(),
                             "title" to title,
                             "width" to w,
                             "height" to h,
-                            "text_content" to (element.text_content ?: ""),
-                            "text_alignment" to (element.text_alignment ?: "CENTER"),
+                            "text_content" to (element.textContent ?: ""),
+                            "text_alignment" to (element.textAlignment ?: "CENTER"),
                         )
                     }
 
                 mapOf(
-                    "header" to (page.header_ ?: album.default_header ?: ""),
-                    "sub_header" to (page.sub_header ?: album.default_sub_header ?: ""),
-                    "footer" to (page.footer ?: album.default_footer ?: ""),
+                    "header" to (page.header ?: album.defaultHeader ?: ""),
+                    "sub_header" to (page.subHeader ?: album.defaultSubHeader ?: ""),
+                    "footer" to (page.footer ?: album.defaultFooter ?: ""),
                     "elements" to elementModels,
                 )
             }
@@ -86,12 +83,12 @@ class AlbumEasyGenerator(
                 "album" to
                     mapOf(
                         "title" to album.name,
-                        "mount_border" to (album.mount_border_size ?: 0.0),
-                        "v_spacing" to (album.vertical_spacing ?: 5.0),
-                        "h_spacing" to (album.horizontal_spacing ?: 5.0),
-                        "default_header" to (album.default_header ?: ""),
-                        "default_sub_header" to (album.default_sub_header ?: ""),
-                        "default_footer" to (album.default_footer ?: ""),
+                        "mount_border" to (album.mountBorderSize ?: 0.0),
+                        "v_spacing" to (album.verticalSpacing ?: 5.0),
+                        "h_spacing" to (album.horizontalSpacing ?: 5.0),
+                        "default_header" to (album.defaultHeader ?: ""),
+                        "default_sub_header" to (album.defaultSubHeader ?: ""),
+                        "default_footer" to (album.defaultFooter ?: ""),
                     ),
                 "pages" to pageModels,
             )

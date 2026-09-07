@@ -28,13 +28,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
 import org.edranor.omnix.data.repository.DatabaseSettingsRepository
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.ui.components.table.ColumnAlignment
 import org.edranor.omnix.ui.components.table.LayoutSettingsManager
 import org.edranor.omnix.ui.components.table.LayoutState
 import org.edranor.omnix.ui.components.table.TableColumn
@@ -46,7 +43,6 @@ class InventoryLayoutViewModel(
     private val categoriesRepository: CategoriesRepository?,
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : ViewModel() {
-
     private val settingsManager = LayoutSettingsManager(settingsRepository, databaseSettingsRepository)
 
     private val activeCategoryId = MutableStateFlow<String?>(null)
@@ -285,17 +281,18 @@ class InventoryLayoutViewModel(
         }
     }
 
-    val layoutManager = org.edranor.omnix.ui.components.table.LayoutStateManager(
-        state = _state,
-        settingsManager = settingsManager,
-        getActiveCategoryId = { activeCategoryId.value },
-        getActiveCategoryCode = { activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code } },
-        listTableScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_TABLE,
-        listCardScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_CARD,
-        listGalleryScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_GALLERY,
-        detailsScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_DETAILS,
-        editScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_EDIT
-    )
+    val layoutManager =
+        org.edranor.omnix.ui.components.table.LayoutStateManager(
+            state = _state,
+            settingsManager = settingsManager,
+            getActiveCategoryId = { activeCategoryId.value },
+            getActiveCategoryCode = { activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code } },
+            listTableScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_TABLE,
+            listCardScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_CARD,
+            listGalleryScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_GALLERY,
+            detailsScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_DETAILS,
+            editScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_EDIT,
+        )
 
     fun saveCurrentLayoutAsDefault(
         onSuccess: () -> Unit = {},
@@ -316,9 +313,17 @@ class InventoryLayoutViewModel(
             val detailLayout = settingsManager.loadLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_DETAILS)
             val editLayout = settingsManager.loadLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_EDIT)
 
-            val invTableLayout = settingsManager.loadLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_TABLE)
+            val invTableLayout =
+                settingsManager.loadLayout(
+                    catId,
+                    org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_TABLE,
+                )
             val invCardLayout = settingsManager.loadLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_CARD)
-            val invGalleryLayout = settingsManager.loadLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_GALLERY)
+            val invGalleryLayout =
+                settingsManager.loadLayout(
+                    catId,
+                    org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_GALLERY,
+                )
             val invDetailLayout = settingsManager.loadLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_DETAILS)
             val invEditLayout = settingsManager.loadLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_EDIT)
 

@@ -87,7 +87,7 @@ class AlbumListViewModelTest {
             val albums = viewModel.albums.first()
             assertEquals(1, albums.size)
             assertEquals("My First Album", albums[0].name)
-            assertEquals("template.txt", albums[0].template_filename)
+            assertEquals("template.txt", albums[0].templateFilename)
 
             assertEquals("Album created successfully.", viewModel.message.value)
         }

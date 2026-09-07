@@ -202,7 +202,7 @@ fun AlbumListScreen(
         )
     }
 
-    var albumToEdit by remember { mutableStateOf<org.edranor.omnix.database.Printable_album?>(null) }
+    var albumToEdit by remember { mutableStateOf<org.edranor.omnix.feature.reports.domain.AlbumModel?>(null) }
     var editAlbumName by remember { mutableStateOf("") }
     var editSelectedTemplate by remember { mutableStateOf<String?>(null) }
     var editTemplateDropdownExpanded by remember { mutableStateOf(false) }
@@ -237,11 +237,11 @@ fun AlbumListScreen(
     if (albumToEdit != null) {
         androidx.compose.runtime.LaunchedEffect(albumToEdit) {
             editAlbumName = albumToEdit?.name ?: ""
-            editSelectedTemplate = albumToEdit?.template_filename
-            editSelectedDataset = albumToEdit?.dataset_id
-            editHSpacing = albumToEdit?.horizontal_spacing?.toString() ?: "5.0"
-            editVSpacing = albumToEdit?.vertical_spacing?.toString() ?: "5.0"
-            editMountBorder = albumToEdit?.mount_border_size?.toString() ?: "2.0"
+            editSelectedTemplate = albumToEdit?.templateFilename
+            editSelectedDataset = albumToEdit?.datasetId
+            editHSpacing = albumToEdit?.horizontalSpacing?.toString() ?: "5.0"
+            editVSpacing = albumToEdit?.verticalSpacing?.toString() ?: "5.0"
+            editMountBorder = albumToEdit?.mountBorderSize?.toString() ?: "2.0"
         }
         AlertDialog(
             onDismissRequest = { albumToEdit = null },
@@ -372,17 +372,17 @@ fun AlbumListScreen(
                 TextButton(onClick = {
                     val currentAlbum = albumToEdit
                     if (editAlbumName.isNotBlank() && currentAlbum != null) {
-                        val hSpace = editHSpacing.toDoubleOrNull() ?: currentAlbum.horizontal_spacing
-                        val vSpace = editVSpacing.toDoubleOrNull() ?: currentAlbum.vertical_spacing
-                        val mBorder = editMountBorder.toDoubleOrNull() ?: currentAlbum.mount_border_size
+                        val hSpace = editHSpacing.toDoubleOrNull() ?: currentAlbum.horizontalSpacing
+                        val vSpace = editVSpacing.toDoubleOrNull() ?: currentAlbum.verticalSpacing
+                        val mBorder = editMountBorder.toDoubleOrNull() ?: currentAlbum.mountBorderSize
                         viewModel.updateAlbum(
                             currentAlbum.copy(
                                 name = editAlbumName,
-                                template_filename = editSelectedTemplate,
-                                dataset_id = editSelectedDataset,
-                                horizontal_spacing = hSpace,
-                                vertical_spacing = vSpace,
-                                mount_border_size = mBorder,
+                                templateFilename = editSelectedTemplate,
+                                datasetId = editSelectedDataset,
+                                horizontalSpacing = hSpace,
+                                verticalSpacing = vSpace,
+                                mountBorderSize = mBorder,
                             ),
                         )
                         albumToEdit = null
@@ -503,14 +503,14 @@ fun AlbumListScreen(
                                         fontWeight = FontWeight.Medium,
                                     )
                                     Text(
-                                        text = "Template: ${album.template_filename ?: "None"}",
+                                        text = "Template: ${album.templateFilename ?: "None"}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 IconButton(onClick = {
                                     editAlbumName = album.name
-                                    editSelectedTemplate = album.template_filename
+                                    editSelectedTemplate = album.templateFilename
                                     albumToEdit = album
                                 }) {
                                     Icon(

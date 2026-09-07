@@ -113,7 +113,7 @@ class ConditionsViewModelTest {
 
             viewModel.attemptDeleteCondition(condition)
             advanceUntilIdle()
-            assertNotNull(viewModel.deletingCondition.value)
+            assertNotNull(viewModel.state.value.deletingCondition)
 
             viewModel.confirmDeleteCondition()
             advanceUntilIdle()
@@ -168,10 +168,10 @@ class ConditionsViewModelTest {
             viewModel.attemptDeleteCondition(condition)
             advanceUntilIdle()
 
-            assertNull(viewModel.deletingCondition.value)
-            assertNotNull(viewModel.appError.value)
+            assertNull(viewModel.state.value.deletingCondition)
+            assertNotNull(viewModel.state.value.appError)
 
             viewModel.clearError()
-            assertNull(viewModel.appError.value)
+            assertNull(viewModel.state.value.appError)
         }
 }

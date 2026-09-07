@@ -18,13 +18,14 @@ data class ItemDetailsViewState(
     val validationRules: List<FieldDefinition> = emptyList(),
     val autocompleteValues: Map<String, List<String>> = emptyMap(),
     val publishers: List<org.edranor.omnix.database.Publisher> = emptyList(),
-    val navigationState: NavigationState = NavigationState()
+    val navigationState: NavigationState = NavigationState(),
 ) {
     val tagsFieldName: String
         get() {
-            val tagField = validationRules.find {
-                it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS
-            } ?: validationRules.find { it.name.equals("Tags", ignoreCase = true) }
+            val tagField =
+                validationRules.find {
+                    it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS
+                } ?: validationRules.find { it.name.equals("Tags", ignoreCase = true) }
             return tagField?.name ?: "Themes"
         }
 }

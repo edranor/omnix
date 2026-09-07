@@ -22,11 +22,12 @@ import app.cash.sqldelight.coroutines.mapToList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.database.OmnixDatabase
-import org.edranor.omnix.database.Page_element
-import org.edranor.omnix.database.Printable_album
-import org.edranor.omnix.database.Printable_page
+import org.edranor.omnix.feature.reports.domain.AlbumModel
+import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageModel
 
 class AlbumRepository(
     private val database: OmnixDatabase,
@@ -34,74 +35,76 @@ class AlbumRepository(
 ) {
     private val queries = database.albumsQueries
 
-    suspend fun getAllAlbums(): List<Printable_album> =
+    suspend fun getAllAlbums(): List<AlbumModel> =
         withContext(ioDispatcher) {
-            queries.getAllPrintableAlbums().executeAsList()
+            queries.getAllPrintableAlbums().executeAsList().map { it.toDomainModel() }
         }
 
-    fun getAllAlbumsFlow(): kotlinx.coroutines.flow.Flow<List<Printable_album>> =
-        queries.getAllPrintableAlbums().asFlow().mapToList(ioDispatcher)
+    fun getAllAlbumsFlow(): Flow<List<AlbumModel>> =
+        queries.getAllPrintableAlbums().asFlow().mapToList(ioDispatcher).map { list -> list.map { it.toDomainModel() } }
 
-    suspend fun getAlbumById(id: String): Printable_album? =
+    suspend fun getAlbumById(id: String): AlbumModel? =
         withContext(ioDispatcher) {
-            queries.getPrintableAlbumById(id).executeAsOneOrNull()
+            queries.getPrintableAlbumById(id).executeAsOneOrNull()?.toDomainModel()
         }
 
-    suspend fun insertAlbum(album: Printable_album) =
+    suspend fun insertAlbum(album: AlbumModel) =
         withContext(ioDispatcher) {
+            val entity = album.toEntity()
             database.transaction {
                 queries.insertPrintableAlbum(
-                    id = album.id,
-                    name = album.name,
-                    template_filename = album.template_filename,
-                    page_width = album.page_width,
-                    page_height = album.page_height,
-                    top_margin = album.top_margin,
-                    bottom_margin = album.bottom_margin,
-                    left_margin = album.left_margin,
-                    right_margin = album.right_margin,
-                    horizontal_spacing = album.horizontal_spacing,
-                    vertical_spacing = album.vertical_spacing,
-                    mount_border_size = album.mount_border_size,
-                    default_header = album.default_header,
-                    default_sub_header = album.default_sub_header,
-                    default_footer = album.default_footer,
-                    dataset_id = album.dataset_id,
+                    id = entity.id,
+                    name = entity.name,
+                    template_filename = entity.template_filename,
+                    page_width = entity.page_width,
+                    page_height = entity.page_height,
+                    top_margin = entity.top_margin,
+                    bottom_margin = entity.bottom_margin,
+                    left_margin = entity.left_margin,
+                    right_margin = entity.right_margin,
+                    horizontal_spacing = entity.horizontal_spacing,
+                    vertical_spacing = entity.vertical_spacing,
+                    mount_border_size = entity.mount_border_size,
+                    default_header = entity.default_header,
+                    default_sub_header = entity.default_sub_header,
+                    default_footer = entity.default_footer,
+                    dataset_id = entity.dataset_id,
                 )
                 database.collectiblesQueries.insertLocation(
                     id = "loc_" + org.edranor.omnix.core.utils.generateUuidString(),
                     parent_location_id = null,
                     type = "Album",
-                    name = album.name,
-                    printable_album_id = album.id,
+                    name = entity.name,
+                    printable_album_id = entity.id,
                 )
             }
         }
 
-    suspend fun updateAlbum(album: Printable_album) =
+    suspend fun updateAlbum(album: AlbumModel) =
         withContext(ioDispatcher) {
+            val entity = album.toEntity()
             database.transaction {
                 queries.updatePrintableAlbum(
-                    id = album.id,
-                    name = album.name,
-                    template_filename = album.template_filename,
-                    page_width = album.page_width,
-                    page_height = album.page_height,
-                    top_margin = album.top_margin,
-                    bottom_margin = album.bottom_margin,
-                    left_margin = album.left_margin,
-                    right_margin = album.right_margin,
-                    horizontal_spacing = album.horizontal_spacing,
-                    vertical_spacing = album.vertical_spacing,
-                    mount_border_size = album.mount_border_size,
-                    default_header = album.default_header,
-                    default_sub_header = album.default_sub_header,
-                    default_footer = album.default_footer,
-                    dataset_id = album.dataset_id,
+                    id = entity.id,
+                    name = entity.name,
+                    template_filename = entity.template_filename,
+                    page_width = entity.page_width,
+                    page_height = entity.page_height,
+                    top_margin = entity.top_margin,
+                    bottom_margin = entity.bottom_margin,
+                    left_margin = entity.left_margin,
+                    right_margin = entity.right_margin,
+                    horizontal_spacing = entity.horizontal_spacing,
+                    vertical_spacing = entity.vertical_spacing,
+                    mount_border_size = entity.mount_border_size,
+                    default_header = entity.default_header,
+                    default_sub_header = entity.default_sub_header,
+                    default_footer = entity.default_footer,
+                    dataset_id = entity.dataset_id,
                 )
                 database.collectiblesQueries.updateLocationNameByAlbumId(
-                    name = album.name,
-                    printable_album_id = album.id,
+                    name = entity.name,
+                    printable_album_id = entity.id,
                 )
             }
         }
@@ -111,37 +114,39 @@ class AlbumRepository(
             queries.deletePrintableAlbum(id)
         }
 
-    suspend fun getPagesForAlbum(albumId: String): List<Printable_page> =
+    suspend fun getPagesForAlbum(albumId: String): List<PageModel> =
         withContext(ioDispatcher) {
-            queries.getPagesForAlbum(albumId).executeAsList()
+            queries.getPagesForAlbum(albumId).executeAsList().map { it.toDomainModel() }
         }
 
-    suspend fun insertPage(page: Printable_page) =
+    suspend fun insertPage(page: PageModel) =
         withContext(ioDispatcher) {
+            val entity = page.toEntity()
             queries.insertPrintablePage(
-                id = page.id,
-                album_id = page.album_id,
-                sequence = page.sequence,
-                title = page.title,
-                header_ = page.header_,
-                sub_header = page.sub_header,
-                footer = page.footer,
-                dataset_id = page.dataset_id,
-                template_filename = page.template_filename,
+                id = entity.id,
+                album_id = entity.album_id,
+                sequence = entity.sequence,
+                title = entity.title,
+                header_ = entity.header_,
+                sub_header = entity.sub_header,
+                footer = entity.footer,
+                dataset_id = entity.dataset_id,
+                template_filename = entity.template_filename,
             )
         }
 
-    suspend fun updatePage(page: Printable_page) =
+    suspend fun updatePage(page: PageModel) =
         withContext(ioDispatcher) {
+            val entity = page.toEntity()
             queries.updatePrintablePage(
-                id = page.id,
-                sequence = page.sequence,
-                title = page.title,
-                header_ = page.header_,
-                sub_header = page.sub_header,
-                footer = page.footer,
-                dataset_id = page.dataset_id,
-                template_filename = page.template_filename,
+                id = entity.id,
+                sequence = entity.sequence,
+                title = entity.title,
+                header_ = entity.header_,
+                sub_header = entity.sub_header,
+                footer = entity.footer,
+                dataset_id = entity.dataset_id,
+                template_filename = entity.template_filename,
             )
         }
 
@@ -156,41 +161,43 @@ class AlbumRepository(
             .mapToList(ioDispatcher)
     }
 
-    suspend fun getElementsForPage(pageId: String): List<Page_element> =
+    suspend fun getElementsForPage(pageId: String): List<PageElementModel> =
         withContext(ioDispatcher) {
-            queries.getElementsForPage(pageId).executeAsList()
+            queries.getElementsForPage(pageId).executeAsList().map { it.toDomainModel() }
         }
 
-    suspend fun insertElement(element: Page_element) =
+    suspend fun insertElement(element: PageElementModel) =
         withContext(ioDispatcher) {
+            val entity = element.toEntity()
             queries.insertPageElement(
-                id = element.id,
-                page_id = element.page_id,
-                sequence = element.sequence,
-                element_type = element.element_type,
-                inventory_item_id = element.inventory_item_id,
-                reference_item_id = element.reference_item_id,
-                width = element.width,
-                text_content = element.text_content,
-                text_alignment = element.text_alignment,
-                h_position = element.h_position,
-                v_position = element.v_position,
+                id = entity.id,
+                page_id = entity.page_id,
+                sequence = entity.sequence,
+                element_type = entity.element_type,
+                inventory_item_id = entity.inventory_item_id,
+                reference_item_id = entity.reference_item_id,
+                width = entity.width,
+                text_content = entity.text_content,
+                text_alignment = entity.text_alignment,
+                h_position = entity.h_position,
+                v_position = entity.v_position,
             )
         }
 
-    suspend fun updateElement(element: Page_element) =
+    suspend fun updateElement(element: PageElementModel) =
         withContext(ioDispatcher) {
+            val entity = element.toEntity()
             queries.updatePageElement(
-                id = element.id,
-                sequence = element.sequence,
-                element_type = element.element_type,
-                inventory_item_id = element.inventory_item_id,
-                reference_item_id = element.reference_item_id,
-                width = element.width,
-                text_content = element.text_content,
-                text_alignment = element.text_alignment,
-                h_position = element.h_position,
-                v_position = element.v_position,
+                id = entity.id,
+                sequence = entity.sequence,
+                element_type = entity.element_type,
+                inventory_item_id = entity.inventory_item_id,
+                reference_item_id = entity.reference_item_id,
+                width = entity.width,
+                text_content = entity.text_content,
+                text_alignment = entity.text_alignment,
+                h_position = entity.h_position,
+                v_position = entity.v_position,
             )
         }
 
@@ -201,11 +208,12 @@ class AlbumRepository(
 
     suspend fun savePageElements(
         pageId: String,
-        elements: List<Page_element>,
+        elements: List<PageElementModel>,
     ) = withContext(ioDispatcher) {
         database.transaction {
             queries.deleteElementsForPage(pageId)
-            elements.forEach { element ->
+            elements.forEach { elementModel ->
+                val element = elementModel.toEntity()
                 queries.insertPageElement(
                     id = element.id,
                     page_id = element.page_id,

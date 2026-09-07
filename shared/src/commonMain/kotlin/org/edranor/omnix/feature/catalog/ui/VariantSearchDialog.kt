@@ -107,7 +107,9 @@ fun VariantSearchDialog(
                                             if (variantNote != null) append(" • Note: $variantNote")
                                             if (minorVariant != null) append(" • Minor Var: $minorVariant")
                                         }
-                                    Text("Year: ${item.issueYear ?: "N/A"}$extraInfo • ID: ${item.sourceRef} • Source: ${item.sourceId?.value}")
+                                    Text(
+                                        "Year: ${item.issueYear ?: "N/A"}$extraInfo • ID: ${item.sourceRef} • Source: ${item.sourceId?.value}",
+                                    )
                                 },
                                 modifier = Modifier.clickable { onItemSelected(item.sourceId?.value ?: "", item.sourceRef ?: "") },
                             )

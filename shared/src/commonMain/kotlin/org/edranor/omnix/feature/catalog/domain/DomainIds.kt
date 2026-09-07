@@ -1,7 +1,7 @@
 package org.edranor.omnix.feature.catalog.domain
 
-import kotlin.jvm.JvmInline
 import kotlinx.serialization.Serializable
+import kotlin.jvm.JvmInline
 
 @JvmInline
 @Serializable

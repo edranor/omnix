@@ -23,19 +23,14 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import org.edranor.omnix.database.OmnixDatabase
-import org.edranor.omnix.database.Page_element
-import org.edranor.omnix.database.Printable_album
-import org.edranor.omnix.database.Printable_page
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
-import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.junit.Before
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
-import org.edranor.omnix.feature.catalog.domain.SourceId
 import org.edranor.omnix.feature.catalog.domain.DenominationId
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.SourceId
+import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertTrue
 
@@ -100,46 +95,44 @@ class AlbumEasyGeneratorTest {
             setupData()
 
             val album =
-                Printable_album(
+                org.edranor.omnix.feature.reports.domain.AlbumModel(
                     id = "album1",
                     name = "Test Album",
-                    template_filename = null,
-                    page_width = 210.0,
-                    page_height = 297.0,
-                    top_margin = 20.0,
-                    bottom_margin = 20.0,
-                    left_margin = 20.0,
-                    right_margin = 20.0,
-                    horizontal_spacing = 5.0,
-                    vertical_spacing = 5.0,
-                    mount_border_size = 2.0,
-                    default_header = "My Stamp Album",
-                    default_sub_header = null,
-                    default_footer = "Page 1",
-                    dataset_id = null,
-                    created_at = "2026-01-01T00:00:00Z",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = "Page 1",
+                    datasetId = null,
                 )
 
             val page =
-                Printable_page(
+                org.edranor.omnix.feature.reports.domain.PageModel(
                     id = "p1",
-                    album_id = "album1",
+                    albumId = "album1",
                     sequence = 1L,
                     title = "Page 1",
-                    header_ = "Great Britain",
-                    sub_header = "1840",
+                    header = "Great Britain",
+                    subHeader = "1840",
                     footer = null,
-                    dataset_id = null,
-                    template_filename = null,
-                    created_at = "2023-01-01",
+                    datasetId = null,
+                    templateFilename = null,
                 )
 
             val elements =
                 listOf(
-                    Page_element("e1", "p1", 1L, "TEXT", null, null, null, "Introduction", "LEFT", null, null),
-                    Page_element("e2", "p1", 2L, "LINE_BREAK", null, null, null, null, null, null, null),
-                    Page_element("e3", "p1", 3L, "ITEM", null, "item1", null, null, null, null, null),
-                    Page_element("e4", "p1", 4L, "SPACER", null, null, 15.0, null, null, null, null),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel("e1", "p1", 1L, "TEXT", null, null, null, "Introduction", "LEFT", null, null),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel("e2", "p1", 2L, "LINE_BREAK", null, null, null, null, null, null, null),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel("e3", "p1", 3L, "ITEM", null, "item1", null, null, null, null, null),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel("e4", "p1", 4L, "SPACER", null, null, 15.0, null, null, null, null),
                 )
 
             val templateContent =

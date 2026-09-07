@@ -62,13 +62,15 @@ fun InventoryListScreen(
     viewModel: InventoryListViewModel = koinViewModel(),
     layoutViewModel: InventoryLayoutViewModel = koinViewModel(),
 ) {
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val currentPage by viewModel.currentPage.collectAsState()
+    val viewState by viewModel.state.collectAsState()
+    val searchQuery = viewState.searchQuery
+    val currentPage = viewState.currentPage
+    val sortQuery = viewState.sortQuery
+    val activeCategoryId = viewState.activeCategoryId
+    val categories = viewState.categories
+
     val items by viewModel.items.collectAsState(initial = null)
     val totalCount by viewModel.totalItems.collectAsState()
-    val sortQuery by viewModel.sortQuery.collectAsState()
-    val activeCategoryId by viewModel.activeCategoryId.collectAsState()
-    val categories by viewModel.categories.collectAsState()
 
     var showAdvancedSearch by remember { mutableStateOf(false) }
     var showAdvancedSort by remember { mutableStateOf(false) }
@@ -471,7 +473,9 @@ fun InventoryListScreen(
                                     text = { Text("Gallery View") },
                                     leadingIcon = { Icon(Icons.Outlined.ViewModule, contentDescription = null) },
                                     onClick = {
-                                        layoutViewModel.layoutManager.setLayoutMode(org.edranor.omnix.ui.components.table.LayoutMode.GALLERY)
+                                        layoutViewModel.layoutManager.setLayoutMode(
+                                            org.edranor.omnix.ui.components.table.LayoutMode.GALLERY,
+                                        )
                                         layoutDropdownExpanded = false
                                         showSettingsPanel = false
                                     },

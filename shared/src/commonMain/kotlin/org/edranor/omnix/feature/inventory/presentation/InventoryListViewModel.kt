@@ -28,41 +28,37 @@ import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 
+data class InventoryListViewState(
+    val searchQuery: String = "",
+    val currentPage: Int = 0,
+    val categories: List<CategoryModel> = emptyList(),
+    val activeCategoryId: String? = null,
+    val sortQuery: String = "",
+    val refreshTrigger: Int = 0,
+)
+
 class InventoryListViewModel(
     private val repository: InventoryRepository?,
     private val categoriesRepository: CategoriesRepository?,
     private val referenceItemsRepository: org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository? = null,
     private val exporter: org.edranor.omnix.exporter.InventoryExporter? = null,
 ) : ViewModel() {
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
-
-    private val _currentPage = MutableStateFlow(0)
-    val currentPage: StateFlow<Int> = _currentPage.asStateFlow()
-
-    private val _categories = MutableStateFlow<List<CategoryModel>>(emptyList())
-    val categories: StateFlow<List<CategoryModel>> = _categories.asStateFlow()
-
-    private val _activeCategoryId = MutableStateFlow<String?>(null)
-    val activeCategoryId: StateFlow<String?> = _activeCategoryId.asStateFlow()
-
-    private val _sortQuery = MutableStateFlow("")
-    val sortQuery: StateFlow<String> = _sortQuery.asStateFlow()
+    private val _state = MutableStateFlow(InventoryListViewState())
+    val state: StateFlow<InventoryListViewState> = _state.asStateFlow()
 
     private val pageSize = 50L
-    private val refreshTrigger = MutableStateFlow(0)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val savedDatasets: StateFlow<List<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel>> =
-        _activeCategoryId.filterNotNull().flatMapLatest { categoryId ->
+        _state.map { it.activeCategoryId }.filterNotNull().distinctUntilChanged().flatMapLatest { categoryId ->
             referenceItemsRepository?.getSavedDatasets(categoryId, listOf("CATALOG", "INVENTORY")) ?: flowOf(emptyList())
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
         viewModelScope.launch {
             categoriesRepository?.getAllCategories()?.collect { cats ->
-                _categories.value = cats
-                if (_activeCategoryId.value == null && cats.isNotEmpty()) {
+                _state.value = _state.value.copy(categories = cats)
+                if (_state.value.activeCategoryId == null && cats.isNotEmpty()) {
                     setActiveCategory(cats.first().id)
                 }
             }
@@ -74,7 +70,7 @@ class InventoryListViewModel(
         query: String,
         sortQuery: String?,
     ) {
-        val categoryId = _activeCategoryId.value ?: return
+        val categoryId = _state.value.activeCategoryId ?: return
         viewModelScope.launch {
             referenceItemsRepository?.saveDataset(categoryId, name, query, sortQuery)
         }
@@ -106,40 +102,37 @@ class InventoryListViewModel(
     }
 
     val totalItems: StateFlow<Long> =
-        combine(_searchQuery, _activeCategoryId, refreshTrigger) { query, categoryId, _ ->
-            Pair(query, categoryId)
-        }.flatMapLatest { (query, categoryId) ->
-            flow {
-                val count = getMatchCount(query, categoryId)
-                emit(count)
-            }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
+        _state.map { Pair(it.searchQuery, it.activeCategoryId) to it.refreshTrigger }
+            .distinctUntilChanged()
+            .map { it.first }
+            .flatMapLatest { (query, categoryId) ->
+                flow {
+                    val count = getMatchCount(query, categoryId)
+                    emit(count)
+                }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val items: kotlinx.coroutines.flow.Flow<List<InventoryItemDetailsModel>> =
-        combine(
-            combine(_searchQuery, _activeCategoryId, _sortQuery) { query, categoryId, sortQuery ->
-                org.edranor.omnix.domain.query.SortQueryState(query, 0, categoryId, sortQuery)
-            },
-            totalItems,
-            refreshTrigger,
-        ) { state, _, _ -> state }.flatMapLatest { state ->
-            _currentPage.value = 0
-            _currentPage.map { page ->
+        _state.map {
+            org.edranor.omnix.domain.query.SortQueryState(it.searchQuery, 0, it.activeCategoryId, it.sortQuery) to it.refreshTrigger
+        }.distinctUntilChanged().map { it.first }.flatMapLatest { queryState ->
+            _state.value = _state.value.copy(currentPage = 0)
+            _state.map { it.currentPage }.distinctUntilChanged().map { page ->
                 val offset = page * pageSize
-                val sortAst = org.edranor.omnix.domain.query.SortParser(state.sortQuery).parse()
+                val sortAst = org.edranor.omnix.domain.query.SortParser(queryState.sortQuery).parse()
 
                 val newItems =
-                    if (state.query.isBlank()) {
-                        repository?.searchByAstPaged(null, pageSize, offset, state.categoryId, sortAst)
+                    if (queryState.query.isBlank()) {
+                        repository?.searchByAstPaged(null, pageSize, offset, queryState.categoryId, sortAst)
                             ?: emptyList<InventoryItemDetailsModel>()
                     } else {
                         try {
                             val ast =
-                                org.edranor.omnix.domain.query.QueryParser(state.query)
+                                org.edranor.omnix.domain.query.QueryParser(queryState.query)
                                     .parse()
                                     ?: throw IllegalArgumentException("Empty parse result")
-                            repository?.searchByAstPaged(ast, pageSize, offset, state.categoryId, sortAst)
+                            repository?.searchByAstPaged(ast, pageSize, offset, queryState.categoryId, sortAst)
                                 ?: emptyList<InventoryItemDetailsModel>()
                         } catch (e: Exception) {
                             println("Search parse error: ${e.message}")
@@ -171,26 +164,23 @@ class InventoryListViewModel(
     }
 
     fun setSearchQuery(query: String) {
-        _searchQuery.value = query
-        _currentPage.value = 0
+        _state.value = _state.value.copy(searchQuery = query, currentPage = 0)
     }
 
     fun setPage(page: Int) {
-        _currentPage.value = page
+        _state.value = _state.value.copy(currentPage = page)
     }
 
     fun setActiveCategory(categoryId: String?) {
-        _activeCategoryId.value = categoryId
-        _currentPage.value = 0
+        _state.value = _state.value.copy(activeCategoryId = categoryId, currentPage = 0)
     }
 
     fun setSortQuery(query: String) {
-        _sortQuery.value = query
-        _currentPage.value = 0
+        _state.value = _state.value.copy(sortQuery = query, currentPage = 0)
     }
 
     fun refresh() {
-        refreshTrigger.value += 1
+        _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
     }
 
     suspend fun loadImageBlob(id: String): ByteArray? {
@@ -198,9 +188,9 @@ class InventoryListViewModel(
     }
 
     private suspend fun getAllItemsForExport(): List<InventoryItemDetailsModel> {
-        val catId = activeCategoryId.value ?: return emptyList()
-        val query = _searchQuery.value
-        val sortQueryStr = _sortQuery.value
+        val catId = _state.value.activeCategoryId ?: return emptyList()
+        val query = _state.value.searchQuery
+        val sortQueryStr = _state.value.sortQuery
         val limit = Long.MAX_VALUE
         val sortAst = org.edranor.omnix.domain.query.SortParser(sortQueryStr).parse()
 

@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
@@ -158,6 +157,7 @@ fun CategoryEditor(
     onInferSchema: suspend (categoryId: String, currentSchema: String) -> String,
     onClearError: () -> Unit,
     onFetchOrphanKeys: (suspend (String) -> List<String>)? = null,
+    onValidateSchema: (String) -> Boolean,
 ) {
     val columns =
         listOf(
@@ -223,13 +223,10 @@ fun CategoryEditor(
 
                 val saveAction = {
                     jsonError = null
-                    try {
-                        if (schemaDefinition.isNotBlank() && schemaDefinition != "[]") {
-                            Json.parseToJsonElement(schemaDefinition)
-                        }
+                    if (schemaDefinition.isNotBlank() && schemaDefinition != "[]" && !onValidateSchema(schemaDefinition)) {
+                        jsonError = "Invalid Schema Definition"
+                    } else {
                         onSave(code, name, schemaDefinition, defaultCatalogId, false)
-                    } catch (e: SerializationException) {
-                        jsonError = "Invalid JSON: ${e.message}"
                     }
                 }
 

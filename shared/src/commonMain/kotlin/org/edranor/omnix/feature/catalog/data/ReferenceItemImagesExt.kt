@@ -3,9 +3,8 @@ package org.edranor.omnix.feature.catalog.data
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.withContext
-
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.toDomainModel
 
@@ -64,9 +63,7 @@ fun ReferenceItemsRepository.updateImageSortOrder(
     queries.updateImageSortOrder(sortOrder, imageId)
 }
 
-fun ReferenceItemsRepository.getImagesForReferenceItem(
-    referenceItemId: String,
-): Flow<List<ReferenceItemImageModel>> {
+fun ReferenceItemsRepository.getImagesForReferenceItem(referenceItemId: String): Flow<List<ReferenceItemImageModel>> {
     return queries.getImagesForReferenceItem(referenceItemId)
         .asFlow()
         .mapToList(dbDispatcher)

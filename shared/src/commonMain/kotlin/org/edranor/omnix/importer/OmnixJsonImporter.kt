@@ -121,9 +121,10 @@ class OmnixJsonImporter(
                             }
                         }
 
-                    val detailsJsonObject = kotlinx.serialization.json.JsonObject(
-                        exportItem.item.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }
-                    )
+                    val detailsJsonObject =
+                        kotlinx.serialization.json.JsonObject(
+                            exportItem.item.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
+                        )
                     val finalDetailsJson =
                         org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
                             detailsJsonObject,
@@ -138,14 +139,15 @@ class OmnixJsonImporter(
                             categoryId = categoryIdToUse?.let { org.edranor.omnix.feature.catalog.domain.CategoryId(it) },
                             countryId = countryIdToUse?.let { org.edranor.omnix.feature.catalog.domain.CountryId(it) },
                             sourceId = sourceIdToUse?.let { org.edranor.omnix.feature.catalog.domain.SourceId(it) },
-                            details = finalDetailsJson.mapValues {
-                                val v = it.value
-                                if (v is kotlinx.serialization.json.JsonPrimitive) {
-                                    v.content
-                                } else {
-                                    v.toString().replace("\"", "")
-                                }
-                            },
+                            details =
+                                finalDetailsJson.mapValues {
+                                    val v = it.value
+                                    if (v is kotlinx.serialization.json.JsonPrimitive) {
+                                        v.content
+                                    } else {
+                                        v.toString().replace("\"", "")
+                                    }
+                                },
                         )
 
                     referenceItemsRepository.insertReferenceItem(itemToInsert)

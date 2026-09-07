@@ -15,5 +15,5 @@ data class CatalogViewState(
     val activeDatabaseName: String = "omnix",
     val databaseTotalItems: Long = 0L,
     val items: List<ReferenceItemModel>? = null,
-    val totalItems: Long = 0L
+    val totalItems: Long = 0L,
 )

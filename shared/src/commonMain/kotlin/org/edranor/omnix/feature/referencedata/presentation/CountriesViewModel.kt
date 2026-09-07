@@ -32,6 +32,13 @@ import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.CountriesRepository
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 
+data class CountriesViewState(
+    val appError: String? = null,
+    val editingCountry: CountryModel? = null,
+    val deletingCountry: CountryModel? = null,
+    val isAddingCountry: Boolean = false,
+)
+
 /**
  * ViewModel responsible for managing countries in the reference data section.
  * It provides state flows for the list of countries, catalogs, and categories,
@@ -42,10 +49,8 @@ class CountriesViewModel(
     private val publishersRepository: PublishersRepository?,
     private val categoriesRepository: CategoriesRepository?,
 ) : ViewModel() {
-    private val _appError = MutableStateFlow<String?>(null)
-
-    /** StateFlow containing the current application error message, or null if no error. */
-    val appError: StateFlow<String?> = _appError.asStateFlow()
+    private val _state = MutableStateFlow(CountriesViewState())
+    val state: StateFlow<CountriesViewState> = _state.asStateFlow()
 
     /** Flow of all countries available in the repository. */
     val countries = repository?.getAllCountries() ?: flowOf(emptyList())
@@ -56,32 +61,19 @@ class CountriesViewModel(
     /** Flow of all categories available in the repository. */
     val categories = categoriesRepository?.getAllCategories() ?: flowOf(emptyList())
 
-    private val _editingCountry = MutableStateFlow<CountryModel?>(null)
-
-    /** StateFlow holding the country currently being edited, or null if none. */
-    val editingCountry: StateFlow<CountryModel?> = _editingCountry.asStateFlow()
-    private val _deletingCountry = MutableStateFlow<CountryModel?>(null)
-
-    /** StateFlow holding the country currently being confirmed for deletion, or null if none. */
-    val deletingCountry: StateFlow<CountryModel?> = _deletingCountry.asStateFlow()
-    private val _isAddingCountry = MutableStateFlow(false)
-
-    /** StateFlow indicating whether the UI is currently in the state of adding a new country. */
-    val isAddingCountry: StateFlow<Boolean> = _isAddingCountry.asStateFlow()
-
     /** Clears the current application error. */
     fun clearError() {
-        _appError.value = null
+        _state.value = _state.value.copy(appError = null)
     }
 
     /** Sets the state for whether a new country is being added. */
     fun setAddingCountry(isAdding: Boolean) {
-        _isAddingCountry.value = isAdding
+        _state.value = _state.value.copy(isAddingCountry = isAdding)
     }
 
     /** Sets the country that is currently being edited. */
     fun setEditingCountry(country: CountryModel?) {
-        _editingCountry.value = country
+        _state.value = _state.value.copy(editingCountry = country)
     }
 
     /**
@@ -92,28 +84,28 @@ class CountriesViewModel(
         viewModelScope.launch {
             val count = withContext(Dispatchers.Default) { repository?.countCountryItems(country.id) ?: 0 }
             if (count > 0) {
-                _appError.value = "Cannot delete: This country is assigned to $count item(s)."
+                _state.value = _state.value.copy(appError = "Cannot delete: This country is assigned to $count item(s).")
             } else {
-                _deletingCountry.value = country
+                _state.value = _state.value.copy(deletingCountry = country)
             }
         }
     }
 
     /** Confirms the deletion of the currently marked country and removes it from the repository. */
     fun confirmDeleteCountry() {
-        _deletingCountry.value?.let { country ->
+        _state.value.deletingCountry?.let { country ->
             viewModelScope.launch {
                 withContext(Dispatchers.Default) {
                     repository?.deleteCountry(country.id)
                 }
-                _deletingCountry.value = null
+                _state.value = _state.value.copy(deletingCountry = null)
             }
         }
     }
 
     /** Cancels the deletion process for the currently marked country. */
     fun cancelDeleteCountry() {
-        _deletingCountry.value = null
+        _state.value = _state.value.copy(deletingCountry = null)
     }
 
     /** Returns a map of category IDs to their default catalog IDs for the specified country. */
@@ -139,14 +131,14 @@ class CountriesViewModel(
             try {
                 withContext(Dispatchers.Default) {
                     val countryId =
-                        if (_isAddingCountry.value) {
+                        if (_state.value.isAddingCountry) {
                             repository?.addCountry(
                                 name,
                                 code.takeIf { it.isNotBlank() },
                                 shortName.takeIf { it.isNotBlank() },
                             )
                         } else {
-                            _editingCountry.value?.let { country ->
+                            _state.value.editingCountry?.let { country ->
                                 repository?.updateCountry(
                                     country.id,
                                     name,
@@ -163,12 +155,11 @@ class CountriesViewModel(
                         }
                     }
                 }
-                _isAddingCountry.value = false
-                _editingCountry.value = null
+                _state.value = _state.value.copy(isAddingCountry = false, editingCountry = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _appError.value = "Error saving country: ${e.message}"
+                _state.value = _state.value.copy(appError = "Error saving country: ${e.message}")
             }
         }
     }

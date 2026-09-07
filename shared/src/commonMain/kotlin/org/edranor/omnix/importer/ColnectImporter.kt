@@ -377,14 +377,15 @@ class ColnectImporter(
                         overprintRootSourceRef = overprintRoot,
                         catalogCode = null,
                         defaultCatalogName = null,
-                        details = finalDetailsWithDerivedJson.mapValues {
-                            val v = it.value
-                            if (v is kotlinx.serialization.json.JsonPrimitive) {
-                                v.content
-                            } else {
-                                v.toString().replace("\"", "")
-                            }
-                        },
+                        details =
+                            finalDetailsWithDerivedJson.mapValues {
+                                val v = it.value
+                                if (v is kotlinx.serialization.json.JsonPrimitive) {
+                                    v.content
+                                } else {
+                                    v.toString().replace("\"", "")
+                                }
+                            },
                     )
 
                 try {

@@ -23,7 +23,6 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
-import org.edranor.omnix.database.Printable_album
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -48,24 +47,23 @@ class AlbumRepositoryTest {
     fun testInsertAndGetAlbum() =
         runTest {
             val album =
-                Printable_album(
+                org.edranor.omnix.feature.reports.domain.AlbumModel(
                     id = "album_1",
                     name = "Test Album",
-                    template_filename = "test_template.txt",
-                    page_width = 215.9,
-                    page_height = 279.4,
-                    top_margin = 20.0,
-                    bottom_margin = 20.0,
-                    left_margin = 20.0,
-                    right_margin = 20.0,
-                    horizontal_spacing = 5.0,
-                    vertical_spacing = 5.0,
-                    mount_border_size = 2.0,
-                    default_header = "Test Album",
-                    default_sub_header = null,
-                    default_footer = null,
-                    dataset_id = null,
-                    created_at = null,
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = "Test Album",
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
                 )
 
             repository.insertAlbum(album)
@@ -76,31 +74,30 @@ class AlbumRepositoryTest {
             val retrievedAlbum = repository.getAlbumById("album_1")
             assertNotNull(retrievedAlbum)
             assertEquals("Test Album", retrievedAlbum.name)
-            assertEquals(215.9, retrievedAlbum.page_width)
+            assertEquals(215.9, retrievedAlbum.pageWidth)
         }
 
     @Test
     fun testDeleteAlbum() =
         runTest {
             val album =
-                Printable_album(
+                org.edranor.omnix.feature.reports.domain.AlbumModel(
                     id = "album_2",
                     name = "Delete Me",
-                    template_filename = null,
-                    page_width = 215.9,
-                    page_height = 279.4,
-                    top_margin = 20.0,
-                    bottom_margin = 20.0,
-                    left_margin = 20.0,
-                    right_margin = 20.0,
-                    horizontal_spacing = 5.0,
-                    vertical_spacing = 5.0,
-                    mount_border_size = 2.0,
-                    default_header = "Delete Me",
-                    default_sub_header = null,
-                    default_footer = null,
-                    dataset_id = null,
-                    created_at = null,
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = "Delete Me",
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
                 )
 
             repository.insertAlbum(album)

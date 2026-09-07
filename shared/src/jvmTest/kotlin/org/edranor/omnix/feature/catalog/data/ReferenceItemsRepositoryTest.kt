@@ -24,8 +24,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
@@ -93,7 +91,7 @@ class ReferenceItemsRepositoryTest {
                     details =
                         mapOf(
                             "Watermark" to "Crown",
-                            "Color" to "Red"
+                            "Color" to "Red",
                         ),
                 ),
             )
@@ -130,7 +128,7 @@ class ReferenceItemsRepositoryTest {
                     details =
                         mapOf(
                             "Color" to "Blue",
-                            "Printer" to "Harrison & Sons"
+                            "Printer" to "Harrison & Sons",
                         ),
                 ),
             )
@@ -152,7 +150,7 @@ class ReferenceItemsRepositoryTest {
                 createDummyItem("tag-1", "Stamp 1").copy(
                     details =
                         mapOf(
-                            "Themes" to "Animals, Cats"
+                            "Themes" to "Animals, Cats",
                         ),
                 ),
             )
@@ -160,7 +158,7 @@ class ReferenceItemsRepositoryTest {
                 createDummyItem("tag-2", "Stamp 2").copy(
                     details =
                         mapOf(
-                            "Tags" to "Dogs|Animals"
+                            "Tags" to "Dogs|Animals",
                         ),
                 ),
             )
@@ -168,7 +166,7 @@ class ReferenceItemsRepositoryTest {
                 createDummyItem("tag-3", "Stamp 3").copy(
                     details =
                         mapOf(
-                            "tags" to "Birds"
+                            "tags" to "Birds",
                         ),
                 ),
             )
@@ -371,7 +369,7 @@ class ReferenceItemsRepositoryTest {
                 createDummyItem("schema-1", "Stamp 1").copy(
                     details =
                         mapOf(
-                            "OldKey" to "Value"
+                            "OldKey" to "Value",
                         ),
                 ),
             )

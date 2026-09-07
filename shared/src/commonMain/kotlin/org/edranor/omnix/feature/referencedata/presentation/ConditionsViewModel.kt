@@ -31,6 +31,13 @@ import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.ConditionsRepository
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 
+data class ConditionsViewState(
+    val appError: String? = null,
+    val editingCondition: ConditionModel? = null,
+    val deletingCondition: ConditionModel? = null,
+    val isAddingCondition: Boolean = false,
+)
+
 /**
  * ViewModel responsible for managing conditions in the reference data section.
  * It provides the state flow for the list of conditions and manages
@@ -41,42 +48,27 @@ class ConditionsViewModel(
     private val categoriesRepository: CategoriesRepository?,
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : ViewModel() {
-    private val _appError = MutableStateFlow<String?>(null)
-
-    /** StateFlow containing the current application error message, or null if no error. */
-    val appError: StateFlow<String?> = _appError.asStateFlow()
+    private val _state = MutableStateFlow(ConditionsViewState())
+    val state: StateFlow<ConditionsViewState> = _state.asStateFlow()
 
     /** Flow of all conditions available in the repository. */
     val conditions = repository?.getAllConditions() ?: flowOf(emptyList())
 
     val categories = categoriesRepository?.getAllCategories() ?: flowOf(emptyList())
 
-    private val _editingCondition = MutableStateFlow<ConditionModel?>(null)
-
-    /** StateFlow holding the condition currently being edited, or null if none. */
-    val editingCondition: StateFlow<ConditionModel?> = _editingCondition.asStateFlow()
-    private val _deletingCondition = MutableStateFlow<ConditionModel?>(null)
-
-    /** StateFlow holding the condition currently being confirmed for deletion, or null if none. */
-    val deletingCondition: StateFlow<ConditionModel?> = _deletingCondition.asStateFlow()
-    private val _isAddingCondition = MutableStateFlow(false)
-
-    /** StateFlow indicating whether the UI is currently in the state of adding a new condition. */
-    val isAddingCondition: StateFlow<Boolean> = _isAddingCondition.asStateFlow()
-
     /** Clears the current application error. */
     fun clearError() {
-        _appError.value = null
+        _state.value = _state.value.copy(appError = null)
     }
 
     /** Sets the state for whether a new condition is being added. */
     fun setAddingCondition(isAdding: Boolean) {
-        _isAddingCondition.value = isAdding
+        _state.value = _state.value.copy(isAddingCondition = isAdding)
     }
 
     /** Sets the condition that is currently being edited. */
     fun setEditingCondition(condition: ConditionModel?) {
-        _editingCondition.value = condition
+        _state.value = _state.value.copy(editingCondition = condition)
     }
 
     /**
@@ -87,28 +79,28 @@ class ConditionsViewModel(
         viewModelScope.launch {
             val count = withContext(defaultDispatcher) { repository?.countConditionItems(condition.id) ?: 0 }
             if (count > 0) {
-                _appError.value = "Cannot delete: This condition is used by $count item(s)."
+                _state.value = _state.value.copy(appError = "Cannot delete: This condition is used by $count item(s).")
             } else {
-                _deletingCondition.value = condition
+                _state.value = _state.value.copy(deletingCondition = condition)
             }
         }
     }
 
     /** Confirms the deletion of the currently marked condition and removes it from the repository. */
     fun confirmDeleteCondition() {
-        _deletingCondition.value?.let { condition ->
+        _state.value.deletingCondition?.let { condition ->
             viewModelScope.launch {
                 withContext(defaultDispatcher) {
                     repository?.deleteCondition(condition.id)
                 }
-                _deletingCondition.value = null
+                _state.value = _state.value.copy(deletingCondition = null)
             }
         }
     }
 
     /** Cancels the deletion process for the currently marked condition. */
     fun cancelDeleteCondition() {
-        _deletingCondition.value = null
+        _state.value = _state.value.copy(deletingCondition = null)
     }
 
     /**
@@ -126,20 +118,19 @@ class ConditionsViewModel(
         viewModelScope.launch {
             try {
                 withContext(defaultDispatcher) {
-                    if (_isAddingCondition.value) {
+                    if (_state.value.isAddingCondition) {
                         repository?.addCondition(code, description.takeIf { it.isNotBlank() }, categoryId)
                     } else {
-                        _editingCondition.value?.let { condition ->
+                        _state.value.editingCondition?.let { condition ->
                             repository?.updateCondition(condition.id, code, description.takeIf { it.isNotBlank() }, categoryId)
                         }
                     }
                 }
-                _isAddingCondition.value = false
-                _editingCondition.value = null
+                _state.value = _state.value.copy(isAddingCondition = false, editingCondition = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _appError.value = "Error saving condition: ${e.message}"
+                _state.value = _state.value.copy(appError = "Error saving condition: ${e.message}")
             }
         }
     }

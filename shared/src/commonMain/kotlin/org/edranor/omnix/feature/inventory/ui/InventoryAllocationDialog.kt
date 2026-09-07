@@ -26,8 +26,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
@@ -43,10 +41,9 @@ fun InventoryAllocationDialog(
     onDismiss: () -> Unit,
     viewModel: InventoryAllocationViewModel = koinViewModel<InventoryAllocationViewModel>(),
 ) {
+    val state by viewModel.state.collectAsState()
     val conditions by viewModel.conditions.collectAsState()
     val locations by viewModel.locations.collectAsState()
-    val inventorySchema by viewModel.inventorySchema.collectAsState()
-    val editingItem by viewModel.editingItem.collectAsState()
 
     var selectedConditionId by remember { mutableStateOf<Long?>(null) }
     var purchasePriceStr by remember { mutableStateOf("") }
@@ -56,7 +53,6 @@ fun InventoryAllocationDialog(
     var locationExpanded by remember { mutableStateOf(false) }
 
     val dynamicValues = remember { mutableStateMapOf<String, String>() }
-
     var initializedFromEdit by remember { mutableStateOf(false) }
 
     LaunchedEffect(referenceItemId) {
@@ -69,20 +65,14 @@ fun InventoryAllocationDialog(
         }
     }
 
-    LaunchedEffect(editingItem) {
-        val item = editingItem
+    LaunchedEffect(state.editingItem) {
+        val item = state.editingItem
         if (item != null && !initializedFromEdit) {
             selectedConditionId = item.conditionId
             purchasePriceStr = item.purchasePrice?.toString() ?: ""
 
-            try {
-                val parsed = Json.parseToJsonElement(item.customAttributes).jsonObject
-                parsed.forEach { (k, v) ->
-                    dynamicValues[k] = if (v is kotlinx.serialization.json.JsonPrimitive) v.content else v.toString().replace("\"", "")
-                }
-            } catch (e: Exception) {
-                // Ignore parse errors
-            }
+            val attributesMap = viewModel.parseCustomAttributes(item.customAttributes)
+            attributesMap.forEach { (k, v) -> dynamicValues[k] = v }
 
             val loc = item.locationQuantities.firstOrNull()
             selectedLocationId = loc?.locationId
@@ -156,7 +146,7 @@ fun InventoryAllocationDialog(
                     }
                 }
 
-                inventorySchema.forEach { field ->
+                state.inventorySchema.forEach { field ->
                     when (field.type) {
                         org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST -> {
                             var expanded by remember { mutableStateOf(false) }

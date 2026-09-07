@@ -32,7 +32,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
-import org.edranor.omnix.database.Page_element
 import org.edranor.omnix.domain.query.QueryParser
 import org.edranor.omnix.feature.catalog.data.*
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
@@ -40,6 +39,9 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.reports.data.AlbumRepository
 import org.edranor.omnix.feature.reports.domain.AlbumAutoLayoutEngine
+import org.edranor.omnix.feature.reports.domain.AlbumModel
+import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageModel
 
 class PageEditorViewModel(
     private val albumRepository: AlbumRepository,
@@ -52,8 +54,8 @@ class PageEditorViewModel(
     private val inventoryRepository: org.edranor.omnix.feature.inventory.data.InventoryRepository,
 ) : ViewModel() {
     private val externalToolsLauncher = org.edranor.omnix.core.utils.ExternalToolsLauncher()
-    private val _elements = MutableStateFlow<List<Page_element>>(emptyList())
-    val elements: StateFlow<List<Page_element>> = _elements.asStateFlow()
+    private val _elements = MutableStateFlow<List<PageElementModel>>(emptyList())
+    val elements: StateFlow<List<PageElementModel>> = _elements.asStateFlow()
 
     private val _itemDetails = MutableStateFlow<Map<String, ReferenceItemModel>>(emptyMap())
     val itemDetails: StateFlow<Map<String, ReferenceItemModel>> = _itemDetails.asStateFlow()
@@ -63,11 +65,11 @@ class PageEditorViewModel(
 
     private var currentPageId: String? = null
 
-    private val _album = MutableStateFlow<org.edranor.omnix.database.Printable_album?>(null)
-    val album: StateFlow<org.edranor.omnix.database.Printable_album?> = _album.asStateFlow()
+    private val _album = MutableStateFlow<AlbumModel?>(null)
+    val album: StateFlow<AlbumModel?> = _album.asStateFlow()
 
-    private val _pages = MutableStateFlow<List<org.edranor.omnix.database.Printable_page>>(emptyList())
-    val pages: StateFlow<List<org.edranor.omnix.database.Printable_page>> = _pages.asStateFlow()
+    private val _pages = MutableStateFlow<List<PageModel>>(emptyList())
+    val pages: StateFlow<List<PageModel>> = _pages.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -132,18 +134,18 @@ class PageEditorViewModel(
 
             for (refId in referenceItemIds) {
                 val newElem =
-                    Page_element(
+                    PageElementModel(
                         id = "el_" + generateUuidString(),
-                        page_id = pageId,
+                        pageId = pageId,
                         sequence = nextSeq++,
-                        element_type = "ITEM",
-                        inventory_item_id = null,
-                        reference_item_id = refId,
+                        elementType = "ITEM",
+                        inventoryItemId = null,
+                        referenceItemId = refId,
                         width = null,
-                        text_content = null,
-                        text_alignment = null,
-                        h_position = null,
-                        v_position = null,
+                        textContent = null,
+                        textAlignment = null,
+                        hPosition = null,
+                        vPosition = null,
                     )
                 albumRepository.insertElement(newElem)
             }
@@ -175,7 +177,7 @@ class PageEditorViewModel(
                 return@launch
             }
 
-            val templateFile = albumData.template_filename
+            val templateFile = albumData.templateFilename
             val templateContent =
                 if (templateFile != null && templateFile.isNotBlank()) {
                     val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
@@ -243,7 +245,7 @@ class PageEditorViewModel(
             // Set default dataset for Add Item dialog
             val pages = albumRepository.getPagesForAlbum(albumId)
             val p = pages.find { it.id == pageId }
-            val datasetId = p?.dataset_id ?: a?.dataset_id
+            val datasetId = p?.datasetId ?: a?.datasetId
             if (datasetId != null) {
                 val allDatasets = albumRepository.getAllSavedDatasets().first()
                 val ds = allDatasets.find { it.id == datasetId }
@@ -258,9 +260,9 @@ class PageEditorViewModel(
         }
     }
 
-    private fun fetchItemDetails(elementsList: List<Page_element>) {
+    private fun fetchItemDetails(elementsList: List<PageElementModel>) {
         viewModelScope.launch {
-            val ids = elementsList.mapNotNull { it.reference_item_id }.distinct()
+            val ids = elementsList.mapNotNull { it.referenceItemId }.distinct()
             ids.forEach { id ->
                 if (!_itemDetails.value.containsKey(id)) {
                     launch {
@@ -290,18 +292,18 @@ class PageEditorViewModel(
         viewModelScope.launch {
             val currentSeq = _elements.value.maxOfOrNull { it.sequence } ?: 0
             val newElement =
-                Page_element(
+                PageElementModel(
                     id = "elem_" + generateUuidString(),
-                    page_id = pageId,
+                    pageId = pageId,
                     sequence = currentSeq + 1,
-                    element_type = type,
-                    inventory_item_id = null,
-                    reference_item_id = referenceItemId,
+                    elementType = type,
+                    inventoryItemId = null,
+                    referenceItemId = referenceItemId,
                     width = width,
-                    text_content = textContent,
-                    text_alignment = textAlignment,
-                    h_position = null,
-                    v_position = null,
+                    textContent = textContent,
+                    textAlignment = textAlignment,
+                    hPosition = null,
+                    vPosition = null,
                 )
             albumRepository.insertElement(newElement)
             val elems = albumRepository.getElementsForPage(pageId)
@@ -320,7 +322,7 @@ class PageEditorViewModel(
         }
     }
 
-    fun updateElement(element: Page_element) {
+    fun updateElement(element: PageElementModel) {
         val pageId = currentPageId ?: return
         viewModelScope.launch {
             val list = _elements.value.toMutableList()
@@ -368,10 +370,10 @@ class PageEditorViewModel(
         viewModelScope.launch {
             val elems = _elements.value
             for (element in elems) {
-                if (element.element_type == "ITEM" && element.inventory_item_id == null && element.reference_item_id != null) {
+                if (element.elementType == "ITEM" && element.inventoryItemId == null && element.referenceItemId != null) {
                     val availableItems =
                         inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(
-                            element.reference_item_id,
+                            element.referenceItemId,
                         ).firstOrNull()
                     val firstAvailable = availableItems?.firstOrNull()
                     if (firstAvailable != null) {
@@ -391,10 +393,10 @@ class PageEditorViewModel(
     fun autoMountSlot(elementId: String) {
         viewModelScope.launch {
             val element = _elements.value.find { it.id == elementId } ?: return@launch
-            if (element.element_type == "ITEM" && element.reference_item_id != null) {
+            if (element.elementType == "ITEM" && element.referenceItemId != null) {
                 val availableItems =
                     inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(
-                        element.reference_item_id,
+                        element.referenceItemId,
                     ).firstOrNull()
                 val firstAvailable = availableItems?.firstOrNull()
                 if (firstAvailable != null) {
@@ -416,7 +418,7 @@ class PageEditorViewModel(
             // Interceptor: unmount from all other pages and delete location mappings
             albumRepository.unmountAndClearLocations(inventoryItemId, elementId)
 
-            val updatedElement = element.copy(inventory_item_id = inventoryItemId)
+            val updatedElement = element.copy(inventoryItemId = inventoryItemId)
             albumRepository.updateElement(updatedElement)
             loadPageElements(pageId, albumId)
         }
@@ -427,7 +429,7 @@ class PageEditorViewModel(
             val pageId = currentPageId ?: return@launch
             val albumId = _album.value?.id ?: return@launch
             val element = _elements.value.find { it.id == elementId } ?: return@launch
-            val updatedElement = element.copy(inventory_item_id = null)
+            val updatedElement = element.copy(inventoryItemId = null)
             albumRepository.updateElement(updatedElement)
             loadPageElements(pageId, albumId)
         }

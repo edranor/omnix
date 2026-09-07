@@ -2,9 +2,6 @@
 
 package org.edranor.omnix.feature.catalog.presentation
 
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 
 object ToolUpdateHelper {
@@ -44,11 +41,12 @@ object ToolUpdateHelper {
             }
         val finalUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
 
-        val updatedDetails = existingMap.toMutableMap().apply {
-            if (finalUserAddedKeys.isNotEmpty()) {
-                put("_user_added_keys", finalUserAddedKeys.joinToString(","))
+        val updatedDetails =
+            existingMap.toMutableMap().apply {
+                if (finalUserAddedKeys.isNotEmpty()) {
+                    put("_user_added_keys", finalUserAddedKeys.joinToString(","))
+                }
             }
-        }
 
         return item.copy(
             title = newTitle,

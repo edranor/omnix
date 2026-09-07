@@ -26,11 +26,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.data.repository.SettingsRepository
-import org.edranor.omnix.database.Printable_album
-import org.edranor.omnix.database.Printable_page
 import org.edranor.omnix.feature.reports.data.AlbumRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
+import org.edranor.omnix.feature.reports.domain.AlbumModel
+import org.edranor.omnix.feature.reports.domain.PageModel
 
 class AlbumEditorViewModel(
     private val albumRepository: AlbumRepository,
@@ -40,11 +40,11 @@ class AlbumEditorViewModel(
 ) : ViewModel() {
     private val externalToolsLauncher = ExternalToolsLauncher()
 
-    private val _album = MutableStateFlow<Printable_album?>(null)
-    val album: StateFlow<Printable_album?> = _album.asStateFlow()
+    private val _album = MutableStateFlow<AlbumModel?>(null)
+    val album: StateFlow<AlbumModel?> = _album.asStateFlow()
 
-    private val _pages = MutableStateFlow<List<Printable_page>>(emptyList())
-    val pages: StateFlow<List<Printable_page>> = _pages.asStateFlow()
+    private val _pages = MutableStateFlow<List<PageModel>>(emptyList())
+    val pages: StateFlow<List<PageModel>> = _pages.asStateFlow()
 
     private val _templates = MutableStateFlow<List<String>>(emptyList())
     val templates: StateFlow<List<String>> = _templates.asStateFlow()
@@ -86,7 +86,7 @@ class AlbumEditorViewModel(
         }
     }
 
-    fun updateAlbum(updatedAlbum: Printable_album) {
+    fun updateAlbum(updatedAlbum: AlbumModel) {
         viewModelScope.launch {
             albumRepository.updateAlbum(updatedAlbum)
             _album.value = updatedAlbum
@@ -97,24 +97,23 @@ class AlbumEditorViewModel(
         viewModelScope.launch {
             val currentSequence = _pages.value.maxOfOrNull { it.sequence } ?: 0
             val newPage =
-                Printable_page(
+                PageModel(
                     id = "page_" + org.edranor.omnix.core.utils.generateUuidString(),
-                    album_id = albumId,
+                    albumId = albumId,
                     sequence = currentSequence + 1,
                     title = "Page ${currentSequence + 1}",
-                    header_ = null,
-                    sub_header = null,
+                    header = null,
+                    subHeader = null,
                     footer = null,
-                    dataset_id = null,
-                    template_filename = null,
-                    created_at = null,
+                    datasetId = null,
+                    templateFilename = null,
                 )
             albumRepository.insertPage(newPage)
             _pages.value = albumRepository.getPagesForAlbum(albumId)
         }
     }
 
-    fun updatePage(page: Printable_page) {
+    fun updatePage(page: PageModel) {
         viewModelScope.launch {
             albumRepository.updatePage(page)
             _album.value?.id?.let { albumId ->
@@ -157,7 +156,7 @@ class AlbumEditorViewModel(
                 return@launch
             }
 
-            val templateFile = if (currentAlbum.template_filename.isNullOrBlank()) "default.jinja" else currentAlbum.template_filename
+            val templateFile = if (currentAlbum.templateFilename.isNullOrBlank()) "default.jinja" else currentAlbum.templateFilename
             val templateContent =
                 if (templateFile.isNotBlank()) {
                     val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)

@@ -39,6 +39,13 @@ import org.edranor.omnix.feature.referencedata.domain.CategoryModel
  * It provides state flows for the list of categories and catalogs, and manages
  * the UI state for adding, editing, and deleting categories.
  */
+data class CategoriesViewState(
+    val appError: String? = null,
+    val editingCategory: CategoryModel? = null,
+    val deletingCategory: CategoryModel? = null,
+    val isAddingCategory: Boolean = false,
+)
+
 class CategoriesViewModel(
     private val repository: CategoriesRepository?,
     private val publishersRepository: PublishersRepository?,
@@ -46,7 +53,6 @@ class CategoriesViewModel(
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : ViewModel() {
-
     private val prettyJson = kotlinx.serialization.json.Json { prettyPrint = true }
 
     init {
@@ -56,10 +62,8 @@ class CategoriesViewModel(
         println("referenceItemsRepository: $referenceItemsRepository")
     }
 
-    private val _appError = MutableStateFlow<String?>(null)
-
-    /** StateFlow containing the current application error message, or null if no error. */
-    val appError: StateFlow<String?> = _appError.asStateFlow()
+    private val _state = MutableStateFlow(CategoriesViewState())
+    val state: StateFlow<CategoriesViewState> = _state.asStateFlow()
 
     /** Flow of all categories available in the repository. */
     val categories = repository?.getAllCategories() ?: flowOf(emptyList())
@@ -67,27 +71,14 @@ class CategoriesViewModel(
     /** Flow of all catalogs available in the repository. */
     val catalogs = publishersRepository?.getAllPublishers() ?: flowOf(emptyList())
 
-    private val _editingCategory = MutableStateFlow<CategoryModel?>(null)
-
-    /** StateFlow holding the category currently being edited, or null if none. */
-    val editingCategory: StateFlow<CategoryModel?> = _editingCategory.asStateFlow()
-    private val _deletingCategory = MutableStateFlow<CategoryModel?>(null)
-
-    /** StateFlow holding the category currently being confirmed for deletion, or null if none. */
-    val deletingCategory: StateFlow<CategoryModel?> = _deletingCategory.asStateFlow()
-    private val _isAddingCategory = MutableStateFlow(false)
-
-    /** StateFlow indicating whether the UI is currently in the state of adding a new category. */
-    val isAddingCategory: StateFlow<Boolean> = _isAddingCategory.asStateFlow()
-
     /** Clears the current application error. */
     fun clearError() {
-        _appError.value = null
+        _state.value = _state.value.copy(appError = null)
     }
 
     /** Sets the state for whether a new category is being added. */
     fun setAddingCategory(isAdding: Boolean) {
-        _isAddingCategory.value = isAdding
+        _state.value = _state.value.copy(isAddingCategory = isAdding)
     }
 
     /** Sets the category that is currently being edited. */
@@ -97,9 +88,9 @@ class CategoriesViewModel(
             val schemaFields = coreSchemaManager.parseSchema(schemaStr)
             val normalized = coreSchemaManager.normalizeCategorySchema(schemaFields)
             val normalizedStr = coreSchemaManager.encodeSchema(normalized)
-            _editingCategory.value = category.copy(schemaDefinition = normalizedStr)
+            _state.value = _state.value.copy(editingCategory = category.copy(schemaDefinition = normalizedStr))
         } else {
-            _editingCategory.value = category
+            _state.value = _state.value.copy(editingCategory = category)
         }
     }
 
@@ -111,28 +102,28 @@ class CategoriesViewModel(
         viewModelScope.launch {
             val count = withContext(defaultDispatcher) { repository?.countCategoryItems(category.id) ?: 0 }
             if (count > 0) {
-                _appError.value = "Cannot delete: This category is assigned to $count item(s)."
+                _state.value = _state.value.copy(appError = "Cannot delete: This category is assigned to $count item(s).")
             } else {
-                _deletingCategory.value = category
+                _state.value = _state.value.copy(deletingCategory = category)
             }
         }
     }
 
     /** Confirms the deletion of the currently marked category and removes it from the repository. */
     fun confirmDeleteCategory() {
-        _deletingCategory.value?.let { category ->
+        _state.value.deletingCategory?.let { category ->
             viewModelScope.launch {
                 withContext(defaultDispatcher) {
                     repository?.deleteCategory(category.id)
                 }
-                _deletingCategory.value = null
+                _state.value = _state.value.copy(deletingCategory = null)
             }
         }
     }
 
     /** Cancels the deletion process for the currently marked category. */
     fun cancelDeleteCategory() {
-        _deletingCategory.value = null
+        _state.value = _state.value.copy(deletingCategory = null)
     }
 
     /**
@@ -172,6 +163,21 @@ class CategoriesViewModel(
             orphans
         }
 
+    fun validateSchema(schemaStr: String): Boolean {
+        if (schemaStr.isBlank() || schemaStr == "[]") return true
+        if (coreSchemaManager != null) {
+            val schema = coreSchemaManager.parseSchema(schemaStr)
+            return schema.isNotEmpty()
+        }
+        // Fallback if no schema manager
+        return try {
+            Json.parseToJsonElement(schemaStr)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     fun saveCategory(
         code: String,
         name: String,
@@ -182,7 +188,7 @@ class CategoriesViewModel(
         viewModelScope.launch {
             try {
                 withContext(defaultDispatcher) {
-                    if (_isAddingCategory.value) {
+                    if (_state.value.isAddingCategory) {
                         repository?.addCategory(
                             code,
                             name,
@@ -190,7 +196,7 @@ class CategoriesViewModel(
                             defaultCatalogId,
                         )
                     } else {
-                        _editingCategory.value?.let { category ->
+                        _state.value.editingCategory?.let { category ->
                             repository?.updateCategory(
                                 category.id,
                                 code,
@@ -204,12 +210,11 @@ class CategoriesViewModel(
                         }
                     }
                 }
-                _isAddingCategory.value = false
-                _editingCategory.value = null
+                _state.value = _state.value.copy(isAddingCategory = false, editingCategory = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _appError.value = "Error saving category: ${e.message}"
+                _state.value = _state.value.copy(appError = "Error saving category: ${e.message}")
             }
         }
     }

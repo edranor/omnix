@@ -84,17 +84,20 @@ class CatalogViewModelTest {
     @Test
     fun testCatalogViewModel_initializationAndSearch() =
         runTest(testDispatcher) {
-            val viewModel = CatalogViewModel(
-                repository = repository,
-                categoriesRepository = categoriesRepository,
-                settingsRepository = settingsRepository,
-                exporter = null,
-                jsonExporter = null,
-                coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
-                    databaseSettingsRepository,
-                    settingsRepository,
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
                 )
-            )
 
             assertEquals("", viewModel.state.value.searchQuery)
             assertEquals(0, viewModel.state.value.currentPage)
@@ -114,17 +117,20 @@ class CatalogViewModelTest {
     @Test
     fun testCatalogViewModel_variantCaching() =
         runTest(testDispatcher) {
-            val viewModel = CatalogViewModel(
-                repository = repository,
-                categoriesRepository = categoriesRepository,
-                settingsRepository = settingsRepository,
-                exporter = null,
-                jsonExporter = null,
-                coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
-                    databaseSettingsRepository,
-                    settingsRepository,
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
                 )
-            )
 
             assertTrue(viewModel.state.value.variantCache.isEmpty())
 
@@ -137,17 +143,20 @@ class CatalogViewModelTest {
     @Test
     fun testCatalogViewModel_imageManagement() =
         runTest(testDispatcher) {
-            val viewModel = CatalogViewModel(
-                repository = repository,
-                categoriesRepository = categoriesRepository,
-                settingsRepository = settingsRepository,
-                exporter = null,
-                jsonExporter = null,
-                coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
-                    databaseSettingsRepository,
-                    settingsRepository,
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
                 )
-            )
 
             val fakeImageData = byteArrayOf(1, 2, 3)
             viewModel.saveImage("item1", fakeImageData)
@@ -158,17 +167,20 @@ class CatalogViewModelTest {
     @Test
     fun testCatalogViewModel_ASTQuerying() =
         runTest(testDispatcher) {
-            val viewModel = CatalogViewModel(
-                repository = repository,
-                categoriesRepository = categoriesRepository,
-                settingsRepository = settingsRepository,
-                exporter = null,
-                jsonExporter = null,
-                coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
-                    databaseSettingsRepository,
-                    settingsRepository,
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
                 )
-            )
 
             viewModel.setActiveCategory("cat1")
             runCurrent()
@@ -189,17 +201,20 @@ class CatalogViewModelTest {
     @Test
     fun testCatalogViewModel_minorAndOverprintVariants() =
         runTest(testDispatcher) {
-            val viewModel = CatalogViewModel(
-                repository = repository,
-                categoriesRepository = categoriesRepository,
-                settingsRepository = settingsRepository,
-                exporter = null,
-                jsonExporter = null,
-                coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
-                    databaseSettingsRepository,
-                    settingsRepository,
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
                 )
-            )
             viewModel.loadMinorVariants("source1", "ref1")
             runCurrent()
             assertTrue(viewModel.state.value.variantCache.containsKey("minor_source1_ref1"))
@@ -212,17 +227,20 @@ class CatalogViewModelTest {
     @Test
     fun testCatalogViewModel_deleteReferenceItem() =
         runTest(testDispatcher) {
-            val viewModel = CatalogViewModel(
-                repository = repository,
-                categoriesRepository = categoriesRepository,
-                settingsRepository = settingsRepository,
-                exporter = null,
-                jsonExporter = null,
-                coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
-                    databaseSettingsRepository,
-                    settingsRepository,
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
                 )
-            )
             viewModel.deleteReferenceItem("item1")
             runCurrent()
         }
@@ -230,17 +248,20 @@ class CatalogViewModelTest {
     @Test
     fun testCatalogViewModel_totalItems() =
         runTest(testDispatcher) {
-            val viewModel = CatalogViewModel(
-                repository = repository,
-                categoriesRepository = categoriesRepository,
-                settingsRepository = settingsRepository,
-                exporter = null,
-                jsonExporter = null,
-                coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
-                    databaseSettingsRepository,
-                    settingsRepository,
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
                 )
-            )
             val count = viewModel.state.value.totalItems
             assertEquals(0L, count)
         }

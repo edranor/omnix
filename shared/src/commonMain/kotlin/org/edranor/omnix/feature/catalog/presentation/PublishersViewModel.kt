@@ -26,107 +26,66 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 
-/**
- * ViewModel responsible for managing the list of catalogs and handling operations
- * such as adding, editing, and deleting catalogs.
- *
- * @property repository Repository for performing CRUD operations on catalogs.
- */
+data class PublishersViewState(
+    val appError: String? = null,
+    val editingCatalog: PublisherModel? = null,
+    val deletingCatalog: PublisherModel? = null,
+    val isAddingCatalog: Boolean = false,
+)
+
 class PublishersViewModel(
     private val repository: PublishersRepository?,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
-    private val _appError = MutableStateFlow<String?>(null)
+    private val _state = MutableStateFlow(PublishersViewState())
+    val state: StateFlow<PublishersViewState> = _state.asStateFlow()
 
-    /** State containing the current application error message, if any. */
-    val appError: StateFlow<String?> = _appError.asStateFlow()
-
-    /** Flow of all available catalogs. */
     val catalogs = repository?.getAllPublishers() ?: flowOf(emptyList())
 
-    private val _editingCatalog = MutableStateFlow<PublisherModel?>(null)
-
-    /** State representing the catalog currently being edited, or null if none. */
-    val editingCatalog: StateFlow<PublisherModel?> = _editingCatalog.asStateFlow()
-
-    private val _deletingCatalog = MutableStateFlow<PublisherModel?>(null)
-
-    /** State representing the catalog currently pending deletion confirmation, or null if none. */
-    val deletingCatalog: StateFlow<PublisherModel?> = _deletingCatalog.asStateFlow()
-
-    private val _isAddingCatalog = MutableStateFlow(false)
-
-    /** State indicating whether the user is currently in the process of adding a new catalog. */
-    val isAddingCatalog: StateFlow<Boolean> = _isAddingCatalog.asStateFlow()
-
-    /** Clears the current application error message. */
     fun clearError() {
-        _appError.value = null
+        _state.update { it.copy(appError = null) }
     }
 
-    /**
-     * Toggles the state of adding a new catalog.
-     *
-     * @param isAdding True if adding a new catalog, false otherwise.
-     */
     fun setAddingPublisher(isAdding: Boolean) {
-        _isAddingCatalog.value = isAdding
+        _state.update { it.copy(isAddingCatalog = isAdding) }
     }
 
-    /**
-     * Sets the catalog to be edited.
-     *
-     * @param catalog The catalog to edit, or null to clear the selection.
-     */
     fun setEditingPublisher(catalog: PublisherModel?) {
-        _editingCatalog.value = catalog
+        _state.update { it.copy(editingCatalog = catalog) }
     }
 
-    /**
-     * Initiates the deletion process for a catalog. Validates if the catalog
-     * can be deleted (e.g., has no associated items).
-     *
-     * @param catalog The catalog to attempt to delete.
-     */
     fun attemptDeletePublisher(catalog: PublisherModel) {
         viewModelScope.launch {
             val count = withContext(defaultDispatcher) { repository?.countReferenceItems(catalog.id) ?: 0 }
             if (count > 0) {
-                _appError.value = "Cannot delete: This catalog is used by $count item(s)."
+                _state.update { it.copy(appError = "Cannot delete: This catalog is used by $count item(s).") }
             } else {
-                _deletingCatalog.value = catalog
+                _state.update { it.copy(deletingCatalog = catalog) }
             }
         }
     }
 
-    /** Confirms and executes the deletion of the catalog currently pending deletion. */
     fun confirmDeletePublisher() {
-        _deletingCatalog.value?.let { cat ->
+        _state.value.deletingCatalog?.let { cat ->
             viewModelScope.launch {
                 withContext(defaultDispatcher) {
                     repository?.deletePublisher(cat.id)
                 }
-                _deletingCatalog.value = null
+                _state.update { it.copy(deletingCatalog = null) }
             }
         }
     }
 
-    /** Cancels the pending deletion of a catalog. */
     fun cancelDeletePublisher() {
-        _deletingCatalog.value = null
+        _state.update { it.copy(deletingCatalog = null) }
     }
 
-    /**
-     * Saves a new or edited catalog.
-     *
-     * @param code The code of the catalog.
-     * @param name The name of the catalog.
-     */
     fun savePublisher(
         code: String,
         name: String,
@@ -134,20 +93,19 @@ class PublishersViewModel(
         viewModelScope.launch {
             try {
                 withContext(defaultDispatcher) {
-                    if (_isAddingCatalog.value) {
+                    if (_state.value.isAddingCatalog) {
                         repository?.addPublisher(code, name)
                     } else {
-                        _editingCatalog.value?.let { cat ->
+                        _state.value.editingCatalog?.let { cat ->
                             repository?.updatePublisher(cat.id, code, name)
                         }
                     }
                 }
-                _isAddingCatalog.value = false
-                _editingCatalog.value = null
+                _state.update { it.copy(isAddingCatalog = false, editingCatalog = null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _appError.value = "Error saving catalog: ${e.message}"
+                _state.update { it.copy(appError = "Error saving catalog: ${e.message}") }
             }
         }
     }

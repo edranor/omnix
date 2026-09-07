@@ -21,6 +21,11 @@ import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.ConditionsRepository
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 
+data class InventoryAllocationViewState(
+    val inventorySchema: List<InventoryFieldDefinition> = emptyList(),
+    val editingItem: InventoryItemModel? = null,
+)
+
 class InventoryAllocationViewModel(
     private val inventoryRepository: InventoryRepository,
     private val conditionsRepository: ConditionsRepository,
@@ -38,11 +43,8 @@ class InventoryAllocationViewModel(
             .map { list -> list.filter { it.printableAlbumId == null } }
             .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _inventorySchema = MutableStateFlow<List<InventoryFieldDefinition>>(emptyList())
-    val inventorySchema: StateFlow<List<InventoryFieldDefinition>> = _inventorySchema.asStateFlow()
-
-    private val _editingItem = MutableStateFlow<InventoryItemModel?>(null)
-    val editingItem: StateFlow<InventoryItemModel?> = _editingItem.asStateFlow()
+    private val _state = MutableStateFlow(InventoryAllocationViewState())
+    val state: StateFlow<InventoryAllocationViewState> = _state.asStateFlow()
 
     fun loadSchemaForReferenceItem(referenceItemId: String) {
         viewModelScope.launch {
@@ -53,9 +55,9 @@ class InventoryAllocationViewModel(
                 val schemaStr = category?.inventorySchemaDefinition ?: "[]"
                 try {
                     val decoded = jsonParser.decodeFromString<List<InventoryFieldDefinition>>(schemaStr)
-                    _inventorySchema.value = decoded
+                    _state.value = _state.value.copy(inventorySchema = decoded)
                 } catch (e: Exception) {
-                    _inventorySchema.value = emptyList()
+                    _state.value = _state.value.copy(inventorySchema = emptyList())
                 }
             }
         }
@@ -64,7 +66,7 @@ class InventoryAllocationViewModel(
     fun loadItemForEditing(inventoryItemId: String) {
         viewModelScope.launch {
             val item = inventoryRepository.getInventoryItemById(inventoryItemId).firstOrNull()
-            _editingItem.value = item
+            _state.value = _state.value.copy(editingItem = item)
             item?.referenceItemId?.let { loadSchemaForReferenceItem(it) }
         }
     }
@@ -126,5 +128,18 @@ class InventoryAllocationViewModel(
                 }
             }
         }.toString()
+    }
+
+    fun parseCustomAttributes(jsonStr: String?): Map<String, String> {
+        if (jsonStr.isNullOrBlank()) return emptyMap()
+        return try {
+            val parsed = jsonParser.parseToJsonElement(jsonStr)
+            if (parsed !is kotlinx.serialization.json.JsonObject) return emptyMap()
+            parsed.mapValues { (_, v) ->
+                if (v is kotlinx.serialization.json.JsonPrimitive) v.content else v.toString().replace("\"", "")
+            }
+        } catch (e: Exception) {
+            emptyMap()
+        }
     }
 }

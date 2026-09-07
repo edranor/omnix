@@ -266,9 +266,10 @@ suspend fun ReferenceItemsRepository.reapplyFormattingRules(
             for (dbItem in dbItems) {
                 val model = dbItem.toDomainModel()
 
-                val detailsJsonObject = kotlinx.serialization.json.JsonObject(
-                    model.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }
-                )
+                val detailsJsonObject =
+                    kotlinx.serialization.json.JsonObject(
+                        model.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
+                    )
                 val updatedDetails =
                     org.edranor.omnix.feature.catalog.domain.CalculatedFieldTransformer.applyRules(
                         sourceId = model.sourceId?.value,

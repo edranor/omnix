@@ -12,7 +12,7 @@ data class ReferenceItemImageModel(
     val isPrimary: Long,
     val isAltImage: Long,
     val sortOrder: Long,
-    val createdAt: String?
+    val createdAt: String?,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -20,7 +20,7 @@ data class ReferenceItemImageModel(
         other as ReferenceItemImageModel
         return id == other.id
     }
-    
+
     override fun hashCode(): Int = id.hashCode()
 }
 
@@ -33,6 +33,6 @@ fun Reference_item_image.toDomainModel(): ReferenceItemImageModel {
         isPrimary = is_primary,
         isAltImage = is_alt_image,
         sortOrder = sort_order,
-        createdAt = created_at
+        createdAt = created_at,
     )
 }

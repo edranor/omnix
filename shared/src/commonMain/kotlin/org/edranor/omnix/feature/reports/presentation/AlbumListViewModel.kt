@@ -27,16 +27,16 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.data.repository.SettingsRepository
-import org.edranor.omnix.database.Printable_album
 import org.edranor.omnix.feature.reports.data.AlbumRepository
+import org.edranor.omnix.feature.reports.domain.AlbumModel
 
 class AlbumListViewModel(
     private val albumRepository: AlbumRepository,
     private val settingsRepository: SettingsRepository? = null,
 ) : ViewModel() {
     private val externalToolsLauncher = ExternalToolsLauncher()
-    private val _albums = MutableStateFlow<List<Printable_album>>(emptyList())
-    val albums: StateFlow<List<Printable_album>> = _albums.asStateFlow()
+    private val _albums = MutableStateFlow<List<AlbumModel>>(emptyList())
+    val albums: StateFlow<List<AlbumModel>> = _albums.asStateFlow()
 
     private val _templates = MutableStateFlow<List<String>>(emptyList())
     val templates: StateFlow<List<String>> = _templates.asStateFlow()
@@ -98,26 +98,25 @@ class AlbumListViewModel(
         viewModelScope.launch {
             try {
                 val album =
-                    Printable_album(
+                    AlbumModel(
                         id = "album_" + generateUuidString(),
                         name = name,
-                        template_filename = templateFilename,
+                        templateFilename = templateFilename,
                         // Default US Letter width in mm
-                        page_width = 215.9,
+                        pageWidth = 215.9,
                         // Default US Letter height in mm
-                        page_height = 279.4,
-                        top_margin = 20.0,
-                        bottom_margin = 20.0,
-                        left_margin = 20.0,
-                        right_margin = 20.0,
-                        horizontal_spacing = 5.0,
-                        vertical_spacing = 5.0,
-                        mount_border_size = 2.0,
-                        default_header = name,
-                        default_sub_header = null,
-                        default_footer = null,
-                        dataset_id = null,
-                        created_at = null,
+                        pageHeight = 279.4,
+                        topMargin = 20.0,
+                        bottomMargin = 20.0,
+                        leftMargin = 20.0,
+                        rightMargin = 20.0,
+                        horizontalSpacing = 5.0,
+                        verticalSpacing = 5.0,
+                        mountBorderSize = 2.0,
+                        defaultHeader = name,
+                        defaultSubHeader = null,
+                        defaultFooter = null,
+                        datasetId = null,
                     )
                 albumRepository.insertAlbum(album)
                 loadAlbums()
@@ -140,7 +139,7 @@ class AlbumListViewModel(
         }
     }
 
-    fun updateAlbum(updatedAlbum: Printable_album) {
+    fun updateAlbum(updatedAlbum: AlbumModel) {
         viewModelScope.launch {
             try {
                 albumRepository.updateAlbum(updatedAlbum)

@@ -35,10 +35,10 @@ import org.edranor.omnix.data.repository.DatabaseSettingsRepository
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.ui.components.table.ColumnAlignment
 import org.edranor.omnix.ui.components.table.TableColumn
-import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -237,8 +237,6 @@ class CatalogLayoutViewModelTest {
             viewModel.layoutManager.setDetailColumnAbbreviation("field1", "F1")
             assertEquals("F1", viewModel.state.value.detailSettings.abbreviations["field1"])
         }
-
-
 
     @Test
     fun testRepeatedTitleColumns() =

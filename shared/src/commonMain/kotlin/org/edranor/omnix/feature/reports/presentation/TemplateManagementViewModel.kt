@@ -66,53 +66,51 @@ class TemplateManagementViewModel(
 
                 // Create dummy data
                 val dummyAlbum =
-                    org.edranor.omnix.database.Printable_album(
+                    org.edranor.omnix.feature.reports.domain.AlbumModel(
                         id = "dummy",
                         name = "Sample Preview",
-                        template_filename = templateName,
-                        page_width = 215.9,
-                        page_height = 279.4,
-                        left_margin = 20.0,
-                        right_margin = 20.0,
-                        top_margin = 20.0,
-                        bottom_margin = 20.0,
-                        mount_border_size = 2.0,
-                        horizontal_spacing = 5.0,
-                        vertical_spacing = 5.0,
-                        default_header = "Sample Header",
-                        default_sub_header = "Sample Sub-Header",
-                        default_footer = "Sample Footer",
-                        dataset_id = null,
-                        created_at = null,
+                        templateFilename = templateName,
+                        pageWidth = 215.9,
+                        pageHeight = 279.4,
+                        leftMargin = 20.0,
+                        rightMargin = 20.0,
+                        topMargin = 20.0,
+                        bottomMargin = 20.0,
+                        mountBorderSize = 2.0,
+                        horizontalSpacing = 5.0,
+                        verticalSpacing = 5.0,
+                        defaultHeader = "Sample Header",
+                        defaultSubHeader = "Sample Sub-Header",
+                        defaultFooter = "Sample Footer",
+                        datasetId = null,
                     )
                 val dummyPage =
-                    org.edranor.omnix.database.Printable_page(
+                    org.edranor.omnix.feature.reports.domain.PageModel(
                         id = "dummy_page",
-                        album_id = "dummy",
+                        albumId = "dummy",
                         sequence = 1,
                         title = "Page 1",
-                        header_ = "Page Header",
-                        sub_header = "Page Sub-Header",
+                        header = "Page Header",
+                        subHeader = "Page Sub-Header",
                         footer = "Page Footer",
-                        dataset_id = null,
-                        template_filename = null,
-                        created_at = null,
+                        datasetId = null,
+                        templateFilename = null,
                     )
 
                 val dummyElements =
                     listOf(
-                        org.edranor.omnix.database.Page_element(
+                        org.edranor.omnix.feature.reports.domain.PageElementModel(
                             id = "1",
-                            page_id = "dummy_page",
+                            pageId = "dummy_page",
                             sequence = 1,
-                            element_type = "TEXT",
-                            inventory_item_id = null,
-                            reference_item_id = null,
+                            elementType = "TEXT",
+                            inventoryItemId = null,
+                            referenceItemId = null,
                             width = null,
-                            text_content = "This is a sample text block",
-                            text_alignment = "CENTER",
-                            h_position = null,
-                            v_position = null,
+                            textContent = "This is a sample text block",
+                            textAlignment = "CENTER",
+                            hPosition = null,
+                            vPosition = null,
                         ),
                     )
 

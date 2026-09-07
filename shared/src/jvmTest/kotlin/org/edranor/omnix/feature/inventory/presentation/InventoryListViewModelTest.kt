@@ -22,6 +22,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -81,17 +82,17 @@ class InventoryListViewModelTest {
             val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
 
             // Initial state should have no items because database is empty
-            assertEquals("", viewModel.searchQuery.value)
-            assertEquals(0, viewModel.currentPage.value)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals(0, viewModel.state.value.currentPage)
 
             // Test updating search query
             viewModel.setSearchQuery("Test Query")
-            assertEquals("Test Query", viewModel.searchQuery.value)
-            assertEquals(0, viewModel.currentPage.value)
+            assertEquals("Test Query", viewModel.state.value.searchQuery)
+            assertEquals(0, viewModel.state.value.currentPage)
 
             // Test updating sort query
             viewModel.setSortQuery("issueYear:asc")
-            assertEquals("issueYear:asc", viewModel.sortQuery.value)
+            assertEquals("issueYear:asc", viewModel.state.value.sortQuery)
 
             // Test refresh trigger doesn't crash
             viewModel.refresh()
@@ -106,11 +107,11 @@ class InventoryListViewModelTest {
             advanceUntilIdle()
 
             // Wait for categories flow to emit
-            val categories = viewModel.categories.first { it.isNotEmpty() }
+            val categories = viewModel.state.map { it.categories }.first { it.isNotEmpty() }
             assertEquals(1, categories.size)
 
             // Wait for active category id to be set automatically to the first one
-            val activeId = viewModel.activeCategoryId.first { it != null }
+            val activeId = viewModel.state.map { it.activeCategoryId }.first { it != null }
             assertEquals(categories[0].id, activeId)
         }
 

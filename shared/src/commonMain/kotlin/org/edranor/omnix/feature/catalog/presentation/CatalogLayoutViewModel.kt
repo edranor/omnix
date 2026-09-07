@@ -28,13 +28,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
 import org.edranor.omnix.data.repository.DatabaseSettingsRepository
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.ui.components.table.ColumnAlignment
 import org.edranor.omnix.ui.components.table.LayoutSettingsManager
 import org.edranor.omnix.ui.components.table.LayoutState
 import org.edranor.omnix.ui.components.table.TableColumn
@@ -47,7 +44,6 @@ class CatalogLayoutViewModel(
     private val categoriesRepository: CategoriesRepository?,
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : ViewModel() {
-
     private val settingsManager = LayoutSettingsManager(settingsRepository, databaseSettingsRepository)
 
     private val activeCategoryId = MutableStateFlow<String?>(null)
@@ -303,17 +299,18 @@ class CatalogLayoutViewModel(
         }
     }
 
-    val layoutManager = org.edranor.omnix.ui.components.table.LayoutStateManager(
-        state = _state,
-        settingsManager = settingsManager,
-        getActiveCategoryId = { activeCategoryId.value },
-        getActiveCategoryCode = { activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code } },
-        listTableScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_TABLE,
-        listCardScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
-        listGalleryScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_GALLERY,
-        detailsScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_DETAILS,
-        editScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_EDIT
-    )
+    val layoutManager =
+        org.edranor.omnix.ui.components.table.LayoutStateManager(
+            state = _state,
+            settingsManager = settingsManager,
+            getActiveCategoryId = { activeCategoryId.value },
+            getActiveCategoryCode = { activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code } },
+            listTableScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_TABLE,
+            listCardScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD,
+            listGalleryScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_GALLERY,
+            detailsScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_DETAILS,
+            editScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_EDIT,
+        )
 
     fun processIntent(intent: LayoutIntent) {
         layoutManager.processIntent(intent)

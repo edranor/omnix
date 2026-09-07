@@ -15,12 +15,12 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
 import org.junit.After
 import org.junit.Before
-import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -21,15 +21,12 @@ package org.edranor.omnix.exporter
 
 import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import org.edranor.omnix.database.OmnixDatabase
-import org.edranor.omnix.feature.catalog.domain.CategoryId
-import org.edranor.omnix.feature.catalog.domain.CountryId
-import org.edranor.omnix.feature.catalog.domain.DenominationId
-import org.edranor.omnix.feature.catalog.domain.SourceId
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
+import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.DenominationId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.SourceId
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.CountriesRepository
 import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository

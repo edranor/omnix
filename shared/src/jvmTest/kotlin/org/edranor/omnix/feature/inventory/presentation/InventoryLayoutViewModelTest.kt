@@ -34,8 +34,8 @@ import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.data.repository.DatabaseSettingsRepository
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.database.OmnixDatabase
-import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.ui.components.table.ColumnAlignment
 import org.edranor.omnix.ui.components.table.TableColumn

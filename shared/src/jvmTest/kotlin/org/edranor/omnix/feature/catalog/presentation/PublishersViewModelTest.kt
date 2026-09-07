@@ -23,8 +23,10 @@ import androidx.lifecycle.viewModelScope
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -47,7 +49,7 @@ class PublishersViewModelTest {
     private lateinit var repository: PublishersRepository
     private lateinit var viewModel: PublishersViewModel
 
-    private val testDispatcher = UnconfinedTestDispatcher()
+    private lateinit var testDispatcher: kotlinx.coroutines.test.TestDispatcher
 
     @Before
     fun setupStaticColumns() {
@@ -62,6 +64,7 @@ class PublishersViewModelTest {
 
     @Before
     fun setup() {
+        testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
         driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         OmnixDatabase.Schema.create(driver)
@@ -72,8 +75,11 @@ class PublishersViewModelTest {
 
     @After
     fun tearDown() {
-        viewModel.viewModelScope.cancel()
+        kotlinx.coroutines.runBlocking {
+            viewModel.viewModelScope.coroutineContext[kotlinx.coroutines.Job]?.cancelAndJoin()
+        }
         Dispatchers.resetMain()
+        driver.close()
     }
 
     @Test
@@ -116,15 +122,15 @@ class PublishersViewModelTest {
             viewModel.attemptDeletePublisher(publisher)
             advanceUntilIdle()
 
-            assertNotNull(viewModel.deletingCatalog.value)
-            assertEquals(publisher.id, viewModel.deletingCatalog.value?.id)
+            assertNotNull(viewModel.state.value.deletingCatalog)
+            assertEquals(publisher.id, viewModel.state.value.deletingCatalog?.id)
 
             viewModel.confirmDeletePublisher()
             advanceUntilIdle()
 
-            assertNull(viewModel.deletingCatalog.value)
+            assertNull(viewModel.state.value.deletingCatalog)
 
-            publishers = viewModel.catalogs.first()
+            publishers = viewModel.catalogs.first { it.isEmpty() }
             assertTrue(publishers.isEmpty())
         }
 }

@@ -19,40 +19,36 @@ package org.edranor.omnix.feature.catalog.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.data.*
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 
 class CatalogViewModel(
     private val repository: ReferenceItemsRepository?,
     private val categoriesRepository: CategoriesRepository?,
     private val settingsRepository: org.edranor.omnix.data.repository.SettingsRepository?,
-    private val exporter: org.edranor.omnix.exporter.CsvExporter?,
-    private val jsonExporter: org.edranor.omnix.exporter.JsonExporter? = null,
+    private val exportUseCases: org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases?,
+    private val searchUseCases: org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases?,
+    private val imageManagementUseCases: org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases?,
     private val toolExecutor: org.edranor.omnix.feature.catalog.domain.ToolExecutor? = null,
     private val customToolsManager: org.edranor.omnix.core.domain.tools.CustomToolsManager? = null,
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager,
 ) : ViewModel() {
-
     private val _state = MutableStateFlow(CatalogViewState())
     val state: StateFlow<CatalogViewState> = _state.asStateFlow()
 
@@ -67,7 +63,7 @@ class CatalogViewModel(
         }
         viewModelScope.launch {
             categoriesRepository?.getAllCategories()?.collect { cats ->
-                _state.update { 
+                _state.update {
                     val currentActive = it.activeCategoryId
                     val newActive = if (currentActive == null && cats.isNotEmpty()) cats.first().id else currentActive
                     it.copy(categories = cats, activeCategoryId = newActive)
@@ -108,14 +104,28 @@ class CatalogViewModel(
 
         viewModelScope.launch {
             combine(
-                _state.map { org.edranor.omnix.domain.query.SortQueryState(it.searchQuery, 0, it.activeCategoryId, it.sortQuery) }.distinctUntilChanged(),
+                _state.map {
+                    org.edranor.omnix.domain.query.SortQueryState(
+                        it.searchQuery,
+                        0,
+                        it.activeCategoryId,
+                        it.sortQuery,
+                    )
+                }.distinctUntilChanged(),
                 _state.map { it.totalItems }.distinctUntilChanged(),
                 refreshTrigger,
             ) { searchState, _, _ -> searchState }.flatMapLatest { searchState ->
                 _state.update { it.copy(currentPage = 0) }
                 _state.map { it.currentPage }.distinctUntilChanged().map { page ->
                     val offset = page * pageSize
-                    val sortAst = try { org.edranor.omnix.domain.query.SortParser(searchState.sortQuery).parse() ?: emptyList() } catch(e:Exception) { emptyList() }
+                    val sortAst =
+                        try {
+                            org.edranor.omnix.domain.query.SortParser(searchState.sortQuery).parse() ?: emptyList()
+                        } catch (
+                            e: Exception,
+                        ) {
+                            emptyList()
+                        }
 
                     val newItems =
                         if (searchState.query.isBlank()) {
@@ -155,8 +165,6 @@ class CatalogViewModel(
     fun setSortQuery(query: String) {
         _state.update { it.copy(sortQuery = query, currentPage = 0) }
     }
-
-
 
     suspend fun getMatchCount(query: String): Long {
         val categoryId = _state.value.activeCategoryId
@@ -277,7 +285,14 @@ class CatalogViewModel(
         val query = _state.value.searchQuery
         val sortQueryStr = _state.value.sortQuery
         val limit = Long.MAX_VALUE
-        val sortAst = try { org.edranor.omnix.domain.query.SortParser(sortQueryStr).parse() ?: emptyList() } catch(e:Exception) { emptyList() }
+        val sortAst =
+            try {
+                org.edranor.omnix.domain.query.SortParser(sortQueryStr).parse() ?: emptyList()
+            } catch (
+                e: Exception,
+            ) {
+                emptyList()
+            }
 
         return if (query.isBlank()) {
             repository?.searchByAstPaged(null, limit, 0, catId, sortAst) ?: emptyList()
@@ -313,14 +328,16 @@ class CatalogViewModel(
 
     suspend fun exportCsv(): String? {
         val catId = _state.value.activeCategoryId ?: return null
-        val allItems = getAllItemsForExport(catId)
-        return exporter?.exportCsv(allItems, catId)
+        val query = _state.value.searchQuery
+        val sortQueryStr = _state.value.sortQuery
+        return exportUseCases?.exportCsv(catId, query, sortQueryStr)
     }
 
     suspend fun exportJson(includeImages: Boolean = true): String? {
         val catId = _state.value.activeCategoryId ?: return null
-        val allItems = getAllItemsForExport(catId)
-        return jsonExporter?.exportJson(allItems, catId, includeImages)
+        val query = _state.value.searchQuery
+        val sortQueryStr = _state.value.sortQuery
+        return exportUseCases?.exportJson(catId, query, sortQueryStr, includeImages)
     }
 
     fun loadMinorVariants(
@@ -356,10 +373,7 @@ class CatalogViewModel(
         println("[CatalogViewModel] saveImage itemId=$itemId, dataSize=${imageData.size}")
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
             try {
-                repository?.insertImage(
-                    itemId = itemId,
-                    imageData = imageData,
-                )
+                imageManagementUseCases?.saveImage(itemId, imageData)
                 println("[CatalogViewModel] insertImage succeeded! Refreshing list (refreshTrigger was ${refreshTrigger.value})...")
                 refreshTrigger.value += 1
             } catch (e: Exception) {

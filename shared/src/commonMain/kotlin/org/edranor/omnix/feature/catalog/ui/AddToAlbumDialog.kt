@@ -53,11 +53,12 @@ fun AddToAlbumDialog(
     onSuccess: () -> Unit,
     viewModel: AddToAlbumViewModel = koinViewModel(),
 ) {
-    val albums by viewModel.albums.collectAsState()
-    val pages by viewModel.pages.collectAsState()
-    val selectedAlbum by viewModel.selectedAlbum.collectAsState()
-    val selectedPage by viewModel.selectedPage.collectAsState()
-    val isConfirmMode by viewModel.isConfirmMode.collectAsState()
+    val state by viewModel.state.collectAsState()
+    val albums = state.albums
+    val pages = state.pages
+    val selectedAlbum = state.selectedAlbum
+    val selectedPage = state.selectedPage
+    val isConfirmMode = state.isConfirmMode
 
     var albumDropdownExpanded by remember { mutableStateOf(false) }
     var pageDropdownExpanded by remember { mutableStateOf(false) }

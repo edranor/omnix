@@ -108,7 +108,7 @@ class TransformationRulesViewModelTest {
             )
             advanceUntilIdle()
 
-            var rules = viewModel.rules.first()
+            var rules = viewModel.rules.first { it.isNotEmpty() }
             assertEquals(1, rules.size)
             assertEquals("color", rules[0].targetField)
             assertEquals("Red", rules[0].expression)
@@ -126,7 +126,7 @@ class TransformationRulesViewModelTest {
             )
             advanceUntilIdle()
 
-            rules = viewModel.rules.first()
+            rules = viewModel.rules.first { it.isNotEmpty() && it[0].expression == "Blue" }
             assertEquals(1, rules.size)
             assertEquals(ruleId, rules[0].id)
             assertEquals("Blue", rules[0].expression)
@@ -144,14 +144,14 @@ class TransformationRulesViewModelTest {
             )
             advanceUntilIdle()
 
-            var rules = viewModel.rules.first()
+            var rules = viewModel.rules.first { it.isNotEmpty() }
             assertEquals(1, rules.size)
             val ruleId = rules[0].id
 
             viewModel.deleteRule(ruleId)
             advanceUntilIdle()
 
-            rules = viewModel.rules.first()
+            rules = viewModel.rules.first { it.isEmpty() }
             assertTrue(rules.isEmpty())
         }
 }

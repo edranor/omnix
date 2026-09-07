@@ -23,6 +23,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -80,9 +81,9 @@ class CountriesViewModelTest {
 
     @Test
     fun testSetAddingCountry() {
-        assertFalse(viewModel.isAddingCountry.value)
+        assertFalse(viewModel.state.value.isAddingCountry)
         viewModel.setAddingCountry(true)
-        assertTrue(viewModel.isAddingCountry.value)
+        assertTrue(viewModel.state.value.isAddingCountry)
     }
 
     @Test
@@ -91,7 +92,7 @@ class CountriesViewModelTest {
             viewModel.setAddingCountry(true)
             viewModel.saveCountry("United Kingdom", "GB", "UK", emptyMap())
 
-            viewModel.isAddingCountry.first { !it }
+            viewModel.state.map { it.isAddingCountry }.first { !it }
 
             val countries = viewModel.countries.first { it.isNotEmpty() }
             assertEquals(1, countries.size)
@@ -104,17 +105,17 @@ class CountriesViewModelTest {
             viewModel.setAddingCountry(true)
             viewModel.saveCountry("United Kingdom", "GB", "UK", emptyMap())
 
-            viewModel.isAddingCountry.first { !it }
+            viewModel.state.map { it.isAddingCountry }.first { !it }
 
             val countries = viewModel.countries.first { it.isNotEmpty() }
             val country = countries[0]
 
             viewModel.attemptDeleteCountry(country)
-            viewModel.deletingCountry.first { it != null }
-            assertEquals(country, viewModel.deletingCountry.value)
+            viewModel.state.map { it.deletingCountry }.first { it != null }
+            assertEquals(country, viewModel.state.value.deletingCountry)
 
             viewModel.confirmDeleteCountry()
-            viewModel.deletingCountry.first { it == null }
+            viewModel.state.map { it.deletingCountry }.first { it == null }
 
             // Ensure that getAllCountries flow emits the updated list
             var updatedCountries = viewModel.countries.first()
@@ -128,10 +129,10 @@ class CountriesViewModelTest {
     @Test
     fun testSetEditingCountry() =
         runTest {
-            assertNull(viewModel.editingCountry.value)
+            assertNull(viewModel.state.value.editingCountry)
             val country = org.edranor.omnix.feature.referencedata.domain.CountryModel("id", "Name", "code", "shortName")
             viewModel.setEditingCountry(country)
-            assertEquals(country, viewModel.editingCountry.value)
+            assertEquals(country, viewModel.state.value.editingCountry)
         }
 
     @Test
@@ -146,18 +147,18 @@ class CountriesViewModelTest {
             viewModel.attemptDeleteCountry(country)
 
             // Wait for background coroutine to finish
-            viewModel.deletingCountry.first { it == country }
+            viewModel.state.map { it.deletingCountry }.first { it == country }
 
             viewModel.cancelDeleteCountry()
-            viewModel.deletingCountry.first { it == null }
+            viewModel.state.map { it.deletingCountry }.first { it == null }
         }
 
     @Test
     fun testClearError() =
         runTest {
-            assertNull(viewModel.appError.value)
+            assertNull(viewModel.state.value.appError)
             viewModel.clearError()
-            assertNull(viewModel.appError.value)
+            assertNull(viewModel.state.value.appError)
         }
 
     @Test

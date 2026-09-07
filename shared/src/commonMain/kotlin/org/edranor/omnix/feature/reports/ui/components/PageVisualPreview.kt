@@ -35,14 +35,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.edranor.omnix.database.Page_element
-import org.edranor.omnix.database.Printable_album
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.reports.domain.AlbumModel
+import org.edranor.omnix.feature.reports.domain.PageElementModel
 
 @Composable
 fun PageVisualPreview(
-    album: Printable_album?,
-    elements: List<Page_element>,
+    album: AlbumModel?,
+    elements: List<PageElementModel>,
     itemDetails: Map<String, ReferenceItemModel>,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     modifier: Modifier = Modifier,
@@ -54,14 +54,14 @@ fun PageVisualPreview(
         return
     }
 
-    val pageWidthMm = album.page_width ?: 215.9
-    val pageHeightMm = album.page_height ?: 279.4
-    val leftMargin = album.left_margin ?: 20.0
-    val topMargin = album.top_margin ?: 20.0
-    val rightMargin = album.right_margin ?: 20.0
-    val mountBorder = album.mount_border_size ?: 2.0
-    val hSpacing = album.horizontal_spacing ?: 5.0
-    val vSpacing = album.vertical_spacing ?: 5.0
+    val pageWidthMm = album.pageWidth ?: 215.9
+    val pageHeightMm = album.pageHeight ?: 279.4
+    val leftMargin = album.leftMargin ?: 20.0
+    val topMargin = album.topMargin ?: 20.0
+    val rightMargin = album.rightMargin ?: 20.0
+    val mountBorder = album.mountBorderSize ?: 2.0
+    val hSpacing = album.horizontalSpacing ?: 5.0
+    val vSpacing = album.verticalSpacing ?: 5.0
 
     BoxWithConstraints(
         modifier =
@@ -95,7 +95,7 @@ fun PageVisualPreview(
                         .offset(x = (leftMargin * scale).dp, y = (topMargin * scale).dp)
                         .size(
                             width = ((pageWidthMm - leftMargin - rightMargin) * scale).dp,
-                            height = ((pageHeightMm - topMargin - (album.bottom_margin ?: 20.0)) * scale).dp,
+                            height = ((pageHeightMm - topMargin - (album.bottomMargin ?: 20.0)) * scale).dp,
                         )
                         .border(0.5.dp, Color.LightGray.copy(alpha = 0.5f), RectangleShape),
             ) {
@@ -103,16 +103,16 @@ fun PageVisualPreview(
                 var currentY = 0.0
 
                 // Group elements into rows separated by LINE_BREAK or TEXT
-                val rows = mutableListOf<Pair<String, List<org.edranor.omnix.database.Page_element>>>()
-                var currentRow = mutableListOf<org.edranor.omnix.database.Page_element>()
+                val rows = mutableListOf<Pair<String, List<PageElementModel>>>()
+                var currentRow = mutableListOf<PageElementModel>()
                 var currentAlignment = "FS"
 
                 for (element in elements) {
-                    val type = element.element_type.uppercase()
+                    val type = element.elementType.uppercase()
                     if (type == "LINE_BREAK") {
                         rows.add(Pair(currentAlignment, currentRow))
                         currentRow = mutableListOf()
-                        currentAlignment = element.text_alignment ?: "FS"
+                        currentAlignment = element.textAlignment ?: "FS"
                     } else if (type == "TEXT") {
                         if (currentRow.isNotEmpty()) {
                             rows.add(Pair(currentAlignment, currentRow))
@@ -131,11 +131,11 @@ fun PageVisualPreview(
                         continue
                     }
 
-                    val firstType = row.first().element_type.uppercase()
+                    val firstType = row.first().elementType.uppercase()
                     if (firstType == "TEXT") {
                         val element = row.first()
                         val usableWidth = pageWidthMm - leftMargin - rightMargin
-                        val textStr = element.text_content ?: ""
+                        val textStr = element.textContent ?: ""
 
                         Box(
                             modifier =
@@ -157,9 +157,9 @@ fun PageVisualPreview(
                             row.map { element ->
                                 var w = 0.0
                                 var h = 0.0
-                                val type = element.element_type.uppercase()
+                                val type = element.elementType.uppercase()
                                 if (type == "ITEM") {
-                                    val item = itemDetails[element.reference_item_id]
+                                    val item = itemDetails[element.referenceItemId]
                                     w = 40.0
                                     h = 40.0
                                     if (item != null) {
@@ -212,10 +212,10 @@ fun PageVisualPreview(
 
                         row.forEachIndexed { index, element ->
                             val (w, h) = itemDimensions[index]
-                            val type = element.element_type.uppercase()
+                            val type = element.elementType.uppercase()
 
                             if (type == "ITEM") {
-                                val refId = element.reference_item_id
+                                val refId = element.referenceItemId
                                 val item = itemDetails[refId]
                                 val textStr = element.sequence.toString()
                                 val color = Color.LightGray

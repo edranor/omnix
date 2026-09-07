@@ -144,7 +144,7 @@ fun AlbumPageEditorScreen(
                 } else {
                     val element = elements.find { it.id == editingElementId }
                     if (element != null && selectedIds.isNotEmpty()) {
-                        viewModel.updateElement(element.copy(reference_item_id = selectedIds.first()))
+                        viewModel.updateElement(element.copy(referenceItemId = selectedIds.first()))
                     }
                 }
                 showAddItemDialog = false
@@ -182,7 +182,7 @@ fun AlbumPageEditorScreen(
                         } else {
                             val element = elements.find { it.id == editingElementId }
                             if (element != null) {
-                                viewModel.updateElement(element.copy(text_content = newTextContent))
+                                viewModel.updateElement(element.copy(textContent = newTextContent))
                             }
                         }
                         newTextContent = ""
@@ -295,7 +295,7 @@ fun AlbumPageEditorScreen(
                     } else {
                         val element = elements.find { it.id == editingElementId }
                         if (element != null) {
-                            viewModel.updateElement(element.copy(text_alignment = newRowAlignment))
+                            viewModel.updateElement(element.copy(textAlignment = newRowAlignment))
                         }
                     }
                     newRowAlignment = "FS"
@@ -315,8 +315,8 @@ fun AlbumPageEditorScreen(
     var mountingElementId by remember { mutableStateOf<String?>(null) }
     if (mountingElementId != null) {
         val element = elements.find { it.id == mountingElementId }
-        if (element != null && element.reference_item_id != null) {
-            val items by viewModel.getAvailableItemsForMounting(element.reference_item_id).collectAsState(emptyList())
+        if (element != null && element.referenceItemId != null) {
+            val items by viewModel.getAvailableItemsForMounting(element.referenceItemId).collectAsState(emptyList())
             AlertDialog(
                 onDismissRequest = { mountingElementId = null },
                 title = { Text("Mount Inventory Item") },
@@ -474,15 +474,15 @@ fun AlbumPageEditorScreen(
                             onReorder = { from, to -> viewModel.reorderElements(from, to) },
                             onEdit = { element ->
                                 editingElementId = element.id
-                                val typeUpper = element.element_type.uppercase()
+                                val typeUpper = element.elementType.uppercase()
                                 if (typeUpper == "TEXT") {
-                                    newTextContent = element.text_content ?: ""
+                                    newTextContent = element.textContent ?: ""
                                     showAddTextDialog = true
                                 } else if (typeUpper == "SPACER") {
                                     newSpacerWidth = element.width?.toString() ?: "10.0"
                                     showAddSpacerDialog = true
                                 } else if (typeUpper == "LINE_BREAK") {
-                                    newRowAlignment = element.text_alignment ?: "FS"
+                                    newRowAlignment = element.textAlignment ?: "FS"
                                     showAddLineBreakDialog = true
                                 } else if (typeUpper == "ITEM") {
                                     showAddItemDialog = true
@@ -538,15 +538,15 @@ fun AlbumPageEditorScreen(
                                 onReorder = { from, to -> viewModel.reorderElements(from, to) },
                                 onEdit = { element ->
                                     editingElementId = element.id
-                                    val typeUpper = element.element_type.uppercase()
+                                    val typeUpper = element.elementType.uppercase()
                                     if (typeUpper == "TEXT") {
-                                        newTextContent = element.text_content ?: ""
+                                        newTextContent = element.textContent ?: ""
                                         showAddTextDialog = true
                                     } else if (typeUpper == "SPACER") {
                                         newSpacerWidth = element.width?.toString() ?: "10.0"
                                         showAddSpacerDialog = true
                                     } else if (typeUpper == "LINE_BREAK") {
-                                        newRowAlignment = element.text_alignment ?: "FS"
+                                        newRowAlignment = element.textAlignment ?: "FS"
                                         showAddLineBreakDialog = true
                                     } else if (typeUpper == "ITEM") {
                                         showAddItemDialog = true
@@ -570,15 +570,15 @@ fun AlbumPageEditorScreen(
 
 @Composable
 fun AlbumElementsList(
-    elements: List<org.edranor.omnix.database.Page_element>,
+    elements: List<org.edranor.omnix.feature.reports.domain.PageElementModel>,
     itemDetails: Map<String, org.edranor.omnix.feature.catalog.domain.ReferenceItemModel>,
     availableCounts: Map<String, Int>,
     onViewItemDetail: (String) -> Unit,
     onReorder: ((from: Int, to: Int) -> Unit)? = null,
     onDelete: (String) -> Unit,
-    onEdit: (org.edranor.omnix.database.Page_element) -> Unit,
-    onMount: (org.edranor.omnix.database.Page_element) -> Unit,
-    onUnmount: (org.edranor.omnix.database.Page_element) -> Unit,
+    onEdit: (org.edranor.omnix.feature.reports.domain.PageElementModel) -> Unit,
+    onMount: (org.edranor.omnix.feature.reports.domain.PageElementModel) -> Unit,
+    onUnmount: (org.edranor.omnix.feature.reports.domain.PageElementModel) -> Unit,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
     if (elements.isEmpty()) {
@@ -638,7 +638,7 @@ fun AlbumElementsList(
                                         .draggableHandle(),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            val typeUpper = element.element_type.uppercase()
+                            val typeUpper = element.elementType.uppercase()
                             val icon =
                                 when (typeUpper) {
                                     "ITEM" -> Icons.Outlined.PostAdd
@@ -647,7 +647,7 @@ fun AlbumElementsList(
                                     "LINE_BREAK" -> Icons.Outlined.ArrowDownward
                                     else -> Icons.Outlined.PostAdd
                                 }
-                            val catalogItem = if (typeUpper == "ITEM") itemDetails[element.reference_item_id] else null
+                            val catalogItem = if (typeUpper == "ITEM") itemDetails[element.referenceItemId] else null
                             if (catalogItem != null) {
                                 org.edranor.omnix.feature.catalog.ui.CatalogItemImage(
                                     item = catalogItem,
@@ -666,7 +666,7 @@ fun AlbumElementsList(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 if (typeUpper == "ITEM") {
-                                    val item = itemDetails[element.reference_item_id]
+                                    val item = itemDetails[element.referenceItemId]
                                     Text(
                                         text = "${element.sequence}. Item: ${item?.catalogCode ?: "Unknown"}",
                                         style = MaterialTheme.typography.bodyLarge,
@@ -676,14 +676,14 @@ fun AlbumElementsList(
                                         text = "Issued: ${item?.issueDate ?: "N/A"}, Denomination: ${item?.displayFaceValue ?: "N/A"}",
                                         style = MaterialTheme.typography.bodySmall,
                                     )
-                                    if (element.inventory_item_id != null) {
+                                    if (element.inventoryItemId != null) {
                                         Text(
                                             text = "Mounted ✓",
                                             color = MaterialTheme.colorScheme.primary,
                                             style = MaterialTheme.typography.labelSmall,
                                         )
                                     } else {
-                                        val count = element.reference_item_id?.let { availableCounts[it] } ?: 0
+                                        val count = element.referenceItemId?.let { availableCounts[it] } ?: 0
                                         Text(
                                             text = if (count > 0) "Empty ($count available)" else "Empty (0 available)",
                                             color = MaterialTheme.colorScheme.error,
@@ -692,12 +692,12 @@ fun AlbumElementsList(
                                     }
                                 } else {
                                     Text(
-                                        text = "${element.sequence}. ${element.element_type}",
+                                        text = "${element.sequence}. ${element.elementType}",
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                                     )
                                     when (typeUpper) {
-                                        "TEXT" -> Text("Text: ${element.text_content ?: ""}", style = MaterialTheme.typography.bodySmall)
+                                        "TEXT" -> Text("Text: ${element.textContent ?: ""}", style = MaterialTheme.typography.bodySmall)
                                         "SPACER" -> {
                                             val w = element.width ?: 10.0
                                             if (w < 0) {
@@ -709,7 +709,7 @@ fun AlbumElementsList(
                                         "LINE_BREAK" -> {
                                             @Suppress("ComplexCondition")
                                             val style =
-                                                when (element.text_alignment) {
+                                                when (element.textAlignment) {
                                                     "ES" -> "Spread Equally"
                                                     "LS" -> "Left Align"
                                                     else -> "Center (Fixed Gap)"
@@ -731,12 +731,12 @@ fun AlbumElementsList(
                             if (typeUpper == "ITEM") {
                                 TooltipIconButton(
                                     text = "View Catalog Item Details",
-                                    onClick = { element.reference_item_id?.let { onViewItemDetail(it) } },
+                                    onClick = { element.referenceItemId?.let { onViewItemDetail(it) } },
                                     icon = Icons.Outlined.Info,
                                 )
 
-                                if (element.inventory_item_id == null) {
-                                    val count = element.reference_item_id?.let { availableCounts[it] } ?: 0
+                                if (element.inventoryItemId == null) {
+                                    val count = element.referenceItemId?.let { availableCounts[it] } ?: 0
                                     TooltipIconButton(
                                         text = "Mount Inventory Item",
                                         onClick = { onMount(element) },

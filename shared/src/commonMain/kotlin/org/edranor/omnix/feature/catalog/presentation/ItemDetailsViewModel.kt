@@ -51,9 +51,10 @@ class ItemDetailsViewModel(
     private val customToolsManager: CustomToolsManager? = null,
     private val toolExecutor: ToolExecutor? = null,
     private val databaseSettingsRepository: org.edranor.omnix.data.repository.DatabaseSettingsRepository? = null,
+    private val imageManagementUseCases: org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases? = null,
+    private val searchUseCases: org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases? = null,
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager,
 ) : ViewModel() {
-
     private val _state = MutableStateFlow(ItemDetailsViewState())
     val state: StateFlow<ItemDetailsViewState> = _state.asStateFlow()
 
@@ -178,17 +179,7 @@ class ItemDetailsViewModel(
         query: String,
         categoryId: String?,
     ): List<ReferenceItemModel> {
-        if (query.isBlank()) return emptyList()
-        return try {
-            val ast = org.edranor.omnix.domain.query.QueryParser(query).parse()
-            if (ast != null) {
-                referenceItemsRepository.searchByAstPaged(ast, 50, 0, categoryId, emptyList())
-            } else {
-                referenceItemsRepository.searchReferenceItemsPaged(query, 50, 0, categoryId).firstOrNull() ?: emptyList()
-            }
-        } catch (e: Exception) {
-            referenceItemsRepository.searchReferenceItemsPaged(query, 50, 0, categoryId).firstOrNull() ?: emptyList()
-        }
+        return searchUseCases?.searchReferenceItems(query, categoryId) ?: emptyList()
     }
 
     fun initNavigation(
@@ -223,9 +214,12 @@ class ItemDetailsViewModel(
             referenceItemsRepository.getReferenceItemById(id).collect { item ->
                 _state.update {
                     val navState = it.navigationState
-                    val newNavState = if (item != null && navState.itemIds.isNotEmpty()) {
-                        navState.copy(currentIndex = navState.itemIds.indexOf(item.id))
-                    } else navState
+                    val newNavState =
+                        if (item != null && navState.itemIds.isNotEmpty()) {
+                            navState.copy(currentIndex = navState.itemIds.indexOf(item.id))
+                        } else {
+                            navState
+                        }
                     it.copy(item = item, navigationState = newNavState)
                 }
 
@@ -236,7 +230,7 @@ class ItemDetailsViewModel(
                         try {
                             val rawRules = coreSchemaManager?.parseSchema(schemaStr) ?: emptyList()
                             val rules = coreSchemaManager.normalizeCategorySchema(rawRules)
-                            
+
                             val autocompleteMap = mutableMapOf<String, List<String>>()
                             rules.filter {
                                 it.autocomplete || it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS || it.name.equals("denomination", ignoreCase = true)
@@ -337,39 +331,41 @@ class ItemDetailsViewModel(
     ) {
         val currentItem = _state.value.item ?: return
 
-        val updatedDetails = currentItem.details.toMutableMap().apply {
-            val existingUserAddedKeys =
-                currentItem.details["_user_added_keys"]?.let {
-                    it.split(",").filter { key -> key.isNotBlank() }.toSet()
-                } ?: emptySet()
+        val updatedDetails =
+            currentItem.details.toMutableMap().apply {
+                val existingUserAddedKeys =
+                    currentItem.details["_user_added_keys"]?.let {
+                        it.split(",").filter { key -> key.isNotBlank() }.toSet()
+                    } ?: emptySet()
 
-            val newlyAddedKeys = updatedDetailsMap.keys.filter { !currentItem.details.containsKey(it) }
-            val allUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
-            val finalUserAddedKeys = allUserAddedKeys.filter { updatedDetailsMap.containsKey(it) }
+                val newlyAddedKeys = updatedDetailsMap.keys.filter { !currentItem.details.containsKey(it) }
+                val allUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
+                val finalUserAddedKeys = allUserAddedKeys.filter { updatedDetailsMap.containsKey(it) }
 
-            val reverseAliasMap =
-                _state.value.validationRules.flatMap { rule ->
-                    (rule.import_aliases ?: emptyList()).map { alias -> alias to rule.name }
-                }.toMap()
+                val reverseAliasMap =
+                    _state.value.validationRules.flatMap { rule ->
+                        (rule.import_aliases ?: emptyList()).map { alias -> alias to rule.name }
+                    }.toMap()
 
-            // Keep if it was NOT user-added (original keys are never deleted)
-            val keysToRemove = keys.filter { key ->
-                val primaryKey = reverseAliasMap[key] ?: key
-                !updatedDetailsMap.containsKey(primaryKey) && (primaryKey in existingUserAddedKeys || key in existingUserAddedKeys)
-            }.toList()
-            keysToRemove.forEach { remove(it) }
+                // Keep if it was NOT user-added (original keys are never deleted)
+                val keysToRemove =
+                    keys.filter { key ->
+                        val primaryKey = reverseAliasMap[key] ?: key
+                        !updatedDetailsMap.containsKey(primaryKey) && (primaryKey in existingUserAddedKeys || key in existingUserAddedKeys)
+                    }.toList()
+                keysToRemove.forEach { remove(it) }
 
-            // Then overwrite/add the ones from the editor map
-            updatedDetailsMap.forEach { (key, value) ->
-                if (value.isNotBlank()) put(key, value)
+                // Then overwrite/add the ones from the editor map
+                updatedDetailsMap.forEach { (key, value) ->
+                    if (value.isNotBlank()) put(key, value)
+                }
+
+                if (finalUserAddedKeys.isNotEmpty()) {
+                    put("_user_added_keys", finalUserAddedKeys.joinToString(","))
+                } else {
+                    remove("_user_added_keys")
+                }
             }
-
-            if (finalUserAddedKeys.isNotEmpty()) {
-                put("_user_added_keys", finalUserAddedKeys.joinToString(","))
-            } else {
-                remove("_user_added_keys")
-            }
-        }
 
         val updatedItemContext =
             currentItem.copy(
@@ -383,9 +379,10 @@ class ItemDetailsViewModel(
                 org.edranor.omnix.feature.catalog.domain.ReferenceItemModel.serializer(),
                 updatedItemContext,
             ) as kotlinx.serialization.json.JsonObject
-        val detailsJsonObject = kotlinx.serialization.json.JsonObject(
-            updatedDetails.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }
-        )
+        val detailsJsonObject =
+            kotlinx.serialization.json.JsonObject(
+                updatedDetails.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
+            )
         val finalDetailsWithDerived =
             org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
                 detailsJsonObject,
@@ -437,19 +434,21 @@ class ItemDetailsViewModel(
 
         if (assign) tagsList.add(tag) else tagsList.remove(tag)
 
-        val updatedDetails = currentItem.details.toMutableMap().apply {
-            val newThemes = tagsList.joinToString(", ")
-            put(fieldName, newThemes)
-        }
+        val updatedDetails =
+            currentItem.details.toMutableMap().apply {
+                val newThemes = tagsList.joinToString(", ")
+                put(fieldName, newThemes)
+            }
 
         val contextJson =
             kotlinx.serialization.json.Json.encodeToJsonElement(
                 org.edranor.omnix.feature.catalog.domain.ReferenceItemModel.serializer(),
                 currentItem,
             ) as kotlinx.serialization.json.JsonObject
-        val detailsJsonObject = kotlinx.serialization.json.JsonObject(
-            updatedDetails.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }
-        )
+        val detailsJsonObject =
+            kotlinx.serialization.json.JsonObject(
+                updatedDetails.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
+            )
         val finalDetailsWithDerived =
             org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
                 detailsJsonObject,
@@ -479,15 +478,7 @@ class ItemDetailsViewModel(
         val currentItem = _state.value.item ?: return
         viewModelScope.launch {
             try {
-                val images = _state.value.itemImages
-                val maxSort = if (images.isNotEmpty()) images.maxOf { it.sortOrder } else 0L
-                referenceItemsRepository.insertImage(
-                    itemId = currentItem.id,
-                    imageData = imageData,
-                    isPrimary = images.isEmpty(),
-                    isAltImage = if (isAltImage) 1L else 0L,
-                    sortOrder = maxSort + 1,
-                )
+                imageManagementUseCases?.addImage(currentItem.id, imageData, isAltImage)
                 loadItem(currentItem.id)
             } catch (e: Exception) {
                 _uiEvents.emit("Error adding image to DB: ${e.message}")
@@ -501,7 +492,7 @@ class ItemDetailsViewModel(
     ) {
         viewModelScope.launch {
             try {
-                referenceItemsRepository.setAltImage(imageId, isAltImage)
+                imageManagementUseCases?.toggleAltImage(imageId, isAltImage)
                 val images = referenceItemsRepository.getImagesForReferenceItem(_state.value.item?.id ?: "").firstOrNull() ?: emptyList()
                 _state.update { it.copy(itemImages = images) }
             } catch (e: Exception) {
@@ -512,7 +503,7 @@ class ItemDetailsViewModel(
 
     fun deleteImage(imageId: String) {
         viewModelScope.launch {
-            referenceItemsRepository.deleteReferenceItemImage(imageId)
+            imageManagementUseCases?.deleteImage(imageId)
             _state.value.item?.id?.let { loadItem(it) }
         }
     }
@@ -520,28 +511,14 @@ class ItemDetailsViewModel(
     fun setPrimaryImage(imageId: String) {
         viewModelScope.launch {
             val currentItem = _state.value.item ?: return@launch
-            val images = _state.value.itemImages
-            val selectedImage = images.find { it.id == imageId }
-            if (selectedImage != null) {
-                // Move selected image to sort_order = 0, shift others up
-                referenceItemsRepository.updateImageSortOrder(imageId, 0)
-                var currentSort = 1L
-                for (img in images) {
-                    if (img.id != imageId) {
-                        referenceItemsRepository.updateImageSortOrder(img.id, currentSort)
-                        currentSort++
-                    }
-                }
-                loadItem(currentItem.id)
-            }
+            imageManagementUseCases?.setPrimaryImage(currentItem.id, imageId)
+            loadItem(currentItem.id)
         }
     }
 
     fun reorderImages(imageIds: List<String>) {
         viewModelScope.launch {
-            imageIds.forEachIndexed { index, id ->
-                referenceItemsRepository.updateImageSortOrder(id, index.toLong())
-            }
+            imageManagementUseCases?.reorderImages(imageIds)
             _state.value.item?.id?.let { loadItem(it) }
         }
     }

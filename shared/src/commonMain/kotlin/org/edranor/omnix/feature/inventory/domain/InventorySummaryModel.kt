@@ -11,7 +11,7 @@ data class InventorySummaryModel(
     val purchasePrice: Double?,
     val acquisitionDate: String?,
     val locationName: String?,
-    val quantity: Double?
+    val quantity: Double?,
 )
 
 fun GetInventorySummaryForReferenceItem.toDomainModel(): InventorySummaryModel {
@@ -22,6 +22,6 @@ fun GetInventorySummaryForReferenceItem.toDomainModel(): InventorySummaryModel {
         purchasePrice = purchase_price,
         acquisitionDate = acquisition_date,
         locationName = location_name,
-        quantity = quantity?.toDouble()
+        quantity = quantity?.toDouble(),
     )
 }

@@ -19,7 +19,6 @@ package org.edranor.omnix.feature.catalog.domain
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import org.edranor.omnix.database.Reference_item
 
 /**
@@ -115,7 +114,6 @@ data class ReferenceItemModel(
     val images: List<String> = emptyList(),
     val details: Map<String, String>,
 ) : TableRowData {
-
     override val referenceItem: ReferenceItemModel
         get() = this
     override val inventoryStatus: String? = null
@@ -211,11 +209,13 @@ private fun parseDetailsJson(jsonString: String?): Map<String, String> {
     return try {
         val jsonElement = Json.parseToJsonElement(jsonString)
         if (jsonElement is kotlinx.serialization.json.JsonObject) {
-            jsonElement.mapValues { 
+            jsonElement.mapValues {
                 val v = it.value
                 if (v is kotlinx.serialization.json.JsonPrimitive && v.isString) v.content else v.toString()
             }
-        } else emptyMap()
+        } else {
+            emptyMap()
+        }
     } catch (e: Exception) {
         emptyMap()
     }

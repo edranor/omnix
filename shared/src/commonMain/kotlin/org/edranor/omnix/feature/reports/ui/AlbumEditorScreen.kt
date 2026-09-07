@@ -85,7 +85,7 @@ fun AlbumEditorScreen(
     val templates by viewModel.templates.collectAsState()
     val datasets by viewModel.datasets.collectAsState()
 
-    var pageToEdit by remember { mutableStateOf<org.edranor.omnix.database.Printable_page?>(null) }
+    var pageToEdit by remember { mutableStateOf<org.edranor.omnix.feature.reports.domain.PageModel?>(null) }
     var editPageTitle by remember { mutableStateOf("") }
     var editPageHeader by remember { mutableStateOf("") }
     var editPageSubHeader by remember { mutableStateOf("") }
@@ -121,11 +121,11 @@ fun AlbumEditorScreen(
     if (pageToEdit != null) {
         androidx.compose.runtime.LaunchedEffect(pageToEdit) {
             editPageTitle = pageToEdit?.title ?: ""
-            editPageHeader = pageToEdit?.header_ ?: ""
-            editPageSubHeader = pageToEdit?.sub_header ?: ""
+            editPageHeader = pageToEdit?.header ?: ""
+            editPageSubHeader = pageToEdit?.subHeader ?: ""
             editPageFooter = pageToEdit?.footer ?: ""
-            editSelectedDataset = pageToEdit?.dataset_id
-            editSelectedTemplate = pageToEdit?.template_filename
+            editSelectedDataset = pageToEdit?.datasetId
+            editSelectedTemplate = pageToEdit?.templateFilename
         }
         AlertDialog(
             onDismissRequest = { pageToEdit = null },
@@ -242,11 +242,11 @@ fun AlbumEditorScreen(
                         viewModel.updatePage(
                             it.copy(
                                 title = editPageTitle.takeIf { t -> t.isNotBlank() },
-                                header_ = editPageHeader.takeIf { t -> t.isNotBlank() },
-                                sub_header = editPageSubHeader.takeIf { t -> t.isNotBlank() },
+                                header = editPageHeader.takeIf { t -> t.isNotBlank() },
+                                subHeader = editPageSubHeader.takeIf { t -> t.isNotBlank() },
                                 footer = editPageFooter.takeIf { t -> t.isNotBlank() },
-                                dataset_id = editSelectedDataset,
-                                template_filename = editSelectedTemplate,
+                                datasetId = editSelectedDataset,
+                                templateFilename = editSelectedTemplate,
                             ),
                         )
                     }
@@ -358,8 +358,8 @@ fun AlbumEditorScreen(
                                 IconButton(onClick = {
                                     pageToEdit = page
                                     editPageTitle = page.title ?: ""
-                                    editPageHeader = page.header_ ?: ""
-                                    editPageSubHeader = page.sub_header ?: ""
+                                    editPageHeader = page.header ?: ""
+                                    editPageSubHeader = page.subHeader ?: ""
                                     editPageFooter = page.footer ?: ""
                                 }) {
                                     Icon(
