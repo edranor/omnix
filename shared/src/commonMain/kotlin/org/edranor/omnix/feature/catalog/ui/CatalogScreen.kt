@@ -241,9 +241,9 @@ fun CatalogScreen(
                 showSortBar = showSortBar,
                 onOpenDrawer = onOpenDrawer,
                 onQuickSwitch = onQuickSwitch,
-                onSetActiveCategory = { viewModel.setActiveCategory(it) },
-                onSetSearchQuery = { viewModel.setSearchQuery(it) },
-                onSetSortQuery = { viewModel.setSortQuery(it) },
+                onSetActiveCategory = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetActiveCategory(it)) },
+                onSetSearchQuery = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(it)) },
+                onSetSortQuery = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSortQuery(it)) },
                 onSetLayoutMode = { layoutViewModel.layoutManager.setLayoutMode(it) },
                 onShowManageDatasetsDialog = { showManageDatasetsDialog = true },
                 onShowSaveDatasetDialog = { showSaveDatasetDialog = true },
@@ -296,512 +296,86 @@ fun CatalogScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 androidx.compose.animation.AnimatedVisibility(visible = showSearchBar) {
-                    val trailingIcons: @Composable () -> Unit = {
-                        androidx.compose.foundation.layout.Row {
-                            TooltipBox(
-                                positionProvider =
-                                    TooltipDefaults.rememberTooltipPositionProvider(
-                                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                    ),
-                                tooltip = {
-                                    PlainTooltip {
-                                        Text(
-                                            if (searchModeRawText) "Switch to Visual Search" else "Switch to Raw Query",
-                                        )
-                                    }
-                                },
-                                state = rememberTooltipState(),
-                            ) {
-                                IconButton(onClick = { searchModeRawText = !searchModeRawText }) {
-                                    val icon =
-                                        if (searchModeRawText) {
-                                            Icons.Outlined.ViewAgenda
-                                        } else {
-                                            Icons.Outlined.Code
-                                        }
-                                    androidx.compose.material3.Icon(
-                                        imageVector = icon,
-                                        contentDescription = "Toggle Search Mode",
-                                    )
-                                }
-                            }
-
-                            if (searchQuery.isNotEmpty()) {
-                                TooltipBox(
-                                    positionProvider =
-                                        TooltipDefaults.rememberTooltipPositionProvider(
-                                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                        ),
-                                    tooltip = { PlainTooltip { Text("Clear search") } },
-                                    state = rememberTooltipState(),
-                                ) {
-                                    IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                                        androidx.compose.material3.Icon(
-                                            imageVector = Icons.Outlined.Clear,
-                                            contentDescription = "Clear search",
-                                        )
-                                    }
-                                }
-                            }
-                            TooltipBox(
-                                positionProvider =
-                                    TooltipDefaults.rememberTooltipPositionProvider(
-                                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                    ),
-                                tooltip = { PlainTooltip { Text("Search Builder") } },
-                                state = rememberTooltipState(),
-                            ) {
-                                IconButton(onClick = { showAdvancedSearch = true }) {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = Icons.Outlined.Tune,
-                                        contentDescription = "Search Builder",
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (searchModeRawText) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { viewModel.setSearchQuery(it) },
-                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
-                            placeholder = { Text(stringResource(Res.string.search_by_title_or_year)) },
-                            singleLine = true,
-                            trailingIcon = trailingIcons,
-                        )
-                    } else {
-                        val chips =
-                            remember(searchQuery) {
-                                if (searchQuery.isBlank()) {
-                                    emptyList()
-                                } else {
-                                    try {
-                                        val ast = QueryParser(searchQuery).parse()
-
-                                        fun flattenAst(ast: QueryExpr?): List<Any> {
-                                            if (ast == null) return emptyList()
-                                            return when (ast) {
-                                                is QueryExpr.And -> flattenAst(ast.left) + flattenAst(ast.right)
-                                                is QueryExpr.Or -> flattenAst(ast.left) + listOf("OR") + flattenAst(ast.right)
-                                                else -> listOf(ast)
-                                            }
-                                        }
-                                        flattenAst(ast)
-                                    } catch (e: Exception) {
-                                        listOf(searchQuery)
-                                    }
-                                }
-                            }
-
-                        OutlinedTextField(
-                            value = "",
-                            onValueChange = {},
-                            modifier =
-                                Modifier.fillMaxWidth().padding(
-                                    bottom = Dimens.paddingMedium,
-                                ).clickable { showAdvancedSearch = true },
-                            readOnly = true,
-                            enabled = false,
-                            colors =
-                                androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                                    disabledBorderColor = MaterialTheme.colorScheme.outline,
-                                    disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                                    disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                            placeholder = {
-                                if (chips.isEmpty()) {
-                                    Text(stringResource(Res.string.search_by_title_or_year))
-                                } else {
-                                    androidx.compose.foundation.lazy.LazyRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        items(chips.size) { index ->
-                                            when (val item = chips[index]) {
-                                                "OR" -> {
-                                                    Text(
-                                                        "OR",
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        color = MaterialTheme.colorScheme.primary,
-                                                    )
-                                                }
-                                                is QueryExpr.Condition -> {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(16.dp),
-                                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
-                                                    ) {
-                                                        androidx.compose.foundation.layout.Row(
-                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                        ) {
-                                                            Text(item.field, fontWeight = FontWeight.Bold)
-                                                            Text(
-                                                                " ${item.operator} ",
-                                                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                                            )
-                                                            val displayValue =
-                                                                if (item.value is Double && item.value % 1.0 == 0.0) {
-                                                                    item.value.toLong().toString()
-                                                                } else if (item.value is Float && item.value % 1.0f == 0.0f) {
-                                                                    item.value.toLong().toString()
-                                                                } else {
-                                                                    item.value.toString()
-                                                                }
-                                                            Text(displayValue)
-                                                        }
-                                                    }
-                                                }
-                                                is QueryExpr.TextSearch -> {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(16.dp),
-                                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f)),
-                                                    ) {
-                                                        androidx.compose.foundation.layout.Row(
-                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                        ) {
-                                                            androidx.compose.material3.Icon(
-                                                                imageVector = Icons.Outlined.Search,
-                                                                contentDescription = null,
-                                                                modifier = Modifier.size(16.dp),
-                                                                tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
-                                                            )
-                                                            Spacer(modifier = Modifier.width(4.dp))
-                                                            Text("\"${item.query}\"")
-                                                        }
-                                                    }
-                                                }
-                                                else -> {
-                                                    androidx.compose.material3.AssistChip(
-                                                        onClick = { showAdvancedSearch = true },
-                                                        label = { Text(item.toString()) },
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                            trailingIcon = trailingIcons,
-                        )
-                    }
+                    org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar(
+                        searchQuery = searchQuery,
+                        searchChips = state.searchChips,
+                        searchModeRawText = searchModeRawText,
+                        onSearchModeRawTextChange = { searchModeRawText = it },
+                        onSearchQueryChange = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(it)) },
+                        onShowAdvancedSearch = { showAdvancedSearch = true },
+                    )
                 }
 
                 androidx.compose.animation.AnimatedVisibility(visible = showSortBar) {
-                    val sortTrailingIcons: @Composable () -> Unit = {
-                        androidx.compose.foundation.layout.Row {
-                            TooltipBox(
-                                positionProvider =
-                                    TooltipDefaults.rememberTooltipPositionProvider(
-                                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                    ),
-                                tooltip = {
-                                    PlainTooltip {
-                                        Text(
-                                            if (sortModeRawText) "Switch to Visual Sort" else "Switch to Raw Query",
-                                        )
-                                    }
-                                },
-                                state = rememberTooltipState(),
-                            ) {
-                                IconButton(onClick = { sortModeRawText = !sortModeRawText }) {
-                                    val icon =
-                                        if (sortModeRawText) {
-                                            Icons.Outlined.ViewAgenda
-                                        } else {
-                                            Icons.Outlined.Code
-                                        }
-                                    androidx.compose.material3.Icon(
-                                        imageVector = icon,
-                                        contentDescription = "Toggle Sort Mode",
-                                    )
-                                }
-                            }
-
-                            if (sortQuery.isNotEmpty()) {
-                                TooltipBox(
-                                    positionProvider =
-                                        TooltipDefaults.rememberTooltipPositionProvider(
-                                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                        ),
-                                    tooltip = { PlainTooltip { Text("Clear sort") } },
-                                    state = rememberTooltipState(),
-                                ) {
-                                    IconButton(onClick = { viewModel.setSortQuery("") }) {
-                                        androidx.compose.material3.Icon(
-                                            imageVector = Icons.Outlined.Clear,
-                                            contentDescription = "Clear sort",
-                                        )
-                                    }
-                                }
-                            }
-                            TooltipBox(
-                                positionProvider =
-                                    TooltipDefaults.rememberTooltipPositionProvider(
-                                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                                    ),
-                                tooltip = { PlainTooltip { Text("Sort Builder") } },
-                                state = rememberTooltipState(),
-                            ) {
-                                IconButton(onClick = { showAdvancedSort = true }) {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = Icons.Outlined.Tune,
-                                        contentDescription = "Sort Builder",
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (sortModeRawText) {
-                        OutlinedTextField(
-                            value = sortQuery,
-                            onValueChange = { viewModel.setSortQuery(it) },
-                            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
-                            placeholder = { Text("Sort by field (e.g. Title ASC, Year DESC)") },
-                            singleLine = true,
-                            trailingIcon = sortTrailingIcons,
-                        )
-                    } else {
-                        val sortChips =
-                            remember(sortQuery) {
-                                if (sortQuery.isBlank()) {
-                                    emptyList()
-                                } else {
-                                    try {
-                                        org.edranor.omnix.domain.query.SortParser(sortQuery).parse()
-                                    } catch (e: Exception) {
-                                        emptyList()
-                                    }
-                                }
-                            }
-
-                        OutlinedTextField(
-                            value = "",
-                            onValueChange = {},
-                            modifier =
-                                Modifier.fillMaxWidth().padding(
-                                    bottom = Dimens.paddingMedium,
-                                ).clickable { showAdvancedSort = true },
-                            readOnly = true,
-                            enabled = false,
-                            colors =
-                                androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                                    disabledBorderColor = MaterialTheme.colorScheme.outline,
-                                    disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                                    disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                            placeholder = {
-                                if (sortChips.isEmpty()) {
-                                    Text("Sort by field (e.g. Title ASC, Year DESC)")
-                                } else {
-                                    androidx.compose.foundation.lazy.LazyRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        items(sortChips.size) { index ->
-                                            val item = sortChips[index]
-                                            Surface(
-                                                shape = RoundedCornerShape(16.dp),
-                                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)),
-                                            ) {
-                                                androidx.compose.foundation.layout.Row(
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    Text(item.field, fontWeight = FontWeight.Bold)
-                                                    Text(
-                                                        " ${if (item.isAscending) "ASC" else "DESC"} ",
-                                                        color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.7f),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                            trailingIcon = sortTrailingIcons,
-                        )
-                    }
+                    org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar(
+                        sortQuery = sortQuery,
+                        sortChips = state.sortChips,
+                        sortModeRawText = sortModeRawText,
+                        onSortModeRawTextChange = { sortModeRawText = it },
+                        onSortQueryChange = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSortQuery(it)) },
+                        onShowAdvancedSort = { showAdvancedSort = true },
+                    )
                 }
 
                 val currentItems = items
-                if (currentItems == null) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-                    ) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            modifier = Modifier.padding(bottom = Dimens.paddingMedium),
-                        )
-                        Text(
-                            text = "Opening database...",
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                    }
-                } else if (currentItems.isEmpty()) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-                    ) {
-                        if (searchQuery.isBlank()) {
-                            Text(
-                                text = if (activeCategoryId == null) "No items in the database yet." else "No items in this category yet.",
-                                style = MaterialTheme.typography.titleLarge,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.padding(bottom = Dimens.paddingMedium),
-                            )
-                            androidx.compose.material3.Button(
-                                onClick = onImportRequested,
-                                modifier = Modifier.padding(bottom = 16.dp),
-                                contentPadding =
-                                    androidx.compose.foundation.layout.PaddingValues(
-                                        horizontal = 24.dp,
-                                        vertical = 12.dp,
-                                    ),
-                            ) {
-                                Text("Import CSV", style = MaterialTheme.typography.titleMedium)
-                            }
-                        } else {
-                            Text(
-                                text = "No matching items found.",
-                                style = MaterialTheme.typography.titleMedium,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.padding(bottom = 16.dp),
-                            )
-                            androidx.compose.material3.Button(onClick = { viewModel.setSearchQuery("") }) {
-                                Text("Clear Search Filters")
-                            }
-                        }
-                    }
+                if (currentItems == null || currentItems.isEmpty()) {
+                    org.edranor.omnix.feature.catalog.ui.components.CatalogEmptyState(
+                        items = currentItems,
+                        searchQuery = searchQuery,
+                        activeCategoryId = activeCategoryId,
+                        onImportRequested = onImportRequested,
+                        onClearSearchFilters = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery("")) },
+                    )
                 } else {
                     val listState = rememberLazyListState()
-                    val onNextPage = { if (currentPage < totalPages - 1) viewModel.setPage(currentPage + 1) }
-                    val onPrevPage = { if (currentPage > 0) viewModel.setPage(currentPage - 1) }
+                    val onNextPage = { if (currentPage < totalPages - 1) viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetPage(currentPage + 1)) }
 
-                    when (layoutMode) {
-                        org.edranor.omnix.ui.components.table.LayoutMode.TABLE -> {
-                            DataTableView(
-                                items = currentItems,
-                                visibleColumns = tableVisibleColumns,
-                                columnAlignments = columnAlignments,
-                                columnWeights = columnWeights,
-                                columnAbbreviations = tableColumnAbbreviations,
-                                listState = listState,
-                                onNextPage = onNextPage,
-                                variantCache = variantCache,
-                                onLoadMajorVariants = viewModel::loadMajorVariants,
-                                onLoadMinorVariants = viewModel::loadMinorVariants,
-                                onLoadOverprintVariants = viewModel::loadOverprintVariants,
-                                tableTitleFieldCount = tableTitleFieldCount,
-                                tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
-                                tableColumnSpacing = tableColumnSpacing,
-                                onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
-                                onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                                imageBackground = layoutState.tableSettings.imageBackground ?: layoutState.defaultImageBackground,
-                                onDeleteReferenceItem = {
-                                        id ->
-                                    viewModel.deleteReferenceItem(id, onError = {
-                                            msg ->
-                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
-                                    })
-                                },
-                                onViewReferenceItem = { id -> onViewItem(id, false) },
-                                onAddToInventory = {
-                                        id ->
-                                    allocationItemId = id
-                                    initialAllocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
-                                },
-                                onAddToWishlist = {
-                                        id ->
-                                    allocationItemId = id
-                                    initialAllocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED
-                                },
-                                onAddToAlbum = {
-                                        id ->
-                                    addToAlbumItemId = id
-                                },
-                                tools = tools,
-                                onExecuteTool = { tool, item -> viewModel.executeTool(tool, item) },
-                            )
-                        }
-                        org.edranor.omnix.ui.components.table.LayoutMode.CARD -> {
-                            CatalogCardView(
-                                items = currentItems,
-                                visibleColumns = cardVisibleColumns,
-                                columnAbbreviations = cardColumnAbbreviations,
-                                onNextPage = onNextPage,
-                                variantCache = variantCache,
-                                onLoadMajorVariants = viewModel::loadMajorVariants,
-                                onLoadMinorVariants = viewModel::loadMinorVariants,
-                                onLoadOverprintVariants = viewModel::loadOverprintVariants,
-                                cardShowImages = cardShowImages,
-                                cardTitleFieldCount = cardTitleFieldCount,
-                                cardTitleFontSize = cardTitleFontSize,
-                                cardTitleSpacing = cardTitleSpacing,
-                                cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
-                                cardColumnSpacing = cardColumnSpacing,
-                                cardImageSpacing = cardImageSpacing,
-                                cardImageSize = cardImageSize,
-                                cardMaxHeight = cardMaxHeight,
-                                imageBackground = layoutState.cardSettings.imageBackground ?: layoutState.defaultImageBackground,
-                                onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
-                                onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                                onDeleteReferenceItem = {
-                                        id ->
-                                    viewModel.deleteReferenceItem(id, onError = {
-                                            msg ->
-                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
-                                    })
-                                },
-                                onViewReferenceItem = { id -> onViewItem(id, false) },
-                                onAddToInventory = {
-                                        id ->
-                                    allocationItemId = id
-                                    initialAllocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
-                                },
-                                onAddToWishlist = {
-                                        id ->
-                                    allocationItemId = id
-                                    initialAllocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED
-                                },
-                                onAddToAlbum = {
-                                        id ->
-                                    addToAlbumItemId = id
-                                },
-                                tools = tools,
-                                onExecuteTool = { tool, item -> viewModel.executeTool(tool, item) },
-                                listState = listState,
-                            )
-                        }
-                        org.edranor.omnix.ui.components.table.LayoutMode.GALLERY -> {
-                            CatalogGalleryView<org.edranor.omnix.feature.catalog.domain.ReferenceItemModel>(
-                                items = currentItems,
-                                captionFieldId = layoutState.gallerySettings.captionFieldId,
-                                captionFieldId2 = layoutState.gallerySettings.captionFieldId2,
-                                allColumns = layoutState.allColumns,
-                                onNextPage = onNextPage,
-                                itemSize = layoutState.gallerySettings.itemSize,
-                                forceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
-                                showImages = layoutState.gallerySettings.showImages,
-                                imageBackground = layoutState.gallerySettings.imageBackground ?: layoutState.defaultImageBackground,
-                                onImageDropped = { id, bytes -> viewModel.saveImage(id, bytes) },
-                                onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                                onViewReferenceItem = { id -> onViewItem(id, false) },
-                                tools = tools,
-                                onExecuteTool = { tool, item -> viewModel.executeTool(tool, item) },
-                            )
-                        }
-                    }
+                    org.edranor.omnix.feature.catalog.ui.components.CatalogViewSwitcher(
+                        layoutMode = layoutMode,
+                        layoutState = layoutState,
+                        currentItems = currentItems,
+                        tableVisibleColumns = tableVisibleColumns,
+                        cardVisibleColumns = cardVisibleColumns,
+                        tableColumnAbbreviations = tableColumnAbbreviations,
+                        cardColumnAbbreviations = cardColumnAbbreviations,
+                        columnAlignments = columnAlignments,
+                        columnWeights = columnWeights,
+                        listState = listState,
+                        onNextPage = onNextPage,
+                        variantCache = variantCache,
+                        onLoadMajorVariants = { s1, s2 -> viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMajorVariants(s1, s2)) },
+                        onLoadMinorVariants = { s1, s2 -> viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMinorVariants(s1, s2)) },
+                        onLoadOverprintVariants = { s1, s2 -> viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadOverprintVariants(s1, s2)) },
+                        tableTitleFieldCount = tableTitleFieldCount,
+                        tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                        tableColumnSpacing = tableColumnSpacing,
+                        onImageDropped = { id, bytes -> viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SaveImage(id, bytes)) },
+                        onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                        onDeleteReferenceItem = { id ->
+                            viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.DeleteReferenceItem(id, onError = { msg ->
+                                coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                            }))
+                        },
+                        onViewItem = onViewItem,
+                        onSetAllocationItemId = { id, status ->
+                            allocationItemId = id
+                            initialAllocationStatus = status
+                        },
+                        onSetAddToAlbumItemId = { id ->
+                            addToAlbumItemId = id
+                        },
+                        tools = tools,
+                        onExecuteTool = { tool, item -> viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ExecuteTool(tool, item)) },
+                        cardShowImages = cardShowImages,
+                        cardTitleFieldCount = cardTitleFieldCount,
+                        cardTitleFontSize = cardTitleFontSize,
+                        cardTitleSpacing = cardTitleSpacing,
+                        cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                        cardColumnSpacing = cardColumnSpacing,
+                        cardImageSpacing = cardImageSpacing,
+                        cardImageSize = cardImageSize,
+                        cardMaxHeight = cardMaxHeight,
+                    )
                 }
             } // end Column
 
@@ -830,7 +404,7 @@ fun CatalogScreen(
                                 schema = viewModel.getCategorySchema(),
                                 suggestedFields = suggestedFields,
                                 onUpdateSchema = { newSchema ->
-                                    viewModel.updateCategorySchema(newSchema)
+                                    viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.UpdateCategorySchema(newSchema))
                                     layoutViewModel.reloadLayout()
                                 },
                                 showCatalogsAsTab = true,
@@ -840,10 +414,10 @@ fun CatalogScreen(
                                 onToggleSide = { panelOnLeft = !panelOnLeft },
                                 onClose = { showSchemaEditor = false },
                                 onSaveAsBlueprint = { schema, onSuccess ->
-                                    viewModel.saveCategorySchemaAsBlueprint(schema, onSuccess)
+                                    viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SaveCategorySchemaAsBlueprint(schema, onSuccess))
                                 },
                                 onReapplySchema = {
-                                    viewModel.triggerReapplySchema()
+                                    viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.TriggerReapplySchema)
                                 },
                             )
                         }

@@ -1,0 +1,135 @@
+package org.edranor.omnix.feature.catalog.ui.components
+
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.ui.components.table.DataTableView
+import org.edranor.omnix.feature.catalog.ui.CatalogCardView
+import org.edranor.omnix.feature.catalog.ui.CatalogGalleryView
+import org.edranor.omnix.ui.components.table.LayoutMode
+import org.edranor.omnix.ui.components.table.LayoutState
+import org.edranor.omnix.ui.components.table.TableColumn
+import org.edranor.omnix.ui.components.table.ColumnAlignment
+import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+
+@Composable
+fun CatalogViewSwitcher(
+    layoutMode: LayoutMode,
+    layoutState: LayoutState,
+    currentItems: List<ReferenceItemModel>,
+    tableVisibleColumns: List<TableColumn>,
+    cardVisibleColumns: List<TableColumn>,
+    tableColumnAbbreviations: Map<String, String>,
+    cardColumnAbbreviations: Map<String, String>,
+    columnAlignments: Map<String, ColumnAlignment>,
+    columnWeights: Map<String, Float>,
+    listState: LazyListState,
+    onNextPage: () -> Unit,
+    variantCache: Map<String, List<ReferenceItemModel>>,
+    onLoadMajorVariants: (String, String) -> Unit,
+    onLoadMinorVariants: (String, String) -> Unit,
+    onLoadOverprintVariants: (String, String) -> Unit,
+    tableTitleFieldCount: Int,
+    tableRepeatedTitleColumnIds: Set<String>,
+    tableColumnSpacing: Float,
+    onImageDropped: (String, ByteArray) -> Unit,
+    onLoadImageBlob: suspend (String) -> ByteArray?,
+    onDeleteReferenceItem: (String) -> Unit,
+    onViewItem: (String, Boolean) -> Unit,
+    onSetAllocationItemId: (String?, InventoryStatus?) -> Unit,
+    onSetAddToAlbumItemId: (String?) -> Unit,
+    tools: List<CustomTool>,
+    onExecuteTool: (CustomTool, ReferenceItemModel) -> Unit,
+    cardShowImages: Boolean,
+    cardTitleFieldCount: Int,
+    cardTitleFontSize: Float,
+    cardTitleSpacing: Float,
+    cardRepeatedTitleColumnIds: Set<String>,
+    cardColumnSpacing: Float,
+    cardImageSpacing: Float,
+    cardImageSize: Float,
+    cardMaxHeight: Float,
+) {
+    when (layoutMode) {
+        LayoutMode.TABLE -> {
+            DataTableView(
+                items = currentItems,
+                visibleColumns = tableVisibleColumns,
+                columnAlignments = columnAlignments,
+                columnWeights = columnWeights,
+                columnAbbreviations = tableColumnAbbreviations,
+                listState = listState,
+                onNextPage = onNextPage,
+                variantCache = variantCache,
+                onLoadMajorVariants = onLoadMajorVariants,
+                onLoadMinorVariants = onLoadMinorVariants,
+                onLoadOverprintVariants = onLoadOverprintVariants,
+                tableTitleFieldCount = tableTitleFieldCount,
+                tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                tableColumnSpacing = tableColumnSpacing,
+                onImageDropped = onImageDropped,
+                onLoadImageBlob = onLoadImageBlob,
+                imageBackground = layoutState.tableSettings.imageBackground ?: layoutState.defaultImageBackground,
+                onDeleteReferenceItem = onDeleteReferenceItem,
+                onViewReferenceItem = { id -> onViewItem(id, false) },
+                onAddToInventory = { id -> onSetAllocationItemId(id, InventoryStatus.OWNED) },
+                onAddToWishlist = { id -> onSetAllocationItemId(id, InventoryStatus.WANTED) },
+                onAddToAlbum = { id -> onSetAddToAlbumItemId(id) },
+                tools = tools,
+                onExecuteTool = onExecuteTool,
+            )
+        }
+        LayoutMode.CARD -> {
+            CatalogCardView(
+                items = currentItems,
+                visibleColumns = cardVisibleColumns,
+                columnAbbreviations = cardColumnAbbreviations,
+                onNextPage = onNextPage,
+                variantCache = variantCache,
+                onLoadMajorVariants = onLoadMajorVariants,
+                onLoadMinorVariants = onLoadMinorVariants,
+                onLoadOverprintVariants = onLoadOverprintVariants,
+                cardShowImages = cardShowImages,
+                cardTitleFieldCount = cardTitleFieldCount,
+                cardTitleFontSize = cardTitleFontSize,
+                cardTitleSpacing = cardTitleSpacing,
+                cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                cardColumnSpacing = cardColumnSpacing,
+                cardImageSpacing = cardImageSpacing,
+                cardImageSize = cardImageSize,
+                cardMaxHeight = cardMaxHeight,
+                imageBackground = layoutState.cardSettings.imageBackground ?: layoutState.defaultImageBackground,
+                onImageDropped = onImageDropped,
+                onLoadImageBlob = onLoadImageBlob,
+                onDeleteReferenceItem = onDeleteReferenceItem,
+                onViewReferenceItem = { id -> onViewItem(id, false) },
+                onAddToInventory = { id -> onSetAllocationItemId(id, InventoryStatus.OWNED) },
+                onAddToWishlist = { id -> onSetAllocationItemId(id, InventoryStatus.WANTED) },
+                onAddToAlbum = { id -> onSetAddToAlbumItemId(id) },
+                tools = tools,
+                onExecuteTool = onExecuteTool,
+                listState = listState,
+            )
+        }
+        LayoutMode.GALLERY -> {
+            CatalogGalleryView<org.edranor.omnix.feature.catalog.domain.ReferenceItemModel>(
+                items = currentItems,
+                captionFieldId = layoutState.gallerySettings.captionFieldId,
+                captionFieldId2 = layoutState.gallerySettings.captionFieldId2,
+                allColumns = layoutState.allColumns,
+                onNextPage = onNextPage,
+                itemSize = layoutState.gallerySettings.itemSize,
+                forceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
+                showImages = layoutState.gallerySettings.showImages,
+                imageBackground = layoutState.gallerySettings.imageBackground ?: layoutState.defaultImageBackground,
+                onImageDropped = onImageDropped,
+                onLoadImageBlob = onLoadImageBlob,
+                onViewReferenceItem = { id -> onViewItem(id, false) },
+                tools = tools,
+                onExecuteTool = onExecuteTool,
+            )
+        }
+        else -> {}
+    }
+}

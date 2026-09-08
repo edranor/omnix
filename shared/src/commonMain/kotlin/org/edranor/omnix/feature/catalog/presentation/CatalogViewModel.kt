@@ -187,8 +187,31 @@ class CatalogViewModel(
                 is CatalogAction.TotalItemsUpdated -> currentState.copy(totalItems = action.count)
                 is CatalogAction.ItemsUpdated -> currentState.copy(items = action.items)
                 is CatalogAction.ActiveCategorySet -> currentState.copy(activeCategoryId = action.categoryId, currentPage = 0)
-                is CatalogAction.SortQuerySet -> currentState.copy(sortQuery = action.query, currentPage = 0)
-                is CatalogAction.SearchQuerySet -> currentState.copy(searchQuery = action.query, currentPage = 0)
+                is CatalogAction.SortQuerySet -> {
+                    val sortChips = try {
+                        org.edranor.omnix.domain.query.SortParser(action.query).parse()
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
+                    currentState.copy(sortQuery = action.query, sortChips = sortChips, currentPage = 0)
+                }
+                is CatalogAction.SearchQuerySet -> {
+                    val searchChips = try {
+                        val ast = org.edranor.omnix.domain.query.QueryParser(action.query).parse()
+                        fun flattenAst(ast: org.edranor.omnix.domain.query.QueryExpr?): List<Any> {
+                            if (ast == null) return emptyList()
+                            return when (ast) {
+                                is org.edranor.omnix.domain.query.QueryExpr.And -> flattenAst(ast.left) + flattenAst(ast.right)
+                                is org.edranor.omnix.domain.query.QueryExpr.Or -> flattenAst(ast.left) + listOf("OR") + flattenAst(ast.right)
+                                else -> listOf(ast)
+                            }
+                        }
+                        flattenAst(ast)
+                    } catch (e: Exception) {
+                        if (action.query.isNotBlank()) listOf(action.query) else emptyList()
+                    }
+                    currentState.copy(searchQuery = action.query, searchChips = searchChips, currentPage = 0)
+                }
                 is CatalogAction.PageSet -> currentState.copy(currentPage = action.page)
                 is CatalogAction.VariantCacheUpdated -> currentState.copy(variantCache = currentState.variantCache + (action.key to action.list))
             }

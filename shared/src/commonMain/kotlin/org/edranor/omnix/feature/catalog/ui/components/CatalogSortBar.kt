@@ -1,0 +1,133 @@
+package org.edranor.omnix.feature.catalog.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.domain.query.SortExpr
+import org.edranor.omnix.theme.Dimens
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CatalogSortBar(
+    sortQuery: String,
+    sortChips: List<SortExpr>,
+    sortModeRawText: Boolean,
+    onSortModeRawTextChange: (Boolean) -> Unit,
+    onSortQueryChange: (String) -> Unit,
+    onShowAdvancedSort: () -> Unit,
+) {
+    val sortTrailingIcons: @Composable () -> Unit = {
+        Row {
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                    positioning = TooltipAnchorPosition.Above,
+                ),
+                tooltip = {
+                    PlainTooltip {
+                        Text(if (sortModeRawText) "Switch to Visual Sort" else "Switch to Raw Query")
+                    }
+                },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(onClick = { onSortModeRawTextChange(!sortModeRawText) }) {
+                    val icon = if (sortModeRawText) Icons.Outlined.ViewAgenda else Icons.Outlined.Code
+                    Icon(imageVector = icon, contentDescription = "Toggle Sort Mode")
+                }
+            }
+
+            if (sortQuery.isNotEmpty()) {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = TooltipAnchorPosition.Above,
+                    ),
+                    tooltip = { PlainTooltip { Text("Clear sort") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = { onSortQueryChange("") }) {
+                        Icon(imageVector = Icons.Outlined.Clear, contentDescription = "Clear sort")
+                    }
+                }
+            }
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                    positioning = TooltipAnchorPosition.Above,
+                ),
+                tooltip = { PlainTooltip { Text("Sort Builder") } },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(onClick = onShowAdvancedSort) {
+                    Icon(imageVector = Icons.Outlined.Tune, contentDescription = "Sort Builder")
+                }
+            }
+        }
+    }
+
+    if (sortModeRawText) {
+        OutlinedTextField(
+            value = sortQuery,
+            onValueChange = onSortQueryChange,
+            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+            placeholder = { Text("Sort by field (e.g. Title ASC, Year DESC)") },
+            singleLine = true,
+            trailingIcon = sortTrailingIcons,
+        )
+    } else {
+        OutlinedTextField(
+            value = "",
+            onValueChange = {},
+            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium).clickable { onShowAdvancedSort() },
+            readOnly = true,
+            enabled = false,
+            colors = OutlinedTextFieldDefaults.colors(
+                disabledBorderColor = MaterialTheme.colorScheme.outline,
+                disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+            placeholder = {
+                if (sortChips.isEmpty()) {
+                    Text("Sort by field (e.g. Title ASC, Year DESC)")
+                } else {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        items(sortChips.size) { index ->
+                            val item = sortChips[index]
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(item.field, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        " ${if (item.isAscending) "ASC" else "DESC"} ",
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.7f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            trailingIcon = sortTrailingIcons,
+        )
+    }
+}

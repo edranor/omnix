@@ -1,0 +1,180 @@
+package org.edranor.omnix.feature.catalog.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.domain.query.QueryExpr
+import org.edranor.omnix.theme.Dimens
+import org.jetbrains.compose.resources.stringResource
+import omnix.shared.generated.resources.Res
+import omnix.shared.generated.resources.search_by_title_or_year
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CatalogSearchBar(
+    searchQuery: String,
+    searchChips: List<Any>,
+    searchModeRawText: Boolean,
+    onSearchModeRawTextChange: (Boolean) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onShowAdvancedSearch: () -> Unit,
+) {
+    val trailingIcons: @Composable () -> Unit = {
+        Row {
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                    positioning = TooltipAnchorPosition.Above,
+                ),
+                tooltip = {
+                    PlainTooltip {
+                        Text(if (searchModeRawText) "Switch to Visual Search" else "Switch to Raw Query")
+                    }
+                },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(onClick = { onSearchModeRawTextChange(!searchModeRawText) }) {
+                    val icon = if (searchModeRawText) Icons.Outlined.ViewAgenda else Icons.Outlined.Code
+                    Icon(imageVector = icon, contentDescription = "Toggle Search Mode")
+                }
+            }
+
+            if (searchQuery.isNotEmpty()) {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = TooltipAnchorPosition.Above,
+                    ),
+                    tooltip = { PlainTooltip { Text("Clear search") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = { onSearchQueryChange("") }) {
+                        Icon(imageVector = Icons.Outlined.Clear, contentDescription = "Clear search")
+                    }
+                }
+            }
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                    positioning = TooltipAnchorPosition.Above,
+                ),
+                tooltip = { PlainTooltip { Text("Search Builder") } },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(onClick = onShowAdvancedSearch) {
+                    Icon(imageVector = Icons.Outlined.Tune, contentDescription = "Search Builder")
+                }
+            }
+        }
+    }
+
+    if (searchModeRawText) {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onSearchQueryChange,
+            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+            placeholder = { Text(stringResource(Res.string.search_by_title_or_year)) },
+            singleLine = true,
+            trailingIcon = trailingIcons,
+        )
+    } else {
+        OutlinedTextField(
+            value = "",
+            onValueChange = {},
+            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium).clickable { onShowAdvancedSearch() },
+            readOnly = true,
+            enabled = false,
+            colors = OutlinedTextFieldDefaults.colors(
+                disabledBorderColor = MaterialTheme.colorScheme.outline,
+                disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+            placeholder = {
+                if (searchChips.isEmpty()) {
+                    Text(stringResource(Res.string.search_by_title_or_year))
+                } else {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        items(searchChips.size) { index ->
+                            when (val item = searchChips[index]) {
+                                "OR" -> {
+                                    Text(
+                                        "OR",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                is QueryExpr.Condition -> {
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(item.field, fontWeight = FontWeight.Bold)
+                                            Text(" ${item.operator} ", color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
+                                            val displayValue = if (item.value is Double && item.value % 1.0 == 0.0) {
+                                                item.value.toLong().toString()
+                                            } else if (item.value is Float && item.value % 1.0f == 0.0f) {
+                                                item.value.toLong().toString()
+                                            } else {
+                                                item.value.toString()
+                                            }
+                                            Text(displayValue)
+                                        }
+                                    }
+                                }
+                                is QueryExpr.TextSearch -> {
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f)),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Search,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("\"${item.query}\"")
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    AssistChip(
+                                        onClick = onShowAdvancedSearch,
+                                        label = { Text(item.toString()) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            trailingIcon = trailingIcons,
+        )
+    }
+}
