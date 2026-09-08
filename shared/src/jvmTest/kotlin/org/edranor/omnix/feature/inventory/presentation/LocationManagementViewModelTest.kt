@@ -22,7 +22,6 @@ package org.edranor.omnix.feature.inventory.presentation
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -76,10 +75,10 @@ class LocationManagementViewModelTest {
     @Test
     fun testAddLocation() =
         runTest {
-            viewModel.addLocation("Test Room", "Room", null)
+            viewModel.processIntent(LocationManagementViewModel.Intent.AddLocation("Test Room", "Room", null))
             advanceUntilIdle()
 
-            val locations = viewModel.locations.first { it.isNotEmpty() }
+            val locations = viewModel.state.value.locations
             assertEquals(1, locations.size)
             assertEquals("Test Room", locations[0].name)
             assertEquals("Room", locations[0].type)
@@ -88,31 +87,31 @@ class LocationManagementViewModelTest {
     @Test
     fun testUpdateLocation() =
         runTest {
-            viewModel.addLocation("Test Room", "Room", null)
+            viewModel.processIntent(LocationManagementViewModel.Intent.AddLocation("Test Room", "Room", null))
             advanceUntilIdle()
 
-            val location = viewModel.locations.first { it.isNotEmpty() }[0]
+            val location = viewModel.state.value.locations[0]
 
-            viewModel.updateLocation(location.id, "Updated Room", "Room", null)
+            viewModel.processIntent(LocationManagementViewModel.Intent.UpdateLocation(location.id, "Updated Room", "Room", null))
             advanceUntilIdle()
 
             // Give stateflow time to emit
-            val updatedLocation = viewModel.locations.first { it.firstOrNull()?.name == "Updated Room" }[0]
+            val updatedLocation = viewModel.state.value.locations[0]
             assertEquals("Updated Room", updatedLocation.name)
         }
 
     @Test
     fun testDeleteLocation() =
         runTest {
-            viewModel.addLocation("Delete Room", "Room", null)
+            viewModel.processIntent(LocationManagementViewModel.Intent.AddLocation("Delete Room", "Room", null))
             advanceUntilIdle()
 
-            val location = viewModel.locations.first { it.isNotEmpty() }[0]
+            val location = viewModel.state.value.locations[0]
 
-            viewModel.deleteLocation(location.id)
+            viewModel.processIntent(LocationManagementViewModel.Intent.DeleteLocation(location.id))
             advanceUntilIdle()
 
-            val locations = viewModel.locations.first { it.isEmpty() }
+            val locations = viewModel.state.value.locations
             assertTrue(locations.isEmpty())
         }
 }

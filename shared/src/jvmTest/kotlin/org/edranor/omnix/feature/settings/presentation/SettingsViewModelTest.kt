@@ -75,44 +75,52 @@ class SettingsViewModelTest {
     }
 
     @org.junit.Test
-    fun testUpdateFontScaleMultiplier() {
-        viewModel.updateFontScaleMultiplier(1.5f)
-        kotlin.test.assertEquals(1.5f, viewModel.fontScaleMultiplier.value)
-    }
+    fun testUpdateFontScaleMultiplier() =
+        kotlinx.coroutines.test.runTest {
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateFontScaleMultiplier(1.5f))
+            advanceUntilIdle()
+            kotlin.test.assertEquals(1.5f, viewModel.state.value.fontScaleMultiplier)
+        }
 
     @org.junit.Test
-    fun testUpdateDefaultBackupLocation() {
-        viewModel.updateDefaultBackupLocation("/backup")
-        kotlin.test.assertEquals("/backup", viewModel.defaultBackupLocation.value)
-    }
+    fun testUpdateDefaultBackupLocation() =
+        kotlinx.coroutines.test.runTest {
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultBackupLocation("/backup"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("/backup", viewModel.state.value.defaultBackupLocation)
+        }
 
     @org.junit.Test
-    fun testUpdateDefaultTransferLocation() {
-        viewModel.updateDefaultTransferLocation("/transfer")
-        kotlin.test.assertEquals("/transfer", viewModel.defaultTransferLocation.value)
-    }
+    fun testUpdateDefaultTransferLocation() =
+        kotlinx.coroutines.test.runTest {
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultTransferLocation("/transfer"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("/transfer", viewModel.state.value.defaultTransferLocation)
+        }
 
     @org.junit.Test
-    fun testUpdateDefaultDatabaseLocation() {
-        viewModel.updateDefaultDatabaseLocation("/db")
-        kotlin.test.assertEquals("/db", viewModel.defaultDatabaseLocation.value)
-    }
+    fun testUpdateDefaultDatabaseLocation() =
+        kotlinx.coroutines.test.runTest {
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultDatabaseLocation("/db"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("/db", viewModel.state.value.defaultDatabaseLocation)
+        }
 
     @org.junit.Test
     fun testReapplyFormattingRules() =
         kotlinx.coroutines.test.runTest {
-            kotlin.test.assertFalse(viewModel.isMigrating.value)
-            kotlin.test.assertFalse(viewModel.showMigrationCompleteDialog.value)
+            kotlin.test.assertFalse(viewModel.state.value.isMigrating)
+            kotlin.test.assertFalse(viewModel.state.value.showMigrationCompleteDialog)
 
-            viewModel.reapplyFormattingRules()
+            viewModel.processIntent(SettingsViewModel.Intent.ReapplyFormattingRules)
 
             advanceUntilIdle()
 
-            kotlin.test.assertFalse(viewModel.isMigrating.value)
-            kotlin.test.assertEquals(1f, viewModel.migrationProgress.value)
-            kotlin.test.assertTrue(viewModel.showMigrationCompleteDialog.value)
+            kotlin.test.assertFalse(viewModel.state.value.isMigrating)
+            kotlin.test.assertEquals(1f, viewModel.state.value.migrationProgress)
+            kotlin.test.assertTrue(viewModel.state.value.showMigrationCompleteDialog)
 
-            viewModel.dismissMigrationCompleteDialog()
-            kotlin.test.assertFalse(viewModel.showMigrationCompleteDialog.value)
+            viewModel.processIntent(SettingsViewModel.Intent.DismissMigrationCompleteDialog)
+            kotlin.test.assertFalse(viewModel.state.value.showMigrationCompleteDialog)
         }
 }

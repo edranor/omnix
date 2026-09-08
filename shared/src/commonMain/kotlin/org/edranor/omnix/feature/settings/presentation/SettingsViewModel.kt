@@ -23,125 +23,187 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.data.*
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
 
-/**
- * ViewModel managing application settings, such as re-applying transformation rules.
- * @property settingsRepository Repository for reading and updating user settings.
- * @property repository Repository for retrieving and updating reference items and their images.
- */
+data class SettingsViewState(
+    val isMigrating: Boolean = false,
+    val migrationProgress: Float = 0f,
+    val showMigrationCompleteDialog: Boolean = false,
+    val fontScaleMultiplier: Float = 1.0f,
+    val defaultBackupLocation: String = "",
+    val defaultLayoutsLocation: String = "",
+    val defaultTransferLocation: String = "",
+    val defaultDatabaseLocation: String = "",
+    val albumEasyPath: String = "",
+    val textEditorPath: String = "",
+    val templatesLocation: String = "",
+    val editorDocumentsLocation: String = "",
+    val albumEasyOutputLocation: String = "",
+    val showTagsAsTab: Boolean = true,
+    val showCatalogsAsTab: Boolean = true,
+    val defaultAlbumTemplate: String = "",
+)
+
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val repository: ReferenceItemsRepository,
     private val rulesManager: TransformationRulesManager,
     private val dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
-    private val _isMigrating = MutableStateFlow(false)
-    val isMigrating: StateFlow<Boolean> = _isMigrating.asStateFlow()
+    sealed interface Intent {
+        data class UpdateFontScaleMultiplier(val scale: Float) : Intent
 
-    private val _migrationProgress = MutableStateFlow(0f)
-    val migrationProgress: StateFlow<Float> = _migrationProgress.asStateFlow()
+        data class UpdateDefaultBackupLocation(val path: String) : Intent
 
-    private val _showMigrationCompleteDialog = MutableStateFlow(false)
-    val showMigrationCompleteDialog: StateFlow<Boolean> = _showMigrationCompleteDialog.asStateFlow()
+        data class UpdateDefaultLayoutsLocation(val path: String) : Intent
 
-    val fontScaleMultiplier: StateFlow<Float> = settingsRepository.fontScaleMultiplier
+        data class UpdateDefaultTransferLocation(val path: String) : Intent
 
-    fun updateFontScaleMultiplier(scale: Float) {
-        settingsRepository.updateFontScaleMultiplier(scale)
+        data class UpdateDefaultDatabaseLocation(val path: String) : Intent
+
+        data class UpdateAlbumEasyPath(val path: String) : Intent
+
+        data class UpdateTextEditorPath(val path: String) : Intent
+
+        data class UpdateTemplatesLocation(val path: String) : Intent
+
+        data class UpdateEditorDocumentsLocation(val path: String) : Intent
+
+        data class UpdateAlbumEasyOutputLocation(val path: String) : Intent
+
+        data class UpdateShowTagsAsTab(val show: Boolean) : Intent
+
+        data class UpdateShowCatalogsAsTab(val show: Boolean) : Intent
+
+        data class UpdateDefaultAlbumTemplate(val template: String) : Intent
+
+        data object DismissMigrationCompleteDialog : Intent
+
+        data object ReapplyFormattingRules : Intent
     }
 
-    val defaultBackupLocation: StateFlow<String> = settingsRepository.defaultBackupLocation
+    sealed interface Action {
+        data class SetMigrationState(val isMigrating: Boolean, val progress: Float) : Action
 
-    fun updateDefaultBackupLocation(path: String) {
-        settingsRepository.updateDefaultBackupLocation(path)
+        data class SetShowMigrationCompleteDialog(val show: Boolean) : Action
     }
 
-    val defaultLayoutsLocation: StateFlow<String> = settingsRepository.defaultLayoutsLocation
+    private val _state = MutableStateFlow(SettingsViewState())
+    val state: StateFlow<SettingsViewState> = _state.asStateFlow()
 
-    fun updateDefaultLayoutsLocation(path: String) {
-        settingsRepository.updateDefaultLayoutsLocation(path)
-    }
-
-    val defaultTransferLocation: StateFlow<String> = settingsRepository.defaultTransferLocation
-
-    fun updateDefaultTransferLocation(path: String) {
-        settingsRepository.updateDefaultTransferLocation(path)
-    }
-
-    val defaultDatabaseLocation: StateFlow<String> = settingsRepository.defaultDatabaseLocation
-
-    fun updateDefaultDatabaseLocation(path: String) {
-        settingsRepository.updateDefaultDatabaseLocation(path)
-    }
-
-    val albumEasyPath: StateFlow<String> = settingsRepository.albumEasyPath
-
-    fun updateAlbumEasyPath(path: String) {
-        settingsRepository.updateAlbumEasyPath(path)
-    }
-
-    val textEditorPath: StateFlow<String> = settingsRepository.textEditorPath
-
-    fun updateTextEditorPath(path: String) {
-        settingsRepository.updateTextEditorPath(path)
-    }
-
-    val templatesLocation: StateFlow<String> = settingsRepository.templatesLocation
-
-    fun updateTemplatesLocation(path: String) {
-        settingsRepository.updateTemplatesLocation(path)
-    }
-
-    val editorDocumentsLocation: StateFlow<String> = settingsRepository.editorDocumentsLocation
-
-    fun updateEditorDocumentsLocation(path: String) {
-        settingsRepository.updateEditorDocumentsLocation(path)
-    }
-
-    val albumEasyOutputLocation: StateFlow<String> = settingsRepository.albumEasyOutputLocation
-
-    fun updateAlbumEasyOutputLocation(path: String) {
-        settingsRepository.updateAlbumEasyOutputLocation(path)
-    }
-
-    val showTagsAsTab: StateFlow<Boolean> = settingsRepository.showTagsAsTab
-
-    fun updateShowTagsAsTab(show: Boolean) {
-        settingsRepository.updateShowTagsAsTab(show)
-    }
-
-    val showCatalogsAsTab: StateFlow<Boolean> = settingsRepository.showCatalogsAsTab
-
-    fun updateShowCatalogsAsTab(show: Boolean) {
-        settingsRepository.updateShowCatalogsAsTab(show)
-    }
-
-    val defaultAlbumTemplate: StateFlow<String> = settingsRepository.defaultAlbumTemplate
-
-    fun updateDefaultAlbumTemplate(template: String) {
-        settingsRepository.updateDefaultAlbumTemplate(template)
-    }
-
-    /**
-     * Dismisses the migration complete dialog.
-     */
-    fun dismissMigrationCompleteDialog() {
-        _showMigrationCompleteDialog.value = false
-    }
-
-    /**
-     * Reapplies formatting rules to all items in the database.
-     * This iterates through items and updates calculated JSON fields (like Size).
-     */
-    fun reapplyFormattingRules() {
+    init {
         viewModelScope.launch(dispatcher) {
-            _isMigrating.value = true
-            _migrationProgress.value = 0f
+            settingsRepository.fontScaleMultiplier.collect {
+                    v ->
+                _state.update { it.copy(fontScaleMultiplier = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.defaultBackupLocation.collect {
+                    v ->
+                _state.update { it.copy(defaultBackupLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.defaultLayoutsLocation.collect {
+                    v ->
+                _state.update { it.copy(defaultLayoutsLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.defaultTransferLocation.collect {
+                    v ->
+                _state.update { it.copy(defaultTransferLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.defaultDatabaseLocation.collect {
+                    v ->
+                _state.update { it.copy(defaultDatabaseLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) { settingsRepository.albumEasyPath.collect { v -> _state.update { it.copy(albumEasyPath = v) } } }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.textEditorPath.collect {
+                    v ->
+                _state.update { it.copy(textEditorPath = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.templatesLocation.collect {
+                    v ->
+                _state.update { it.copy(templatesLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.editorDocumentsLocation.collect {
+                    v ->
+                _state.update { it.copy(editorDocumentsLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.albumEasyOutputLocation.collect {
+                    v ->
+                _state.update { it.copy(albumEasyOutputLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) { settingsRepository.showTagsAsTab.collect { v -> _state.update { it.copy(showTagsAsTab = v) } } }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.showCatalogsAsTab.collect {
+                    v ->
+                _state.update { it.copy(showCatalogsAsTab = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.defaultAlbumTemplate.collect {
+                    v ->
+                _state.update { it.copy(defaultAlbumTemplate = v) }
+            }
+        }
+    }
+
+    fun processIntent(intent: Intent) {
+        when (intent) {
+            is Intent.UpdateFontScaleMultiplier -> settingsRepository.updateFontScaleMultiplier(intent.scale)
+            is Intent.UpdateDefaultBackupLocation -> settingsRepository.updateDefaultBackupLocation(intent.path)
+            is Intent.UpdateDefaultLayoutsLocation -> settingsRepository.updateDefaultLayoutsLocation(intent.path)
+            is Intent.UpdateDefaultTransferLocation -> settingsRepository.updateDefaultTransferLocation(intent.path)
+            is Intent.UpdateDefaultDatabaseLocation -> settingsRepository.updateDefaultDatabaseLocation(intent.path)
+            is Intent.UpdateAlbumEasyPath -> settingsRepository.updateAlbumEasyPath(intent.path)
+            is Intent.UpdateTextEditorPath -> settingsRepository.updateTextEditorPath(intent.path)
+            is Intent.UpdateTemplatesLocation -> settingsRepository.updateTemplatesLocation(intent.path)
+            is Intent.UpdateEditorDocumentsLocation -> settingsRepository.updateEditorDocumentsLocation(intent.path)
+            is Intent.UpdateAlbumEasyOutputLocation -> settingsRepository.updateAlbumEasyOutputLocation(intent.path)
+            is Intent.UpdateShowTagsAsTab -> settingsRepository.updateShowTagsAsTab(intent.show)
+            is Intent.UpdateShowCatalogsAsTab -> settingsRepository.updateShowCatalogsAsTab(intent.show)
+            is Intent.UpdateDefaultAlbumTemplate -> settingsRepository.updateDefaultAlbumTemplate(intent.template)
+            is Intent.DismissMigrationCompleteDialog -> updateState(Action.SetShowMigrationCompleteDialog(false))
+            is Intent.ReapplyFormattingRules -> reapplyFormattingRules()
+        }
+    }
+
+    private fun reduce(
+        state: SettingsViewState,
+        action: Action,
+    ): SettingsViewState {
+        return when (action) {
+            is Action.SetMigrationState -> state.copy(isMigrating = action.isMigrating, migrationProgress = action.progress)
+            is Action.SetShowMigrationCompleteDialog -> state.copy(showMigrationCompleteDialog = action.show)
+        }
+    }
+
+    private fun updateState(action: Action) {
+        _state.update { reduce(it, action) }
+    }
+
+    private fun reapplyFormattingRules() {
+        viewModelScope.launch(dispatcher) {
+            updateState(Action.SetMigrationState(isMigrating = true, progress = 0f))
             try {
                 val rules = rulesManager.getRules()
                 repository.reapplyFormattingRules(rules)
@@ -150,10 +212,8 @@ class SettingsViewModel(
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
-                _isMigrating.value = false
-                _migrationProgress.value = 1f
-                // We'll reuse the migration complete dialog for now
-                _showMigrationCompleteDialog.value = true
+                updateState(Action.SetMigrationState(isMigrating = false, progress = 1f))
+                updateState(Action.SetShowMigrationCompleteDialog(true))
             }
         }
     }

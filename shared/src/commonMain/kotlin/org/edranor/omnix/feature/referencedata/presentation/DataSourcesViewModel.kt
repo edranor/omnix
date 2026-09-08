@@ -22,83 +22,155 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
 import org.edranor.omnix.feature.referencedata.domain.DataSourceModel
+
+data class DataSourcesViewState(
+    val appError: String? = null,
+    val editingDataSource: DataSourceModel? = null,
+    val isAddingDataSource: Boolean = false,
+    val deletingDataSource: DataSourceModel? = null,
+    val dataSources: List<DataSourceModel> = emptyList(),
+)
 
 class DataSourcesViewModel(
     private val repository: DataSourcesRepository,
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : ViewModel() {
-    val dataSources = repository.getAllDataSources()
+    sealed interface Intent {
+        data class SetAddingDataSource(val isAdding: Boolean) : Intent
 
-    private val _editingDataSource = MutableStateFlow<DataSourceModel?>(null)
-    val editingDataSource: StateFlow<DataSourceModel?> = _editingDataSource.asStateFlow()
+        data class SetEditingDataSource(val source: DataSourceModel?) : Intent
 
-    private val _isAddingDataSource = MutableStateFlow(false)
-    val isAddingDataSource: StateFlow<Boolean> = _isAddingDataSource.asStateFlow()
+        data class AttemptDeleteDataSource(val source: DataSourceModel) : Intent
 
-    private val _deletingDataSource = MutableStateFlow<DataSourceModel?>(null)
-    val deletingDataSource: StateFlow<DataSourceModel?> = _deletingDataSource.asStateFlow()
+        data object CancelDeleteDataSource : Intent
 
-    private val _appError = MutableStateFlow<String?>(null)
-    val appError: StateFlow<String?> = _appError.asStateFlow()
+        data object ConfirmDeleteDataSource : Intent
 
-    fun setAddingDataSource(isAdding: Boolean) {
-        _isAddingDataSource.value = isAdding
-        if (isAdding) _editingDataSource.value = null
+        data object ClearError : Intent
+
+        data class SaveDataSource(val id: String, val name: String, val code: String?) : Intent
     }
 
-    fun setEditingDataSource(source: DataSourceModel?) {
-        _editingDataSource.value = source
-        if (source != null) _isAddingDataSource.value = false
+    sealed interface Action {
+        data class SetAddingDataSource(val isAdding: Boolean) : Action
+
+        data class SetEditingDataSource(val source: DataSourceModel?) : Action
+
+        data class SetDeletingDataSource(val source: DataSourceModel?) : Action
+
+        data class SetAppError(val error: String?) : Action
+
+        data object ClearError : Action
+
+        data class SetDataSources(val dataSources: List<DataSourceModel>) : Action
     }
 
-    fun attemptDeleteDataSource(source: DataSourceModel) {
-        _deletingDataSource.value = source
-    }
+    private val _state = MutableStateFlow(DataSourcesViewState())
+    val state: StateFlow<DataSourcesViewState> = _state.asStateFlow()
 
-    fun cancelDeleteDataSource() {
-        _deletingDataSource.value = null
-    }
-
-    fun confirmDeleteDataSource() {
-        val source = _deletingDataSource.value ?: return
+    init {
         viewModelScope.launch {
-            try {
-                repository.deleteDataSource(source.id)
-                _deletingDataSource.value = null
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _appError.value = e.message ?: "Failed to delete data source"
-                _deletingDataSource.value = null
+            repository.getAllDataSources().collect {
+                updateState(Action.SetDataSources(it))
             }
         }
     }
 
-    fun clearError() {
-        _appError.value = null
+    fun processIntent(intent: Intent) {
+        when (intent) {
+            is Intent.SetAddingDataSource -> setAddingDataSource(intent.isAdding)
+            is Intent.SetEditingDataSource -> setEditingDataSource(intent.source)
+            is Intent.AttemptDeleteDataSource -> attemptDeleteDataSource(intent.source)
+            is Intent.CancelDeleteDataSource -> cancelDeleteDataSource()
+            is Intent.ConfirmDeleteDataSource -> confirmDeleteDataSource()
+            is Intent.ClearError -> clearError()
+            is Intent.SaveDataSource -> saveDataSource(intent.id, intent.name, intent.code)
+        }
     }
 
-    fun saveDataSource(
+    private fun reduce(
+        state: DataSourcesViewState,
+        action: Action,
+    ): DataSourcesViewState {
+        return when (action) {
+            is Action.SetAddingDataSource ->
+                state.copy(
+                    isAddingDataSource = action.isAdding,
+                    editingDataSource = if (action.isAdding) null else state.editingDataSource,
+                )
+            is Action.SetEditingDataSource ->
+                state.copy(
+                    editingDataSource = action.source,
+                    isAddingDataSource = if (action.source != null) false else state.isAddingDataSource,
+                )
+            is Action.SetDeletingDataSource -> state.copy(deletingDataSource = action.source)
+            is Action.SetAppError -> state.copy(appError = action.error)
+            is Action.ClearError -> state.copy(appError = null)
+            is Action.SetDataSources -> state.copy(dataSources = action.dataSources)
+        }
+    }
+
+    private fun updateState(action: Action) {
+        _state.update { reduce(it, action) }
+    }
+
+    private fun setAddingDataSource(isAdding: Boolean) {
+        updateState(Action.SetAddingDataSource(isAdding))
+    }
+
+    private fun setEditingDataSource(source: DataSourceModel?) {
+        updateState(Action.SetEditingDataSource(source))
+    }
+
+    private fun attemptDeleteDataSource(source: DataSourceModel) {
+        updateState(Action.SetDeletingDataSource(source))
+    }
+
+    private fun cancelDeleteDataSource() {
+        updateState(Action.SetDeletingDataSource(null))
+    }
+
+    private fun confirmDeleteDataSource() {
+        val source = _state.value.deletingDataSource ?: return
+        viewModelScope.launch {
+            try {
+                repository.deleteDataSource(source.id)
+                updateState(Action.SetDeletingDataSource(null))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateState(Action.SetAppError(e.message ?: "Failed to delete data source"))
+                updateState(Action.SetDeletingDataSource(null))
+            }
+        }
+    }
+
+    private fun clearError() {
+        updateState(Action.ClearError)
+    }
+
+    private fun saveDataSource(
         id: String,
         name: String,
         code: String?,
     ) {
         viewModelScope.launch {
             try {
-                if (_isAddingDataSource.value) {
+                if (_state.value.isAddingDataSource) {
                     repository.addDataSource(id, name, code)
-                    _isAddingDataSource.value = false
-                } else if (_editingDataSource.value != null) {
+                    updateState(Action.SetAddingDataSource(false))
+                } else if (_state.value.editingDataSource != null) {
                     repository.updateDataSource(id, name, code)
-                    _editingDataSource.value = null
+                    updateState(Action.SetEditingDataSource(null))
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _appError.value = e.message ?: "Failed to save data source"
+                updateState(Action.SetAppError(e.message ?: "Failed to save data source"))
             }
         }
     }

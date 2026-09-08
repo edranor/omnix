@@ -19,26 +19,70 @@ package org.edranor.omnix.feature.inventory.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.inventory.data.InventoryRepository
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 
+data class LocationManagementViewState(
+    val locations: List<LocationModel> = emptyList(),
+)
+
 class LocationManagementViewModel(
     private val inventoryRepository: InventoryRepository,
 ) : ViewModel() {
-    val locations: StateFlow<List<LocationModel>> =
-        inventoryRepository.getAllLocations()
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000),
-                initialValue = emptyList(),
-            )
+    sealed interface Intent {
+        data class AddLocation(val name: String, val type: String, val parentLocationId: String?) : Intent
 
-    fun addLocation(
+        data class UpdateLocation(val id: String, val name: String, val type: String, val parentLocationId: String?) : Intent
+
+        data class DeleteLocation(val id: String) : Intent
+    }
+
+    sealed interface Action {
+        data object None : Action
+
+        data class UpdateLocations(val locations: List<LocationModel>) : Action
+    }
+
+    private val _state = MutableStateFlow(LocationManagementViewState())
+    val state: StateFlow<LocationManagementViewState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            inventoryRepository.getAllLocations().collect {
+                updateState(Action.UpdateLocations(it))
+            }
+        }
+    }
+
+    fun processIntent(intent: Intent) {
+        when (intent) {
+            is Intent.AddLocation -> addLocation(intent.name, intent.type, intent.parentLocationId)
+            is Intent.UpdateLocation -> updateLocation(intent.id, intent.name, intent.type, intent.parentLocationId)
+            is Intent.DeleteLocation -> deleteLocation(intent.id)
+        }
+    }
+
+    private fun reduce(
+        state: LocationManagementViewState,
+        action: Action,
+    ): LocationManagementViewState {
+        return when (action) {
+            is Action.None -> state
+            is Action.UpdateLocations -> state.copy(locations = action.locations)
+        }
+    }
+
+    private fun updateState(action: Action) {
+        _state.update { reduce(it, action) }
+    }
+
+    private fun addLocation(
         name: String,
         type: String,
         parentLocationId: String?,
@@ -63,7 +107,7 @@ class LocationManagementViewModel(
         }
     }
 
-    fun updateLocation(
+    private fun updateLocation(
         id: String,
         name: String,
         type: String,
@@ -82,7 +126,7 @@ class LocationManagementViewModel(
         }
     }
 
-    fun deleteLocation(id: String) {
+    private fun deleteLocation(id: String) {
         viewModelScope.launch {
             inventoryRepository.deleteLocation(id)
         }

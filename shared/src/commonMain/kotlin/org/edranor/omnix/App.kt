@@ -156,7 +156,8 @@ fun App(
                 }
         }
 
-        val fontScale by settingsViewModel.fontScaleMultiplier.collectAsState()
+        val settingsState by settingsViewModel.state.collectAsState()
+        val fontScale = settingsState.fontScaleMultiplier
 
         val scaledTypography =
             remember(fontScale) {
@@ -513,8 +514,9 @@ fun App(
                             val catalogState by catalogViewModel.state.collectAsState()
                             val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
                             val layoutState by layoutViewModel.state.collectAsState()
-                            val showCatalogsAsTab by settingsViewModel.showCatalogsAsTab.collectAsState()
-                            val showTagsAsTab by settingsViewModel.showTagsAsTab.collectAsState()
+                            val itemSettingsState by settingsViewModel.state.collectAsState()
+                            val showCatalogsAsTab = itemSettingsState.showCatalogsAsTab
+                            val showTagsAsTab = itemSettingsState.showTagsAsTab
 
                             var coreSchema by remember {
                                 mutableStateOf(
@@ -553,8 +555,18 @@ fun App(
                                 onSetActiveCategory = layoutViewModel::setActiveCategory,
                                 showCatalogsAsTab = showCatalogsAsTab,
                                 showTagsAsTab = showTagsAsTab,
-                                onUpdateShowCatalogsAsTab = settingsViewModel::updateShowCatalogsAsTab,
-                                onUpdateShowTagsAsTab = settingsViewModel::updateShowTagsAsTab,
+                                onUpdateShowTagsAsTab = {
+                                    settingsViewModel.processIntent(
+                                        org.edranor.omnix.feature.settings.presentation.SettingsViewModel.Intent.UpdateShowTagsAsTab(it),
+                                    )
+                                },
+                                onUpdateShowCatalogsAsTab = {
+                                    settingsViewModel.processIntent(
+                                        org.edranor.omnix.feature.settings.presentation.SettingsViewModel.Intent.UpdateShowCatalogsAsTab(
+                                            it,
+                                        ),
+                                    )
+                                },
                                 coreSchema = coreSchema,
                             )
                         }

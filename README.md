@@ -28,7 +28,7 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
   - [iosMain](./shared/src/iosMain/kotlin) contains iOS specific implementations.
   - [jvmMain](./shared/src/jvmMain/kotlin) contains Desktop (JVM) specific implementations.
 
-### Running the apps
+## Running the apps
 
 Executables can be built for the supported targets using:
 
@@ -40,7 +40,7 @@ or run directly from the project source tree using:
 - Desktop app: `./gradlew :desktopApp:run`
 - iOS app: open the `/iosApp` directory in Xcode.
 
-### Running tests
+## Running tests
 
 - Android tests: `./gradlew :androidApp:test`
 - Desktop tests: `./gradlew :shared:jvmTest`

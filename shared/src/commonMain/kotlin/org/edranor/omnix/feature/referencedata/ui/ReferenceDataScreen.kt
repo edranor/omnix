@@ -159,25 +159,22 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                     }
                     "Data Sources" -> {
                         val vm: DataSourcesViewModel = koinViewModel()
-                        val dataSources by vm.dataSources.collectAsState(initial = emptyList())
-                        val editingDataSource by vm.editingDataSource.collectAsState()
-                        val deletingDataSource by vm.deletingDataSource.collectAsState()
-                        val isAdding by vm.isAddingDataSource.collectAsState()
-                        val appError by vm.appError.collectAsState()
+                        val state by vm.state.collectAsState()
+                        val dataSources = state.dataSources
 
                         DataSourceEditor(
                             dataSources = dataSources,
-                            editingDataSource = editingDataSource,
-                            deletingDataSource = deletingDataSource,
-                            isAdding = isAdding,
-                            appError = appError,
-                            onSetAdding = vm::setAddingDataSource,
-                            onSetEditing = vm::setEditingDataSource,
-                            onAttemptDelete = vm::attemptDeleteDataSource,
-                            onConfirmDelete = vm::confirmDeleteDataSource,
-                            onCancelDelete = vm::cancelDeleteDataSource,
-                            onSave = vm::saveDataSource,
-                            onClearError = vm::clearError,
+                            editingDataSource = state.editingDataSource,
+                            deletingDataSource = state.deletingDataSource,
+                            isAdding = state.isAddingDataSource,
+                            appError = state.appError,
+                            onSetAdding = { vm.processIntent(DataSourcesViewModel.Intent.SetAddingDataSource(it)) },
+                            onSetEditing = { vm.processIntent(DataSourcesViewModel.Intent.SetEditingDataSource(it)) },
+                            onAttemptDelete = { vm.processIntent(DataSourcesViewModel.Intent.AttemptDeleteDataSource(it)) },
+                            onConfirmDelete = { vm.processIntent(DataSourcesViewModel.Intent.ConfirmDeleteDataSource) },
+                            onCancelDelete = { vm.processIntent(DataSourcesViewModel.Intent.CancelDeleteDataSource) },
+                            onSave = { id, name, code -> vm.processIntent(DataSourcesViewModel.Intent.SaveDataSource(id, name, code)) },
+                            onClearError = { vm.processIntent(DataSourcesViewModel.Intent.ClearError) },
                         )
                     }
                     "Countries" -> {
@@ -307,12 +304,44 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                     }
                     "Locations" -> {
                         val vm: org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel = koinViewModel()
-                        val locations by vm.locations.collectAsState()
+                        val state by vm.state.collectAsState()
+                        val locations = state.locations
                         org.edranor.omnix.feature.inventory.ui.LocationEditor(
                             locations = locations,
-                            onAdd = vm::addLocation,
-                            onEdit = vm::updateLocation,
-                            onDelete = vm::deleteLocation,
+                            onAdd = {
+                                    name,
+                                    type,
+                                    parentId,
+                                ->
+                                vm.processIntent(
+                                    org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel.Intent.AddLocation(
+                                        name,
+                                        type,
+                                        parentId,
+                                    ),
+                                )
+                            },
+                            onEdit = {
+                                    id,
+                                    name,
+                                    type,
+                                    parentId,
+                                ->
+                                vm.processIntent(
+                                    org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel.Intent.UpdateLocation(
+                                        id,
+                                        name,
+                                        type,
+                                        parentId,
+                                    ),
+                                )
+                            },
+                            onDelete = {
+                                    id ->
+                                vm.processIntent(
+                                    org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel.Intent.DeleteLocation(id),
+                                )
+                            },
                         )
                     }
                     else -> Text("Editor for $selectedTable coming soon...", style = MaterialTheme.typography.bodyLarge)

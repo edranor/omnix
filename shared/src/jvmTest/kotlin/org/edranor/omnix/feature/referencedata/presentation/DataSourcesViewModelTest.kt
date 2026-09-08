@@ -22,7 +22,6 @@ package org.edranor.omnix.feature.referencedata.presentation
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -77,11 +76,11 @@ class DataSourcesViewModelTest {
     @Test
     fun testAddDataSource() =
         runTest {
-            viewModel.setAddingDataSource(true)
-            viewModel.saveDataSource("src1", "Source 1", "S1")
+            viewModel.processIntent(DataSourcesViewModel.Intent.SetAddingDataSource(true))
+            viewModel.processIntent(DataSourcesViewModel.Intent.SaveDataSource("src1", "Source 1", "S1"))
             advanceUntilIdle()
 
-            val sources = viewModel.dataSources.first { it.isNotEmpty() }
+            val sources = viewModel.state.value.dataSources
             assertEquals(1, sources.size)
             assertEquals("src1", sources[0].id)
         }
@@ -89,46 +88,46 @@ class DataSourcesViewModelTest {
     @Test
     fun testEditDataSource() =
         runTest {
-            viewModel.setAddingDataSource(true)
-            viewModel.saveDataSource("src1", "Source 1", "S1")
+            viewModel.processIntent(DataSourcesViewModel.Intent.SetAddingDataSource(true))
+            viewModel.processIntent(DataSourcesViewModel.Intent.SaveDataSource("src1", "Source 1", "S1"))
             advanceUntilIdle()
 
-            val source = viewModel.dataSources.first { it.isNotEmpty() }[0]
+            val source = viewModel.state.value.dataSources[0]
 
-            viewModel.setEditingDataSource(source)
-            viewModel.saveDataSource("src1", "Source One", "S1")
+            viewModel.processIntent(DataSourcesViewModel.Intent.SetEditingDataSource(source))
+            viewModel.processIntent(DataSourcesViewModel.Intent.SaveDataSource("src1", "Source One", "S1"))
             advanceUntilIdle()
 
-            val updated = viewModel.dataSources.first { it.isNotEmpty() }[0]
+            val updated = viewModel.state.value.dataSources[0]
             assertEquals("Source One", updated.name)
         }
 
     @Test
     fun testDeleteDataSourceFlow() =
         runTest {
-            viewModel.setAddingDataSource(true)
-            viewModel.saveDataSource("src1", "Source 1", "S1")
+            viewModel.processIntent(DataSourcesViewModel.Intent.SetAddingDataSource(true))
+            viewModel.processIntent(DataSourcesViewModel.Intent.SaveDataSource("src1", "Source 1", "S1"))
             advanceUntilIdle()
-            val source = viewModel.dataSources.first { it.isNotEmpty() }[0]
+            val source = viewModel.state.value.dataSources[0]
 
-            viewModel.attemptDeleteDataSource(source)
+            viewModel.processIntent(DataSourcesViewModel.Intent.AttemptDeleteDataSource(source))
             advanceUntilIdle()
-            assertNotNull(viewModel.deletingDataSource.value)
+            assertNotNull(viewModel.state.value.deletingDataSource)
 
-            viewModel.confirmDeleteDataSource()
+            viewModel.processIntent(DataSourcesViewModel.Intent.ConfirmDeleteDataSource)
             advanceUntilIdle()
 
-            val remaining = viewModel.dataSources.first()
+            val remaining = viewModel.state.value.dataSources
             assertEquals(0, remaining.size)
         }
 
     @Test
     fun testDeleteDataSourceInUse() =
         runTest {
-            viewModel.setAddingDataSource(true)
-            viewModel.saveDataSource("src1", "Source 1", "S1")
+            viewModel.processIntent(DataSourcesViewModel.Intent.SetAddingDataSource(true))
+            viewModel.processIntent(DataSourcesViewModel.Intent.SaveDataSource("src1", "Source 1", "S1"))
             advanceUntilIdle()
-            val source = viewModel.dataSources.first { it.isNotEmpty() }[0]
+            val source = viewModel.state.value.dataSources[0]
 
             database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
@@ -156,14 +155,14 @@ class DataSourcesViewModelTest {
                 details = "{}",
             )
 
-            viewModel.attemptDeleteDataSource(source)
-            viewModel.confirmDeleteDataSource()
+            viewModel.processIntent(DataSourcesViewModel.Intent.AttemptDeleteDataSource(source))
+            viewModel.processIntent(DataSourcesViewModel.Intent.ConfirmDeleteDataSource)
             advanceUntilIdle()
 
-            assertNull(viewModel.deletingDataSource.value)
-            assertNotNull(viewModel.appError.value)
+            assertNull(viewModel.state.value.deletingDataSource)
+            assertNotNull(viewModel.state.value.appError)
 
-            viewModel.clearError()
-            assertNull(viewModel.appError.value)
+            viewModel.processIntent(DataSourcesViewModel.Intent.ClearError)
+            assertNull(viewModel.state.value.appError)
         }
 }
