@@ -6,8 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
@@ -24,7 +23,40 @@ import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 data class InventoryAllocationViewState(
     val inventorySchema: List<InventoryFieldDefinition> = emptyList(),
     val editingItem: InventoryItemModel? = null,
+    val conditions: List<ConditionModel> = emptyList(),
+    val locations: List<LocationModel> = emptyList(),
 )
+
+sealed interface InventoryAllocationIntent {
+    data class LoadSchemaForReferenceItem(val referenceItemId: String) : InventoryAllocationIntent
+    data class LoadItemForEditing(val inventoryItemId: String) : InventoryAllocationIntent
+    data class AllocateItem(
+        val referenceItemId: String,
+        val status: InventoryStatus,
+        val conditionId: Long?,
+        val purchasePrice: Double?,
+        val acquisitionDate: String?,
+        val customAttributesMap: Map<String, String>,
+        val locationQuantities: List<InventoryItemLocationQuantityModel>,
+    ) : InventoryAllocationIntent
+    data class UpdateItem(
+        val inventoryItemId: String,
+        val referenceItemId: String?,
+        val status: InventoryStatus,
+        val conditionId: Long?,
+        val purchasePrice: Double?,
+        val acquisitionDate: String?,
+        val customAttributesMap: Map<String, String>,
+        val locationQuantities: List<InventoryItemLocationQuantityModel>,
+    ) : InventoryAllocationIntent
+}
+
+sealed interface InventoryAllocationAction {
+    data class SchemaLoaded(val schema: List<InventoryFieldDefinition>) : InventoryAllocationAction
+    data class ItemLoaded(val item: InventoryItemModel?) : InventoryAllocationAction
+    data class ConditionsLoaded(val conditions: List<ConditionModel>) : InventoryAllocationAction
+    data class LocationsLoaded(val locations: List<LocationModel>) : InventoryAllocationAction
+}
 
 class InventoryAllocationViewModel(
     private val inventoryRepository: InventoryRepository,
@@ -34,19 +66,46 @@ class InventoryAllocationViewModel(
 ) : ViewModel() {
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
-    val conditions: StateFlow<List<ConditionModel>> =
-        conditionsRepository.getAllConditions(-1, 0)
-            .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val locations: StateFlow<List<LocationModel>> =
-        inventoryRepository.getAllLocations()
-            .map { list -> list.filter { it.printableAlbumId == null } }
-            .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
-
     private val _state = MutableStateFlow(InventoryAllocationViewState())
     val state: StateFlow<InventoryAllocationViewState> = _state.asStateFlow()
 
-    fun loadSchemaForReferenceItem(referenceItemId: String) {
+    init {
+        viewModelScope.launch {
+            conditionsRepository.getAllConditions(-1, 0).collect { conditions ->
+                _state.update { reduce(it, InventoryAllocationAction.ConditionsLoaded(conditions)) }
+            }
+        }
+        viewModelScope.launch {
+            inventoryRepository.getAllLocations().collect { list ->
+                val locs = list.filter { it.printableAlbumId == null }
+                _state.update { reduce(it, InventoryAllocationAction.LocationsLoaded(locs)) }
+            }
+        }
+    }
+
+    fun processIntent(intent: InventoryAllocationIntent) {
+        when (intent) {
+            is InventoryAllocationIntent.LoadSchemaForReferenceItem -> loadSchemaForReferenceItem(intent.referenceItemId)
+            is InventoryAllocationIntent.LoadItemForEditing -> loadItemForEditing(intent.inventoryItemId)
+            is InventoryAllocationIntent.AllocateItem -> viewModelScope.launch {
+                allocateItem(intent.referenceItemId, intent.status, intent.conditionId, intent.purchasePrice, intent.acquisitionDate, intent.customAttributesMap, intent.locationQuantities)
+            }
+            is InventoryAllocationIntent.UpdateItem -> viewModelScope.launch {
+                updateItem(intent.inventoryItemId, intent.referenceItemId, intent.status, intent.conditionId, intent.purchasePrice, intent.acquisitionDate, intent.customAttributesMap, intent.locationQuantities)
+            }
+        }
+    }
+
+    private fun reduce(state: InventoryAllocationViewState, action: InventoryAllocationAction): InventoryAllocationViewState {
+        return when (action) {
+            is InventoryAllocationAction.SchemaLoaded -> state.copy(inventorySchema = action.schema)
+            is InventoryAllocationAction.ItemLoaded -> state.copy(editingItem = action.item)
+            is InventoryAllocationAction.ConditionsLoaded -> state.copy(conditions = action.conditions)
+            is InventoryAllocationAction.LocationsLoaded -> state.copy(locations = action.locations)
+        }
+    }
+
+    private fun loadSchemaForReferenceItem(referenceItemId: String) {
         viewModelScope.launch {
             val item = referenceItemsRepository.getReferenceItemById(referenceItemId).firstOrNull()
             val catId = item?.categoryId
@@ -55,25 +114,25 @@ class InventoryAllocationViewModel(
                 val schemaStr = category?.inventorySchemaDefinition ?: "[]"
                 try {
                     val decoded = jsonParser.decodeFromString<List<InventoryFieldDefinition>>(schemaStr)
-                    _state.value = _state.value.copy(inventorySchema = decoded)
+                    _state.update { reduce(it, InventoryAllocationAction.SchemaLoaded(decoded)) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    _state.value = _state.value.copy(inventorySchema = emptyList())
+                    _state.update { reduce(it, InventoryAllocationAction.SchemaLoaded(emptyList())) }
                 }
             }
         }
     }
 
-    fun loadItemForEditing(inventoryItemId: String) {
+    private fun loadItemForEditing(inventoryItemId: String) {
         viewModelScope.launch {
             val item = inventoryRepository.getInventoryItemById(inventoryItemId).firstOrNull()
-            _state.value = _state.value.copy(editingItem = item)
+            _state.update { reduce(it, InventoryAllocationAction.ItemLoaded(item)) }
             item?.referenceItemId?.let { loadSchemaForReferenceItem(it) }
         }
     }
 
-    suspend fun allocateItem(
+    private suspend fun allocateItem(
         referenceItemId: String,
         status: InventoryStatus,
         conditionId: Long?,
@@ -97,7 +156,7 @@ class InventoryAllocationViewModel(
         inventoryRepository.insertInventoryItem(newItem)
     }
 
-    suspend fun updateItem(
+    private suspend fun updateItem(
         inventoryItemId: String,
         referenceItemId: String?,
         status: InventoryStatus,

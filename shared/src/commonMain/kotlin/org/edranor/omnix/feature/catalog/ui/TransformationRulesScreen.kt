@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.TransformationRule
+import org.edranor.omnix.feature.catalog.presentation.TransformationRulesIntent
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel
 import org.edranor.omnix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
@@ -75,13 +76,14 @@ fun TransformationRulesScreen(
     onBack: () -> Unit,
     viewModel: TransformationRulesViewModel = koinViewModel(),
 ) {
-    val rules by viewModel.rules.collectAsState()
+    val state = viewModel.state.collectAsState()
+    val rules = state.value.rules
 
     var showEditDialog by remember { mutableStateOf(false) }
     var editingRule by remember { mutableStateOf<TransformationRule?>(null) }
 
-    val dataSources by viewModel.dataSources.collectAsState()
-    val categories by viewModel.categories.collectAsState()
+    val dataSources = state.value.dataSources
+    val categories = state.value.categories
 
     if (showEditDialog) {
         RuleEditorDialog(
@@ -92,9 +94,9 @@ fun TransformationRulesScreen(
             onSave = { target, expr, req, src, cat ->
                 val currentEditingRule = editingRule
                 if (currentEditingRule == null) {
-                    viewModel.addRule(target, expr, req, src, cat)
+                    viewModel.processIntent(TransformationRulesIntent.AddRule(target, expr, req, src, cat))
                 } else {
-                    viewModel.updateRule(currentEditingRule.id, target, expr, req, src, cat)
+                    viewModel.processIntent(TransformationRulesIntent.UpdateRule(currentEditingRule.id, target, expr, req, src, cat))
                 }
                 showEditDialog = false
             },
@@ -121,7 +123,7 @@ fun TransformationRulesScreen(
             )
         },
     ) { paddingValues ->
-        val isApplying by viewModel.isApplying.collectAsState()
+        val isApplying = state.value.isApplying
 
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             if (isApplying) {
@@ -155,7 +157,7 @@ fun TransformationRulesScreen(
                                 editingRule = rule
                                 showEditDialog = true
                             },
-                            onDelete = { viewModel.deleteRule(rule.id) },
+                            onDelete = { viewModel.processIntent(TransformationRulesIntent.DeleteRule(rule.id)) },
                         )
                     }
                 }

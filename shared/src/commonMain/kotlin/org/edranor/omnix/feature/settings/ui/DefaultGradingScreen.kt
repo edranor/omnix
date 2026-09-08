@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import org.edranor.omnix.feature.inventory.domain.ConditionGradeDefault
 import org.edranor.omnix.feature.inventory.domain.InventoryFieldDefinition
+import org.edranor.omnix.feature.settings.presentation.DefaultGradingIntent
 import org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel
 import org.edranor.omnix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
@@ -58,8 +59,8 @@ fun DefaultGradingScreen(
     onNavigateBack: () -> Unit,
     viewModel: DefaultGradingViewModel = koinViewModel(),
 ) {
-    val state by viewModel.state.collectAsState()
-    val allCategories = (state.config.defaultConditionsByCategory.keys + state.config.defaultInventorySchemaByCategory.keys).distinct().sorted()
+    val state = viewModel.state.collectAsState()
+    val allCategories = (state.value.config.defaultConditionsByCategory.keys + state.value.config.defaultInventorySchemaByCategory.keys).distinct().sorted()
 
     var editingCategory by remember { mutableStateOf<String?>(null) }
     var showAddCategory by remember { mutableStateOf(false) }
@@ -77,7 +78,7 @@ fun DefaultGradingScreen(
                     IconButton(onClick = { showAddCategory = true }) {
                         Icon(Icons.Outlined.Add, contentDescription = "Add Category")
                     }
-                    IconButton(onClick = { viewModel.resetToFactory() }) {
+                    IconButton(onClick = { viewModel.processIntent(DefaultGradingIntent.ResetToFactory) }) {
                         Icon(Icons.Outlined.RestartAlt, contentDescription = "Reset to Factory")
                     }
                 },
@@ -97,8 +98,8 @@ fun DefaultGradingScreen(
                 verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
             ) {
                 items(allCategories) { categoryStr ->
-                    val conditions = state.config.defaultConditionsByCategory[categoryStr] ?: emptyList()
-                    val fields = state.config.defaultInventorySchemaByCategory[categoryStr] ?: emptyList()
+                    val conditions = state.value.config.defaultConditionsByCategory[categoryStr] ?: emptyList()
+                    val fields = state.value.config.defaultInventorySchemaByCategory[categoryStr] ?: emptyList()
 
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable { editingCategory = categoryStr },
@@ -112,12 +113,12 @@ fun DefaultGradingScreen(
                                 )
                                 IconButton(onClick = {
                                     val newConfig =
-                                        state.config.copy(
-                                            defaultConditionsByCategory = state.config.defaultConditionsByCategory - categoryStr,
-                                            defaultInventorySchemaByCategory = state.config.defaultInventorySchemaByCategory - categoryStr,
+                                        state.value.config.copy(
+                                            defaultConditionsByCategory = state.value.config.defaultConditionsByCategory - categoryStr,
+                                            defaultInventorySchemaByCategory = state.value.config.defaultInventorySchemaByCategory - categoryStr,
                                         )
-                                    viewModel.updateConfig(newConfig)
-                                    viewModel.saveConfig()
+                                    viewModel.processIntent(DefaultGradingIntent.UpdateConfig(newConfig))
+                                    viewModel.processIntent(DefaultGradingIntent.SaveConfig)
                                 }) {
                                     Icon(Icons.Outlined.Delete, contentDescription = "Delete Blueprint")
                                 }
@@ -152,12 +153,12 @@ fun DefaultGradingScreen(
                 TextButton(onClick = {
                     if (newCat.isNotBlank()) {
                         val newConfig =
-                            state.config.copy(
-                                defaultConditionsByCategory = state.config.defaultConditionsByCategory + (newCat.lowercase() to emptyList()),
-                                defaultInventorySchemaByCategory = state.config.defaultInventorySchemaByCategory + (newCat.lowercase() to emptyList()),
+                            state.value.config.copy(
+                                defaultConditionsByCategory = state.value.config.defaultConditionsByCategory + (newCat.lowercase() to emptyList()),
+                                defaultInventorySchemaByCategory = state.value.config.defaultInventorySchemaByCategory + (newCat.lowercase() to emptyList()),
                             )
-                        viewModel.updateConfig(newConfig)
-                        viewModel.saveConfig()
+                        viewModel.processIntent(DefaultGradingIntent.UpdateConfig(newConfig))
+                        viewModel.processIntent(DefaultGradingIntent.SaveConfig)
                         showAddCategory = false
                         editingCategory = newCat.lowercase()
                     }
@@ -172,8 +173,8 @@ fun DefaultGradingScreen(
     }
 
     editingCategory?.let { category ->
-        val currentConditions = state.config.defaultConditionsByCategory[category] ?: emptyList()
-        val currentFields = state.config.defaultInventorySchemaByCategory[category] ?: emptyList()
+        val currentConditions = state.value.config.defaultConditionsByCategory[category] ?: emptyList()
+        val currentFields = state.value.config.defaultInventorySchemaByCategory[category] ?: emptyList()
 
         var selectedTab by remember { mutableStateOf(0) }
         var tempConditions by remember { mutableStateOf(currentConditions) }
@@ -336,12 +337,12 @@ fun DefaultGradingScreen(
             confirmButton = {
                 TextButton(onClick = {
                     val newConfig =
-                        state.config.copy(
-                            defaultConditionsByCategory = state.config.defaultConditionsByCategory + (category to tempConditions),
-                            defaultInventorySchemaByCategory = state.config.defaultInventorySchemaByCategory + (category to tempFields),
+                        state.value.config.copy(
+                            defaultConditionsByCategory = state.value.config.defaultConditionsByCategory + (category to tempConditions),
+                            defaultInventorySchemaByCategory = state.value.config.defaultInventorySchemaByCategory + (category to tempFields),
                         )
-                    viewModel.updateConfig(newConfig)
-                    viewModel.saveConfig()
+                    viewModel.processIntent(DefaultGradingIntent.UpdateConfig(newConfig))
+                    viewModel.processIntent(DefaultGradingIntent.SaveConfig)
                     editingCategory = null
                 }) {
                     Text("Save")

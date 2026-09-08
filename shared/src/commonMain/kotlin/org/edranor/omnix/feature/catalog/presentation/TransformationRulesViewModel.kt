@@ -20,10 +20,9 @@ package org.edranor.omnix.feature.catalog.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.data.*
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
@@ -36,6 +35,41 @@ import org.edranor.omnix.feature.referencedata.domain.DataSourceModel
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
+data class TransformationRulesViewState(
+    val rules: List<TransformationRule> = emptyList(),
+    val dataSources: List<DataSourceModel> = emptyList(),
+    val categories: List<CategoryModel> = emptyList(),
+    val isApplying: Boolean = false
+)
+
+sealed interface TransformationRulesIntent {
+    data class AddRule(
+        val targetField: String,
+        val expression: String,
+        val requiredFields: String,
+        val sourceId: String?,
+        val categoryName: String?,
+    ) : TransformationRulesIntent
+
+    data class UpdateRule(
+        val id: String,
+        val targetField: String,
+        val expression: String,
+        val requiredFields: String,
+        val sourceId: String?,
+        val categoryName: String?,
+    ) : TransformationRulesIntent
+
+    data class DeleteRule(val id: String) : TransformationRulesIntent
+}
+
+sealed interface TransformationRulesAction {
+    data class RulesLoaded(val rules: List<TransformationRule>) : TransformationRulesAction
+    data class DataSourcesLoaded(val dataSources: List<DataSourceModel>) : TransformationRulesAction
+    data class CategoriesLoaded(val categories: List<CategoryModel>) : TransformationRulesAction
+    data class IsApplyingChanged(val isApplying: Boolean) : TransformationRulesAction
+}
+
 @OptIn(ExperimentalUuidApi::class)
 class TransformationRulesViewModel(
     private val rulesManager: TransformationRulesManager,
@@ -43,24 +77,46 @@ class TransformationRulesViewModel(
     categoriesRepository: CategoriesRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
 ) : ViewModel() {
-    val rules: StateFlow<List<TransformationRule>> =
-        rulesManager.getRulesFlow()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val dataSources: StateFlow<List<DataSourceModel>> =
-        dataSourcesRepository.getAllDataSources()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val _state = MutableStateFlow(TransformationRulesViewState())
+    val state: StateFlow<TransformationRulesViewState> = _state.asStateFlow()
 
-    val categories: StateFlow<List<CategoryModel>> =
-        categoriesRepository.getAllCategories()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    init {
+        viewModelScope.launch {
+            rulesManager.getRulesFlow().collect { rules ->
+                _state.update { reduce(it, TransformationRulesAction.RulesLoaded(rules)) }
+            }
+        }
+        viewModelScope.launch {
+            dataSourcesRepository.getAllDataSources().collect { ds ->
+                _state.update { reduce(it, TransformationRulesAction.DataSourcesLoaded(ds)) }
+            }
+        }
+        viewModelScope.launch {
+            categoriesRepository.getAllCategories().collect { cats ->
+                _state.update { reduce(it, TransformationRulesAction.CategoriesLoaded(cats)) }
+            }
+        }
+    }
 
-    private val _isApplying = MutableStateFlow(false)
-    val isApplying: StateFlow<Boolean> = _isApplying.asStateFlow()
+    fun processIntent(intent: TransformationRulesIntent) {
+        when (intent) {
+            is TransformationRulesIntent.AddRule -> addRule(intent.targetField, intent.expression, intent.requiredFields, intent.sourceId, intent.categoryName)
+            is TransformationRulesIntent.UpdateRule -> updateRule(intent.id, intent.targetField, intent.expression, intent.requiredFields, intent.sourceId, intent.categoryName)
+            is TransformationRulesIntent.DeleteRule -> deleteRule(intent.id)
+        }
+    }
 
-    // init removed as it's not needed
+    private fun reduce(state: TransformationRulesViewState, action: TransformationRulesAction): TransformationRulesViewState {
+        return when (action) {
+            is TransformationRulesAction.RulesLoaded -> state.copy(rules = action.rules)
+            is TransformationRulesAction.DataSourcesLoaded -> state.copy(dataSources = action.dataSources)
+            is TransformationRulesAction.CategoriesLoaded -> state.copy(categories = action.categories)
+            is TransformationRulesAction.IsApplyingChanged -> state.copy(isApplying = action.isApplying)
+        }
+    }
 
-    fun addRule(
+    private fun addRule(
         targetField: String,
         expression: String,
         requiredFields: String,
@@ -82,12 +138,12 @@ class TransformationRulesViewModel(
                 categoryName = categoryName?.takeIf { it.isNotBlank() },
             )
 
-        val updated = rules.value + newRule
+        val updated = _state.value.rules + newRule
         rulesManager.saveRules(updated)
         reapplyRules(updated)
     }
 
-    fun updateRule(
+    private fun updateRule(
         id: String,
         targetField: String,
         expression: String,
@@ -101,7 +157,7 @@ class TransformationRulesViewModel(
                 .filter { it.isNotBlank() }
 
         val updated =
-            rules.value.map {
+            _state.value.rules.map {
                 if (it.id == id) {
                     it.copy(
                         targetField = targetField,
@@ -118,17 +174,17 @@ class TransformationRulesViewModel(
         reapplyRules(updated)
     }
 
-    fun deleteRule(id: String) {
-        val updated = rules.value.filter { it.id != id }
+    private fun deleteRule(id: String) {
+        val updated = _state.value.rules.filter { it.id != id }
         rulesManager.saveRules(updated)
         reapplyRules(updated)
     }
 
     private fun reapplyRules(rules: List<TransformationRule>) {
         viewModelScope.launch {
-            _isApplying.value = true
+            _state.update { reduce(it, TransformationRulesAction.IsApplyingChanged(true)) }
             referenceItemsRepository.reapplyFormattingRules(rules)
-            _isApplying.value = false
+            _state.update { reduce(it, TransformationRulesAction.IsApplyingChanged(false)) }
         }
     }
 }

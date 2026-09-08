@@ -15,6 +15,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
+import org.edranor.omnix.feature.settings.presentation.CustomToolsIntent
 import org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.ExperimentalUuidApi
@@ -22,7 +23,8 @@ import kotlin.uuid.ExperimentalUuidApi
 @OptIn(ExperimentalUuidApi::class)
 @Composable
 fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) {
-    val tools by viewModel.tools.collectAsState()
+    val state = viewModel.state.collectAsState()
+    val tools = state.value.tools
     var editingTool by remember { mutableStateOf<CustomTool?>(null) }
     var isEditing by remember { mutableStateOf(false) }
 
@@ -90,7 +92,7 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
                             }) {
                                 Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = Color.Black)
                             }
-                            IconButton(onClick = { viewModel.removeTool(tool.id) }) {
+                            IconButton(onClick = { viewModel.processIntent(CustomToolsIntent.RemoveTool(tool.id)) }) {
                                 Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = Color.Black)
                             }
                         }
@@ -107,9 +109,9 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
             onSave = { updatedTool ->
                 val exists = tools.any { it.id == updatedTool.id }
                 if (exists) {
-                    viewModel.updateTool(updatedTool)
+                    viewModel.processIntent(CustomToolsIntent.UpdateTool(updatedTool))
                 } else {
-                    viewModel.addTool(updatedTool)
+                    viewModel.processIntent(CustomToolsIntent.AddTool(updatedTool))
                 }
                 isEditing = false
             },

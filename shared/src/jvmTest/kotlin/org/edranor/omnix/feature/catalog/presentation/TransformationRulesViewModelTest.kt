@@ -99,16 +99,16 @@ class TransformationRulesViewModelTest {
     fun testAddAndUpdateRule() =
         runTest(testDispatcher) {
             // Add rule
-            viewModel.addRule(
+            viewModel.processIntent(TransformationRulesIntent.AddRule(
                 targetField = "color",
                 expression = "Red",
                 requiredFields = "color",
                 sourceId = null,
                 categoryName = null,
-            )
+            ))
             advanceUntilIdle()
 
-            var rules = viewModel.rules.first { it.isNotEmpty() }
+            var rules = viewModel.state.first { it.rules.isNotEmpty() }.rules
             assertEquals(1, rules.size)
             assertEquals("color", rules[0].targetField)
             assertEquals("Red", rules[0].expression)
@@ -116,17 +116,17 @@ class TransformationRulesViewModelTest {
             val ruleId = rules[0].id
 
             // Update rule
-            viewModel.updateRule(
+            viewModel.processIntent(TransformationRulesIntent.UpdateRule(
                 id = ruleId,
                 targetField = "color",
                 expression = "Blue",
                 requiredFields = "color",
                 sourceId = null,
                 categoryName = null,
-            )
+            ))
             advanceUntilIdle()
 
-            rules = viewModel.rules.first { it.isNotEmpty() && it[0].expression == "Blue" }
+            rules = viewModel.state.first { it.rules.isNotEmpty() && it.rules[0].expression == "Blue" }.rules
             assertEquals(1, rules.size)
             assertEquals(ruleId, rules[0].id)
             assertEquals("Blue", rules[0].expression)
@@ -135,23 +135,23 @@ class TransformationRulesViewModelTest {
     @Test
     fun testDeleteRule() =
         runTest(testDispatcher) {
-            viewModel.addRule(
+            viewModel.processIntent(TransformationRulesIntent.AddRule(
                 targetField = "color",
                 expression = "Red",
                 requiredFields = "color",
                 sourceId = null,
                 categoryName = null,
-            )
+            ))
             advanceUntilIdle()
 
-            var rules = viewModel.rules.first { it.isNotEmpty() }
+            var rules = viewModel.state.first { it.rules.isNotEmpty() }.rules
             assertEquals(1, rules.size)
             val ruleId = rules[0].id
 
-            viewModel.deleteRule(ruleId)
+            viewModel.processIntent(TransformationRulesIntent.DeleteRule(ruleId))
             advanceUntilIdle()
 
-            rules = viewModel.rules.first { it.isEmpty() }
+            rules = viewModel.state.first { it.rules.isEmpty() }.rules
             assertTrue(rules.isEmpty())
         }
 }

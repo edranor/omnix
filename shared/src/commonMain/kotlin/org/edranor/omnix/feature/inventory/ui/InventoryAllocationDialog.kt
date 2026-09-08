@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationIntent
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
 import org.edranor.omnix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
@@ -41,9 +42,9 @@ fun InventoryAllocationDialog(
     onDismiss: () -> Unit,
     viewModel: InventoryAllocationViewModel = koinViewModel<InventoryAllocationViewModel>(),
 ) {
-    val state by viewModel.state.collectAsState()
-    val conditions by viewModel.conditions.collectAsState()
-    val locations by viewModel.locations.collectAsState()
+    val state = viewModel.state.collectAsState()
+    val conditions = state.value.conditions
+    val locations = state.value.locations
 
     var selectedConditionId by remember { mutableStateOf<Long?>(null) }
     var purchasePriceStr by remember { mutableStateOf("") }
@@ -56,17 +57,17 @@ fun InventoryAllocationDialog(
     var initializedFromEdit by remember { mutableStateOf(false) }
 
     LaunchedEffect(referenceItemId) {
-        viewModel.loadSchemaForReferenceItem(referenceItemId)
+        viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem(referenceItemId))
     }
 
     LaunchedEffect(inventoryItemId) {
         if (inventoryItemId != null) {
-            viewModel.loadItemForEditing(inventoryItemId)
+            viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing(inventoryItemId))
         }
     }
 
-    LaunchedEffect(state.editingItem) {
-        val item = state.editingItem
+    LaunchedEffect(state.value.editingItem) {
+        val item = state.value.editingItem
         if (item != null && !initializedFromEdit) {
             selectedConditionId = item.conditionId
             purchasePriceStr = item.purchasePrice?.toString() ?: ""
@@ -146,7 +147,7 @@ fun InventoryAllocationDialog(
                     }
                 }
 
-                state.inventorySchema.forEach { field ->
+                state.value.inventorySchema.forEach { field ->
                     when (field.type) {
                         org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST -> {
                             var expanded by remember { mutableStateOf(false) }
@@ -273,25 +274,29 @@ fun InventoryAllocationDialog(
 
                     coroutineScope.launch {
                         if (inventoryItemId != null) {
-                            viewModel.updateItem(
-                                inventoryItemId = inventoryItemId,
-                                referenceItemId = referenceItemId,
-                                status = initialStatus,
-                                conditionId = selectedConditionId,
-                                purchasePrice = price,
-                                acquisitionDate = null,
-                                customAttributesMap = dynamicValues.toMap(),
-                                locationQuantities = locationQuantities,
+                            viewModel.processIntent(
+                                InventoryAllocationIntent.UpdateItem(
+                                    inventoryItemId = inventoryItemId,
+                                    referenceItemId = referenceItemId,
+                                    status = initialStatus,
+                                    conditionId = selectedConditionId,
+                                    purchasePrice = price,
+                                    acquisitionDate = null,
+                                    customAttributesMap = dynamicValues.toMap(),
+                                    locationQuantities = locationQuantities,
+                                )
                             )
                         } else {
-                            viewModel.allocateItem(
-                                referenceItemId = referenceItemId,
-                                status = initialStatus,
-                                conditionId = selectedConditionId,
-                                purchasePrice = price,
-                                acquisitionDate = null,
-                                customAttributesMap = dynamicValues.toMap(),
-                                locationQuantities = locationQuantities,
+                            viewModel.processIntent(
+                                InventoryAllocationIntent.AllocateItem(
+                                    referenceItemId = referenceItemId,
+                                    status = initialStatus,
+                                    conditionId = selectedConditionId,
+                                    purchasePrice = price,
+                                    acquisitionDate = null,
+                                    customAttributesMap = dynamicValues.toMap(),
+                                    locationQuantities = locationQuantities,
+                                )
                             )
                         }
                         onDismiss()

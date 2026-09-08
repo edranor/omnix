@@ -131,17 +131,19 @@ class InventoryAllocationViewModelTest {
 
             database.collectiblesQueries.insertLocation("loc1", null, "BOX", "Box 1", null)
 
-            viewModel.allocateItem(
-                referenceItemId = "ref1",
-                status = InventoryStatus.OWNED,
-                conditionId = null,
-                purchasePrice = 10.5,
-                acquisitionDate = "2024-01-01",
-                customAttributesMap = emptyMap(),
-                locationQuantities =
-                    listOf(
-                        InventoryItemLocationQuantityModel("loc1", "Box 1", 5),
-                    ),
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref1",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    purchasePrice = 10.5,
+                    acquisitionDate = "2024-01-01",
+                    customAttributesMap = emptyMap(),
+                    locationQuantities =
+                        listOf(
+                            InventoryItemLocationQuantityModel("loc1", "Box 1", 5),
+                        ),
+                )
             )
             advanceUntilIdle()
 
