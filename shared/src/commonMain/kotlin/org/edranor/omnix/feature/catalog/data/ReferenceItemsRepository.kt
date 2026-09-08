@@ -184,7 +184,7 @@ class ReferenceItemsRepository(
         overprintRootSourceRef: String? = null,
         catalogs: List<org.edranor.omnix.feature.catalog.domain.CatalogReference>? = null,
     ) {
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             queries.transaction {
                 queries.updateReferenceItem(
                     title = title,

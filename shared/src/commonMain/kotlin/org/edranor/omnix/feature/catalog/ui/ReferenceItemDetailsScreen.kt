@@ -73,45 +73,53 @@ fun ReferenceItemDetailsScreen(
     itemId: String,
     startInEditMode: Boolean = false,
     onBack: () -> Unit,
-    viewModel: ItemDetailsViewModel = koinViewModel(),
-    layoutViewModel: org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel = koinViewModel(),
-    settingsViewModel: org.edranor.omnix.feature.settings.presentation.SettingsViewModel = koinViewModel(),
-    catalogViewModel: org.edranor.omnix.feature.catalog.presentation.CatalogViewModel = koinViewModel(),
-    datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel = koinViewModel(),
-    coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager = org.koin.compose.koinInject(),
-) {
-    val catalogState by catalogViewModel.state.collectAsState()
-    val searchQuery = catalogState.searchQuery
-    val sortQuery = catalogState.sortQuery
-    val activeCategoryId = catalogState.activeCategoryId
-    val activeDatabaseName = catalogState.activeDatabaseName
-    val categories = catalogState.categories
-    val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
-    val totalCount = catalogState.totalItems
-    val databaseTotalItems = catalogState.databaseTotalItems
+    state: org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewState,
+    onIntent: (ItemDetailsViewModel.Intent) -> Unit,
+    uiEvents: kotlinx.coroutines.flow.SharedFlow<String>,
+    onLoadImageBlob: suspend (String) -> ByteArray?,
+    onGetOrphanKeys: suspend (String) -> List<String>,
+    onSearchReferenceItem: suspend (String, String?) -> List<org.edranor.omnix.feature.catalog.domain.ReferenceItemModel>,
+    
+    searchQuery: String,
+    sortQuery: String,
+    activeCategoryId: String?,
+    activeDatabaseName: String?,
+    categories: List<org.edranor.omnix.feature.referencedata.domain.CategoryModel>,
+    savedDatasets: List<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel>,
+    totalCount: Long,
+    databaseTotalItems: Long,
 
+    layoutState: org.edranor.omnix.ui.components.table.LayoutState,
+    onUpdateDetailSettings: (org.edranor.omnix.ui.components.table.DetailLayoutSettings) -> Unit,
+    onUpdateEditSettings: (List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit,
+    onReloadLayout: () -> Unit,
+    onResetToBlueprint: () -> Unit,
+    onSetActiveCategory: (String) -> Unit,
+
+    showCatalogsAsTab: Boolean,
+    showTagsAsTab: Boolean,
+    onUpdateShowCatalogsAsTab: (Boolean) -> Unit,
+    onUpdateShowTagsAsTab: (Boolean) -> Unit,
+
+    coreSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+) {
     LaunchedEffect(searchQuery, sortQuery, activeCategoryId) {
-        viewModel.initNavigation(searchQuery, sortQuery, activeCategoryId)
+        onIntent(ItemDetailsViewModel.Intent.InitNavigation(searchQuery, sortQuery, activeCategoryId))
     }
 
     val uriHandler = LocalUriHandler.current
-    val state by viewModel.state.collectAsState()
     val item = state.item
-    val layoutState by layoutViewModel.state.collectAsState()
-    // removed generalFields
-    // removed specificsFields
-    // removed hiddenFields
     val detailColumnAbbreviations = layoutState.detailSettings.abbreviations
     val allColumns = layoutState.allColumns
 
     val currentValidationRules = state.validationRules
     val fullSchema =
-        remember(currentValidationRules, allColumns, item?.details) {
-            val rules = coreSchemaManager.normalizeCategorySchema(currentValidationRules).toMutableList()
+        remember(currentValidationRules, allColumns, item?.details, coreSchema) {
+            val rules = currentValidationRules.toMutableList()
             val existingNames = rules.map { it.name.lowercase() }.toSet()
             val existingAliases = rules.flatMap { it.import_aliases ?: emptyList() }.map { it.lowercase() }.toSet()
 
-            coreSchemaManager.getCoreSchema().forEach { coreField ->
+            coreSchema.forEach { coreField ->
                 val fixedName = coreField.name
                 if (fixedName.lowercase() !in existingNames && fixedName.lowercase() !in existingAliases) {
                     rules.add(
@@ -170,28 +178,26 @@ fun ReferenceItemDetailsScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(viewModel) {
-        viewModel.uiEvents.collect { message ->
+    LaunchedEffect(uiEvents) {
+        uiEvents.collect { message ->
             snackbarHostState.showSnackbar(message)
         }
     }
 
     LaunchedEffect(Unit) {
-        viewModel.loadCustomTools()
+        onIntent(ItemDetailsViewModel.Intent.LoadCustomTools)
     }
 
     LaunchedEffect(itemId) {
-        viewModel.loadItem(itemId)
+        onIntent(ItemDetailsViewModel.Intent.LoadItem(itemId))
     }
 
     LaunchedEffect(item?.categoryId) {
         item?.categoryId?.let {
-            layoutViewModel.setActiveCategory(it.value)
+            onSetActiveCategory(it.value)
         }
     }
 
-    val showCatalogsAsTab by settingsViewModel.showCatalogsAsTab.collectAsState()
-    val showTagsAsTab by settingsViewModel.showTagsAsTab.collectAsState()
     val tabs =
         buildList {
             add("Details")
@@ -219,15 +225,16 @@ fun ReferenceItemDetailsScreen(
             val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
             val activeCat = categories.find { it.id == activeCategoryId }
             org.edranor.omnix.feature.catalog.ui.components.ItemDetailsBottomAppBar(
-                activeDatabaseName = activeDatabaseName,
-                activeCategoryName = activeCat?.name,
-                currentDatasetName = currentDataset?.name,
+                activeDatabaseName = activeDatabaseName ?: "",
+                activeCategoryName = activeCat?.name ?: "",
+                currentDatasetName = currentDataset?.name ?: "",
                 navState = navState,
                 totalCount = totalCount,
+
                 databaseTotalItems = databaseTotalItems,
                 searchQuery = searchQuery,
-                onPrevious = viewModel::navigateToPrevious,
-                onNext = viewModel::navigateToNext,
+                onPrevious = { onIntent(ItemDetailsViewModel.Intent.NavigateToPrevious) },
+                onNext = { onIntent(ItemDetailsViewModel.Intent.NavigateToNext) },
             )
         },
         snackbarHost = {
@@ -251,7 +258,7 @@ fun ReferenceItemDetailsScreen(
                         showAllocationDialog = true
                     },
                     onEditClicked = {
-                        viewModel.loadItem(itemId)
+                        onIntent(ItemDetailsViewModel.Intent.LoadItem(itemId))
                         showEditDialog = true
                     },
                     onSettingsClicked = { showSettings = !showSettings },
@@ -287,12 +294,12 @@ fun ReferenceItemDetailsScreen(
                                         DetailsTab(
                                             item = currentItem,
                                             detailSettings = layoutState.detailSettings,
-                                            onLoadImageBlob = viewModel::loadImageBlob,
+                                            onLoadImageBlob = onLoadImageBlob,
                                             schema = state.validationRules,
                                             showCatalogsSection = !showCatalogsAsTab,
                                             showTagsSection = !showTagsAsTab,
                                             allTags = allTags,
-                                            onToggleTag = viewModel::toggleTag,
+                                            onToggleTag = { tag, assign -> onIntent(ItemDetailsViewModel.Intent.ToggleTag(tag, assign)) },
                                             tagsFieldName = tagsFieldName,
                                             aliases = aliases,
                                             imageBackground = layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
@@ -301,7 +308,7 @@ fun ReferenceItemDetailsScreen(
                                     "Images" ->
                                         ImagesTab(
                                             currentItem,
-                                            viewModel::loadImageBlob,
+                                            onLoadImageBlob,
                                             layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
                                         )
                                     "Catalogs" -> CatalogsTab(currentItem)
@@ -311,7 +318,7 @@ fun ReferenceItemDetailsScreen(
                                             validationRulesMap.entries.firstOrNull {
                                                 it.key.equals(tagsFieldName, ignoreCase = true)
                                             }?.value?.import_aliases ?: emptyList()
-                                        TagsTab(currentItem, allTags, viewModel::toggleTag, tagsFieldName, aliases)
+                                        TagsTab(currentItem, allTags, { tag, assign -> onIntent(ItemDetailsViewModel.Intent.ToggleTag(tag, assign)) }, tagsFieldName, aliases)
                                     }
                                     "Variants" ->
                                         VariantsTab(
@@ -320,7 +327,7 @@ fun ReferenceItemDetailsScreen(
                                             minorVariants,
                                             overprintVariants,
                                             layoutState.detailSettings,
-                                            viewModel::loadImageBlob,
+                                            onLoadImageBlob,
                                         )
                                     "Inventory" ->
                                         InventoryTab(
@@ -353,27 +360,27 @@ fun ReferenceItemDetailsScreen(
                                     val activeCat = item?.categoryId
                                     androidx.compose.runtime.LaunchedEffect(activeCat, showSchemaEditor) {
                                         if (showSchemaEditor) {
-                                            suggestedFields = viewModel.getOrphanKeys(activeCat?.value ?: "")
+                                            suggestedFields = onGetOrphanKeys(activeCat?.value ?: "")
                                         }
                                     }
                                     SchemaEditorView(
                                         schema = fullSchema,
                                         suggestedFields = suggestedFields,
                                         onUpdateSchema = { newSchema ->
-                                            viewModel.updateCategorySchema(newSchema)
-                                            layoutViewModel.reloadLayout()
+                                            onIntent(ItemDetailsViewModel.Intent.UpdateCategorySchema(newSchema))
+                                            onReloadLayout()
                                         },
                                         showCatalogsAsTab = showCatalogsAsTab,
-                                        onUpdateShowCatalogsAsTab = settingsViewModel::updateShowCatalogsAsTab,
+                                        onUpdateShowCatalogsAsTab = onUpdateShowCatalogsAsTab,
                                         showTagsAsTab = showTagsAsTab,
-                                        onUpdateShowTagsAsTab = settingsViewModel::updateShowTagsAsTab,
+                                        onUpdateShowTagsAsTab = onUpdateShowTagsAsTab,
                                         onToggleSide = { panelOnLeft = !panelOnLeft },
                                         onClose = { showSchemaEditor = false },
                                         onSaveAsBlueprint = {
                                                 schema,
                                                 onSuccess,
                                             ->
-                                            viewModel.saveCategorySchemaAsBlueprint(schema, onSuccess)
+                                            onIntent(ItemDetailsViewModel.Intent.SaveCategorySchemaAsBlueprint(schema, onSuccess))
                                         },
                                     )
                                 }
@@ -382,15 +389,15 @@ fun ReferenceItemDetailsScreen(
                                     allFields = fullSchema,
                                     baseSchema = currentValidationRules,
                                     detailSettings = layoutState.detailSettings,
-                                    onUpdateDetailSettings = layoutViewModel.layoutManager::updateDetailSettings,
+                                    onUpdateDetailSettings = onUpdateDetailSettings,
                                     onOpenSchemaEditor = { showSchemaEditor = true },
                                     onToggleSide = { panelOnLeft = !panelOnLeft },
-                                    onResetToBlueprint = layoutViewModel.layoutManager::resetToBlueprint,
+                                    onResetToBlueprint = onResetToBlueprint,
                                     onClose = { showSettings = false },
                                     showCatalogsAsTab = showCatalogsAsTab,
-                                    onUpdateShowCatalogsAsTab = settingsViewModel::updateShowCatalogsAsTab,
+                                    onUpdateShowCatalogsAsTab = onUpdateShowCatalogsAsTab,
                                     showTagsAsTab = showTagsAsTab,
-                                    onUpdateShowTagsAsTab = settingsViewModel::updateShowTagsAsTab,
+                                    onUpdateShowTagsAsTab = onUpdateShowTagsAsTab,
                                 )
                             }
                         }
@@ -421,14 +428,14 @@ fun ReferenceItemDetailsScreen(
                 publishers = publishers,
                 dataSources = dataSources,
                 editVisibleFields = layoutState.editSettings.layoutElements,
-                onUpdateEditSettings = { layoutViewModel.layoutManager.updateEditSettings(it) },
+                onUpdateEditSettings = onUpdateEditSettings,
                 initialTab = selectedTabName,
                 onTabChanged = { newTab ->
                     if (tabs.contains(newTab)) {
                         selectedTabName = newTab
                     }
                 },
-                onUpdateSchema = viewModel::updateCategorySchema,
+                onUpdateSchema = { onIntent(ItemDetailsViewModel.Intent.UpdateCategorySchema(it)) },
                 onDismiss = {
                     showEditDialog = false
                     if (startInEditMode) onBack()
@@ -447,7 +454,7 @@ fun ReferenceItemDetailsScreen(
                         overprintSourceId,
                         overprintSourceRef,
                     ->
-                    viewModel.updateItemDetails(
+                    onIntent(ItemDetailsViewModel.Intent.UpdateItemDetails(
                         title = title,
                         issueDate = issueDate,
                         faceValue = faceValue,
@@ -460,16 +467,16 @@ fun ReferenceItemDetailsScreen(
                         overprintRootSourceId = overprintSourceId,
                         overprintRootSourceRef = overprintSourceRef,
                         updatedCatalogs = updatedCatalogs,
-                    )
+                    ))
                     showEditDialog = false
                     if (startInEditMode) onBack()
                 },
-                onAddImage = viewModel::addImage,
-                onSetPrimaryImage = viewModel::setPrimaryImage,
-                onDeleteImage = viewModel::deleteImage,
-                onToggleAltImage = viewModel::toggleAltImage,
-                onReorderImages = viewModel::reorderImages,
-                onSearchReferenceItem = { query -> viewModel.searchReferenceItems(query, currentItemForEdit.categoryId?.value) },
+                onAddImage = { imageData -> onIntent(ItemDetailsViewModel.Intent.AddImage(imageData, false)) },
+                onSetPrimaryImage = { onIntent(ItemDetailsViewModel.Intent.SetPrimaryImage(it)) },
+                onDeleteImage = { onIntent(ItemDetailsViewModel.Intent.DeleteImage(it)) },
+                onToggleAltImage = { imageId, isAltImage -> onIntent(ItemDetailsViewModel.Intent.ToggleAltImage(imageId, isAltImage)) },
+                onReorderImages = { onIntent(ItemDetailsViewModel.Intent.ReorderImages(it)) },
+                onSearchReferenceItem = { query -> onSearchReferenceItem(query, currentItemForEdit.categoryId?.value) },
             )
         }
 

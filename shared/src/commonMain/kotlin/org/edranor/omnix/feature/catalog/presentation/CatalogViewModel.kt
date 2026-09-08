@@ -78,7 +78,7 @@ class CatalogViewModel(
     private val imageManagementUseCases: org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases?,
     private val toolExecutor: org.edranor.omnix.feature.catalog.domain.ToolExecutor? = null,
     private val customToolsManager: org.edranor.omnix.core.domain.tools.CustomToolsManager? = null,
-    private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager,
+    val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CatalogViewState())
     val state: StateFlow<CatalogViewState> = _state.asStateFlow()
@@ -92,6 +92,10 @@ class CatalogViewModel(
     init {
         setupStateObservers()
         setupSearchPipeline()
+    }
+
+    fun getCoreSchema(): List<org.edranor.omnix.feature.catalog.domain.FieldDefinition> {
+        return coreSchemaManager.getCoreSchema()
     }
 
     private fun setupStateObservers() {

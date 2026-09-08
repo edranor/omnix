@@ -56,31 +56,133 @@ class ItemDetailsViewModel(
     private val searchUseCases: org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases? = null,
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager,
 ) : ViewModel() {
+
+    sealed interface Intent {
+        data class LoadItem(val id: String) : Intent
+        data object LoadCustomTools : Intent
+        data class ExecuteTool(val tool: CustomTool) : Intent
+        data class InitNavigation(val query: String, val sortQuery: String, val categoryId: String?) : Intent
+        data object NavigateToNext : Intent
+        data object NavigateToPrevious : Intent
+        data class UpdateItemDetails(
+            val title: String,
+            val issueDate: String?,
+            val faceValue: String?,
+            val denominationText: String? = null,
+            val updatedDetailsMap: Map<String, String>,
+            val majorVariantRootSourceId: String? = null,
+            val majorVariantRootSourceRef: String? = null,
+            val minorVariantRootSourceId: String? = null,
+            val minorVariantRootSourceRef: String? = null,
+            val overprintRootSourceId: String? = null,
+            val overprintRootSourceRef: String? = null,
+            val updatedCatalogs: List<org.edranor.omnix.feature.catalog.domain.CatalogReference>? = null,
+        ) : Intent
+        data class ToggleTag(val tag: String, val assign: Boolean) : Intent
+        data class AddImage(val imageData: ByteArray, val isAltImage: Boolean = false) : Intent
+        data class ToggleAltImage(val imageId: String, val isAltImage: Boolean) : Intent
+        data class DeleteImage(val imageId: String) : Intent
+        data class SetPrimaryImage(val imageId: String) : Intent
+        data class ReorderImages(val imageIds: List<String>) : Intent
+        data class UpdateCategorySchema(val newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) : Intent
+        data class SaveCategorySchemaAsBlueprint(val newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>, val onSuccess: () -> Unit = {}) : Intent
+    }
+
+    sealed interface Action {
+        data class CustomToolsLoaded(val tools: List<CustomTool>) : Action
+        data class DataSourcesLoaded(val dataSources: List<org.edranor.omnix.feature.referencedata.domain.DataSourceModel>) : Action
+        data class TagsLoaded(val tags: List<String>) : Action
+        data class PublishersLoaded(val publishers: List<org.edranor.omnix.database.Publisher>) : Action
+        data class NavigationStateUpdated(val navigationState: NavigationState) : Action
+        data class ItemLoaded(
+            val item: ReferenceItemModel?,
+            val navigationState: NavigationState,
+            val validationRules: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>? = null,
+            val autocompleteValues: Map<String, List<String>>? = null
+        ) : Action
+        data class MajorVariantsLoaded(val variants: List<ReferenceItemModel>) : Action
+        data class MinorVariantsLoaded(val variants: List<ReferenceItemModel>) : Action
+        data class OverprintVariantsLoaded(val variants: List<ReferenceItemModel>) : Action
+        data class ImageBlobLoaded(val blob: ByteArray?) : Action
+        data class ItemImagesLoaded(val images: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel>) : Action
+        data class InventorySummaryLoaded(val summary: List<org.edranor.omnix.feature.inventory.domain.InventorySummaryModel>) : Action
+    }
+
     private val _state = MutableStateFlow(ItemDetailsViewState())
     val state: StateFlow<ItemDetailsViewState> = _state.asStateFlow()
 
     private val _uiEvents = MutableSharedFlow<String>()
     val uiEvents = _uiEvents.asSharedFlow()
 
+    fun processIntent(intent: Intent) {
+        when (intent) {
+            is Intent.LoadItem -> loadItem(intent.id)
+            is Intent.LoadCustomTools -> loadCustomTools()
+            is Intent.ExecuteTool -> executeTool(intent.tool)
+            is Intent.InitNavigation -> initNavigation(intent.query, intent.sortQuery, intent.categoryId)
+            is Intent.NavigateToNext -> navigateToNext()
+            is Intent.NavigateToPrevious -> navigateToPrevious()
+            is Intent.UpdateItemDetails -> updateItemDetails(
+                intent.title, intent.issueDate, intent.faceValue, intent.denominationText, intent.updatedDetailsMap,
+                intent.majorVariantRootSourceId, intent.majorVariantRootSourceRef, intent.minorVariantRootSourceId,
+                intent.minorVariantRootSourceRef, intent.overprintRootSourceId, intent.overprintRootSourceRef, intent.updatedCatalogs
+            )
+            is Intent.ToggleTag -> toggleTag(intent.tag, intent.assign)
+            is Intent.AddImage -> addImage(intent.imageData, intent.isAltImage)
+            is Intent.ToggleAltImage -> toggleAltImage(intent.imageId, intent.isAltImage)
+            is Intent.DeleteImage -> deleteImage(intent.imageId)
+            is Intent.SetPrimaryImage -> setPrimaryImage(intent.imageId)
+            is Intent.ReorderImages -> reorderImages(intent.imageIds)
+            is Intent.UpdateCategorySchema -> updateCategorySchema(intent.newSchema)
+            is Intent.SaveCategorySchemaAsBlueprint -> saveCategorySchemaAsBlueprint(intent.newSchema, intent.onSuccess)
+        }
+    }
+
+    private fun dispatch(action: Action) {
+        _state.update { reduce(it, action) }
+    }
+
+    private fun reduce(state: ItemDetailsViewState, action: Action): ItemDetailsViewState {
+        return when (action) {
+            is Action.CustomToolsLoaded -> state.copy(customTools = action.tools)
+            is Action.DataSourcesLoaded -> state.copy(dataSources = action.dataSources)
+            is Action.TagsLoaded -> state.copy(allTags = action.tags)
+            is Action.PublishersLoaded -> state.copy(publishers = action.publishers)
+            is Action.NavigationStateUpdated -> state.copy(navigationState = action.navigationState)
+            is Action.ItemLoaded -> state.copy(
+                item = action.item,
+                navigationState = action.navigationState,
+                validationRules = action.validationRules ?: state.validationRules,
+                autocompleteValues = action.autocompleteValues ?: state.autocompleteValues
+            )
+            is Action.MajorVariantsLoaded -> state.copy(majorVariants = action.variants)
+            is Action.MinorVariantsLoaded -> state.copy(minorVariants = action.variants)
+            is Action.OverprintVariantsLoaded -> state.copy(overprintVariants = action.variants)
+            is Action.ImageBlobLoaded -> state.copy(imageBlob = action.blob)
+            is Action.ItemImagesLoaded -> state.copy(itemImages = action.images)
+            is Action.InventorySummaryLoaded -> state.copy(inventorySummary = action.summary)
+        }
+    }
+
     init {
         viewModelScope.launch {
             customToolsManager?.tools?.collect { tools ->
-                _state.update { it.copy(customTools = tools) }
+                dispatch(Action.CustomToolsLoaded(tools))
             }
         }
         viewModelScope.launch {
             dataSourcesRepository?.getAllDataSources()?.collect { dataSources ->
-                _state.update { it.copy(dataSources = dataSources) }
+                dispatch(Action.DataSourcesLoaded(dataSources))
             }
         }
         viewModelScope.launch {
             referenceItemsRepository.getAllTags().collect { tags ->
-                _state.update { it.copy(allTags = tags) }
+                dispatch(Action.TagsLoaded(tags))
             }
         }
         viewModelScope.launch {
             val pubs = referenceItemsRepository.getAllPublishers()
-            _state.update { it.copy(publishers = pubs) }
+            dispatch(Action.PublishersLoaded(pubs))
         }
     }
 
@@ -101,11 +203,11 @@ class ItemDetailsViewModel(
             allKeys.filter { it.lowercase() !in existingKeys }.sorted()
         }
 
-    fun loadCustomTools() {
+    private fun loadCustomTools() {
         // Handled by init block collection
     }
 
-    fun executeTool(tool: CustomTool) {
+    private fun executeTool(tool: CustomTool) {
         val currentItem = _state.value.item ?: return
         viewModelScope.launch {
             if (toolExecutor == null) return@launch
@@ -131,7 +233,7 @@ class ItemDetailsViewModel(
         return searchUseCases?.searchReferenceItems(query, categoryId) ?: emptyList()
     }
 
-    fun initNavigation(
+    private fun initNavigation(
         query: String,
         sortQuery: String,
         categoryId: String?,
@@ -141,37 +243,35 @@ class ItemDetailsViewModel(
             val ids = items.map { it.id }
             val currentItem = _state.value.item
             val idx = if (currentItem != null) ids.indexOf(currentItem.id) else -1
-            _state.update { it.copy(navigationState = NavigationState(currentIndex = idx, total = ids.size, itemIds = ids)) }
+            dispatch(Action.NavigationStateUpdated(NavigationState(currentIndex = idx, total = ids.size, itemIds = ids)))
         }
     }
 
-    fun navigateToNext() {
+    private fun navigateToNext() {
         val state = _state.value.navigationState
         if (state.currentIndex in 0 until state.total - 1) {
             loadItem(state.itemIds[state.currentIndex + 1])
         }
     }
 
-    fun navigateToPrevious() {
+    private fun navigateToPrevious() {
         val state = _state.value.navigationState
         if (state.currentIndex > 0) {
             loadItem(state.itemIds[state.currentIndex - 1])
         }
     }
 
-    fun loadItem(id: String) {
+    private fun loadItem(id: String) {
         viewModelScope.launch {
             referenceItemsRepository.getReferenceItemById(id).collect { item ->
-                _state.update {
-                    val navState = it.navigationState
-                    val newNavState =
-                        if (item != null && navState.itemIds.isNotEmpty()) {
-                            navState.copy(currentIndex = navState.itemIds.indexOf(item.id))
-                        } else {
-                            navState
-                        }
-                    it.copy(item = item, navigationState = newNavState)
-                }
+                val navState = _state.value.navigationState
+                val newNavState =
+                    if (item != null && navState.itemIds.isNotEmpty()) {
+                        navState.copy(currentIndex = navState.itemIds.indexOf(item.id))
+                    } else {
+                        navState
+                    }
+                dispatch(Action.ItemLoaded(item = item, navigationState = newNavState))
 
                 if (item?.categoryId != null) {
                     val category = categoriesRepository?.getCategoryById(item.categoryId.value)
@@ -207,7 +307,12 @@ class ItemDetailsViewModel(
 
                                 autocompleteMap[rule.name] = values.toList().sorted()
                             }
-                            _state.update { it.copy(validationRules = rules, autocompleteValues = autocompleteMap) }
+                            dispatch(Action.ItemLoaded(
+                                item = _state.value.item,
+                                navigationState = _state.value.navigationState,
+                                validationRules = rules,
+                                autocompleteValues = autocompleteMap
+                            ))
                         } catch (e: Exception) {
                             // ignore parse errors
                         }
@@ -219,7 +324,7 @@ class ItemDetailsViewModel(
                     val srcId = item?.majorVariantRootSourceId?.value ?: item?.sourceId?.value ?: ""
                     viewModelScope.launch {
                         referenceItemsRepository.getMajorVariants(srcId, majorRef, 50, 0).collect { variants ->
-                            _state.update { it.copy(majorVariants = variants) }
+                            dispatch(Action.MajorVariantsLoaded(variants))
                         }
                     }
                 }
@@ -229,7 +334,7 @@ class ItemDetailsViewModel(
                     val srcId = item?.minorVariantRootSourceId?.value ?: item?.sourceId?.value ?: ""
                     viewModelScope.launch {
                         referenceItemsRepository.getMinorVariants(srcId, minorRef, 50, 0).collect { variants ->
-                            _state.update { it.copy(minorVariants = variants) }
+                            dispatch(Action.MinorVariantsLoaded(variants))
                         }
                     }
                 }
@@ -239,7 +344,7 @@ class ItemDetailsViewModel(
                     val srcId = item?.overprintRootSourceId?.value ?: item?.sourceId?.value ?: ""
                     viewModelScope.launch {
                         referenceItemsRepository.getOverprintVariants(srcId, overprintRef, 50, 0).collect { variants ->
-                            _state.update { it.copy(overprintVariants = variants) }
+                            dispatch(Action.OverprintVariantsLoaded(variants))
                         }
                     }
                 }
@@ -247,16 +352,16 @@ class ItemDetailsViewModel(
         }
         viewModelScope.launch {
             val blob = referenceItemsRepository.getImageBlob(id)
-            _state.update { it.copy(imageBlob = blob) }
+            dispatch(Action.ImageBlobLoaded(blob))
         }
         viewModelScope.launch {
             referenceItemsRepository.getImagesForReferenceItem(id).collect { images ->
-                _state.update { it.copy(itemImages = images) }
+                dispatch(Action.ItemImagesLoaded(images))
             }
         }
         viewModelScope.launch {
             referenceItemsRepository.getInventorySummaryForReferenceItem(id).collect { summary ->
-                _state.update { it.copy(inventorySummary = summary) }
+                dispatch(Action.InventorySummaryLoaded(summary))
             }
         }
     }
@@ -265,7 +370,7 @@ class ItemDetailsViewModel(
         return referenceItemsRepository.getImageBlob(id)
     }
 
-    fun updateItemDetails(
+    private fun updateItemDetails(
         title: String,
         issueDate: String?,
         faceValue: String?,
@@ -304,7 +409,7 @@ class ItemDetailsViewModel(
         }
     }
 
-    fun toggleTag(
+    private fun toggleTag(
         tag: String,
         assign: Boolean,
     ) {
@@ -325,7 +430,7 @@ class ItemDetailsViewModel(
         }
     }
 
-    fun addImage(
+    private fun addImage(
         imageData: ByteArray,
         isAltImage: Boolean = false,
     ) {
@@ -340,7 +445,7 @@ class ItemDetailsViewModel(
         }
     }
 
-    fun toggleAltImage(
+    private fun toggleAltImage(
         imageId: String,
         isAltImage: Boolean,
     ) {
@@ -348,21 +453,21 @@ class ItemDetailsViewModel(
             try {
                 imageManagementUseCases?.toggleAltImage(imageId, isAltImage)
                 val images = referenceItemsRepository.getImagesForReferenceItem(_state.value.item?.id ?: "").firstOrNull() ?: emptyList()
-                _state.update { it.copy(itemImages = images) }
+                dispatch(Action.ItemImagesLoaded(images))
             } catch (e: Exception) {
                 _uiEvents.emit("Failed to update watermark: ${e.message}")
             }
         }
     }
 
-    fun deleteImage(imageId: String) {
+    private fun deleteImage(imageId: String) {
         viewModelScope.launch {
             imageManagementUseCases?.deleteImage(imageId)
             _state.value.item?.id?.let { loadItem(it) }
         }
     }
 
-    fun setPrimaryImage(imageId: String) {
+    private fun setPrimaryImage(imageId: String) {
         viewModelScope.launch {
             val currentItem = _state.value.item ?: return@launch
             imageManagementUseCases?.setPrimaryImage(currentItem.id, imageId)
@@ -370,14 +475,14 @@ class ItemDetailsViewModel(
         }
     }
 
-    fun reorderImages(imageIds: List<String>) {
+    private fun reorderImages(imageIds: List<String>) {
         viewModelScope.launch {
             imageManagementUseCases?.reorderImages(imageIds)
             _state.value.item?.id?.let { loadItem(it) }
         }
     }
 
-    fun updateCategorySchema(newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) {
+    private fun updateCategorySchema(newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) {
         val currentItem = _state.value.item ?: return
         val categoryId = currentItem.categoryId ?: return
         val category = categoriesRepository?.getCategoryById(categoryId.value) ?: return
@@ -399,7 +504,7 @@ class ItemDetailsViewModel(
         loadItem(currentItem.id)
     }
 
-    fun saveCategorySchemaAsBlueprint(
+    private fun saveCategorySchemaAsBlueprint(
         newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
         onSuccess: () -> Unit = {},
     ) {

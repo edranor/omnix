@@ -62,6 +62,31 @@ class CategoriesViewModel(
         println("referenceItemsRepository: $referenceItemsRepository")
     }
 
+    sealed interface Intent {
+        data object ClearError : Intent
+        data class SetAddingCategory(val isAdding: Boolean) : Intent
+        data class SetEditingCategory(val category: CategoryModel?) : Intent
+        data class AttemptDeleteCategory(val category: CategoryModel) : Intent
+        data object ConfirmDeleteCategory : Intent
+        data object CancelDeleteCategory : Intent
+        data class SaveCategory(
+            val code: String,
+            val name: String,
+            val schemaDefinition: String,
+            val defaultCatalogId: String?,
+            val reapplySchema: Boolean = false
+        ) : Intent
+        data class TriggerReapplySchema(val categoryId: String) : Intent
+    }
+
+    sealed interface Action {
+        data object ClearError : Action
+        data class SetAddingCategory(val isAdding: Boolean) : Action
+        data class SetEditingCategory(val category: CategoryModel?) : Action
+        data class SetAppError(val error: String) : Action
+        data class SetDeletingCategory(val category: CategoryModel?) : Action
+    }
+
     private val _state = MutableStateFlow(CategoriesViewState())
     val state: StateFlow<CategoriesViewState> = _state.asStateFlow()
 
@@ -71,26 +96,53 @@ class CategoriesViewModel(
     /** Flow of all catalogs available in the repository. */
     val catalogs = publishersRepository?.getAllPublishers() ?: flowOf(emptyList())
 
+    fun processIntent(intent: Intent) {
+        when (intent) {
+            is Intent.ClearError -> clearError()
+            is Intent.SetAddingCategory -> setAddingCategory(intent.isAdding)
+            is Intent.SetEditingCategory -> setEditingCategory(intent.category)
+            is Intent.AttemptDeleteCategory -> attemptDeleteCategory(intent.category)
+            is Intent.ConfirmDeleteCategory -> confirmDeleteCategory()
+            is Intent.CancelDeleteCategory -> cancelDeleteCategory()
+            is Intent.SaveCategory -> saveCategory(intent.code, intent.name, intent.schemaDefinition, intent.defaultCatalogId, intent.reapplySchema)
+            is Intent.TriggerReapplySchema -> triggerReapplySchema(intent.categoryId)
+        }
+    }
+
+    private fun reduce(state: CategoriesViewState, action: Action): CategoriesViewState {
+        return when (action) {
+            is Action.ClearError -> state.copy(appError = null)
+            is Action.SetAddingCategory -> state.copy(isAddingCategory = action.isAdding)
+            is Action.SetEditingCategory -> state.copy(editingCategory = action.category)
+            is Action.SetAppError -> state.copy(appError = action.error)
+            is Action.SetDeletingCategory -> state.copy(deletingCategory = action.category)
+        }
+    }
+
+    private fun updateState(action: Action) {
+        _state.value = reduce(_state.value, action)
+    }
+
     /** Clears the current application error. */
-    fun clearError() {
-        _state.value = _state.value.copy(appError = null)
+    private fun clearError() {
+        updateState(Action.ClearError)
     }
 
     /** Sets the state for whether a new category is being added. */
-    fun setAddingCategory(isAdding: Boolean) {
-        _state.value = _state.value.copy(isAddingCategory = isAdding)
+    private fun setAddingCategory(isAdding: Boolean) {
+        updateState(Action.SetAddingCategory(isAdding))
     }
 
     /** Sets the category that is currently being edited. */
-    fun setEditingCategory(category: CategoryModel?) {
+    private fun setEditingCategory(category: CategoryModel?) {
         if (category != null && coreSchemaManager != null) {
             val schemaStr = category.schemaDefinition ?: "[]"
             val schemaFields = coreSchemaManager.parseSchema(schemaStr)
             val normalized = coreSchemaManager.normalizeCategorySchema(schemaFields)
             val normalizedStr = coreSchemaManager.encodeSchema(normalized)
-            _state.value = _state.value.copy(editingCategory = category.copy(schemaDefinition = normalizedStr))
+            updateState(Action.SetEditingCategory(category.copy(schemaDefinition = normalizedStr)))
         } else {
-            _state.value = _state.value.copy(editingCategory = category)
+            updateState(Action.SetEditingCategory(category))
         }
     }
 
@@ -98,32 +150,32 @@ class CategoriesViewModel(
      * Attempts to delete a category by first checking if it is assigned to any items.
      * If it is used, an error is set; otherwise, it marks the category for deletion confirmation.
      */
-    fun attemptDeleteCategory(category: CategoryModel) {
+    private fun attemptDeleteCategory(category: CategoryModel) {
         viewModelScope.launch {
             val count = withContext(defaultDispatcher) { repository?.countCategoryItems(category.id) ?: 0 }
             if (count > 0) {
-                _state.value = _state.value.copy(appError = "Cannot delete: This category is assigned to $count item(s).")
+                updateState(Action.SetAppError("Cannot delete: This category is assigned to $count item(s)."))
             } else {
-                _state.value = _state.value.copy(deletingCategory = category)
+                updateState(Action.SetDeletingCategory(category))
             }
         }
     }
 
     /** Confirms the deletion of the currently marked category and removes it from the repository. */
-    fun confirmDeleteCategory() {
+    private fun confirmDeleteCategory() {
         _state.value.deletingCategory?.let { category ->
             viewModelScope.launch {
                 withContext(defaultDispatcher) {
                     repository?.deleteCategory(category.id)
                 }
-                _state.value = _state.value.copy(deletingCategory = null)
+                updateState(Action.SetDeletingCategory(null))
             }
         }
     }
 
     /** Cancels the deletion process for the currently marked category. */
-    fun cancelDeleteCategory() {
-        _state.value = _state.value.copy(deletingCategory = null)
+    private fun cancelDeleteCategory() {
+        updateState(Action.SetDeletingCategory(null))
     }
 
     /**
@@ -178,7 +230,7 @@ class CategoriesViewModel(
         }
     }
 
-    fun saveCategory(
+    private fun saveCategory(
         code: String,
         name: String,
         schemaDefinition: String,
@@ -210,16 +262,17 @@ class CategoriesViewModel(
                         }
                     }
                 }
-                _state.value = _state.value.copy(isAddingCategory = false, editingCategory = null)
+                updateState(Action.SetAddingCategory(false))
+                updateState(Action.SetEditingCategory(null))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(appError = "Error saving category: ${e.message}")
+                updateState(Action.SetAppError("Error saving category: ${e.message}"))
             }
         }
     }
 
-    fun triggerReapplySchema(categoryId: String) {
+    private fun triggerReapplySchema(categoryId: String) {
         viewModelScope.launch {
             val category = repository?.getCategoryById(categoryId) ?: return@launch
             val schemaStr = category.schemaDefinition

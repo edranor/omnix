@@ -77,7 +77,7 @@ fun AlbumEditorScreen(
     albumId: String,
     onBack: () -> Unit,
     onOpenPage: (String) -> Unit,
-    viewModel: AlbumEditorViewModel = koinViewModel(),
+    viewModel: AlbumEditorViewModel,
 ) {
     val album by viewModel.album.collectAsState()
     val pages by viewModel.pages.collectAsState()
@@ -98,7 +98,7 @@ fun AlbumEditorScreen(
     val snackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
 
     LaunchedEffect(albumId) {
-        viewModel.loadAlbum(albumId)
+        viewModel.processIntent(AlbumEditorViewModel.Intent.LoadAlbum(albumId))
     }
 
     LaunchedEffect(message) {
@@ -114,7 +114,7 @@ fun AlbumEditorScreen(
                         androidx.compose.material3.SnackbarDuration.Short
                     },
             )
-            viewModel.clearMessage()
+            viewModel.processIntent(AlbumEditorViewModel.Intent.ClearMessage)
         }
     }
 
@@ -239,7 +239,7 @@ fun AlbumEditorScreen(
             confirmButton = {
                 TextButton(onClick = {
                     pageToEdit?.let {
-                        viewModel.updatePage(
+                        viewModel.processIntent(AlbumEditorViewModel.Intent.UpdatePage(
                             it.copy(
                                 title = editPageTitle.takeIf { t -> t.isNotBlank() },
                                 header = editPageHeader.takeIf { t -> t.isNotBlank() },
@@ -247,8 +247,8 @@ fun AlbumEditorScreen(
                                 footer = editPageFooter.takeIf { t -> t.isNotBlank() },
                                 datasetId = editSelectedDataset,
                                 templateFilename = editSelectedTemplate,
-                            ),
-                        )
+                            )
+                        ))
                     }
                     pageToEdit = null
                 }) { Text("Save") }
@@ -281,10 +281,10 @@ fun AlbumEditorScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.generatePdf() }) {
+                    IconButton(onClick = { viewModel.processIntent(AlbumEditorViewModel.Intent.GeneratePdf) }) {
                         Icon(imageVector = Icons.Outlined.PictureAsPdf, contentDescription = "Generate PDF")
                     }
-                    IconButton(onClick = { album?.id?.let { viewModel.addPage(it) } }) {
+                    IconButton(onClick = { album?.id?.let { viewModel.processIntent(AlbumEditorViewModel.Intent.AddPage(it)) } }) {
                         Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Page")
                     }
                 },
@@ -367,7 +367,7 @@ fun AlbumEditorScreen(
                                         contentDescription = "Edit Page",
                                     )
                                 }
-                                IconButton(onClick = { viewModel.deletePage(page.id) }) {
+                                IconButton(onClick = { viewModel.processIntent(AlbumEditorViewModel.Intent.DeletePage(page.id)) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = "Delete Page",

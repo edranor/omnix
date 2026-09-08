@@ -40,6 +40,25 @@ class AlbumEditorViewModel(
 ) : ViewModel() {
     private val externalToolsLauncher = ExternalToolsLauncher()
 
+    sealed interface Intent {
+        data class LoadAlbum(val id: String) : Intent
+        data class UpdateAlbum(val updatedAlbum: AlbumModel) : Intent
+        data class AddPage(val albumId: String) : Intent
+        data class UpdatePage(val page: PageModel) : Intent
+        data class DeletePage(val pageId: String) : Intent
+        data object GeneratePdf : Intent
+        data object ClearMessage : Intent
+    }
+
+    sealed interface Action {
+        data class AlbumLoaded(val album: AlbumModel?, val pages: List<PageModel>) : Action
+        data class AlbumUpdated(val album: AlbumModel) : Action
+        data class PagesUpdated(val pages: List<PageModel>) : Action
+        data class TemplatesLoaded(val templates: List<String>) : Action
+        data class DatasetsLoaded(val datasets: List<org.edranor.omnix.database.Saved_dataset>) : Action
+        data class SetMessage(val message: String?) : Action
+    }
+
     private val _album = MutableStateFlow<AlbumModel?>(null)
     val album: StateFlow<AlbumModel?> = _album.asStateFlow()
 
@@ -52,6 +71,45 @@ class AlbumEditorViewModel(
     private val _datasets = MutableStateFlow<List<org.edranor.omnix.database.Saved_dataset>>(emptyList())
     val datasets: StateFlow<List<org.edranor.omnix.database.Saved_dataset>> = _datasets.asStateFlow()
 
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    fun processIntent(intent: Intent) {
+        when (intent) {
+            is Intent.LoadAlbum -> loadAlbum(intent.id)
+            is Intent.UpdateAlbum -> updateAlbum(intent.updatedAlbum)
+            is Intent.AddPage -> addPage(intent.albumId)
+            is Intent.UpdatePage -> updatePage(intent.page)
+            is Intent.DeletePage -> deletePage(intent.pageId)
+            is Intent.GeneratePdf -> generatePdf()
+            is Intent.ClearMessage -> clearMessage()
+        }
+    }
+
+    private fun reduce(action: Action) {
+        when (action) {
+            is Action.AlbumLoaded -> {
+                _album.value = action.album
+                _pages.value = action.pages
+            }
+            is Action.AlbumUpdated -> {
+                _album.value = action.album
+            }
+            is Action.PagesUpdated -> {
+                _pages.value = action.pages
+            }
+            is Action.TemplatesLoaded -> {
+                _templates.value = action.templates
+            }
+            is Action.DatasetsLoaded -> {
+                _datasets.value = action.datasets
+            }
+            is Action.SetMessage -> {
+                _message.value = action.message
+            }
+        }
+    }
+
     init {
         loadTemplates()
         loadDatasets()
@@ -61,9 +119,9 @@ class AlbumEditorViewModel(
         viewModelScope.launch {
             val templatesLoc = settingsRepository.templatesLocation.first()
             if (templatesLoc.isNotBlank()) {
-                _templates.value = externalToolsLauncher.listTemplates(templatesLoc)
+                reduce(Action.TemplatesLoaded(externalToolsLauncher.listTemplates(templatesLoc)))
             } else {
-                _templates.value = externalToolsLauncher.listTemplates(externalToolsLauncher.getDefaultTemplatesDir())
+                reduce(Action.TemplatesLoaded(externalToolsLauncher.listTemplates(externalToolsLauncher.getDefaultTemplatesDir())))
             }
         }
     }
@@ -71,29 +129,31 @@ class AlbumEditorViewModel(
     private fun loadDatasets() {
         viewModelScope.launch {
             albumRepository.getAllSavedDatasets().collect { d ->
-                _datasets.value = d
+                reduce(Action.DatasetsLoaded(d))
             }
         }
     }
 
-    fun loadAlbum(id: String) {
+    private fun loadAlbum(id: String) {
         viewModelScope.launch {
             val a = albumRepository.getAlbumById(id)
-            _album.value = a
             if (a != null) {
-                _pages.value = albumRepository.getPagesForAlbum(id)
+                val p = albumRepository.getPagesForAlbum(id)
+                reduce(Action.AlbumLoaded(a, p))
+            } else {
+                reduce(Action.AlbumLoaded(null, emptyList()))
             }
         }
     }
 
-    fun updateAlbum(updatedAlbum: AlbumModel) {
+    private fun updateAlbum(updatedAlbum: AlbumModel) {
         viewModelScope.launch {
             albumRepository.updateAlbum(updatedAlbum)
-            _album.value = updatedAlbum
+            reduce(Action.AlbumUpdated(updatedAlbum))
         }
     }
 
-    fun addPage(albumId: String) {
+    private fun addPage(albumId: String) {
         viewModelScope.launch {
             val currentSequence = _pages.value.maxOfOrNull { it.sequence } ?: 0
             val newPage =
@@ -109,36 +169,33 @@ class AlbumEditorViewModel(
                     templateFilename = null,
                 )
             albumRepository.insertPage(newPage)
-            _pages.value = albumRepository.getPagesForAlbum(albumId)
+            reduce(Action.PagesUpdated(albumRepository.getPagesForAlbum(albumId)))
         }
     }
 
-    fun updatePage(page: PageModel) {
+    private fun updatePage(page: PageModel) {
         viewModelScope.launch {
             albumRepository.updatePage(page)
             _album.value?.id?.let { albumId ->
-                _pages.value = albumRepository.getPagesForAlbum(albumId)
+                reduce(Action.PagesUpdated(albumRepository.getPagesForAlbum(albumId)))
             }
         }
     }
 
-    fun deletePage(pageId: String) {
+    private fun deletePage(pageId: String) {
         viewModelScope.launch {
             albumRepository.deletePage(pageId)
             _album.value?.id?.let { albumId ->
-                _pages.value = albumRepository.getPagesForAlbum(albumId)
+                reduce(Action.PagesUpdated(albumRepository.getPagesForAlbum(albumId)))
             }
         }
     }
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
-
-    fun clearMessage() {
-        _message.value = null
+    private fun clearMessage() {
+        reduce(Action.SetMessage(null))
     }
 
-    fun generatePdf() {
+    private fun generatePdf() {
         viewModelScope.launch {
             val currentAlbum = _album.value ?: return@launch
             val currentPages = _pages.value
@@ -152,7 +209,7 @@ class AlbumEditorViewModel(
             val editorLoc = settingsRepository.editorDocumentsLocation.first()
 
             if (albumPath.isBlank()) {
-                _message.value = "Error: AlbumEasy Executable Path is not configured in Settings."
+                reduce(Action.SetMessage("Error: AlbumEasy Executable Path is not configured in Settings."))
                 return@launch
             }
 
@@ -161,7 +218,7 @@ class AlbumEditorViewModel(
                 if (templateFile.isNotBlank()) {
                     val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
                     if (content == null) {
-                        _message.value = "Warning: Could not read template file '$templateFile' from Templates Directory."
+                        reduce(Action.SetMessage("Warning: Could not read template file '$templateFile' from Templates Directory."))
                         ""
                     } else {
                         content
@@ -194,11 +251,11 @@ class AlbumEditorViewModel(
 
             val result = albumEasyRunner.generatePdf(albumPath, fullFilePath)
             if (result.success) {
-                _message.value = "Album successfully generated at: $tempDir"
+                reduce(Action.SetMessage("Album successfully generated at: $tempDir"))
                 val pdfPath = fullFilePath.replace(".txt", ".pdf")
                 externalToolsLauncher.launchTextEditor("", pdfPath)
             } else {
-                _message.value = "Error: ${result.message}"
+                reduce(Action.SetMessage("Error: ${result.message}"))
             }
         }
     }

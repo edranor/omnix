@@ -86,16 +86,16 @@ class InventoryListViewModelTest {
             assertEquals(0, viewModel.state.value.currentPage)
 
             // Test updating search query
-            viewModel.setSearchQuery("Test Query")
+            viewModel.processIntent(InventoryListViewModel.Intent.SetSearchQuery("Test Query"))
             assertEquals("Test Query", viewModel.state.value.searchQuery)
             assertEquals(0, viewModel.state.value.currentPage)
 
             // Test updating sort query
-            viewModel.setSortQuery("issueYear:asc")
+            viewModel.processIntent(InventoryListViewModel.Intent.SetSortQuery("issueYear:asc"))
             assertEquals("issueYear:asc", viewModel.state.value.sortQuery)
 
             // Test refresh trigger doesn't crash
-            viewModel.refresh()
+            viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
         }
 
     @Test
@@ -122,7 +122,7 @@ class InventoryListViewModelTest {
             categoriesRepository.addCategory("Stamps", "[]", null)
             advanceUntilIdle()
 
-            viewModel.saveDataset("My Dataset", "year: 1990", null)
+            viewModel.processIntent(InventoryListViewModel.Intent.SaveDataset("My Dataset", "year: 1990", null))
             advanceUntilIdle()
 
             val datasets = viewModel.savedDatasets.first { it.isNotEmpty() }
@@ -138,7 +138,7 @@ class InventoryListViewModelTest {
             advanceUntilIdle()
 
             // Save a dataset
-            viewModel.saveDataset("My Stamps", "year>2000", null)
+            viewModel.processIntent(InventoryListViewModel.Intent.SaveDataset("My Stamps", "year>2000", null))
             advanceUntilIdle()
 
             // Let flow emit
@@ -147,20 +147,20 @@ class InventoryListViewModelTest {
             val datasetId = datasets[0].id
 
             // Rename dataset
-            viewModel.renameDataset(datasetId, "Old Stamps")
+            viewModel.processIntent(InventoryListViewModel.Intent.RenameDataset(datasetId, "Old Stamps"))
             advanceUntilIdle()
             val renamedDatasets = viewModel.savedDatasets.first { it.isNotEmpty() && it[0].name == "Old Stamps" }
             assertEquals("Old Stamps", renamedDatasets[0].name)
 
             // Update dataset
-            viewModel.updateDataset(datasetId, "year<2000", "title ASC")
+            viewModel.processIntent(InventoryListViewModel.Intent.UpdateDataset(datasetId, "year<2000", "title ASC"))
             advanceUntilIdle()
             val updatedDatasets = viewModel.savedDatasets.first { it.isNotEmpty() && it[0].queryString == "year<2000" }
             assertEquals("year<2000", updatedDatasets[0].queryString)
             assertEquals("title ASC", updatedDatasets[0].sortQuery)
 
             // Delete dataset
-            viewModel.deleteDataset(datasetId)
+            viewModel.processIntent(InventoryListViewModel.Intent.DeleteDataset(datasetId))
             advanceUntilIdle()
             val emptyDatasets = viewModel.savedDatasets.first { it.isEmpty() }
             assertEquals(0, emptyDatasets.size)
@@ -170,13 +170,13 @@ class InventoryListViewModelTest {
     fun testInventoryListViewModel_totalItemsAndLoads() =
         runTest {
             val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
-            viewModel.setSearchQuery("qty > 0")
+            viewModel.processIntent(InventoryListViewModel.Intent.SetSearchQuery("qty > 0"))
             runCurrent()
 
-            viewModel.setSortQuery("issueYear:asc")
+            viewModel.processIntent(InventoryListViewModel.Intent.SetSortQuery("issueYear:asc"))
             runCurrent()
 
-            viewModel.setPage(1)
+            viewModel.processIntent(InventoryListViewModel.Intent.SetPage(1))
             runCurrent()
 
             assertTrue(viewModel.totalItems.value >= 0L)

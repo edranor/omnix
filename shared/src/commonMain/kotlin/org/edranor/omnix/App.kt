@@ -143,19 +143,20 @@ fun App(
         }
 
     val koinContent: @Composable () -> Unit = {
+        val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
+        val settingsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.settings.presentation.SettingsViewModel>()
+        
         var showCoreSchemaEditor by remember { mutableStateOf(false) }
         var showImportOverridesEditor by remember { mutableStateOf(false) }
-        val coreSchemaManager = org.koin.compose.koinInject<org.edranor.omnix.feature.catalog.domain.CoreSchemaManager>()
         LaunchedEffect(Unit) {
-            val schema = coreSchemaManager.getCoreSchema()
+            val schema = catalogViewModel.getCoreSchema()
             org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
                 schema.map {
                     org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name, coreMapping = it.core_mapping)
                 }
         }
 
-        val settingsRepository = org.koin.compose.koinInject<org.edranor.omnix.data.repository.SettingsRepository>()
-        val fontScale by settingsRepository.fontScaleMultiplier.collectAsState()
+        val fontScale by settingsViewModel.fontScaleMultiplier.collectAsState()
 
         val scaledTypography =
             remember(fontScale) {
@@ -165,9 +166,9 @@ fun App(
         MaterialTheme(colorScheme = colors, typography = scaledTypography) {
             if (showCoreSchemaEditor) {
                 org.edranor.omnix.feature.settings.ui.CoreSchemaEditorDialog(
-                    coreSchemaManager = coreSchemaManager,
+                    coreSchemaManager = catalogViewModel.coreSchemaManager,
                     onSaved = {
-                        val resolvedSchema = coreSchemaManager.getCoreSchema()
+                        val resolvedSchema = catalogViewModel.getCoreSchema()
                         org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
                             resolvedSchema.map {
                                 org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name, coreMapping = it.core_mapping)
@@ -196,10 +197,10 @@ fun App(
             var showAboutDialog by remember { mutableStateOf(false) }
 
             if (showExportDialog) {
-                val catalogViewModel = org.koin.compose.koinInject<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
-                val datasetsViewModel = org.koin.compose.koinInject<org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel>()
+                val exportCatalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
+                val datasetsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel>()
                 org.edranor.omnix.feature.catalog.ui.ExportDialog(
-                    viewModel = catalogViewModel,
+                    viewModel = exportCatalogViewModel,
                     datasetsViewModel = datasetsViewModel,
                     onDismiss = { showExportDialog = false },
                     onExportRequested = onExportRequested,
@@ -479,7 +480,7 @@ fun App(
                             )
                         is AppDestination.BlueprintManager ->
                             org.edranor.omnix.feature.catalog.ui.BlueprintManagerScreen(
-                                viewModel = org.koin.compose.koinInject(),
+                                viewModel = org.koin.compose.viewmodel.koinViewModel(),
                                 modifier = Modifier.fillMaxSize(),
                                 onClose = { currentDestination = AppDestination.Catalog },
                             )
@@ -502,12 +503,57 @@ fun App(
                             org.edranor.omnix.feature.catalog.ui.TransformationRulesScreen(onBack = {
                                 currentDestination = AppDestination.Settings
                             })
-                        is AppDestination.ItemDetails ->
+                        is AppDestination.ItemDetails -> {
+                            val itemViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel>()
+                            val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
+                            val layoutViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel>()
+                            val settingsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.settings.presentation.SettingsViewModel>()
+                            val datasetsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel>()
+
+                            val catalogState by catalogViewModel.state.collectAsState()
+                            val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
+                            val layoutState by layoutViewModel.state.collectAsState()
+                            val showCatalogsAsTab by settingsViewModel.showCatalogsAsTab.collectAsState()
+                            val showTagsAsTab by settingsViewModel.showTagsAsTab.collectAsState()
+                            
+                            var coreSchema by remember { mutableStateOf(emptyList<org.edranor.omnix.feature.catalog.domain.FieldDefinition>()) }
+                            LaunchedEffect(Unit) {
+                                coreSchema = catalogViewModel.getCoreSchema()
+                            }
+
+                            val itemState by itemViewModel.state.collectAsState()
+
                             org.edranor.omnix.feature.catalog.ui.ReferenceItemDetailsScreen(
                                 itemId = dest.itemId,
                                 startInEditMode = dest.startInEditMode,
                                 onBack = { currentDestination = dest.returnDestination ?: AppDestination.Catalog },
+                                state = itemState,
+                                onIntent = itemViewModel::processIntent,
+                                uiEvents = itemViewModel.uiEvents,
+                                onLoadImageBlob = itemViewModel::loadImageBlob,
+                                onGetOrphanKeys = itemViewModel::getOrphanKeys,
+                                onSearchReferenceItem = itemViewModel::searchReferenceItems,
+                                searchQuery = catalogState.searchQuery,
+                                sortQuery = catalogState.sortQuery,
+                                activeCategoryId = catalogState.activeCategoryId,
+                                activeDatabaseName = catalogState.activeDatabaseName,
+                                categories = catalogState.categories,
+                                savedDatasets = savedDatasets,
+                                totalCount = catalogState.totalItems,
+                                databaseTotalItems = catalogState.databaseTotalItems,
+                                layoutState = layoutState,
+                                onUpdateDetailSettings = layoutViewModel.layoutManager::updateDetailSettings,
+                                onUpdateEditSettings = layoutViewModel.layoutManager::updateEditSettings,
+                                onReloadLayout = layoutViewModel::reloadLayout,
+                                onResetToBlueprint = layoutViewModel.layoutManager::resetToBlueprint,
+                                onSetActiveCategory = layoutViewModel::setActiveCategory,
+                                showCatalogsAsTab = showCatalogsAsTab,
+                                showTagsAsTab = showTagsAsTab,
+                                onUpdateShowCatalogsAsTab = settingsViewModel::updateShowCatalogsAsTab,
+                                onUpdateShowTagsAsTab = settingsViewModel::updateShowTagsAsTab,
+                                coreSchema = coreSchema,
                             )
+                        }
                         is AppDestination.Albums ->
                             org.edranor.omnix.feature.reports.ui.AlbumListScreen(
                                 onBack = { currentDestination = AppDestination.Catalog },
@@ -521,6 +567,7 @@ fun App(
                                 albumId = dest.albumId,
                                 onBack = { currentDestination = AppDestination.Albums },
                                 onOpenPage = { pageId -> currentDestination = AppDestination.PageEditor(pageId, dest.albumId) },
+                                viewModel = org.koin.compose.viewmodel.koinViewModel(),
                             )
                         is AppDestination.PageEditor ->
                             org.edranor.omnix.feature.reports.ui.AlbumPageEditorScreen(

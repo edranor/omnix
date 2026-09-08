@@ -219,14 +219,24 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             deletingCategory = state.deletingCategory,
                             isAdding = state.isAddingCategory,
                             appError = state.appError,
-                            onSetAdding = vm::setAddingCategory,
-                            onSetEditing = vm::setEditingCategory,
-                            onAttemptDelete = vm::attemptDeleteCategory,
-                            onConfirmDelete = vm::confirmDeleteCategory,
-                            onCancelDelete = vm::cancelDeleteCategory,
-                            onSave = vm::saveCategory,
+                            onSetAdding = { vm.processIntent(CategoriesViewModel.Intent.SetAddingCategory(it)) },
+                            onSetEditing = { vm.processIntent(CategoriesViewModel.Intent.SetEditingCategory(it)) },
+                            onAttemptDelete = { vm.processIntent(CategoriesViewModel.Intent.AttemptDeleteCategory(it)) },
+                            onConfirmDelete = { vm.processIntent(CategoriesViewModel.Intent.ConfirmDeleteCategory) },
+                            onCancelDelete = { vm.processIntent(CategoriesViewModel.Intent.CancelDeleteCategory) },
+                            onSave = { code, name, schemaDefinition, defaultCatalogId, reapplySchema ->
+                                vm.processIntent(
+                                    CategoriesViewModel.Intent.SaveCategory(
+                                        code,
+                                        name,
+                                        schemaDefinition,
+                                        defaultCatalogId,
+                                        reapplySchema
+                                    )
+                                )
+                            },
                             onInferSchema = vm::inferSchemaForCategory,
-                            onClearError = vm::clearError,
+                            onClearError = { vm.processIntent(CategoriesViewModel.Intent.ClearError) },
                             onFetchOrphanKeys = vm::getOrphanKeys,
                             onValidateSchema = vm::validateSchema,
                         )

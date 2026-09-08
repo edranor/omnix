@@ -99,7 +99,7 @@ class ItemDetailsViewModelTest {
                 )
             referenceItemsRepository.insertReferenceItem(item)
 
-            viewModel.loadItem("item1")
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item1"))
             advanceUntilIdle()
 
             val loadedItem = viewModel.state.first { it.item != null }.item
@@ -129,10 +129,10 @@ class ItemDetailsViewModelTest {
                 )
             referenceItemsRepository.insertReferenceItem(item)
 
-            viewModel.loadItem("item1")
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item1"))
             advanceUntilIdle()
 
-            viewModel.toggleTag("tag2", true)
+            viewModel.processIntent(ItemDetailsViewModel.Intent.ToggleTag("tag2", true))
             advanceUntilIdle()
 
             var updatedItem =
@@ -144,7 +144,7 @@ class ItemDetailsViewModelTest {
             var tagsStr = updatedItem.details["Themes"] ?: ""
             assertTrue(tagsStr.contains("tag2"))
 
-            viewModel.toggleTag("tag2", false)
+            viewModel.processIntent(ItemDetailsViewModel.Intent.ToggleTag("tag2", false))
             advanceUntilIdle()
 
             updatedItem =
@@ -177,15 +177,15 @@ class ItemDetailsViewModelTest {
                 )
             referenceItemsRepository.insertReferenceItem(item)
 
-            viewModel.loadItem("item2")
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item2"))
             advanceUntilIdle()
 
-            viewModel.updateItemDetails(
+            viewModel.processIntent(ItemDetailsViewModel.Intent.UpdateItemDetails(
                 title = "New Title",
                 issueDate = "2024-01-01",
                 faceValue = "10",
                 updatedDetailsMap = mapOf("Color" to "Red"),
-            )
+            ))
             advanceUntilIdle()
 
             val updatedItem = viewModel.state.first { it.item?.title == "New Title" }.item
@@ -217,16 +217,16 @@ class ItemDetailsViewModelTest {
                 )
             referenceItemsRepository.insertReferenceItem(item)
 
-            viewModel.loadItem("item3")
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item3"))
             advanceUntilIdle()
 
-            viewModel.addImage(byteArrayOf(1, 2, 3))
+            viewModel.processIntent(ItemDetailsViewModel.Intent.AddImage(byteArrayOf(1, 2, 3), false))
             advanceUntilIdle()
-            viewModel.setPrimaryImage("img_1")
+            viewModel.processIntent(ItemDetailsViewModel.Intent.SetPrimaryImage("img_1"))
             advanceUntilIdle()
-            viewModel.reorderImages(listOf("img_1", "img_2"))
+            viewModel.processIntent(ItemDetailsViewModel.Intent.ReorderImages(listOf("img_1", "img_2")))
             advanceUntilIdle()
-            viewModel.deleteImage("img_1")
+            viewModel.processIntent(ItemDetailsViewModel.Intent.DeleteImage("img_1"))
             advanceUntilIdle()
         }
 
@@ -250,10 +250,10 @@ class ItemDetailsViewModelTest {
                 )
             referenceItemsRepository.insertReferenceItem(item)
 
-            viewModel.loadItem("item4")
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item4"))
             advanceUntilIdle()
 
-            viewModel.updateCategorySchema(emptyList())
+            viewModel.processIntent(ItemDetailsViewModel.Intent.UpdateCategorySchema(emptyList()))
             advanceUntilIdle()
         }
 }

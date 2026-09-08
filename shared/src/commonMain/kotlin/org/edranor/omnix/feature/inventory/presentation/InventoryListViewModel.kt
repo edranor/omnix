@@ -59,7 +59,7 @@ class InventoryListViewModel(
             categoriesRepository?.getAllCategories()?.collect { cats ->
                 _state.value = _state.value.copy(categories = cats)
                 if (_state.value.activeCategoryId == null && cats.isNotEmpty()) {
-                    setActiveCategory(cats.first().id)
+                    processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetActiveCategory(cats.first().id))
                 }
             }
         }
@@ -154,25 +154,59 @@ class InventoryListViewModel(
         }
     }
 
-    fun setSearchQuery(query: String) {
-        _state.value = _state.value.copy(searchQuery = query, currentPage = 0)
+
+    sealed interface Intent {
+        data class SetSearchQuery(val query: String) : Intent
+        data class SetPage(val page: Int) : Intent
+        data class SetActiveCategory(val categoryId: String?) : Intent
+        data class SetSortQuery(val query: String) : Intent
+        data object Refresh : Intent
+        data class SaveDataset(val name: String, val query: String, val sortQuery: String?) : Intent
+        data class DeleteDataset(val id: String) : Intent
+        data class UpdateDataset(val id: String, val query: String, val sortQuery: String?) : Intent
+        data class RenameDataset(val id: String, val newName: String) : Intent
     }
 
-    fun setPage(page: Int) {
-        _state.value = _state.value.copy(currentPage = page)
+    sealed interface Action {
+        data class SearchQueryUpdated(val query: String) : Action
+        data class PageUpdated(val page: Int) : Action
+        data class ActiveCategoryUpdated(val categoryId: String?) : Action
+        data class SortQueryUpdated(val query: String) : Action
+        data object Refreshed : Action
     }
 
-    fun setActiveCategory(categoryId: String?) {
-        _state.value = _state.value.copy(activeCategoryId = categoryId, currentPage = 0)
+    fun processIntent(intent: Intent) {
+        when (intent) {
+            is Intent.SetSearchQuery -> _state.value = reduce(_state.value, Action.SearchQueryUpdated(intent.query))
+            is Intent.SetPage -> _state.value = reduce(_state.value, Action.PageUpdated(intent.page))
+            is Intent.SetActiveCategory -> _state.value = reduce(_state.value, Action.ActiveCategoryUpdated(intent.categoryId))
+            is Intent.SetSortQuery -> _state.value = reduce(_state.value, Action.SortQueryUpdated(intent.query))
+            is Intent.Refresh -> _state.value = reduce(_state.value, Action.Refreshed)
+            is Intent.SaveDataset -> saveDataset(intent.name, intent.query, intent.sortQuery)
+            is Intent.DeleteDataset -> deleteDataset(intent.id)
+            is Intent.UpdateDataset -> updateDataset(intent.id, intent.query, intent.sortQuery)
+            is Intent.RenameDataset -> renameDataset(intent.id, intent.newName)
+        }
     }
 
-    fun setSortQuery(query: String) {
-        _state.value = _state.value.copy(sortQuery = query, currentPage = 0)
+    private fun reduce(state: InventoryListViewState, action: Action): InventoryListViewState {
+        return when (action) {
+            is Action.SearchQueryUpdated -> state.copy(searchQuery = action.query, currentPage = 0)
+            is Action.PageUpdated -> state.copy(currentPage = action.page)
+            is Action.ActiveCategoryUpdated -> state.copy(activeCategoryId = action.categoryId, currentPage = 0)
+            is Action.SortQueryUpdated -> state.copy(sortQuery = action.query, currentPage = 0)
+            is Action.Refreshed -> state.copy(refreshTrigger = state.refreshTrigger + 1)
+        }
     }
 
-    fun refresh() {
-        _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
-    }
+
+
+
+
+
+
+
+
 
     suspend fun loadImageBlob(id: String): ByteArray? {
         return referenceItemsRepository?.getImageBlob(id)
