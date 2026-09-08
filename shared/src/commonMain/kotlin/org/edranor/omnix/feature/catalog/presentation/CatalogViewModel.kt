@@ -90,6 +90,8 @@ sealed interface CatalogAction {
     data class PageSet(val page: Int) : CatalogAction
 
     data class VariantCacheUpdated(val key: String, val list: List<ReferenceItemModel>) : CatalogAction
+
+    data class DynamicDetailsUpdated(val keys: List<String>) : CatalogAction
 }
 
 class CatalogViewModel(
@@ -138,8 +140,33 @@ class CatalogViewModel(
             }
         }
         viewModelScope.launch {
+            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.referenceItemEvents.collect {
+                refreshTrigger.value += 1
+            }
+        }
+        viewModelScope.launch {
             repository?.getReferenceItemsCount(null)?.collect { count ->
                 reduce(CatalogAction.DatabaseTotalItemsUpdated(count))
+            }
+        }
+        viewModelScope.launch {
+            _state.map { it.activeCategoryId }.distinctUntilChanged().collect { categoryId ->
+                val dbKeys = if (categoryId != null) repository?.getDistinctDetailKeys(categoryId) ?: emptyList() else emptyList()
+                val schemaDynamicKeys = if (categoryId != null) {
+                    val category = categoriesRepository?.getCategoryById(categoryId)
+                    if (category != null && category.schemaDefinition.isNotBlank() && category.schemaDefinition != "[]") {
+                        try {
+                            val schemaFields = coreSchemaManager.parseSchema(category.schemaDefinition).map { it.name }
+                            val coreKeys = coreSchemaManager.getCoreSchema().map { it.name }.toSet()
+                            schemaFields - coreKeys
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            emptyList()
+                        }
+                    } else emptyList()
+                } else emptyList()
+                val allDynamic = (dbKeys + schemaDynamicKeys).distinct().sorted()
+                reduce(CatalogAction.DynamicDetailsUpdated(allDynamic))
             }
         }
     }
@@ -170,7 +197,7 @@ class CatalogViewModel(
                 reduce(CatalogAction.PageSet(0))
                 _state.map { it.currentPage }.distinctUntilChanged().map { page ->
                     val offset = page * pageSize
-                    val newItems = repository?.searchReferenceItemsPaged(searchState.query, pageSize, offset, searchState.categoryId)?.firstOrNull() ?: emptyList()
+                    val newItems = repository?.searchReferenceItemsPaged(searchState.query, pageSize, offset, searchState.categoryId, searchState.sortQuery)?.firstOrNull() ?: emptyList()
                     Pair(page, newItems)
                 }.scan(emptyList<ReferenceItemModel>()) { acc, (page, newItems) ->
                     if (page == 0) newItems else acc + newItems
@@ -266,6 +293,10 @@ class CatalogViewModel(
                     currentState.copy(
                         variantCache = currentState.variantCache + (action.key to action.list),
                     )
+                is CatalogAction.DynamicDetailsUpdated ->
+                    currentState.copy(
+                        dynamicDetails = action.keys,
+                    )
             }
         }
     }
@@ -317,7 +348,8 @@ class CatalogViewModel(
         field: String,
         queryString: String,
     ): List<String> {
-        return emptyList() // Disabled for pure SQLDelight migration
+        val categoryId = _state.value.activeCategoryId
+        return repository?.getFieldSuggestions(field, queryString, categoryId) ?: emptyList()
     }
 
     private fun handleLoadVariants(

@@ -263,9 +263,9 @@ fun InventoryListScreen(
                 )
                 showSearchBar = true
             },
-            fetchSuggestions = { _, _ -> emptyList() },
+            fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) },
             fetchMatchCount = { 0L },
-            dynamicDetailFields = dynamicDetails,
+            dynamicDetailFields = viewState.dynamicDetails,
             showInventoryFields = true,
         )
     }

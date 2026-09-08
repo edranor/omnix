@@ -431,6 +431,7 @@ class ItemDetailsViewModel(
                 )
             if (updated != null) {
                 loadItem(updated.id)
+                org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(updated.id)
             }
         }
     }
@@ -453,6 +454,7 @@ class ItemDetailsViewModel(
                 )
             if (updated != null) {
                 loadItem(updated.id)
+                org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(updated.id)
             }
         }
     }
@@ -466,6 +468,7 @@ class ItemDetailsViewModel(
             try {
                 imageManagementUseCases?.addImage(currentItem.id, imageData, isAltImage)
                 loadItem(currentItem.id)
+                org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -481,8 +484,12 @@ class ItemDetailsViewModel(
         viewModelScope.launch {
             try {
                 imageManagementUseCases?.toggleAltImage(imageId, isAltImage)
-                val images = referenceItemsRepository.getImagesForReferenceItem(_state.value.item?.id ?: "").firstOrNull() ?: emptyList()
+                val itemId = _state.value.item?.id ?: ""
+                val images = referenceItemsRepository.getImagesForReferenceItem(itemId).firstOrNull() ?: emptyList()
                 dispatch(Action.ItemImagesLoaded(images))
+                if (itemId.isNotEmpty()) {
+                    org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(itemId)
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -494,7 +501,10 @@ class ItemDetailsViewModel(
     private fun deleteImage(imageId: String) {
         viewModelScope.launch {
             imageManagementUseCases?.deleteImage(imageId)
-            _state.value.item?.id?.let { loadItem(it) }
+            _state.value.item?.id?.let {
+                loadItem(it)
+                org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(it)
+            }
         }
     }
 
@@ -503,13 +513,16 @@ class ItemDetailsViewModel(
             val currentItem = _state.value.item ?: return@launch
             imageManagementUseCases?.setPrimaryImage(currentItem.id, imageId)
             loadItem(currentItem.id)
+            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
         }
     }
 
     private fun reorderImages(imageIds: List<String>) {
         viewModelScope.launch {
-            imageManagementUseCases?.reorderImages(imageIds)
-            _state.value.item?.id?.let { loadItem(it) }
+            val currentItem = _state.value.item ?: return@launch
+            imageManagementUseCases?.reorderImages(currentItem.id, imageIds)
+            loadItem(currentItem.id)
+            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
         }
     }
 

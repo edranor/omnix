@@ -25,17 +25,33 @@ import kotlinx.coroutines.flow.SharedFlow
  * so they can refresh their in-memory state without restarting the application.
  */
 object DatabaseSettingsEventBus {
-    private val _importEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _importEvents = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 10,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+    )
     val importEvents: SharedFlow<Unit> = _importEvents
 
     fun notifySettingsImported() {
         _importEvents.tryEmit(Unit)
     }
 
-    private val _categoryEvents = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val _categoryEvents = MutableSharedFlow<String>(
+        extraBufferCapacity = 10,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+    )
     val categoryEvents: SharedFlow<String> = _categoryEvents
 
     fun notifyCategoryUpdated(categoryId: String) {
         _categoryEvents.tryEmit(categoryId)
+    }
+
+    private val _referenceItemEvents = MutableSharedFlow<String>(
+        extraBufferCapacity = 10,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+    )
+    val referenceItemEvents: SharedFlow<String> = _referenceItemEvents
+
+    fun notifyReferenceItemUpdated(itemId: String = "") {
+        _referenceItemEvents.tryEmit(itemId)
     }
 }

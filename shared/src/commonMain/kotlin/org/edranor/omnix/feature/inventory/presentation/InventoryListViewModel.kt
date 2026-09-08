@@ -35,6 +35,7 @@ data class InventoryListViewState(
     val activeCategoryId: String? = null,
     val sortQuery: String = "",
     val refreshTrigger: Int = 0,
+    val dynamicDetails: List<String> = emptyList(),
 )
 
 class InventoryListViewModel(
@@ -63,6 +64,17 @@ class InventoryListViewModel(
                         org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetActiveCategory(cats.first().id),
                     )
                 }
+            }
+        }
+        viewModelScope.launch {
+            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.referenceItemEvents.collect {
+                _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
+            }
+        }
+        viewModelScope.launch {
+            _state.map { it.activeCategoryId }.distinctUntilChanged().collect { categoryId ->
+                val keys = if (categoryId != null) referenceItemsRepository?.getDistinctDetailKeys(categoryId) ?: emptyList() else emptyList()
+                processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.DynamicDetailsDiscovered(keys))
             }
         }
     }
@@ -178,6 +190,8 @@ class InventoryListViewModel(
         data class UpdateDataset(val id: String, val query: String, val sortQuery: String?) : Intent
 
         data class RenameDataset(val id: String, val newName: String) : Intent
+
+        data class DynamicDetailsDiscovered(val keys: List<String>) : Intent
     }
 
     sealed interface Action {
@@ -190,6 +204,8 @@ class InventoryListViewModel(
         data class SortQueryUpdated(val query: String) : Action
 
         data object Refreshed : Action
+
+        data class DynamicDetailsDiscovered(val keys: List<String>) : Action
     }
 
     fun processIntent(intent: Intent) {
@@ -203,6 +219,7 @@ class InventoryListViewModel(
             is Intent.DeleteDataset -> deleteDataset(intent.id)
             is Intent.UpdateDataset -> updateDataset(intent.id, intent.query, intent.sortQuery)
             is Intent.RenameDataset -> renameDataset(intent.id, intent.newName)
+            is Intent.DynamicDetailsDiscovered -> _state.value = reduce(_state.value, Action.DynamicDetailsDiscovered(intent.keys))
         }
     }
 
@@ -216,6 +233,7 @@ class InventoryListViewModel(
             is Action.ActiveCategoryUpdated -> state.copy(activeCategoryId = action.categoryId, currentPage = 0)
             is Action.SortQueryUpdated -> state.copy(sortQuery = action.query, currentPage = 0)
             is Action.Refreshed -> state.copy(refreshTrigger = state.refreshTrigger + 1)
+            is Action.DynamicDetailsDiscovered -> state.copy(dynamicDetails = action.keys)
         }
     }
 
@@ -257,5 +275,13 @@ class InventoryListViewModel(
         val allItems = getAllItemsForExport()
         if (allItems.isEmpty()) return null
         return exporter?.exportToMarkdown(allItems, columns)
+    }
+
+    suspend fun getFieldSuggestions(
+        field: String,
+        query: String,
+    ): List<String> {
+        val catId = _state.value.activeCategoryId
+        return referenceItemsRepository?.getFieldSuggestions(field, query, catId) ?: emptyList()
     }
 }

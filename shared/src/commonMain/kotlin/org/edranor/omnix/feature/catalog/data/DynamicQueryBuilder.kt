@@ -175,4 +175,35 @@ class DynamicQueryBuilder {
             else -> "json_extract(c.details, '$.$field')"
         }
     }
+
+    /**
+     * Builds an ORDER BY clause from a sort query string.
+     * @param sortQuery A comma-separated string of fields and optional directions (e.g., "year DESC, title ASC").
+     * @return The SQL ORDER BY string.
+     */
+    fun buildOrderByClause(sortQuery: String?): String {
+        if (sortQuery.isNullOrBlank()) {
+            return "ORDER BY c.issue_year ASC, c.title ASC"
+        }
+
+        val parts = sortQuery.split(",").map { it.trim() }
+        val orderByParts = parts.mapNotNull { part ->
+            val tokens = part.split("\\s+".toRegex())
+            if (tokens.isEmpty() || tokens[0].isBlank()) return@mapNotNull null
+            val field = tokens[0]
+            val dir = if (tokens.size > 1 && tokens[1].equals("DESC", ignoreCase = true)) "DESC" else "ASC"
+            val column = mapFieldToColumn(field)
+            if (column != null) {
+                "$column $dir"
+            } else {
+                null
+            }
+        }
+        
+        if (orderByParts.isEmpty()) {
+            return "ORDER BY c.issue_year ASC, c.title ASC"
+        }
+        
+        return "ORDER BY " + orderByParts.joinToString(", ")
+    }
 }

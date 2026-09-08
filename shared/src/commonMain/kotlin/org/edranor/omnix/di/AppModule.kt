@@ -140,7 +140,7 @@ val appModule =
 val repositoryModule =
     module {
         factory { AlbumRepository(get()) }
-        factory { ReferenceItemsRepository(get()) }
+        factory { ReferenceItemsRepository(get(), get()) }
         factory { org.edranor.omnix.feature.inventory.data.InventoryRepository(get()) }
         single { org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(get()) }
         factory { CategoriesRepository(get(), get(), getOrNull()) }

@@ -123,12 +123,7 @@ fun CatalogScreen(
     val tableColumnSpacing = layoutState.tableSettings.columnSpacing
     val isDiscoveringFields = layoutState.isDiscoveringFields
     val cardShowImages = layoutState.cardSettings.showImages
-    val dynamicDetails =
-        remember(allColumns) {
-            allColumns.filterIsInstance<org.edranor.omnix.ui.components.table.TableColumn.DynamicDetail>()
-                .map { it.jsonKey }
-                .sorted()
-        }
+    val dynamicDetails = state.dynamicDetails
 
     org.edranor.omnix.feature.catalog.ui.components.CatalogDialogOrchestrator(
         datasetsViewModel = datasetsViewModel,

@@ -36,23 +36,11 @@ class AppOrchestrator(
             legacyFile.copyTo(dbFile)
         }
 
-        val koinApp =
-            org.koin.core.context.startKoin {
-                modules(
-                    org.edranor.omnix.di.desktopAppModule,
-                    org.koin.dsl.module {
-                        single<String>(org.koin.core.qualifier.named("dbPath")) { dbFile.absolutePath }
-                        single<java.util.prefs.Preferences> { prefs }
-                    },
-                )
-            }
-
         currentDriver?.close()
-        val driver = koinApp.koin.get<app.cash.sqldelight.db.SqlDriver>()
+        val driver = app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
+        org.edranor.omnix.database.DatabaseMigrationManager().migrateIfNeeded(driver)
         currentDriver = driver
-        val database = koinApp.koin.get<OmnixDatabase>()
-        org.koin.core.context.stopKoin()
-        return database
+        return OmnixDatabase(driver)
     }
 
     fun closeDatabase() {

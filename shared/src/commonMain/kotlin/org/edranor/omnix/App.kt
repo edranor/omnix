@@ -196,6 +196,7 @@ fun App(
             var currentDestination by remember { mutableStateOf<AppDestination>(AppDestination.Catalog) }
             var showExportDialog by remember { mutableStateOf(false) }
             var showAboutDialog by remember { mutableStateOf(false) }
+            var showManageDatasetsDialog by remember { mutableStateOf(false) }
 
             if (showExportDialog) {
                 val exportCatalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
@@ -207,6 +208,11 @@ fun App(
                     onExportRequested = onExportRequested,
                 )
             }
+
+            org.edranor.omnix.feature.catalog.ui.components.GlobalManageDatasetsOrchestrator(
+                showDialog = showManageDatasetsDialog,
+                onDismissRequest = { showManageDatasetsDialog = false },
+            )
 
             if (showAboutDialog) {
                 AboutDialog(onDismiss = { showAboutDialog = false })
@@ -353,6 +359,15 @@ fun App(
                                 selected = currentDestination == AppDestination.Albums,
                                 onClick = {
                                     currentDestination = AppDestination.Albums
+                                    scope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier.padding(Dimens.paddingSmall),
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Manage Datasets") },
+                                selected = false,
+                                onClick = {
+                                    showManageDatasetsDialog = true
                                     scope.launch { drawerState.close() }
                                 },
                                 modifier = Modifier.padding(Dimens.paddingSmall),

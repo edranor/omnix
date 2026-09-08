@@ -18,4 +18,5 @@ data class CatalogViewState(
     val databaseTotalItems: Long = 0L,
     val items: List<ReferenceItemModel>? = null,
     val totalItems: Long = 0L,
+    val dynamicDetails: List<String> = emptyList(),
 )

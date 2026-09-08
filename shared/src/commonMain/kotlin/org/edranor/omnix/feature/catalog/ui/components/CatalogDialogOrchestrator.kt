@@ -92,7 +92,7 @@ fun CatalogDialogOrchestrator(
                     ),
                 )
                 val name = savedDatasets.find { it.id == datasetId }?.name ?: "Dataset"
-                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '\$name' updated successfully") }
+                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' updated successfully") }
                 onShowSaveDatasetDialogChange(false)
             },
         )
