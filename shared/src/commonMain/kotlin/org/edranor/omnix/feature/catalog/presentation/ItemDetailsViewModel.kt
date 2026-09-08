@@ -107,70 +107,18 @@ class ItemDetailsViewModel(
     fun executeTool(tool: CustomTool) {
         val currentItem = _state.value.item ?: return
         viewModelScope.launch {
-            val response = toolExecutor?.execute(tool, currentItem)
-            if (response != null) {
-                if (response.errorMessage != null) {
-                    _uiEvents.emit("Error: ${response.errorMessage}")
-                }
-                if (response.action == "UPDATE_ITEM" && response.updates != null) {
-                    val existingMap =
-                        currentItem.details
-                            .filterKeys { it != "_user_added_keys" }
-                            .toMutableMap()
-                    var newTitle = currentItem.title
-                    var newIssueDate = currentItem.issueDate
-                    var newFaceValue = currentItem.faceValue
-                    var newDenominationText = currentItem.denominationName
-                    var newImageBase64: String? = null
-                    var newImageIsAltImage = false
-
-                    response.updates.forEach { (k, v) ->
-                        when (k) {
-                            "title" -> newTitle = v
-                            "issue_date" -> newIssueDate = v
-                            "face_value" -> newFaceValue = v
-                            "denomination_name" -> newDenominationText = v
-                            "new_image_base64" -> newImageBase64 = v
-                            "new_image_is_alt_image" -> {
-                                val isStamp =
-                                    currentItem.categoryId?.value?.contains("stamp", ignoreCase = true) == true ||
-                                        currentItem.categoryCode?.contains("stamp", ignoreCase = true) == true ||
-                                        currentItem.categoryName?.contains("stamp", ignoreCase = true) == true
-                                if (isStamp) newImageIsAltImage = (v == "1")
-                            }
-                            else -> existingMap[k] = v
-                        }
-                    }
-
-                    updateItemDetails(
-                        title = newTitle,
-                        issueDate = newIssueDate,
-                        faceValue = newFaceValue,
-                        denominationText = newDenominationText,
-                        updatedDetailsMap = existingMap,
-                        majorVariantRootSourceId = currentItem.majorVariantRootSourceId?.value,
-                        majorVariantRootSourceRef = currentItem.majorVariantRootSourceRef,
-                        minorVariantRootSourceId = currentItem.minorVariantRootSourceId?.value,
-                        minorVariantRootSourceRef = currentItem.minorVariantRootSourceRef,
-                        overprintRootSourceId = currentItem.overprintRootSourceId?.value,
-                        overprintRootSourceRef = currentItem.overprintRootSourceRef,
-                        updatedCatalogs = currentItem.allCatalogs,
-                    )
-
-                    newImageBase64?.let { base64String ->
-                        try {
-                            @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
-                            val imageBytes = kotlin.io.encoding.Base64.decode(base64String)
-                            addImage(imageBytes, newImageIsAltImage)
-                        } catch (e: Exception) {
-                            _uiEvents.emit("Failed to process returned image: ${e.message}")
-                        }
-                    }
-                }
-
-                if (response.displayMessage != null) {
-                    _uiEvents.emit(response.displayMessage)
-                }
+            if (toolExecutor == null) return@launch
+            val useCase = org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(toolExecutor, referenceItemsRepository)
+            val result = useCase.execute(tool, currentItem)
+            
+            if (result.errorMessage != null) {
+                _uiEvents.emit("Error: ${result.errorMessage}")
+            }
+            if (result.displayMessage != null) {
+                _uiEvents.emit(result.displayMessage)
+            }
+            if (result.updatedItem != null) {
+                loadItem(result.updatedItem.id)
             }
         }
     }
@@ -330,95 +278,27 @@ class ItemDetailsViewModel(
         updatedCatalogs: List<org.edranor.omnix.feature.catalog.domain.CatalogReference>? = null,
     ) {
         val currentItem = _state.value.item ?: return
-
-        val updatedDetails =
-            currentItem.details.toMutableMap().apply {
-                val existingUserAddedKeys =
-                    currentItem.details["_user_added_keys"]?.let {
-                        it.split(",").filter { key -> key.isNotBlank() }.toSet()
-                    } ?: emptySet()
-
-                val newlyAddedKeys = updatedDetailsMap.keys.filter { !currentItem.details.containsKey(it) }
-                val allUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
-                val finalUserAddedKeys = allUserAddedKeys.filter { updatedDetailsMap.containsKey(it) }
-
-                val reverseAliasMap =
-                    _state.value.validationRules.flatMap { rule ->
-                        (rule.import_aliases ?: emptyList()).map { alias -> alias to rule.name }
-                    }.toMap()
-
-                // Keep if it was NOT user-added (original keys are never deleted)
-                val keysToRemove =
-                    keys.filter { key ->
-                        val primaryKey = reverseAliasMap[key] ?: key
-                        !updatedDetailsMap.containsKey(primaryKey) && (primaryKey in existingUserAddedKeys || key in existingUserAddedKeys)
-                    }.toList()
-                keysToRemove.forEach { remove(it) }
-
-                // Then overwrite/add the ones from the editor map
-                updatedDetailsMap.forEach { (key, value) ->
-                    if (value.isNotBlank()) put(key, value)
-                }
-
-                if (finalUserAddedKeys.isNotEmpty()) {
-                    put("_user_added_keys", finalUserAddedKeys.joinToString(","))
-                } else {
-                    remove("_user_added_keys")
-                }
-            }
-
-        val updatedItemContext =
-            currentItem.copy(
-                title = title,
-                issueDate = issueDate,
-                faceValue = faceValue,
-                denominationName = denominationText,
-            )
-        val contextJson =
-            kotlinx.serialization.json.Json.encodeToJsonElement(
-                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel.serializer(),
-                updatedItemContext,
-            ) as kotlinx.serialization.json.JsonObject
-        val detailsJsonObject =
-            kotlinx.serialization.json.JsonObject(
-                updatedDetails.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
-            )
-        val finalDetailsWithDerived =
-            org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
-                detailsJsonObject,
-                _state.value.validationRules,
-                itemContext = contextJson,
-            )
-
-        val issueYear = issueDate?.take(4)?.toLongOrNull()
-        val issueDateNum = issueDate?.let { org.edranor.omnix.feature.catalog.domain.parseDateToNum(it) }
-
         viewModelScope.launch {
-            val denominationId =
-                denominationText?.takeIf { it.isNotBlank() }?.let { denom ->
-                    currentItem.countryId?.let { countryId ->
-                        referenceItemsRepository.getOrCreateDenominationId(denom, countryId.value)
-                    }
-                }
-
-            referenceItemsRepository.updateReferenceItem(
-                id = currentItem.id,
-                title = title,
-                issueYear = issueYear,
-                issueDate = issueDate,
-                issueDateNum = issueDateNum,
-                faceValue = faceValue,
-                denominationId = denominationId ?: currentItem.denominationId?.value,
-                detailsJson = finalDetailsWithDerived.toString(),
-                majorVariantRootSourceId = majorVariantRootSourceId,
-                majorVariantRootSourceRef = majorVariantRootSourceRef,
-                minorVariantRootSourceId = minorVariantRootSourceId,
-                minorVariantRootSourceRef = minorVariantRootSourceRef,
-                overprintRootSourceId = overprintRootSourceId,
-                overprintRootSourceRef = overprintRootSourceRef,
-                catalogs = updatedCatalogs,
+            val useCase = org.edranor.omnix.feature.catalog.domain.usecase.UpdateItemDetailsUseCase(referenceItemsRepository)
+            val updated = useCase.updateItemDetails(
+                currentItem,
+                _state.value.validationRules,
+                title,
+                issueDate,
+                faceValue,
+                denominationText,
+                updatedDetailsMap,
+                majorVariantRootSourceId,
+                majorVariantRootSourceRef,
+                minorVariantRootSourceId,
+                minorVariantRootSourceRef,
+                overprintRootSourceId,
+                overprintRootSourceRef,
+                updatedCatalogs
             )
-            loadItem(currentItem.id)
+            if (updated != null) {
+                loadItem(updated.id)
+            }
         }
     }
 
@@ -428,46 +308,18 @@ class ItemDetailsViewModel(
     ) {
         val currentItem = _state.value.item ?: return
         val fieldName = _state.value.tagsFieldName
-        val currentTagsStr = currentItem.details[fieldName] ?: ""
-
-        val tagsList = currentTagsStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
-
-        if (assign) tagsList.add(tag) else tagsList.remove(tag)
-
-        val updatedDetails =
-            currentItem.details.toMutableMap().apply {
-                val newThemes = tagsList.joinToString(", ")
-                put(fieldName, newThemes)
-            }
-
-        val contextJson =
-            kotlinx.serialization.json.Json.encodeToJsonElement(
-                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel.serializer(),
-                currentItem,
-            ) as kotlinx.serialization.json.JsonObject
-        val detailsJsonObject =
-            kotlinx.serialization.json.JsonObject(
-                updatedDetails.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
-            )
-        val finalDetailsWithDerived =
-            org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper.applyDerivedFields(
-                detailsJsonObject,
-                _state.value.validationRules,
-                itemContext = contextJson,
-            )
-
         viewModelScope.launch {
-            referenceItemsRepository.updateReferenceItem(
-                id = currentItem.id,
-                title = currentItem.title,
-                issueYear = currentItem.issueYear,
-                issueDate = currentItem.issueDate,
-                issueDateNum = currentItem.issueDateNum,
-                faceValue = currentItem.faceValue,
-                denominationId = currentItem.denominationId?.value,
-                detailsJson = finalDetailsWithDerived.toString(),
+            val useCase = org.edranor.omnix.feature.catalog.domain.usecase.UpdateItemDetailsUseCase(referenceItemsRepository)
+            val updated = useCase.toggleTag(
+                currentItem,
+                _state.value.validationRules,
+                fieldName,
+                tag,
+                assign
             )
-            loadItem(currentItem.id)
+            if (updated != null) {
+                loadItem(updated.id)
+            }
         }
     }
 

@@ -16,13 +16,15 @@ class AppOrchestrator(
     private val defaultDatabaseName: String = "omnix.db",
     private val userHomeDir: String = System.getProperty("user.home")
 ) {
+    private var currentDriver: app.cash.sqldelight.db.SqlDriver? = null
+
     fun getDatabaseWorkspaceDir(): String {
         val configured = prefs.get("database_workspace_dir", "")
         if (configured.isNotEmpty()) return configured
         return userHomeDir + File.separator + "Documents" + File.separator + "Omnix" + File.separator + "Databases"
     }
 
-    fun initDatabase(): Pair<app.cash.sqldelight.db.SqlDriver, OmnixDatabase> {
+    fun initDatabase(): OmnixDatabase {
         val dbDir = getDatabaseWorkspaceDir()
         File(dbDir).mkdirs()
 
@@ -44,10 +46,21 @@ class AppOrchestrator(
             )
         }
 
+        currentDriver?.close()
         val driver = koinApp.koin.get<app.cash.sqldelight.db.SqlDriver>()
+        currentDriver = driver
         val database = koinApp.koin.get<OmnixDatabase>()
         org.koin.core.context.stopKoin()
-        return Pair(driver, database)
+        return database
+    }
+
+    fun closeDatabase() {
+        currentDriver?.close()
+        currentDriver = null
+    }
+
+    fun createImportOrchestrator(database: OmnixDatabase): ImportOrchestrator {
+        return ImportOrchestrator(database, currentDriver!!, getTransferLocation())
     }
 
     fun getBackupLocation(): String {
@@ -171,10 +184,9 @@ class AppOrchestrator(
     }
 
     fun createPlatformModule(
-        driver: app.cash.sqldelight.db.SqlDriver,
         database: org.edranor.omnix.database.OmnixDatabase,
     ) = org.koin.dsl.module {
-        single<app.cash.sqldelight.db.SqlDriver> { driver }
+        single<app.cash.sqldelight.db.SqlDriver> { currentDriver!! }
         single { database }
         single<com.russhwolf.settings.Settings> {
             com.russhwolf.settings.PreferencesSettings(prefs)

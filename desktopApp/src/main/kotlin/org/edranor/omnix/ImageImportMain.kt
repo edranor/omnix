@@ -78,7 +78,7 @@ fun main() {
 
     database.transaction {
         imageFiles.forEach { file ->
-            val found = processImageFile(file, database, driver)
+            val found = processImageFile(file, database)
             if (found) {
                 linkedCount++
             } else {
@@ -94,34 +94,22 @@ fun main() {
 private fun processImageFile(
     file: java.io.File,
     database: org.edranor.omnix.database.OmnixDatabase,
-    driver: app.cash.sqldelight.db.SqlDriver,
 ): Boolean {
     val sourceRef = file.nameWithoutExtension.replace(Regex("-(?i)back"), "").replace(Regex("-(?i)altImage"), "")
     var itemId: String? = null
     var categoryId: String = ""
 
-    val query = "SELECT id, category_id FROM reference_item WHERE source_ref = ?"
-    driver.executeQuery(
-        identifier = null,
-        sql = query,
-        mapper = { cursor ->
-            if (cursor.next().value) {
-                itemId = cursor.getString(0)!!
-                categoryId = cursor.getString(1) ?: ""
-            }
-            app.cash.sqldelight.db.QueryResult.Value(Unit)
-        },
-        parameters = 1,
-        binders = {
-            bindString(0, sourceRef)
-        },
-    )
+    val queryResult = database.collectiblesQueries.getReferenceItemBySourceRef(sourceRef).executeAsOneOrNull()
+    if (queryResult != null) {
+        itemId = queryResult.id
+        categoryId = queryResult.category_id ?: ""
+    }
 
     if (itemId != null) {
-        var existingImages = database.collectiblesQueries.getImagesForReferenceItem(itemId!!).executeAsList()
+        var existingImages = database.collectiblesQueries.getImagesForReferenceItem(itemId).executeAsList()
 
         if (REPLACE_EXISTING_IMAGES && existingImages.isNotEmpty()) {
-            database.collectiblesQueries.deleteReferenceItemImages(itemId!!)
+            database.collectiblesQueries.deleteReferenceItemImages(itemId)
             existingImages = emptyList() // Cleared out
         } else if (!REPLACE_EXISTING_IMAGES && existingImages.any { it.original_filename == file.name }) {
             println("Skipped ${file.name} (already exists)")
@@ -143,7 +131,7 @@ private fun processImageFile(
 
         database.collectiblesQueries.insertReferenceItemImage(
             id = imageId,
-            reference_item_id = itemId!!,
+            reference_item_id = itemId,
             original_filename = file.name,
             image_data = fileBytes,
             is_primary = isPrimary,

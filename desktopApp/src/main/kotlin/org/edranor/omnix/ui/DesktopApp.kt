@@ -44,10 +44,10 @@ fun FrameWindowScope.DesktopApp(
     var bulkImportFiles by remember { mutableStateOf<List<File>?>(null) }
 
     androidx.compose.runtime.key(databaseRestartTrigger) {
-        val (driver, database) = remember(databaseRestartTrigger) { appOrchestrator.initDatabase() }
-        val platformModule = remember(databaseRestartTrigger) { appOrchestrator.createPlatformModule(driver, database) }
+        val database = remember(databaseRestartTrigger) { appOrchestrator.initDatabase() }
+        val platformModule = remember(databaseRestartTrigger) { appOrchestrator.createPlatformModule(database) }
         val importOrchestrator =
-            remember(databaseRestartTrigger) { ImportOrchestrator(database, driver, appOrchestrator.getTransferLocation()) }
+            remember(databaseRestartTrigger) { appOrchestrator.createImportOrchestrator(database) }
         val scope = rememberCoroutineScope()
         var importedCount by remember { mutableStateOf<Int?>(null) }
         var settingsToImport by remember { mutableStateOf<Map<String, String>?>(null) }
@@ -105,7 +105,7 @@ fun FrameWindowScope.DesktopApp(
                 onRestoreRequested = {
                     javax.swing.SwingUtilities.invokeLater {
                         if (appOrchestrator.handleRestore()) {
-                            driver.close()
+                            appOrchestrator.closeDatabase()
                             org.koin.core.context.stopKoin()
                             databaseRestartTrigger++
                             restoreComplete = true
@@ -209,7 +209,7 @@ fun FrameWindowScope.DesktopApp(
                             appSettingsPrefs.put("active_database_name", selectedDb)
                             appSettingsPrefs.flush()
                             showSwitchDatabaseDialog = false
-                            driver.close()
+                            appOrchestrator.closeDatabase()
                             org.koin.core.context.stopKoin()
                             databaseRestartTrigger++
                             databaseSwitched = selectedDb

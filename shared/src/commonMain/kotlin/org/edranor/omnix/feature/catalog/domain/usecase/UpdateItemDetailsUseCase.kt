@@ -1,0 +1,169 @@
+package org.edranor.omnix.feature.catalog.domain.usecase
+
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
+import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.CatalogReference
+import org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper
+import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.parseDateToNum
+import org.edranor.omnix.feature.catalog.data.getOrCreateDenominationId
+
+class UpdateItemDetailsUseCase(
+    private val repository: ReferenceItemsRepository
+) {
+    suspend fun updateItemDetails(
+        currentItem: ReferenceItemModel,
+        validationRules: List<FieldDefinition>,
+        title: String,
+        issueDate: String?,
+        faceValue: String?,
+        denominationText: String? = null,
+        updatedDetailsMap: Map<String, String>,
+        majorVariantRootSourceId: String? = null,
+        majorVariantRootSourceRef: String? = null,
+        minorVariantRootSourceId: String? = null,
+        minorVariantRootSourceRef: String? = null,
+        overprintRootSourceId: String? = null,
+        overprintRootSourceRef: String? = null,
+        updatedCatalogs: List<CatalogReference>? = null,
+    ): ReferenceItemModel? {
+        val updatedDetails =
+            currentItem.details.toMutableMap().apply {
+                val existingUserAddedKeys =
+                    currentItem.details["_user_added_keys"]?.let {
+                        it.split(",").filter { key -> key.isNotBlank() }.toSet()
+                    } ?: emptySet()
+
+                val newlyAddedKeys = updatedDetailsMap.keys.filter { !currentItem.details.containsKey(it) }
+                val allUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
+                val finalUserAddedKeys = allUserAddedKeys.filter { updatedDetailsMap.containsKey(it) }
+
+                val reverseAliasMap =
+                    validationRules.flatMap { rule ->
+                        (rule.import_aliases ?: emptyList()).map { alias -> alias to rule.name }
+                    }.toMap()
+
+                val keysToRemove =
+                    keys.filter { key ->
+                        val primaryKey = reverseAliasMap[key] ?: key
+                        !updatedDetailsMap.containsKey(primaryKey) && (primaryKey in existingUserAddedKeys || key in existingUserAddedKeys)
+                    }.toList()
+                keysToRemove.forEach { remove(it) }
+
+                updatedDetailsMap.forEach { (key, value) ->
+                    if (value.isNotBlank()) put(key, value)
+                }
+
+                if (finalUserAddedKeys.isNotEmpty()) {
+                    put("_user_added_keys", finalUserAddedKeys.joinToString(","))
+                } else {
+                    remove("_user_added_keys")
+                }
+            }
+
+        val updatedItemContext =
+            currentItem.copy(
+                title = title,
+                issueDate = issueDate,
+                faceValue = faceValue,
+                denominationName = denominationText,
+            )
+        val contextJson =
+            Json.encodeToJsonElement(
+                ReferenceItemModel.serializer(),
+                updatedItemContext,
+            ) as JsonObject
+        val detailsJsonObject =
+            JsonObject(
+                updatedDetails.mapValues { JsonPrimitive(it.value) },
+            )
+        val finalDetailsWithDerived =
+            DerivedFieldsHelper.applyDerivedFields(
+                detailsJsonObject,
+                validationRules,
+                itemContext = contextJson,
+            )
+
+        val issueYear = issueDate?.take(4)?.toLongOrNull()
+        val issueDateNum = issueDate?.let { parseDateToNum(it) }
+
+        val denominationId =
+            denominationText?.takeIf { it.isNotBlank() }?.let { denom ->
+                currentItem.countryId?.let { countryId ->
+                    repository.getOrCreateDenominationId(denom, countryId.value)
+                }
+            }
+
+        repository.updateReferenceItem(
+            id = currentItem.id,
+            title = title,
+            issueYear = issueYear,
+            issueDate = issueDate,
+            issueDateNum = issueDateNum,
+            faceValue = faceValue,
+            denominationId = denominationId ?: currentItem.denominationId?.value,
+            detailsJson = finalDetailsWithDerived.toString(),
+            majorVariantRootSourceId = majorVariantRootSourceId,
+            majorVariantRootSourceRef = majorVariantRootSourceRef,
+            minorVariantRootSourceId = minorVariantRootSourceId,
+            minorVariantRootSourceRef = minorVariantRootSourceRef,
+            overprintRootSourceId = overprintRootSourceId,
+            overprintRootSourceRef = overprintRootSourceRef,
+            catalogs = updatedCatalogs,
+        )
+
+        return repository.getReferenceItemById(currentItem.id).firstOrNull()
+    }
+
+    suspend fun toggleTag(
+        currentItem: ReferenceItemModel,
+        validationRules: List<FieldDefinition>,
+        tagsFieldName: String,
+        tag: String,
+        assign: Boolean,
+    ): ReferenceItemModel? {
+        val currentTagsStr = currentItem.details[tagsFieldName] ?: ""
+        val tagsList = currentTagsStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+        if (assign) tagsList.add(tag) else tagsList.remove(tag)
+
+        val updatedDetails =
+            currentItem.details.toMutableMap().apply {
+                val newThemes = tagsList.joinToString(", ")
+                put(tagsFieldName, newThemes)
+            }
+
+        val contextJson =
+            Json.encodeToJsonElement(
+                ReferenceItemModel.serializer(),
+                currentItem,
+            ) as JsonObject
+        val detailsJsonObject =
+            JsonObject(
+                updatedDetails.mapValues { JsonPrimitive(it.value) },
+            )
+        val finalDetailsWithDerived =
+            DerivedFieldsHelper.applyDerivedFields(
+                detailsJsonObject,
+                validationRules,
+                itemContext = contextJson,
+            )
+
+        repository.updateReferenceItem(
+            id = currentItem.id,
+            title = currentItem.title,
+            issueYear = currentItem.issueYear,
+            issueDate = currentItem.issueDate,
+            issueDateNum = currentItem.issueDateNum,
+            faceValue = currentItem.faceValue,
+            denominationId = currentItem.denominationId?.value,
+            detailsJson = finalDetailsWithDerived.toString(),
+        )
+
+        return repository.getReferenceItemById(currentItem.id).firstOrNull()
+    }
+}

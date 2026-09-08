@@ -190,58 +190,15 @@ class CatalogViewModel(
         item: ReferenceItemModel,
     ) {
         viewModelScope.launch {
-            val response = toolExecutor?.execute(tool, item)
-            if (response != null) {
-                if (response.errorMessage != null) {
-                    _uiEvents.emit("Error: ${response.errorMessage}")
-                }
-                if (response.action == "UPDATE_ITEM" && response.updates != null) {
-                    val updatedItem = ToolUpdateHelper.applyUpdates(item, response.updates)
-
-                    repository?.updateReferenceItem(
-                        id = updatedItem.id,
-                        title = updatedItem.title,
-                        issueYear = updatedItem.issueYear,
-                        issueDate = updatedItem.issueDate,
-                        issueDateNum = updatedItem.issueDateNum,
-                        faceValue = updatedItem.faceValue,
-                        denominationId = updatedItem.denominationId?.value,
-                        detailsJson = updatedItem.details.toString(),
-                        majorVariantRootSourceId = updatedItem.majorVariantRootSourceId?.value,
-                        majorVariantRootSourceRef = updatedItem.majorVariantRootSourceRef,
-                        minorVariantRootSourceId = updatedItem.minorVariantRootSourceId?.value,
-                        minorVariantRootSourceRef = updatedItem.minorVariantRootSourceRef,
-                        overprintRootSourceId = updatedItem.overprintRootSourceId?.value,
-                        overprintRootSourceRef = updatedItem.overprintRootSourceRef,
-                        catalogs = updatedItem.allCatalogs,
-                    )
-
-                    val newImageBase64 = response.updates["new_image_base64"]
-                    val isStamp =
-                        updatedItem.categoryId?.value?.contains("stamp", ignoreCase = true) == true ||
-                            updatedItem.categoryCode?.contains("stamp", ignoreCase = true) == true ||
-                            updatedItem.categoryName?.contains("stamp", ignoreCase = true) == true
-                    val isAltImage = isStamp && response.updates["new_image_is_alt_image"] == "1"
-                    newImageBase64?.let { base64String ->
-                        try {
-                            @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
-                            val imageBytes = kotlin.io.encoding.Base64.decode(base64String)
-                            repository?.insertImage(
-                                itemId = updatedItem.id,
-                                imageData = imageBytes,
-                                isPrimary = false,
-                                isAltImage = if (isAltImage) 1L else 0L,
-                                sortOrder = 0,
-                            )
-                        } catch (e: Exception) {
-                            _uiEvents.emit("Failed to process returned image: ${e.message}")
-                        }
-                    }
-                }
-
-                if (response.displayMessage != null) {
-                    _uiEvents.emit(response.displayMessage)
-                }
+            if (toolExecutor == null || repository == null) return@launch
+            val useCase = org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(toolExecutor, repository)
+            val result = useCase.execute(tool, item)
+            
+            if (result.errorMessage != null) {
+                _uiEvents.emit("Error: ${result.errorMessage}")
+            }
+            if (result.displayMessage != null) {
+                _uiEvents.emit(result.displayMessage)
             }
         }
     }

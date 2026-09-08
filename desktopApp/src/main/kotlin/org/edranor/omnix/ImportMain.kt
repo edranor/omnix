@@ -43,9 +43,6 @@ fun main() {
             }
         )
     }
-    
-    val driver = koinApp.koin.get<app.cash.sqldelight.db.SqlDriver>()
-
     val categoriesRepo = koinApp.koin.get<org.edranor.omnix.feature.referencedata.data.CategoriesRepository>()
     val publishersRepo = koinApp.koin.get<org.edranor.omnix.feature.catalog.data.PublishersRepository>()
     val countriesRepo = koinApp.koin.get<org.edranor.omnix.feature.referencedata.data.CountriesRepository>()

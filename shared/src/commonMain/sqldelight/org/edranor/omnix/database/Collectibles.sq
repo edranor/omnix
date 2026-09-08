@@ -402,6 +402,9 @@ ON CONFLICT(id) DO UPDATE SET
 getReferenceItemIdBySource:
 SELECT id FROM reference_item WHERE source_id = ? AND source_ref = ? LIMIT 1;
 
+getReferenceItemBySourceRef:
+SELECT id, category_id FROM reference_item WHERE source_ref = ? LIMIT 1;
+
 countReferenceItems:
 SELECT COUNT(*) FROM reference_item_publisher_code WHERE publisher_id = ?;
 
