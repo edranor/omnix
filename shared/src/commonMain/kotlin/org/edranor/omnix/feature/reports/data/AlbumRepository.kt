@@ -162,17 +162,17 @@ class AlbumRepository(
             .map { list -> list.map { it.toDomainModel() } }
     }
 
-fun org.edranor.omnix.database.Saved_dataset.toDomainModel(): org.edranor.omnix.feature.reports.domain.SavedDatasetModel {
-    return org.edranor.omnix.feature.reports.domain.SavedDatasetModel(
-        id = id,
-        categoryId = category_id,
-        name = name,
-        queryString = query_string,
-        sortQuery = sort_query,
-        target = target,
-        createdAt = created_at
-    )
-}
+    fun org.edranor.omnix.database.Saved_dataset.toDomainModel(): org.edranor.omnix.feature.reports.domain.SavedDatasetModel {
+        return org.edranor.omnix.feature.reports.domain.SavedDatasetModel(
+            id = id,
+            categoryId = category_id,
+            name = name,
+            queryString = query_string,
+            sortQuery = sort_query,
+            target = target,
+            createdAt = created_at,
+        )
+    }
 
     suspend fun getElementsForPage(pageId: String): List<PageElementModel> =
         withContext(ioDispatcher) {

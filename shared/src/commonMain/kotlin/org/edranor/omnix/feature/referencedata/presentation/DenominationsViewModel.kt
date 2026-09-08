@@ -1,20 +1,3 @@
-/*
- * Copyright (C) 2026 Robert Scott
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 package org.edranor.omnix.feature.referencedata.presentation
 
 import androidx.lifecycle.ViewModel
@@ -23,12 +6,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.data.*
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.CountriesRepository
 import org.edranor.omnix.feature.referencedata.domain.DenominationModel
+
+data class DenominationsViewState(
+    val appError: String? = null,
+    val editingDenomination: DenominationModel? = null,
+    val editingSymbolDenomination: DenominationModel? = null,
+)
 
 /**
  * ViewModel responsible for managing denominations in the reference data section.
@@ -41,55 +31,107 @@ class DenominationsViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : ViewModel() {
+    sealed interface Intent {
+        data object ClearError : Intent
+
+        data class SetEditingDenomination(val denomination: DenominationModel?) : Intent
+
+        data class SetEditingSymbolDenomination(val denomination: DenominationModel?) : Intent
+
+        data class UpdateDetails(
+            val denominationId: String,
+            val symbol: String?,
+            val displayName: String?,
+            val isSymbolPrefix: Boolean,
+            val baseMultiplier: Double,
+        ) : Intent
+
+        data class ApplyRule(
+            val source: DenominationModel,
+            val targetDenominationId: String,
+            val categoryId: String,
+            val multiplier: Double,
+            val asFraction: Boolean,
+        ) : Intent
+    }
+
+    sealed interface Action {
+        data object ClearError : Action
+
+        data class SetEditingDenomination(val denomination: DenominationModel?) : Action
+
+        data class SetEditingSymbolDenomination(val denomination: DenominationModel?) : Action
+
+        data class SetAppError(val error: String) : Action
+    }
+
+    private val _state = MutableStateFlow(DenominationsViewState())
+    val state: StateFlow<DenominationsViewState> = _state.asStateFlow()
+
     /** Flow of all denominations across all countries. */
     val denominations =
         countriesRepository.getAllDenominations()
-            .catch { e -> _appError.value = "Failed to load denominations: ${e.message}" }
+            .catch { e -> updateState(Action.SetAppError("Failed to load denominations: ${e.message}")) }
 
     /** Flow of all countries available in the repository. */
     val countries =
         countriesRepository.getAllCountries()
-            .catch { e -> _appError.value = "Failed to load countries: ${e.message}" }
+            .catch { e -> updateState(Action.SetAppError("Failed to load countries: ${e.message}")) }
 
     /** Flow of all categories available in the repository. */
     val categories =
         categoriesRepository.getAllCategories()
-            .catch { e -> _appError.value = "Failed to load categories: ${e.message}" }
+            .catch { e -> updateState(Action.SetAppError("Failed to load categories: ${e.message}")) }
 
-    private val _editingDenomination = MutableStateFlow<DenominationModel?>(null)
-
-    /** StateFlow holding the denomination currently being edited for rule application, or null if none. */
-    val editingDenomination: StateFlow<DenominationModel?> = _editingDenomination.asStateFlow()
-
-    private val _editingSymbolDenomination = MutableStateFlow<DenominationModel?>(null)
-
-    /** StateFlow holding the denomination currently having its symbol or display name edited, or null if none. */
-    val editingSymbolDenomination: StateFlow<DenominationModel?> = _editingSymbolDenomination.asStateFlow()
-
-    private val _appError = MutableStateFlow<String?>(null)
-
-    /** StateFlow containing the current application error message, or null if no error. */
-    val appError: StateFlow<String?> = _appError.asStateFlow()
-
-    /** Sets the denomination that is currently being edited for rule application. */
-    fun setEditingDenomination(denomination: DenominationModel?) {
-        _editingDenomination.value = denomination
+    fun processIntent(intent: Intent) {
+        when (intent) {
+            is Intent.ClearError -> clearError()
+            is Intent.SetEditingDenomination -> setEditingDenomination(intent.denomination)
+            is Intent.SetEditingSymbolDenomination -> setEditingSymbolDenomination(intent.denomination)
+            is Intent.UpdateDetails ->
+                updateDetails(
+                    intent.denominationId,
+                    intent.symbol,
+                    intent.displayName,
+                    intent.isSymbolPrefix,
+                    intent.baseMultiplier,
+                )
+            is Intent.ApplyRule ->
+                applyRule(
+                    intent.source,
+                    intent.targetDenominationId,
+                    intent.categoryId,
+                    intent.multiplier,
+                    intent.asFraction,
+                )
+        }
     }
 
-    /** Sets the denomination that is currently having its symbol or display name edited. */
-    fun setEditingSymbolDenomination(denomination: DenominationModel?) {
-        _editingSymbolDenomination.value = denomination
+    private fun reduce(
+        state: DenominationsViewState,
+        action: Action,
+    ): DenominationsViewState {
+        return when (action) {
+            is Action.ClearError -> state.copy(appError = null)
+            is Action.SetEditingDenomination -> state.copy(editingDenomination = action.denomination)
+            is Action.SetEditingSymbolDenomination -> state.copy(editingSymbolDenomination = action.denomination)
+            is Action.SetAppError -> state.copy(appError = action.error)
+        }
     }
 
-    /**
-     * Updates the symbol, display name, and symbol prefix setting for a specific denomination.
-     *
-     * @param denominationId The ID of the denomination to update.
-     * @param symbol The new symbol for the denomination.
-     * @param displayName The new display name for the denomination.
-     * @param isSymbolPrefix Whether the symbol should be prefixed to the value.
-     */
-    fun updateDetails(
+    private fun updateState(action: Action) {
+        _state.update { reduce(it, action) }
+    }
+
+    private fun setEditingDenomination(denomination: DenominationModel?) {
+        updateState(Action.SetEditingDenomination(denomination))
+    }
+
+    private fun setEditingSymbolDenomination(denomination: DenominationModel?) {
+        updateState(Action.SetEditingSymbolDenomination(denomination))
+    }
+
+    private fun updateDetails(
         denominationId: String,
         symbol: String?,
         displayName: String?,
@@ -101,25 +143,16 @@ class DenominationsViewModel(
                 kotlinx.coroutines.withContext(defaultDispatcher) {
                     countriesRepository.updateDenominationDetails(denominationId, symbol, displayName, isSymbolPrefix, baseMultiplier)
                 }
-                _editingSymbolDenomination.value = null
+                updateState(Action.SetEditingSymbolDenomination(null))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _appError.value = "Failed to update details: ${e.message}"
+                updateState(Action.SetAppError("Failed to update details: ${e.message}"))
             }
         }
     }
 
-    /**
-     * Applies a conversion rule for a denomination. Creates a rule for future imports
-     * and retroactively applies it to existing catalog items.
-     *
-     * @param source The source denomination being converted from.
-     * @param targetDenominationId The ID of the target denomination to convert to.
-     * @param categoryId The ID of the category this rule applies to.
-     * @param multiplier The value multiplier used for the conversion.
-     */
-    fun applyRule(
+    private fun applyRule(
         source: DenominationModel,
         targetDenominationId: String,
         categoryId: String,
@@ -148,17 +181,16 @@ class DenominationsViewModel(
                     )
                 }
 
-                _editingDenomination.value = null
+                updateState(Action.SetEditingDenomination(null))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _appError.value = "Failed to apply rule: ${e.message}"
+                updateState(Action.SetAppError("Failed to apply rule: ${e.message}"))
             }
         }
     }
 
-    /** Clears the current application error. */
-    fun clearError() {
-        _appError.value = null
+    private fun clearError() {
+        updateState(Action.ClearError)
     }
 }

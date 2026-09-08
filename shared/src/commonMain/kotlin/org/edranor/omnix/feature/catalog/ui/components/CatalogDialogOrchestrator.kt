@@ -73,12 +73,24 @@ fun CatalogDialogOrchestrator(
             hasActiveSort = sortQuery.isNotBlank(),
             onDismiss = { onShowSaveDatasetDialogChange(false) },
             onSaveNew = { name, includeSort ->
-                datasetsViewModel.saveDataset(name, searchQuery, if (includeSort) sortQuery else null)
+                datasetsViewModel.processIntent(
+                    org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.SaveDataset(
+                        name,
+                        searchQuery,
+                        if (includeSort) sortQuery else null,
+                    ),
+                )
                 coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '\$name' saved successfully") }
                 onShowSaveDatasetDialogChange(false)
             },
             onUpdateExisting = { datasetId, includeSort ->
-                datasetsViewModel.updateDataset(datasetId, searchQuery, if (includeSort) sortQuery else null)
+                datasetsViewModel.processIntent(
+                    org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.UpdateDataset(
+                        datasetId,
+                        searchQuery,
+                        if (includeSort) sortQuery else null,
+                    ),
+                )
                 val name = savedDatasets.find { it.id == datasetId }?.name ?: "Dataset"
                 coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '\$name' updated successfully") }
                 onShowSaveDatasetDialogChange(false)
@@ -92,7 +104,9 @@ fun CatalogDialogOrchestrator(
         datasetToDelete = datasetToDelete,
         onDismissRequest = { datasetToDelete = null },
         onDeleteConfirm = { dataset ->
-            datasetsViewModel.deleteDataset(dataset.id)
+            datasetsViewModel.processIntent(
+                org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.DeleteDataset(dataset.id),
+            )
             coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '\${dataset.name}' deleted") }
             datasetToDelete = null
         },
@@ -104,7 +118,9 @@ fun CatalogDialogOrchestrator(
         datasetToRename = datasetToRename,
         onDismissRequest = { datasetToRename = null },
         onRenameConfirm = { dataset, newName ->
-            datasetsViewModel.renameDataset(dataset.id, newName)
+            datasetsViewModel.processIntent(
+                org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.RenameDataset(dataset.id, newName),
+            )
             datasetToRename = null
         },
     )

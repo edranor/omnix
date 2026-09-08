@@ -85,8 +85,8 @@ class PublishersViewModelTest {
     @Test
     fun testSavePublisher() =
         runTest(testDispatcher) {
-            viewModel.setAddingPublisher(true)
-            viewModel.savePublisher("P1", "Publisher 1")
+            viewModel.processIntent(PublishersViewModel.Intent.SetAddingPublisher(true))
+            viewModel.processIntent(PublishersViewModel.Intent.SavePublisher("P1", "Publisher 1"))
             advanceUntilIdle()
 
             var publishers = viewModel.catalogs.first { it.isNotEmpty() }
@@ -96,9 +96,9 @@ class PublishersViewModelTest {
 
             val publisherId = publishers[0].id
 
-            viewModel.setAddingPublisher(false)
-            viewModel.setEditingPublisher(publishers[0])
-            viewModel.savePublisher("P2", "Publisher 2")
+            viewModel.processIntent(PublishersViewModel.Intent.SetAddingPublisher(false))
+            viewModel.processIntent(PublishersViewModel.Intent.SetEditingPublisher(publishers[0]))
+            viewModel.processIntent(PublishersViewModel.Intent.SavePublisher("P2", "Publisher 2"))
             advanceUntilIdle()
 
             publishers = viewModel.catalogs.first { it.isNotEmpty() && it[0].code == "P2" }
@@ -111,21 +111,21 @@ class PublishersViewModelTest {
     @Test
     fun testDeletePublisher() =
         runTest(testDispatcher) {
-            viewModel.setAddingPublisher(true)
-            viewModel.savePublisher("P1", "Publisher 1")
+            viewModel.processIntent(PublishersViewModel.Intent.SetAddingPublisher(true))
+            viewModel.processIntent(PublishersViewModel.Intent.SavePublisher("P1", "Publisher 1"))
             advanceUntilIdle()
 
             var publishers = viewModel.catalogs.first { it.isNotEmpty() }
             assertEquals(1, publishers.size)
             val publisher = publishers[0]
 
-            viewModel.attemptDeletePublisher(publisher)
+            viewModel.processIntent(PublishersViewModel.Intent.AttemptDeletePublisher(publisher))
             advanceUntilIdle()
 
             assertNotNull(viewModel.state.value.deletingCatalog)
             assertEquals(publisher.id, viewModel.state.value.deletingCatalog?.id)
 
-            viewModel.confirmDeletePublisher()
+            viewModel.processIntent(PublishersViewModel.Intent.ConfirmDeletePublisher)
             advanceUntilIdle()
 
             assertNull(viewModel.state.value.deletingCatalog)

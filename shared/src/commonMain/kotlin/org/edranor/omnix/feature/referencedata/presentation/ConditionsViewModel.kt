@@ -1,20 +1,3 @@
-/*
- * Copyright (C) 2026 Robert Scott
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 package org.edranor.omnix.feature.referencedata.presentation
 
 import androidx.lifecycle.ViewModel
@@ -25,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
@@ -48,6 +32,38 @@ class ConditionsViewModel(
     private val categoriesRepository: CategoriesRepository?,
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : ViewModel() {
+    sealed interface Intent {
+        data object ClearError : Intent
+
+        data class SetAddingCondition(val isAdding: Boolean) : Intent
+
+        data class SetEditingCondition(val condition: ConditionModel?) : Intent
+
+        data class AttemptDeleteCondition(val condition: ConditionModel) : Intent
+
+        data object ConfirmDeleteCondition : Intent
+
+        data object CancelDeleteCondition : Intent
+
+        data class SaveCondition(
+            val code: String,
+            val description: String,
+            val categoryId: String?,
+        ) : Intent
+    }
+
+    sealed interface Action {
+        data object ClearError : Action
+
+        data class SetAddingCondition(val isAdding: Boolean) : Action
+
+        data class SetEditingCondition(val condition: ConditionModel?) : Action
+
+        data class SetAppError(val error: String) : Action
+
+        data class SetDeletingCondition(val condition: ConditionModel?) : Action
+    }
+
     private val _state = MutableStateFlow(ConditionsViewState())
     val state: StateFlow<ConditionsViewState> = _state.asStateFlow()
 
@@ -56,51 +72,80 @@ class ConditionsViewModel(
 
     val categories = categoriesRepository?.getAllCategories() ?: flowOf(emptyList())
 
+    fun processIntent(intent: Intent) {
+        when (intent) {
+            is Intent.ClearError -> clearError()
+            is Intent.SetAddingCondition -> setAddingCondition(intent.isAdding)
+            is Intent.SetEditingCondition -> setEditingCondition(intent.condition)
+            is Intent.AttemptDeleteCondition -> attemptDeleteCondition(intent.condition)
+            is Intent.ConfirmDeleteCondition -> confirmDeleteCondition()
+            is Intent.CancelDeleteCondition -> cancelDeleteCondition()
+            is Intent.SaveCondition -> saveCondition(intent.code, intent.description, intent.categoryId)
+        }
+    }
+
+    private fun reduce(
+        state: ConditionsViewState,
+        action: Action,
+    ): ConditionsViewState {
+        return when (action) {
+            is Action.ClearError -> state.copy(appError = null)
+            is Action.SetAddingCondition -> state.copy(isAddingCondition = action.isAdding)
+            is Action.SetEditingCondition -> state.copy(editingCondition = action.condition)
+            is Action.SetAppError -> state.copy(appError = action.error)
+            is Action.SetDeletingCondition -> state.copy(deletingCondition = action.condition)
+        }
+    }
+
+    private fun updateState(action: Action) {
+        _state.update { reduce(it, action) }
+    }
+
     /** Clears the current application error. */
-    fun clearError() {
-        _state.value = _state.value.copy(appError = null)
+    private fun clearError() {
+        updateState(Action.ClearError)
     }
 
     /** Sets the state for whether a new condition is being added. */
-    fun setAddingCondition(isAdding: Boolean) {
-        _state.value = _state.value.copy(isAddingCondition = isAdding)
+    private fun setAddingCondition(isAdding: Boolean) {
+        updateState(Action.SetAddingCondition(isAdding))
     }
 
     /** Sets the condition that is currently being edited. */
-    fun setEditingCondition(condition: ConditionModel?) {
-        _state.value = _state.value.copy(editingCondition = condition)
+    private fun setEditingCondition(condition: ConditionModel?) {
+        updateState(Action.SetEditingCondition(condition))
     }
 
     /**
      * Attempts to delete a condition by first checking if it is assigned to any items.
      * If it is used, an error is set; otherwise, it marks the condition for deletion confirmation.
      */
-    fun attemptDeleteCondition(condition: ConditionModel) {
+    private fun attemptDeleteCondition(condition: ConditionModel) {
         viewModelScope.launch {
             val count = withContext(defaultDispatcher) { repository?.countConditionItems(condition.id) ?: 0 }
             if (count > 0) {
-                _state.value = _state.value.copy(appError = "Cannot delete: This condition is used by $count item(s).")
+                updateState(Action.SetAppError("Cannot delete: This condition is used by $count item(s)."))
             } else {
-                _state.value = _state.value.copy(deletingCondition = condition)
+                updateState(Action.SetDeletingCondition(condition))
             }
         }
     }
 
     /** Confirms the deletion of the currently marked condition and removes it from the repository. */
-    fun confirmDeleteCondition() {
+    private fun confirmDeleteCondition() {
         _state.value.deletingCondition?.let { condition ->
             viewModelScope.launch {
                 withContext(defaultDispatcher) {
                     repository?.deleteCondition(condition.id)
                 }
-                _state.value = _state.value.copy(deletingCondition = null)
+                updateState(Action.SetDeletingCondition(null))
             }
         }
     }
 
     /** Cancels the deletion process for the currently marked condition. */
-    fun cancelDeleteCondition() {
-        _state.value = _state.value.copy(deletingCondition = null)
+    private fun cancelDeleteCondition() {
+        updateState(Action.SetDeletingCondition(null))
     }
 
     /**
@@ -110,7 +155,7 @@ class ConditionsViewModel(
      * @param description The description of the condition.
      * @param categoryId The ID of the category this condition belongs to.
      */
-    fun saveCondition(
+    private fun saveCondition(
         code: String,
         description: String,
         categoryId: String?,
@@ -126,11 +171,12 @@ class ConditionsViewModel(
                         }
                     }
                 }
-                _state.value = _state.value.copy(isAddingCondition = false, editingCondition = null)
+                updateState(Action.SetAddingCondition(false))
+                updateState(Action.SetEditingCondition(null))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(appError = "Error saving condition: ${e.message}")
+                updateState(Action.SetAppError("Error saving condition: ${e.message}"))
             }
         }
     }

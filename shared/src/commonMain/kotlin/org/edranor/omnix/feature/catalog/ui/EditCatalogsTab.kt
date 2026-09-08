@@ -32,9 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.edranor.omnix.theme.Dimens
-
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
+import org.edranor.omnix.theme.Dimens
 
 @Composable
 fun EditCatalogsTab(

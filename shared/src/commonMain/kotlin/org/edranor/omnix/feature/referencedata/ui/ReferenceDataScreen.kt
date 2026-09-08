@@ -148,13 +148,13 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             deletingCatalog = state.deletingCatalog,
                             isAdding = state.isAddingCatalog,
                             appError = state.appError,
-                            onSetAdding = vm::setAddingPublisher,
-                            onSetEditing = vm::setEditingPublisher,
-                            onAttemptDelete = vm::attemptDeletePublisher,
-                            onConfirmDelete = vm::confirmDeletePublisher,
-                            onCancelDelete = vm::cancelDeletePublisher,
-                            onSave = vm::savePublisher,
-                            onClearError = vm::clearError,
+                            onSetAdding = { vm.processIntent(PublishersViewModel.Intent.SetAddingPublisher(it)) },
+                            onSetEditing = { vm.processIntent(PublishersViewModel.Intent.SetEditingPublisher(it)) },
+                            onAttemptDelete = { vm.processIntent(PublishersViewModel.Intent.AttemptDeletePublisher(it)) },
+                            onConfirmDelete = { vm.processIntent(PublishersViewModel.Intent.ConfirmDeletePublisher) },
+                            onCancelDelete = { vm.processIntent(PublishersViewModel.Intent.CancelDeletePublisher) },
+                            onSave = { code, name -> vm.processIntent(PublishersViewModel.Intent.SavePublisher(code, name)) },
+                            onClearError = { vm.processIntent(PublishersViewModel.Intent.ClearError) },
                         )
                     }
                     "Data Sources" -> {
@@ -197,13 +197,20 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             isAdding = state.isAddingCountry,
                             appError = state.appError,
                             countryDefaultCatalogs = countryDefaultCatalogs,
-                            onSetAdding = vm::setAddingCountry,
-                            onSetEditing = vm::setEditingCountry,
-                            onAttemptDelete = vm::attemptDeleteCountry,
-                            onConfirmDelete = vm::confirmDeleteCountry,
-                            onCancelDelete = vm::cancelDeleteCountry,
-                            onSave = vm::saveCountry,
-                            onClearError = vm::clearError,
+                            onSetAdding = { vm.processIntent(CountriesViewModel.Intent.SetAddingCountry(it)) },
+                            onSetEditing = { vm.processIntent(CountriesViewModel.Intent.SetEditingCountry(it)) },
+                            onAttemptDelete = { vm.processIntent(CountriesViewModel.Intent.AttemptDeleteCountry(it)) },
+                            onConfirmDelete = { vm.processIntent(CountriesViewModel.Intent.ConfirmDeleteCountry) },
+                            onCancelDelete = { vm.processIntent(CountriesViewModel.Intent.CancelDeleteCountry) },
+                            onSave = {
+                                    name,
+                                    code,
+                                    shortName,
+                                    catalogs,
+                                ->
+                                vm.processIntent(CountriesViewModel.Intent.SaveCountry(name, code, shortName, catalogs))
+                            },
+                            onClearError = { vm.processIntent(CountriesViewModel.Intent.ClearError) },
                         )
                     }
                     "Categories" -> {
@@ -246,27 +253,34 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                         val denominations by vm.denominations.collectAsState(initial = emptyList())
                         val countries by vm.countries.collectAsState(initial = emptyList())
                         val categories by vm.categories.collectAsState(initial = emptyList())
-                        val editingSymbol by vm.editingSymbolDenomination.collectAsState()
-                        val editingDenom by vm.editingDenomination.collectAsState()
-                        val appError by vm.appError.collectAsState()
-
+                        val state by vm.state.collectAsState()
                         DenominationEditor(
                             denominations = denominations,
                             countries = countries,
                             categories = categories,
-                            editingSymbolDenomination = editingSymbol,
-                            editingDenomination = editingDenom,
-                            appError = appError,
-                            onSetEditingSymbol = vm::setEditingSymbolDenomination,
-                            onSetEditingDenomination = vm::setEditingDenomination,
-                            onUpdateDetails = vm::updateDetails,
+                            editingSymbolDenomination = state.editingSymbolDenomination,
+                            editingDenomination = state.editingDenomination,
+                            appError = state.appError,
+                            onSetEditingSymbol = { vm.processIntent(DenominationsViewModel.Intent.SetEditingSymbolDenomination(it)) },
+                            onSetEditingDenomination = { vm.processIntent(DenominationsViewModel.Intent.SetEditingDenomination(it)) },
+                            onUpdateDetails = {
+                                    id,
+                                    symbol,
+                                    name,
+                                    prefix,
+                                    mult,
+                                ->
+                                vm.processIntent(DenominationsViewModel.Intent.UpdateDetails(id, symbol, name, prefix, mult))
+                            },
                             onCreateMappingRule = { sourceId, targetId, categoryId, multiplier, asFraction ->
                                 val source = denominations.find { it.id == sourceId }
                                 if (source != null) {
-                                    vm.applyRule(source, targetId, categoryId, multiplier, asFraction)
+                                    vm.processIntent(
+                                        DenominationsViewModel.Intent.ApplyRule(source, targetId, categoryId, multiplier, asFraction),
+                                    )
                                 }
                             },
-                            onClearError = vm::clearError,
+                            onClearError = { vm.processIntent(DenominationsViewModel.Intent.ClearError) },
                         )
                     }
                     "Conditions" -> {
@@ -282,13 +296,13 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             deletingCondition = state.deletingCondition,
                             isAdding = state.isAddingCondition,
                             appError = state.appError,
-                            onSetAdding = vm::setAddingCondition,
-                            onSetEditing = vm::setEditingCondition,
-                            onAttemptDelete = vm::attemptDeleteCondition,
-                            onConfirmDelete = vm::confirmDeleteCondition,
-                            onCancelDelete = vm::cancelDeleteCondition,
-                            onSave = vm::saveCondition,
-                            onClearError = vm::clearError,
+                            onSetAdding = { vm.processIntent(ConditionsViewModel.Intent.SetAddingCondition(it)) },
+                            onSetEditing = { vm.processIntent(ConditionsViewModel.Intent.SetEditingCondition(it)) },
+                            onAttemptDelete = { vm.processIntent(ConditionsViewModel.Intent.AttemptDeleteCondition(it)) },
+                            onConfirmDelete = { vm.processIntent(ConditionsViewModel.Intent.ConfirmDeleteCondition) },
+                            onCancelDelete = { vm.processIntent(ConditionsViewModel.Intent.CancelDeleteCondition) },
+                            onSave = { code, desc, catId -> vm.processIntent(ConditionsViewModel.Intent.SaveCondition(code, desc, catId)) },
+                            onClearError = { vm.processIntent(ConditionsViewModel.Intent.ClearError) },
                         )
                     }
                     "Locations" -> {

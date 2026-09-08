@@ -1,20 +1,3 @@
-/*
- * Copyright (C) 2026 Robert Scott
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 package org.edranor.omnix.feature.catalog.presentation
 
 import androidx.lifecycle.ViewModel
@@ -43,50 +26,107 @@ class PublishersViewModel(
     private val repository: PublishersRepository?,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+    sealed interface Intent {
+        data object ClearError : Intent
+
+        data class SetAddingPublisher(val isAdding: Boolean) : Intent
+
+        data class SetEditingPublisher(val catalog: PublisherModel?) : Intent
+
+        data class AttemptDeletePublisher(val catalog: PublisherModel) : Intent
+
+        data object ConfirmDeletePublisher : Intent
+
+        data object CancelDeletePublisher : Intent
+
+        data class SavePublisher(val code: String, val name: String) : Intent
+    }
+
+    sealed interface Action {
+        data object ClearError : Action
+
+        data class SetAddingPublisher(val isAdding: Boolean) : Action
+
+        data class SetEditingPublisher(val catalog: PublisherModel?) : Action
+
+        data class SetAppError(val error: String) : Action
+
+        data class SetDeletingPublisher(val catalog: PublisherModel?) : Action
+    }
+
     private val _state = MutableStateFlow(PublishersViewState())
     val state: StateFlow<PublishersViewState> = _state.asStateFlow()
 
     val catalogs = repository?.getAllPublishers() ?: flowOf(emptyList())
 
-    fun clearError() {
-        _state.update { it.copy(appError = null) }
+    fun processIntent(intent: Intent) {
+        when (intent) {
+            is Intent.ClearError -> clearError()
+            is Intent.SetAddingPublisher -> setAddingPublisher(intent.isAdding)
+            is Intent.SetEditingPublisher -> setEditingPublisher(intent.catalog)
+            is Intent.AttemptDeletePublisher -> attemptDeletePublisher(intent.catalog)
+            is Intent.ConfirmDeletePublisher -> confirmDeletePublisher()
+            is Intent.CancelDeletePublisher -> cancelDeletePublisher()
+            is Intent.SavePublisher -> savePublisher(intent.code, intent.name)
+        }
     }
 
-    fun setAddingPublisher(isAdding: Boolean) {
-        _state.update { it.copy(isAddingCatalog = isAdding) }
+    private fun reduce(
+        state: PublishersViewState,
+        action: Action,
+    ): PublishersViewState {
+        return when (action) {
+            is Action.ClearError -> state.copy(appError = null)
+            is Action.SetAddingPublisher -> state.copy(isAddingCatalog = action.isAdding)
+            is Action.SetEditingPublisher -> state.copy(editingCatalog = action.catalog)
+            is Action.SetAppError -> state.copy(appError = action.error)
+            is Action.SetDeletingPublisher -> state.copy(deletingCatalog = action.catalog)
+        }
     }
 
-    fun setEditingPublisher(catalog: PublisherModel?) {
-        _state.update { it.copy(editingCatalog = catalog) }
+    private fun updateState(action: Action) {
+        _state.update { reduce(it, action) }
     }
 
-    fun attemptDeletePublisher(catalog: PublisherModel) {
+    private fun clearError() {
+        updateState(Action.ClearError)
+    }
+
+    private fun setAddingPublisher(isAdding: Boolean) {
+        updateState(Action.SetAddingPublisher(isAdding))
+    }
+
+    private fun setEditingPublisher(catalog: PublisherModel?) {
+        updateState(Action.SetEditingPublisher(catalog))
+    }
+
+    private fun attemptDeletePublisher(catalog: PublisherModel) {
         viewModelScope.launch {
             val count = withContext(defaultDispatcher) { repository?.countReferenceItems(catalog.id) ?: 0 }
             if (count > 0) {
-                _state.update { it.copy(appError = "Cannot delete: This catalog is used by $count item(s).") }
+                updateState(Action.SetAppError("Cannot delete: This catalog is used by $count item(s)."))
             } else {
-                _state.update { it.copy(deletingCatalog = catalog) }
+                updateState(Action.SetDeletingPublisher(catalog))
             }
         }
     }
 
-    fun confirmDeletePublisher() {
+    private fun confirmDeletePublisher() {
         _state.value.deletingCatalog?.let { cat ->
             viewModelScope.launch {
                 withContext(defaultDispatcher) {
                     repository?.deletePublisher(cat.id)
                 }
-                _state.update { it.copy(deletingCatalog = null) }
+                updateState(Action.SetDeletingPublisher(null))
             }
         }
     }
 
-    fun cancelDeletePublisher() {
-        _state.update { it.copy(deletingCatalog = null) }
+    private fun cancelDeletePublisher() {
+        updateState(Action.SetDeletingPublisher(null))
     }
 
-    fun savePublisher(
+    private fun savePublisher(
         code: String,
         name: String,
     ) {
@@ -101,11 +141,12 @@ class PublishersViewModel(
                         }
                     }
                 }
-                _state.update { it.copy(isAddingCatalog = false, editingCatalog = null) }
+                updateState(Action.SetAddingPublisher(false))
+                updateState(Action.SetEditingPublisher(null))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(appError = "Error saving catalog: ${e.message}") }
+                updateState(Action.SetAppError("Error saving catalog: ${e.message}"))
             }
         }
     }

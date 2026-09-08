@@ -158,7 +158,9 @@ fun CatalogScreen(
 
     LaunchedEffect(activeCategoryId) {
         layoutViewModel.setActiveCategory(activeCategoryId)
-        datasetsViewModel.setActiveCategory(activeCategoryId)
+        datasetsViewModel.processIntent(
+            org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.SetActiveCategory(activeCategoryId),
+        )
     }
 
     var showSettingsPanel by remember { mutableStateOf(false) }

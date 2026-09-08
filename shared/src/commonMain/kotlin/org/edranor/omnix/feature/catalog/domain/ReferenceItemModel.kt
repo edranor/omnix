@@ -18,7 +18,6 @@
 package org.edranor.omnix.feature.catalog.domain
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * Represents a reference to this item in a specific catalog.
@@ -158,5 +157,3 @@ data class ReferenceItemModel(
         return details["ExternalUrl"] ?: details["Link"]
     }
 }
-
-

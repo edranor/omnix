@@ -92,11 +92,11 @@ class DenominationsViewModelTest {
             val denoms = viewModel.denominations.first { it.isNotEmpty() }
             val denom = denoms[0]
 
-            viewModel.setEditingSymbolDenomination(denom)
-            viewModel.updateDetails(denom.id, "USD", "US Dollar", false, 1.0)
+            viewModel.processIntent(DenominationsViewModel.Intent.SetEditingSymbolDenomination(denom))
+            viewModel.processIntent(DenominationsViewModel.Intent.UpdateDetails(denom.id, "USD", "US Dollar", false, 1.0))
             advanceUntilIdle()
 
-            assertNull(viewModel.editingSymbolDenomination.value)
+            assertNull(viewModel.state.value.editingSymbolDenomination)
             val updated = viewModel.denominations.first { it.isNotEmpty() && it[0].symbol == "USD" }[0]
             assertEquals("USD", updated.symbol)
             assertEquals("US Dollar", updated.displayName)
@@ -117,24 +117,26 @@ class DenominationsViewModelTest {
             val denoms = viewModel.denominations.first { it.size == 2 }
             val sourceDenom = assertNotNull(denoms.find { it.id == d1Id })
 
-            viewModel.setEditingDenomination(sourceDenom)
-            viewModel.applyRule(
-                source = sourceDenom,
-                targetDenominationId = d2Id,
-                categoryId = "stamps",
-                multiplier = 100.0,
-                asFraction = true,
+            viewModel.processIntent(DenominationsViewModel.Intent.SetEditingDenomination(sourceDenom))
+            viewModel.processIntent(
+                DenominationsViewModel.Intent.ApplyRule(
+                    source = sourceDenom,
+                    targetDenominationId = d2Id,
+                    categoryId = "stamps",
+                    multiplier = 100.0,
+                    asFraction = true,
+                ),
             )
             advanceUntilIdle()
 
-            assertNull(viewModel.editingDenomination.value)
-            assertNull(viewModel.appError.value)
+            assertNull(viewModel.state.value.editingDenomination)
+            assertNull(viewModel.state.value.appError)
         }
 
     @Test
     fun testErrorHandlingFlow() =
         runTest {
-            viewModel.clearError()
-            assertNull(viewModel.appError.value)
+            viewModel.processIntent(DenominationsViewModel.Intent.ClearError)
+            assertNull(viewModel.state.value.appError)
         }
 }

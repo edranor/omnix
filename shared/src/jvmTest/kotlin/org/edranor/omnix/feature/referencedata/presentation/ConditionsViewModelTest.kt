@@ -77,8 +77,8 @@ class ConditionsViewModelTest {
     @Test
     fun testAddCondition() =
         runTest {
-            viewModel.setAddingCondition(true)
-            viewModel.saveCondition("MNH", "Mint Never Hinged", null)
+            viewModel.processIntent(ConditionsViewModel.Intent.SetAddingCondition(true))
+            viewModel.processIntent(ConditionsViewModel.Intent.SaveCondition("MNH", "Mint Never Hinged", null))
             advanceUntilIdle()
 
             val conditions = viewModel.conditions.first { it.isNotEmpty() }
@@ -89,14 +89,14 @@ class ConditionsViewModelTest {
     @Test
     fun testEditCondition() =
         runTest {
-            viewModel.setAddingCondition(true)
-            viewModel.saveCondition("MNH", "Mint", null)
+            viewModel.processIntent(ConditionsViewModel.Intent.SetAddingCondition(true))
+            viewModel.processIntent(ConditionsViewModel.Intent.SaveCondition("MNH", "Mint", null))
             advanceUntilIdle()
 
             val condition = viewModel.conditions.first { it.isNotEmpty() }[0]
 
-            viewModel.setEditingCondition(condition)
-            viewModel.saveCondition("MNH", "Mint Never Hinged", null)
+            viewModel.processIntent(ConditionsViewModel.Intent.SetEditingCondition(condition))
+            viewModel.processIntent(ConditionsViewModel.Intent.SaveCondition("MNH", "Mint Never Hinged", null))
             advanceUntilIdle()
 
             val updated = viewModel.conditions.first { it.isNotEmpty() }[0]
@@ -106,16 +106,16 @@ class ConditionsViewModelTest {
     @Test
     fun testDeleteConditionFlow() =
         runTest {
-            viewModel.setAddingCondition(true)
-            viewModel.saveCondition("MNH", "Mint", null)
+            viewModel.processIntent(ConditionsViewModel.Intent.SetAddingCondition(true))
+            viewModel.processIntent(ConditionsViewModel.Intent.SaveCondition("MNH", "Mint", null))
             advanceUntilIdle()
             val condition = viewModel.conditions.first { it.isNotEmpty() }[0]
 
-            viewModel.attemptDeleteCondition(condition)
+            viewModel.processIntent(ConditionsViewModel.Intent.AttemptDeleteCondition(condition))
             advanceUntilIdle()
             assertNotNull(viewModel.state.value.deletingCondition)
 
-            viewModel.confirmDeleteCondition()
+            viewModel.processIntent(ConditionsViewModel.Intent.ConfirmDeleteCondition)
             advanceUntilIdle()
 
             val remaining = viewModel.conditions.first()
@@ -125,8 +125,8 @@ class ConditionsViewModelTest {
     @Test
     fun testDeleteConditionInUse() =
         runTest {
-            viewModel.setAddingCondition(true)
-            viewModel.saveCondition("MNH", "Mint", null)
+            viewModel.processIntent(ConditionsViewModel.Intent.SetAddingCondition(true))
+            viewModel.processIntent(ConditionsViewModel.Intent.SaveCondition("MNH", "Mint", null))
             advanceUntilIdle()
             val condition = viewModel.conditions.first { it.isNotEmpty() }[0]
 
@@ -165,13 +165,13 @@ class ConditionsViewModelTest {
                 custom_attributes = "{}",
             )
 
-            viewModel.attemptDeleteCondition(condition)
+            viewModel.processIntent(ConditionsViewModel.Intent.AttemptDeleteCondition(condition))
             advanceUntilIdle()
 
             assertNull(viewModel.state.value.deletingCondition)
             assertNotNull(viewModel.state.value.appError)
 
-            viewModel.clearError()
+            viewModel.processIntent(ConditionsViewModel.Intent.ClearError)
             assertNull(viewModel.state.value.appError)
         }
 }

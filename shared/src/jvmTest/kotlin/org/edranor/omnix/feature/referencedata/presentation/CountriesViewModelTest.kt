@@ -82,15 +82,15 @@ class CountriesViewModelTest {
     @Test
     fun testSetAddingCountry() {
         assertFalse(viewModel.state.value.isAddingCountry)
-        viewModel.setAddingCountry(true)
+        viewModel.processIntent(CountriesViewModel.Intent.SetAddingCountry(true))
         assertTrue(viewModel.state.value.isAddingCountry)
     }
 
     @Test
     fun testSaveCountry() =
         runTest {
-            viewModel.setAddingCountry(true)
-            viewModel.saveCountry("United Kingdom", "GB", "UK", emptyMap())
+            viewModel.processIntent(CountriesViewModel.Intent.SetAddingCountry(true))
+            viewModel.processIntent(CountriesViewModel.Intent.SaveCountry("United Kingdom", "GB", "UK", emptyMap()))
 
             viewModel.state.map { it.isAddingCountry }.first { !it }
 
@@ -102,19 +102,19 @@ class CountriesViewModelTest {
     @Test
     fun testAttemptDeleteCountryAndConfirm() =
         runTest {
-            viewModel.setAddingCountry(true)
-            viewModel.saveCountry("United Kingdom", "GB", "UK", emptyMap())
+            viewModel.processIntent(CountriesViewModel.Intent.SetAddingCountry(true))
+            viewModel.processIntent(CountriesViewModel.Intent.SaveCountry("United Kingdom", "GB", "UK", emptyMap()))
 
             viewModel.state.map { it.isAddingCountry }.first { !it }
 
             val countries = viewModel.countries.first { it.isNotEmpty() }
             val country = countries[0]
 
-            viewModel.attemptDeleteCountry(country)
+            viewModel.processIntent(CountriesViewModel.Intent.AttemptDeleteCountry(country))
             viewModel.state.map { it.deletingCountry }.first { it != null }
             assertEquals(country, viewModel.state.value.deletingCountry)
 
-            viewModel.confirmDeleteCountry()
+            viewModel.processIntent(CountriesViewModel.Intent.ConfirmDeleteCountry)
             viewModel.state.map { it.deletingCountry }.first { it == null }
 
             // Ensure that getAllCountries flow emits the updated list
@@ -131,25 +131,25 @@ class CountriesViewModelTest {
         runTest {
             assertNull(viewModel.state.value.editingCountry)
             val country = org.edranor.omnix.feature.referencedata.domain.CountryModel("id", "Name", "code", "shortName")
-            viewModel.setEditingCountry(country)
+            viewModel.processIntent(CountriesViewModel.Intent.SetEditingCountry(country))
             assertEquals(country, viewModel.state.value.editingCountry)
         }
 
     @Test
     fun testCancelDeleteCountry() =
         runTest {
-            viewModel.setAddingCountry(true)
-            viewModel.saveCountry("To Delete", "TD", "ToDel", emptyMap())
+            viewModel.processIntent(CountriesViewModel.Intent.SetAddingCountry(true))
+            viewModel.processIntent(CountriesViewModel.Intent.SaveCountry("To Delete", "TD", "ToDel", emptyMap()))
 
             val countries = viewModel.countries.first { it.isNotEmpty() }
             val country = countries[0]
 
-            viewModel.attemptDeleteCountry(country)
+            viewModel.processIntent(CountriesViewModel.Intent.AttemptDeleteCountry(country))
 
             // Wait for background coroutine to finish
             viewModel.state.map { it.deletingCountry }.first { it == country }
 
-            viewModel.cancelDeleteCountry()
+            viewModel.processIntent(CountriesViewModel.Intent.CancelDeleteCountry)
             viewModel.state.map { it.deletingCountry }.first { it == null }
         }
 
@@ -157,7 +157,7 @@ class CountriesViewModelTest {
     fun testClearError() =
         runTest {
             assertNull(viewModel.state.value.appError)
-            viewModel.clearError()
+            viewModel.processIntent(CountriesViewModel.Intent.ClearError)
             assertNull(viewModel.state.value.appError)
         }
 
