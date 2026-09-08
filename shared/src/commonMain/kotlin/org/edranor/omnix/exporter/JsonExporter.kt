@@ -138,7 +138,10 @@ class JsonExporter(
     }
 
     @OptIn(ExperimentalEncodingApi::class)
-    private suspend fun getExportImages(item: ReferenceItemModel, includeImages: Boolean): List<ExportImageModel>? {
+    private suspend fun getExportImages(
+        item: ReferenceItemModel,
+        includeImages: Boolean,
+    ): List<ExportImageModel>? {
         if (!includeImages) return null
         val dbImages = referenceItemsRepository.getAllReferenceItemImages().filter { it.referenceItemId == item.id }
         return dbImages.mapNotNull { dbImg ->

@@ -59,7 +59,9 @@ class InventoryListViewModel(
             categoriesRepository?.getAllCategories()?.collect { cats ->
                 _state.value = _state.value.copy(categories = cats)
                 if (_state.value.activeCategoryId == null && cats.isNotEmpty()) {
-                    processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetActiveCategory(cats.first().id))
+                    processIntent(
+                        org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetActiveCategory(cats.first().id),
+                    )
                 }
             }
         }
@@ -129,6 +131,8 @@ class InventoryListViewModel(
                         try {
                             repository?.searchInventoryItemsPaged(queryState.query, pageSize, offset, queryState.categoryId)
                                 ?: emptyList<InventoryItemDetailsModel>()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             emptyList<InventoryItemDetailsModel>()
                         }
@@ -149,29 +153,42 @@ class InventoryListViewModel(
         }
         return try {
             repo.searchInventoryItemsCount(query, categoryId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             0L
         }
     }
 
-
     sealed interface Intent {
         data class SetSearchQuery(val query: String) : Intent
+
         data class SetPage(val page: Int) : Intent
+
         data class SetActiveCategory(val categoryId: String?) : Intent
+
         data class SetSortQuery(val query: String) : Intent
+
         data object Refresh : Intent
+
         data class SaveDataset(val name: String, val query: String, val sortQuery: String?) : Intent
+
         data class DeleteDataset(val id: String) : Intent
+
         data class UpdateDataset(val id: String, val query: String, val sortQuery: String?) : Intent
+
         data class RenameDataset(val id: String, val newName: String) : Intent
     }
 
     sealed interface Action {
         data class SearchQueryUpdated(val query: String) : Action
+
         data class PageUpdated(val page: Int) : Action
+
         data class ActiveCategoryUpdated(val categoryId: String?) : Action
+
         data class SortQueryUpdated(val query: String) : Action
+
         data object Refreshed : Action
     }
 
@@ -189,7 +206,10 @@ class InventoryListViewModel(
         }
     }
 
-    private fun reduce(state: InventoryListViewState, action: Action): InventoryListViewState {
+    private fun reduce(
+        state: InventoryListViewState,
+        action: Action,
+    ): InventoryListViewState {
         return when (action) {
             is Action.SearchQueryUpdated -> state.copy(searchQuery = action.query, currentPage = 0)
             is Action.PageUpdated -> state.copy(currentPage = action.page)
@@ -198,15 +218,6 @@ class InventoryListViewModel(
             is Action.Refreshed -> state.copy(refreshTrigger = state.refreshTrigger + 1)
         }
     }
-
-
-
-
-
-
-
-
-
 
     suspend fun loadImageBlob(id: String): ByteArray? {
         return referenceItemsRepository?.getImageBlob(id)
@@ -222,6 +233,8 @@ class InventoryListViewModel(
         } else {
             try {
                 repository?.searchInventoryItemsPaged(query, limit, 0, catId) ?: emptyList()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 emptyList()
             }

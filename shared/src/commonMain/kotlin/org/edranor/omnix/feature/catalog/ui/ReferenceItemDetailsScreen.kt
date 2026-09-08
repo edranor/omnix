@@ -41,7 +41,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
 import org.edranor.omnix.feature.catalog.ui.tabs.*
 import org.edranor.omnix.theme.Dimens
-import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Displays the comprehensive details for a specific catalog item.
@@ -79,7 +77,6 @@ fun ReferenceItemDetailsScreen(
     onLoadImageBlob: suspend (String) -> ByteArray?,
     onGetOrphanKeys: suspend (String) -> List<String>,
     onSearchReferenceItem: suspend (String, String?) -> List<org.edranor.omnix.feature.catalog.domain.ReferenceItemModel>,
-    
     searchQuery: String,
     sortQuery: String,
     activeCategoryId: String?,
@@ -88,19 +85,16 @@ fun ReferenceItemDetailsScreen(
     savedDatasets: List<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel>,
     totalCount: Long,
     databaseTotalItems: Long,
-
     layoutState: org.edranor.omnix.ui.components.table.LayoutState,
     onUpdateDetailSettings: (org.edranor.omnix.ui.components.table.DetailLayoutSettings) -> Unit,
     onUpdateEditSettings: (List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit,
     onReloadLayout: () -> Unit,
     onResetToBlueprint: () -> Unit,
     onSetActiveCategory: (String) -> Unit,
-
     showCatalogsAsTab: Boolean,
     showTagsAsTab: Boolean,
     onUpdateShowCatalogsAsTab: (Boolean) -> Unit,
     onUpdateShowTagsAsTab: (Boolean) -> Unit,
-
     coreSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
 ) {
     LaunchedEffect(searchQuery, sortQuery, activeCategoryId) {
@@ -184,10 +178,6 @@ fun ReferenceItemDetailsScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        onIntent(ItemDetailsViewModel.Intent.LoadCustomTools)
-    }
-
     LaunchedEffect(itemId) {
         onIntent(ItemDetailsViewModel.Intent.LoadItem(itemId))
     }
@@ -230,7 +220,6 @@ fun ReferenceItemDetailsScreen(
                 currentDatasetName = currentDataset?.name ?: "",
                 navState = navState,
                 totalCount = totalCount,
-
                 databaseTotalItems = databaseTotalItems,
                 searchQuery = searchQuery,
                 onPrevious = { onIntent(ItemDetailsViewModel.Intent.NavigateToPrevious) },
@@ -318,7 +307,13 @@ fun ReferenceItemDetailsScreen(
                                             validationRulesMap.entries.firstOrNull {
                                                 it.key.equals(tagsFieldName, ignoreCase = true)
                                             }?.value?.import_aliases ?: emptyList()
-                                        TagsTab(currentItem, allTags, { tag, assign -> onIntent(ItemDetailsViewModel.Intent.ToggleTag(tag, assign)) }, tagsFieldName, aliases)
+                                        TagsTab(
+                                            currentItem,
+                                            allTags,
+                                            { tag, assign -> onIntent(ItemDetailsViewModel.Intent.ToggleTag(tag, assign)) },
+                                            tagsFieldName,
+                                            aliases,
+                                        )
                                     }
                                     "Variants" ->
                                         VariantsTab(
@@ -376,12 +371,6 @@ fun ReferenceItemDetailsScreen(
                                         onUpdateShowTagsAsTab = onUpdateShowTagsAsTab,
                                         onToggleSide = { panelOnLeft = !panelOnLeft },
                                         onClose = { showSchemaEditor = false },
-                                        onSaveAsBlueprint = {
-                                                schema,
-                                                onSuccess,
-                                            ->
-                                            onIntent(ItemDetailsViewModel.Intent.SaveCategorySchemaAsBlueprint(schema, onSuccess))
-                                        },
                                     )
                                 }
                             } else {
@@ -454,20 +443,22 @@ fun ReferenceItemDetailsScreen(
                         overprintSourceId,
                         overprintSourceRef,
                     ->
-                    onIntent(ItemDetailsViewModel.Intent.UpdateItemDetails(
-                        title = title,
-                        issueDate = issueDate,
-                        faceValue = faceValue,
-                        denominationText = denominationText,
-                        updatedDetailsMap = updatedDetails,
-                        majorVariantRootSourceId = majorVariantSourceId,
-                        majorVariantRootSourceRef = majorVariantSourceRef,
-                        minorVariantRootSourceId = minorVariantSourceId,
-                        minorVariantRootSourceRef = minorVariantSourceRef,
-                        overprintRootSourceId = overprintSourceId,
-                        overprintRootSourceRef = overprintSourceRef,
-                        updatedCatalogs = updatedCatalogs,
-                    ))
+                    onIntent(
+                        ItemDetailsViewModel.Intent.UpdateItemDetails(
+                            title = title,
+                            issueDate = issueDate,
+                            faceValue = faceValue,
+                            denominationText = denominationText,
+                            updatedDetailsMap = updatedDetails,
+                            majorVariantRootSourceId = majorVariantSourceId,
+                            majorVariantRootSourceRef = majorVariantSourceRef,
+                            minorVariantRootSourceId = minorVariantSourceId,
+                            minorVariantRootSourceRef = minorVariantSourceRef,
+                            overprintRootSourceId = overprintSourceId,
+                            overprintRootSourceRef = overprintSourceRef,
+                            updatedCatalogs = updatedCatalogs,
+                        ),
+                    )
                     showEditDialog = false
                     if (startInEditMode) onBack()
                 },

@@ -55,9 +55,9 @@ class LocationManagementViewModel(
                         children = emptyList(),
                     )
                 inventoryRepository.insertLocation(location)
-                println("SUCCESSFULLY inserted location $name")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                println("ERROR inserting location: ${e.message}")
                 e.printStackTrace()
             }
         }

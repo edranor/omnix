@@ -6,7 +6,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
-import org.edranor.omnix.feature.catalog.domain.toDomainModel
+
+fun org.edranor.omnix.database.Reference_item_image.toDomainModel(): ReferenceItemImageModel {
+    return ReferenceItemImageModel(
+        id = id,
+        referenceItemId = reference_item_id,
+        originalFilename = original_filename,
+        imageData = image_data,
+        isPrimary = is_primary,
+        isAltImage = is_alt_image,
+        sortOrder = sort_order,
+        createdAt = created_at,
+    )
+}
 
 suspend fun ReferenceItemsRepository.getImageBlob(id: String): ByteArray? {
     return withContext(dbDispatcher) {

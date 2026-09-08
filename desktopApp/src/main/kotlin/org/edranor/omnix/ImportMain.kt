@@ -19,7 +19,6 @@
 
 package org.edranor.omnix
 
-import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.importer.ColnectImporter
 import java.io.File
 
@@ -32,17 +31,18 @@ fun main() {
 
     // Connect to the real database file on disk (creates it if missing)
     val dbFile = File("omnix.db")
-    val koinApp = org.koin.core.context.startKoin {
-        modules(
-            org.edranor.omnix.di.appModule,
-            org.edranor.omnix.di.repositoryModule,
-            org.edranor.omnix.di.desktopAppModule,
-            org.koin.dsl.module {
-                single<String>(org.koin.core.qualifier.named("dbPath")) { dbFile.absolutePath }
-                single<java.util.prefs.Preferences> { java.util.prefs.Preferences.userRoot().node("import_dummy") }
-            }
-        )
-    }
+    val koinApp =
+        org.koin.core.context.startKoin {
+            modules(
+                org.edranor.omnix.di.appModule,
+                org.edranor.omnix.di.repositoryModule,
+                org.edranor.omnix.di.desktopAppModule,
+                org.koin.dsl.module {
+                    single<String>(org.koin.core.qualifier.named("dbPath")) { dbFile.absolutePath }
+                    single<java.util.prefs.Preferences> { java.util.prefs.Preferences.userRoot().node("import_dummy") }
+                },
+            )
+        }
     val categoriesRepo = koinApp.koin.get<org.edranor.omnix.feature.referencedata.data.CategoriesRepository>()
     val publishersRepo = koinApp.koin.get<org.edranor.omnix.feature.catalog.data.PublishersRepository>()
     val countriesRepo = koinApp.koin.get<org.edranor.omnix.feature.referencedata.data.CountriesRepository>()

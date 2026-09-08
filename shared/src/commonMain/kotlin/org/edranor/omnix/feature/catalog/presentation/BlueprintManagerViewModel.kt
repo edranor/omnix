@@ -4,10 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,16 +42,23 @@ data class BlueprintManagerViewState(
 
 sealed interface BlueprintManagerIntent {
     data class SelectCategory(val id: String?) : BlueprintManagerIntent
+
     object ClearStatus : BlueprintManagerIntent
+
     data class ExportBlueprint(val categoryId: String, val selection: BlueprintConfigSelection) : BlueprintManagerIntent
+
     data class ApplyBlueprintImport(val categoryId: String, val layouts: CategoryLayouts, val selection: BlueprintConfigSelection) : BlueprintManagerIntent
+
     data class CategoriesUpdated(val categories: List<CategoryModel>) : BlueprintManagerIntent
 }
 
 sealed interface BlueprintManagerAction {
     data class UpdateCategories(val categories: List<CategoryModel>) : BlueprintManagerAction
+
     data class CategorySelected(val id: String?) : BlueprintManagerAction
+
     object StatusCleared : BlueprintManagerAction
+
     data class StatusUpdated(val message: String?) : BlueprintManagerAction
 }
 
@@ -83,7 +88,12 @@ class BlueprintManagerViewModel(
             is BlueprintManagerIntent.SelectCategory -> reduce(BlueprintManagerAction.CategorySelected(intent.id))
             is BlueprintManagerIntent.ClearStatus -> reduce(BlueprintManagerAction.StatusCleared)
             is BlueprintManagerIntent.ExportBlueprint -> handleExportBlueprint(intent.categoryId, intent.selection)
-            is BlueprintManagerIntent.ApplyBlueprintImport -> handleApplyBlueprintImport(intent.categoryId, intent.layouts, intent.selection)
+            is BlueprintManagerIntent.ApplyBlueprintImport ->
+                handleApplyBlueprintImport(
+                    intent.categoryId,
+                    intent.layouts,
+                    intent.selection,
+                )
         }
     }
 
@@ -106,7 +116,10 @@ class BlueprintManagerViewModel(
         processIntent(BlueprintManagerIntent.ClearStatus)
     }
 
-    fun exportBlueprint(categoryId: String, selection: BlueprintConfigSelection) {
+    fun exportBlueprint(
+        categoryId: String,
+        selection: BlueprintConfigSelection,
+    ) {
         processIntent(BlueprintManagerIntent.ExportBlueprint(categoryId, selection))
     }
 
@@ -155,6 +168,8 @@ class BlueprintManagerViewModel(
                 val customPath = settingsRepository?.defaultLayoutsLocation?.value
                 defaultsManager.exportLayouts(category.name, categoryLayouts, customPath)
                 reduce(BlueprintManagerAction.StatusUpdated("Successfully exported blueprints for ${category.name}."))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 reduce(BlueprintManagerAction.StatusUpdated("Export failed: ${e.message}"))
             }
@@ -172,6 +187,8 @@ class BlueprintManagerViewModel(
                     return@withContext null
                 }
                 kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<CategoryLayouts>(externalJson)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
                 null
@@ -229,4 +246,3 @@ class BlueprintManagerViewModel(
         }
     }
 }
-

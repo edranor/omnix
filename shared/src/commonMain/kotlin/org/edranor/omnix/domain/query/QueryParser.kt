@@ -171,7 +171,13 @@ class QueryParser(private val input: String) {
         tokens.add(Token(TokenType.EOF, "", cursor))
     }
 
-    private fun parseIsOperator(cursor: Int, input: String, savedCursor: Int, start: Int, text: String): Pair<Int, Token?> {
+    private fun parseIsOperator(
+        cursor: Int,
+        input: String,
+        savedCursor: Int,
+        start: Int,
+        text: String,
+    ): Pair<Int, Token?> {
         var tempCursor = cursor
         while (tempCursor < input.length && input[tempCursor].isWhitespace()) tempCursor++
         val nextStart = tempCursor

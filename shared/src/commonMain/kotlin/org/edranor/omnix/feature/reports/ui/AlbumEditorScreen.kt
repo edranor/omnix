@@ -69,7 +69,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.presentation.AlbumEditorViewModel
 import org.edranor.omnix.theme.Dimens
-import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -239,16 +238,18 @@ fun AlbumEditorScreen(
             confirmButton = {
                 TextButton(onClick = {
                     pageToEdit?.let {
-                        viewModel.processIntent(AlbumEditorViewModel.Intent.UpdatePage(
-                            it.copy(
-                                title = editPageTitle.takeIf { t -> t.isNotBlank() },
-                                header = editPageHeader.takeIf { t -> t.isNotBlank() },
-                                subHeader = editPageSubHeader.takeIf { t -> t.isNotBlank() },
-                                footer = editPageFooter.takeIf { t -> t.isNotBlank() },
-                                datasetId = editSelectedDataset,
-                                templateFilename = editSelectedTemplate,
-                            )
-                        ))
+                        viewModel.processIntent(
+                            AlbumEditorViewModel.Intent.UpdatePage(
+                                it.copy(
+                                    title = editPageTitle.takeIf { t -> t.isNotBlank() },
+                                    header = editPageHeader.takeIf { t -> t.isNotBlank() },
+                                    subHeader = editPageSubHeader.takeIf { t -> t.isNotBlank() },
+                                    footer = editPageFooter.takeIf { t -> t.isNotBlank() },
+                                    datasetId = editSelectedDataset,
+                                    templateFilename = editSelectedTemplate,
+                                ),
+                            ),
+                        )
                     }
                     pageToEdit = null
                 }) { Text("Save") }

@@ -41,9 +41,13 @@ data class AddToAlbumViewState(
 
 sealed interface AddToAlbumIntent {
     object LoadInitialState : AddToAlbumIntent
+
     data class SelectAlbum(val albumId: String) : AddToAlbumIntent
+
     data class SelectPage(val pageId: String) : AddToAlbumIntent
+
     object EnterSelectionMode : AddToAlbumIntent
+
     data class AddReferenceItemToPage(val referenceItemId: String, val inventoryItemId: String?, val onSuccess: () -> Unit) : AddToAlbumIntent
 }
 
@@ -53,14 +57,17 @@ sealed interface AddToAlbumAction {
         val pages: List<PageModel>,
         val selectedAlbum: AlbumModel?,
         val selectedPage: PageModel?,
-        val isConfirmMode: Boolean
+        val isConfirmMode: Boolean,
     ) : AddToAlbumAction
+
     data class AlbumSelected(
         val selectedAlbum: AlbumModel,
         val pages: List<PageModel>,
-        val selectedPage: PageModel?
+        val selectedPage: PageModel?,
     ) : AddToAlbumAction
+
     data class PageSelected(val selectedPage: PageModel?) : AddToAlbumAction
+
     object SelectionModeEntered : AddToAlbumAction
 }
 
@@ -81,28 +88,36 @@ class AddToAlbumViewModel(
             is AddToAlbumIntent.SelectAlbum -> handleSelectAlbum(intent.albumId)
             is AddToAlbumIntent.SelectPage -> handleSelectPage(intent.pageId)
             is AddToAlbumIntent.EnterSelectionMode -> reduce(AddToAlbumAction.SelectionModeEntered)
-            is AddToAlbumIntent.AddReferenceItemToPage -> handleAddReferenceItemToPage(intent.referenceItemId, intent.inventoryItemId, intent.onSuccess)
+            is AddToAlbumIntent.AddReferenceItemToPage ->
+                handleAddReferenceItemToPage(
+                    intent.referenceItemId,
+                    intent.inventoryItemId,
+                    intent.onSuccess,
+                )
         }
     }
 
     private fun reduce(action: AddToAlbumAction) {
         _state.update { currentState ->
             when (action) {
-                is AddToAlbumAction.InitialStateLoaded -> currentState.copy(
-                    albums = action.albums,
-                    pages = action.pages,
-                    selectedAlbum = action.selectedAlbum,
-                    selectedPage = action.selectedPage,
-                    isConfirmMode = action.isConfirmMode,
-                )
-                is AddToAlbumAction.AlbumSelected -> currentState.copy(
-                    selectedAlbum = action.selectedAlbum,
-                    pages = action.pages,
-                    selectedPage = action.selectedPage,
-                )
-                is AddToAlbumAction.PageSelected -> currentState.copy(
-                    selectedPage = action.selectedPage,
-                )
+                is AddToAlbumAction.InitialStateLoaded ->
+                    currentState.copy(
+                        albums = action.albums,
+                        pages = action.pages,
+                        selectedAlbum = action.selectedAlbum,
+                        selectedPage = action.selectedPage,
+                        isConfirmMode = action.isConfirmMode,
+                    )
+                is AddToAlbumAction.AlbumSelected ->
+                    currentState.copy(
+                        selectedAlbum = action.selectedAlbum,
+                        pages = action.pages,
+                        selectedPage = action.selectedPage,
+                    )
+                is AddToAlbumAction.PageSelected ->
+                    currentState.copy(
+                        selectedPage = action.selectedPage,
+                    )
                 is AddToAlbumAction.SelectionModeEntered -> currentState.copy(isConfirmMode = false)
             }
         }

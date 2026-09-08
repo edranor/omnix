@@ -16,32 +16,16 @@
  */
 
 package org.edranor.omnix.feature.catalog.ui
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,18 +36,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import omnix.shared.generated.resources.*
-import org.edranor.omnix.domain.query.QueryExpr
-import org.edranor.omnix.domain.query.QueryParser
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.ui.dialogs.*
 import org.edranor.omnix.theme.Dimens
-import org.edranor.omnix.ui.components.table.DataTableView
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -241,8 +220,16 @@ fun CatalogScreen(
                 showSortBar = showSortBar,
                 onOpenDrawer = onOpenDrawer,
                 onQuickSwitch = onQuickSwitch,
-                onSetActiveCategory = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetActiveCategory(it)) },
-                onSetSearchQuery = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(it)) },
+                onSetActiveCategory = {
+                    viewModel.processIntent(
+                        org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetActiveCategory(it),
+                    )
+                },
+                onSetSearchQuery = {
+                    viewModel.processIntent(
+                        org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(it),
+                    )
+                },
                 onSetSortQuery = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSortQuery(it)) },
                 onSetLayoutMode = { layoutViewModel.layoutManager.setLayoutMode(it) },
                 onShowManageDatasetsDialog = { showManageDatasetsDialog = true },
@@ -301,7 +288,11 @@ fun CatalogScreen(
                         searchChips = state.searchChips,
                         searchModeRawText = searchModeRawText,
                         onSearchModeRawTextChange = { searchModeRawText = it },
-                        onSearchQueryChange = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(it)) },
+                        onSearchQueryChange = {
+                            viewModel.processIntent(
+                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(it),
+                            )
+                        },
                         onShowAdvancedSearch = { showAdvancedSearch = true },
                     )
                 }
@@ -312,7 +303,11 @@ fun CatalogScreen(
                         sortChips = state.sortChips,
                         sortModeRawText = sortModeRawText,
                         onSortModeRawTextChange = { sortModeRawText = it },
-                        onSortQueryChange = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSortQuery(it)) },
+                        onSortQueryChange = {
+                            viewModel.processIntent(
+                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSortQuery(it),
+                            )
+                        },
                         onShowAdvancedSort = { showAdvancedSort = true },
                     )
                 }
@@ -324,11 +319,21 @@ fun CatalogScreen(
                         searchQuery = searchQuery,
                         activeCategoryId = activeCategoryId,
                         onImportRequested = onImportRequested,
-                        onClearSearchFilters = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery("")) },
+                        onClearSearchFilters = {
+                            viewModel.processIntent(
+                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(""),
+                            )
+                        },
                     )
                 } else {
                     val listState = rememberLazyListState()
-                    val onNextPage = { if (currentPage < totalPages - 1) viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetPage(currentPage + 1)) }
+                    val onNextPage = {
+                        if (currentPage < totalPages - 1) {
+                            viewModel.processIntent(
+                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetPage(currentPage + 1),
+                            )
+                        }
+                    }
 
                     org.edranor.omnix.feature.catalog.ui.components.CatalogViewSwitcher(
                         layoutMode = layoutMode,
@@ -343,18 +348,42 @@ fun CatalogScreen(
                         listState = listState,
                         onNextPage = onNextPage,
                         variantCache = variantCache,
-                        onLoadMajorVariants = { s1, s2 -> viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMajorVariants(s1, s2)) },
-                        onLoadMinorVariants = { s1, s2 -> viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMinorVariants(s1, s2)) },
-                        onLoadOverprintVariants = { s1, s2 -> viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadOverprintVariants(s1, s2)) },
+                        onLoadMajorVariants = {
+                                s1,
+                                s2,
+                            ->
+                            viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMajorVariants(s1, s2))
+                        },
+                        onLoadMinorVariants = {
+                                s1,
+                                s2,
+                            ->
+                            viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMinorVariants(s1, s2))
+                        },
+                        onLoadOverprintVariants = {
+                                s1,
+                                s2,
+                            ->
+                            viewModel.processIntent(
+                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadOverprintVariants(s1, s2),
+                            )
+                        },
                         tableTitleFieldCount = tableTitleFieldCount,
                         tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
                         tableColumnSpacing = tableColumnSpacing,
-                        onImageDropped = { id, bytes -> viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SaveImage(id, bytes)) },
+                        onImageDropped = {
+                                id,
+                                bytes,
+                            ->
+                            viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SaveImage(id, bytes))
+                        },
                         onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                         onDeleteReferenceItem = { id ->
-                            viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.DeleteReferenceItem(id, onError = { msg ->
-                                coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
-                            }))
+                            viewModel.processIntent(
+                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.DeleteReferenceItem(id, onError = { msg ->
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                }),
+                            )
                         },
                         onViewItem = onViewItem,
                         onSetAllocationItemId = { id, status ->
@@ -365,7 +394,12 @@ fun CatalogScreen(
                             addToAlbumItemId = id
                         },
                         tools = tools,
-                        onExecuteTool = { tool, item -> viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ExecuteTool(tool, item)) },
+                        onExecuteTool = {
+                                tool,
+                                item,
+                            ->
+                            viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ExecuteTool(tool, item))
+                        },
                         cardShowImages = cardShowImages,
                         cardTitleFieldCount = cardTitleFieldCount,
                         cardTitleFontSize = cardTitleFontSize,
@@ -404,7 +438,9 @@ fun CatalogScreen(
                                 schema = viewModel.getCategorySchema(),
                                 suggestedFields = suggestedFields,
                                 onUpdateSchema = { newSchema ->
-                                    viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.UpdateCategorySchema(newSchema))
+                                    viewModel.processIntent(
+                                        org.edranor.omnix.feature.catalog.presentation.CatalogIntent.UpdateCategorySchema(newSchema),
+                                    )
                                     layoutViewModel.reloadLayout()
                                 },
                                 showCatalogsAsTab = true,
@@ -414,10 +450,17 @@ fun CatalogScreen(
                                 onToggleSide = { panelOnLeft = !panelOnLeft },
                                 onClose = { showSchemaEditor = false },
                                 onSaveAsBlueprint = { schema, onSuccess ->
-                                    viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SaveCategorySchemaAsBlueprint(schema, onSuccess))
+                                    viewModel.processIntent(
+                                        org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SaveCategorySchemaAsBlueprint(
+                                            schema,
+                                            onSuccess,
+                                        ),
+                                    )
                                 },
                                 onReapplySchema = {
-                                    viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.TriggerReapplySchema)
+                                    viewModel.processIntent(
+                                        org.edranor.omnix.feature.catalog.presentation.CatalogIntent.TriggerReapplySchema,
+                                    )
                                 },
                             )
                         }

@@ -71,7 +71,7 @@ fun EditItemDialog(
     onUpdateSchema: ((List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) -> Unit)? = null,
     autocompleteValues: Map<String, List<String>> = emptyMap(),
     allTags: List<String>,
-    publishers: List<org.edranor.omnix.database.Publisher>,
+    publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel>,
     editVisibleFields: List<org.edranor.omnix.ui.components.table.LayoutNode> = emptyList(),
     onUpdateEditSettings: ((List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit)? = null,
     initialTab: String = "Details",

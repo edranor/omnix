@@ -6,15 +6,15 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.data.getOrCreateDenominationId
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
-import org.edranor.omnix.feature.catalog.data.getOrCreateDenominationId
 
 class UpdateItemDetailsUseCase(
-    private val repository: ReferenceItemsRepository
+    private val repository: ReferenceItemsRepository,
 ) {
     suspend fun updateItemDetails(
         currentItem: ReferenceItemModel,

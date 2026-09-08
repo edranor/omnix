@@ -145,6 +145,8 @@ class SettingsViewModel(
             try {
                 val rules = rulesManager.getRules()
                 repository.reapplyFormattingRules(rules)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {

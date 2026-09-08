@@ -56,6 +56,8 @@ class InventoryAllocationViewModel(
                 try {
                     val decoded = jsonParser.decodeFromString<List<InventoryFieldDefinition>>(schemaStr)
                     _state.value = _state.value.copy(inventorySchema = decoded)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     _state.value = _state.value.copy(inventorySchema = emptyList())
                 }
@@ -138,6 +140,8 @@ class InventoryAllocationViewModel(
             parsed.mapValues { (_, v) ->
                 if (v is kotlinx.serialization.json.JsonPrimitive) v.content else v.toString().replace("\"", "")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyMap()
         }

@@ -46,7 +46,7 @@ class ExecuteToolUseCase(
             )
 
             errorMessage = processNewImage(intermediateItem, response.updates, errorMessage)
-            
+
             updatedItem = repository.getReferenceItemById(item.id).firstOrNull()
         }
 
@@ -56,7 +56,7 @@ class ExecuteToolUseCase(
     private suspend fun processNewImage(
         intermediateItem: ReferenceItemModel,
         updates: Map<String, String>,
-        currentErrorMessage: String?
+        currentErrorMessage: String?,
     ): String? {
         val newImageBase64 = updates["new_image_base64"] ?: return currentErrorMessage
         val isStamp =

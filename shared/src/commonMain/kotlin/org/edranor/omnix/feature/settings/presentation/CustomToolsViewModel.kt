@@ -23,22 +23,15 @@ class CustomToolsViewModel(
         }
     }
 
-    private fun loadTools() {
-        // Handled by init block collection
-    }
-
     fun addTool(tool: CustomTool) {
         manager.addTool(tool)
-        loadTools()
     }
 
     fun updateTool(tool: CustomTool) {
         manager.updateTool(tool)
-        loadTools()
     }
 
     fun removeTool(id: String) {
         manager.removeTool(id)
-        loadTools()
     }
 }

@@ -36,8 +36,8 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import java.util.prefs.Preferences
 import org.edranor.omnix.ui.DesktopApp
+import java.util.prefs.Preferences
 
 private const val DEFAULT_WINDOW_WIDTH = 1200f
 private const val DEFAULT_WINDOW_HEIGHT = 800f

@@ -40,17 +40,18 @@ fun main() {
         return
     }
 
-    val koinApp = org.koin.core.context.startKoin {
-        modules(
-            org.edranor.omnix.di.appModule,
-            org.edranor.omnix.di.repositoryModule,
-            org.edranor.omnix.di.desktopAppModule,
-            org.koin.dsl.module {
-                single<String>(org.koin.core.qualifier.named("dbPath")) { dbFile.absolutePath }
-                single<java.util.prefs.Preferences> { java.util.prefs.Preferences.userRoot().node("import_dummy") }
-            }
-        )
-    }
+    val koinApp =
+        org.koin.core.context.startKoin {
+            modules(
+                org.edranor.omnix.di.appModule,
+                org.edranor.omnix.di.repositoryModule,
+                org.edranor.omnix.di.desktopAppModule,
+                org.koin.dsl.module {
+                    single<String>(org.koin.core.qualifier.named("dbPath")) { dbFile.absolutePath }
+                    single<java.util.prefs.Preferences> { java.util.prefs.Preferences.userRoot().node("import_dummy") }
+                },
+            )
+        }
     val driver = koinApp.koin.get<app.cash.sqldelight.db.SqlDriver>()
     val database = koinApp.koin.get<OmnixDatabase>()
 

@@ -18,7 +18,6 @@
 package org.edranor.omnix.feature.catalog.domain
 
 import kotlinx.serialization.Serializable
-import org.edranor.omnix.database.Publisher
 
 /**
  * Domain model representing a catalog publisher.
@@ -33,16 +32,3 @@ data class PublisherModel(
     val code: String,
     val name: String,
 )
-
-/**
- * Converts a database [Publisher] entity into a domain [PublisherModel].
- *
- * @return The converted [PublisherModel].
- */
-fun Publisher.toDomainModel(): PublisherModel {
-    return PublisherModel(
-        id = id,
-        code = code,
-        name = name,
-    )
-}

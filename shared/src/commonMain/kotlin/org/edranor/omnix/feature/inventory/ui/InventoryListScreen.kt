@@ -258,7 +258,9 @@ fun InventoryListScreen(
             initialQuery = searchQuery,
             onDismissRequest = { showAdvancedSearch = false },
             onApplyQuery = { queryStr ->
-                viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSearchQuery(queryStr))
+                viewModel.processIntent(
+                    org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSearchQuery(queryStr),
+                )
                 showSearchBar = true
             },
             fetchSuggestions = { _, _ -> emptyList() },
@@ -273,7 +275,9 @@ fun InventoryListScreen(
             initialSortQuery = sortQuery,
             onDismissRequest = { showAdvancedSort = false },
             onApplySort = { queryStr ->
-                viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSortQuery(queryStr))
+                viewModel.processIntent(
+                    org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSortQuery(queryStr),
+                )
                 showSortBar = true
             },
             dynamicDetailFields = dynamicDetails,
@@ -332,7 +336,11 @@ fun InventoryListScreen(
                                         )
                                     },
                                     onClick = {
-                                        viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetActiveCategory(cat.id))
+                                        viewModel.processIntent(
+                                            org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetActiveCategory(
+                                                cat.id,
+                                            ),
+                                        )
                                         showCategoryDropdown = false
                                     },
                                 )
@@ -340,7 +348,11 @@ fun InventoryListScreen(
                                     DropdownMenuItem(
                                         text = { Text("  ↳ All items", style = MaterialTheme.typography.bodyMedium) },
                                         onClick = {
-                                            viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSearchQuery(""))
+                                            viewModel.processIntent(
+                                                org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSearchQuery(
+                                                    "",
+                                                ),
+                                            )
                                             showCategoryDropdown = false
                                         },
                                     )
@@ -348,9 +360,17 @@ fun InventoryListScreen(
                                         DropdownMenuItem(
                                             text = { Text("  ↳ ${dataset.name}", style = MaterialTheme.typography.bodyMedium) },
                                             onClick = {
-                                                viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSearchQuery(dataset.queryString))
+                                                viewModel.processIntent(
+                                                    org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSearchQuery(
+                                                        dataset.queryString,
+                                                    ),
+                                                )
                                                 if (dataset.sortQuery != null) {
-                                                    viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSortQuery(dataset.sortQuery))
+                                                    viewModel.processIntent(
+                                                        org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSortQuery(
+                                                            dataset.sortQuery,
+                                                        ),
+                                                    )
                                                 }
                                                 showCategoryDropdown = false
                                             },
@@ -574,7 +594,11 @@ fun InventoryListScreen(
                 AnimatedVisibility(visible = showSearchBar) {
                     OutlinedTextField(
                         value = searchQuery,
-                        onValueChange = { viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSearchQuery(it)) },
+                        onValueChange = {
+                            viewModel.processIntent(
+                                org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSearchQuery(it),
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         placeholder = { Text("Search inventory...") },
                         trailingIcon = {
@@ -588,7 +612,13 @@ fun InventoryListScreen(
                                         tooltip = { PlainTooltip { Text("Clear search") } },
                                         state = rememberTooltipState(),
                                     ) {
-                                        IconButton(onClick = { viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSearchQuery("")) }) {
+                                        IconButton(onClick = {
+                                            viewModel.processIntent(
+                                                org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSearchQuery(
+                                                    "",
+                                                ),
+                                            )
+                                        }) {
                                             Icon(Icons.Outlined.Clear, contentDescription = "Clear search")
                                         }
                                     }
@@ -614,7 +644,11 @@ fun InventoryListScreen(
                                     state = rememberTooltipState(),
                                 ) {
                                     IconButton(onClick = {
-                                        viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSearchQuery(""))
+                                        viewModel.processIntent(
+                                            org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSearchQuery(
+                                                "",
+                                            ),
+                                        )
                                         showSearchBar = false
                                     }) {
                                         Icon(Icons.Filled.Close, contentDescription = "Close Search")
@@ -629,7 +663,11 @@ fun InventoryListScreen(
                 AnimatedVisibility(visible = showSortBar) {
                     OutlinedTextField(
                         value = sortQuery,
-                        onValueChange = { viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSortQuery(it)) },
+                        onValueChange = {
+                            viewModel.processIntent(
+                                org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSortQuery(it),
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         placeholder = { Text("Sort inventory...") },
                         trailingIcon = {
@@ -643,7 +681,13 @@ fun InventoryListScreen(
                                         tooltip = { PlainTooltip { Text("Clear sort") } },
                                         state = rememberTooltipState(),
                                     ) {
-                                        IconButton(onClick = { viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSortQuery("")) }) {
+                                        IconButton(onClick = {
+                                            viewModel.processIntent(
+                                                org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSortQuery(
+                                                    "",
+                                                ),
+                                            )
+                                        }) {
                                             Icon(Icons.Outlined.Clear, contentDescription = "Clear sort")
                                         }
                                     }
@@ -669,7 +713,9 @@ fun InventoryListScreen(
                                     state = rememberTooltipState(),
                                 ) {
                                     IconButton(onClick = {
-                                        viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSortQuery(""))
+                                        viewModel.processIntent(
+                                            org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetSortQuery(""),
+                                        )
                                         showSortBar = false
                                     }) {
                                         Icon(Icons.Filled.Close, contentDescription = "Close Sort")
@@ -711,7 +757,13 @@ fun InventoryListScreen(
                                 tableTitleFieldCount = tableTitleFieldCount,
                                 tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
                                 tableColumnSpacing = tableColumnSpacing,
-                                onNextPage = { viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetPage(currentPage + 1)) },
+                                onNextPage = {
+                                    viewModel.processIntent(
+                                        org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetPage(
+                                            currentPage + 1,
+                                        ),
+                                    )
+                                },
                                 variantCache = emptyMap(),
                                 onLoadMajorVariants = { _, _ -> },
                                 onLoadMinorVariants = { _, _ -> },
@@ -749,7 +801,13 @@ fun InventoryListScreen(
                                 items = currentItems,
                                 visibleColumns = visibleColumns,
                                 columnAbbreviations = cardColumnAbbreviations,
-                                onNextPage = { viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetPage(currentPage + 1)) },
+                                onNextPage = {
+                                    viewModel.processIntent(
+                                        org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetPage(
+                                            currentPage + 1,
+                                        ),
+                                    )
+                                },
                                 variantCache = emptyMap(),
                                 onLoadMajorVariants = { _, _ -> },
                                 onLoadMinorVariants = { _, _ -> },
@@ -784,7 +842,13 @@ fun InventoryListScreen(
                                 captionFieldId = layoutState.gallerySettings.captionFieldId,
                                 captionFieldId2 = layoutState.gallerySettings.captionFieldId2,
                                 allColumns = layoutState.allColumns,
-                                onNextPage = { viewModel.processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetPage(currentPage + 1)) },
+                                onNextPage = {
+                                    viewModel.processIntent(
+                                        org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetPage(
+                                            currentPage + 1,
+                                        ),
+                                    )
+                                },
                                 itemSize = layoutState.gallerySettings.itemSize,
                                 forceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
                                 showImages = layoutState.gallerySettings.showImages,

@@ -14,7 +14,7 @@ const val DEFAULT_DATABASE_NAME = "omnix.db"
 class AppOrchestrator(
     private val prefs: Preferences,
     private val defaultDatabaseName: String = "omnix.db",
-    private val userHomeDir: String = System.getProperty("user.home")
+    private val userHomeDir: String = System.getProperty("user.home"),
 ) {
     private var currentDriver: app.cash.sqldelight.db.SqlDriver? = null
 
@@ -36,15 +36,16 @@ class AppOrchestrator(
             legacyFile.copyTo(dbFile)
         }
 
-        val koinApp = org.koin.core.context.startKoin {
-            modules(
-                org.edranor.omnix.di.desktopAppModule,
-                org.koin.dsl.module {
-                    single<String>(org.koin.core.qualifier.named("dbPath")) { dbFile.absolutePath }
-                    single<java.util.prefs.Preferences> { prefs }
-                }
-            )
-        }
+        val koinApp =
+            org.koin.core.context.startKoin {
+                modules(
+                    org.edranor.omnix.di.desktopAppModule,
+                    org.koin.dsl.module {
+                        single<String>(org.koin.core.qualifier.named("dbPath")) { dbFile.absolutePath }
+                        single<java.util.prefs.Preferences> { prefs }
+                    },
+                )
+            }
 
         currentDriver?.close()
         val driver = koinApp.koin.get<app.cash.sqldelight.db.SqlDriver>()
@@ -183,14 +184,13 @@ class AppOrchestrator(
         }
     }
 
-    fun createPlatformModule(
-        database: org.edranor.omnix.database.OmnixDatabase,
-    ) = org.koin.dsl.module {
-        single<app.cash.sqldelight.db.SqlDriver> { currentDriver!! }
-        single { database }
-        single<com.russhwolf.settings.Settings> {
-            com.russhwolf.settings.PreferencesSettings(prefs)
+    fun createPlatformModule(database: org.edranor.omnix.database.OmnixDatabase) =
+        org.koin.dsl.module {
+            single<app.cash.sqldelight.db.SqlDriver> { currentDriver!! }
+            single { database }
+            single<com.russhwolf.settings.Settings> {
+                com.russhwolf.settings.PreferencesSettings(prefs)
+            }
+            single<org.edranor.omnix.core.utils.TemplateEngine> { org.edranor.omnix.core.utils.PebbleTemplateEngine() }
         }
-        single<org.edranor.omnix.core.utils.TemplateEngine> { org.edranor.omnix.core.utils.PebbleTemplateEngine() }
-    }
 }

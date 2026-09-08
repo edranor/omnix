@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
-import org.edranor.omnix.feature.catalog.domain.toDomainModel
 
 /**
  * Repository for managing catalog reference data in the database.

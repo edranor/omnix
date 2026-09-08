@@ -231,8 +231,8 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                                         name,
                                         schemaDefinition,
                                         defaultCatalogId,
-                                        reapplySchema
-                                    )
+                                        reapplySchema,
+                                    ),
                                 )
                             },
                             onInferSchema = vm::inferSchemaForCategory,

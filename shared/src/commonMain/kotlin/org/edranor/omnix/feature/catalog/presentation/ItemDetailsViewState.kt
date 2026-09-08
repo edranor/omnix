@@ -17,7 +17,7 @@ data class ItemDetailsViewState(
     val allTags: List<String> = emptyList(),
     val validationRules: List<FieldDefinition> = emptyList(),
     val autocompleteValues: Map<String, List<String>> = emptyMap(),
-    val publishers: List<org.edranor.omnix.database.Publisher> = emptyList(),
+    val publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel> = emptyList(),
     val navigationState: NavigationState = NavigationState(),
 ) {
     val tagsFieldName: String

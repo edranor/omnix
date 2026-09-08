@@ -11,7 +11,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.toDomainModel
 
 fun ReferenceItemsRepository.getMinorVariants(
     rootSourceId: String,
@@ -222,10 +221,18 @@ fun ReferenceItemsRepository.getAllDataSources(): List<org.edranor.omnix.databas
     return queries.getAllDataSources().executeAsList()
 }
 
-suspend fun ReferenceItemsRepository.getAllPublishers(): List<org.edranor.omnix.database.Publisher> =
+suspend fun ReferenceItemsRepository.getAllPublishers(): List<org.edranor.omnix.feature.catalog.domain.PublisherModel> =
     withContext(Dispatchers.Default) {
-        queries.getAllPublishers(-1, 0).executeAsList()
+        queries.getAllPublishers(-1, 0).executeAsList().map { it.toDomainModel() }
     }
+
+fun org.edranor.omnix.database.Publisher.toDomainModel(): org.edranor.omnix.feature.catalog.domain.PublisherModel {
+    return org.edranor.omnix.feature.catalog.domain.PublisherModel(
+        id = id,
+        code = code,
+        name = name,
+    )
+}
 
 fun ReferenceItemsRepository.insertPublisherCode(
     itemId: String,

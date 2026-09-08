@@ -1,8 +1,6 @@
 package org.edranor.omnix.feature.catalog.domain.usecase
 
 import kotlinx.coroutines.flow.firstOrNull
-import org.edranor.omnix.domain.query.QueryParser
-import org.edranor.omnix.domain.query.SortParser
 import org.edranor.omnix.exporter.CsvExporter
 import org.edranor.omnix.exporter.JsonExporter
 import org.edranor.omnix.feature.catalog.data.*
@@ -20,7 +18,7 @@ class ExportUseCases(
         sortQueryStr: String,
     ): List<ReferenceItemModel> {
         val limit = Long.MAX_VALUE
-        
+
         return repository.searchReferenceItemsPaged(query, limit, 0, catId).firstOrNull() ?: emptyList()
     }
 

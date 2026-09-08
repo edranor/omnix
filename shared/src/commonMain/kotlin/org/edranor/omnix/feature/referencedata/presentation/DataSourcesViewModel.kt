@@ -68,6 +68,8 @@ class DataSourcesViewModel(
             try {
                 repository.deleteDataSource(source.id)
                 _deletingDataSource.value = null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _appError.value = e.message ?: "Failed to delete data source"
                 _deletingDataSource.value = null
@@ -93,6 +95,8 @@ class DataSourcesViewModel(
                     repository.updateDataSource(id, name, code)
                     _editingDataSource.value = null
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _appError.value = e.message ?: "Failed to save data source"
             }

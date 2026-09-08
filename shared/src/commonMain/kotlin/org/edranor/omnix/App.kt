@@ -145,7 +145,7 @@ fun App(
     val koinContent: @Composable () -> Unit = {
         val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
         val settingsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.settings.presentation.SettingsViewModel>()
-        
+
         var showCoreSchemaEditor by remember { mutableStateOf(false) }
         var showImportOverridesEditor by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
@@ -515,8 +515,12 @@ fun App(
                             val layoutState by layoutViewModel.state.collectAsState()
                             val showCatalogsAsTab by settingsViewModel.showCatalogsAsTab.collectAsState()
                             val showTagsAsTab by settingsViewModel.showTagsAsTab.collectAsState()
-                            
-                            var coreSchema by remember { mutableStateOf(emptyList<org.edranor.omnix.feature.catalog.domain.FieldDefinition>()) }
+
+                            var coreSchema by remember {
+                                mutableStateOf(
+                                    emptyList<org.edranor.omnix.feature.catalog.domain.FieldDefinition>(),
+                                )
+                            }
                             LaunchedEffect(Unit) {
                                 coreSchema = catalogViewModel.getCoreSchema()
                             }

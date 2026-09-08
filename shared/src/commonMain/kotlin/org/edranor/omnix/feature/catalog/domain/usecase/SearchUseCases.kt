@@ -1,8 +1,6 @@
 package org.edranor.omnix.feature.catalog.domain.usecase
 
 import kotlinx.coroutines.flow.firstOrNull
-import org.edranor.omnix.domain.query.QueryParser
-import org.edranor.omnix.domain.query.SortParser
 import org.edranor.omnix.feature.catalog.data.*
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel

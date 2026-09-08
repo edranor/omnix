@@ -4,29 +4,31 @@ import app.cash.sqldelight.db.SqlDriver
 
 class DatabaseMigrationManager {
     fun migrateIfNeeded(driver: SqlDriver) {
-        val currentVer = driver.executeQuery(
-            identifier = null,
-            sql = "PRAGMA user_version;",
-            mapper = { cursor ->
-                app.cash.sqldelight.db.QueryResult.Value(
-                    if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L,
-                )
-            },
-            parameters = 0,
-            binders = null,
-        ).value
+        val currentVer =
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA user_version;",
+                mapper = { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(
+                        if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L,
+                    )
+                },
+                parameters = 0,
+                binders = null,
+            ).value
 
-        val tablesCount = driver.executeQuery(
-            identifier = null,
-            sql = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';",
-            mapper = { cursor ->
-                app.cash.sqldelight.db.QueryResult.Value(
-                    if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L,
-                )
-            },
-            parameters = 0,
-            binders = null,
-        ).value
+        val tablesCount =
+            driver.executeQuery(
+                identifier = null,
+                sql = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';",
+                mapper = { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(
+                        if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L,
+                    )
+                },
+                parameters = 0,
+                binders = null,
+            ).value
 
         val schemaVer = OmnixDatabase.Schema.version
 

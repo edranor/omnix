@@ -6,7 +6,17 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
-import org.edranor.omnix.feature.catalog.domain.toDomainModel
+
+fun org.edranor.omnix.database.Saved_dataset.toDomainModel() =
+    SavedDatasetModel(
+        id = this.id,
+        categoryId = this.category_id,
+        name = this.name,
+        queryString = this.query_string,
+        sortQuery = this.sort_query,
+        target = this.target,
+        createdAt = this.created_at,
+    )
 
 fun ReferenceItemsRepository.getSavedDatasets(
     categoryId: String,

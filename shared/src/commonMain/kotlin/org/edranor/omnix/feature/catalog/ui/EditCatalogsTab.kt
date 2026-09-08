@@ -34,13 +34,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.theme.Dimens
 
+import org.edranor.omnix.feature.catalog.domain.PublisherModel
+
 @Composable
 fun EditCatalogsTab(
     catalogsList: MutableList<org.edranor.omnix.feature.catalog.domain.CatalogReference>,
-    publishers: List<org.edranor.omnix.database.Publisher>,
+    publishers: List<PublisherModel>,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var selectedPublisher: org.edranor.omnix.database.Publisher? by remember { mutableStateOf(null) }
+    var selectedPublisher: PublisherModel? by remember { mutableStateOf(null) }
     var newCatalogCode by remember { mutableStateOf("") }
     var catalogToDelete by remember { mutableStateOf<org.edranor.omnix.feature.catalog.domain.CatalogReference?>(null) }
 

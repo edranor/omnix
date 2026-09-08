@@ -41,8 +41,8 @@ class AlbumListViewModel(
     private val _templates = MutableStateFlow<List<String>>(emptyList())
     val templates: StateFlow<List<String>> = _templates.asStateFlow()
 
-    private val _datasets = MutableStateFlow<List<org.edranor.omnix.database.Saved_dataset>>(emptyList())
-    val datasets: StateFlow<List<org.edranor.omnix.database.Saved_dataset>> = _datasets.asStateFlow()
+    private val _datasets = MutableStateFlow<List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>>(emptyList())
+    val datasets: StateFlow<List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>> = _datasets.asStateFlow()
 
     init {
         loadAlbums()
@@ -78,6 +78,8 @@ class AlbumListViewModel(
                 } else {
                     _templates.value = emptyList()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // ignore
             }
@@ -121,6 +123,8 @@ class AlbumListViewModel(
                 albumRepository.insertAlbum(album)
                 loadAlbums()
                 _message.value = "Album created successfully."
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
                 _message.value = "Error creating album: ${e.message}"
@@ -133,6 +137,8 @@ class AlbumListViewModel(
             try {
                 albumRepository.deleteAlbum(id)
                 loadAlbums()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _message.value = "Error deleting album: ${e.message}"
             }
@@ -145,6 +151,8 @@ class AlbumListViewModel(
                 albumRepository.updateAlbum(updatedAlbum)
                 loadAlbums()
                 _message.value = "Album updated successfully."
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
                 _message.value = "Error updating album: ${e.message}"

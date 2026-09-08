@@ -37,19 +37,3 @@ data class SavedDatasetModel(
     val target: String = "CATALOG",
     val createdAt: String?,
 )
-
-/**
- * Converts a database [Saved_dataset] entity into a domain [SavedDatasetModel].
- *
- * @return The converted [SavedDatasetModel].
- */
-fun org.edranor.omnix.database.Saved_dataset.toDomainModel() =
-    SavedDatasetModel(
-        id = this.id,
-        categoryId = this.category_id,
-        name = this.name,
-        queryString = this.query_string,
-        sortQuery = this.sort_query,
-        target = this.target,
-        createdAt = this.created_at,
-    )

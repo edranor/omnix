@@ -31,7 +31,7 @@ import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityM
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.toDomainModel
-import org.edranor.omnix.feature.catalog.domain.toDomainModel as toReferenceItemDomainModel
+import org.edranor.omnix.feature.catalog.data.toDomainModel as toReferenceItemDomainModel
 
 class InventoryRepository(
     private val database: OmnixDatabase,
@@ -203,9 +203,10 @@ class InventoryRepository(
     ): List<org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel> =
         withContext(dispatcher) {
             val allItems = getAllInventoryItems().firstOrNull() ?: emptyList()
-            val filtered = allItems.filter { item ->
-                (categoryId == null) && (query.isBlank() || item.id.contains(query, ignoreCase = true))
-            }.drop(offset.toInt()).take(limit.toInt())
+            val filtered =
+                allItems.filter { item ->
+                    (categoryId == null) && (query.isBlank() || item.id.contains(query, ignoreCase = true))
+                }.drop(offset.toInt()).take(limit.toInt())
 
             val referenceItemIds = filtered.mapNotNull { it.referenceItemId }.distinct()
             val referenceItems: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemModel> =

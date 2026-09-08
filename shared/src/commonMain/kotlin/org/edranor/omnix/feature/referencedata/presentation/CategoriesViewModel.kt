@@ -55,35 +55,39 @@ class CategoriesViewModel(
 ) : ViewModel() {
     private val prettyJson = kotlinx.serialization.json.Json { prettyPrint = true }
 
-    init {
-        println("CategoriesViewModel INIT")
-        println("repository: $repository")
-        println("publishersRepository: $publishersRepository")
-        println("referenceItemsRepository: $referenceItemsRepository")
-    }
-
     sealed interface Intent {
         data object ClearError : Intent
+
         data class SetAddingCategory(val isAdding: Boolean) : Intent
+
         data class SetEditingCategory(val category: CategoryModel?) : Intent
+
         data class AttemptDeleteCategory(val category: CategoryModel) : Intent
+
         data object ConfirmDeleteCategory : Intent
+
         data object CancelDeleteCategory : Intent
+
         data class SaveCategory(
             val code: String,
             val name: String,
             val schemaDefinition: String,
             val defaultCatalogId: String?,
-            val reapplySchema: Boolean = false
+            val reapplySchema: Boolean = false,
         ) : Intent
+
         data class TriggerReapplySchema(val categoryId: String) : Intent
     }
 
     sealed interface Action {
         data object ClearError : Action
+
         data class SetAddingCategory(val isAdding: Boolean) : Action
+
         data class SetEditingCategory(val category: CategoryModel?) : Action
+
         data class SetAppError(val error: String) : Action
+
         data class SetDeletingCategory(val category: CategoryModel?) : Action
     }
 
@@ -104,12 +108,22 @@ class CategoriesViewModel(
             is Intent.AttemptDeleteCategory -> attemptDeleteCategory(intent.category)
             is Intent.ConfirmDeleteCategory -> confirmDeleteCategory()
             is Intent.CancelDeleteCategory -> cancelDeleteCategory()
-            is Intent.SaveCategory -> saveCategory(intent.code, intent.name, intent.schemaDefinition, intent.defaultCatalogId, intent.reapplySchema)
+            is Intent.SaveCategory ->
+                saveCategory(
+                    intent.code,
+                    intent.name,
+                    intent.schemaDefinition,
+                    intent.defaultCatalogId,
+                    intent.reapplySchema,
+                )
             is Intent.TriggerReapplySchema -> triggerReapplySchema(intent.categoryId)
         }
     }
 
-    private fun reduce(state: CategoriesViewState, action: Action): CategoriesViewState {
+    private fun reduce(
+        state: CategoriesViewState,
+        action: Action,
+    ): CategoriesViewState {
         return when (action) {
             is Action.ClearError -> state.copy(appError = null)
             is Action.SetAddingCategory -> state.copy(isAddingCategory = action.isAdding)
@@ -187,31 +201,23 @@ class CategoriesViewModel(
      */
     suspend fun getOrphanKeys(categoryId: String): List<String> =
         withContext(defaultDispatcher) {
-            println("Fetching orphans for categoryId: $categoryId")
-            if (referenceItemsRepository == null) {
-                println("ERROR: referenceItemsRepository is NULL!")
-            }
             val allKeys = referenceItemsRepository?.getDynamicKeysForCategory(categoryId) ?: emptySet()
-            println("Found allKeys: $allKeys")
 
             val category =
-                repository?.getCategoryById(categoryId) ?: return@withContext emptyList<String>().also {
-                    println("ERROR: category is NULL!")
-                }
+                repository?.getCategoryById(categoryId) ?: return@withContext emptyList<String>()
 
             val existingKeys =
                 try {
                     Json { ignoreUnknownKeys = true }.decodeFromString<List<FieldDefinition>>(category.schemaDefinition)
                         .map { it.name.lowercase() }
                         .toSet()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    println("ERROR decoding schema: ${e.message}")
                     emptySet()
                 }
-            println("Existing keys: $existingKeys")
 
             val orphans = allKeys.filter { it.lowercase() !in existingKeys }.sorted()
-            println("Returning orphans: $orphans")
             orphans
         }
 
@@ -225,6 +231,8 @@ class CategoriesViewModel(
         return try {
             Json.parseToJsonElement(schemaStr)
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }

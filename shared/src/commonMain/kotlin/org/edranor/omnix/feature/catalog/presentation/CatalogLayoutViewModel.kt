@@ -106,6 +106,8 @@ class CatalogLayoutViewModel(
                     fields.filter {
                         it.name.equals("image", ignoreCase = true) || it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Ignore parse errors
             }
@@ -134,32 +136,6 @@ class CatalogLayoutViewModel(
                 }
             ) {
                 schemaAvailableCols = listOfNotNull(TableColumn.availableStaticColumns.find { it.internalName == "image" }) + schemaAvailableCols
-            }
-
-            var schemaDefaultCols =
-                emptyList<String>() // Replaced CategoryDefaultsManager
-                    .distinct().mapNotNull { id ->
-                        val staticCol = TableColumn.availableStaticColumns.find { it.id == id }
-                        if (staticCol != null) {
-                            staticCol
-                        } else {
-                            val dynName = id
-                            if (TableColumn.availableStaticColumns.any { it.internalName.equals(dynName, ignoreCase = true) }) {
-                                null
-                            } else {
-                                TableColumn.DynamicDetail(
-                                    dynName,
-                                    aliases = schemaDynamicAliases[dynName] ?: emptyList(),
-                                    label = schemaLabels[dynName] ?: dynName,
-                                )
-                            }
-                        }
-                    }
-            if (schemaDefaultCols.none {
-                    it.internalName == "image"
-                }
-            ) {
-                schemaDefaultCols = listOfNotNull(TableColumn.availableStaticColumns.find { it.internalName == "image" }) + schemaDefaultCols
             }
 
             val allCols = schemaAvailableCols // We use schema available cols as all cols directly now
@@ -221,6 +197,8 @@ class CatalogLayoutViewModel(
                     defaultImageBackground = defaultImageBackground,
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
             // Ignore
@@ -242,6 +220,8 @@ class CatalogLayoutViewModel(
                     ignoredKeys = fields.filter { it.ignored }.map { it.name }.toSet() + fields.flatMap { it.import_aliases ?: emptyList() }.toSet()
                     schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
                     schemaLabels = fields.associate { it.name to (it.label ?: it.name) }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                 }
 

@@ -102,6 +102,8 @@ class DenominationsViewModel(
                     countriesRepository.updateDenominationDetails(denominationId, symbol, displayName, isSymbolPrefix, baseMultiplier)
                 }
                 _editingSymbolDenomination.value = null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _appError.value = "Failed to update details: ${e.message}"
             }
@@ -147,6 +149,8 @@ class DenominationsViewModel(
                 }
 
                 _editingDenomination.value = null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _appError.value = "Failed to apply rule: ${e.message}"
             }

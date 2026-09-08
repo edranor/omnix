@@ -32,9 +32,10 @@ fun CatalogSortBar(
     val sortTrailingIcons: @Composable () -> Unit = {
         Row {
             TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                    positioning = TooltipAnchorPosition.Above,
-                ),
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = TooltipAnchorPosition.Above,
+                    ),
                 tooltip = {
                     PlainTooltip {
                         Text(if (sortModeRawText) "Switch to Visual Sort" else "Switch to Raw Query")
@@ -50,9 +51,10 @@ fun CatalogSortBar(
 
             if (sortQuery.isNotEmpty()) {
                 TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                        positioning = TooltipAnchorPosition.Above,
-                    ),
+                    positionProvider =
+                        TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = TooltipAnchorPosition.Above,
+                        ),
                     tooltip = { PlainTooltip { Text("Clear sort") } },
                     state = rememberTooltipState(),
                 ) {
@@ -62,9 +64,10 @@ fun CatalogSortBar(
                 }
             }
             TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                    positioning = TooltipAnchorPosition.Above,
-                ),
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = TooltipAnchorPosition.Above,
+                    ),
                 tooltip = { PlainTooltip { Text("Sort Builder") } },
                 state = rememberTooltipState(),
             ) {
@@ -91,11 +94,12 @@ fun CatalogSortBar(
             modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium).clickable { onShowAdvancedSort() },
             readOnly = true,
             enabled = false,
-            colors = OutlinedTextFieldDefaults.colors(
-                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
+            colors =
+                OutlinedTextFieldDefaults.colors(
+                    disabledBorderColor = MaterialTheme.colorScheme.outline,
+                    disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                    disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
             placeholder = {
                 if (sortChips.isEmpty()) {
                     Text("Sort by field (e.g. Title ASC, Year DESC)")

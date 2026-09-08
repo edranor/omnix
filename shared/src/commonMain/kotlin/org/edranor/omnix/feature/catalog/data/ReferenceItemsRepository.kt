@@ -32,7 +32,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.toDomainModel
 import org.edranor.omnix.feature.inventory.domain.toDomainModel
 
 /**
@@ -296,14 +295,17 @@ class ReferenceItemsRepository(
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
-    
+
     suspend fun getImageBlob(id: String): ByteArray? {
         return withContext(dispatcher) {
             queries.getReferenceItemImageBlob(id).executeAsOneOrNull()?.image_data
         }
     }
-    
-    suspend fun reapplySchemaToCategory(categoryId: String, schema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) {
+
+    suspend fun reapplySchemaToCategory(
+        categoryId: String,
+        schema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+    ) {
         // Implementation
     }
 }

@@ -180,12 +180,14 @@ class ItemDetailsViewModelTest {
             viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item2"))
             advanceUntilIdle()
 
-            viewModel.processIntent(ItemDetailsViewModel.Intent.UpdateItemDetails(
-                title = "New Title",
-                issueDate = "2024-01-01",
-                faceValue = "10",
-                updatedDetailsMap = mapOf("Color" to "Red"),
-            ))
+            viewModel.processIntent(
+                ItemDetailsViewModel.Intent.UpdateItemDetails(
+                    title = "New Title",
+                    issueDate = "2024-01-01",
+                    faceValue = "10",
+                    updatedDetailsMap = mapOf("Color" to "Red"),
+                ),
+            )
             advanceUntilIdle()
 
             val updatedItem = viewModel.state.first { it.item?.title == "New Title" }.item

@@ -23,7 +23,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,14 +55,17 @@ class ItemDetailsViewModel(
     private val searchUseCases: org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases? = null,
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager,
 ) : ViewModel() {
-
     sealed interface Intent {
         data class LoadItem(val id: String) : Intent
-        data object LoadCustomTools : Intent
+
         data class ExecuteTool(val tool: CustomTool) : Intent
+
         data class InitNavigation(val query: String, val sortQuery: String, val categoryId: String?) : Intent
+
         data object NavigateToNext : Intent
+
         data object NavigateToPrevious : Intent
+
         data class UpdateItemDetails(
             val title: String,
             val issueDate: String?,
@@ -78,33 +80,50 @@ class ItemDetailsViewModel(
             val overprintRootSourceRef: String? = null,
             val updatedCatalogs: List<org.edranor.omnix.feature.catalog.domain.CatalogReference>? = null,
         ) : Intent
+
         data class ToggleTag(val tag: String, val assign: Boolean) : Intent
+
         data class AddImage(val imageData: ByteArray, val isAltImage: Boolean = false) : Intent
+
         data class ToggleAltImage(val imageId: String, val isAltImage: Boolean) : Intent
+
         data class DeleteImage(val imageId: String) : Intent
+
         data class SetPrimaryImage(val imageId: String) : Intent
+
         data class ReorderImages(val imageIds: List<String>) : Intent
+
         data class UpdateCategorySchema(val newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) : Intent
-        data class SaveCategorySchemaAsBlueprint(val newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>, val onSuccess: () -> Unit = {}) : Intent
     }
 
     sealed interface Action {
         data class CustomToolsLoaded(val tools: List<CustomTool>) : Action
+
         data class DataSourcesLoaded(val dataSources: List<org.edranor.omnix.feature.referencedata.domain.DataSourceModel>) : Action
+
         data class TagsLoaded(val tags: List<String>) : Action
-        data class PublishersLoaded(val publishers: List<org.edranor.omnix.database.Publisher>) : Action
+
+        data class PublishersLoaded(val publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel>) : Action
+
         data class NavigationStateUpdated(val navigationState: NavigationState) : Action
+
         data class ItemLoaded(
             val item: ReferenceItemModel?,
             val navigationState: NavigationState,
             val validationRules: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>? = null,
-            val autocompleteValues: Map<String, List<String>>? = null
+            val autocompleteValues: Map<String, List<String>>? = null,
         ) : Action
+
         data class MajorVariantsLoaded(val variants: List<ReferenceItemModel>) : Action
+
         data class MinorVariantsLoaded(val variants: List<ReferenceItemModel>) : Action
+
         data class OverprintVariantsLoaded(val variants: List<ReferenceItemModel>) : Action
+
         data class ImageBlobLoaded(val blob: ByteArray?) : Action
+
         data class ItemImagesLoaded(val images: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel>) : Action
+
         data class InventorySummaryLoaded(val summary: List<org.edranor.omnix.feature.inventory.domain.InventorySummaryModel>) : Action
     }
 
@@ -117,16 +136,16 @@ class ItemDetailsViewModel(
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.LoadItem -> loadItem(intent.id)
-            is Intent.LoadCustomTools -> loadCustomTools()
             is Intent.ExecuteTool -> executeTool(intent.tool)
             is Intent.InitNavigation -> initNavigation(intent.query, intent.sortQuery, intent.categoryId)
             is Intent.NavigateToNext -> navigateToNext()
             is Intent.NavigateToPrevious -> navigateToPrevious()
-            is Intent.UpdateItemDetails -> updateItemDetails(
-                intent.title, intent.issueDate, intent.faceValue, intent.denominationText, intent.updatedDetailsMap,
-                intent.majorVariantRootSourceId, intent.majorVariantRootSourceRef, intent.minorVariantRootSourceId,
-                intent.minorVariantRootSourceRef, intent.overprintRootSourceId, intent.overprintRootSourceRef, intent.updatedCatalogs
-            )
+            is Intent.UpdateItemDetails ->
+                updateItemDetails(
+                    intent.title, intent.issueDate, intent.faceValue, intent.denominationText, intent.updatedDetailsMap,
+                    intent.majorVariantRootSourceId, intent.majorVariantRootSourceRef, intent.minorVariantRootSourceId,
+                    intent.minorVariantRootSourceRef, intent.overprintRootSourceId, intent.overprintRootSourceRef, intent.updatedCatalogs,
+                )
             is Intent.ToggleTag -> toggleTag(intent.tag, intent.assign)
             is Intent.AddImage -> addImage(intent.imageData, intent.isAltImage)
             is Intent.ToggleAltImage -> toggleAltImage(intent.imageId, intent.isAltImage)
@@ -134,7 +153,6 @@ class ItemDetailsViewModel(
             is Intent.SetPrimaryImage -> setPrimaryImage(intent.imageId)
             is Intent.ReorderImages -> reorderImages(intent.imageIds)
             is Intent.UpdateCategorySchema -> updateCategorySchema(intent.newSchema)
-            is Intent.SaveCategorySchemaAsBlueprint -> saveCategorySchemaAsBlueprint(intent.newSchema, intent.onSuccess)
         }
     }
 
@@ -142,19 +160,23 @@ class ItemDetailsViewModel(
         _state.update { reduce(it, action) }
     }
 
-    private fun reduce(state: ItemDetailsViewState, action: Action): ItemDetailsViewState {
+    private fun reduce(
+        state: ItemDetailsViewState,
+        action: Action,
+    ): ItemDetailsViewState {
         return when (action) {
             is Action.CustomToolsLoaded -> state.copy(customTools = action.tools)
             is Action.DataSourcesLoaded -> state.copy(dataSources = action.dataSources)
             is Action.TagsLoaded -> state.copy(allTags = action.tags)
             is Action.PublishersLoaded -> state.copy(publishers = action.publishers)
             is Action.NavigationStateUpdated -> state.copy(navigationState = action.navigationState)
-            is Action.ItemLoaded -> state.copy(
-                item = action.item,
-                navigationState = action.navigationState,
-                validationRules = action.validationRules ?: state.validationRules,
-                autocompleteValues = action.autocompleteValues ?: state.autocompleteValues
-            )
+            is Action.ItemLoaded ->
+                state.copy(
+                    item = action.item,
+                    navigationState = action.navigationState,
+                    validationRules = action.validationRules ?: state.validationRules,
+                    autocompleteValues = action.autocompleteValues ?: state.autocompleteValues,
+                )
             is Action.MajorVariantsLoaded -> state.copy(majorVariants = action.variants)
             is Action.MinorVariantsLoaded -> state.copy(minorVariants = action.variants)
             is Action.OverprintVariantsLoaded -> state.copy(overprintVariants = action.variants)
@@ -197,15 +219,13 @@ class ItemDetailsViewModel(
                     } else {
                         emptySet()
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     emptySet()
                 }
             allKeys.filter { it.lowercase() !in existingKeys }.sorted()
         }
-
-    private fun loadCustomTools() {
-        // Handled by init block collection
-    }
 
     private fun executeTool(tool: CustomTool) {
         val currentItem = _state.value.item ?: return
@@ -213,7 +233,7 @@ class ItemDetailsViewModel(
             if (toolExecutor == null) return@launch
             val useCase = org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(toolExecutor, referenceItemsRepository)
             val result = useCase.execute(tool, currentItem)
-            
+
             if (result.errorMessage != null) {
                 _uiEvents.emit("Error: ${result.errorMessage}")
             }
@@ -261,6 +281,7 @@ class ItemDetailsViewModel(
         }
     }
 
+    @Suppress("LongMethod")
     private fun loadItem(id: String) {
         viewModelScope.launch {
             referenceItemsRepository.getReferenceItemById(id).collect { item ->
@@ -307,12 +328,16 @@ class ItemDetailsViewModel(
 
                                 autocompleteMap[rule.name] = values.toList().sorted()
                             }
-                            dispatch(Action.ItemLoaded(
-                                item = _state.value.item,
-                                navigationState = _state.value.navigationState,
-                                validationRules = rules,
-                                autocompleteValues = autocompleteMap
-                            ))
+                            dispatch(
+                                Action.ItemLoaded(
+                                    item = _state.value.item,
+                                    navigationState = _state.value.navigationState,
+                                    validationRules = rules,
+                                    autocompleteValues = autocompleteMap,
+                                ),
+                            )
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             // ignore parse errors
                         }
@@ -387,22 +412,23 @@ class ItemDetailsViewModel(
         val currentItem = _state.value.item ?: return
         viewModelScope.launch {
             val useCase = org.edranor.omnix.feature.catalog.domain.usecase.UpdateItemDetailsUseCase(referenceItemsRepository)
-            val updated = useCase.updateItemDetails(
-                currentItem,
-                _state.value.validationRules,
-                title,
-                issueDate,
-                faceValue,
-                denominationText,
-                updatedDetailsMap,
-                majorVariantRootSourceId,
-                majorVariantRootSourceRef,
-                minorVariantRootSourceId,
-                minorVariantRootSourceRef,
-                overprintRootSourceId,
-                overprintRootSourceRef,
-                updatedCatalogs
-            )
+            val updated =
+                useCase.updateItemDetails(
+                    currentItem,
+                    _state.value.validationRules,
+                    title,
+                    issueDate,
+                    faceValue,
+                    denominationText,
+                    updatedDetailsMap,
+                    majorVariantRootSourceId,
+                    majorVariantRootSourceRef,
+                    minorVariantRootSourceId,
+                    minorVariantRootSourceRef,
+                    overprintRootSourceId,
+                    overprintRootSourceRef,
+                    updatedCatalogs,
+                )
             if (updated != null) {
                 loadItem(updated.id)
             }
@@ -417,13 +443,14 @@ class ItemDetailsViewModel(
         val fieldName = _state.value.tagsFieldName
         viewModelScope.launch {
             val useCase = org.edranor.omnix.feature.catalog.domain.usecase.UpdateItemDetailsUseCase(referenceItemsRepository)
-            val updated = useCase.toggleTag(
-                currentItem,
-                _state.value.validationRules,
-                fieldName,
-                tag,
-                assign
-            )
+            val updated =
+                useCase.toggleTag(
+                    currentItem,
+                    _state.value.validationRules,
+                    fieldName,
+                    tag,
+                    assign,
+                )
             if (updated != null) {
                 loadItem(updated.id)
             }
@@ -439,6 +466,8 @@ class ItemDetailsViewModel(
             try {
                 imageManagementUseCases?.addImage(currentItem.id, imageData, isAltImage)
                 loadItem(currentItem.id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiEvents.emit("Error adding image to DB: ${e.message}")
             }
@@ -454,6 +483,8 @@ class ItemDetailsViewModel(
                 imageManagementUseCases?.toggleAltImage(imageId, isAltImage)
                 val images = referenceItemsRepository.getImagesForReferenceItem(_state.value.item?.id ?: "").firstOrNull() ?: emptyList()
                 dispatch(Action.ItemImagesLoaded(images))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiEvents.emit("Failed to update watermark: ${e.message}")
             }

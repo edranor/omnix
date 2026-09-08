@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.catalog.domain
 
 import org.edranor.omnix.database.GetReferenceItemsPaged
+import org.edranor.omnix.feature.catalog.data.toDomainModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

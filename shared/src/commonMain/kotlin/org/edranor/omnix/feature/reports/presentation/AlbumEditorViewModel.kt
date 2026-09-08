@@ -42,20 +42,31 @@ class AlbumEditorViewModel(
 
     sealed interface Intent {
         data class LoadAlbum(val id: String) : Intent
+
         data class UpdateAlbum(val updatedAlbum: AlbumModel) : Intent
+
         data class AddPage(val albumId: String) : Intent
+
         data class UpdatePage(val page: PageModel) : Intent
+
         data class DeletePage(val pageId: String) : Intent
+
         data object GeneratePdf : Intent
+
         data object ClearMessage : Intent
     }
 
     sealed interface Action {
         data class AlbumLoaded(val album: AlbumModel?, val pages: List<PageModel>) : Action
+
         data class AlbumUpdated(val album: AlbumModel) : Action
+
         data class PagesUpdated(val pages: List<PageModel>) : Action
+
         data class TemplatesLoaded(val templates: List<String>) : Action
-        data class DatasetsLoaded(val datasets: List<org.edranor.omnix.database.Saved_dataset>) : Action
+
+        data class DatasetsLoaded(val datasets: List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>) : Action
+
         data class SetMessage(val message: String?) : Action
     }
 
@@ -68,8 +79,8 @@ class AlbumEditorViewModel(
     private val _templates = MutableStateFlow<List<String>>(emptyList())
     val templates: StateFlow<List<String>> = _templates.asStateFlow()
 
-    private val _datasets = MutableStateFlow<List<org.edranor.omnix.database.Saved_dataset>>(emptyList())
-    val datasets: StateFlow<List<org.edranor.omnix.database.Saved_dataset>> = _datasets.asStateFlow()
+    private val _datasets = MutableStateFlow<List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>>(emptyList())
+    val datasets: StateFlow<List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>> = _datasets.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()

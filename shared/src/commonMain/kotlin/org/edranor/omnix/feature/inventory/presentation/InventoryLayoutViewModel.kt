@@ -87,6 +87,8 @@ class InventoryLayoutViewModel(
                     }.map { it.name }
                 schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
                 schemaLabels = fields.associate { it.name to (it.label ?: it.name) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Ignore parse errors
             }
@@ -116,33 +118,6 @@ class InventoryLayoutViewModel(
                 }
             ) {
                 schemaAvailableCols = listOfNotNull(TableColumn.availableStaticColumns.find { it.internalName == "image" }) + schemaAvailableCols
-            }
-
-            var schemaDefaultCols =
-                emptyList<String>() // Replaced CategoryDefaultsManager
-                    .distinct().mapNotNull { id ->
-                        val allAvailable = TableColumn.availableStaticColumns + TableColumn.availableInventoryColumns
-                        val staticCol = allAvailable.find { it.id == id }
-                        if (staticCol != null) {
-                            staticCol
-                        } else {
-                            val dynName = id
-                            if (allAvailable.any { it.internalName.equals(dynName, ignoreCase = true) }) {
-                                null
-                            } else {
-                                TableColumn.DynamicDetail(
-                                    dynName,
-                                    aliases = schemaDynamicAliases[dynName] ?: emptyList(),
-                                    label = schemaLabels[dynName] ?: dynName,
-                                )
-                            }
-                        }
-                    }
-            if (schemaDefaultCols.none {
-                    it.internalName == "image"
-                }
-            ) {
-                schemaDefaultCols = listOfNotNull(TableColumn.availableStaticColumns.find { it.internalName == "image" }) + schemaDefaultCols
             }
 
             val allCols = schemaAvailableCols // We use schema available cols as all cols directly now
@@ -203,6 +178,8 @@ class InventoryLayoutViewModel(
                     editSettings = editSettings,
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
             // Ignore
@@ -224,6 +201,8 @@ class InventoryLayoutViewModel(
                     ignoredKeys = fields.filter { it.ignored }.map { it.name }.toSet() + fields.flatMap { it.import_aliases ?: emptyList() }.toSet()
                     schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
                     schemaLabels = fields.associate { it.name to (it.label ?: it.name) }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                 }
 

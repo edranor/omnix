@@ -134,6 +134,8 @@ class TemplateManagementViewModel(
                 } else {
                     _errorMessage.value = "Failed to generate sample PDF: ${result.message}"
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _errorMessage.value = "Error generating sample: ${e.message}"
             }
@@ -153,6 +155,8 @@ class TemplateManagementViewModel(
                 } else {
                     _templates.value = emptyList()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _errorMessage.value = "Failed to load templates: ${e.message}"
             }
@@ -180,6 +184,8 @@ class TemplateManagementViewModel(
                 } else {
                     _errorMessage.value = "Failed to create template. It may already exist."
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _errorMessage.value = "Error creating template: ${e.message}"
             }
@@ -206,6 +212,8 @@ class TemplateManagementViewModel(
                 if (!success) {
                     _errorMessage.value = "Failed to open template. Please check your Text Editor Executable Path in Settings."
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _errorMessage.value = "Error opening template: ${e.message}"
             }
@@ -225,6 +233,8 @@ class TemplateManagementViewModel(
                 } else {
                     _errorMessage.value = "Failed to delete template."
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _errorMessage.value = "Error deleting template: ${e.message}"
             }

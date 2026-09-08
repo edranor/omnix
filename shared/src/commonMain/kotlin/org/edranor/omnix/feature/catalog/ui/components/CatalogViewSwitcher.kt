@@ -2,16 +2,16 @@ package org.edranor.omnix.feature.catalog.ui.components
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.ui.components.table.DataTableView
 import org.edranor.omnix.feature.catalog.ui.CatalogCardView
 import org.edranor.omnix.feature.catalog.ui.CatalogGalleryView
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import org.edranor.omnix.ui.components.table.ColumnAlignment
+import org.edranor.omnix.ui.components.table.DataTableView
 import org.edranor.omnix.ui.components.table.LayoutMode
 import org.edranor.omnix.ui.components.table.LayoutState
 import org.edranor.omnix.ui.components.table.TableColumn
-import org.edranor.omnix.ui.components.table.ColumnAlignment
-import org.edranor.omnix.core.domain.tools.CustomTool
-import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 
 @Composable
 fun CatalogViewSwitcher(

@@ -17,11 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import omnix.shared.generated.resources.Res
+import omnix.shared.generated.resources.search_by_title_or_year
 import org.edranor.omnix.domain.query.QueryExpr
 import org.edranor.omnix.theme.Dimens
 import org.jetbrains.compose.resources.stringResource
-import omnix.shared.generated.resources.Res
-import omnix.shared.generated.resources.search_by_title_or_year
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,9 +36,10 @@ fun CatalogSearchBar(
     val trailingIcons: @Composable () -> Unit = {
         Row {
             TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                    positioning = TooltipAnchorPosition.Above,
-                ),
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = TooltipAnchorPosition.Above,
+                    ),
                 tooltip = {
                     PlainTooltip {
                         Text(if (searchModeRawText) "Switch to Visual Search" else "Switch to Raw Query")
@@ -54,9 +55,10 @@ fun CatalogSearchBar(
 
             if (searchQuery.isNotEmpty()) {
                 TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                        positioning = TooltipAnchorPosition.Above,
-                    ),
+                    positionProvider =
+                        TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = TooltipAnchorPosition.Above,
+                        ),
                     tooltip = { PlainTooltip { Text("Clear search") } },
                     state = rememberTooltipState(),
                 ) {
@@ -66,9 +68,10 @@ fun CatalogSearchBar(
                 }
             }
             TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                    positioning = TooltipAnchorPosition.Above,
-                ),
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = TooltipAnchorPosition.Above,
+                    ),
                 tooltip = { PlainTooltip { Text("Search Builder") } },
                 state = rememberTooltipState(),
             ) {
@@ -95,11 +98,12 @@ fun CatalogSearchBar(
             modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium).clickable { onShowAdvancedSearch() },
             readOnly = true,
             enabled = false,
-            colors = OutlinedTextFieldDefaults.colors(
-                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
+            colors =
+                OutlinedTextFieldDefaults.colors(
+                    disabledBorderColor = MaterialTheme.colorScheme.outline,
+                    disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                    disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
             placeholder = {
                 if (searchChips.isEmpty()) {
                     Text(stringResource(Res.string.search_by_title_or_year))
@@ -129,14 +133,18 @@ fun CatalogSearchBar(
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Text(item.field, fontWeight = FontWeight.Bold)
-                                            Text(" ${item.operator} ", color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
-                                            val displayValue = if (item.value is Double && item.value % 1.0 == 0.0) {
-                                                item.value.toLong().toString()
-                                            } else if (item.value is Float && item.value % 1.0f == 0.0f) {
-                                                item.value.toLong().toString()
-                                            } else {
-                                                item.value.toString()
-                                            }
+                                            Text(
+                                                " ${item.operator} ",
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                                            )
+                                            val displayValue =
+                                                if (item.value is Double && item.value % 1.0 == 0.0) {
+                                                    item.value.toLong().toString()
+                                                } else if (item.value is Float && item.value % 1.0f == 0.0f) {
+                                                    item.value.toLong().toString()
+                                                } else {
+                                                    item.value.toString()
+                                                }
                                             Text(displayValue)
                                         }
                                     }

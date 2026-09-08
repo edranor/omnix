@@ -45,6 +45,8 @@ class DefaultGradingViewModel(
         try {
             gradingDefaultsManager.saveConfig(_state.value.config)
             _state.update { it.copy(error = null, isSaved = true) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _state.update { it.copy(error = "Save failed: ${e.message}", isSaved = false) }
         }
