@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
@@ -35,6 +36,27 @@ data class BlueprintConfigSelection(
     val includeInventoryEditLayout: Boolean = true,
 )
 
+data class BlueprintManagerViewState(
+    val categories: List<CategoryModel> = emptyList(),
+    val selectedCategoryId: String? = null,
+    val statusMessage: String? = null,
+)
+
+sealed interface BlueprintManagerIntent {
+    data class SelectCategory(val id: String?) : BlueprintManagerIntent
+    object ClearStatus : BlueprintManagerIntent
+    data class ExportBlueprint(val categoryId: String, val selection: BlueprintConfigSelection) : BlueprintManagerIntent
+    data class ApplyBlueprintImport(val categoryId: String, val layouts: CategoryLayouts, val selection: BlueprintConfigSelection) : BlueprintManagerIntent
+    data class CategoriesUpdated(val categories: List<CategoryModel>) : BlueprintManagerIntent
+}
+
+sealed interface BlueprintManagerAction {
+    data class UpdateCategories(val categories: List<CategoryModel>) : BlueprintManagerAction
+    data class CategorySelected(val id: String?) : BlueprintManagerAction
+    object StatusCleared : BlueprintManagerAction
+    data class StatusUpdated(val message: String?) : BlueprintManagerAction
+}
+
 class BlueprintManagerViewModel(
     private val categoriesRepository: CategoriesRepository?,
     private val settingsRepository: SettingsRepository?,
@@ -44,33 +66,58 @@ class BlueprintManagerViewModel(
     private val defaultsManager = LayoutDefaultsManager()
     private val launcher = ExternalToolsLauncher()
 
-    val categories: StateFlow<List<CategoryModel>> =
-        categoriesRepository?.getAllCategories()?.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-            ?: MutableStateFlow(emptyList())
+    private val _state = MutableStateFlow(BlueprintManagerViewState())
+    val state: StateFlow<BlueprintManagerViewState> = _state.asStateFlow()
 
-    private val _selectedCategoryId = MutableStateFlow<String?>(null)
-    val selectedCategoryId = _selectedCategoryId.asStateFlow()
+    init {
+        viewModelScope.launch {
+            categoriesRepository?.getAllCategories()?.collect { cats ->
+                processIntent(BlueprintManagerIntent.CategoriesUpdated(cats))
+            }
+        }
+    }
 
-    private val _statusMessage = MutableStateFlow<String?>(null)
-    val statusMessage = _statusMessage.asStateFlow()
+    fun processIntent(intent: BlueprintManagerIntent) {
+        when (intent) {
+            is BlueprintManagerIntent.CategoriesUpdated -> reduce(BlueprintManagerAction.UpdateCategories(intent.categories))
+            is BlueprintManagerIntent.SelectCategory -> reduce(BlueprintManagerAction.CategorySelected(intent.id))
+            is BlueprintManagerIntent.ClearStatus -> reduce(BlueprintManagerAction.StatusCleared)
+            is BlueprintManagerIntent.ExportBlueprint -> handleExportBlueprint(intent.categoryId, intent.selection)
+            is BlueprintManagerIntent.ApplyBlueprintImport -> handleApplyBlueprintImport(intent.categoryId, intent.layouts, intent.selection)
+        }
+    }
+
+    private fun reduce(action: BlueprintManagerAction) {
+        _state.update { currentState ->
+            when (action) {
+                is BlueprintManagerAction.UpdateCategories -> currentState.copy(categories = action.categories)
+                is BlueprintManagerAction.CategorySelected -> currentState.copy(selectedCategoryId = action.id, statusMessage = null)
+                is BlueprintManagerAction.StatusCleared -> currentState.copy(statusMessage = null)
+                is BlueprintManagerAction.StatusUpdated -> currentState.copy(statusMessage = action.message)
+            }
+        }
+    }
 
     fun selectCategory(id: String?) {
-        _selectedCategoryId.value = id
-        _statusMessage.value = null
+        processIntent(BlueprintManagerIntent.SelectCategory(id))
     }
 
     fun clearStatus() {
-        _statusMessage.value = null
+        processIntent(BlueprintManagerIntent.ClearStatus)
     }
 
-    fun exportBlueprint(
+    fun exportBlueprint(categoryId: String, selection: BlueprintConfigSelection) {
+        processIntent(BlueprintManagerIntent.ExportBlueprint(categoryId, selection))
+    }
+
+    private fun handleExportBlueprint(
         categoryId: String,
         selection: BlueprintConfigSelection,
     ) {
         viewModelScope.launch(Dispatchers.Default) {
-            val category = categoriesRepository?.getCategoryById(categoryId)
+            val category = _state.value.categories.find { it.id == categoryId }
             if (category == null) {
-                _statusMessage.value = "Category not found."
+                reduce(BlueprintManagerAction.StatusUpdated("Category not found."))
                 return@launch
             }
 
@@ -107,9 +154,9 @@ class BlueprintManagerViewModel(
             try {
                 val customPath = settingsRepository?.defaultLayoutsLocation?.value
                 defaultsManager.exportLayouts(category.name, categoryLayouts, customPath)
-                _statusMessage.value = "Successfully exported blueprints for ${category.name}."
+                reduce(BlueprintManagerAction.StatusUpdated("Successfully exported blueprints for ${category.name}."))
             } catch (e: Exception) {
-                _statusMessage.value = "Export failed: ${e.message}"
+                reduce(BlueprintManagerAction.StatusUpdated("Export failed: ${e.message}"))
             }
         }
     }
@@ -137,11 +184,19 @@ class BlueprintManagerViewModel(
         layouts: CategoryLayouts,
         selection: BlueprintConfigSelection,
     ) {
+        processIntent(BlueprintManagerIntent.ApplyBlueprintImport(categoryId, layouts, selection))
+    }
+
+    private fun handleApplyBlueprintImport(
+        categoryId: String,
+        layouts: CategoryLayouts,
+        selection: BlueprintConfigSelection,
+    ) {
         viewModelScope.launch(Dispatchers.Default) {
-            val category = categoriesRepository?.getCategoryById(categoryId) ?: return@launch
+            val category = _state.value.categories.find { it.id == categoryId } ?: return@launch
 
             if (selection.includeSchema && !layouts.schemaDefinition.isNullOrBlank()) {
-                categoriesRepository.updateCategory(
+                categoriesRepository?.updateCategory(
                     id = category.id,
                     code = category.code,
                     name = category.name,
@@ -170,7 +225,8 @@ class BlueprintManagerViewModel(
             if (selection.includeInventoryDetailLayout) applyLayout(LayoutScope.INVENTORY_DETAILS)
             if (selection.includeInventoryEditLayout) applyLayout(LayoutScope.INVENTORY_EDIT)
 
-            _statusMessage.value = "Successfully imported selected blueprints for ${category.name}."
+            reduce(BlueprintManagerAction.StatusUpdated("Successfully imported selected blueprints for ${category.name}."))
         }
     }
 }
+

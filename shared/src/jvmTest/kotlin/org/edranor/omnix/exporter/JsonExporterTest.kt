@@ -54,7 +54,7 @@ class JsonExporterTest {
                 DataSourcesRepository(database),
                 PublishersRepository(database),
                 org.edranor.omnix.data.repository.DatabaseSettingsRepository(database),
-                org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database),
             )
     }
 

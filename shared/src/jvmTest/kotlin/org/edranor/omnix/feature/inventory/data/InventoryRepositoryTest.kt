@@ -52,7 +52,7 @@ class InventoryRepositoryTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
-        repository = InventoryRepository(database, driver, testDispatcher)
+        repository = InventoryRepository(database, testDispatcher)
     }
 
     @After
@@ -176,11 +176,10 @@ class InventoryRepositoryTest {
             repository.insertInventoryItem(item)
 
             val results =
-                repository.searchByAstPaged(
-                    ast = null,
+                repository.searchInventoryItemsPaged(
+                    query = "",
                     limit = 10,
                     offset = 0,
-                    categoryId = null,
                 )
 
             assertEquals(1, results.size)
@@ -203,7 +202,7 @@ class InventoryRepositoryTest {
                 )
             repository.insertInventoryItem(item)
 
-            val count = repository.searchByAstCount(ast = null, categoryId = null)
+            val count = repository.searchInventoryItemsCount(query = "", categoryId = null)
             assertTrue(count >= 1L)
         }
 }

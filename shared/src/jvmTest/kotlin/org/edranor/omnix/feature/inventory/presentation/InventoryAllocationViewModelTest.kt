@@ -67,7 +67,7 @@ class InventoryAllocationViewModelTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
-        inventoryRepository = InventoryRepository(database, driver, testDispatcher)
+        inventoryRepository = InventoryRepository(database, testDispatcher)
         conditionsRepository = ConditionsRepository(database, testDispatcher)
         val categoriesRepository =
             org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
@@ -76,7 +76,7 @@ class InventoryAllocationViewModelTest {
                 null,
                 testDispatcher,
             )
-        val referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+        val referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, testDispatcher)
 
         viewModel =
             InventoryAllocationViewModel(
@@ -126,7 +126,7 @@ class InventoryAllocationViewModelTest {
                     defaultCatalogName = null,
                     details = emptyMap(),
                 )
-            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, testDispatcher)
             refItemsRepository.insertReferenceItem(refItem)
 
             database.collectiblesQueries.insertLocation("loc1", null, "BOX", "Box 1", null)

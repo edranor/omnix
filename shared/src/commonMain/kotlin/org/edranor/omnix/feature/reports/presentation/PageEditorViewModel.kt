@@ -103,21 +103,7 @@ class PageEditorViewModel(
         viewModelScope.launch {
             val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id
             if (catId != null) {
-                val sortQuery = _pickerDataset.value?.sortQuery ?: ""
-                val sortAst = org.edranor.omnix.domain.query.SortParser(sortQuery).parse()
-
-                val newItems =
-                    if (query.isBlank()) {
-                        referenceItemsRepository.searchByAstPaged(null, 100, 0, catId, sortAst)
-                    } else {
-                        try {
-                            val ast = QueryParser(query).parse() ?: throw IllegalArgumentException("Empty parse result")
-                            referenceItemsRepository.searchByAstPaged(ast, 100, 0, catId, sortAst)
-                        } catch (e: Exception) {
-                            println("Search parse error: ${e.message}, falling back to legacy search.")
-                            referenceItemsRepository.searchReferenceItemsPaged(query, 100, 0, catId).firstOrNull() ?: emptyList()
-                        }
-                    }
+                val newItems = referenceItemsRepository.searchReferenceItemsPaged(query, 100, 0, catId).firstOrNull() ?: emptyList()
                 _pickerItems.value = newItems
             } else {
                 _pickerItems.value = emptyList()

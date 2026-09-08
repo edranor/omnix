@@ -63,7 +63,7 @@ class LocationManagementViewModelTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
-        repository = InventoryRepository(database, driver, testDispatcher)
+        repository = InventoryRepository(database, testDispatcher)
         viewModel = LocationManagementViewModel(repository)
     }
 

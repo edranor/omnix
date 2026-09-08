@@ -48,7 +48,7 @@ class ReferenceItemsRepositoryTest {
         database = OmnixDatabase(driver)
 
         val testDispatcher = UnconfinedTestDispatcher()
-        repository = ReferenceItemsRepository(database, driver, testDispatcher)
+        repository = ReferenceItemsRepository(database, testDispatcher)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
     }
 
@@ -353,10 +353,7 @@ class ReferenceItemsRepositoryTest {
             repository.insertReferenceItem(createDummyItem("ast-1", "Apple Stamp 1999").copy(issueYear = 1999))
             repository.insertReferenceItem(createDummyItem("ast-2", "Apple Stamp 2000").copy(issueYear = 2000))
 
-            val ast = kotlin.test.assertNotNull(org.edranor.omnix.domain.query.QueryParser("year:1999").parse())
-
-            val count = repository.searchByAstCount(ast, "cat1")
-            assertEquals(1L, count)
+            assertEquals(1L, repository.searchReferenceItemsCount("1999", "cat1").first())
         }
 
     @Test

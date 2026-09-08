@@ -20,23 +20,8 @@ class ExportUseCases(
         sortQueryStr: String,
     ): List<ReferenceItemModel> {
         val limit = Long.MAX_VALUE
-        val sortAst =
-            try {
-                SortParser(sortQueryStr).parse() ?: emptyList()
-            } catch (e: Exception) {
-                emptyList()
-            }
-
-        return if (query.isBlank()) {
-            repository.searchByAstPaged(null, limit, 0, catId, sortAst)
-        } else {
-            try {
-                val ast = QueryParser(query).parse() ?: throw IllegalArgumentException("Empty parse result")
-                repository.searchByAstPaged(ast, limit, 0, catId, sortAst)
-            } catch (e: Exception) {
-                repository.searchReferenceItemsPaged(query, limit, 0, catId).firstOrNull() ?: emptyList()
-            }
-        }
+        
+        return repository.searchReferenceItemsPaged(query, limit, 0, catId).firstOrNull() ?: emptyList()
     }
 
     suspend fun exportCsv(

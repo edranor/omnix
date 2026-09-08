@@ -23,6 +23,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -136,7 +137,8 @@ class ItemDetailsViewModel(
         categoryId: String?,
     ) {
         viewModelScope.launch {
-            val ids = referenceItemsRepository.getMatchingItemIds(query, sortQuery, categoryId)
+            val items = referenceItemsRepository.searchReferenceItemsPaged(query, Long.MAX_VALUE, 0, categoryId).firstOrNull() ?: emptyList()
+            val ids = items.map { it.id }
             val currentItem = _state.value.item
             val idx = if (currentItem != null) ids.indexOf(currentItem.id) else -1
             _state.update { it.copy(navigationState = NavigationState(currentIndex = idx, total = ids.size, itemIds = ids)) }

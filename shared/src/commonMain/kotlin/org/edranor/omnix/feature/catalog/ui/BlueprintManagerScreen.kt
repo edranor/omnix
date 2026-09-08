@@ -23,9 +23,10 @@ fun BlueprintManagerScreen(
     modifier: Modifier = Modifier,
     onClose: () -> Unit = {},
 ) {
-    val categories by viewModel.categories.collectAsState()
-    val selectedCategoryId by viewModel.selectedCategoryId.collectAsState()
-    val statusMessage by viewModel.statusMessage.collectAsState()
+    val state by viewModel.state.collectAsState()
+    val categories = state.categories
+    val selectedCategoryId = state.selectedCategoryId
+    val statusMessage = state.statusMessage
     val coroutineScope = rememberCoroutineScope()
 
     val selectedCategory = categories.find { it.id == selectedCategoryId }

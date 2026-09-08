@@ -47,7 +47,7 @@ class AlbumAutoLayoutEngineTest {
         database = OmnixDatabase(driver)
 
         val testDispatcher = UnconfinedTestDispatcher()
-        repository = ReferenceItemsRepository(database, driver, testDispatcher)
+        repository = ReferenceItemsRepository(database, testDispatcher)
         engine = AlbumAutoLayoutEngine(repository)
     }
 

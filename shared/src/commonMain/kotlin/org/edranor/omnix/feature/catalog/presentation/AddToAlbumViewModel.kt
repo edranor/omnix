@@ -22,6 +22,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.data.repository.SettingsRepository
@@ -38,6 +39,31 @@ data class AddToAlbumViewState(
     val isConfirmMode: Boolean = false,
 )
 
+sealed interface AddToAlbumIntent {
+    object LoadInitialState : AddToAlbumIntent
+    data class SelectAlbum(val albumId: String) : AddToAlbumIntent
+    data class SelectPage(val pageId: String) : AddToAlbumIntent
+    object EnterSelectionMode : AddToAlbumIntent
+    data class AddReferenceItemToPage(val referenceItemId: String, val inventoryItemId: String?, val onSuccess: () -> Unit) : AddToAlbumIntent
+}
+
+sealed interface AddToAlbumAction {
+    data class InitialStateLoaded(
+        val albums: List<AlbumModel>,
+        val pages: List<PageModel>,
+        val selectedAlbum: AlbumModel?,
+        val selectedPage: PageModel?,
+        val isConfirmMode: Boolean
+    ) : AddToAlbumAction
+    data class AlbumSelected(
+        val selectedAlbum: AlbumModel,
+        val pages: List<PageModel>,
+        val selectedPage: PageModel?
+    ) : AddToAlbumAction
+    data class PageSelected(val selectedPage: PageModel?) : AddToAlbumAction
+    object SelectionModeEntered : AddToAlbumAction
+}
+
 class AddToAlbumViewModel(
     private val albumRepository: AlbumRepository,
     private val settingsRepository: SettingsRepository,
@@ -46,13 +72,45 @@ class AddToAlbumViewModel(
     val state: StateFlow<AddToAlbumViewState> = _state.asStateFlow()
 
     init {
-        loadInitialState()
+        processIntent(AddToAlbumIntent.LoadInitialState)
     }
 
-    private fun loadInitialState() {
+    fun processIntent(intent: AddToAlbumIntent) {
+        when (intent) {
+            is AddToAlbumIntent.LoadInitialState -> handleLoadInitialState()
+            is AddToAlbumIntent.SelectAlbum -> handleSelectAlbum(intent.albumId)
+            is AddToAlbumIntent.SelectPage -> handleSelectPage(intent.pageId)
+            is AddToAlbumIntent.EnterSelectionMode -> reduce(AddToAlbumAction.SelectionModeEntered)
+            is AddToAlbumIntent.AddReferenceItemToPage -> handleAddReferenceItemToPage(intent.referenceItemId, intent.inventoryItemId, intent.onSuccess)
+        }
+    }
+
+    private fun reduce(action: AddToAlbumAction) {
+        _state.update { currentState ->
+            when (action) {
+                is AddToAlbumAction.InitialStateLoaded -> currentState.copy(
+                    albums = action.albums,
+                    pages = action.pages,
+                    selectedAlbum = action.selectedAlbum,
+                    selectedPage = action.selectedPage,
+                    isConfirmMode = action.isConfirmMode,
+                )
+                is AddToAlbumAction.AlbumSelected -> currentState.copy(
+                    selectedAlbum = action.selectedAlbum,
+                    pages = action.pages,
+                    selectedPage = action.selectedPage,
+                )
+                is AddToAlbumAction.PageSelected -> currentState.copy(
+                    selectedPage = action.selectedPage,
+                )
+                is AddToAlbumAction.SelectionModeEntered -> currentState.copy(isConfirmMode = false)
+            }
+        }
+    }
+
+    private fun handleLoadInitialState() {
         viewModelScope.launch {
             val allAlbums = albumRepository.getAllAlbums()
-            _state.value = _state.value.copy(albums = allAlbums)
 
             if (allAlbums.isNotEmpty()) {
                 val lastAlbumId = settingsRepository.lastSelectedAlbumId.value
@@ -60,57 +118,67 @@ class AddToAlbumViewModel(
 
                 var initialAlbum = allAlbums.find { it.id == lastAlbumId }
                 var initialPage: PageModel? = null
+                var pages = emptyList<PageModel>()
+                var isConfirmMode = false
 
                 if (initialAlbum != null) {
-                    val albumPages = albumRepository.getPagesForAlbum(initialAlbum.id)
-                    _state.value = _state.value.copy(pages = albumPages)
-                    initialPage = albumPages.find { it.id == lastPageId }
+                    pages = albumRepository.getPagesForAlbum(initialAlbum.id)
+                    initialPage = pages.find { it.id == lastPageId }
 
                     if (initialPage != null) {
-                        // Both album and page exist from previous selection, show confirm mode
-                        _state.value = _state.value.copy(isConfirmMode = true)
-                    } else if (albumPages.isNotEmpty()) {
-                        initialPage = albumPages.first()
+                        isConfirmMode = true
+                    } else if (pages.isNotEmpty()) {
+                        initialPage = pages.first()
                     }
                 } else {
                     initialAlbum = allAlbums.first()
-                    val albumPages = albumRepository.getPagesForAlbum(initialAlbum.id)
-                    _state.value = _state.value.copy(pages = albumPages)
-                    initialPage = albumPages.firstOrNull()
+                    pages = albumRepository.getPagesForAlbum(initialAlbum.id)
+                    initialPage = pages.firstOrNull()
                 }
 
-                _state.value = _state.value.copy(selectedAlbum = initialAlbum, selectedPage = initialPage)
+                reduce(AddToAlbumAction.InitialStateLoaded(allAlbums, pages, initialAlbum, initialPage, isConfirmMode))
+            } else {
+                reduce(AddToAlbumAction.InitialStateLoaded(allAlbums, emptyList(), null, null, false))
             }
         }
     }
 
     fun selectAlbum(albumId: String) {
+        processIntent(AddToAlbumIntent.SelectAlbum(albumId))
+    }
+
+    private fun handleSelectAlbum(albumId: String) {
         viewModelScope.launch {
             val album = _state.value.albums.find { it.id == albumId } ?: return@launch
             val albumPages = albumRepository.getPagesForAlbum(album.id)
-            _state.value =
-                _state.value.copy(
-                    selectedAlbum = album,
-                    pages = albumPages,
-                    selectedPage = albumPages.firstOrNull(),
-                )
+            reduce(AddToAlbumAction.AlbumSelected(album, albumPages, albumPages.firstOrNull()))
         }
     }
 
     fun selectPage(pageId: String) {
-        _state.value =
-            _state.value.copy(
-                selectedPage = _state.value.pages.find { it.id == pageId },
-            )
+        processIntent(AddToAlbumIntent.SelectPage(pageId))
+    }
+
+    private fun handleSelectPage(pageId: String) {
+        val page = _state.value.pages.find { it.id == pageId }
+        reduce(AddToAlbumAction.PageSelected(page))
     }
 
     fun enterSelectionMode() {
-        _state.value = _state.value.copy(isConfirmMode = false)
+        processIntent(AddToAlbumIntent.EnterSelectionMode)
     }
 
     fun addReferenceItemToPage(
         referenceItemId: String,
         inventoryItemId: String? = null,
+        onSuccess: () -> Unit,
+    ) {
+        processIntent(AddToAlbumIntent.AddReferenceItemToPage(referenceItemId, inventoryItemId, onSuccess))
+    }
+
+    private fun handleAddReferenceItemToPage(
+        referenceItemId: String,
+        inventoryItemId: String?,
         onSuccess: () -> Unit,
     ) {
         val pageId = _state.value.selectedPage?.id ?: return

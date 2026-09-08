@@ -70,7 +70,7 @@ class DenominationsViewModelTest {
 
         countriesRepository = CountriesRepository(database, testDispatcher)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
-        referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
+        referenceItemsRepository = ReferenceItemsRepository(database, testDispatcher)
 
         viewModel = DenominationsViewModel(countriesRepository, categoriesRepository, referenceItemsRepository, testDispatcher)
     }

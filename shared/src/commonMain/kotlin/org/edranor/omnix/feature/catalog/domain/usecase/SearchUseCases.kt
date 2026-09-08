@@ -16,12 +16,7 @@ class SearchUseCases(
     ): List<ReferenceItemModel> {
         if (query.isBlank()) return emptyList()
         return try {
-            val ast = QueryParser(query).parse()
-            if (ast != null) {
-                repository.searchByAstPaged(ast, 50, 0, categoryId, emptyList())
-            } else {
-                repository.searchReferenceItemsPaged(query, 50, 0, categoryId).firstOrNull() ?: emptyList()
-            }
+            repository.searchReferenceItemsPaged(query, 50, 0, categoryId).firstOrNull() ?: emptyList()
         } catch (e: Exception) {
             repository.searchReferenceItemsPaged(query, 50, 0, categoryId).firstOrNull() ?: emptyList()
         }
@@ -35,8 +30,7 @@ class SearchUseCases(
             return repository.getReferenceItemsCount(categoryId).firstOrNull() ?: 0L
         }
         return try {
-            val ast = QueryParser(query).parse() ?: throw IllegalArgumentException("Empty parse result")
-            repository.searchByAstCount(ast, categoryId)
+            repository.searchReferenceItemsCount(query, categoryId).firstOrNull() ?: 0L
         } catch (e: Exception) {
             repository.searchReferenceItemsCount(query, categoryId).firstOrNull() ?: 0L
         }
@@ -49,21 +43,6 @@ class SearchUseCases(
         pageSize: Long,
         offset: Long,
     ): List<ReferenceItemModel> {
-        val sortAst =
-            try {
-                SortParser(sortQueryStr).parse() ?: emptyList()
-            } catch (e: Exception) {
-                emptyList()
-            }
-        if (query.isBlank()) {
-            return repository.searchByAstPaged(null, pageSize, offset, categoryId, sortAst)
-        } else {
-            return try {
-                val ast = QueryParser(query).parse() ?: throw IllegalArgumentException("Empty parse result")
-                repository.searchByAstPaged(ast, pageSize, offset, categoryId, sortAst)
-            } catch (e: Exception) {
-                repository.searchReferenceItemsPaged(query, pageSize, offset, categoryId).firstOrNull() ?: emptyList()
-            }
-        }
+        return repository.searchReferenceItemsPaged(query, pageSize, offset, categoryId).firstOrNull() ?: emptyList()
     }
 }

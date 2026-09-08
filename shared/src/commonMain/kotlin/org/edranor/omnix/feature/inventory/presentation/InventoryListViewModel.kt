@@ -120,22 +120,16 @@ class InventoryListViewModel(
             _state.value = _state.value.copy(currentPage = 0)
             _state.map { it.currentPage }.distinctUntilChanged().map { page ->
                 val offset = page * pageSize
-                val sortAst = org.edranor.omnix.domain.query.SortParser(queryState.sortQuery).parse()
 
                 val newItems =
                     if (queryState.query.isBlank()) {
-                        repository?.searchByAstPaged(null, pageSize, offset, queryState.categoryId, sortAst)
+                        repository?.searchInventoryItemsPaged(queryState.query, pageSize, offset, queryState.categoryId)
                             ?: emptyList<InventoryItemDetailsModel>()
                     } else {
                         try {
-                            val ast =
-                                org.edranor.omnix.domain.query.QueryParser(queryState.query)
-                                    .parse()
-                                    ?: throw IllegalArgumentException("Empty parse result")
-                            repository?.searchByAstPaged(ast, pageSize, offset, queryState.categoryId, sortAst)
+                            repository?.searchInventoryItemsPaged(queryState.query, pageSize, offset, queryState.categoryId)
                                 ?: emptyList<InventoryItemDetailsModel>()
                         } catch (e: Exception) {
-                            println("Search parse error: ${e.message}")
                             emptyList<InventoryItemDetailsModel>()
                         }
                     }
@@ -151,13 +145,10 @@ class InventoryListViewModel(
     ): Long {
         val repo = repository ?: return 0L
         if (query.isBlank()) {
-            return repo.searchByAstCount(null, categoryId)
+            return repo.searchInventoryItemsCount(query, categoryId)
         }
         return try {
-            val ast =
-                org.edranor.omnix.domain.query.QueryParser(query).parse()
-                    ?: throw IllegalArgumentException("Empty parse result")
-            repo.searchByAstCount(ast, categoryId)
+            repo.searchInventoryItemsCount(query, categoryId)
         } catch (e: Exception) {
             0L
         }
@@ -190,18 +181,13 @@ class InventoryListViewModel(
     private suspend fun getAllItemsForExport(): List<InventoryItemDetailsModel> {
         val catId = _state.value.activeCategoryId ?: return emptyList()
         val query = _state.value.searchQuery
-        val sortQueryStr = _state.value.sortQuery
         val limit = Long.MAX_VALUE
-        val sortAst = org.edranor.omnix.domain.query.SortParser(sortQueryStr).parse()
 
         return if (query.isBlank()) {
-            repository?.searchByAstPaged(null, limit, 0, catId, sortAst) ?: emptyList()
+            repository?.searchInventoryItemsPaged(query, limit, 0, catId) ?: emptyList()
         } else {
             try {
-                val ast =
-                    org.edranor.omnix.domain.query.QueryParser(query).parse()
-                        ?: throw IllegalArgumentException("Empty parse result")
-                repository?.searchByAstPaged(ast, limit, 0, catId, sortAst) ?: emptyList()
+                repository?.searchInventoryItemsPaged(query, limit, 0, catId) ?: emptyList()
             } catch (e: Exception) {
                 emptyList()
             }

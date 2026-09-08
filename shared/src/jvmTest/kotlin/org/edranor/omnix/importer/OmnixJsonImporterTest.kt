@@ -49,7 +49,7 @@ class OmnixJsonImporterTest {
                 CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
                 CountriesRepository(database),
                 PublishersRepository(database),
-                ReferenceItemsRepository(database, driver),
+                ReferenceItemsRepository(database),
                 DataSourcesRepository(database),
             )
     }
@@ -115,7 +115,7 @@ class OmnixJsonImporterTest {
             assertEquals(1, result.importedCount)
             assertTrue(result.errors.isEmpty())
 
-            val items = ReferenceItemsRepository(database, driver).getAllReferenceItems().first()
+            val items = ReferenceItemsRepository(database).getAllReferenceItems().first()
             assertEquals(1, items.size)
             assertEquals("Test Stamp JSON", items[0].title)
             assertEquals(2023L, items[0].issueYear)

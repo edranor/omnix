@@ -34,7 +34,7 @@ class ImportOrchestrator(
                             ),
                             org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
                             org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
-                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database),
                             org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
                         )
                     result = importer.importJson(content)
@@ -47,7 +47,7 @@ class ImportOrchestrator(
                             ),
                             org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
                             org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
-                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database),
                             org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
                         )
                     result = importer.importCsv(content)
@@ -60,7 +60,7 @@ class ImportOrchestrator(
                             ),
                             org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                             org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
-                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database),
                         )
                     result = importer.importCsv(content, file.name)
                 }
