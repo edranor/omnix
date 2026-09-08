@@ -81,8 +81,9 @@ fun TemplateManagementScreen(
     onBack: () -> Unit,
     viewModel: TemplateManagementViewModel = koinViewModel(),
 ) {
-    val templates by viewModel.templates.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
+    val state by viewModel.state.collectAsState()
+    val templates = state.templates
+    val errorMessage = state.errorMessage
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var newTemplateName by remember { mutableStateOf("") }
@@ -91,11 +92,11 @@ fun TemplateManagementScreen(
 
     errorMessage?.let { errorText ->
         AlertDialog(
-            onDismissRequest = { viewModel.clearError() },
+            onDismissRequest = { viewModel.processIntent(TemplateManagementViewModel.Action.ClearError) },
             title = { Text("Notice") },
             text = { Text(errorText) },
             confirmButton = {
-                TextButton(onClick = { viewModel.clearError() }) {
+                TextButton(onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.ClearError) }) {
                     Text("OK")
                 }
             },
@@ -128,7 +129,7 @@ fun TemplateManagementScreen(
                                         it.key == Key.Enter
                                     ) {
                                         if (newTemplateName.isNotBlank()) {
-                                            viewModel.createTemplate(newTemplateName)
+                                            viewModel.processIntent(TemplateManagementViewModel.Action.CreateTemplate(newTemplateName))
                                             showCreateDialog = false
                                             newTemplateName = ""
                                         }
@@ -143,7 +144,7 @@ fun TemplateManagementScreen(
             confirmButton = {
                 TextButton(onClick = {
                     if (newTemplateName.isNotBlank()) {
-                        viewModel.createTemplate(newTemplateName)
+                        viewModel.processIntent(TemplateManagementViewModel.Action.CreateTemplate(newTemplateName))
                         showCreateDialog = false
                         newTemplateName = ""
                     }
@@ -166,7 +167,7 @@ fun TemplateManagementScreen(
             text = { Text("Are you sure you want to delete '$targetTemplate'?") },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.deleteTemplate(targetTemplate)
+                    viewModel.processIntent(TemplateManagementViewModel.Action.DeleteTemplate(targetTemplate))
                     templateToDelete = null
                 }) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
@@ -185,7 +186,7 @@ fun TemplateManagementScreen(
             TopAppBar(
                 title = { Text("Manage Templates") },
                 actions = {
-                    IconButton(onClick = { viewModel.loadTemplates() }) {
+                    IconButton(onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.LoadTemplates) }) {
                         Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Refresh")
                     }
                     IconButton(onClick = { showCreateDialog = true }) {
@@ -254,7 +255,7 @@ fun TemplateManagementScreen(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable { viewModel.openTemplate(filename) },
+                                    .clickable { viewModel.processIntent(TemplateManagementViewModel.Action.OpenTemplate(filename)) },
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         ) {
@@ -277,14 +278,14 @@ fun TemplateManagementScreen(
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.weight(1f),
                                 )
-                                IconButton(onClick = { viewModel.generateSamplePdf(filename) }) {
+                                IconButton(onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.GenerateSamplePdf(filename)) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Preview,
                                         contentDescription = "Preview Template",
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
-                                IconButton(onClick = { viewModel.openTemplate(filename) }) {
+                                IconButton(onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.OpenTemplate(filename)) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
                                         contentDescription = "Edit Template",

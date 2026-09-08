@@ -5,63 +5,88 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides
 import org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager
 
+data class ImportOverridesViewState(
+    val availableFiles: List<String> = emptyList(),
+    val selectedFile: String? = null,
+    val currentOverrides: ReferenceDataOverrides = ReferenceDataOverrides()
+)
+
 class ImportOverridesViewModel : ViewModel() {
     private val manager = ReferenceDataOverridesManager()
     private val launcher = ExternalToolsLauncher()
 
-    private val _availableFiles = MutableStateFlow<List<String>>(emptyList())
-    val availableFiles: StateFlow<List<String>> = _availableFiles.asStateFlow()
+    private val _state = MutableStateFlow(ImportOverridesViewState())
+    val state: StateFlow<ImportOverridesViewState> = _state.asStateFlow()
 
-    private val _selectedFile = MutableStateFlow<String?>(null)
-    val selectedFile: StateFlow<String?> = _selectedFile.asStateFlow()
-
-    private val _currentOverrides = MutableStateFlow(ReferenceDataOverrides())
-    val currentOverrides: StateFlow<ReferenceDataOverrides> = _currentOverrides.asStateFlow()
-
-    init {
-        refreshFileList()
+    sealed interface Action {
+        data class SetAvailableFiles(val availableFiles: List<String>) : Action
+        data class SetSelectedFile(val selectedFile: String?) : Action
+        data class SetCurrentOverrides(val currentOverrides: ReferenceDataOverrides) : Action
+        
+        object RefreshFileList : Action
+        data class SelectFile(val filename: String) : Action
+        data class CreateNewFile(val prefix: String) : Action
+        data class UpdateOverrides(val updater: (ReferenceDataOverrides) -> ReferenceDataOverrides) : Action
+        object SaveCurrent : Action
     }
 
-    fun refreshFileList() {
-        viewModelScope.launch {
-            val dir = launcher.getLayoutsDir()
-            val files = launcher.listJsonFiles(dir).filter { it.endsWith("_reference_data.json") }
-            _availableFiles.value = files
-            if (files.isNotEmpty() && _selectedFile.value == null) {
-                selectFile(files.first())
+    init {
+        processIntent(Action.RefreshFileList)
+    }
+
+    fun processIntent(action: Action) {
+        when (action) {
+            is Action.RefreshFileList -> {
+                viewModelScope.launch {
+                    val dir = launcher.getLayoutsDir()
+                    val files = launcher.listJsonFiles(dir).filter { it.endsWith("_reference_data.json") }
+                    _state.update { reduce(it, Action.SetAvailableFiles(files)) }
+                    if (files.isNotEmpty() && _state.value.selectedFile == null) {
+                        processIntent(Action.SelectFile(files.first()))
+                    }
+                }
+            }
+            is Action.SelectFile -> {
+                _state.update { reduce(it, Action.SetSelectedFile(action.filename)) }
+                viewModelScope.launch {
+                    val data = manager.getOverrides(action.filename)
+                    _state.update { reduce(it, Action.SetCurrentOverrides(data)) }
+                }
+            }
+            is Action.CreateNewFile -> {
+                val filename = "${action.prefix}_reference_data.json"
+                _state.update { reduce(it, Action.SetSelectedFile(filename)) }
+                _state.update { reduce(it, Action.SetCurrentOverrides(ReferenceDataOverrides())) }
+                processIntent(Action.SaveCurrent)
+                processIntent(Action.RefreshFileList)
+            }
+            is Action.UpdateOverrides -> {
+                _state.update { reduce(it, Action.SetCurrentOverrides(action.updater(it.currentOverrides))) }
+            }
+            is Action.SaveCurrent -> {
+                val filename = _state.value.selectedFile ?: return
+                viewModelScope.launch {
+                    manager.saveOverrides(_state.value.currentOverrides, filename)
+                }
+            }
+            else -> {
+                _state.update { reduce(it, action) }
             }
         }
     }
 
-    fun selectFile(filename: String) {
-        _selectedFile.value = filename
-        viewModelScope.launch {
-            val data = manager.getOverrides(filename)
-            _currentOverrides.value = data
-        }
-    }
-
-    fun createNewFile(prefix: String) {
-        val filename = "${prefix}_reference_data.json"
-        _selectedFile.value = filename
-        _currentOverrides.value = ReferenceDataOverrides()
-        saveCurrent()
-        refreshFileList()
-    }
-
-    fun updateOverrides(updater: (ReferenceDataOverrides) -> ReferenceDataOverrides) {
-        _currentOverrides.value = updater(_currentOverrides.value)
-    }
-
-    fun saveCurrent() {
-        val filename = _selectedFile.value ?: return
-        viewModelScope.launch {
-            manager.saveOverrides(_currentOverrides.value, filename)
+    private fun reduce(state: ImportOverridesViewState, action: Action): ImportOverridesViewState {
+        return when (action) {
+            is Action.SetAvailableFiles -> state.copy(availableFiles = action.availableFiles)
+            is Action.SetSelectedFile -> state.copy(selectedFile = action.selectedFile)
+            is Action.SetCurrentOverrides -> state.copy(currentOverrides = action.currentOverrides)
+            else -> state
         }
     }
 }

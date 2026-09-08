@@ -84,26 +84,27 @@ fun AlbumListScreen(
     onManageTemplates: () -> Unit,
     viewModel: AlbumListViewModel = koinViewModel(),
 ) {
-    val albums by viewModel.albums.collectAsState()
+    val state by viewModel.state.collectAsState()
+    val albums = state.albums
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var newAlbumName by remember { mutableStateOf("") }
 
     var albumToDelete by remember { mutableStateOf<String?>(null) }
-    val message by viewModel.message.collectAsState()
+    val message = state.message
     val snackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
 
     androidx.compose.runtime.LaunchedEffect(message) {
         message?.let {
             snackbarHostState.showSnackbar(it)
-            viewModel.clearMessage()
+            viewModel.processIntent(AlbumListViewModel.Action.ClearMessage)
         }
     }
 
     var selectedTemplate by remember { mutableStateOf<String?>(null) }
     var templateDropdownExpanded by remember { mutableStateOf(false) }
-    val templates by viewModel.templates.collectAsState()
-    val datasets by viewModel.datasets.collectAsState()
+    val templates = state.templates
+    val datasets = state.datasets
 
     val focusRequester = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
 
@@ -132,7 +133,7 @@ fun AlbumListScreen(
                             KeyboardActions(
                                 onDone = {
                                     if (newAlbumName.isNotBlank()) {
-                                        viewModel.createAlbum(newAlbumName, selectedTemplate)
+                                        viewModel.processIntent(AlbumListViewModel.Action.CreateAlbum(newAlbumName, selectedTemplate))
                                         showCreateDialog = false
                                         newAlbumName = ""
                                         selectedTemplate = null
@@ -185,7 +186,7 @@ fun AlbumListScreen(
             confirmButton = {
                 androidx.compose.material3.Button(onClick = {
                     if (newAlbumName.isNotBlank()) {
-                        viewModel.createAlbum(newAlbumName, selectedTemplate)
+                        viewModel.processIntent(AlbumListViewModel.Action.CreateAlbum(newAlbumName, selectedTemplate))
                         showCreateDialog = false
                         newAlbumName = ""
                         selectedTemplate = null
@@ -220,7 +221,7 @@ fun AlbumListScreen(
             text = { Text("Are you sure you want to delete this album? This cannot be undone.") },
             confirmButton = {
                 TextButton(onClick = {
-                    albumToDelete?.let { viewModel.deleteAlbum(it) }
+                    albumToDelete?.let { viewModel.processIntent(AlbumListViewModel.Action.DeleteAlbum(it)) }
                     albumToDelete = null
                 }) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
@@ -375,15 +376,17 @@ fun AlbumListScreen(
                         val hSpace = editHSpacing.toDoubleOrNull() ?: currentAlbum.horizontalSpacing
                         val vSpace = editVSpacing.toDoubleOrNull() ?: currentAlbum.verticalSpacing
                         val mBorder = editMountBorder.toDoubleOrNull() ?: currentAlbum.mountBorderSize
-                        viewModel.updateAlbum(
-                            currentAlbum.copy(
-                                name = editAlbumName,
-                                templateFilename = editSelectedTemplate,
-                                datasetId = editSelectedDataset,
-                                horizontalSpacing = hSpace,
-                                verticalSpacing = vSpace,
-                                mountBorderSize = mBorder,
-                            ),
+                        viewModel.processIntent(
+                            AlbumListViewModel.Action.UpdateAlbum(
+                                currentAlbum.copy(
+                                    name = editAlbumName,
+                                    templateFilename = editSelectedTemplate,
+                                    datasetId = editSelectedDataset,
+                                    horizontalSpacing = hSpace,
+                                    verticalSpacing = vSpace,
+                                    mountBorderSize = mBorder,
+                                ),
+                            )
                         )
                         albumToEdit = null
                     }

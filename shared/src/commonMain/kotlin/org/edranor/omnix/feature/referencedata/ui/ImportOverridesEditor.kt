@@ -24,9 +24,10 @@ fun ImportOverridesEditor(
     viewModel: ImportOverridesViewModel = koinViewModel(),
     onClose: () -> Unit,
 ) {
-    val availableFiles by viewModel.availableFiles.collectAsState()
-    val selectedFile by viewModel.selectedFile.collectAsState()
-    val currentOverrides by viewModel.currentOverrides.collectAsState()
+    val state by viewModel.state.collectAsState()
+    val availableFiles = state.availableFiles
+    val selectedFile = state.selectedFile
+    val currentOverrides = state.currentOverrides
 
     var showNewFileDialog by remember { mutableStateOf(false) }
 
@@ -65,7 +66,7 @@ fun ImportOverridesEditor(
                         DropdownMenuItem(
                             text = { Text(file) },
                             onClick = {
-                                viewModel.selectFile(file)
+                                viewModel.processIntent(ImportOverridesViewModel.Action.SelectFile(file))
                                 expanded = false
                             },
                         )
@@ -82,8 +83,8 @@ fun ImportOverridesEditor(
             OverridesTabs(
                 overrides = currentOverrides,
                 onUpdate = { updated ->
-                    viewModel.updateOverrides { updated }
-                    viewModel.saveCurrent()
+                    viewModel.processIntent(ImportOverridesViewModel.Action.UpdateOverrides { updated })
+                    viewModel.processIntent(ImportOverridesViewModel.Action.SaveCurrent)
                 },
             )
         } else {
@@ -108,7 +109,7 @@ fun ImportOverridesEditor(
                 Button(
                     onClick = {
                         if (prefix.isNotBlank()) {
-                            viewModel.createNewFile(prefix)
+                            viewModel.processIntent(ImportOverridesViewModel.Action.CreateNewFile(prefix))
                             showNewFileDialog = false
                         }
                     },

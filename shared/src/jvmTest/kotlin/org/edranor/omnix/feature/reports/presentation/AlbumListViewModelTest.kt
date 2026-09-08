@@ -73,39 +73,39 @@ class AlbumListViewModelTest {
     @Test
     fun testInitialStateIsEmpty() =
         runTest {
-            val albums = viewModel.albums.first()
+            val albums = viewModel.state.first().albums
             assertTrue(albums.isEmpty())
-            assertNull(viewModel.message.value)
+            assertNull(viewModel.state.first().message)
         }
 
     @Test
     fun testCreateAlbumSuccess() =
         runTest {
-            viewModel.createAlbum("My First Album", "template.txt")
+            viewModel.processIntent(AlbumListViewModel.Action.CreateAlbum("My First Album", "template.txt"))
             testDispatcher.scheduler.advanceUntilIdle()
 
-            val albums = viewModel.albums.first()
+            val albums = viewModel.state.first().albums
             assertEquals(1, albums.size)
             assertEquals("My First Album", albums[0].name)
             assertEquals("template.txt", albums[0].templateFilename)
 
-            assertEquals("Album created successfully.", viewModel.message.value)
+            assertEquals("Album created successfully.", viewModel.state.first().message)
         }
 
     @Test
     fun testDeleteAlbumSuccess() =
         runTest {
-            viewModel.createAlbum("Album To Delete", null)
+            viewModel.processIntent(AlbumListViewModel.Action.CreateAlbum("Album To Delete", null))
             testDispatcher.scheduler.advanceUntilIdle()
 
-            val albumsBefore = viewModel.albums.first()
+            val albumsBefore = viewModel.state.first().albums
             assertEquals(1, albumsBefore.size)
             val albumId = albumsBefore[0].id
 
-            viewModel.deleteAlbum(albumId)
+            viewModel.processIntent(AlbumListViewModel.Action.DeleteAlbum(albumId))
             testDispatcher.scheduler.advanceUntilIdle()
 
-            val albumsAfter = viewModel.albums.first()
+            val albumsAfter = viewModel.state.first().albums
             assertTrue(albumsAfter.isEmpty())
         }
 }

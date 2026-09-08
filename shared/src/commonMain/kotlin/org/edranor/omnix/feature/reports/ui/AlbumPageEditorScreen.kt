@@ -91,16 +91,17 @@ fun AlbumPageEditorScreen(
     onViewItemDetail: (String) -> Unit = {},
     viewModel: PageEditorViewModel = koinViewModel(),
 ) {
-    val elements by viewModel.elements.collectAsState()
-    val itemDetails by viewModel.itemDetails.collectAsState()
-    val availableCounts by viewModel.availableInventoryItemCounts.collectAsState()
-    val album by viewModel.album.collectAsState()
-    val message by viewModel.message.collectAsState()
+    val state by viewModel.state.collectAsState()
+    val elements = state.elements
+    val itemDetails = state.itemDetails
+    val availableCounts = state.availableInventoryItemCounts
+    val album = state.album
+    val message = state.message
 
-    val savedDatasets by viewModel.savedDatasets.collectAsState()
-    val pickerSearchQuery by viewModel.pickerSearchQuery.collectAsState()
-    val pickerDataset by viewModel.pickerDataset.collectAsState()
-    val pickerItems by viewModel.pickerItems.collectAsState()
+    val savedDatasets = state.savedDatasets
+    val pickerSearchQuery = state.pickerSearchQuery
+    val pickerDataset = state.pickerDataset
+    val pickerItems = state.pickerItems
 
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
@@ -120,13 +121,13 @@ fun AlbumPageEditorScreen(
     var editingElementId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(pageId, albumId) {
-        viewModel.loadPageElements(pageId, albumId)
+        viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements(pageId, albumId))
     }
 
     LaunchedEffect(message) {
         message?.let {
             snackbarHostState.showSnackbar(it)
-            viewModel.clearMessage()
+            viewModel.processIntent(PageEditorViewModel.Action.ClearMessage)
         }
     }
 
@@ -136,15 +137,15 @@ fun AlbumPageEditorScreen(
             searchQuery = pickerSearchQuery,
             selectedDataset = pickerDataset,
             items = pickerItems,
-            onSearchQueryChange = { viewModel.searchPickerItems(it) },
-            onDatasetSelected = { viewModel.setPickerDataset(it) },
+            onSearchQueryChange = { viewModel.processIntent(PageEditorViewModel.Action.SearchPickerItems(it)) },
+            onDatasetSelected = { viewModel.processIntent(PageEditorViewModel.Action.SetPickerDatasetIntent(it)) },
             onAddSelected = { selectedIds ->
                 if (editingElementId == null) {
-                    viewModel.addItems(selectedIds)
+                    viewModel.processIntent(PageEditorViewModel.Action.AddItems(selectedIds))
                 } else {
                     val element = elements.find { it.id == editingElementId }
                     if (element != null && selectedIds.isNotEmpty()) {
-                        viewModel.updateElement(element.copy(referenceItemId = selectedIds.first()))
+                        viewModel.processIntent(PageEditorViewModel.Action.UpdateElement(element.copy(referenceItemId = selectedIds.first())))
                     }
                 }
                 showAddItemDialog = false
@@ -178,11 +179,11 @@ fun AlbumPageEditorScreen(
                 TextButton(onClick = {
                     if (newTextContent.isNotBlank()) {
                         if (editingElementId == null) {
-                            viewModel.addElement(type = "TEXT", textContent = newTextContent, textAlignment = "CENTER")
+                            viewModel.processIntent(PageEditorViewModel.Action.AddElement(type = "TEXT", textContent = newTextContent, textAlignment = "CENTER"))
                         } else {
                             val element = elements.find { it.id == editingElementId }
                             if (element != null) {
-                                viewModel.updateElement(element.copy(textContent = newTextContent))
+                                viewModel.processIntent(PageEditorViewModel.Action.UpdateElement(element.copy(textContent = newTextContent)))
                             }
                         }
                         newTextContent = ""
@@ -232,11 +233,11 @@ fun AlbumPageEditorScreen(
                     val w = if (isAutoCenter) -1.0 else newSpacerWidth.toDoubleOrNull()
                     if (w != null) {
                         if (editingElementId == null) {
-                            viewModel.addElement(type = "SPACER", width = w)
+                            viewModel.processIntent(PageEditorViewModel.Action.AddElement(type = "SPACER", width = w))
                         } else {
                             val element = elements.find { it.id == editingElementId }
                             if (element != null) {
-                                viewModel.updateElement(element.copy(width = w))
+                                viewModel.processIntent(PageEditorViewModel.Action.UpdateElement(element.copy(width = w)))
                             }
                         }
                         newSpacerWidth = "10.0"
@@ -291,11 +292,11 @@ fun AlbumPageEditorScreen(
             confirmButton = {
                 TextButton(onClick = {
                     if (editingElementId == null) {
-                        viewModel.addElement(type = "LINE_BREAK", textAlignment = newRowAlignment)
+                        viewModel.processIntent(PageEditorViewModel.Action.AddElement(type = "LINE_BREAK", textAlignment = newRowAlignment))
                     } else {
                         val element = elements.find { it.id == editingElementId }
                         if (element != null) {
-                            viewModel.updateElement(element.copy(textAlignment = newRowAlignment))
+                            viewModel.processIntent(PageEditorViewModel.Action.UpdateElement(element.copy(textAlignment = newRowAlignment)))
                         }
                     }
                     newRowAlignment = "FS"
@@ -328,7 +329,7 @@ fun AlbumPageEditorScreen(
                                 Card(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
                                     onClick = {
-                                        viewModel.mountItem(element.id, item.id)
+                                        viewModel.processIntent(PageEditorViewModel.Action.MountItem(element.id, item.id))
                                         mountingElementId = null
                                     },
                                 ) {
@@ -366,7 +367,7 @@ fun AlbumPageEditorScreen(
                     )
                 },
                 actions = {
-                    val pages by viewModel.pages.collectAsState()
+                    val pages = state.pages
                     val currentIndex = pages.indexOfFirst { it.id == pageId }
                     if (currentIndex > 0) {
                         TooltipIconButton(
@@ -384,13 +385,13 @@ fun AlbumPageEditorScreen(
                     }
                     TooltipIconButton(
                         text = "Generate PDF",
-                        onClick = { viewModel.generatePagePdf() },
+                        onClick = { viewModel.processIntent(PageEditorViewModel.Action.GeneratePagePdf) },
                         icon = Icons.Outlined.PictureAsPdf,
                     )
-                    TextButton(onClick = { viewModel.autoMountAllSlots() }) {
+                    TextButton(onClick = { viewModel.processIntent(PageEditorViewModel.Action.AutoMountAllSlots) }) {
                         Text("Auto-Mount", color = MaterialTheme.colorScheme.primary)
                     }
-                    TextButton(onClick = { viewModel.applyAutoLayout(albumId) }) {
+                    TextButton(onClick = { viewModel.processIntent(PageEditorViewModel.Action.ApplyAutoLayout(albumId)) }) {
                         Text("Auto-Layout", color = MaterialTheme.colorScheme.primary)
                     }
                     Box {
@@ -470,8 +471,8 @@ fun AlbumPageEditorScreen(
                             itemDetails = itemDetails,
                             availableCounts = availableCounts,
                             onViewItemDetail = onViewItemDetail,
-                            onDelete = { viewModel.deleteElement(it) },
-                            onReorder = { from, to -> viewModel.reorderElements(from, to) },
+                            onDelete = { viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it)) },
+                            onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
                             onEdit = { element ->
                                 editingElementId = element.id
                                 val typeUpper = element.elementType.uppercase()
@@ -492,7 +493,7 @@ fun AlbumPageEditorScreen(
                                 mountingElementId = element.id
                             },
                             onUnmount = { element ->
-                                viewModel.unmountItem(element.id)
+                                viewModel.processIntent(PageEditorViewModel.Action.UnmountItem(element.id))
                             },
                             onLoadImageBlob = { viewModel.loadImageBlob(it) },
                         )
@@ -534,8 +535,8 @@ fun AlbumPageEditorScreen(
                                 itemDetails = itemDetails,
                                 availableCounts = availableCounts,
                                 onViewItemDetail = onViewItemDetail,
-                                onDelete = { viewModel.deleteElement(it) },
-                                onReorder = { from, to -> viewModel.reorderElements(from, to) },
+                                onDelete = { viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it)) },
+                                onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
                                 onEdit = { element ->
                                     editingElementId = element.id
                                     val typeUpper = element.elementType.uppercase()
@@ -556,7 +557,7 @@ fun AlbumPageEditorScreen(
                                     mountingElementId = element.id
                                 },
                                 onUnmount = { element ->
-                                    viewModel.unmountItem(element.id)
+                                    viewModel.processIntent(PageEditorViewModel.Action.UnmountItem(element.id))
                                 },
                                 onLoadImageBlob = { viewModel.loadImageBlob(it) },
                             )
