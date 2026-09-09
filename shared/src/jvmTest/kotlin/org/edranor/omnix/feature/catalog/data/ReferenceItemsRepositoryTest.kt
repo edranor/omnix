@@ -48,7 +48,7 @@ class ReferenceItemsRepositoryTest {
         database = OmnixDatabase(driver)
 
         val testDispatcher = UnconfinedTestDispatcher()
-        repository = ReferenceItemsRepository(database, testDispatcher)
+        repository = ReferenceItemsRepository(database, driver, testDispatcher)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
     }
 

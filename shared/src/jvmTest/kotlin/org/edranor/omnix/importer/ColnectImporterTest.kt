@@ -36,7 +36,7 @@ class ColnectImporterTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
             val database = OmnixDatabase(driver)
-            val referenceItemsRepository = ReferenceItemsRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
 
             val importer =
                 ColnectImporter(
@@ -73,7 +73,7 @@ class ColnectImporterTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
             val database = OmnixDatabase(driver)
-            val referenceItemsRepository = ReferenceItemsRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
 
             val importer =
                 ColnectImporter(
@@ -109,7 +109,7 @@ class ColnectImporterTest {
             val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             OmnixDatabase.Schema.create(driver)
             val database = OmnixDatabase(driver)
-            val referenceItemsRepository = ReferenceItemsRepository(database)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
 
             val importer =
                 ColnectImporter(
@@ -152,7 +152,7 @@ class ColnectImporterTest {
                 ),
                 org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                 org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
-                org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database),
+                org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
             )
 
         // Test basic HTML stripping

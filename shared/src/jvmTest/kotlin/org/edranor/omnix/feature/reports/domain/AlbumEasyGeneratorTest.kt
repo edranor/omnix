@@ -47,7 +47,7 @@ class AlbumEasyGeneratorTest {
         database = OmnixDatabase(driver)
 
         val testDispatcher = UnconfinedTestDispatcher()
-        repository = ReferenceItemsRepository(database, testDispatcher)
+        repository = ReferenceItemsRepository(database, driver, testDispatcher)
         val templateEngine = org.edranor.omnix.core.utils.PebbleTemplateEngine()
         generator = AlbumEasyGenerator(repository, templateEngine)
     }

@@ -56,7 +56,7 @@ class ItemDetailsViewModelTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
-        referenceItemsRepository = ReferenceItemsRepository(database, testDispatcher)
+        referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         dataSourcesRepository = DataSourcesRepository(database, testDispatcher)
 

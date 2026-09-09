@@ -80,7 +80,7 @@ class CatalogLayoutViewModelTest {
         settingsRepository = SettingsRepository(MapSettings())
         databaseSettingsRepository = DatabaseSettingsRepository(database, testDispatcher)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
-        referenceItemsRepository = ReferenceItemsRepository(database, testDispatcher)
+        referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
 
         viewModel =
             CatalogLayoutViewModel(

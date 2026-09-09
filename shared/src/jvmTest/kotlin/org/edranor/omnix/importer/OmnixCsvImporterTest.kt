@@ -49,7 +49,7 @@ class OmnixCsvImporterTest {
                 CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
                 CountriesRepository(database),
                 PublishersRepository(database),
-                ReferenceItemsRepository(database),
+                ReferenceItemsRepository(database, driver),
                 DataSourcesRepository(database),
             )
     }
@@ -72,7 +72,7 @@ class OmnixCsvImporterTest {
             assertEquals(1, result.importedCount)
             assertTrue(result.errors.isEmpty())
 
-            val items = ReferenceItemsRepository(database).getAllReferenceItems().first()
+            val items = ReferenceItemsRepository(database, driver).getAllReferenceItems().first()
             assertEquals(1, items.size)
             assertEquals("Test Stamp", items[0].title)
             assertEquals(2023L, items[0].issueYear)

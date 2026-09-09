@@ -48,18 +48,7 @@ class ImageManagementUseCases(
         itemId: String,
         imageId: String,
     ) {
-        val images = repository.getImagesForReferenceItem(itemId).firstOrNull() ?: emptyList()
-        val selectedImage = images.find { it.id == imageId }
-        if (selectedImage != null) {
-            repository.updateImageSortOrder(imageId, 0)
-            var currentSort = 1L
-            for (img in images) {
-                if (img.id != imageId) {
-                    repository.updateImageSortOrder(img.id, currentSort)
-                    currentSort++
-                }
-            }
-        }
+        repository.setPrimaryImage(itemId, imageId)
     }
 
     suspend fun reorderImages(

@@ -444,6 +444,18 @@ class ReferenceItemsRepository(
             .map { list -> list.map { it.toDomainModel() } }
     }
 
+    suspend fun setPrimaryImage(
+        itemId: String,
+        imageId: String,
+    ) {
+        withContext(dispatcher) {
+            queries.transaction {
+                queries.clearReferenceItemPrimaryImages(itemId)
+                queries.setReferenceItemImagePrimary(imageId)
+            }
+        }
+    }
+
     suspend fun getImageBlob(id: String): ByteArray? {
         return withContext(dispatcher) {
             queries.getReferenceItemImageBlob(id).executeAsOneOrNull()?.image_data

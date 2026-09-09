@@ -271,6 +271,13 @@ fun CatalogScreen(
                         }
                     }
                 },
+                tools = tools,
+                onExecuteBulkTool = { tool ->
+                    val currentItems = items ?: emptyList()
+                    if (currentItems.isNotEmpty()) {
+                        viewModel.executeToolOnMultiple(tool, currentItems)
+                    }
+                },
             )
         },
     ) { padding ->

@@ -73,6 +73,8 @@ fun CatalogTopAppBar(
     onSetShowSearchBar: (Boolean) -> Unit,
     onSetShowSortBar: (Boolean) -> Unit,
     onExportCsvClick: () -> Unit,
+    tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
+    onExecuteBulkTool: (org.edranor.omnix.core.domain.tools.CustomTool) -> Unit = {},
 ) {
     var showCategoryDropdown by remember { mutableStateOf(false) }
 
@@ -359,6 +361,26 @@ fun CatalogTopAppBar(
                                 showMoreActionsMenu = false
                             },
                         )
+
+                        val localPlugins = tools.filter { it.type == org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN }
+                        if (localPlugins.isNotEmpty() && totalCount > 1) {
+                            HorizontalDivider()
+                            localPlugins.forEach { tool ->
+                                DropdownMenuItem(
+                                    text = { Text(tool.name) },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Outlined.DisplaySettings,
+                                            contentDescription = tool.name,
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoreActionsMenu = false
+                                        onExecuteBulkTool(tool)
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -68,7 +68,7 @@ class InventoryListViewModelTest {
 
         inventoryRepository = InventoryRepository(database, testDispatcher)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
-        referenceItemsRepository = ReferenceItemsRepository(database, testDispatcher)
+        referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
     }
 
     @After
