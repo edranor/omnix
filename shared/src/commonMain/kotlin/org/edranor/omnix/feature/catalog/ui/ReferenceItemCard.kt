@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.catalog.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -148,8 +150,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                 .padding(vertical = Dimens.paddingSmall)
                 .zIndex(if (isImageHovered) 1f else 0f)
                 .then(if (isDraggingOver) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier)
-                .androidx.compose.ui.draw.shadow(elevation, shape, clip = false)
-                .androidx.compose.foundation.background(containerColor, shape)
+                .shadow(elevation, shape, clip = false)
+                .background(containerColor, shape)
                 .then(dragModifier)
                 .then(clickModifier),
     ) {
