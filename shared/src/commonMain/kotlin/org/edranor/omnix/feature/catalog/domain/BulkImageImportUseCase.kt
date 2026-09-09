@@ -17,6 +17,7 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
     private var cachedDataSources: List<org.edranor.omnix.database.Data_source>? = null
     private val cachedSourceRefs = mutableMapOf<String, List<String>>()
 
+    @Suppress("LongMethod", "CyclomaticComplexMethod")
     suspend fun processImage(
         fileName: String,
         imageData: ByteArray,

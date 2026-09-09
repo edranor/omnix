@@ -70,6 +70,14 @@ You can easily navigate through your catalog using the intuitive list and table 
 - **Advanced Sort Builder**: Create complex, multi-field sorting rules with the visual Sort Builder. It automatically handles both standard properties and dynamic custom fields.
 - **Datasets**: Save your current Search and Sort queries as a "Dataset" so you can instantly return to a specific view of your collection later. 
 
+### Advanced Search & Grouping
+Omnix supports powerful querying using both a visual **Advanced Search Dialog** and a text-based **Search Bar**.
+
+- **Visual Query Builder**: Clicking the advanced search icon opens a visual builder where you can add conditions row by row (e.g., `Year >= 1950`, `Face Value IS NULL`).
+- **Grouping Limitation**: The visual query builder creates a *flat* list of conditions sequentially (`A AND B OR C`). It does **not** currently support nested logic or parentheses grouping.
+- **Power User Text Queries**: If you need complex nested logic, you can type it directly into the main search text bar using parentheses! For example: `face_value IS NULL AND (catalog.code != "GB 504d" OR catalog.code IS NULL)`.
+  - *Warning*: If you type a parenthesized query in the text bar and then open the visual query builder, the visual builder will flatten your query and strip the parentheses. Use the text bar exclusively for complex grouped queries.
+
 A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts. Navigating through large catalogs is effortless with continuous scrolling—just scroll down, and more items will automatically load.
 
 ### View-Specific Layout Editors (Catalog vs Inventory)
