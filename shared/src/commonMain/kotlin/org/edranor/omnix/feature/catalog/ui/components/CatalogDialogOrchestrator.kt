@@ -80,7 +80,7 @@ fun CatalogDialogOrchestrator(
                         if (includeSort) sortQuery else null,
                     ),
                 )
-                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '\$name' saved successfully") }
+                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' saved successfully") }
                 onShowSaveDatasetDialogChange(false)
             },
             onUpdateExisting = { datasetId, includeSort ->
