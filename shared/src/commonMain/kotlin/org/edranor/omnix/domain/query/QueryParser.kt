@@ -97,6 +97,11 @@ class QueryParser(private val input: String) {
                 cursor++
                 continue
             }
+            if (c == '!' && cursor + 1 < input.length && input[cursor + 1] == '=') {
+                tokens.add(Token(TokenType.OPERATOR, "!=", cursor))
+                cursor += 2
+                continue
+            }
             if (c == ':' || c == '=') {
                 tokens.add(Token(TokenType.OPERATOR, c.toString(), cursor))
                 cursor++
@@ -106,7 +111,7 @@ class QueryParser(private val input: String) {
             if (c == '>' || c == '<') {
                 var op = c.toString()
                 cursor++
-                if (cursor < input.length && input[cursor] == '=') {
+                if (cursor < input.length && (input[cursor] == '=' || input[cursor] == '>')) {
                     op += "="
                     cursor++
                 }
