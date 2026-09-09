@@ -162,8 +162,9 @@ class CatalogViewModel(
                                 val schemaFields = coreSchemaManager.parseSchema(category.schemaDefinition).map { it.name }
                                 val coreKeys = coreSchemaManager.getCoreSchema().map { it.name }.toSet()
                                 schemaFields - coreKeys
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
-                                if (e is kotlinx.coroutines.CancellationException) throw e
                                 emptyList()
                             }
                         } else {

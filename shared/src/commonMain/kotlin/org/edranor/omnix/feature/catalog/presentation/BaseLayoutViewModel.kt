@@ -29,6 +29,7 @@ abstract class BaseLayoutViewModel(
 
     protected val activeCategoryId = MutableStateFlow<String?>(null)
 
+    @Suppress("VariableNaming")
     protected val _state = MutableStateFlow(LayoutState())
     val state: StateFlow<LayoutState> = _state.asStateFlow()
 
