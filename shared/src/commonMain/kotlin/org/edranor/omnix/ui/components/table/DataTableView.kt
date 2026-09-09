@@ -34,6 +34,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.theme.Dimens
@@ -163,6 +165,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        var lightboxItemIndex by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
         Card(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             elevation = CardDefaults.cardElevation(Dimens.cardElevation),
@@ -270,6 +273,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
                                 onAddToAlbum = onAddToAlbum?.let { { it(item.id) } },
                                 tools = tools,
                                 onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
+                                onImageClick = { lightboxItemIndex = items.indexOf(item) },
                                 modifier = Modifier.animateItem(),
                             )
                             if (index < groupItems.lastIndex || groupIndex < groupedItems.lastIndex) {
@@ -279,6 +283,17 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
                     }
                 }
             }
+        }
+
+        if (lightboxItemIndex != null) {
+            org.edranor.omnix.feature.catalog.ui.CatalogLightbox(
+                items = items,
+                initialItemIndex = lightboxItemIndex!!,
+                onDismissRequest = { lightboxItemIndex = null },
+                onNextPage = onNextPage,
+                onLoadImageBlob = onLoadImageBlob,
+                lightboxBackgroundColor = org.edranor.omnix.feature.catalog.ui.parseImageBackground(imageBackground),
+            )
         }
     }
 }

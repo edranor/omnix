@@ -117,6 +117,7 @@ fun DataTableRow(
     onAddToInventory: (() -> Unit)? = null,
     onAddToWishlist: (() -> Unit)? = null,
     onAddToAlbum: (() -> Unit)? = null,
+    onImageClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     columnSpacing: Float = 16f,
 ) {
@@ -224,6 +225,7 @@ fun DataTableRow(
                                         .size(64.dp),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
                                 contentScale = ContentScale.Fit,
+                                onImageClick = onImageClick,
                             )
                         }
                     } else if (mappingKey.equals("variant", ignoreCase = true)) {

@@ -113,6 +113,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
     onAddToAlbum: (() -> Unit)? = null,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
+    onImageClick: (() -> Unit)? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
@@ -219,6 +220,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                 alignment = Alignment.Center,
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp),
                                 interactionSource = imageInteractionSource,
+                                onImageClick = onImageClick,
                             )
                         }
                     }

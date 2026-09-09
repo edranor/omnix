@@ -24,9 +24,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.ui.components.table.TableColumn
@@ -102,14 +107,15 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
                     }
                 }
         }
+        var lightboxItemIndex by remember { mutableStateOf<Int?>(null) }
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f),
         ) {
-            items(
+            itemsIndexed(
                 items = items,
-                key = { it.id },
-            ) { item ->
+                key = { _, item -> item.id },
+            ) { index, item ->
                 ReferenceItemCard(
                     item = item,
                     visibleColumns = visibleColumns,
@@ -137,9 +143,21 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
                     onAddToAlbum = onAddToAlbum?.let { { it(item.id) } },
                     tools = tools,
                     onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
+                    onImageClick = { lightboxItemIndex = index },
                     modifier = Modifier.animateItem(),
                 )
             }
+        }
+
+        if (lightboxItemIndex != null) {
+            CatalogLightbox(
+                items = items,
+                initialItemIndex = lightboxItemIndex!!,
+                onDismissRequest = { lightboxItemIndex = null },
+                onNextPage = onNextPage,
+                onLoadImageBlob = onLoadImageBlob,
+                lightboxBackgroundColor = parseImageBackground(imageBackground),
+            )
         }
     }
 }

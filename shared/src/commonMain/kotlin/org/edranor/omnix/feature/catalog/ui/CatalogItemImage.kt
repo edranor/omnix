@@ -114,6 +114,7 @@ fun CatalogItemImage(
     onHoverChange: ((Boolean) -> Unit)? = null,
     enableLightbox: Boolean = true,
     onLightboxDismissed: ((Int) -> Unit)? = null,
+    onImageClick: (() -> Unit)? = null,
     targetSize: Int? = 128,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
@@ -182,7 +183,9 @@ fun CatalogItemImage(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
         ) {
-            if (enableLightbox && imageResource != null) {
+            if (onImageClick != null) {
+                onImageClick.invoke()
+            } else if (enableLightbox && imageResource != null) {
                 showLightbox = true
             }
         }
@@ -385,53 +388,6 @@ fun CatalogItemImage(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun SingleLightboxImage(
-    imagePath: String,
-    onLoadImageBlob: (suspend (String) -> ByteArray?)?,
-) {
-    var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
-    var imageResource by remember(imagePath) { mutableStateOf<Any?>(null) }
-
-    LaunchedEffect(imagePath) {
-        if (imagePath.startsWith("db://image/")) {
-            val id = imagePath.removePrefix("db://image/")
-            if (onLoadImageBlob != null) {
-                loadedBlob = onLoadImageBlob.invoke(id)
-                imageResource = loadedBlob
-            }
-        } else if (imagePath.startsWith("local://")) {
-            val filename = imagePath.removePrefix("local://")
-            val appDir = getAppImagesDirectory()
-            imageResource = "file://$appDir/$filename"
-        } else {
-            imageResource = "file://$imagePath"
-        }
-    }
-
-    val currentResource = imageResource
-    if (currentResource != null) {
-        if (currentResource is ByteArray) {
-            val bitmap = remember(currentResource) { decodeImageBitmap(currentResource, targetSize = null) }
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = "Zoomed Image",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
-                )
-            }
-        } else {
-            KamelImage(
-                resource = asyncPainterResource(data = currentResource),
-                contentDescription = "Zoomed Image",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit,
-            )
         }
     }
 }

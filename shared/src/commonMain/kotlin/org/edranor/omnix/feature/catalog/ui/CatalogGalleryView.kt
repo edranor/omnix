@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -86,6 +87,8 @@ fun <T : TableRowData> CatalogGalleryView(
             }
     }
 
+    var lightboxItemIndex by remember { mutableStateOf<Int?>(null) }
+
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = itemSize.dp),
         state = gridState,
@@ -94,10 +97,10 @@ fun <T : TableRowData> CatalogGalleryView(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(
+        itemsIndexed(
             items = items,
-            key = { it.id },
-        ) { item ->
+            key = { _, item -> item.id },
+        ) { index, item ->
             ReferenceItemGalleryCard(
                 item = item,
                 captionFieldId = captionFieldId,
@@ -111,8 +114,20 @@ fun <T : TableRowData> CatalogGalleryView(
                 onView = onViewReferenceItem,
                 tools = tools,
                 onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
+                onImageClick = { lightboxItemIndex = index },
             )
         }
+    }
+
+    if (lightboxItemIndex != null) {
+        CatalogLightbox(
+            items = items,
+            initialItemIndex = lightboxItemIndex!!,
+            onDismissRequest = { lightboxItemIndex = null },
+            onNextPage = onNextPage,
+            onLoadImageBlob = onLoadImageBlob,
+            lightboxBackgroundColor = parseImageBackground(imageBackground),
+        )
     }
 }
 
@@ -131,6 +146,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
     onView: ((String) -> Unit)? = null,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
+    onImageClick: (() -> Unit)? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
 
@@ -190,6 +206,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                         contentScale = if (forceSquareAspect) ContentScale.Crop else ContentScale.Fit,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
                         enableHoverZoom = false,
+                        onImageClick = onImageClick,
                     )
                 }
             }
@@ -204,13 +221,21 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                             ?: column.aliases.firstNotNullOfOrNull {
                                 item.referenceItem?.details?.get(it)
                             }
-                    } else if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column?.internalName) == "title")) {
+                    } else if (
+                        (
+                            (
+                                (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping
+                                    ?: column?.internalName
+                            ) == "title"
+                        )
+                    ) {
                         item.referenceItem?.title
                     } else if (column != null) {
                         item.referenceItem?.let {
                             org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(
                                 it,
-                                (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName,
+                                (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping
+                                    ?: column.internalName,
                             )
                         }
                     } else {
