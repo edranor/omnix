@@ -34,9 +34,11 @@ fun GlobalManageDatasetsOrchestrator(
             datasetToDelete = dataset,
             onDismissRequest = { datasetToDelete = null },
             onDeleteConfirm = {
-                datasetsViewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.DeleteDataset(it.id))
+                datasetsViewModel.processIntent(
+                    org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.DeleteDataset(it.id),
+                )
                 datasetToDelete = null
-            }
+            },
         )
     }
 
@@ -45,9 +47,11 @@ fun GlobalManageDatasetsOrchestrator(
             datasetToRename = dataset,
             onDismissRequest = { datasetToRename = null },
             onRenameConfirm = { _, newName ->
-                datasetsViewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.RenameDataset(dataset.id, newName))
+                datasetsViewModel.processIntent(
+                    org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.RenameDataset(dataset.id, newName),
+                )
                 datasetToRename = null
-            }
+            },
         )
     }
 }

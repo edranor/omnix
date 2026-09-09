@@ -36,7 +36,7 @@ data class AlbumListViewState(
     val albums: List<AlbumModel> = emptyList(),
     val templates: List<String> = emptyList(),
     val datasets: List<SavedDatasetModel> = emptyList(),
-    val message: String? = null
+    val message: String? = null,
 )
 
 class AlbumListViewModel(
@@ -44,22 +44,31 @@ class AlbumListViewModel(
     private val settingsRepository: SettingsRepository? = null,
 ) : ViewModel() {
     private val externalToolsLauncher = ExternalToolsLauncher()
-    
+
     private val _state = MutableStateFlow(AlbumListViewState())
     val state: StateFlow<AlbumListViewState> = _state.asStateFlow()
 
     sealed interface Action {
         data class SetAlbums(val albums: List<AlbumModel>) : Action
+
         data class SetTemplates(val templates: List<String>) : Action
+
         data class SetDatasets(val datasets: List<SavedDatasetModel>) : Action
+
         data class SetMessage(val message: String?) : Action
-        
+
         object LoadAlbums : Action
+
         object LoadTemplates : Action
+
         object LoadDatasets : Action
+
         object ClearMessage : Action
+
         data class CreateAlbum(val name: String, val templateFilename: String?) : Action
+
         data class DeleteAlbum(val id: String) : Action
+
         data class UpdateAlbum(val updatedAlbum: AlbumModel) : Action
     }
 
@@ -111,24 +120,25 @@ class AlbumListViewModel(
             is Action.CreateAlbum -> {
                 viewModelScope.launch {
                     try {
-                        val album = AlbumModel(
-                            id = "album_" + generateUuidString(),
-                            name = action.name,
-                            templateFilename = action.templateFilename,
-                            pageWidth = 215.9,
-                            pageHeight = 279.4,
-                            topMargin = 20.0,
-                            bottomMargin = 20.0,
-                            leftMargin = 20.0,
-                            rightMargin = 20.0,
-                            horizontalSpacing = 5.0,
-                            verticalSpacing = 5.0,
-                            mountBorderSize = 2.0,
-                            defaultHeader = action.name,
-                            defaultSubHeader = null,
-                            defaultFooter = null,
-                            datasetId = null,
-                        )
+                        val album =
+                            AlbumModel(
+                                id = "album_" + generateUuidString(),
+                                name = action.name,
+                                templateFilename = action.templateFilename,
+                                pageWidth = 215.9,
+                                pageHeight = 279.4,
+                                topMargin = 20.0,
+                                bottomMargin = 20.0,
+                                leftMargin = 20.0,
+                                rightMargin = 20.0,
+                                horizontalSpacing = 5.0,
+                                verticalSpacing = 5.0,
+                                mountBorderSize = 2.0,
+                                defaultHeader = action.name,
+                                defaultSubHeader = null,
+                                defaultFooter = null,
+                                datasetId = null,
+                            )
                         albumRepository.insertAlbum(album)
                         processIntent(Action.LoadAlbums)
                         _state.update { reduce(it, Action.SetMessage("Album created successfully.")) }
@@ -172,7 +182,10 @@ class AlbumListViewModel(
         }
     }
 
-    private fun reduce(state: AlbumListViewState, action: Action): AlbumListViewState {
+    private fun reduce(
+        state: AlbumListViewState,
+        action: Action,
+    ): AlbumListViewState {
         return when (action) {
             is Action.SetAlbums -> state.copy(albums = action.albums)
             is Action.SetTemplates -> state.copy(templates = action.templates)

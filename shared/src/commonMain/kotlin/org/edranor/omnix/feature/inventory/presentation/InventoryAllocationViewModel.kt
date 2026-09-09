@@ -29,7 +29,9 @@ data class InventoryAllocationViewState(
 
 sealed interface InventoryAllocationIntent {
     data class LoadSchemaForReferenceItem(val referenceItemId: String) : InventoryAllocationIntent
+
     data class LoadItemForEditing(val inventoryItemId: String) : InventoryAllocationIntent
+
     data class AllocateItem(
         val referenceItemId: String,
         val status: InventoryStatus,
@@ -39,6 +41,7 @@ sealed interface InventoryAllocationIntent {
         val customAttributesMap: Map<String, String>,
         val locationQuantities: List<InventoryItemLocationQuantityModel>,
     ) : InventoryAllocationIntent
+
     data class UpdateItem(
         val inventoryItemId: String,
         val referenceItemId: String?,
@@ -53,8 +56,11 @@ sealed interface InventoryAllocationIntent {
 
 sealed interface InventoryAllocationAction {
     data class SchemaLoaded(val schema: List<InventoryFieldDefinition>) : InventoryAllocationAction
+
     data class ItemLoaded(val item: InventoryItemModel?) : InventoryAllocationAction
+
     data class ConditionsLoaded(val conditions: List<ConditionModel>) : InventoryAllocationAction
+
     data class LocationsLoaded(val locations: List<LocationModel>) : InventoryAllocationAction
 }
 
@@ -87,16 +93,38 @@ class InventoryAllocationViewModel(
         when (intent) {
             is InventoryAllocationIntent.LoadSchemaForReferenceItem -> loadSchemaForReferenceItem(intent.referenceItemId)
             is InventoryAllocationIntent.LoadItemForEditing -> loadItemForEditing(intent.inventoryItemId)
-            is InventoryAllocationIntent.AllocateItem -> viewModelScope.launch {
-                allocateItem(intent.referenceItemId, intent.status, intent.conditionId, intent.purchasePrice, intent.acquisitionDate, intent.customAttributesMap, intent.locationQuantities)
-            }
-            is InventoryAllocationIntent.UpdateItem -> viewModelScope.launch {
-                updateItem(intent.inventoryItemId, intent.referenceItemId, intent.status, intent.conditionId, intent.purchasePrice, intent.acquisitionDate, intent.customAttributesMap, intent.locationQuantities)
-            }
+            is InventoryAllocationIntent.AllocateItem ->
+                viewModelScope.launch {
+                    allocateItem(
+                        intent.referenceItemId,
+                        intent.status,
+                        intent.conditionId,
+                        intent.purchasePrice,
+                        intent.acquisitionDate,
+                        intent.customAttributesMap,
+                        intent.locationQuantities,
+                    )
+                }
+            is InventoryAllocationIntent.UpdateItem ->
+                viewModelScope.launch {
+                    updateItem(
+                        intent.inventoryItemId,
+                        intent.referenceItemId,
+                        intent.status,
+                        intent.conditionId,
+                        intent.purchasePrice,
+                        intent.acquisitionDate,
+                        intent.customAttributesMap,
+                        intent.locationQuantities,
+                    )
+                }
         }
     }
 
-    private fun reduce(state: InventoryAllocationViewState, action: InventoryAllocationAction): InventoryAllocationViewState {
+    private fun reduce(
+        state: InventoryAllocationViewState,
+        action: InventoryAllocationAction,
+    ): InventoryAllocationViewState {
         return when (action) {
             is InventoryAllocationAction.SchemaLoaded -> state.copy(inventorySchema = action.schema)
             is InventoryAllocationAction.ItemLoaded -> state.copy(editingItem = action.item)

@@ -37,7 +37,7 @@ abstract class BaseLayoutViewModel(
     protected abstract val listGalleryScope: org.edranor.omnix.feature.catalog.domain.LayoutScope
     protected abstract val detailsScope: org.edranor.omnix.feature.catalog.domain.LayoutScope
     protected abstract val editScope: org.edranor.omnix.feature.catalog.domain.LayoutScope
-    
+
     protected open val extraAvailableStaticColumns: List<TableColumn> = emptyList()
 
     fun setActiveCategory(categoryId: String?) {

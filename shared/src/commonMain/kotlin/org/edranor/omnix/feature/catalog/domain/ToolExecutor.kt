@@ -61,6 +61,38 @@ class ToolExecutor(
         }
     }
 
+    suspend fun executeBulk(
+        tool: CustomTool,
+        items: List<ReferenceItemModel>,
+    ): PluginResponse? {
+        return withContext(Dispatchers.Default) {
+            when (tool.type) {
+                CustomToolType.LOCAL_PLUGIN -> {
+                    val argsList = parseArguments(tool.arguments)
+                    val inputJson = json.encodeToString(items)
+                    val outputJson = launcher.executePlugin(tool.path, argsList, inputJson)
+
+                    if (outputJson != null) {
+                        try {
+                            json.decodeFromString<PluginResponse>(outputJson)
+                        } catch (e: Exception) {
+                            PluginResponse(
+                                success = false,
+                                errorMessage = "Plugin output invalid JSON:\n$outputJson",
+                            )
+                        }
+                    } else {
+                        PluginResponse(
+                            success = false,
+                            errorMessage = "Plugin returned no output.",
+                        )
+                    }
+                }
+                else -> null
+            }
+        }
+    }
+
     private fun substitutePlaceholders(
         text: String,
         item: ReferenceItemModel,

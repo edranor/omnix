@@ -19,9 +19,7 @@ package org.edranor.omnix.feature.reports.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -29,7 +27,6 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
@@ -53,7 +50,7 @@ data class PageEditorViewState(
     val savedDatasets: List<SavedDatasetModel> = emptyList(),
     val pickerSearchQuery: String = "",
     val pickerItems: List<ReferenceItemModel> = emptyList(),
-    val pickerDataset: SavedDatasetModel? = null
+    val pickerDataset: SavedDatasetModel? = null,
 )
 
 class PageEditorViewModel(
@@ -67,7 +64,7 @@ class PageEditorViewModel(
     private val inventoryRepository: org.edranor.omnix.feature.inventory.data.InventoryRepository,
 ) : ViewModel() {
     private val externalToolsLauncher = ExternalToolsLauncher()
-    
+
     private val _state = MutableStateFlow(PageEditorViewState())
     val state: StateFlow<PageEditorViewState> = _state.asStateFlow()
 
@@ -75,30 +72,53 @@ class PageEditorViewModel(
 
     sealed interface Action {
         data class SetElements(val elements: List<PageElementModel>) : Action
+
         data class SetItemDetails(val itemDetails: Map<String, ReferenceItemModel>) : Action
+
         data class SetAvailableInventoryItemCounts(val availableInventoryItemCounts: Map<String, Int>) : Action
+
         data class SetAlbum(val album: AlbumModel?) : Action
+
         data class SetPages(val pages: List<PageModel>) : Action
+
         data class SetMessage(val message: String?) : Action
+
         data class SetSavedDatasets(val savedDatasets: List<SavedDatasetModel>) : Action
+
         data class SetPickerSearchQuery(val query: String) : Action
+
         data class SetPickerItems(val items: List<ReferenceItemModel>) : Action
+
         data class SetPickerDataset(val dataset: SavedDatasetModel?) : Action
 
         data class SetPickerDatasetIntent(val dataset: SavedDatasetModel?) : Action
+
         data class SearchPickerItems(val query: String) : Action
+
         data class AddItems(val referenceItemIds: List<String>) : Action
+
         object ClearMessage : Action
+
         object GeneratePagePdf : Action
+
         data class LoadPageElements(val pageId: String, val albumId: String) : Action
+
         data class AddElement(val type: String, val referenceItemId: String? = null, val width: Double? = null, val textContent: String? = null, val textAlignment: String? = null) : Action
+
         data class DeleteElement(val id: String) : Action
+
         data class UpdateElement(val element: PageElementModel) : Action
+
         data class ReorderElements(val fromIndex: Int, val toIndex: Int) : Action
+
         data class ApplyAutoLayout(val albumId: String) : Action
+
         object AutoMountAllSlots : Action
+
         data class AutoMountSlot(val elementId: String) : Action
+
         data class MountItem(val elementId: String, val inventoryItemId: String) : Action
+
         data class UnmountItem(val elementId: String) : Action
     }
 
@@ -250,7 +270,11 @@ class PageEditorViewModel(
                         val ds = allDatasets.find { it.id == datasetId }
                         if (ds != null) {
                             val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id ?: return@launch
-                            val dsModel = referenceItemsRepository.getSavedDatasets(catId, listOf("CATALOG")).first().find { it.id == datasetId }
+                            val dsModel =
+                                referenceItemsRepository.getSavedDatasets(
+                                    catId,
+                                    listOf("CATALOG"),
+                                ).first().find { it.id == datasetId }
                             if (dsModel != null) {
                                 processIntent(Action.SetPickerDatasetIntent(dsModel))
                             }
@@ -417,14 +441,17 @@ class PageEditorViewModel(
     suspend fun loadImageBlob(id: String): ByteArray? {
         return referenceItemsRepository.getImageBlob(id)
     }
-    
+
     fun getAvailableItemsForMounting(
         referenceItemId: String,
     ): kotlinx.coroutines.flow.Flow<List<org.edranor.omnix.feature.inventory.domain.InventoryItemModel>> {
         return inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(referenceItemId)
     }
 
-    private fun reduce(state: PageEditorViewState, action: Action): PageEditorViewState {
+    private fun reduce(
+        state: PageEditorViewState,
+        action: Action,
+    ): PageEditorViewState {
         return when (action) {
             is Action.SetElements -> state.copy(elements = action.elements)
             is Action.SetItemDetails -> state.copy(itemDetails = action.itemDetails)

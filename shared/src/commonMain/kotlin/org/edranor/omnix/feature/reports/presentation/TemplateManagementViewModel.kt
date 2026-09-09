@@ -30,7 +30,7 @@ import org.edranor.omnix.data.repository.SettingsRepository
 
 data class TemplateManagementViewState(
     val templates: List<String> = emptyList(),
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 class TemplateManagementViewModel(
@@ -45,13 +45,19 @@ class TemplateManagementViewModel(
 
     sealed interface Action {
         data class SetTemplates(val templates: List<String>) : Action
+
         data class SetErrorMessage(val errorMessage: String?) : Action
-        
+
         data class GenerateSamplePdf(val templateName: String) : Action
+
         object LoadTemplates : Action
+
         data class CreateTemplate(val filename: String) : Action
+
         data class OpenTemplate(val filename: String) : Action
+
         data class DeleteTemplate(val filename: String) : Action
+
         object ClearError : Action
     }
 
@@ -76,7 +82,12 @@ class TemplateManagementViewModel(
 
                         val albumPath = settingsRepository.albumEasyPath.first()
                         if (albumPath.isBlank()) {
-                            _state.update { reduce(it, Action.SetErrorMessage("Please configure AlbumEasy Executable Path in Settings first.")) }
+                            _state.update {
+                                reduce(
+                                    it,
+                                    Action.SetErrorMessage("Please configure AlbumEasy Executable Path in Settings first."),
+                                )
+                            }
                             return@launch
                         }
 
@@ -223,7 +234,14 @@ class TemplateManagementViewModel(
 
                         val success = externalToolsLauncher.launchTextEditor(editorPath = editor, filePath = filePath)
                         if (!success) {
-                            _state.update { reduce(it, Action.SetErrorMessage("Failed to open template. Please check your Text Editor Executable Path in Settings.")) }
+                            _state.update {
+                                reduce(
+                                    it,
+                                    Action.SetErrorMessage(
+                                        "Failed to open template. Please check your Text Editor Executable Path in Settings.",
+                                    ),
+                                )
+                            }
                         }
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
@@ -261,7 +279,10 @@ class TemplateManagementViewModel(
         }
     }
 
-    private fun reduce(state: TemplateManagementViewState, action: Action): TemplateManagementViewState {
+    private fun reduce(
+        state: TemplateManagementViewState,
+        action: Action,
+    ): TemplateManagementViewState {
         return when (action) {
             is Action.SetTemplates -> state.copy(templates = action.templates)
             is Action.SetErrorMessage -> state.copy(errorMessage = action.errorMessage)

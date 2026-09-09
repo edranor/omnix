@@ -143,7 +143,7 @@ class InventoryAllocationViewModelTest {
                         listOf(
                             InventoryItemLocationQuantityModel("loc1", "Box 1", 5),
                         ),
-                )
+                ),
             )
             advanceUntilIdle()
 

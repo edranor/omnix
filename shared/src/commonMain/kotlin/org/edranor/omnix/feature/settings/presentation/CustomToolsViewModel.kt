@@ -11,12 +11,14 @@ import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
 
 data class CustomToolsViewState(
-    val tools: List<CustomTool> = emptyList()
+    val tools: List<CustomTool> = emptyList(),
 )
 
 sealed interface CustomToolsIntent {
     data class AddTool(val tool: CustomTool) : CustomToolsIntent
+
     data class UpdateTool(val tool: CustomTool) : CustomToolsIntent
+
     data class RemoveTool(val id: String) : CustomToolsIntent
 }
 
@@ -46,7 +48,10 @@ class CustomToolsViewModel(
         }
     }
 
-    private fun reduce(state: CustomToolsViewState, action: CustomToolsAction): CustomToolsViewState {
+    private fun reduce(
+        state: CustomToolsViewState,
+        action: CustomToolsAction,
+    ): CustomToolsViewState {
         return when (action) {
             is CustomToolsAction.ToolsLoaded -> state.copy(tools = action.tools)
         }

@@ -62,7 +62,10 @@ class ImageManagementUseCases(
         }
     }
 
-    suspend fun reorderImages(itemId: String, imageIds: List<String>) {
+    suspend fun reorderImages(
+        itemId: String,
+        imageIds: List<String>,
+    ) {
         imageIds.forEachIndexed { index, id ->
             repository.updateImageSortOrder(id, index.toLong())
         }

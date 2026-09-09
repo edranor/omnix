@@ -78,7 +78,8 @@ class ReferenceItemsRepository(
         val builder = org.edranor.omnix.feature.catalog.data.DynamicQueryBuilder()
         val whereClause = builder.buildWhereClause(ast, categoryId)
         val orderByClause = builder.buildOrderByClause(sortQuery)
-        val fromClause = """
+        val fromClause =
+            """
             FROM reference_item c
             LEFT JOIN country co ON c.country_id = co.id
             LEFT JOIN category_schema cs ON cs.id = c.category_id
@@ -87,11 +88,11 @@ class ReferenceItemsRepository(
             LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
             LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
             LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-        """.trimIndent()
-        
+            """.trimIndent()
+
         val sql = "SELECT DISTINCT c.id $fromClause $whereClause $orderByClause LIMIT ? OFFSET ?"
         val binds = builder.binds + listOf(limit, offset)
-        
+
         val ids = mutableListOf<String>()
         driver.executeQuery(
             identifier = null,
@@ -112,11 +113,11 @@ class ReferenceItemsRepository(
                         is Double -> bindDouble(i, bind)
                     }
                 }
-            }
+            },
         ).value
-        
+
         if (ids.isEmpty()) return kotlinx.coroutines.flow.flowOf(emptyList())
-        
+
         return queries.getReferenceItemsByIds(ids).asFlow().mapToList(dispatcher).map { list ->
             val modelsById = list.associateBy { it.id }
             ids.mapNotNull { modelsById[it]?.toDomainModel() }
@@ -136,7 +137,8 @@ class ReferenceItemsRepository(
         val ast = org.edranor.omnix.domain.query.QueryParser(query).parse() ?: org.edranor.omnix.domain.query.QueryExpr.TextSearch(query)
         val builder = org.edranor.omnix.feature.catalog.data.DynamicQueryBuilder()
         val whereClause = builder.buildWhereClause(ast, categoryId)
-        val fromClause = """
+        val fromClause =
+            """
             FROM reference_item c
             LEFT JOIN country co ON c.country_id = co.id
             LEFT JOIN category_schema cs ON cs.id = c.category_id
@@ -145,11 +147,11 @@ class ReferenceItemsRepository(
             LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
             LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
             LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-        """.trimIndent()
-        
+            """.trimIndent()
+
         val sql = "SELECT COUNT(DISTINCT c.id) $fromClause $whereClause"
         val binds = builder.binds
-        
+
         var count = 0L
         driver.executeQuery(
             identifier = null,
@@ -170,9 +172,9 @@ class ReferenceItemsRepository(
                         is Double -> bindDouble(i, bind)
                     }
                 }
-            }
+            },
         ).value
-        
+
         return kotlinx.coroutines.flow.flowOf(count)
     }
 
@@ -244,65 +246,70 @@ class ReferenceItemsRepository(
             }
         }
     }
+
     suspend fun getFieldSuggestions(
         field: String,
         query: String,
         categoryId: String?,
-    ): List<String> = kotlinx.coroutines.withContext(dispatcher) {
-        val column = org.edranor.omnix.feature.catalog.data.DynamicQueryBuilder().mapFieldToColumn(field) ?: return@withContext emptyList()
-        val ast = org.edranor.omnix.domain.query.QueryParser(query).parse()
-        val builder = org.edranor.omnix.feature.catalog.data.DynamicQueryBuilder()
-        val astWhere = if (ast != null) builder.buildWhereClause(ast, categoryId) else ""
-        
-        val finalWhere = if (astWhere.isNotBlank()) {
-            "$astWhere AND $column IS NOT NULL"
-        } else {
-            (if (categoryId != null) "WHERE c.category_id = ? AND " else "WHERE ") + "$column IS NOT NULL"
+    ): List<String> =
+        kotlinx.coroutines.withContext(dispatcher) {
+            val column = org.edranor.omnix.feature.catalog.data.DynamicQueryBuilder().mapFieldToColumn(field) ?: return@withContext emptyList()
+            val ast = org.edranor.omnix.domain.query.QueryParser(query).parse()
+            val builder = org.edranor.omnix.feature.catalog.data.DynamicQueryBuilder()
+            val astWhere = if (ast != null) builder.buildWhereClause(ast, categoryId) else ""
+
+            val finalWhere =
+                if (astWhere.isNotBlank()) {
+                    "$astWhere AND $column IS NOT NULL"
+                } else {
+                    (if (categoryId != null) "WHERE c.category_id = ? AND " else "WHERE ") + "$column IS NOT NULL"
+                }
+
+            // Use the same FROM clause as searchReferenceItemsPaged to ensure we can join against attributes in AST
+            val fromClause =
+                """
+                FROM reference_item c
+                LEFT JOIN country co ON c.country_id = co.id
+                LEFT JOIN category_schema cs ON cs.id = c.category_id
+                LEFT JOIN data_source ds ON ds.id = c.source_id
+                LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+                LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
+                """.trimIndent()
+
+            val sql = "SELECT DISTINCT $column $fromClause $finalWhere LIMIT 100"
+
+            val binds = if (astWhere.isNotBlank()) builder.binds else mutableListOf<Any>().apply { if (categoryId != null) add(categoryId) }
+
+            val resultList = mutableListOf<String>()
+            driver.executeQuery(
+                identifier = null,
+                sql = sql,
+                mapper = { cursor ->
+                    while (cursor.next().value) {
+                        val value = cursor.getString(0)
+                        if (value != null && value.isNotBlank()) {
+                            resultList.add(value)
+                        }
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(Unit)
+                },
+                parameters = binds.size,
+                binders = {
+                    binds.forEachIndexed { i, bind ->
+                        when (bind) {
+                            is String -> bindString(i, bind)
+                            is Long -> bindLong(i, bind)
+                            is Int -> bindLong(i, bind.toLong())
+                            is Double -> bindDouble(i, bind)
+                        }
+                    }
+                },
+            ).value
+            resultList.sorted()
         }
-        
-        // Use the same FROM clause as searchReferenceItemsPaged to ensure we can join against attributes in AST
-        val fromClause = """
-            FROM reference_item c
-            LEFT JOIN country co ON c.country_id = co.id
-            LEFT JOIN category_schema cs ON cs.id = c.category_id
-            LEFT JOIN data_source ds ON ds.id = c.source_id
-            LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-            LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-            LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-            LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-        """.trimIndent()
-        
-        val sql = "SELECT DISTINCT $column $fromClause $finalWhere LIMIT 100"
 
-        val binds = if (astWhere.isNotBlank()) builder.binds else mutableListOf<Any>().apply { if (categoryId != null) add(categoryId) }
-
-        val resultList = mutableListOf<String>()
-        driver.executeQuery(
-            identifier = null,
-            sql = sql,
-            mapper = { cursor ->
-                while (cursor.next().value) {
-                    val value = cursor.getString(0)
-                    if (value != null && value.isNotBlank()) {
-                        resultList.add(value)
-                    }
-                }
-                app.cash.sqldelight.db.QueryResult.Value(Unit)
-            },
-            parameters = binds.size,
-            binders = {
-                binds.forEachIndexed { i, bind ->
-                    when (bind) {
-                        is String -> bindString(i, bind)
-                        is Long -> bindLong(i, bind)
-                        is Int -> bindLong(i, bind.toLong())
-                        is Double -> bindDouble(i, bind)
-                    }
-                }
-            }
-        ).value
-        resultList.sorted()
-    }
     fun deleteCategory(id: String) {
         queries.deleteCategory(id)
     }

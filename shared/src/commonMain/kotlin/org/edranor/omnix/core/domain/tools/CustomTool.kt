@@ -40,6 +40,7 @@ data class PluginResponse(
     val success: Boolean? = null,
     val action: String? = null,
     val updates: Map<String, String>? = null,
+    val bulkUpdates: Map<String, Map<String, String>>? = null,
     val displayMessage: String? = null,
     val errorMessage: String? = null,
 )

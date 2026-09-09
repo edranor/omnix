@@ -145,7 +145,9 @@ fun AlbumPageEditorScreen(
                 } else {
                     val element = elements.find { it.id == editingElementId }
                     if (element != null && selectedIds.isNotEmpty()) {
-                        viewModel.processIntent(PageEditorViewModel.Action.UpdateElement(element.copy(referenceItemId = selectedIds.first())))
+                        viewModel.processIntent(
+                            PageEditorViewModel.Action.UpdateElement(element.copy(referenceItemId = selectedIds.first())),
+                        )
                     }
                 }
                 showAddItemDialog = false
@@ -179,11 +181,19 @@ fun AlbumPageEditorScreen(
                 TextButton(onClick = {
                     if (newTextContent.isNotBlank()) {
                         if (editingElementId == null) {
-                            viewModel.processIntent(PageEditorViewModel.Action.AddElement(type = "TEXT", textContent = newTextContent, textAlignment = "CENTER"))
+                            viewModel.processIntent(
+                                PageEditorViewModel.Action.AddElement(
+                                    type = "TEXT",
+                                    textContent = newTextContent,
+                                    textAlignment = "CENTER",
+                                ),
+                            )
                         } else {
                             val element = elements.find { it.id == editingElementId }
                             if (element != null) {
-                                viewModel.processIntent(PageEditorViewModel.Action.UpdateElement(element.copy(textContent = newTextContent)))
+                                viewModel.processIntent(
+                                    PageEditorViewModel.Action.UpdateElement(element.copy(textContent = newTextContent)),
+                                )
                             }
                         }
                         newTextContent = ""

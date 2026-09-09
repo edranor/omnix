@@ -39,7 +39,7 @@ data class TransformationRulesViewState(
     val rules: List<TransformationRule> = emptyList(),
     val dataSources: List<DataSourceModel> = emptyList(),
     val categories: List<CategoryModel> = emptyList(),
-    val isApplying: Boolean = false
+    val isApplying: Boolean = false,
 )
 
 sealed interface TransformationRulesIntent {
@@ -65,8 +65,11 @@ sealed interface TransformationRulesIntent {
 
 sealed interface TransformationRulesAction {
     data class RulesLoaded(val rules: List<TransformationRule>) : TransformationRulesAction
+
     data class DataSourcesLoaded(val dataSources: List<DataSourceModel>) : TransformationRulesAction
+
     data class CategoriesLoaded(val categories: List<CategoryModel>) : TransformationRulesAction
+
     data class IsApplyingChanged(val isApplying: Boolean) : TransformationRulesAction
 }
 
@@ -77,7 +80,6 @@ class TransformationRulesViewModel(
     categoriesRepository: CategoriesRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
 ) : ViewModel() {
-
     private val _state = MutableStateFlow(TransformationRulesViewState())
     val state: StateFlow<TransformationRulesViewState> = _state.asStateFlow()
 
@@ -101,13 +103,31 @@ class TransformationRulesViewModel(
 
     fun processIntent(intent: TransformationRulesIntent) {
         when (intent) {
-            is TransformationRulesIntent.AddRule -> addRule(intent.targetField, intent.expression, intent.requiredFields, intent.sourceId, intent.categoryName)
-            is TransformationRulesIntent.UpdateRule -> updateRule(intent.id, intent.targetField, intent.expression, intent.requiredFields, intent.sourceId, intent.categoryName)
+            is TransformationRulesIntent.AddRule ->
+                addRule(
+                    intent.targetField,
+                    intent.expression,
+                    intent.requiredFields,
+                    intent.sourceId,
+                    intent.categoryName,
+                )
+            is TransformationRulesIntent.UpdateRule ->
+                updateRule(
+                    intent.id,
+                    intent.targetField,
+                    intent.expression,
+                    intent.requiredFields,
+                    intent.sourceId,
+                    intent.categoryName,
+                )
             is TransformationRulesIntent.DeleteRule -> deleteRule(intent.id)
         }
     }
 
-    private fun reduce(state: TransformationRulesViewState, action: TransformationRulesAction): TransformationRulesViewState {
+    private fun reduce(
+        state: TransformationRulesViewState,
+        action: TransformationRulesAction,
+    ): TransformationRulesViewState {
         return when (action) {
             is TransformationRulesAction.RulesLoaded -> state.copy(rules = action.rules)
             is TransformationRulesAction.DataSourcesLoaded -> state.copy(dataSources = action.dataSources)

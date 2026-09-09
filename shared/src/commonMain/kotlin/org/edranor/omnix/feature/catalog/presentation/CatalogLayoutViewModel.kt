@@ -15,12 +15,12 @@ class CatalogLayoutViewModel(
     categoriesRepository: CategoriesRepository?,
     coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : BaseLayoutViewModel(
-    settingsRepository,
-    databaseSettingsRepository,
-    repository,
-    categoriesRepository,
-    coreSchemaManager,
-) {
+        settingsRepository,
+        databaseSettingsRepository,
+        repository,
+        categoriesRepository,
+        coreSchemaManager,
+    ) {
     override val listTableScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_TABLE
     override val listCardScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_CARD
     override val listGalleryScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.CATALOG_LIST_GALLERY

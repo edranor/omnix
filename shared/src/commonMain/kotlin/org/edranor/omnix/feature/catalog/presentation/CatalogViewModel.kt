@@ -49,6 +49,8 @@ sealed interface CatalogIntent {
 
     data class ExecuteTool(val tool: CustomTool, val item: ReferenceItemModel) : CatalogIntent
 
+    data class ExecuteToolOnMultiple(val tool: CustomTool, val items: List<ReferenceItemModel>) : CatalogIntent
+
     data class LoadMajorVariants(val sourceId: String, val sourceRef: String) : CatalogIntent
 
     data class LoadMinorVariants(val sourceId: String, val sourceRef: String) : CatalogIntent
@@ -152,19 +154,24 @@ class CatalogViewModel(
         viewModelScope.launch {
             _state.map { it.activeCategoryId }.distinctUntilChanged().collect { categoryId ->
                 val dbKeys = if (categoryId != null) repository?.getDistinctDetailKeys(categoryId) ?: emptyList() else emptyList()
-                val schemaDynamicKeys = if (categoryId != null) {
-                    val category = categoriesRepository?.getCategoryById(categoryId)
-                    if (category != null && category.schemaDefinition.isNotBlank() && category.schemaDefinition != "[]") {
-                        try {
-                            val schemaFields = coreSchemaManager.parseSchema(category.schemaDefinition).map { it.name }
-                            val coreKeys = coreSchemaManager.getCoreSchema().map { it.name }.toSet()
-                            schemaFields - coreKeys
-                        } catch (e: Exception) {
-                            if (e is kotlinx.coroutines.CancellationException) throw e
+                val schemaDynamicKeys =
+                    if (categoryId != null) {
+                        val category = categoriesRepository?.getCategoryById(categoryId)
+                        if (category != null && category.schemaDefinition.isNotBlank() && category.schemaDefinition != "[]") {
+                            try {
+                                val schemaFields = coreSchemaManager.parseSchema(category.schemaDefinition).map { it.name }
+                                val coreKeys = coreSchemaManager.getCoreSchema().map { it.name }.toSet()
+                                schemaFields - coreKeys
+                            } catch (e: Exception) {
+                                if (e is kotlinx.coroutines.CancellationException) throw e
+                                emptyList()
+                            }
+                        } else {
                             emptyList()
                         }
-                    } else emptyList()
-                } else emptyList()
+                    } else {
+                        emptyList()
+                    }
                 val allDynamic = (dbKeys + schemaDynamicKeys).distinct().sorted()
                 reduce(CatalogAction.DynamicDetailsUpdated(allDynamic))
             }
@@ -215,6 +222,7 @@ class CatalogViewModel(
             is CatalogIntent.SetSearchQuery -> reduce(CatalogAction.SearchQuerySet(intent.query))
             is CatalogIntent.SetPage -> reduce(CatalogAction.PageSet(intent.page))
             is CatalogIntent.ExecuteTool -> handleExecuteTool(intent.tool, intent.item)
+            is CatalogIntent.ExecuteToolOnMultiple -> handleExecuteToolOnMultiple(intent.tool, intent.items)
             is CatalogIntent.LoadMajorVariants ->
                 handleLoadVariants(
                     "major",
@@ -343,6 +351,61 @@ class CatalogViewModel(
         tool: CustomTool,
         item: ReferenceItemModel,
     ) = processIntent(CatalogIntent.ExecuteTool(tool, item))
+
+    private fun handleExecuteToolOnMultiple(
+        tool: CustomTool,
+        items: List<ReferenceItemModel>,
+    ) {
+        viewModelScope.launch {
+            if (toolExecutor == null || repository == null) return@launch
+            val response = toolExecutor.executeBulk(tool, items)
+            if (response != null) {
+                if (response.errorMessage != null) {
+                    _uiEvents.emit("Error: ${response.errorMessage}")
+                }
+                if (response.displayMessage != null) {
+                    _uiEvents.emit(response.displayMessage)
+                }
+
+                if (response.action == "UPDATE_ITEMS" && response.bulkUpdates != null) {
+                    response.bulkUpdates.forEach { (itemId, updates) ->
+                        val item = items.find { it.id == itemId }
+                        if (item != null) {
+                            val intermediateItem =
+                                org.edranor.omnix.feature.catalog.presentation.ToolUpdateHelper.applyUpdates(
+                                    item,
+                                    updates,
+                                )
+                            repository.updateReferenceItem(
+                                id = intermediateItem.id,
+                                title = intermediateItem.title,
+                                issueYear = intermediateItem.issueYear,
+                                issueDate = intermediateItem.issueDate,
+                                issueDateNum = intermediateItem.issueDateNum,
+                                faceValue = intermediateItem.faceValue,
+                                denominationId = intermediateItem.denominationId?.value,
+                                detailsJson = intermediateItem.details.toString(),
+                                majorVariantRootSourceId = intermediateItem.majorVariantRootSourceId?.value,
+                                majorVariantRootSourceRef = intermediateItem.majorVariantRootSourceRef,
+                                minorVariantRootSourceId = intermediateItem.minorVariantRootSourceId?.value,
+                                minorVariantRootSourceRef = intermediateItem.minorVariantRootSourceRef,
+                                overprintRootSourceId = intermediateItem.overprintRootSourceId?.value,
+                                overprintRootSourceRef = intermediateItem.overprintRootSourceRef,
+                                catalogs = intermediateItem.allCatalogs,
+                            )
+                        }
+                    }
+                    _uiEvents.emit("Updated ${response.bulkUpdates.size} items")
+                    refreshTrigger.value += 1
+                }
+            }
+        }
+    }
+
+    fun executeToolOnMultiple(
+        tool: CustomTool,
+        items: List<ReferenceItemModel>,
+    ) = processIntent(CatalogIntent.ExecuteToolOnMultiple(tool, items))
 
     suspend fun getFieldSuggestions(
         field: String,

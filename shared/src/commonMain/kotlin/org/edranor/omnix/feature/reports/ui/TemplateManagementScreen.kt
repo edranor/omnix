@@ -278,14 +278,18 @@ fun TemplateManagementScreen(
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.weight(1f),
                                 )
-                                IconButton(onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.GenerateSamplePdf(filename)) }) {
+                                IconButton(
+                                    onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.GenerateSamplePdf(filename)) },
+                                ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Preview,
                                         contentDescription = "Preview Template",
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
-                                IconButton(onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.OpenTemplate(filename)) }) {
+                                IconButton(
+                                    onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.OpenTemplate(filename)) },
+                                ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
                                         contentDescription = "Edit Template",

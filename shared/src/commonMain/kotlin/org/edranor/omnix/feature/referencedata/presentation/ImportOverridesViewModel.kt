@@ -14,7 +14,7 @@ import org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesMana
 data class ImportOverridesViewState(
     val availableFiles: List<String> = emptyList(),
     val selectedFile: String? = null,
-    val currentOverrides: ReferenceDataOverrides = ReferenceDataOverrides()
+    val currentOverrides: ReferenceDataOverrides = ReferenceDataOverrides(),
 )
 
 class ImportOverridesViewModel : ViewModel() {
@@ -26,13 +26,19 @@ class ImportOverridesViewModel : ViewModel() {
 
     sealed interface Action {
         data class SetAvailableFiles(val availableFiles: List<String>) : Action
+
         data class SetSelectedFile(val selectedFile: String?) : Action
+
         data class SetCurrentOverrides(val currentOverrides: ReferenceDataOverrides) : Action
-        
+
         object RefreshFileList : Action
+
         data class SelectFile(val filename: String) : Action
+
         data class CreateNewFile(val prefix: String) : Action
+
         data class UpdateOverrides(val updater: (ReferenceDataOverrides) -> ReferenceDataOverrides) : Action
+
         object SaveCurrent : Action
     }
 
@@ -81,7 +87,10 @@ class ImportOverridesViewModel : ViewModel() {
         }
     }
 
-    private fun reduce(state: ImportOverridesViewState, action: Action): ImportOverridesViewState {
+    private fun reduce(
+        state: ImportOverridesViewState,
+        action: Action,
+    ): ImportOverridesViewState {
         return when (action) {
             is Action.SetAvailableFiles -> state.copy(availableFiles = action.availableFiles)
             is Action.SetSelectedFile -> state.copy(selectedFile = action.selectedFile)

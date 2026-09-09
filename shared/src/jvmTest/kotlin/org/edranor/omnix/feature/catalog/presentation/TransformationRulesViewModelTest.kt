@@ -99,13 +99,15 @@ class TransformationRulesViewModelTest {
     fun testAddAndUpdateRule() =
         runTest(testDispatcher) {
             // Add rule
-            viewModel.processIntent(TransformationRulesIntent.AddRule(
-                targetField = "color",
-                expression = "Red",
-                requiredFields = "color",
-                sourceId = null,
-                categoryName = null,
-            ))
+            viewModel.processIntent(
+                TransformationRulesIntent.AddRule(
+                    targetField = "color",
+                    expression = "Red",
+                    requiredFields = "color",
+                    sourceId = null,
+                    categoryName = null,
+                ),
+            )
             advanceUntilIdle()
 
             var rules = viewModel.state.first { it.rules.isNotEmpty() }.rules
@@ -116,14 +118,16 @@ class TransformationRulesViewModelTest {
             val ruleId = rules[0].id
 
             // Update rule
-            viewModel.processIntent(TransformationRulesIntent.UpdateRule(
-                id = ruleId,
-                targetField = "color",
-                expression = "Blue",
-                requiredFields = "color",
-                sourceId = null,
-                categoryName = null,
-            ))
+            viewModel.processIntent(
+                TransformationRulesIntent.UpdateRule(
+                    id = ruleId,
+                    targetField = "color",
+                    expression = "Blue",
+                    requiredFields = "color",
+                    sourceId = null,
+                    categoryName = null,
+                ),
+            )
             advanceUntilIdle()
 
             rules = viewModel.state.first { it.rules.isNotEmpty() && it.rules[0].expression == "Blue" }.rules
@@ -135,13 +139,15 @@ class TransformationRulesViewModelTest {
     @Test
     fun testDeleteRule() =
         runTest(testDispatcher) {
-            viewModel.processIntent(TransformationRulesIntent.AddRule(
-                targetField = "color",
-                expression = "Red",
-                requiredFields = "color",
-                sourceId = null,
-                categoryName = null,
-            ))
+            viewModel.processIntent(
+                TransformationRulesIntent.AddRule(
+                    targetField = "color",
+                    expression = "Red",
+                    requiredFields = "color",
+                    sourceId = null,
+                    categoryName = null,
+                ),
+            )
             advanceUntilIdle()
 
             var rules = viewModel.state.first { it.rules.isNotEmpty() }.rules

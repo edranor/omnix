@@ -284,7 +284,7 @@ fun InventoryAllocationDialog(
                                     acquisitionDate = null,
                                     customAttributesMap = dynamicValues.toMap(),
                                     locationQuantities = locationQuantities,
-                                )
+                                ),
                             )
                         } else {
                             viewModel.processIntent(
@@ -296,7 +296,7 @@ fun InventoryAllocationDialog(
                                     acquisitionDate = null,
                                     customAttributesMap = dynamicValues.toMap(),
                                     locationQuantities = locationQuantities,
-                                )
+                                ),
                             )
                         }
                         onDismiss()

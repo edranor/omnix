@@ -386,7 +386,7 @@ fun AlbumListScreen(
                                     verticalSpacing = vSpace,
                                     mountBorderSize = mBorder,
                                 ),
-                            )
+                            ),
                         )
                         albumToEdit = null
                     }

@@ -163,7 +163,7 @@ class UpdateItemDetailsUseCase(
             denominationId = currentItem.denominationId?.value,
             detailsJson = finalDetailsWithDerived.toString(),
         )
-        
+
         return repository.getReferenceItemById(currentItem.id).firstOrNull()
     }
 }
