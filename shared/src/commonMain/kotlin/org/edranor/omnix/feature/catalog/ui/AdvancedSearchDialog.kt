@@ -147,12 +147,15 @@ fun AdvancedSearchDialog(
                                 var foundAttr = "Title"
                                 for ((entity, attrs) in fieldGroups) {
                                     for ((attr, field) in attrs) {
-                                        if (field == expr.field) {
+                                        val normalizedExprField = expr.field.replace("`", "").trim()
+                                        if (field.equals(normalizedExprField, ignoreCase = true) || 
+                                            attr.equals(normalizedExprField, ignoreCase = true)) {
                                             foundEntity = entity
                                             foundAttr = attr
                                             break
                                         }
                                     }
+                                    if (foundAttr != "Title") break // Stop if found
                                 }
                                 val displayValue =
                                     if (expr.value is Double && expr.value % 1.0 == 0.0) {
