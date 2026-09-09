@@ -9,9 +9,14 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,10 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import org.edranor.omnix.feature.catalog.domain.TableRowData
 import org.edranor.omnix.ui.components.table.TableColumn
 
@@ -147,9 +154,19 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
             Modifier
         }
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isHovered) 1.15f else 1.0f,
+        animationSpec = tween(durationMillis = 300),
+    )
+
     Card(
         modifier =
             Modifier.fillMaxWidth()
+                .zIndex(if (isHovered) 1f else 0f)
+                .scale(scale)
+                .hoverable(interactionSource = interactionSource)
                 .then(if (isDraggingOver) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier)
                 .then(dragModifier)
                 .then(clickModifier),
@@ -172,6 +189,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                                 .fillMaxWidth().aspectRatio(1f),
                         contentScale = if (forceSquareAspect) ContentScale.Crop else ContentScale.Fit,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
+                        enableHoverZoom = false,
                     )
                 }
             }
