@@ -238,7 +238,7 @@ fun VariantRow(
                     if (!detailSettings.variantHeadingExpression.isNullOrBlank()) {
                         evaluateVariantTemplate(detailSettings.variantHeadingExpression, variant) + currentStr
                     } else {
-                        val catalogCodeStr = variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it] " } ?: ""
+                        val catalogCodeStr = variant.catalogCode?.let { "$it " } ?: ""
                         catalogCodeStr + variant.title + currentStr
                     }
 

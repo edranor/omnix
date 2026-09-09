@@ -934,6 +934,7 @@ fun InventoryListScreen(
                             ),
                         events =
                             ColumnSettingsEvents(
+                                onAddSpacer = { layoutViewModel.layoutManager.addSpacer() },
                                 onToggle = layoutViewModel.layoutManager::toggleColumn,
                                 onAlignmentToggle = layoutViewModel.layoutManager::toggleColumnAlignment,
                                 onWeightChange = layoutViewModel.layoutManager::setColumnWeight,

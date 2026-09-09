@@ -180,6 +180,7 @@ data class ColumnSettingsEvents(
     val onToggleCardShowImages: () -> Unit = {},
     val onResetToBlueprint: () -> Unit = {},
     val onSaveAsDefault: () -> Unit = {},
+    val onAddSpacer: () -> Unit = {},
 )
 
 /**
@@ -620,6 +621,14 @@ fun ColumnSettingsPanel(
                                             )
                                         }
                                     }
+                                    androidx.compose.material3.HorizontalDivider()
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text("  + Spacer") },
+                                        onClick = {
+                                            events.onAddSpacer()
+                                            addMenuExpanded = false
+                                        },
+                                    )
                                 }
                             }
                         }

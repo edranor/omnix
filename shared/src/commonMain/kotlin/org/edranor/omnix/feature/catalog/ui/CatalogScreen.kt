@@ -503,6 +503,9 @@ fun CatalogScreen(
                                 ),
                             events =
                                 ColumnSettingsEvents(
+                                    onAddSpacer = {
+                                        layoutViewModel.layoutManager.addSpacer()
+                                    },
                                     onToggle = {
                                         layoutViewModel.processIntent(
                                             org.edranor.omnix.feature.catalog.presentation.LayoutIntent.ToggleColumn(it),

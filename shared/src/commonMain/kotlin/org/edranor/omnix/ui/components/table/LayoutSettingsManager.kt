@@ -283,7 +283,10 @@ class LayoutSettingsManager(
         val mergedFields = mergeWithAllColumns(layout.template, allColumns)
         val visibleIds = mergedFields.filter { it.visible }.map { it.name }
         val allColMap = allColumns.associateBy { it.id }
-        val visibleColumns = visibleIds.mapNotNull { allColMap[it] }
+        val visibleColumns =
+            visibleIds.mapNotNull {
+                allColMap[it] ?: if (it.startsWith("spacer_")) TableColumn.Spacer(it) else null
+            }
 
         return TableLayoutSettings(
             visibleColumns = visibleColumns,
@@ -307,7 +310,10 @@ class LayoutSettingsManager(
         val mergedFields = mergeWithAllColumns(layout.template, allColumns)
         val visibleIds = mergedFields.filter { it.visible }.map { it.name }
         val allColMap = allColumns.associateBy { it.id }
-        val visibleColumns = visibleIds.mapNotNull { allColMap[it] }
+        val visibleColumns =
+            visibleIds.mapNotNull {
+                allColMap[it] ?: if (it.startsWith("spacer_")) TableColumn.Spacer(it) else null
+            }
 
         return CardLayoutSettings(
             visibleColumns = visibleColumns,

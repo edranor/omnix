@@ -10,7 +10,7 @@ object CoreFieldResolver {
             "country" -> item.displayCountry
             "country.code" -> item.countryCode
             "country.short_name" -> item.countryShortName
-            "catalog_code" -> item.defaultCatalogName?.let { "[$it: ${item.catalogCode}]" } ?: item.catalogCode
+            "catalog_code" -> item.catalogCode
             "issued" -> item.issueDate
             "issue_year" -> item.issueYear?.toString()
             "title" -> item.title

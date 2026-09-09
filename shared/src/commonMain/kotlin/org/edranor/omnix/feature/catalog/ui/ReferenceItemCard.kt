@@ -226,7 +226,9 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                         bodyColumns.forEach { column ->
                             val prefix = columnAbbreviations[column.id] ?: column.displayTitle
 
-                            if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "image") || (((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "variant")) {
+                            if (column is org.edranor.omnix.ui.components.table.TableColumn.Spacer) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                            } else if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "image") || (((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "variant")) {
                                 // Rendered separately
                             } else if (column is TableColumn.DynamicDetail) {
                                 val rawValue =
@@ -242,11 +244,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                     )
                                 }
                             } else if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "catalog_code")) {
-                                val displayCat =
-                                    item.referenceItem?.catalogCode?.let {
-                                        val publisherInfo = item.referenceItem?.defaultCatalogName?.let { name -> " ($name)" } ?: ""
-                                        "$it$publisherInfo"
-                                    } ?: item.referenceItem?.defaultCatalogName?.let { name -> "$name n/a" } ?: "n/a"
+                                val displayCat = item.referenceItem?.catalogCode ?: "n/a"
 
                                 val tooltipInfo =
                                     if ((item.referenceItem?.allCatalogs ?: emptyList()).isNotEmpty()) {

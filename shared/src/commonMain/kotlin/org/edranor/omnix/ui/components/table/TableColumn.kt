@@ -27,6 +27,11 @@ open class TableColumn(
         val coreMapping: String? = null,
     ) : TableColumn(name, label, w, align)
 
+    data class Spacer(
+        val uid: String,
+        val w: Float = 1.0f,
+    ) : TableColumn(uid, "Spacer", w)
+
     data class DynamicDetail(
         val jsonKey: String,
         val abbr: String? = null,

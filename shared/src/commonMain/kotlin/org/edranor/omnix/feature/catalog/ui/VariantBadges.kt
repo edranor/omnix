@@ -218,8 +218,8 @@ private fun VariantBadgeWithTooltip(
 
                                 val renderItem = @androidx.compose.runtime.Composable { variant: ReferenceItemModel, isChild: Boolean ->
                                     val refCode =
-                                        variant.catalogCode?.let { "[${variant.defaultCatalogName ?: "?"}: $it]" }
-                                            ?: variant.sourceRef?.let { "[${variant.sourceCode ?: "?"}: $it]" }
+                                        variant.catalogCode
+                                            ?: variant.sourceRef
                                             ?: ""
 
                                     val maxTitleLen = 35

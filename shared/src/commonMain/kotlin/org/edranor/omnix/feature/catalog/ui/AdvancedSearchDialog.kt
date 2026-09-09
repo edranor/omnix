@@ -148,8 +148,9 @@ fun AdvancedSearchDialog(
                                 for ((entity, attrs) in fieldGroups) {
                                     for ((attr, field) in attrs) {
                                         val normalizedExprField = expr.field.replace("`", "").trim()
-                                        if (field.equals(normalizedExprField, ignoreCase = true) || 
-                                            attr.equals(normalizedExprField, ignoreCase = true)) {
+                                        if (field.equals(normalizedExprField, ignoreCase = true) ||
+                                            attr.equals(normalizedExprField, ignoreCase = true)
+                                        ) {
                                             foundEntity = entity
                                             foundAttr = attr
                                             break

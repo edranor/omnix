@@ -139,6 +139,27 @@ class LayoutStateManager(
         settingsManager.saveFieldOrder(getActiveCategoryId(), scope, ordered.map { it.id }, getActiveCategoryCode())
     }
 
+    fun addSpacer() {
+        val spacer = TableColumn.Spacer("spacer_${org.edranor.omnix.core.utils.generateUuidString()}")
+        val list = state.value.allColumns.toMutableList()
+        list.add(spacer)
+
+        val isTable = state.value.layoutMode == LayoutMode.TABLE
+        val currentVisible = if (isTable) state.value.tableSettings.visibleColumns else state.value.cardSettings.visibleColumns
+        val newVisible = currentVisible.toMutableList().apply { add(spacer) }
+
+        state.update {
+            if (isTable) {
+                it.copy(allColumns = list, tableSettings = it.tableSettings.copy(visibleColumns = newVisible))
+            } else {
+                it.copy(allColumns = list, cardSettings = it.cardSettings.copy(visibleColumns = newVisible))
+            }
+        }
+
+        val scope = if (isTable) listTableScope else listCardScope
+        settingsManager.saveFieldOrder(getActiveCategoryId(), scope, newVisible.map { it.id }, getActiveCategoryCode())
+    }
+
     fun reorderColumn(
         fromIndex: Int,
         toIndex: Int,
