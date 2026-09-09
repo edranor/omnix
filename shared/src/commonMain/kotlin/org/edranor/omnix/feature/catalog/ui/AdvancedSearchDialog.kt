@@ -87,6 +87,7 @@ fun AdvancedSearchDialog(
                             "Year" to "year",
                             "Issued" to "issued",
                             "Face Value" to "face_value",
+                            "Face Value Num" to "face_value_num",
                             "Catalog Code" to "catalog.code",
                         ),
                     "Country" to

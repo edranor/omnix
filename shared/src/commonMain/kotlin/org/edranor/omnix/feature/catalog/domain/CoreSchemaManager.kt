@@ -272,6 +272,12 @@ class CoreSchemaManager(
                     core_mapping = "face_value",
                 ),
                 FieldDefinition(
+                    "Face Value Num",
+                    "Face Value Num",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.NUMBER,
+                    core_mapping = "face_value_num",
+                ),
+                FieldDefinition(
                     "Denomination",
                     "Denomination",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
