@@ -87,6 +87,9 @@ class BulkImageImportUseCaseTest {
             val images = database.collectiblesQueries.getImagesForReferenceItem("ITEM-1").executeAsList()
             assertEquals(1, images.size)
             assertEquals("front", images[0].original_filename)
+            assertEquals(1L, images[0].is_primary)
+            assertEquals(0L, images[0].is_alt_image)
+            assertEquals(0L, images[0].sort_order)
             // Check image data
             assertEquals(3, images[0].image_data?.size)
         }
@@ -136,5 +139,64 @@ class BulkImageImportUseCaseTest {
             assertNotNull(updatedData)
             assertEquals(3, updatedData.image_data?.size)
             assertEquals(4.toByte(), updatedData.image_data?.get(0))
+        }
+
+    @Test
+    fun `test multiple images increment sort_order and set flags correctly`() =
+        runBlocking {
+            val result1 = useCase.processImage("Colnect-12345-front.jpg", byteArrayOf(1))
+            assertNull(result1)
+
+            val result2 = useCase.processImage("Colnect-12345-back.jpg", byteArrayOf(2))
+            assertNull(result2)
+
+            val result3 = useCase.processImage("Colnect-12345-detail.jpg", byteArrayOf(3))
+            assertNull(result3)
+
+            val images = database.collectiblesQueries.getImagesForReferenceItem("ITEM-1").executeAsList()
+            assertEquals(3, images.size)
+
+            assertEquals("front", images[0].original_filename)
+            assertEquals(1L, images[0].is_primary)
+            assertEquals(0L, images[0].is_alt_image)
+            assertEquals(0L, images[0].sort_order)
+
+            assertEquals("back", images[1].original_filename)
+            assertEquals(0L, images[1].is_primary)
+            assertEquals(1L, images[1].is_alt_image)
+            assertEquals(1L, images[1].sort_order)
+
+            assertEquals("detail", images[2].original_filename)
+            assertEquals(0L, images[2].is_primary)
+            assertEquals(0L, images[2].is_alt_image)
+            assertEquals(2L, images[2].sort_order)
+        }
+
+    @Test
+    fun `test alt image imported first gets primary flag overridden by later normal image`() =
+        runBlocking {
+            val result1 = useCase.processImage("Colnect-12345-back.jpg", byteArrayOf(1))
+            assertNull(result1)
+
+            val imagesAfterFirst = database.collectiblesQueries.getImagesForReferenceItem("ITEM-1").executeAsList()
+            assertEquals(1, imagesAfterFirst.size)
+            assertEquals(1L, imagesAfterFirst[0].is_primary)
+            assertEquals(1L, imagesAfterFirst[0].is_alt_image)
+
+            val result2 = useCase.processImage("Colnect-12345-front.jpg", byteArrayOf(2))
+            assertNull(result2)
+
+            val imagesAfterSecond = database.collectiblesQueries.getImagesForReferenceItem("ITEM-1").executeAsList()
+            assertEquals(2, imagesAfterSecond.size)
+
+            val backImage = imagesAfterSecond.find { it.original_filename == "back" }
+            assertNotNull(backImage)
+            assertEquals(0L, backImage.is_primary)
+            assertEquals(1L, backImage.is_alt_image)
+
+            val frontImage = imagesAfterSecond.find { it.original_filename == "front" }
+            assertNotNull(frontImage)
+            assertEquals(1L, frontImage.is_primary)
+            assertEquals(0L, frontImage.is_alt_image)
         }
 }

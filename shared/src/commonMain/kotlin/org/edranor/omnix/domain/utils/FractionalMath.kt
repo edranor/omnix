@@ -58,6 +58,18 @@ object FractionalMath {
         // Try direct unicode fraction match
         unicodeFractions[clean]?.let { return it }
 
+        // Try unicode fraction appended without a space (e.g., "11½")
+        val lastChar = clean.lastOrNull()?.toString()
+        if (lastChar != null && unicodeFractions.containsKey(lastChar)) {
+            val wholePart = clean.dropLast(1).trim()
+            if (wholePart.isNotEmpty()) {
+                val whole = wholePart.toDoubleOrNull()
+                if (whole != null) {
+                    return whole + unicodeFractions.getValue(lastChar)
+                }
+            }
+        }
+
         // Try mixed fractions like "1 ½" or "1 1/2"
         val parts = clean.trim().split(Regex("\\s+"))
         if (parts.size == 2) {

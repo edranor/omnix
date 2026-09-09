@@ -119,11 +119,7 @@ class LayoutStateManager(
     fun toggleColumn(column: TableColumn) {
         val isTable = state.value.layoutMode == LayoutMode.TABLE
         val currentVisible = if (isTable) state.value.tableSettings.visibleColumns else state.value.cardSettings.visibleColumns
-        val updated = if (currentVisible.contains(column)) currentVisible - column else currentVisible + column
-        val ordered =
-            state.value.allColumns.filter {
-                it in updated
-            } + updated.filterIsInstance<TableColumn.DynamicDetail>().filterNot { it in state.value.allColumns }
+        val ordered = if (currentVisible.contains(column)) currentVisible - column else currentVisible + column
 
         state.update {
             if (isTable) {
@@ -140,6 +136,7 @@ class LayoutStateManager(
         state.value.allColumns.filterNot { it in ordered }.forEach {
             settingsManager.updateFieldVisibility(getActiveCategoryId(), scope, it.id, false, getActiveCategoryCode())
         }
+        settingsManager.saveFieldOrder(getActiveCategoryId(), scope, ordered.map { it.id }, getActiveCategoryCode())
     }
 
     fun reorderColumn(
@@ -202,7 +199,12 @@ class LayoutStateManager(
     ) {
         val isTable = state.value.layoutMode == LayoutMode.TABLE
         val scope = if (isTable) listTableScope else listCardScope
-        val map = if (isTable) state.value.tableSettings.abbreviations.toMutableMap() else state.value.cardSettings.abbreviations.toMutableMap()
+        val map =
+            if (isTable) {
+                state.value.tableSettings.abbreviations.toMutableMap()
+            } else {
+                state.value.cardSettings.abbreviations.toMutableMap()
+            }
         if (abbr.isEmpty()) map.remove(column.id) else map[column.id] = abbr
 
         state.update {
