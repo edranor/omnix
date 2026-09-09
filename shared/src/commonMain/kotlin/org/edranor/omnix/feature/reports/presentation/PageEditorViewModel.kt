@@ -103,7 +103,13 @@ class PageEditorViewModel(
 
         data class LoadPageElements(val pageId: String, val albumId: String) : Action
 
-        data class AddElement(val type: String, val referenceItemId: String? = null, val width: Double? = null, val textContent: String? = null, val textAlignment: String? = null) : Action
+        data class AddElement(
+            val type: String,
+            val referenceItemId: String? = null,
+            val width: Double? = null,
+            val textContent: String? = null,
+            val textAlignment: String? = null,
+        ) : Action
 
         data class DeleteElement(val id: String) : Action
 
@@ -138,280 +144,310 @@ class PageEditorViewModel(
 
     fun processIntent(action: Action) {
         when (action) {
-            is Action.SetPickerDatasetIntent -> {
-                _state.update { reduce(it, Action.SetPickerDataset(action.dataset)) }
-                processIntent(Action.SearchPickerItems(action.dataset?.queryString ?: ""))
-            }
-            is Action.SearchPickerItems -> {
-                _state.update { reduce(it, Action.SetPickerSearchQuery(action.query)) }
-                viewModelScope.launch {
-                    val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id
-                    if (catId != null) {
-                        val newItems = referenceItemsRepository.searchReferenceItemsPaged(action.query, 100, 0, catId).firstOrNull() ?: emptyList()
-                        _state.update { reduce(it, Action.SetPickerItems(newItems)) }
-                    } else {
-                        _state.update { reduce(it, Action.SetPickerItems(emptyList())) }
-                    }
-                }
-            }
-            is Action.AddItems -> {
-                val pageId = currentPageId ?: return
-                viewModelScope.launch {
-                    val currentList = albumRepository.getElementsForPage(pageId)
-                    val maxSeq = currentList.maxOfOrNull { it.sequence } ?: 0L
-                    var nextSeq = maxSeq + 1
-
-                    for (refId in action.referenceItemIds) {
-                        val newElem =
-                            PageElementModel(
-                                id = "el_" + generateUuidString(),
-                                pageId = pageId,
-                                sequence = nextSeq++,
-                                elementType = "ITEM",
-                                inventoryItemId = null,
-                                referenceItemId = refId,
-                                width = null,
-                                textContent = null,
-                                textAlignment = null,
-                                hPosition = null,
-                                vPosition = null,
-                            )
-                        albumRepository.insertElement(newElem)
-                    }
-                    processIntent(Action.LoadPageElements(pageId, _state.value.album?.id ?: ""))
-                }
-            }
-            is Action.ClearMessage -> {
-                _state.update { reduce(it, Action.SetMessage(null)) }
-            }
-            is Action.GeneratePagePdf -> {
-                val albumData = _state.value.album ?: return
-                val pageId = currentPageId ?: return
-                viewModelScope.launch {
-                    val albumPath = settingsRepository.albumEasyPath.first()
-                    var templatesLoc = settingsRepository.templatesLocation.first()
-                    if (templatesLoc.isBlank()) {
-                        templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
-                    }
-                    val editorLoc = settingsRepository.editorDocumentsLocation.first()
-
-                    if (albumPath.isBlank()) {
-                        _state.update { reduce(it, Action.SetMessage("Error: AlbumEasy Executable Path is not configured in Settings.")) }
-                        return@launch
-                    }
-
-                    val templateFile = albumData.templateFilename
-                    val templateContent =
-                        if (templateFile != null && templateFile.isNotBlank()) {
-                            val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
-                            if (content == null) {
-                                _state.update { reduce(it, Action.SetMessage("Warning: Could not read template file '$templateFile'.")) }
-                                ""
-                            } else {
-                                content
-                            }
-                        } else {
-                            ""
-                        }
-
-                    val page = albumRepository.getPagesForAlbum(albumData.id).find { it.id == pageId }
-                    if (page == null) {
-                        _state.update { reduce(it, Action.SetMessage("Error: Could not load page.")) }
-                        return@launch
-                    }
-                    val elems = albumRepository.getElementsForPage(pageId)
-
-                    val txtContent =
-                        albumEasyGenerator.generateContent(
-                            albumData,
-                            listOf(Pair(page, elems)),
-                            templateContent,
-                        )
-
-                    val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
-                    val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() } }
-                    val tempFile = "${albumData.name.replace(" ", "_")}_Page_${page.sequence}.txt"
-
-                    externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
-
-                    val fullFilePath =
-                        if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
-                            "$tempDir$tempFile"
-                        } else {
-                            "$tempDir/$tempFile"
-                        }
-
-                    val result = albumEasyRunner.generatePdf(albumPath, fullFilePath)
-                    if (result.success) {
-                        _state.update { reduce(it, Action.SetMessage("Page PDF generated successfully.")) }
-                        val pdfPath = fullFilePath.replace(".txt", ".pdf")
-                        externalToolsLauncher.launchTextEditor("", pdfPath)
-                    } else {
-                        _state.update { reduce(it, Action.SetMessage("Error generating PDF: ${result.message}")) }
-                    }
-                }
-            }
-            is Action.LoadPageElements -> {
-                currentPageId = action.pageId
-                viewModelScope.launch {
-                    val a = albumRepository.getAlbumById(action.albumId)
-                    _state.update { reduce(it, Action.SetAlbum(a)) }
-                    _state.update { reduce(it, Action.SetPages(albumRepository.getPagesForAlbum(action.albumId))) }
-                    val elems = albumRepository.getElementsForPage(action.pageId)
-                    _state.update { reduce(it, Action.SetElements(elems)) }
-                    fetchItemDetails(elems)
-
-                    // Set default dataset for Add Item dialog
-                    val pages = albumRepository.getPagesForAlbum(action.albumId)
-                    val p = pages.find { it.id == action.pageId }
-                    val datasetId = p?.datasetId ?: a?.datasetId
-                    if (datasetId != null) {
-                        val allDatasets = albumRepository.getAllSavedDatasets().first()
-                        val ds = allDatasets.find { it.id == datasetId }
-                        if (ds != null) {
-                            val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id ?: return@launch
-                            val dsModel =
-                                referenceItemsRepository.getSavedDatasets(
-                                    catId,
-                                    listOf("CATALOG"),
-                                ).first().find { it.id == datasetId }
-                            if (dsModel != null) {
-                                processIntent(Action.SetPickerDatasetIntent(dsModel))
-                            }
-                        }
-                    }
-                }
-            }
-            is Action.AddElement -> {
-                val pageId = currentPageId ?: return
-                viewModelScope.launch {
-                    val currentSeq = _state.value.elements.maxOfOrNull { it.sequence } ?: 0
-                    val newElement =
-                        PageElementModel(
-                            id = "elem_" + generateUuidString(),
-                            pageId = pageId,
-                            sequence = currentSeq + 1,
-                            elementType = action.type,
-                            inventoryItemId = null,
-                            referenceItemId = action.referenceItemId,
-                            width = action.width,
-                            textContent = action.textContent,
-                            textAlignment = action.textAlignment,
-                            hPosition = null,
-                            vPosition = null,
-                        )
-                    albumRepository.insertElement(newElement)
-                    val elems = albumRepository.getElementsForPage(pageId)
-                    _state.update { reduce(it, Action.SetElements(elems)) }
-                    fetchItemDetails(elems)
-                }
-            }
-            is Action.DeleteElement -> {
-                val pageId = currentPageId ?: return
-                viewModelScope.launch {
-                    albumRepository.deleteElement(action.id)
-                    val elems = albumRepository.getElementsForPage(pageId)
-                    _state.update { reduce(it, Action.SetElements(elems)) }
-                    fetchItemDetails(elems)
-                }
-            }
-            is Action.UpdateElement -> {
-                val pageId = currentPageId ?: return
-                viewModelScope.launch {
-                    val list = _state.value.elements.toMutableList()
-                    val index = list.indexOfFirst { it.id == action.element.id }
-                    if (index != -1) {
-                        list[index] = action.element
-                        albumRepository.savePageElements(pageId, list)
-                        _state.update { reduce(it, Action.SetElements(list)) }
-                        fetchItemDetails(list)
-                    }
-                }
-            }
-            is Action.ReorderElements -> {
-                val pageId = currentPageId ?: return
-                if (action.fromIndex !in _state.value.elements.indices || action.toIndex !in _state.value.elements.indices) return
-                val list = _state.value.elements.toMutableList()
-                val item = list.removeAt(action.fromIndex)
-                list.add(action.toIndex, item)
-
-                viewModelScope.launch {
-                    val updated = list.mapIndexed { i, elem -> elem.copy(sequence = i + 1L) }
-                    albumRepository.savePageElements(pageId, updated)
-                    _state.update { reduce(it, Action.SetElements(updated)) }
-                }
-            }
-            is Action.ApplyAutoLayout -> {
-                val pageId = currentPageId ?: return
-                viewModelScope.launch {
-                    val album = albumRepository.getAlbumById(action.albumId) ?: return@launch
-                    val currentElements = albumRepository.getElementsForPage(pageId)
-                    val newElements = autoLayoutEngine.applyAutoLayout(album, currentElements)
-                    albumRepository.savePageElements(pageId, newElements)
-                    val elems = albumRepository.getElementsForPage(pageId)
-                    _state.update { reduce(it, Action.SetElements(elems)) }
-                    fetchItemDetails(elems)
-                }
-            }
-            is Action.AutoMountAllSlots -> {
-                viewModelScope.launch {
-                    val elems = _state.value.elements
-                    for (element in elems) {
-                        if (element.elementType == "ITEM" && element.inventoryItemId == null && element.referenceItemId != null) {
-                            val availableItems =
-                                inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(
-                                    element.referenceItemId,
-                                ).firstOrNull()
-                            val firstAvailable = availableItems?.firstOrNull()
-                            if (firstAvailable != null) {
-                                processIntent(Action.MountItem(element.id, firstAvailable.id))
-                            }
-                        }
-                    }
-                }
-            }
-            is Action.AutoMountSlot -> {
-                viewModelScope.launch {
-                    val element = _state.value.elements.find { it.id == action.elementId } ?: return@launch
-                    if (element.elementType == "ITEM" && element.referenceItemId != null) {
-                        val availableItems =
-                            inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(
-                                element.referenceItemId,
-                            ).firstOrNull()
-                        val firstAvailable = availableItems?.firstOrNull()
-                        if (firstAvailable != null) {
-                            processIntent(Action.MountItem(element.id, firstAvailable.id))
-                        }
-                    }
-                }
-            }
-            is Action.MountItem -> {
-                viewModelScope.launch {
-                    val pageId = currentPageId ?: return@launch
-                    val albumId = _state.value.album?.id ?: return@launch
-                    val element = _state.value.elements.find { it.id == action.elementId } ?: return@launch
-
-                    // Interceptor: unmount from all other pages and delete location mappings
-                    albumRepository.unmountAndClearLocations(action.inventoryItemId, action.elementId)
-
-                    val updatedElement = element.copy(inventoryItemId = action.inventoryItemId)
-                    albumRepository.updateElement(updatedElement)
-                    processIntent(Action.LoadPageElements(pageId, albumId))
-                }
-            }
-            is Action.UnmountItem -> {
-                viewModelScope.launch {
-                    val pageId = currentPageId ?: return@launch
-                    val albumId = _state.value.album?.id ?: return@launch
-                    val element = _state.value.elements.find { it.id == action.elementId } ?: return@launch
-                    val updatedElement = element.copy(inventoryItemId = null)
-                    albumRepository.updateElement(updatedElement)
-                    processIntent(Action.LoadPageElements(pageId, albumId))
-                }
-            }
+            is Action.SetPickerDatasetIntent -> handleSetPickerDataset(action)
+            is Action.SearchPickerItems -> handleSearchPickerItems(action)
+            is Action.AddItems -> handleAddItems(action)
+            is Action.ClearMessage -> handleClearMessage(action)
+            is Action.GeneratePagePdf -> handleGeneratePagePdf(action)
+            is Action.LoadPageElements -> handleLoadPageElements(action)
+            is Action.AddElement -> handleAddElement(action)
+            is Action.DeleteElement -> handleDeleteElement(action)
+            is Action.UpdateElement -> handleUpdateElement(action)
+            is Action.ReorderElements -> handleReorderElements(action)
+            is Action.ApplyAutoLayout -> handleApplyAutoLayout(action)
+            is Action.AutoMountAllSlots -> handleAutoMountAllSlots(action)
+            is Action.AutoMountSlot -> handleAutoMountSlot(action)
+            is Action.MountItem -> handleMountItem(action)
+            is Action.UnmountItem -> handleUnmountItem(action)
             else -> {
                 _state.update { reduce(it, action) }
             }
+        }
+    }
+
+    private fun handleSetPickerDataset(action: Action.SetPickerDatasetIntent) {
+        _state.update { reduce(it, Action.SetPickerDataset(action.dataset)) }
+        processIntent(Action.SearchPickerItems(action.dataset?.queryString ?: ""))
+    }
+
+    private fun handleSearchPickerItems(action: Action.SearchPickerItems) {
+        _state.update { reduce(it, Action.SetPickerSearchQuery(action.query)) }
+        viewModelScope.launch {
+            val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id
+            if (catId != null) {
+                val newItems = referenceItemsRepository.searchReferenceItemsPaged(action.query, 100, 0, catId).firstOrNull() ?: emptyList()
+                _state.update { reduce(it, Action.SetPickerItems(newItems)) }
+            } else {
+                _state.update { reduce(it, Action.SetPickerItems(emptyList())) }
+            }
+        }
+    }
+
+    private fun handleAddItems(action: Action.AddItems) {
+        val pageId = currentPageId ?: return
+        viewModelScope.launch {
+            val currentList = albumRepository.getElementsForPage(pageId)
+            val maxSeq = currentList.maxOfOrNull { it.sequence } ?: 0L
+            var nextSeq = maxSeq + 1
+
+            for (refId in action.referenceItemIds) {
+                val newElem =
+                    PageElementModel(
+                        id = "el_" + generateUuidString(),
+                        pageId = pageId,
+                        sequence = nextSeq++,
+                        elementType = "ITEM",
+                        inventoryItemId = null,
+                        referenceItemId = refId,
+                        width = null,
+                        textContent = null,
+                        textAlignment = null,
+                        hPosition = null,
+                        vPosition = null,
+                    )
+                albumRepository.insertElement(newElem)
+            }
+            processIntent(Action.LoadPageElements(pageId, _state.value.album?.id ?: ""))
+        }
+    }
+
+    private fun handleClearMessage(action: Action.ClearMessage) {
+        _state.update { reduce(it, Action.SetMessage(null)) }
+    }
+
+    private fun handleGeneratePagePdf(action: Action.GeneratePagePdf) {
+        val albumData = _state.value.album ?: return
+        val pageId = currentPageId ?: return
+        viewModelScope.launch {
+            val albumPath = settingsRepository.albumEasyPath.first()
+            var templatesLoc = settingsRepository.templatesLocation.first()
+            if (templatesLoc.isBlank()) {
+                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
+            }
+            val editorLoc = settingsRepository.editorDocumentsLocation.first()
+
+            if (albumPath.isBlank()) {
+                _state.update { reduce(it, Action.SetMessage("Error: AlbumEasy Executable Path is not configured in Settings.")) }
+                return@launch
+            }
+
+            val templateFile = albumData.templateFilename
+            val templateContent =
+                if (templateFile != null && templateFile.isNotBlank()) {
+                    val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
+                    if (content == null) {
+                        _state.update { reduce(it, Action.SetMessage("Warning: Could not read template file '$templateFile'.")) }
+                        ""
+                    } else {
+                        content
+                    }
+                } else {
+                    ""
+                }
+
+            val page = albumRepository.getPagesForAlbum(albumData.id).find { it.id == pageId }
+            if (page == null) {
+                _state.update { reduce(it, Action.SetMessage("Error: Could not load page.")) }
+                return@launch
+            }
+            val elems = albumRepository.getElementsForPage(pageId)
+
+            val txtContent =
+                albumEasyGenerator.generateContent(
+                    albumData,
+                    listOf(Pair(page, elems)),
+                    templateContent,
+                )
+
+            val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
+            val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() } }
+            val tempFile = "${albumData.name.replace(" ", "_")}_Page_${page.sequence}.txt"
+
+            externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
+
+            val fullFilePath =
+                if (tempDir.endsWith("/") || tempDir.endsWith("\\")) {
+                    "$tempDir$tempFile"
+                } else {
+                    "$tempDir/$tempFile"
+                }
+
+            val result = albumEasyRunner.generatePdf(albumPath, fullFilePath)
+            if (result.success) {
+                _state.update { reduce(it, Action.SetMessage("Page PDF generated successfully.")) }
+                val pdfPath = fullFilePath.replace(".txt", ".pdf")
+                externalToolsLauncher.launchTextEditor("", pdfPath)
+            } else {
+                _state.update { reduce(it, Action.SetMessage("Error generating PDF: ${result.message}")) }
+            }
+        }
+    }
+
+    private fun handleLoadPageElements(action: Action.LoadPageElements) {
+        currentPageId = action.pageId
+        viewModelScope.launch {
+            val a = albumRepository.getAlbumById(action.albumId)
+            _state.update { reduce(it, Action.SetAlbum(a)) }
+            _state.update { reduce(it, Action.SetPages(albumRepository.getPagesForAlbum(action.albumId))) }
+            val elems = albumRepository.getElementsForPage(action.pageId)
+            _state.update { reduce(it, Action.SetElements(elems)) }
+            fetchItemDetails(elems)
+
+            // Set default dataset for Add Item dialog
+            val pages = albumRepository.getPagesForAlbum(action.albumId)
+            val p = pages.find { it.id == action.pageId }
+            val datasetId = p?.datasetId ?: a?.datasetId
+            if (datasetId != null) {
+                val allDatasets = albumRepository.getAllSavedDatasets().first()
+                val ds = allDatasets.find { it.id == datasetId }
+                if (ds != null) {
+                    val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id ?: return@launch
+                    val dsModel =
+                        referenceItemsRepository.getSavedDatasets(
+                            catId,
+                            listOf("CATALOG"),
+                        ).first().find { it.id == datasetId }
+                    if (dsModel != null) {
+                        processIntent(Action.SetPickerDatasetIntent(dsModel))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun handleAddElement(action: Action.AddElement) {
+        val pageId = currentPageId ?: return
+        viewModelScope.launch {
+            val currentSeq = _state.value.elements.maxOfOrNull { it.sequence } ?: 0
+            val newElement =
+                PageElementModel(
+                    id = "elem_" + generateUuidString(),
+                    pageId = pageId,
+                    sequence = currentSeq + 1,
+                    elementType = action.type,
+                    inventoryItemId = null,
+                    referenceItemId = action.referenceItemId,
+                    width = action.width,
+                    textContent = action.textContent,
+                    textAlignment = action.textAlignment,
+                    hPosition = null,
+                    vPosition = null,
+                )
+            albumRepository.insertElement(newElement)
+            val elems = albumRepository.getElementsForPage(pageId)
+            _state.update { reduce(it, Action.SetElements(elems)) }
+            fetchItemDetails(elems)
+        }
+    }
+
+    private fun handleDeleteElement(action: Action.DeleteElement) {
+        val pageId = currentPageId ?: return
+        viewModelScope.launch {
+            albumRepository.deleteElement(action.id)
+            val elems = albumRepository.getElementsForPage(pageId)
+            _state.update { reduce(it, Action.SetElements(elems)) }
+            fetchItemDetails(elems)
+        }
+    }
+
+    private fun handleUpdateElement(action: Action.UpdateElement) {
+        val pageId = currentPageId ?: return
+        viewModelScope.launch {
+            val list = _state.value.elements.toMutableList()
+            val index = list.indexOfFirst { it.id == action.element.id }
+            if (index != -1) {
+                list[index] = action.element
+                albumRepository.savePageElements(pageId, list)
+                _state.update { reduce(it, Action.SetElements(list)) }
+                fetchItemDetails(list)
+            }
+        }
+    }
+
+    private fun handleReorderElements(action: Action.ReorderElements) {
+        val pageId = currentPageId ?: return
+        if (action.fromIndex !in _state.value.elements.indices || action.toIndex !in _state.value.elements.indices) return
+        val list = _state.value.elements.toMutableList()
+        val item = list.removeAt(action.fromIndex)
+        list.add(action.toIndex, item)
+
+        viewModelScope.launch {
+            val updated = list.mapIndexed { i, elem -> elem.copy(sequence = i + 1L) }
+            albumRepository.savePageElements(pageId, updated)
+            _state.update { reduce(it, Action.SetElements(updated)) }
+        }
+    }
+
+    private fun handleApplyAutoLayout(action: Action.ApplyAutoLayout) {
+        val pageId = currentPageId ?: return
+        viewModelScope.launch {
+            val album = albumRepository.getAlbumById(action.albumId) ?: return@launch
+            val currentElements = albumRepository.getElementsForPage(pageId)
+            val newElements = autoLayoutEngine.applyAutoLayout(album, currentElements)
+            albumRepository.savePageElements(pageId, newElements)
+            val elems = albumRepository.getElementsForPage(pageId)
+            _state.update { reduce(it, Action.SetElements(elems)) }
+            fetchItemDetails(elems)
+        }
+    }
+
+    private fun handleAutoMountAllSlots(action: Action.AutoMountAllSlots) {
+        viewModelScope.launch {
+            val elems = _state.value.elements
+            for (element in elems) {
+                if (element.elementType == "ITEM" && element.inventoryItemId == null && element.referenceItemId != null) {
+                    val availableItems =
+                        inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(
+                            element.referenceItemId,
+                        ).firstOrNull()
+                    val firstAvailable = availableItems?.firstOrNull()
+                    if (firstAvailable != null) {
+                        processIntent(Action.MountItem(element.id, firstAvailable.id))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun handleAutoMountSlot(action: Action.AutoMountSlot) {
+        viewModelScope.launch {
+            val element = _state.value.elements.find { it.id == action.elementId } ?: return@launch
+            if (element.elementType == "ITEM" && element.referenceItemId != null) {
+                val availableItems =
+                    inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(
+                        element.referenceItemId,
+                    ).firstOrNull()
+                val firstAvailable = availableItems?.firstOrNull()
+                if (firstAvailable != null) {
+                    processIntent(Action.MountItem(element.id, firstAvailable.id))
+                }
+            }
+        }
+    }
+
+    private fun handleMountItem(action: Action.MountItem) {
+        viewModelScope.launch {
+            val pageId = currentPageId ?: return@launch
+            val albumId = _state.value.album?.id ?: return@launch
+            val element = _state.value.elements.find { it.id == action.elementId } ?: return@launch
+
+            // Interceptor: unmount from all other pages and delete location mappings
+            albumRepository.unmountAndClearLocations(action.inventoryItemId, action.elementId)
+
+            val updatedElement = element.copy(inventoryItemId = action.inventoryItemId)
+            albumRepository.updateElement(updatedElement)
+            processIntent(Action.LoadPageElements(pageId, albumId))
+        }
+    }
+
+    private fun handleUnmountItem(action: Action.UnmountItem) {
+        viewModelScope.launch {
+            val pageId = currentPageId ?: return@launch
+            val albumId = _state.value.album?.id ?: return@launch
+            val element = _state.value.elements.find { it.id == action.elementId } ?: return@launch
+            val updatedElement = element.copy(inventoryItemId = null)
+            albumRepository.updateElement(updatedElement)
+            processIntent(Action.LoadPageElements(pageId, albumId))
         }
     }
 

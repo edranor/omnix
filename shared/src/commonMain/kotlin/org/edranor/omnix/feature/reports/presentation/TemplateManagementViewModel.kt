@@ -67,216 +67,228 @@ class TemplateManagementViewModel(
 
     fun processIntent(action: Action) {
         when (action) {
-            is Action.GenerateSamplePdf -> {
-                viewModelScope.launch {
-                    try {
-                        var dir = settingsRepository.templatesLocation.first()
-                        if (dir.isBlank()) {
-                            dir = externalToolsLauncher.getDefaultTemplatesDir()
-                        }
-                        val content = externalToolsLauncher.readTextFile(dir, action.templateName)
-                        if (content == null) {
-                            _state.update { reduce(it, Action.SetErrorMessage("Failed to read template: ${action.templateName}")) }
-                            return@launch
-                        }
-
-                        val albumPath = settingsRepository.albumEasyPath.first()
-                        if (albumPath.isBlank()) {
-                            _state.update {
-                                reduce(
-                                    it,
-                                    Action.SetErrorMessage("Please configure AlbumEasy Executable Path in Settings first."),
-                                )
-                            }
-                            return@launch
-                        }
-
-                        // Create dummy data
-                        val dummyAlbum =
-                            org.edranor.omnix.feature.reports.domain.AlbumModel(
-                                id = "dummy",
-                                name = "Sample Preview",
-                                templateFilename = action.templateName,
-                                pageWidth = 215.9,
-                                pageHeight = 279.4,
-                                leftMargin = 20.0,
-                                rightMargin = 20.0,
-                                topMargin = 20.0,
-                                bottomMargin = 20.0,
-                                mountBorderSize = 2.0,
-                                horizontalSpacing = 5.0,
-                                verticalSpacing = 5.0,
-                                defaultHeader = "Sample Header",
-                                defaultSubHeader = "Sample Sub-Header",
-                                defaultFooter = "Sample Footer",
-                                datasetId = null,
-                            )
-                        val dummyPage =
-                            org.edranor.omnix.feature.reports.domain.PageModel(
-                                id = "dummy_page",
-                                albumId = "dummy",
-                                sequence = 1,
-                                title = "Page 1",
-                                header = "Page Header",
-                                subHeader = "Page Sub-Header",
-                                footer = "Page Footer",
-                                datasetId = null,
-                                templateFilename = null,
-                            )
-
-                        val dummyElements =
-                            listOf(
-                                org.edranor.omnix.feature.reports.domain.PageElementModel(
-                                    id = "1",
-                                    pageId = "dummy_page",
-                                    sequence = 1,
-                                    elementType = "TEXT",
-                                    inventoryItemId = null,
-                                    referenceItemId = null,
-                                    width = null,
-                                    textContent = "This is a sample text block",
-                                    textAlignment = "CENTER",
-                                    hPosition = null,
-                                    vPosition = null,
-                                ),
-                            )
-
-                        val txtContent =
-                            albumEasyGenerator.generateContent(
-                                dummyAlbum,
-                                listOf(Pair(dummyPage, dummyElements)),
-                                content,
-                            )
-
-                        val tempDir = externalToolsLauncher.getTempDir()
-                        val tempFile = "sample_template_preview.txt"
-                        externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
-
-                        val fullFilePath = if (tempDir.endsWith("/") || tempDir.endsWith("\\")) "$tempDir$tempFile" else "$tempDir/$tempFile"
-                        val result = albumEasyRunner.generatePdf(albumPath, fullFilePath)
-
-                        if (result.success) {
-                            val pdfPath = fullFilePath.replace(".txt", ".pdf")
-                            externalToolsLauncher.launchTextEditor("", pdfPath)
-                        } else {
-                            _state.update { reduce(it, Action.SetErrorMessage("Failed to generate sample PDF: ${result.message}")) }
-                        }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        _state.update { reduce(it, Action.SetErrorMessage("Error generating sample: ${e.message}")) }
-                    }
-                }
-            }
-            is Action.LoadTemplates -> {
-                viewModelScope.launch {
-                    try {
-                        var path = settingsRepository.templatesLocation.first()
-                        if (path.isBlank()) {
-                            path = externalToolsLauncher.getDefaultTemplatesDir()
-                        }
-                        if (path.isNotBlank()) {
-                            val files = externalToolsLauncher.listTemplates(path)
-                            _state.update { reduce(it, Action.SetTemplates(files)) }
-                        } else {
-                            _state.update { reduce(it, Action.SetTemplates(emptyList())) }
-                        }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        _state.update { reduce(it, Action.SetErrorMessage("Failed to load templates: ${e.message}")) }
-                    }
-                }
-            }
-            is Action.CreateTemplate -> {
-                viewModelScope.launch {
-                    try {
-                        var path = settingsRepository.templatesLocation.first()
-                        if (path.isBlank()) {
-                            path = externalToolsLauncher.getDefaultTemplatesDir()
-                        }
-                        if (path.isBlank()) {
-                            _state.update { reduce(it, Action.SetErrorMessage("Please set a Templates Location in Settings first.")) }
-                            return@launch
-                        }
-
-                        val finalName = if (action.filename.endsWith(".jinja")) action.filename else "${action.filename}.jinja"
-                        val success = externalToolsLauncher.createDefaultTemplate(path, finalName)
-
-                        if (success) {
-                            processIntent(Action.LoadTemplates)
-                            processIntent(Action.OpenTemplate(finalName))
-                        } else {
-                            _state.update { reduce(it, Action.SetErrorMessage("Failed to create template. It may already exist.")) }
-                        }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        _state.update { reduce(it, Action.SetErrorMessage("Error creating template: ${e.message}")) }
-                    }
-                }
-            }
-            is Action.OpenTemplate -> {
-                viewModelScope.launch {
-                    try {
-                        var dir = settingsRepository.templatesLocation.first()
-                        if (dir.isBlank()) {
-                            dir = externalToolsLauncher.getDefaultTemplatesDir()
-                        }
-                        val editor = settingsRepository.textEditorPath.first()
-
-                        val filePath =
-                            if (dir.endsWith("/") || dir.endsWith("\\")) {
-                                "$dir${action.filename}"
-                            } else {
-                                "$dir/${action.filename}"
-                            }
-
-                        val success = externalToolsLauncher.launchTextEditor(editorPath = editor, filePath = filePath)
-                        if (!success) {
-                            _state.update {
-                                reduce(
-                                    it,
-                                    Action.SetErrorMessage(
-                                        "Failed to open template. Please check your Text Editor Executable Path in Settings.",
-                                    ),
-                                )
-                            }
-                        }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        _state.update { reduce(it, Action.SetErrorMessage("Error opening template: ${e.message}")) }
-                    }
-                }
-            }
-            is Action.DeleteTemplate -> {
-                viewModelScope.launch {
-                    try {
-                        var path = settingsRepository.templatesLocation.first()
-                        if (path.isBlank()) {
-                            path = externalToolsLauncher.getDefaultTemplatesDir()
-                        }
-                        val success = externalToolsLauncher.deleteFile(path, action.filename)
-                        if (success) {
-                            processIntent(Action.LoadTemplates)
-                        } else {
-                            _state.update { reduce(it, Action.SetErrorMessage("Failed to delete template.")) }
-                        }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        _state.update { reduce(it, Action.SetErrorMessage("Error deleting template: ${e.message}")) }
-                    }
-                }
-            }
-            is Action.ClearError -> {
-                _state.update { reduce(it, Action.SetErrorMessage(null)) }
-            }
+            is Action.GenerateSamplePdf -> handleGenerateSamplePdf(action)
+            is Action.LoadTemplates -> handleLoadTemplates(action)
+            is Action.CreateTemplate -> handleCreateTemplate(action)
+            is Action.OpenTemplate -> handleOpenTemplate(action)
+            is Action.DeleteTemplate -> handleDeleteTemplate(action)
+            is Action.ClearError -> handleClearError(action)
             else -> {
                 _state.update { reduce(it, action) }
             }
         }
+    }
+
+    private fun handleGenerateSamplePdf(action: Action.GenerateSamplePdf) {
+        viewModelScope.launch {
+            try {
+                var dir = settingsRepository.templatesLocation.first()
+                if (dir.isBlank()) {
+                    dir = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                val content = externalToolsLauncher.readTextFile(dir, action.templateName)
+                if (content == null) {
+                    _state.update { reduce(it, Action.SetErrorMessage("Failed to read template: ${action.templateName}")) }
+                    return@launch
+                }
+
+                val albumPath = settingsRepository.albumEasyPath.first()
+                if (albumPath.isBlank()) {
+                    _state.update {
+                        reduce(
+                            it,
+                            Action.SetErrorMessage("Please configure AlbumEasy Executable Path in Settings first."),
+                        )
+                    }
+                    return@launch
+                }
+
+                // Create dummy data
+                val dummyAlbum =
+                    org.edranor.omnix.feature.reports.domain.AlbumModel(
+                        id = "dummy",
+                        name = "Sample Preview",
+                        templateFilename = action.templateName,
+                        pageWidth = 215.9,
+                        pageHeight = 279.4,
+                        leftMargin = 20.0,
+                        rightMargin = 20.0,
+                        topMargin = 20.0,
+                        bottomMargin = 20.0,
+                        mountBorderSize = 2.0,
+                        horizontalSpacing = 5.0,
+                        verticalSpacing = 5.0,
+                        defaultHeader = "Sample Header",
+                        defaultSubHeader = "Sample Sub-Header",
+                        defaultFooter = "Sample Footer",
+                        datasetId = null,
+                    )
+                val dummyPage =
+                    org.edranor.omnix.feature.reports.domain.PageModel(
+                        id = "dummy_page",
+                        albumId = "dummy",
+                        sequence = 1,
+                        title = "Page 1",
+                        header = "Page Header",
+                        subHeader = "Page Sub-Header",
+                        footer = "Page Footer",
+                        datasetId = null,
+                        templateFilename = null,
+                    )
+
+                val dummyElements =
+                    listOf(
+                        org.edranor.omnix.feature.reports.domain.PageElementModel(
+                            id = "1",
+                            pageId = "dummy_page",
+                            sequence = 1,
+                            elementType = "TEXT",
+                            inventoryItemId = null,
+                            referenceItemId = null,
+                            width = null,
+                            textContent = "This is a sample text block",
+                            textAlignment = "CENTER",
+                            hPosition = null,
+                            vPosition = null,
+                        ),
+                    )
+
+                val txtContent =
+                    albumEasyGenerator.generateContent(
+                        dummyAlbum,
+                        listOf(Pair(dummyPage, dummyElements)),
+                        content,
+                    )
+
+                val tempDir = externalToolsLauncher.getTempDir()
+                val tempFile = "sample_template_preview.txt"
+                externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
+
+                val fullFilePath = if (tempDir.endsWith("/") || tempDir.endsWith("\\")) "$tempDir$tempFile" else "$tempDir/$tempFile"
+                val result = albumEasyRunner.generatePdf(albumPath, fullFilePath)
+
+                if (result.success) {
+                    val pdfPath = fullFilePath.replace(".txt", ".pdf")
+                    externalToolsLauncher.launchTextEditor("", pdfPath)
+                } else {
+                    _state.update { reduce(it, Action.SetErrorMessage("Failed to generate sample PDF: ${result.message}")) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { reduce(it, Action.SetErrorMessage("Error generating sample: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun handleLoadTemplates(action: Action.LoadTemplates) {
+        viewModelScope.launch {
+            try {
+                var path = settingsRepository.templatesLocation.first()
+                if (path.isBlank()) {
+                    path = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                if (path.isNotBlank()) {
+                    val files = externalToolsLauncher.listTemplates(path)
+                    _state.update { reduce(it, Action.SetTemplates(files)) }
+                } else {
+                    _state.update { reduce(it, Action.SetTemplates(emptyList())) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { reduce(it, Action.SetErrorMessage("Failed to load templates: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun handleCreateTemplate(action: Action.CreateTemplate) {
+        viewModelScope.launch {
+            try {
+                var path = settingsRepository.templatesLocation.first()
+                if (path.isBlank()) {
+                    path = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                if (path.isBlank()) {
+                    _state.update { reduce(it, Action.SetErrorMessage("Please set a Templates Location in Settings first.")) }
+                    return@launch
+                }
+
+                val finalName = if (action.filename.endsWith(".jinja")) action.filename else "${action.filename}.jinja"
+                val success = externalToolsLauncher.createDefaultTemplate(path, finalName)
+
+                if (success) {
+                    processIntent(Action.LoadTemplates)
+                    processIntent(Action.OpenTemplate(finalName))
+                } else {
+                    _state.update { reduce(it, Action.SetErrorMessage("Failed to create template. It may already exist.")) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { reduce(it, Action.SetErrorMessage("Error creating template: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun handleOpenTemplate(action: Action.OpenTemplate) {
+        viewModelScope.launch {
+            try {
+                var dir = settingsRepository.templatesLocation.first()
+                if (dir.isBlank()) {
+                    dir = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                val editor = settingsRepository.textEditorPath.first()
+
+                val filePath =
+                    if (dir.endsWith("/") || dir.endsWith("\\")) {
+                        "$dir${action.filename}"
+                    } else {
+                        "$dir/${action.filename}"
+                    }
+
+                val success = externalToolsLauncher.launchTextEditor(editorPath = editor, filePath = filePath)
+                if (!success) {
+                    _state.update {
+                        reduce(
+                            it,
+                            Action.SetErrorMessage(
+                                "Failed to open template. Please check your Text Editor Executable Path in Settings.",
+                            ),
+                        )
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { reduce(it, Action.SetErrorMessage("Error opening template: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun handleDeleteTemplate(action: Action.DeleteTemplate) {
+        viewModelScope.launch {
+            try {
+                var path = settingsRepository.templatesLocation.first()
+                if (path.isBlank()) {
+                    path = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                val success = externalToolsLauncher.deleteFile(path, action.filename)
+                if (success) {
+                    processIntent(Action.LoadTemplates)
+                } else {
+                    _state.update { reduce(it, Action.SetErrorMessage("Failed to delete template.")) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { reduce(it, Action.SetErrorMessage("Error deleting template: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun handleClearError(action: Action.ClearError) {
+        _state.update { reduce(it, Action.SetErrorMessage(null)) }
     }
 
     private fun reduce(

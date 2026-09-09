@@ -80,104 +80,118 @@ class AlbumListViewModel(
 
     fun processIntent(action: Action) {
         when (action) {
-            is Action.LoadDatasets -> {
-                viewModelScope.launch {
-                    albumRepository.getAllSavedDatasets().collect { d ->
-                        _state.update { reduce(it, Action.SetDatasets(d)) }
-                    }
-                }
-            }
-            is Action.LoadAlbums -> {
-                viewModelScope.launch {
-                    val albums = albumRepository.getAllAlbums()
-                    _state.update { reduce(it, Action.SetAlbums(albums)) }
-                }
-            }
-            is Action.LoadTemplates -> {
-                viewModelScope.launch {
-                    if (settingsRepository == null) return@launch
-                    try {
-                        var path = settingsRepository.templatesLocation.first()
-                        if (path.isBlank()) {
-                            path = externalToolsLauncher.getDefaultTemplatesDir()
-                        }
-                        if (path.isNotBlank()) {
-                            val files = externalToolsLauncher.listTemplates(path)
-                            _state.update { reduce(it, Action.SetTemplates(files)) }
-                        } else {
-                            _state.update { reduce(it, Action.SetTemplates(emptyList())) }
-                        }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // ignore
-                    }
-                }
-            }
-            is Action.ClearMessage -> {
-                _state.update { reduce(it, Action.SetMessage(null)) }
-            }
-            is Action.CreateAlbum -> {
-                viewModelScope.launch {
-                    try {
-                        val album =
-                            AlbumModel(
-                                id = "album_" + generateUuidString(),
-                                name = action.name,
-                                templateFilename = action.templateFilename,
-                                pageWidth = 215.9,
-                                pageHeight = 279.4,
-                                topMargin = 20.0,
-                                bottomMargin = 20.0,
-                                leftMargin = 20.0,
-                                rightMargin = 20.0,
-                                horizontalSpacing = 5.0,
-                                verticalSpacing = 5.0,
-                                mountBorderSize = 2.0,
-                                defaultHeader = action.name,
-                                defaultSubHeader = null,
-                                defaultFooter = null,
-                                datasetId = null,
-                            )
-                        albumRepository.insertAlbum(album)
-                        processIntent(Action.LoadAlbums)
-                        _state.update { reduce(it, Action.SetMessage("Album created successfully.")) }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        _state.update { reduce(it, Action.SetMessage("Error creating album: ${e.message}")) }
-                    }
-                }
-            }
-            is Action.DeleteAlbum -> {
-                viewModelScope.launch {
-                    try {
-                        albumRepository.deleteAlbum(action.id)
-                        processIntent(Action.LoadAlbums)
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        _state.update { reduce(it, Action.SetMessage("Error deleting album: ${e.message}")) }
-                    }
-                }
-            }
-            is Action.UpdateAlbum -> {
-                viewModelScope.launch {
-                    try {
-                        albumRepository.updateAlbum(action.updatedAlbum)
-                        processIntent(Action.LoadAlbums)
-                        _state.update { reduce(it, Action.SetMessage("Album updated successfully.")) }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        _state.update { reduce(it, Action.SetMessage("Error updating album: ${e.message}")) }
-                    }
-                }
-            }
+            is Action.LoadDatasets -> handleLoadDatasets(action)
+            is Action.LoadAlbums -> handleLoadAlbums(action)
+            is Action.LoadTemplates -> handleLoadTemplates(action)
+            is Action.ClearMessage -> handleClearMessage(action)
+            is Action.CreateAlbum -> handleCreateAlbum(action)
+            is Action.DeleteAlbum -> handleDeleteAlbum(action)
+            is Action.UpdateAlbum -> handleUpdateAlbum(action)
             else -> {
                 _state.update { reduce(it, action) }
+            }
+        }
+    }
+
+    private fun handleLoadDatasets(action: Action.LoadDatasets) {
+        viewModelScope.launch {
+            albumRepository.getAllSavedDatasets().collect { d ->
+                _state.update { reduce(it, Action.SetDatasets(d)) }
+            }
+        }
+    }
+
+    private fun handleLoadAlbums(action: Action.LoadAlbums) {
+        viewModelScope.launch {
+            val albums = albumRepository.getAllAlbums()
+            _state.update { reduce(it, Action.SetAlbums(albums)) }
+        }
+    }
+
+    private fun handleLoadTemplates(action: Action.LoadTemplates) {
+        viewModelScope.launch {
+            if (settingsRepository == null) return@launch
+            try {
+                var path = settingsRepository.templatesLocation.first()
+                if (path.isBlank()) {
+                    path = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                if (path.isNotBlank()) {
+                    val files = externalToolsLauncher.listTemplates(path)
+                    _state.update { reduce(it, Action.SetTemplates(files)) }
+                } else {
+                    _state.update { reduce(it, Action.SetTemplates(emptyList())) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+    }
+
+    private fun handleClearMessage(action: Action.ClearMessage) {
+        _state.update { reduce(it, Action.SetMessage(null)) }
+    }
+
+    private fun handleCreateAlbum(action: Action.CreateAlbum) {
+        viewModelScope.launch {
+            try {
+                val album =
+                    AlbumModel(
+                        id = "album_" + generateUuidString(),
+                        name = action.name,
+                        templateFilename = action.templateFilename,
+                        pageWidth = 215.9,
+                        pageHeight = 279.4,
+                        topMargin = 20.0,
+                        bottomMargin = 20.0,
+                        leftMargin = 20.0,
+                        rightMargin = 20.0,
+                        horizontalSpacing = 5.0,
+                        verticalSpacing = 5.0,
+                        mountBorderSize = 2.0,
+                        defaultHeader = action.name,
+                        defaultSubHeader = null,
+                        defaultFooter = null,
+                        datasetId = null,
+                    )
+                albumRepository.insertAlbum(album)
+                processIntent(Action.LoadAlbums)
+                _state.update { reduce(it, Action.SetMessage("Album created successfully.")) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _state.update { reduce(it, Action.SetMessage("Error creating album: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun handleDeleteAlbum(action: Action.DeleteAlbum) {
+        viewModelScope.launch {
+            try {
+                albumRepository.deleteAlbum(action.id)
+                processIntent(Action.LoadAlbums)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { reduce(it, Action.SetMessage("Error deleting album: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun handleUpdateAlbum(action: Action.UpdateAlbum) {
+        viewModelScope.launch {
+            try {
+                albumRepository.updateAlbum(action.updatedAlbum)
+                processIntent(Action.LoadAlbums)
+                _state.update { reduce(it, Action.SetMessage("Album updated successfully.")) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _state.update { reduce(it, Action.SetMessage("Error updating album: ${e.message}")) }
             }
         }
     }
