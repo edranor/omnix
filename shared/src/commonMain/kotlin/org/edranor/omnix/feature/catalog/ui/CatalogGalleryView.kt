@@ -157,7 +157,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isHovered) 1.15f else 1.0f,
+        targetValue = if (isHovered) 1.25f else 1.0f,
         animationSpec = tween(durationMillis = 300),
     )
 

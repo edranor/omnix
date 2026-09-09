@@ -137,18 +137,21 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
             Modifier
         }
 
-    androidx.compose.material3.Card(
+    val shape = MaterialTheme.shapes.medium
+    val containerColor = MaterialTheme.colorScheme.surfaceVariant
+    val elevation = 2.dp
+
+    androidx.compose.foundation.layout.Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(vertical = Dimens.paddingSmall)
                 .zIndex(if (isImageHovered) 1f else 0f)
                 .then(if (isDraggingOver) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier)
+                .androidx.compose.ui.draw.shadow(elevation, shape, clip = false)
+                .androidx.compose.foundation.background(containerColor, shape)
                 .then(dragModifier)
                 .then(clickModifier),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp),
-        shape = MaterialTheme.shapes.medium,
     ) {
         Box(modifier = Modifier.padding(Dimens.paddingMedium)) {
             val titleEligibleColumns = visibleColumns.filter { it.internalName != "variant" && it.internalName != "image" }
