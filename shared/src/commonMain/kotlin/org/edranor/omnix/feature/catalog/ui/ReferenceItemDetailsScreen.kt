@@ -247,7 +247,7 @@ fun ReferenceItemDetailsScreen(
                         showAllocationDialog = true
                     },
                     onEditClicked = {
-                        onIntent(ItemDetailsViewModel.Intent.LoadItem(itemId))
+                        onIntent(ItemDetailsViewModel.Intent.LoadItem(item?.id ?: itemId))
                         showEditDialog = true
                     },
                     onSettingsClicked = { showSettings = !showSettings },
@@ -473,7 +473,7 @@ fun ReferenceItemDetailsScreen(
 
         if (showAllocationDialog) {
             org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog(
-                referenceItemId = itemId,
+                referenceItemId = item?.id ?: itemId,
                 inventoryItemId = editingInventoryItemId,
                 initialStatus = allocationStatus,
                 onDismiss = {
