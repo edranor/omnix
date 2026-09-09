@@ -207,7 +207,7 @@ fun AdvancedSearchDialog(
             conditions.filter { it.value.isNotBlank() || it.operator == "IS NULL" || it.operator == "IS NOT NULL" }.joinToString(
                 " ",
             ) { cond ->
-                val rawField = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
+                val rawField = cond.attribute
                 val actualField = if (rawField.contains(" ")) "`$rawField`" else rawField
                 val isLast = conditions.last() == cond
                 val opPart = if (isLast) "" else cond.logicalOp
@@ -309,7 +309,7 @@ fun AdvancedSearchDialog(
                             val previousConditions = conditions.take(index)
                             val previousQueryString =
                                 previousConditions.joinToString(" ") { cond ->
-                                    val rawField = fieldGroups[cond.entity]?.get(cond.attribute) ?: "title"
+                                    val rawField = cond.attribute
                                     val field = if (rawField.contains(" ")) "`$rawField`" else rawField
                                     val v = if (cond.operator == "IN") "(${cond.value})" else "\"${cond.value}\""
                                     val conditionStr =
