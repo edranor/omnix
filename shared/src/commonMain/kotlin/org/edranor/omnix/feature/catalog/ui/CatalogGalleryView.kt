@@ -171,6 +171,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                             Modifier
                                 .fillMaxWidth().aspectRatio(1f),
                         contentScale = if (forceSquareAspect) ContentScale.Crop else ContentScale.Fit,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
                     )
                 }
             }
