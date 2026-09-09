@@ -94,4 +94,16 @@ class DynamicQueryBuilderTest {
         assertEquals(1937.0, builder.binds[0])
         assertEquals("Red", builder.binds[1])
     }
+
+    @Test
+    fun testBuildWhereClauseInequality() {
+        val builder = DynamicQueryBuilder()
+        val left = QueryExpr.Condition("face_value", "IS NULL", "")
+        val right = QueryExpr.Condition("catalog.code", "!=", "GB 504d")
+        val ast = QueryExpr.And(left, right)
+
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("(c.face_value IS NULL AND (icc.code_value != ? OR icc.code_value IS NULL))"))
+        assertEquals("GB 504d", builder.binds[0])
+    }
 }

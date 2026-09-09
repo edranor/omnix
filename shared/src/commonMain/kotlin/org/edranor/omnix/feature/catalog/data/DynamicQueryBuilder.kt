@@ -113,7 +113,11 @@ class DynamicQueryBuilder {
                     sql.append(column).append(" ").append(expr.operator.uppercase())
                 } else {
                     val sqlOperator = if (expr.operator == ":") "=" else expr.operator
-                    sql.append(column).append(" ").append(sqlOperator).append(" ?")
+                    if (sqlOperator == "!=" || sqlOperator == "<>" || sqlOperator.equals("NOT LIKE", ignoreCase = true)) {
+                        sql.append("(").append(column).append(" ").append(sqlOperator).append(" ? OR ").append(column).append(" IS NULL)")
+                    } else {
+                        sql.append(column).append(" ").append(sqlOperator).append(" ?")
+                    }
                     binds.add(expr.value)
                 }
             }
