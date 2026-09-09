@@ -104,49 +104,51 @@ fun CatalogLightbox(
                         val currentItem = items.getOrNull(currentItemIndex)?.referenceItem
 
                         // Top Navigation (Items)
-                        Row(
+                        Box(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
                         ) {
-                            IconButton(
-                                onClick = {
+                            Row(
+                                modifier = Modifier.align(Alignment.Center),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        if (currentItemIndex > 0) {
+                                            currentItemIndex -= 1
+                                        }
+                                    },
+                                ) {
                                     if (currentItemIndex > 0) {
-                                        currentItemIndex -= 1
+                                        Icon(Icons.Outlined.ChevronLeft, "Previous Item", tint = LocalContentColor.current)
                                     }
-                                },
-                            ) {
-                                if (currentItemIndex > 0) {
-                                    Icon(Icons.Outlined.ChevronLeft, "Previous Item", tint = LocalContentColor.current)
                                 }
-                            }
 
-                            Text(
-                                text = "Item ${currentItemIndex + 1} of ${items.size}",
-                                color = LocalContentColor.current,
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            )
+                                Text(
+                                    text = "Item ${currentItemIndex + 1} of ${items.size}",
+                                    color = LocalContentColor.current,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                )
 
-                            IconButton(
-                                onClick = {
+                                IconButton(
+                                    onClick = {
+                                        if (currentItemIndex < items.size - 1) {
+                                            currentItemIndex += 1
+                                        } else {
+                                            onNextPage()
+                                        }
+                                    },
+                                ) {
                                     if (currentItemIndex < items.size - 1) {
-                                        currentItemIndex += 1
-                                    } else {
-                                        onNextPage()
+                                        Icon(Icons.Outlined.ChevronRight, "Next Item", tint = LocalContentColor.current)
                                     }
-                                },
-                            ) {
-                                if (currentItemIndex < items.size - 1) {
-                                    Icon(Icons.Outlined.ChevronRight, "Next Item", tint = LocalContentColor.current)
                                 }
                             }
-
-                            Spacer(modifier = Modifier.weight(1f))
 
                             IconButton(
                                 onClick = closeLightbox,
-                                modifier = Modifier.padding(end = 4.dp),
+                                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
                             ) {
                                 Icon(Icons.Outlined.Close, contentDescription = "Close", tint = LocalContentColor.current)
                             }
