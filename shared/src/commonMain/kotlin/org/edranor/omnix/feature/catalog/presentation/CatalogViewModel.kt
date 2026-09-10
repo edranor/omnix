@@ -67,7 +67,10 @@ sealed interface CatalogIntent {
 
     object TriggerReapplySchema : CatalogIntent
 
-    data class SaveCategorySchemaAsBlueprint(val newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>, val onSuccess: () -> Unit) : CatalogIntent
+    data class SaveCategorySchemaAsBlueprint(
+        val newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+        val onSuccess: () -> Unit,
+    ) : CatalogIntent
 }
 
 sealed interface CatalogAction {
@@ -119,7 +122,7 @@ class CatalogViewModel(
     init {
         setupStateObservers()
         setupSearchPipeline()
-        
+
         // Restore previous category and queries if available
         settingsRepository?.lastActiveCategoryId?.value?.takeIf { it.isNotBlank() }?.let {
             processIntent(CatalogIntent.SetActiveCategory(it))
@@ -216,7 +219,10 @@ class CatalogViewModel(
                 reduce(CatalogAction.PageSet(0))
                 _state.map { it.currentPage }.distinctUntilChanged().map { page ->
                     val offset = page * pageSize
-                    val newItems = repository?.searchReferenceItemsPaged(searchState.query, pageSize, offset, searchState.categoryId, searchState.sortQuery)?.firstOrNull() ?: emptyList()
+                    val newItems =
+                        repository?.searchReferenceItemsPaged(
+                            searchState.query, pageSize, offset, searchState.categoryId, searchState.sortQuery,
+                        )?.firstOrNull() ?: emptyList()
                     Pair(page, newItems)
                 }.scan(emptyList<ReferenceItemModel>()) { acc, (page, newItems) ->
                     if (page == 0) newItems else acc + newItems
@@ -274,7 +280,8 @@ class CatalogViewModel(
                 is CatalogAction.CustomToolsUpdated -> currentState.copy(customTools = action.tools)
                 is CatalogAction.CategoriesUpdated -> {
                     val currentActive = currentState.activeCategoryId
-                    val newActive = if (currentActive == null && action.categories.isNotEmpty()) action.categories.first().id else currentActive
+                    val newActive =
+                        if (currentActive == null && action.categories.isNotEmpty()) action.categories.first().id else currentActive
                     currentState.copy(categories = action.categories, activeCategoryId = newActive)
                 }
                 is CatalogAction.ActiveDatabaseNameUpdated -> currentState.copy(activeDatabaseName = action.dbName)
@@ -302,7 +309,8 @@ class CatalogViewModel(
                                 if (ast == null) return emptyList()
                                 return when (ast) {
                                     is org.edranor.omnix.domain.query.QueryExpr.And -> flattenAst(ast.left) + flattenAst(ast.right)
-                                    is org.edranor.omnix.domain.query.QueryExpr.Or -> flattenAst(ast.left) + listOf("OR") + flattenAst(ast.right)
+                                    is org.edranor.omnix.domain.query.QueryExpr.Or ->
+                                        flattenAst(ast.left) + listOf("OR") + flattenAst(ast.right)
                                     else -> listOf(ast)
                                 }
                             }
@@ -395,9 +403,10 @@ class CatalogViewModel(
                                     item,
                                     updates,
                                 )
-                            val detailsJsonObject = kotlinx.serialization.json.JsonObject(
-                                intermediateItem.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }
-                            )
+                            val detailsJsonObject =
+                                kotlinx.serialization.json.JsonObject(
+                                    intermediateItem.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
+                                )
                             val detailsJsonString = detailsJsonObject.toString()
 
                             repository.updateReferenceItem(

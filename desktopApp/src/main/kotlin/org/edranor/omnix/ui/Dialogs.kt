@@ -162,11 +162,13 @@ fun SwitchDatabaseDialog(
 fun SelectFileDialog(
     title: String,
     availableFiles: List<String>,
+    customScripts: List<org.edranor.omnix.database.Custom_script> = emptyList(),
     onDismiss: () -> Unit,
-    onFileSelected: (List<String>) -> Unit,
+    onFileSelected: (List<String>, Long?) -> Unit,
 ) {
     var selectedFiles by remember { mutableStateOf(setOf<String>()) }
     var filterType by remember { mutableStateOf("All") }
+    var selectedScriptId by remember { mutableStateOf<Long?>(null) }
 
     AlertDialog(
         modifier = Modifier.width(600.dp),
@@ -268,12 +270,33 @@ fun SelectFileDialog(
                             }
                         }
                     }
+
+                    if (customScripts.isNotEmpty()) {
+                        Spacer(modifier = Modifier.padding(8.dp))
+                        Text("Custom JS Importer:")
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material.RadioButton(
+                                selected = selectedScriptId == null,
+                                onClick = { selectedScriptId = null },
+                            )
+                            Text("Auto-detect / Built-in")
+                        }
+                        customScripts.forEach { script ->
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material.RadioButton(
+                                    selected = selectedScriptId == script.id,
+                                    onClick = { selectedScriptId = script.id },
+                                )
+                                Text(script.name)
+                            }
+                        }
+                    }
                 }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onFileSelected(selectedFiles.toList()) },
+                onClick = { onFileSelected(selectedFiles.toList(), selectedScriptId) },
                 enabled = selectedFiles.isNotEmpty(),
             ) {
                 Text("Import")

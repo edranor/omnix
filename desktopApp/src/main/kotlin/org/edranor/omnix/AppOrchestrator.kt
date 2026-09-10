@@ -49,7 +49,12 @@ class AppOrchestrator(
     }
 
     fun createImportOrchestrator(database: OmnixDatabase): ImportOrchestrator {
-        return ImportOrchestrator(database, currentDriver!!, getTransferLocation())
+        return ImportOrchestrator(
+            database = database,
+            driver = currentDriver!!,
+            transferDir = getTransferLocation(),
+            customScriptRepo = org.edranor.omnix.importer.CustomScriptRepository(database),
+        )
     }
 
     fun getBackupLocation(): String {

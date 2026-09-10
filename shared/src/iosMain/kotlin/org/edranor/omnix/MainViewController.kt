@@ -105,17 +105,29 @@ fun closeDatabase() {
 fun processImportedCsv(
     fileName: String,
     content: String,
+    customScriptId: Long? = null,
 ) {
     val koin = koinApp.koin
-    val importer =
-        org.edranor.omnix.importer.ColnectImporter(
+    val jsonImporter =
+        org.edranor.omnix.importer.OmnixJsonImporter(
+            koin.get(),
             koin.get(),
             koin.get(),
             koin.get(),
             koin.get(),
         )
+    val customScriptRepo = koin.get<org.edranor.omnix.importer.CustomScriptRepository>()
+    val script = customScriptId?.let { customScriptRepo.getScriptById(it) }
+
     kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Default) {
-        val result = importer.importCsv(content, fileName)
+        val result: org.edranor.omnix.importer.ImportResult
+        if (script != null) {
+            val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.script_content)
+            result = jsImporter.importCsv(content, fileName)
+        } else {
+            val jsImporter = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)
+            result = jsImporter.importCsv(content, fileName)
+        }
         println("Imported ${result.importedCount} items from $fileName. Errors: ${result.errors.size}")
         if (result.errors.isNotEmpty()) {
             println("First error: ${result.errors.first()}")

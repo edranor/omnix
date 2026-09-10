@@ -1,6 +1,3 @@
-const fs = require('fs');
-const crypto = require('crypto');
-
 function extractColnectId(urlOrId) {
     if (!urlOrId || String(urlOrId) === "0") return null;
     const parts = String(urlOrId).split('/');
@@ -162,30 +159,40 @@ function parseCSVLine(line) {
 }
 
 function md5(string) {
-    return crypto.createHash('md5').update(string).digest('hex');
+    let hash = 0;
+    for (let i = 0; i < string.length; i++) {
+        const char = string.charCodeAt(i);
+        hash = (hash << 5) - hash + char;
+        hash = hash & hash;
+    }
+    return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
 function uuidv4() {
-    return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+        const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
+    });
 }
 
-function parseColnectCsv(inputFiles, outputFile) {
+function processColnectCsvContents(inputContentsStr) {
+    let inputContents;
+    try {
+        inputContents = JSON.parse(inputContentsStr);
+    } catch (e) {
+        return JSON.stringify({ error: "Invalid input" });
+    }
     const items = [];
     let categoryNameGlobal = "Unknown";
 
-    for (const filePath of inputFiles) {
-        let rawContent;
-        try {
-            rawContent = fs.readFileSync(filePath, 'utf-8');
-        } catch (e) {
-            console.error(`Error reading ${filePath}`);
-            continue;
-        }
+    for (let k = 0; k < inputContents.length; k++) {
+        const fileObj = inputContents[k];
+        const filePath = fileObj.filename;
+        let rawContent = fileObj.content;
 
         let cleanContent = rawContent.replace(/^\uFEFF/, '');
         const headerStart = cleanContent.indexOf('Name,Country,Series');
         if (headerStart === -1) {
-            console.error(`Warning: Could not find Colnect CSV header in ${filePath}`);
             continue;
         }
 
@@ -210,6 +217,9 @@ function parseColnectCsv(inputFiles, outputFile) {
             } else if (fn.includes("_banknotes_")) {
                 categoryId = "banknotes";
                 categoryName = "Banknotes";
+            } else if (fn.includes("_postcards_")) {
+                categoryId = "postcards";
+                categoryName = "Postcards";
             } else {
                 categoryId = "stamps";
                 categoryName = "Stamps";
@@ -250,7 +260,7 @@ function parseColnectCsv(inputFiles, outputFile) {
             
             let colnectId = extractColnectId(link);
             
-            if (colnectId && categoryId !== "stamps") {
+            if (colnectId && ["coins", "banknotes", "medals", "tokens"].includes(categoryId)) {
                 const combined = `${row['Name']||''}_${row['FaceValue']||''}_${row['Variant']||''}_${row['Issued on']||''}_${row['Description']||''}_${row['Composition']||''}_${row['Catalog Codes']||''}_${row['Variant Year']||''}_${row['Variant Mint Mark']||''}_${row['Variant Note']||''}`;
                 const h = md5(combined).substring(0, 8);
                 colnectId = `${colnectId}_${h}`;
@@ -356,35 +366,5 @@ function parseColnectCsv(inputFiles, outputFile) {
         "items": items
     };
     
-    fs.writeFileSync(outputFile, JSON.stringify(outputData, null, 2), 'utf-8');
-}
-
-function main() {
-    const args = process.argv.slice(2);
-    const inputFiles = [];
-    let outputFile = null;
-
-    for (let i = 0; i < args.length; i++) {
-        if (args[i] === '--input') {
-            i++;
-            while (i < args.length && !args[i].startsWith('--')) {
-                inputFiles.push(args[i]);
-                i++;
-            }
-            i--; // step back since outer loop will increment
-        } else if (args[i] === '--output') {
-            outputFile = args[++i];
-        }
-    }
-
-    if (inputFiles.length === 0 || !outputFile) {
-        console.error("Usage: node colnect_to_omnix.js --input <file1> [<file2>...] --output <output_file>");
-        process.exit(1);
-    }
-
-    parseColnectCsv(inputFiles, outputFile);
-}
-
-if (require.main === module) {
-    main();
+    return JSON.stringify(outputData);
 }

@@ -24,20 +24,22 @@ class ExecuteToolUseCase(
         var displayMessage = response.displayMessage
         var updatedItem: ReferenceItemModel? = null
 
-        val updates = if (response.action == "UPDATE_ITEM") {
-            response.updates
-        } else if (response.action == "UPDATE_ITEMS") {
-            response.bulkUpdates?.get(item.id)
-        } else {
-            null
-        }
+        val updates =
+            if (response.action == "UPDATE_ITEM") {
+                response.updates
+            } else if (response.action == "UPDATE_ITEMS") {
+                response.bulkUpdates?.get(item.id)
+            } else {
+                null
+            }
 
         if (updates != null) {
             val intermediateItem = ToolUpdateHelper.applyUpdates(item, updates)
 
-            val detailsJsonObject = kotlinx.serialization.json.JsonObject(
-                intermediateItem.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }
-            )
+            val detailsJsonObject =
+                kotlinx.serialization.json.JsonObject(
+                    intermediateItem.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
+                )
             val detailsJsonString = detailsJsonObject.toString()
 
             repository.updateReferenceItem(
@@ -91,7 +93,8 @@ class ExecuteToolUseCase(
             )
             currentErrorMessage
         } catch (e: Exception) {
-            currentErrorMessage?.let { "$it\nFailed to process returned image: ${e.message}" } ?: "Failed to process returned image: ${e.message}"
+            currentErrorMessage?.let { "$it\nFailed to process returned image: ${e.message}" }
+                ?: "Failed to process returned image: ${e.message}"
         }
     }
 }

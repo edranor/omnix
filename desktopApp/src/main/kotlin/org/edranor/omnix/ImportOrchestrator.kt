@@ -10,9 +10,12 @@ class ImportOrchestrator(
     private val database: OmnixDatabase,
     private val driver: app.cash.sqldelight.db.SqlDriver,
     private val transferDir: String,
+    private val customScriptRepo: org.edranor.omnix.importer.CustomScriptRepository,
 ) {
+    @Suppress("NestedBlockDepth")
     suspend fun runImport(
         selectedFiles: List<String>,
+        selectedCustomScriptId: Long? = null,
         onProgress: (Int) -> Unit = {},
         onComplete: (Int, Map<String, String>) -> Unit,
     ) {
@@ -25,7 +28,22 @@ class ImportOrchestrator(
             var result: org.edranor.omnix.importer.ImportResult? = null
             if (file.exists()) {
                 val content = file.readText()
-                if (file.extension == "json") {
+                val script = selectedCustomScriptId?.let { customScriptRepo.getScriptById(it) }
+                if (script != null) {
+                    val jsonImporter =
+                        OmnixJsonImporter(
+                            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                                database,
+                                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                            ),
+                            org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                            org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                            org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
+                        )
+                    val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.script_content)
+                    result = jsImporter.importCsv(content, file.name)
+                } else if (file.extension == "json") {
                     val importer =
                         OmnixJsonImporter(
                             org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
@@ -53,30 +71,19 @@ class ImportOrchestrator(
                     result = importer.importCsv(content)
                 } else {
                     if (BuildConfig.USE_COLNECT_PLUGIN) {
-                        val externalTools = org.edranor.omnix.core.utils.ExternalToolsLauncher()
-                        val pluginPath = java.io.File(externalTools.getDefaultPluginsDir(), "colnect_to_omnix.js").absolutePath
-                        val tempJson = java.io.File.createTempFile("colnect_import_", ".json")
-                        val args = listOf(pluginPath, "--input", file.absolutePath, "--output", tempJson.absolutePath)
-                        // Using executePlugin to launch node script
-                        val output = externalTools.executePlugin("node", args, "")
-                        if (tempJson.exists()) {
-                            val jsonContent = tempJson.readText()
-                            if (jsonContent.isNotBlank()) {
-                                val importer =
-                                    OmnixJsonImporter(
-                                        org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
-                                            database,
-                                            org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
-                                        ),
-                                        org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
-                                        org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
-                                        org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
-                                        org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
-                                    )
-                                result = importer.importJson(jsonContent)
-                            }
-                            tempJson.delete()
-                        }
+                        val jsonImporter =
+                            OmnixJsonImporter(
+                                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                                    database,
+                                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                                ),
+                                org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                                org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                                org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                                org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
+                            )
+                        val jsImporter = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)
+                        result = jsImporter.importCsv(content, file.name)
                     } else {
                         val importer =
                             ColnectImporter(

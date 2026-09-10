@@ -334,14 +334,16 @@ class ReferenceItemsRepository(
     ) {
         withContext(dispatcher) {
             queries.transaction {
-                val calculatedFaceValueNum = faceValueNum ?: faceValue?.let { 
-                    org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(it) 
-                }?.let { parsed ->
-                    val multiplier = denominationId?.let { denomId ->
-                        database.collectiblesQueries.getDenominationById(denomId).executeAsOneOrNull()?.base_multiplier
-                    } ?: 1.0
-                    parsed * multiplier
-                }
+                val calculatedFaceValueNum =
+                    faceValueNum ?: faceValue?.let {
+                        org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(it)
+                    }?.let { parsed ->
+                        val multiplier =
+                            denominationId?.let { denomId ->
+                                database.collectiblesQueries.getDenominationById(denomId).executeAsOneOrNull()?.base_multiplier
+                            } ?: 1.0
+                        parsed * multiplier
+                    }
 
                 queries.updateReferenceItem(
                     title = title,

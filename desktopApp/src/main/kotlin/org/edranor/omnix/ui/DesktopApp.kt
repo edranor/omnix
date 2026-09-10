@@ -51,6 +51,8 @@ fun FrameWindowScope.DesktopApp(
         var pendingRestart by remember { mutableStateOf(false) }
         val databaseSettingsRepo =
             remember(databaseRestartTrigger) { org.edranor.omnix.data.repository.DatabaseSettingsRepository(database) }
+        val customScriptRepo =
+            remember(databaseRestartTrigger) { org.edranor.omnix.importer.CustomScriptRepository(database) }
         var backupPath by remember { mutableStateOf<String?>(null) }
         var exportedPath by remember { mutableStateOf<String?>(null) }
         var showSwitchDatabaseDialog by remember { mutableStateOf(false) }
@@ -246,20 +248,29 @@ fun FrameWindowScope.DesktopApp(
                                 f ->
                             f.extension == "csv" || f.extension == "json"
                         }?.map { it.name } ?: emptyList()
+                    val customScriptsList =
+                        remember(showImportDialog) {
+                            if (showImportDialog) customScriptRepo.getAllScripts() else emptyList()
+                        }
                     SelectFileDialog(
                         title = "Select Data File to Import",
                         availableFiles = files,
+                        customScripts = customScriptsList,
                         onDismiss = { showImportDialog = false },
-                        onFileSelected = { selectedFiles ->
+                        onFileSelected = { selectedFiles, selectedScriptId ->
                             showImportDialog = false
                             scope.launch(Dispatchers.IO) {
-                                importOrchestrator.runImport(selectedFiles, onComplete = { totalImported, combinedSettings ->
-                                    javax.swing.SwingUtilities.invokeLater {
-                                        importedCount = totalImported
-                                        if (combinedSettings.isNotEmpty()) settingsToImport = combinedSettings
-                                        pendingRestart = true
-                                    }
-                                })
+                                importOrchestrator.runImport(
+                                    selectedFiles,
+                                    selectedScriptId,
+                                    onComplete = { totalImported, combinedSettings ->
+                                        javax.swing.SwingUtilities.invokeLater {
+                                            importedCount = totalImported
+                                            if (combinedSettings.isNotEmpty()) settingsToImport = combinedSettings
+                                            pendingRestart = true
+                                        }
+                                    },
+                                )
                             }
                         },
                     )

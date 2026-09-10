@@ -114,7 +114,18 @@ fun SettingsScreen(
     }
 
     var selectedTabIndex by remember { androidx.compose.runtime.mutableStateOf(0) }
-    val tabs = if (onSelectDirectory != null) listOf("General", "Locations", "AlbumEasy", "Tools") else listOf("General", "Tools")
+    val tabs =
+        if (onSelectDirectory != null) {
+            listOf(
+                "General",
+                "Locations",
+                "AlbumEasy",
+                "Tools",
+                "Importers",
+            )
+        } else {
+            listOf("General", "Tools", "Importers")
+        }
 
     Scaffold(
         topBar = {
@@ -623,6 +634,9 @@ fun SettingsScreen(
                     }
                     "Tools" -> {
                         CustomToolsSettingsPanel()
+                    }
+                    "Importers" -> {
+                        CustomScriptsSettingsPanel()
                     }
                 }
             }

@@ -1,0 +1,27 @@
+CREATE TABLE custom_script (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    script_content TEXT NOT NULL
+);
+
+selectAll:
+SELECT *
+FROM custom_script;
+
+insertScript:
+INSERT INTO custom_script(name, script_content)
+VALUES (?, ?);
+
+updateScript:
+UPDATE custom_script
+SET name = ?, script_content = ?
+WHERE id = ?;
+
+deleteScript:
+DELETE FROM custom_script
+WHERE id = ?;
+
+selectById:
+SELECT *
+FROM custom_script
+WHERE id = ?;

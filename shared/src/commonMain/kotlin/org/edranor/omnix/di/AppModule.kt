@@ -75,6 +75,7 @@ val appModule =
         factory { SettingsViewModel(get(), get(), get()) }
 
         factory { org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel(get()) }
+        factory { org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.ToolExecutor(get()) }
         factory { org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.presentation.BlueprintManagerViewModel(getOrNull(), getOrNull(), getOrNull()) }
@@ -156,6 +157,7 @@ val repositoryModule =
         factory { org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase(get()) }
         single { TransformationRulesManager(get()) }
 
+        single { org.edranor.omnix.importer.CustomScriptRepository(get()) }
         single { org.edranor.omnix.core.domain.tools.CustomToolsManager(get()) }
         single { org.edranor.omnix.core.utils.ExternalToolsLauncher() }
         single { org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(get(), get()) }
