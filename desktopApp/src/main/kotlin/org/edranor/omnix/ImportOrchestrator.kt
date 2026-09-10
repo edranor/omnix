@@ -52,17 +52,44 @@ class ImportOrchestrator(
                         )
                     result = importer.importCsv(content)
                 } else {
-                    val importer =
-                        ColnectImporter(
-                            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
-                                database,
-                                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
-                            ),
-                            org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
-                            org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
-                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
-                        )
-                    result = importer.importCsv(content, file.name)
+                    if (BuildConfig.USE_COLNECT_PLUGIN) {
+                        val externalTools = org.edranor.omnix.core.utils.ExternalToolsLauncher()
+                        val pluginPath = java.io.File(externalTools.getDefaultPluginsDir(), "colnect_to_omnix.js").absolutePath
+                        val tempJson = java.io.File.createTempFile("colnect_import_", ".json")
+                        val args = listOf(pluginPath, "--input", file.absolutePath, "--output", tempJson.absolutePath)
+                        // Using executePlugin to launch node script
+                        val output = externalTools.executePlugin("node", args, "")
+                        if (tempJson.exists()) {
+                            val jsonContent = tempJson.readText()
+                            if (jsonContent.isNotBlank()) {
+                                val importer =
+                                    OmnixJsonImporter(
+                                        org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                                            database,
+                                            org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                                        ),
+                                        org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                                        org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                                        org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                                        org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
+                                    )
+                                result = importer.importJson(jsonContent)
+                            }
+                            tempJson.delete()
+                        }
+                    } else {
+                        val importer =
+                            ColnectImporter(
+                                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                                    database,
+                                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                                ),
+                                org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                                org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                                org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                            )
+                        result = importer.importCsv(content, file.name)
+                    }
                 }
             }
             if (result != null) {

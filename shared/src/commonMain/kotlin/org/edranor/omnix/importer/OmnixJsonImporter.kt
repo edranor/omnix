@@ -60,7 +60,7 @@ class OmnixJsonImporter(
 
         val categoryId = exportData.categoryName.lowercase().replace(" ", "_")
         referenceItemsRepository.ensureDataSourceExists("src_omnix", "Omnix Native", "omnix")
-        categoriesRepository.ensureCategoryExists(categoryId, exportData.categoryName)
+        val actualFallbackCategoryId = categoriesRepository.ensureCategoryExists(categoryId, exportData.categoryName)
 
         var importedCount = 0
         val errors = mutableListOf<String>()
@@ -69,7 +69,7 @@ class OmnixJsonImporter(
         referenceItemsRepository.transaction {
             for (exportItem in exportData.items) {
                 try {
-                    var categoryIdToUse = categoryId
+                    var categoryIdToUse = actualFallbackCategoryId
                     exportItem.exportCategory?.let { exportCategory ->
                         val categoryModel = exportCategory.category
                         exportCategory.defaultCatalog?.let { pub ->

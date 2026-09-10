@@ -1,0 +1,390 @@
+const fs = require('fs');
+const crypto = require('crypto');
+
+function extractColnectId(urlOrId) {
+    if (!urlOrId || String(urlOrId) === "0") return null;
+    const parts = String(urlOrId).split('/');
+    const lastPart = parts[parts.length - 1];
+    const match = lastPart.match(/\d+/);
+    return match ? match[0] : null;
+}
+
+function parseDateToNum(dateStr) {
+    if (!dateStr) return null;
+    const parts = dateStr.split(/[\-/. ]+/);
+    if (parts.length === 0) return null;
+    const yearPart = parts[0].replace(/\D/g, '');
+    if (!yearPart) return null;
+    const year = parseInt(yearPart, 10);
+    let month = 1;
+    let day = 1;
+    if (parts.length > 1) {
+        const monthPart = parts[1].replace(/\D/g, '');
+        if (monthPart) {
+            month = parseInt(monthPart, 10);
+            if (month < 1) month = 1;
+            if (month > 12) month = 12;
+        }
+    }
+    if (parts.length > 2) {
+        const dayPart = parts[2].replace(/\D/g, '');
+        if (dayPart) {
+            day = parseInt(dayPart, 10);
+            if (day < 1) day = 1;
+            if (day > 31) day = 31;
+        }
+    }
+    return year * 10000 + month * 100 + day;
+}
+
+function parseToDouble(valueStr) {
+    if (!valueStr) return null;
+    const clean = String(valueStr).replace(/,/g, ".");
+    
+    const trimmed = clean.trim();
+    if (trimmed !== '') {
+        const num = Number(trimmed);
+        if (!isNaN(num)) {
+            return num;
+        }
+    }
+
+    const opMatch = clean.trim().match(/^([\d.]+)\s*([xX*+])\s*([\d.]+)$/);
+    if (opMatch) {
+        const part1 = parseFloat(opMatch[1]);
+        const op = opMatch[2].toLowerCase();
+        const part2 = parseFloat(opMatch[3]);
+        if (!isNaN(part1) && !isNaN(part2)) {
+            return op === "+" ? part1 + part2 : part1 * part2;
+        }
+    }
+
+    const unicodeFractions = {
+        "¼": 0.25, "½": 0.5, "¾": 0.75, "⅓": 0.333333, "⅔": 0.666667,
+        "⅕": 0.2, "⅖": 0.4, "⅗": 0.6, "⅘": 0.8, "⅙": 0.166667,
+        "⅚": 0.833333, "⅛": 0.125, "⅜": 0.375, "⅝": 0.625, "⅞": 0.875
+    };
+
+    if (unicodeFractions.hasOwnProperty(clean)) {
+        return unicodeFractions[clean];
+    }
+
+    if (clean && clean.length > 0 && unicodeFractions.hasOwnProperty(clean[clean.length - 1])) {
+        const wholePart = clean.slice(0, -1).trim();
+        if (wholePart) {
+            const whole = parseFloat(wholePart);
+            if (!isNaN(whole)) {
+                return whole + unicodeFractions[clean[clean.length - 1]];
+            }
+        }
+    }
+
+    const parts = clean.trim().split(/\s+/);
+    if (parts.length === 2) {
+        const whole = parseFloat(parts[0]);
+        if (!isNaN(whole)) {
+            if (unicodeFractions.hasOwnProperty(parts[1])) {
+                return whole + unicodeFractions[parts[1]];
+            }
+            const slashParts = parts[1].split('/');
+            if (slashParts.length === 2) {
+                const num = parseFloat(slashParts[0]);
+                const den = parseFloat(slashParts[1]);
+                if (!isNaN(num) && !isNaN(den) && den !== 0) {
+                    return whole + (num / den);
+                }
+            }
+        }
+    }
+
+    const slashParts = clean.split('/');
+    if (slashParts.length === 2) {
+        const num = parseFloat(slashParts[0]);
+        const den = parseFloat(slashParts[1]);
+        if (!isNaN(num) && !isNaN(den) && den !== 0) {
+            return num / den;
+        }
+    }
+
+    return null;
+}
+
+function sanitizeValue(inputVal) {
+    if (!inputVal) return "";
+    let cleaned = String(inputVal);
+    cleaned = cleaned.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+    cleaned = cleaned.replace(/<br\s*\/?>/gi, ' ');
+    cleaned = cleaned.replace(/<[^>]*>/g, '');
+    cleaned = cleaned.replace(/\[\/?(b|i|u|url|img|color|size|font|quote|code|list|\*)(=[^\]]+)?\]/gi, '');
+    cleaned = cleaned.replace(/\s{2,}/g, ' ').trim();
+    return cleaned;
+}
+
+function parseCSVLine(line) {
+    const result = [];
+    let current = '';
+    let inQuotes = false;
+    let fieldStart = true;
+    for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (inQuotes) {
+            if (char === '"') {
+                if (i + 1 < line.length && line[i + 1] === '"') {
+                    current += '"';
+                    i++;
+                } else {
+                    inQuotes = false;
+                }
+            } else {
+                current += char;
+            }
+            fieldStart = false;
+        } else {
+            if (char === '"') {
+                if (fieldStart) {
+                    inQuotes = true;
+                } else {
+                    current += '"';
+                }
+            } else if (char === ',') {
+                result.push(current);
+                current = '';
+                fieldStart = true;
+                continue;
+            } else {
+                current += char;
+            }
+            fieldStart = false;
+        }
+    }
+    result.push(current);
+    return result;
+}
+
+function md5(string) {
+    return crypto.createHash('md5').update(string).digest('hex');
+}
+
+function uuidv4() {
+    return crypto.randomUUID();
+}
+
+function parseColnectCsv(inputFiles, outputFile) {
+    const items = [];
+    let categoryNameGlobal = "Unknown";
+
+    for (const filePath of inputFiles) {
+        let rawContent;
+        try {
+            rawContent = fs.readFileSync(filePath, 'utf-8');
+        } catch (e) {
+            console.error(`Error reading ${filePath}`);
+            continue;
+        }
+
+        let cleanContent = rawContent.replace(/^\uFEFF/, '');
+        const headerStart = cleanContent.indexOf('Name,Country,Series');
+        if (headerStart === -1) {
+            console.error(`Warning: Could not find Colnect CSV header in ${filePath}`);
+            continue;
+        }
+
+        const footerStart = cleanContent.indexOf('"END of Colnect list');
+        let validCsv = footerStart !== -1 
+            ? cleanContent.substring(headerStart, footerStart).trim() 
+            : cleanContent.substring(headerStart).trim();
+
+        const firstLine = cleanContent.split('\n')[0].trim();
+        const onMatch = firstLine.replace(/"/g, '').match(/^(.+?)\s+on\s+(.+?)$/i);
+        
+        let categoryId, categoryName;
+        if (onMatch) {
+            const rawCat = onMatch[1].trim();
+            categoryName = rawCat.charAt(0).toUpperCase() + rawCat.slice(1).toLowerCase();
+            categoryId = categoryName.toLowerCase().replace(/[^a-z0-9]/g, '_');
+        } else {
+            const fn = filePath.toLowerCase();
+            if (fn.includes("_coins_")) {
+                categoryId = "coins";
+                categoryName = "Coins";
+            } else if (fn.includes("_banknotes_")) {
+                categoryId = "banknotes";
+                categoryName = "Banknotes";
+            } else {
+                categoryId = "stamps";
+                categoryName = "Stamps";
+            }
+        }
+
+        categoryNameGlobal = categoryName;
+
+        const lines = validCsv.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+        if (lines.length === 0) continue;
+
+        const headers = parseCSVLine(lines[0]);
+        for (let i = 1; i < lines.length; i++) {
+            const values = parseCSVLine(lines[i]);
+            const row = {};
+            for (let j = 0; j < headers.length; j++) {
+                row[headers[j]] = values[j] || "";
+            }
+
+            const name = sanitizeValue(row["Name"] || "Unknown Item");
+            let countryName = sanitizeValue(row["Country"] || "Unknown Country");
+            if (!countryName) countryName = "Unknown Country";
+
+            const issuedOn = sanitizeValue(row["Issued on"] || "");
+            const rawFaceValue = (row["FaceValue"] || "").replace(/\*/g, " x ").replace(/\+/g, " + ");
+            const faceValue = rawFaceValue.trim() ? rawFaceValue : null;
+            
+            const currency = (row["Currency"] || "").trim() || null;
+            const link = row["Link"] || "";
+            
+            let faceValueNum = null;
+            if (faceValue) {
+                faceValueNum = parseToDouble(faceValue);
+            }
+                
+            const issueYearMatch = issuedOn.match(/\d{4}/);
+            const issueYear = issueYearMatch ? parseInt(issueYearMatch[0], 10) : null;
+            
+            let colnectId = extractColnectId(link);
+            
+            if (colnectId && categoryId !== "stamps") {
+                const combined = `${row['Name']||''}_${row['FaceValue']||''}_${row['Variant']||''}_${row['Issued on']||''}_${row['Description']||''}_${row['Composition']||''}_${row['Catalog Codes']||''}_${row['Variant Year']||''}_${row['Variant Mint Mark']||''}_${row['Variant Note']||''}`;
+                const h = md5(combined).substring(0, 8);
+                colnectId = `${colnectId}_${h}`;
+            }
+                
+            const majorRoot = extractColnectId(row["Variant"] || "");
+            const minorRoot = extractColnectId(row["Parent Item"] || "");
+            const overprintRoot = extractColnectId(row["Overprint Variant"] || "");
+
+            const details = { "Source": "Colnect" };
+            const rawUrlId = extractColnectId(link);
+            if (rawUrlId) details["ColnectGroupId"] = rawUrlId;
+            if (minorRoot) details["ColnectVariantGroupId"] = minorRoot;
+            if (majorRoot) details["ColnectMajorVariantGroupId"] = majorRoot;
+                
+            const excludedKeys = ["Name", "Country", "Issued on", "FaceValue", "Currency", "List", "Quantity", "Condition", "Public Note", "Private Note", "Catalog Codes"];
+            for (const k in row) {
+                if (!excludedKeys.includes(k) && row[k] && row[k].trim()) {
+                    details[k] = sanitizeValue(row[k]);
+                }
+            }
+
+            const rawCatCodes = row["Catalog Codes"] || "";
+            const allCatalogs = [];
+            if (rawCatCodes.trim()) {
+                for (const codePair of rawCatCodes.split(",")) {
+                    const parts = codePair.split(":");
+                    if (parts.length === 2) {
+                        allCatalogs.push({
+                            "code": parts[0].trim(),
+                            "name": parts[0].trim(),
+                            "value": parts[1].trim()
+                        });
+                    }
+                }
+            }
+
+            const itemId = uuidv4();
+            const exportItem = {
+                "item": {
+                    "id": itemId,
+                    "categoryId": categoryId,
+                    "categoryCode": categoryId,
+                    "categoryName": categoryName,
+                    "countryId": null,
+                    "countryName": countryName,
+                    "countryShortName": null,
+                    "title": name,
+                    "issueYear": issueYear,
+                    "issueDate": issuedOn,
+                    "issueDateNum": parseDateToNum(issuedOn),
+                    "faceValue": faceValue,
+                    "faceValueNum": faceValueNum,
+                    "denominationId": null,
+                    "denominationName": null,
+                    "denominationSymbol": null,
+                    "denominationDisplayName": null,
+                    "denominationIsSymbolPrefix": false,
+                    "sourceId": "src_colnect",
+                    "sourceRef": colnectId,
+                    "majorVariantRootSourceId": majorRoot ? "src_colnect" : null,
+                    "majorVariantRootSourceRef": majorRoot,
+                    "minorVariantRootSourceId": minorRoot ? "src_colnect" : null,
+                    "minorVariantRootSourceRef": minorRoot,
+                    "overprintRootSourceId": overprintRoot ? "src_colnect" : null,
+                    "overprintRootSourceRef": overprintRoot,
+                    "catalogCode": null,
+                    "defaultCatalogName": null,
+                    "allCatalogs": allCatalogs,
+                    "details": details
+                },
+                "exportCategory": null,
+                "country": {
+                    "id": `co_${md5(countryName).substring(0, 8)}`, 
+                    "name": countryName,
+                    "code": null,
+                    "shortName": null
+                },
+                "denomination": currency ? {
+                    "id": `den_${md5(countryName + "_" + currency).substring(0, 8)}`,
+                    "countryId": `co_${md5(countryName).substring(0, 8)}`,
+                    "name": currency,
+                    "symbol": null,
+                    "displayName": null,
+                    "isSymbolPrefix": false,
+                    "baseMultiplier": 1.0
+                } : null,
+                "source": {
+                    "id": "src_colnect",
+                    "name": "Colnect",
+                    "code": "colnect"
+                }
+            };
+            items.push(exportItem);
+        }
+    }
+
+    const outputData = {
+        "source": "Omnix",
+        "version": "1.0",
+        "dbSchemaVersion": 2,
+        "categoryName": categoryNameGlobal,
+        "items": items
+    };
+    
+    fs.writeFileSync(outputFile, JSON.stringify(outputData, null, 2), 'utf-8');
+}
+
+function main() {
+    const args = process.argv.slice(2);
+    const inputFiles = [];
+    let outputFile = null;
+
+    for (let i = 0; i < args.length; i++) {
+        if (args[i] === '--input') {
+            i++;
+            while (i < args.length && !args[i].startsWith('--')) {
+                inputFiles.push(args[i]);
+                i++;
+            }
+            i--; // step back since outer loop will increment
+        } else if (args[i] === '--output') {
+            outputFile = args[++i];
+        }
+    }
+
+    if (inputFiles.length === 0 || !outputFile) {
+        console.error("Usage: node colnect_to_omnix.js --input <file1> [<file2>...] --output <output_file>");
+        process.exit(1);
+    }
+
+    parseColnectCsv(inputFiles, outputFile);
+}
+
+if (require.main === module) {
+    main();
+}
