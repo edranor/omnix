@@ -322,6 +322,7 @@ fun DetailsTab(
                     "issue date", "issue_date", "issued" -> item.issueDate
                     "issue year", "issue_year" -> item.issueYear?.toString() ?: ""
                     "face value", "face_value" -> item.displayFaceValue
+                    "face value num", "face_value_num" -> item.faceValueNum?.toString() ?: ""
                     "denomination" -> item.displayDenominationName
                     "variant", "major_variant", "minor_variant", "overprint" -> item.majorVariantRootSourceRef ?: item.minorVariantRootSourceRef ?: item.overprintRootSourceRef
                     else -> {

@@ -343,6 +343,17 @@ def main():
     global server_instance, tunnel_process, ui_instance
     input_data = sys.stdin.read().strip()
     
+    try:
+        parsed_data = json.loads(input_data) if input_data else {}
+        if isinstance(parsed_data, dict):
+            items = [parsed_data]
+        elif isinstance(parsed_data, list):
+            items = parsed_data
+        else:
+            items = []
+    except Exception:
+        items = []
+        
     server_instance, thread, tunnel_process, ui_instance = start_bridge(app)
     
     # Run the Tkinter mainloop (blocks until closed)
@@ -358,15 +369,24 @@ def main():
     elif tunnel_process:
         tunnel_process.kill()
     
-    response = {
-        "success": True,
-        "action": "UPDATE_ITEM",
-        "updates": {
+    bulk_updates = {}
+    for item in items:
+        item_id = item.get("id")
+        if not item_id:
+            continue
+            
+        bulk_updates[item_id] = {
             "new_image_base64": result_image_base64,
             "new_image_is_alt_image": "1" if result_is_alt_image else "0"
-        },
+        }
+    
+    response = {
+        "success": True,
+        "action": "UPDATE_ITEMS",
+        "bulkUpdates": bulk_updates,
         "displayMessage": "Image captured seamlessly!"
     }
+    
     print(json.dumps(response))
     sys.stdout.flush()
 

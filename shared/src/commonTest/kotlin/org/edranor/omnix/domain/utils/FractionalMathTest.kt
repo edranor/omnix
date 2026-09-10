@@ -65,6 +65,16 @@ class FractionalMathTest {
     }
 
     @Test
+    fun testParseToDouble_blocks() {
+        assertEquals(40.0, FractionalMath.parseToDouble("4 x 10"))
+        assertEquals(40.0, FractionalMath.parseToDouble("4 X 10"))
+        assertEquals(40.0, FractionalMath.parseToDouble("4 * 10"))
+        assertEquals(40.0, FractionalMath.parseToDouble("4*10"))
+        assertEquals(15.0, FractionalMath.parseToDouble("10 + 5"))
+        assertEquals(15.0, FractionalMath.parseToDouble("10+5"))
+    }
+
+    @Test
     fun testFormatFraction() {
         assertEquals("1 ½", FractionalMath.formatFraction(1.5))
         assertEquals("¼", FractionalMath.formatFraction(0.25))

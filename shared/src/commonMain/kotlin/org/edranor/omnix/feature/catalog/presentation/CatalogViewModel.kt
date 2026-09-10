@@ -119,6 +119,17 @@ class CatalogViewModel(
     init {
         setupStateObservers()
         setupSearchPipeline()
+        
+        // Restore previous category and queries if available
+        settingsRepository?.lastActiveCategoryId?.value?.takeIf { it.isNotBlank() }?.let {
+            processIntent(CatalogIntent.SetActiveCategory(it))
+        }
+        settingsRepository?.lastSearchQuery?.value?.takeIf { it.isNotBlank() }?.let {
+            processIntent(CatalogIntent.SetSearchQuery(it))
+        }
+        settingsRepository?.lastSortQuery?.value?.takeIf { it.isNotBlank() }?.let {
+            processIntent(CatalogIntent.SetSortQuery(it))
+        }
     }
 
     fun getCoreSchema(): List<org.edranor.omnix.feature.catalog.domain.FieldDefinition> {
@@ -219,8 +230,14 @@ class CatalogViewModel(
     fun processIntent(intent: CatalogIntent) {
         when (intent) {
             is CatalogIntent.SetActiveCategory -> handleSetActiveCategory(intent.categoryId)
-            is CatalogIntent.SetSortQuery -> reduce(CatalogAction.SortQuerySet(intent.query))
-            is CatalogIntent.SetSearchQuery -> reduce(CatalogAction.SearchQuerySet(intent.query))
+            is CatalogIntent.SetSortQuery -> {
+                settingsRepository?.updateLastSortQuery(intent.query)
+                reduce(CatalogAction.SortQuerySet(intent.query))
+            }
+            is CatalogIntent.SetSearchQuery -> {
+                settingsRepository?.updateLastSearchQuery(intent.query)
+                reduce(CatalogAction.SearchQuerySet(intent.query))
+            }
             is CatalogIntent.SetPage -> reduce(CatalogAction.PageSet(intent.page))
             is CatalogIntent.ExecuteTool -> handleExecuteTool(intent.tool, intent.item)
             is CatalogIntent.ExecuteToolOnMultiple -> handleExecuteToolOnMultiple(intent.tool, intent.items)
@@ -320,6 +337,7 @@ class CatalogViewModel(
 
     private fun handleSetActiveCategory(categoryId: String?) {
         if (_state.value.activeCategoryId != categoryId) {
+            settingsRepository?.updateLastActiveCategoryId(categoryId ?: "")
             reduce(CatalogAction.ActiveCategorySet(categoryId))
         }
     }
@@ -377,6 +395,11 @@ class CatalogViewModel(
                                     item,
                                     updates,
                                 )
+                            val detailsJsonObject = kotlinx.serialization.json.JsonObject(
+                                intermediateItem.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }
+                            )
+                            val detailsJsonString = detailsJsonObject.toString()
+
                             repository.updateReferenceItem(
                                 id = intermediateItem.id,
                                 title = intermediateItem.title,
@@ -384,8 +407,9 @@ class CatalogViewModel(
                                 issueDate = intermediateItem.issueDate,
                                 issueDateNum = intermediateItem.issueDateNum,
                                 faceValue = intermediateItem.faceValue,
+                                faceValueNum = intermediateItem.faceValueNum,
                                 denominationId = intermediateItem.denominationId?.value,
-                                detailsJson = intermediateItem.details.toString(),
+                                detailsJson = detailsJsonString,
                                 majorVariantRootSourceId = intermediateItem.majorVariantRootSourceId?.value,
                                 majorVariantRootSourceRef = intermediateItem.majorVariantRootSourceRef,
                                 minorVariantRootSourceId = intermediateItem.minorVariantRootSourceId?.value,

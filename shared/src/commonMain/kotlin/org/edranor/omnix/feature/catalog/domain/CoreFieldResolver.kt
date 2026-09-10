@@ -16,6 +16,7 @@ object CoreFieldResolver {
             "title" -> item.title
             "variant" -> null
             "face_value" -> item.displayFaceValue
+            "face_value_num" -> item.faceValueNum?.toString()
             "denomination" -> item.displayDenominationName
             "source_ref" -> item.sourceRef
             "data_source" -> item.sourceFullName ?: item.sourceId?.value

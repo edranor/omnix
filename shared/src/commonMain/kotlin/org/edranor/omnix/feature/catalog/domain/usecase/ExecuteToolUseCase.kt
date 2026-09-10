@@ -24,8 +24,21 @@ class ExecuteToolUseCase(
         var displayMessage = response.displayMessage
         var updatedItem: ReferenceItemModel? = null
 
-        if (response.action == "UPDATE_ITEM" && response.updates != null) {
-            val intermediateItem = ToolUpdateHelper.applyUpdates(item, response.updates)
+        val updates = if (response.action == "UPDATE_ITEM") {
+            response.updates
+        } else if (response.action == "UPDATE_ITEMS") {
+            response.bulkUpdates?.get(item.id)
+        } else {
+            null
+        }
+
+        if (updates != null) {
+            val intermediateItem = ToolUpdateHelper.applyUpdates(item, updates)
+
+            val detailsJsonObject = kotlinx.serialization.json.JsonObject(
+                intermediateItem.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }
+            )
+            val detailsJsonString = detailsJsonObject.toString()
 
             repository.updateReferenceItem(
                 id = intermediateItem.id,
@@ -34,8 +47,9 @@ class ExecuteToolUseCase(
                 issueDate = intermediateItem.issueDate,
                 issueDateNum = intermediateItem.issueDateNum,
                 faceValue = intermediateItem.faceValue,
+                faceValueNum = intermediateItem.faceValueNum,
                 denominationId = intermediateItem.denominationId?.value,
-                detailsJson = intermediateItem.details.toString(),
+                detailsJson = detailsJsonString,
                 majorVariantRootSourceId = intermediateItem.majorVariantRootSourceId?.value,
                 majorVariantRootSourceRef = intermediateItem.majorVariantRootSourceRef,
                 minorVariantRootSourceId = intermediateItem.minorVariantRootSourceId?.value,
@@ -45,7 +59,7 @@ class ExecuteToolUseCase(
                 catalogs = intermediateItem.allCatalogs,
             )
 
-            errorMessage = processNewImage(intermediateItem, response.updates, errorMessage)
+            errorMessage = processNewImage(intermediateItem, updates, errorMessage)
 
             updatedItem = repository.getReferenceItemById(item.id).firstOrNull()
         }

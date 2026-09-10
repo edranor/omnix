@@ -35,6 +35,19 @@ object FractionalMath {
         val doubleVal = clean.toDoubleOrNull()
         if (doubleVal != null) return doubleVal
 
+        // Try basic mathematical operations (blocks of stamps, surcharges)
+        // E.g., "4 x 10", "4 * 10", "10 + 5"
+        val opMatch = Regex("""^([\d.]+)\s*([xX*+])\s*([\d.]+)$""").find(clean.trim())
+        if (opMatch != null) {
+            val part1 = opMatch.groupValues[1].toDoubleOrNull()
+            val op = opMatch.groupValues[2].lowercase()
+            val part2 = opMatch.groupValues[3].toDoubleOrNull()
+
+            if (part1 != null && part2 != null) {
+                return if (op == "+") part1 + part2 else part1 * part2
+            }
+        }
+
         // Try unicode fractions
         val unicodeFractions =
             mapOf(

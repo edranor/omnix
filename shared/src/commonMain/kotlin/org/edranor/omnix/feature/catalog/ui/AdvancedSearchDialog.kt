@@ -220,9 +220,9 @@ fun AdvancedSearchDialog(
                     "$actualField ${cond.operator} $opPart".trim()
                 } else {
                     val isStringOp = cond.operator in listOf("LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES")
-                    val isLikeOrHasSpace = cond.value.contains(" ") || isStringOp
+                    val isLikeOrHasSpace = cond.value.contains(Regex("[\\s'\"]")) || isStringOp
                     val isNotIn = cond.operator != "IN"
-                    val valueStr = if (isLikeOrHasSpace && isNotIn) "\"${cond.value}\"" else cond.value
+                    val valueStr = if (isLikeOrHasSpace && isNotIn) "\"${cond.value.replace("\"", "")}\"" else cond.value
                     "$actualField ${cond.operator} $valueStr $opPart".trim()
                 }
             }.trim()

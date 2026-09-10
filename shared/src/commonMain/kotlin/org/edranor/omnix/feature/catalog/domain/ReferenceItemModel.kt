@@ -132,10 +132,29 @@ data class ReferenceItemModel(
     val displayDenominationName: String?
         get() = denominationDisplayName ?: denominationName
 
+    val explicitCurrencyPrefix: String?
+        get() = details["_override_currency_prefix"]
+
+    val explicitCurrencySuffix: String?
+        get() = details["_override_currency_suffix"]
+
     val displayFaceValue: String
         get() {
             val fv = faceValue ?: ""
+            val hasExplicitPrefix = details.containsKey("_override_currency_prefix")
+            val hasExplicitSuffix = details.containsKey("_override_currency_suffix")
+
+            val prefix = if (hasExplicitPrefix) explicitCurrencyPrefix ?: "" else if (denominationIsSymbolPrefix) denominationSymbol ?: "" else ""
+            val suffix = if (hasExplicitSuffix) explicitCurrencySuffix ?: "" else if (!denominationIsSymbolPrefix) denominationSymbol ?: "" else ""
+
             val sym = denominationSymbol ?: denominationDisplayName ?: denominationName ?: ""
+            
+            // If explicit overrides are present, we strictly format as prefix + fv + suffix
+            if (hasExplicitPrefix || hasExplicitSuffix) {
+                return "$prefix$fv$suffix"
+            }
+
+            // Otherwise fallback to legacy logic
             return if (fv.isNotBlank() && !denominationSymbol.isNullOrBlank()) {
                 if (denominationIsSymbolPrefix) {
                     "$sym$fv"

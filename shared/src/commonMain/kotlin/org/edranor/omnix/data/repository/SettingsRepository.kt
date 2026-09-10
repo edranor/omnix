@@ -158,6 +158,30 @@ class SettingsRepository(private val settings: Settings) {
         _defaultAlbumTemplate.value = template
     }
 
+    private val _lastActiveCategoryId = MutableStateFlow(getSetting("last_active_category_id", ""))
+    val lastActiveCategoryId: StateFlow<String> = _lastActiveCategoryId.asStateFlow()
+
+    fun updateLastActiveCategoryId(id: String) {
+        upsertSetting("last_active_category_id", id)
+        _lastActiveCategoryId.value = id
+    }
+
+    private val _lastSearchQuery = MutableStateFlow(getSetting("last_search_query", ""))
+    val lastSearchQuery: StateFlow<String> = _lastSearchQuery.asStateFlow()
+
+    fun updateLastSearchQuery(query: String) {
+        upsertSetting("last_search_query", query)
+        _lastSearchQuery.value = query
+    }
+
+    private val _lastSortQuery = MutableStateFlow(getSetting("last_sort_query", ""))
+    val lastSortQuery: StateFlow<String> = _lastSortQuery.asStateFlow()
+
+    fun updateLastSortQuery(query: String) {
+        upsertSetting("last_sort_query", query)
+        _lastSortQuery.value = query
+    }
+
     val keys: Set<String> get() = settings.keys
 
     fun getSetting(

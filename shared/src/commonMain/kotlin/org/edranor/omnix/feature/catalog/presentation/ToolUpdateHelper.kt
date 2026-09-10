@@ -17,6 +17,7 @@ object ToolUpdateHelper {
         var newTitle = item.title
         var newIssueDate = item.issueDate
         var newFaceValue = item.faceValue
+        var newFaceValueNum = item.faceValueNum
         var newDenominationText = item.denominationName
 
         updates.forEach { (k, v) ->
@@ -24,6 +25,7 @@ object ToolUpdateHelper {
                 "title" -> newTitle = v
                 "issue_date" -> newIssueDate = v
                 "face_value" -> newFaceValue = v
+                "face_value_num" -> newFaceValueNum = v.toDoubleOrNull()
                 "denomination_name" -> newDenominationText = v
                 "new_image_base64", "new_image_is_alt_image" -> { /* Ignore, handled separately */ }
                 else -> existingMap[k] = v
@@ -37,7 +39,7 @@ object ToolUpdateHelper {
 
         val newlyAddedKeys =
             updates.keys.filter {
-                !item.details.containsKey(it) && it !in listOf("title", "issue_date", "face_value", "denomination_name", "new_image_base64", "new_image_is_alt_image")
+                !item.details.containsKey(it) && it !in listOf("title", "issue_date", "face_value", "face_value_num", "denomination_name", "new_image_base64", "new_image_is_alt_image")
             }
         val finalUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
 
@@ -52,6 +54,7 @@ object ToolUpdateHelper {
             title = newTitle,
             issueDate = newIssueDate,
             faceValue = newFaceValue,
+            faceValueNum = newFaceValueNum,
             denominationName = newDenominationText,
             details = updatedDetails,
         )
