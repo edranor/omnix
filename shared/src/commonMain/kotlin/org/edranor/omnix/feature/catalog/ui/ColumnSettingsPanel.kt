@@ -449,31 +449,38 @@ fun ColumnSettingsPanel(
                             val currentCaptionCol = state.availableColumns.find { it.id == state.galleryCaptionFieldId }
                             val captionText = currentCaptionCol?.title ?: "None"
 
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = { expanded = true },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(captionText)
-                            }
-                            androidx.compose.material3.DropdownMenu(
-                                expanded = expanded,
-                                onDismissRequest = { expanded = false },
-                            ) {
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text("None") },
-                                    onClick = {
-                                        events.onGalleryCaptionFieldIdChange(null)
-                                        expanded = false
-                                    },
-                                )
-                                state.availableColumns.forEach { col ->
+                            androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth()) {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { expanded = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(captionText)
+                                }
+                                androidx.compose.material3.DropdownMenu(
+                                    expanded = expanded,
+                                    onDismissRequest = { expanded = false },
+                                    modifier = Modifier.heightIn(max = 400.dp),
+                                ) {
                                     androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text(col.title) },
+                                        text = { Text("None") },
                                         onClick = {
-                                            events.onGalleryCaptionFieldIdChange(col.id)
+                                            events.onGalleryCaptionFieldIdChange(null)
                                             expanded = false
                                         },
                                     )
+                                    val sortedCols =
+                                        androidx.compose.runtime.remember(state.availableColumns) {
+                                            state.availableColumns.sortedBy { it.title.lowercase() }
+                                        }
+                                    sortedCols.forEach { col ->
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text(col.title) },
+                                            onClick = {
+                                                events.onGalleryCaptionFieldIdChange(col.id)
+                                                expanded = false
+                                            },
+                                        )
+                                    }
                                 }
                             }
 
@@ -486,31 +493,38 @@ fun ColumnSettingsPanel(
                             val currentCaptionCol2 = state.availableColumns.find { it.id == state.galleryCaptionFieldId2 }
                             val captionText2 = currentCaptionCol2?.title ?: "None"
 
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = { expanded2 = true },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(captionText2)
-                            }
-                            androidx.compose.material3.DropdownMenu(
-                                expanded = expanded2,
-                                onDismissRequest = { expanded2 = false },
-                            ) {
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text("None") },
-                                    onClick = {
-                                        events.onGalleryCaptionFieldIdChange2(null)
-                                        expanded2 = false
-                                    },
-                                )
-                                state.availableColumns.forEach { col ->
+                            androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth()) {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { expanded2 = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(captionText2)
+                                }
+                                androidx.compose.material3.DropdownMenu(
+                                    expanded = expanded2,
+                                    onDismissRequest = { expanded2 = false },
+                                    modifier = Modifier.heightIn(max = 400.dp),
+                                ) {
                                     androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text(col.title) },
+                                        text = { Text("None") },
                                         onClick = {
-                                            events.onGalleryCaptionFieldIdChange2(col.id)
+                                            events.onGalleryCaptionFieldIdChange2(null)
                                             expanded2 = false
                                         },
                                     )
+                                    val sortedCols2 =
+                                        androidx.compose.runtime.remember(state.availableColumns) {
+                                            state.availableColumns.sortedBy { it.title.lowercase() }
+                                        }
+                                    sortedCols2.forEach { col ->
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text(col.title) },
+                                            onClick = {
+                                                events.onGalleryCaptionFieldIdChange2(col.id)
+                                                expanded2 = false
+                                            },
+                                        )
+                                    }
                                 }
                             }
 

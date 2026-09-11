@@ -143,6 +143,7 @@ abstract class BaseLayoutViewModel(
                 settingsManager.loadGallerySettings(
                     catId,
                     listGalleryScope,
+                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                 )
             val layoutMode = settingsManager.loadLayoutMode(catId)
 
@@ -154,11 +155,13 @@ abstract class BaseLayoutViewModel(
                         settingsManager.loadAlignments(
                             catId,
                             listTableScope,
+                            activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                         ),
                     columnWeights =
                         settingsManager.loadWeights(
                             catId,
                             listTableScope,
+                            activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                         ),
                     cardSettings = cardSettings,
                     tableSettings = tableSettings,
@@ -226,12 +229,14 @@ abstract class BaseLayoutViewModel(
                             activeCategoryId.value,
                             editScope,
                             finalAll,
+                            activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                         )
                     val newDetailSettings =
                         settingsManager.loadDetailSettings(
                             activeCategoryId.value,
                             detailsScope,
                             finalAll,
+                            activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                         )
 
                     _state.update {

@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.util.sha256
 
 enum class ImportConflictResolution {
     REPLACE,
@@ -59,10 +60,25 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                 for (i in segments.size downTo 1) {
                     val prefix = segments.take(i).joinToString("-")
 
-                    // Find all DB refs that exactly match this prefix, OR start with "$prefix-" (variant suffixes)
-                    val matches = allSourceRefs.filter { it == prefix || it.startsWith("$prefix-") }
-                    if (matches.isNotEmpty()) {
-                        matchedRefs = matches
+                    // FIRST pass: find all DB refs that exactly match this prefix, OR start with "$prefix-" (variant suffixes)
+                    val exactMatches = allSourceRefs.filter { it == prefix || it.startsWith("$prefix-") }
+
+                    if (exactMatches.isNotEmpty()) {
+                        matchedRefs = exactMatches
+                        if (i < segments.size) {
+                            originalFilename = segments.drop(i).joinToString("-")
+                        }
+                        break
+                    }
+
+                    // SECOND pass: if no exact matches, try to find hash suffixes (e.g., "${prefix}_hash")
+                    // The hash is typically 8 hex characters from colnect_to_omnix.js, but we allow up to 32 chars
+                    // to accommodate full MD5 hashes or tests using arbitrary hex lengths.
+                    val hashRegex = Regex("^${Regex.escape(prefix)}_[a-f0-9]{8,32}(?:-.*)?$")
+                    val hashMatches = allSourceRefs.filter { it.matches(hashRegex) }
+
+                    if (hashMatches.isNotEmpty()) {
+                        matchedRefs = hashMatches
                         if (i < segments.size) {
                             originalFilename = segments.drop(i).joinToString("-")
                         }
@@ -95,11 +111,14 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                                 originalFilename,
                             ).executeAsOneOrNull()
 
+                        val hash = imageData.sha256()
+
                         if (existingImage != null) {
                             when (conflictResolution) {
                                 ImportConflictResolution.REPLACE -> {
+                                    database.collectiblesQueries.insertImageBlob(hash, imageData)
                                     database.collectiblesQueries.updateReferenceItemImage(
-                                        image_data = imageData,
+                                        image_hash = hash,
                                         original_filename = originalFilename,
                                         id = existingImage.id,
                                     )
@@ -154,11 +173,12 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                                 }
                             }
 
+                            database.collectiblesQueries.insertImageBlob(hash, imageData)
                             database.collectiblesQueries.insertReferenceItemImage(
                                 id = generateUuidString(),
                                 reference_item_id = itemId,
+                                image_hash = hash,
                                 original_filename = originalFilename,
-                                image_data = imageData,
                                 is_primary = isPrimary,
                                 is_alt_image = isAltImage,
                                 sort_order = maxSort + 1,

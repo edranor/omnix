@@ -115,13 +115,29 @@ CREATE TABLE reference_item_publisher_code (
     PRIMARY KEY (reference_item_id, publisher_id)
 );
 
+CREATE TABLE images (
+    hash TEXT PRIMARY KEY,
+    image_data BLOB NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE reference_item_image (
     id TEXT PRIMARY KEY,
     reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+    image_hash TEXT NOT NULL REFERENCES images(hash),
     original_filename TEXT,
-    image_data BLOB,
     is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
     is_alt_image INTEGER NOT NULL DEFAULT 0 CHECK (is_alt_image IN (0, 1)),
+    sort_order INTEGER NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE inventory_item_image (
+    id TEXT PRIMARY KEY,
+    inventory_item_id TEXT NOT NULL REFERENCES inventory_item(id) ON DELETE CASCADE,
+    image_hash TEXT NOT NULL REFERENCES images(hash),
+    original_filename TEXT,
+    is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
     sort_order INTEGER NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -689,8 +705,14 @@ SELECT DISTINCT CAST(json_extract(details, '$.' || :key) AS TEXT)
 FROM reference_item
 WHERE details IS NOT NULL AND json_extract(details, '$.' || :key) IS NOT NULL AND (:categoryId IS NULL OR category_id = :categoryId);
 
+insertImageBlob:
+INSERT OR IGNORE INTO images (hash, image_data) VALUES (?, ?);
+
+countImages:
+SELECT COUNT(*) FROM images;
+
 insertReferenceItemImage:
-INSERT INTO reference_item_image (id, reference_item_id, original_filename, image_data, is_primary, is_alt_image, sort_order)
+INSERT INTO reference_item_image (id, reference_item_id, image_hash, original_filename, is_primary, is_alt_image, sort_order)
 VALUES (?, ?, ?, ?, ?, ?, ?);
 
 getImagesForReferenceItem:
@@ -703,13 +725,16 @@ getImageByOriginalFilename:
 SELECT * FROM reference_item_image WHERE reference_item_id = ? AND original_filename = ? LIMIT 1;
 
 getReferenceItemImageBlob:
-SELECT image_data FROM reference_item_image WHERE id = ?;
+SELECT i.image_data 
+FROM reference_item_image r 
+JOIN images i ON r.image_hash = i.hash 
+WHERE r.id = ?;
 
 getAllReferenceItemImages:
 SELECT * FROM reference_item_image;
 
 updateReferenceItemImage:
-UPDATE reference_item_image SET original_filename = ?, image_data = ? WHERE id = ?;
+UPDATE reference_item_image SET image_hash = ?, original_filename = ? WHERE id = ?;
 deleteReferenceItemImage:
 DELETE FROM reference_item_image WHERE id = ?;
 

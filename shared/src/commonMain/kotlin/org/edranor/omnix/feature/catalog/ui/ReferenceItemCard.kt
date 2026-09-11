@@ -186,7 +186,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                         item.referenceItem?.let {
                                             org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(
                                                 it,
-                                                column.internalName,
+                                                (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName,
                                             )
                                         }
                                     }?.takeIf { it.isNotBlank() }

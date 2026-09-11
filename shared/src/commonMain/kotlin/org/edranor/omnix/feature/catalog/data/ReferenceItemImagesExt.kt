@@ -6,13 +6,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
+import org.edranor.omnix.util.sha256
 
 fun org.edranor.omnix.database.Reference_item_image.toDomainModel(): ReferenceItemImageModel {
     return ReferenceItemImageModel(
         id = id,
         referenceItemId = reference_item_id,
         originalFilename = original_filename,
-        imageData = image_data,
+        imageData = null, // image_data is now fetched separately
         isPrimary = is_primary,
         isAltImage = is_alt_image,
         sortOrder = sort_order,
@@ -22,7 +23,8 @@ fun org.edranor.omnix.database.Reference_item_image.toDomainModel(): ReferenceIt
 
 suspend fun ReferenceItemsRepository.getImageBlob(id: String): ByteArray? {
     return withContext(dbDispatcher) {
-        queries.getReferenceItemImageBlob(id).executeAsOneOrNull()?.image_data
+        val blob = queries.getReferenceItemImageBlob(id).executeAsOneOrNull()
+        if (blob?.isEmpty() == true) null else blob
     }
 }
 
@@ -38,9 +40,12 @@ suspend fun ReferenceItemsRepository.updateReferenceItemImage(
     imageData: ByteArray?,
 ) {
     withContext(dbDispatcher) {
+        val bytes = imageData ?: ByteArray(0)
+        val hash = bytes.sha256()
+        queries.insertImageBlob(hash, bytes)
         queries.updateReferenceItemImage(
+            image_hash = hash,
             original_filename = originalFilename,
-            image_data = imageData,
             id = id,
         )
     }
@@ -56,11 +61,14 @@ fun ReferenceItemsRepository.insertImage(
     sortOrder: Long = 0,
 ): String {
     val newId = imageId ?: org.edranor.omnix.core.utils.generateUuidString()
+    val bytes = imageData ?: ByteArray(0)
+    val hash = bytes.sha256()
+    queries.insertImageBlob(hash, bytes)
     queries.insertReferenceItemImage(
         id = newId,
         reference_item_id = itemId,
+        image_hash = hash,
         original_filename = originalFilename,
-        image_data = imageData,
         is_primary = if (isPrimary) 1 else 0,
         is_alt_image = isAltImage,
         sort_order = sortOrder,

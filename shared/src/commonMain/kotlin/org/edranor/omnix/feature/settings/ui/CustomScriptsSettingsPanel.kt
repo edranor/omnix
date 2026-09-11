@@ -11,10 +11,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import org.edranor.omnix.database.Custom_script as CustomScript
 import org.edranor.omnix.feature.settings.presentation.CustomScriptsIntent
 import org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel
 import org.koin.compose.viewmodel.koinViewModel
+import org.edranor.omnix.database.Custom_script as CustomScript
 
 @Composable
 fun CustomScriptsSettingsPanel(viewModel: CustomScriptsViewModel = koinViewModel()) {

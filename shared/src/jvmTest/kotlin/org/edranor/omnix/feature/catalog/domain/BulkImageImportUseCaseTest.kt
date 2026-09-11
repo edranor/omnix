@@ -91,7 +91,8 @@ class BulkImageImportUseCaseTest {
             assertEquals(0L, images[0].is_alt_image)
             assertEquals(0L, images[0].sort_order)
             // Check image data
-            assertEquals(3, images[0].image_data?.size)
+            val imageData = database.collectiblesQueries.getReferenceItemImageBlob(images[0].id).executeAsOneOrNull()
+            assertEquals(3, imageData?.size)
         }
 
     @Test
@@ -135,10 +136,11 @@ class BulkImageImportUseCaseTest {
             assertEquals("front", images[0].original_filename)
 
             // Check image data was updated
-            val updatedData = database.collectiblesQueries.getImageByOriginalFilename("ITEM-1", "front").executeAsOneOrNull()
-            assertNotNull(updatedData)
-            assertEquals(3, updatedData.image_data?.size)
-            assertEquals(4.toByte(), updatedData.image_data?.get(0))
+            val updatedDataImage = database.collectiblesQueries.getImageByOriginalFilename("ITEM-1", "front").executeAsOneOrNull()
+            assertNotNull(updatedDataImage)
+            val updatedData = database.collectiblesQueries.getReferenceItemImageBlob(updatedDataImage.id).executeAsOneOrNull()
+            assertEquals(3, updatedData?.size)
+            assertEquals(4.toByte(), updatedData?.get(0))
         }
 
     @Test
@@ -198,5 +200,38 @@ class BulkImageImportUseCaseTest {
             assertNotNull(frontImage)
             assertEquals(1L, frontImage.is_primary)
             assertEquals(0L, frontImage.is_alt_image)
+        }
+
+    @Test
+    fun `test filename matches item with hash suffix`() =
+        runBlocking {
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ITEM-HASH",
+                category_id = "CAT-1",
+                country_id = null,
+                title = "Test Item Hash",
+                issue_year = null,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                source_id = "DS-1",
+                source_ref = "54321_abcdef123456",
+                major_variant_root_source_id = null,
+                major_variant_root_source_ref = null,
+                minor_variant_root_source_id = null,
+                minor_variant_root_source_ref = null,
+                overprint_root_source_id = null,
+                overprint_root_source_ref = null,
+                details = "{}",
+            )
+
+            val result = useCase.processImage("Colnect-54321-front.jpg", byteArrayOf(9, 9, 9))
+            assertNull(result)
+
+            val images = database.collectiblesQueries.getImagesForReferenceItem("ITEM-HASH").executeAsList()
+            assertEquals(1, images.size)
+            assertEquals("front", images[0].original_filename)
         }
 }

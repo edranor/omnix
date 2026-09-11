@@ -18,6 +18,7 @@
 package org.edranor.omnix
 
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.util.sha256
 import java.io.File
 import java.util.UUID
 import javax.imageio.ImageIO
@@ -130,11 +131,17 @@ private fun processImageFile(
                 file.name.contains("-back", true)
         val isAltImage = hasWatermarkKeywords && isAltImageImage(file)
 
+        val hash = fileBytes.sha256()
+        database.collectiblesQueries.insertImageBlob(
+            hash = hash,
+            image_data = fileBytes,
+        )
+
         database.collectiblesQueries.insertReferenceItemImage(
             id = imageId,
             reference_item_id = itemId,
+            image_hash = hash,
             original_filename = file.name,
-            image_data = fileBytes,
             is_primary = isPrimary,
             is_alt_image = if (isAltImage) 1L else 0L,
             sort_order = newSortOrder,

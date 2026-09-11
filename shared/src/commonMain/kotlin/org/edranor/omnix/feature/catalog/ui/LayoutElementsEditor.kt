@@ -860,9 +860,14 @@ fun LayoutElementsEditor(
                                                     )
                                                 }
                                             }
+                                        }
 
-                                            Spacer(modifier = Modifier.weight(1f))
+                                        Spacer(modifier = Modifier.height(4.dp))
 
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
                                             androidx.compose.material3.Checkbox(
                                                 checked = element.wrap,
                                                 onCheckedChange = { w ->
@@ -875,6 +880,23 @@ fun LayoutElementsEditor(
                                             )
                                             Text(
                                                 "Wrap",
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
+
+                                            Spacer(modifier = Modifier.width(16.dp))
+
+                                            androidx.compose.material3.Checkbox(
+                                                checked = element.reserveSpace,
+                                                onCheckedChange = { rs ->
+                                                    val newLayout =
+                                                        layoutElements.map {
+                                                            if (it.id == element.id) element.copy(reserveSpace = rs) else it
+                                                        }
+                                                    onUpdateLayoutElements(newLayout)
+                                                },
+                                            )
+                                            Text(
+                                                "Reserve Space",
                                                 style = MaterialTheme.typography.bodySmall,
                                             )
                                         }

@@ -314,7 +314,7 @@ fun DetailsTab(
                 when (key.lowercase()) {
                     "country" -> item.displayCountry
                     "title" -> item.title
-                    "catalog_code" -> item.catalogCode ?: "n/a"
+                    "catalog_code", "catalog ref" -> item.catalogCode ?: "n/a"
                     "source id", "source_id", "source_ref" -> item.sourceRef
                     "data_source" -> item.sourceFullName ?: item.sourceCode
                     "data_source_code" -> item.sourceCode
@@ -605,16 +605,15 @@ fun DetailRow(
             contentAlignment = align,
         ) {
             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                val cardBg = org.edranor.omnix.feature.catalog.ui.parseImageBackground(imageBackground)
                 Card(
                     modifier = Modifier.wrapContentWidth().heightIn(max = 250.dp),
                     colors =
                         androidx.compose.material3.CardDefaults.cardColors(
-                            containerColor = cardBg,
+                            containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         ),
                     elevation =
                         androidx.compose.material3.CardDefaults.cardElevation(
-                            defaultElevation = if (cardBg == androidx.compose.ui.graphics.Color.Transparent) 0.dp else 2.dp,
+                            defaultElevation = 0.dp,
                         ),
                     shape = androidx.compose.material3.MaterialTheme.shapes.medium,
                 ) {

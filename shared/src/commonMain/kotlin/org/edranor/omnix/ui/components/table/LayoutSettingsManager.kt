@@ -464,6 +464,23 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): EditLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
+        val layoutElementsJson = layout.properties["layoutElements"]
+        val layoutElements =
+            if (layoutElementsJson != null && layoutElementsJson.startsWith("[")) {
+                try {
+                    this.json.decodeFromString<List<LayoutNode>>(layoutElementsJson)
+                } catch (e: Exception) {
+                    emptyList()
+                }
+            } else {
+                emptyList()
+            }
+
+        if (layoutElements.isNotEmpty()) {
+            return EditLayoutSettings(layoutElements)
+        }
+
+        // Fallback for legacy
         val mergedFields = mergeWithAllColumns(layout.template, allColumns)
         val visibleFields = mergedFields.filter { it.visible }.map { org.edranor.omnix.ui.components.table.FieldNode(id = it.name) }
         return EditLayoutSettings(visibleFields)
@@ -476,24 +493,9 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val allFields = layout.template.associateBy { it.name }.toMutableMap()
-
-        // Mark everything invisible first
-        allFields.values.forEach {
-            allFields[it.name] = it.copy(visible = false)
-        }
-
-        // Create or update visible fields in order
-        val newFieldsList =
-            layoutElements.map { node ->
-                allFields[node.id]?.copy(visible = true)
-                    ?: org.edranor.omnix.feature.catalog.domain.LayoutField(node.id, true)
-            }.toMutableList()
-
-        // Append remaining invisible fields
-        newFieldsList.addAll(allFields.values.filter { !it.visible })
-
-        saveLayout(layout.copy(categoryId = categoryId ?: "default", template = newFieldsList))
+        val props = layout.properties.toMutableMap()
+        props["layoutElements"] = this.json.encodeToString(layoutElements)
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", properties = props))
     }
 
     private fun loadAbbreviations(layout: LayoutBlueprint): Map<String, String> {

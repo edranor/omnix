@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.edranor.omnix.database.Custom_script as CustomScript
 import org.edranor.omnix.importer.CustomScriptRepository
+import org.edranor.omnix.database.Custom_script as CustomScript
 
 data class CustomScriptsViewState(
     val scripts: List<CustomScript> = emptyList(),

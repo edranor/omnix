@@ -173,7 +173,7 @@ fun EditDetailsTab(
                             sectionName
 
                         var sectionLabel = rawSectionLabel
-                        val regex = Regex("\\{([^}]+)\\}")
+                        val regex = Regex("\\$?\\{([^}]+)\\}")
                         regex.findAll(rawSectionLabel).forEach { match ->
                             val fieldName = match.groupValues[1].trim()
                             val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName

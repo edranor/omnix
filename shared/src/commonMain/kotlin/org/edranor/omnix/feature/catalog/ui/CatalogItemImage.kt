@@ -174,6 +174,8 @@ fun CatalogItemImage(
     val border =
         if (isDraggingOver) {
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+        } else if (backgroundColor == Color.Black || backgroundColor == Color.Transparent) {
+            null
         } else {
             BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
         }
@@ -205,7 +207,6 @@ fun CatalogItemImage(
                         Image(
                             bitmap = bitmap,
                             contentDescription = "Item Image",
-                            modifier = Modifier.fillMaxSize(),
                             contentScale = contentScale,
                             alignment = alignment,
                             filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
@@ -215,7 +216,6 @@ fun CatalogItemImage(
                     KamelImage(
                         resource = asyncPainterResource(data = currentResource),
                         contentDescription = "Item Image",
-                        modifier = Modifier.fillMaxSize(),
                         contentScale = contentScale,
                         alignment = alignment,
                     )

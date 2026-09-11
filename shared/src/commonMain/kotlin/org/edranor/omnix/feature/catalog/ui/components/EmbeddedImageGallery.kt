@@ -19,7 +19,6 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,8 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.*
@@ -51,17 +48,18 @@ fun EmbeddedImageGallery(
 
     Box(modifier = modifier, contentAlignment = alignment) {
         if (allImages.isEmpty()) {
-            Surface(
-                color = androidx.compose.ui.graphics.Color.Transparent,
-                modifier = Modifier.size(200.dp).clip(androidx.compose.material3.MaterialTheme.shapes.medium),
+            Box(
+                modifier = Modifier.size(200.dp).padding(horizontal = 12.dp, vertical = 2.dp),
             ) {
                 CatalogItemImage(
                     item = item,
                     onLoadImageBlob = onLoadImageBlob,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                    modifier = Modifier.fillMaxSize(),
                     alignment = alignment,
-                    backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    backgroundColor = parseImageBackground(imageBackground),
                     lightboxBackgroundColor = parseImageBackground(imageBackground),
+                    contentPadding = PaddingValues(10.dp),
                     enableHoverZoom = false,
                 )
             }
@@ -107,18 +105,22 @@ fun EmbeddedImageGallery(
                                 Modifier.wrapContentSize()
                             }
 
-                        Surface(
-                            color = parseImageBackground(imageBackground),
-                            modifier = surfaceModifier,
+                        Box(
+                            modifier =
+                                Modifier
+                                    .padding(horizontal = 12.dp, vertical = 2.dp)
+                                    .then(surfaceModifier),
+                            contentAlignment = Alignment.Center,
                         ) {
                             CatalogItemImage(
                                 item = item,
                                 imagePath = currentImagePath,
                                 onLoadImageBlob = onLoadImageBlob,
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 2.dp),
-                                backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                backgroundColor = parseImageBackground(imageBackground),
                                 lightboxBackgroundColor = parseImageBackground(imageBackground),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                                contentPadding = PaddingValues(10.dp),
                                 enableHoverZoom = false,
                                 targetSize = 512,
                                 onLightboxDismissed = { newPage ->

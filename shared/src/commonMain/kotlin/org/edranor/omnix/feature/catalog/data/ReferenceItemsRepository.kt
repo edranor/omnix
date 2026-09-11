@@ -471,7 +471,8 @@ class ReferenceItemsRepository(
 
     suspend fun getImageBlob(id: String): ByteArray? {
         return withContext(dispatcher) {
-            queries.getReferenceItemImageBlob(id).executeAsOneOrNull()?.image_data
+            val blob = queries.getReferenceItemImageBlob(id).executeAsOneOrNull()
+            if (blob?.isEmpty() == true) null else blob
         }
     }
 

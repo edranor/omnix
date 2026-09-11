@@ -5,12 +5,12 @@ object CoreFieldResolver {
         item: ReferenceItemModel,
         coreMapping: String,
     ): String? {
-        return when (coreMapping) {
+        return when (coreMapping.lowercase()) {
             "image" -> item.primaryImage
             "country" -> item.displayCountry
             "country.code" -> item.countryCode
             "country.short_name" -> item.countryShortName
-            "catalog_code" -> item.catalogCode
+            "catalog_code", "catalog ref" -> item.catalogCode
             "issued" -> item.issueDate
             "issue_year" -> item.issueYear?.toString()
             "title" -> item.title
@@ -25,7 +25,10 @@ object CoreFieldResolver {
             "major_variant" -> item.majorVariantRootSourceRef
             "minor_variant" -> item.minorVariantRootSourceRef
             "overprint" -> item.overprintRootSourceRef
-            else -> null
+            else -> {
+                item.details.entries.firstOrNull { it.key.equals(coreMapping, ignoreCase = true) }?.value
+                    ?: item.details[coreMapping]
+            }
         }
     }
 

@@ -526,7 +526,34 @@ fun EditItemDialog(
                         }
                     }
 
-                    // SchemaEditorView now rendered as a top-level dialog.
+                    if (isSchemaEditMode) {
+                        VerticalDivider()
+                        if (showGlobalSchemaEditor) {
+                            Surface(
+                                modifier =
+                                    Modifier.width(
+                                        360.dp,
+                                    ).fillMaxHeight(),
+                                color = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 2.dp,
+                                shadowElevation = 8.dp,
+                            ) {
+                                SchemaEditorView(
+                                    schema = validationRules,
+                                    onUpdateSchema = { onUpdateSchema?.invoke(it) },
+                                    onClose = { showGlobalSchemaEditor = false },
+                                )
+                            }
+                        } else {
+                            EditLayoutSettingsPanel(
+                                allFields = validationRules,
+                                editSettings = org.edranor.omnix.ui.components.table.EditLayoutSettings(editVisibleFields),
+                                onUpdateEditSettings = { onUpdateEditSettings?.invoke(it) },
+                                onOpenSchemaEditor = { showGlobalSchemaEditor = true },
+                                onClose = { isSchemaEditMode = false },
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -136,31 +136,60 @@ class BlueprintManagerViewModel(
 
             val layouts = mutableListOf<LayoutBlueprint>()
 
-            if (selection.includeTableLayout) layouts.add(settingsManager.loadLayout(categoryId, LayoutScope.CATALOG_LIST_TABLE))
-            if (selection.includeCardLayout) layouts.add(settingsManager.loadLayout(categoryId, LayoutScope.CATALOG_LIST_CARD))
-            if (selection.includeGalleryLayout) layouts.add(settingsManager.loadLayout(categoryId, LayoutScope.CATALOG_LIST_GALLERY))
-            if (selection.includeDetailLayout) layouts.add(settingsManager.loadLayout(categoryId, LayoutScope.CATALOG_DETAILS))
-            if (selection.includeEditLayout) layouts.add(settingsManager.loadLayout(categoryId, LayoutScope.CATALOG_EDIT))
+            if (selection.includeTableLayout) {
+                layouts.add(
+                    settingsManager.loadLayout(categoryId, LayoutScope.CATALOG_LIST_TABLE, category.code),
+                )
+            }
+            if (selection.includeCardLayout) {
+                layouts.add(
+                    settingsManager.loadLayout(categoryId, LayoutScope.CATALOG_LIST_CARD, category.code),
+                )
+            }
+            if (selection.includeGalleryLayout) {
+                layouts.add(
+                    settingsManager.loadLayout(categoryId, LayoutScope.CATALOG_LIST_GALLERY, category.code),
+                )
+            }
+            if (selection.includeDetailLayout) {
+                layouts.add(
+                    settingsManager.loadLayout(categoryId, LayoutScope.CATALOG_DETAILS, category.code),
+                )
+            }
+            if (selection.includeEditLayout) layouts.add(settingsManager.loadLayout(categoryId, LayoutScope.CATALOG_EDIT, category.code))
 
             if (selection.includeInventoryTableLayout) {
                 layouts.add(
                     settingsManager.loadLayout(categoryId, LayoutScope.INVENTORY_LIST_TABLE, category.code),
                 )
             }
-            if (selection.includeInventoryCardLayout) layouts.add(settingsManager.loadLayout(categoryId, LayoutScope.INVENTORY_LIST_CARD))
-            if (selection.includeInventoryGalleryLayout) {
+            if (selection.includeInventoryCardLayout) {
                 layouts.add(
-                    settingsManager.loadLayout(categoryId, LayoutScope.INVENTORY_LIST_GALLERY),
+                    settingsManager.loadLayout(categoryId, LayoutScope.INVENTORY_LIST_CARD, category.code),
                 )
             }
-            if (selection.includeInventoryDetailLayout) layouts.add(settingsManager.loadLayout(categoryId, LayoutScope.INVENTORY_DETAILS))
-            if (selection.includeInventoryEditLayout) layouts.add(settingsManager.loadLayout(categoryId, LayoutScope.INVENTORY_EDIT))
+            if (selection.includeInventoryGalleryLayout) {
+                layouts.add(
+                    settingsManager.loadLayout(categoryId, LayoutScope.INVENTORY_LIST_GALLERY, category.code),
+                )
+            }
+            if (selection.includeInventoryDetailLayout) {
+                layouts.add(
+                    settingsManager.loadLayout(categoryId, LayoutScope.INVENTORY_DETAILS, category.code),
+                )
+            }
+            if (selection.includeInventoryEditLayout) {
+                layouts.add(
+                    settingsManager.loadLayout(categoryId, LayoutScope.INVENTORY_EDIT, category.code),
+                )
+            }
 
             val schemaDef = if (selection.includeSchema) category.schemaDefinition else null
 
+            val exportedLayouts = layouts.map { it.copy(categoryId = null) }
             val categoryLayouts =
                 CategoryLayouts(
-                    layouts = layouts,
+                    layouts = exportedLayouts,
                     schemaDefinition = schemaDef,
                 )
 

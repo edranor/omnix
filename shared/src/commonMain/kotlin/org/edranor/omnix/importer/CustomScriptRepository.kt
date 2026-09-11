@@ -1,7 +1,7 @@
 package org.edranor.omnix.importer
 
-import org.edranor.omnix.database.Custom_script as CustomScript
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.database.Custom_script as CustomScript
 
 class CustomScriptRepository(
     private val database: OmnixDatabase,

@@ -240,8 +240,31 @@ class ReferenceItemsRepositoryTest {
 
             val image = database.collectiblesQueries.getPrimaryImageForReferenceItem(itemId).executeAsOneOrNull()
             assertEquals("DATABASE_BLOB", image?.original_filename)
-            assertEquals(5, image?.image_data?.size)
-            assertEquals(dummyBytes.toList(), image?.image_data?.toList())
+            val imageData = image?.id?.let { repository.getImageBlob(it) }
+            assertEquals(5, imageData?.size)
+            assertEquals(dummyBytes.toList(), imageData?.toList())
+        }
+
+    @Test
+    fun testImageDeduplication() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            val item1Id = "item_for_image_1"
+            repository.insertReferenceItem(createDummyItem(item1Id, "Stamp 1"))
+            val item2Id = "item_for_image_2"
+            repository.insertReferenceItem(createDummyItem(item2Id, "Stamp 2"))
+
+            val identicalBytes = byteArrayOf(9, 9, 9, 9, 9)
+
+            // Upload to first item
+            repository.insertImage(item1Id, identicalBytes, "image1")
+            // Upload to second item
+            repository.insertImage(item2Id, identicalBytes, "image2")
+
+            val imageCount = database.collectiblesQueries.countImages().executeAsOne()
+            assertEquals(1L, imageCount, "Images table should only have 1 row for identical blobs")
         }
 
     private fun createDummyItem(

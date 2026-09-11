@@ -89,7 +89,6 @@ class OmnixCsvImporter(
         }
 
         val categoryCode = categoryName.lowercase().replace(" ", "_")
-        referenceItemsRepository.ensureDataSourceExists("src_omnix", "Omnix Native", "omnix")
 
         val actualCategoryId = categoriesRepository.ensureCategoryExists(categoryCode, categoryName)
 
@@ -228,7 +227,16 @@ class OmnixCsvImporter(
                         schema,
                     )
 
-                val existingId = referenceItemsRepository.getReferenceItemIdBySource("src_omnix", sourceRef)
+                val sourceIdToUse = dataSourceModel?.id ?: "src_omnix"
+                if (dataSourceModel == null) {
+                    dataSourcesRepository.addDataSource(
+                        id = "src_omnix",
+                        name = "Omnix Native",
+                        code = "omnix",
+                    )
+                }
+
+                val existingId = referenceItemsRepository.getReferenceItemIdBySource(sourceIdToUse, sourceRef)
 
                 val itemModel =
                     ReferenceItemModel(
@@ -257,7 +265,7 @@ class OmnixCsvImporter(
                         denominationSymbol = denominationModel?.symbol,
                         denominationDisplayName = denominationModel?.displayName,
                         denominationIsSymbolPrefix = denominationModel?.isSymbolPrefix ?: false,
-                        sourceId = (dataSourceModel?.id ?: "src_omnix").let { org.edranor.omnix.feature.catalog.domain.SourceId(it) },
+                        sourceId = sourceIdToUse.let { org.edranor.omnix.feature.catalog.domain.SourceId(it) },
                         sourceRef = sourceRef,
                         majorVariantRootSourceId = null,
                         majorVariantRootSourceRef = null,
