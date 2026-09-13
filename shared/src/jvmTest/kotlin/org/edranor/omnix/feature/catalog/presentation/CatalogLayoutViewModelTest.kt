@@ -239,6 +239,27 @@ class CatalogLayoutViewModelTest {
         }
 
     @Test
+    fun testResetEditToBlueprint() =
+        runTest {
+            categoriesRepository.addCategory("Stamps", "[]", null)
+            advanceUntilIdle()
+            viewModel.setActiveCategory(categoriesRepository.getAllCategories().first().first().id)
+            advanceUntilIdle()
+
+            viewModel.layoutManager.updateEditSettings(
+                listOf(
+                    org.edranor.omnix.ui.components.table.FieldNode("custom_test_field"),
+                ),
+            )
+            assertEquals(1, viewModel.state.value.editSettings.layoutElements.size)
+            assertEquals("custom_test_field", viewModel.state.value.editSettings.layoutElements[0].id)
+
+            viewModel.layoutManager.resetEditToBlueprint()
+            val resetElements = viewModel.state.value.editSettings.layoutElements
+            assertFalse(resetElements.any { it.id == "custom_test_field" })
+        }
+
+    @Test
     fun testRepeatedTitleColumns() =
         runTest {
             val col = TableColumn.CoreDetail("title", "Title")
@@ -267,6 +288,27 @@ class CatalogLayoutViewModelTest {
         }
 
     @Test
+    fun testCardLabelWidth() =
+        runTest {
+            viewModel.layoutManager.setCardLabelWidth(110f)
+            assertEquals(110f, viewModel.state.value.cardSettings.labelWidth)
+            assertEquals(110f, viewModel.state.value.cardSettings.labelColumnWidth)
+            assertEquals(110f, viewModel.state.value.cardSettings.columnWidth)
+
+            viewModel.processIntent(LayoutIntent.SetCardLabelColumnWidth(125f))
+            assertEquals(125f, viewModel.state.value.cardSettings.labelWidth)
+            assertEquals(125f, viewModel.state.value.cardSettings.labelColumnWidth)
+            assertEquals(125f, viewModel.state.value.cardSettings.columnWidth)
+
+            viewModel.processIntent(LayoutIntent.SetCardColumnWidth(140f))
+            assertEquals(140f, viewModel.state.value.cardSettings.labelWidth)
+            assertEquals(140f, viewModel.state.value.cardSettings.columnWidth)
+
+            viewModel.processIntent(LayoutIntent.SetCardLabelWidth(90f))
+            assertEquals(90f, viewModel.state.value.cardSettings.labelWidth)
+        }
+
+    @Test
     fun testDiscoverDynamicFields() =
         runTest {
             database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
@@ -285,14 +327,6 @@ class CatalogLayoutViewModelTest {
                     denominationSymbol = null,
                     denominationDisplayName = null,
                     denominationIsSymbolPrefix = false,
-                    sourceId = null,
-                    sourceRef = null,
-                    majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null,
-                    minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null,
-                    overprintRootSourceId = null,
-                    overprintRootSourceRef = null,
                     catalogCode = null,
                     defaultCatalogName = null,
                     details = mapOf("color" to "red", "perforation" to "12"),

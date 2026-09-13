@@ -108,10 +108,16 @@ fun VariantSearchDialog(
                                             if (minorVariant != null) append(" • Minor Var: $minorVariant")
                                         }
                                     Text(
-                                        "Year: ${item.issueYear ?: "N/A"}$extraInfo • ID: ${item.sourceRef} • Source: ${item.sourceId?.value}",
+                                        "Year: ${item.issueYear ?: "N/A"}$extraInfo • ID: ${item.dataSourceItemId} • Source: ${item.dataSourceId?.value}",
                                     )
                                 },
-                                modifier = Modifier.clickable { onItemSelected(item.sourceId?.value ?: "", item.sourceRef ?: "") },
+                                modifier =
+                                    Modifier.clickable {
+                                        onItemSelected(
+                                            item.dataSourceId?.value ?: "",
+                                            item.dataSourceItemId ?: "",
+                                        )
+                                    },
                             )
                             HorizontalDivider()
                         }

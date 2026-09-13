@@ -72,13 +72,30 @@ import org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase
 import org.edranor.omnix.feature.catalog.domain.ImportConflictResolution
 import java.io.File
 
+/**
+ * Status of an individual file during bulk image import processing.
+ */
 enum class ImportStatus {
+    /** The file is queued and waiting to be processed. */
     PENDING,
+
+    /** The file is currently being processed and imported. */
     PROCESSING,
+
+    /** The file was successfully imported into the catalog database. */
     SUCCESS,
+
+    /** The file failed to import or could not be matched with a reference item. */
     FAILED,
 }
 
+/**
+ * Observable UI representation of a file being imported in the bulk import dialog.
+ *
+ * @param file The underlying file to import.
+ * @param initialStatus Initial processing state of the file.
+ * @param initialReason Optional error or status explanation.
+ */
 class ImportFile(
     val file: File,
     initialStatus: ImportStatus = ImportStatus.PENDING,

@@ -91,10 +91,7 @@ class ItemDetailsViewModelTest {
                     issueYear = 2020, faceValueNum = null, denominationId = null,
                     denominationName = null, denominationSymbol = null,
                     denominationDisplayName = null, denominationIsSymbolPrefix = false,
-                    sourceId = null, sourceRef = null, majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null, minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null, overprintRootSourceId = null,
-                    overprintRootSourceRef = null, catalogCode = null,
+                    catalogCode = null,
                     defaultCatalogName = null, details = emptyMap(),
                 )
             referenceItemsRepository.insertReferenceItem(item)
@@ -121,10 +118,7 @@ class ItemDetailsViewModelTest {
                     issueYear = 2020, faceValueNum = null, denominationId = null,
                     denominationName = null, denominationSymbol = null,
                     denominationDisplayName = null, denominationIsSymbolPrefix = false,
-                    sourceId = null, sourceRef = null, majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null, minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null, overprintRootSourceId = null,
-                    overprintRootSourceRef = null, catalogCode = null,
+                    catalogCode = null,
                     defaultCatalogName = null, details = emptyMap(),
                 )
             referenceItemsRepository.insertReferenceItem(item)
@@ -169,10 +163,7 @@ class ItemDetailsViewModelTest {
                     issueYear = 2020, faceValueNum = null, denominationId = null,
                     denominationName = null, denominationSymbol = null,
                     denominationDisplayName = null, denominationIsSymbolPrefix = false,
-                    sourceId = null, sourceRef = null, majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null, minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null, overprintRootSourceId = null,
-                    overprintRootSourceRef = null, catalogCode = null,
+                    catalogCode = null,
                     defaultCatalogName = null, details = emptyMap(),
                 )
             referenceItemsRepository.insertReferenceItem(item)
@@ -211,10 +202,7 @@ class ItemDetailsViewModelTest {
                     issueYear = 2020, faceValueNum = null, denominationId = null,
                     denominationName = null, denominationSymbol = null,
                     denominationDisplayName = null, denominationIsSymbolPrefix = false,
-                    sourceId = null, sourceRef = null, majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null, minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null, overprintRootSourceId = null,
-                    overprintRootSourceRef = null, catalogCode = null,
+                    catalogCode = null,
                     defaultCatalogName = null, details = emptyMap(),
                 )
             referenceItemsRepository.insertReferenceItem(item)
@@ -244,10 +232,7 @@ class ItemDetailsViewModelTest {
                     issueYear = 2020, faceValueNum = null, denominationId = null,
                     denominationName = null, denominationSymbol = null,
                     denominationDisplayName = null, denominationIsSymbolPrefix = false,
-                    sourceId = null, sourceRef = null, majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null, minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null, overprintRootSourceId = null,
-                    overprintRootSourceRef = null, catalogCode = null,
+                    catalogCode = null,
                     defaultCatalogName = null, details = emptyMap(),
                 )
             referenceItemsRepository.insertReferenceItem(item)
@@ -257,5 +242,198 @@ class ItemDetailsViewModelTest {
 
             viewModel.processIntent(ItemDetailsViewModel.Intent.UpdateCategorySchema(emptyList()))
             advanceUntilIdle()
+        }
+
+    @Test
+    fun testDropdownFieldsLoadFromDatabase() =
+        runTest {
+            database.collectiblesQueries.insertCountry("c_fr", "France", "FR", "FRA")
+            database.collectiblesQueries.insertCountry("c_de", "Germany", "DE", "DEU")
+            database.collectiblesQueries.insertPublisher("pub_yvert", "yvert", "Yvert & Tellier")
+            database.collectiblesQueries.insertPublisher("pub_michel", "michel", "Michel")
+
+            val schemaJson =
+                """
+                [
+                    {"name": "Origin Country", "type": "LIST", "select_list": "countries"},
+                    {"name": "Catalog Publisher", "type": "LIST", "select_list": "publishers"},
+                    {"name": "Printing Method", "type": "LIST"}
+                ]
+                """.trimIndent()
+
+            database.collectiblesQueries.insertCategory("cat_dropdown", "code_dd", "Dropdown Category", schemaJson, "[]", null)
+
+            val existingItem1 =
+                ReferenceItemModel(
+                    id = "item_existing_1",
+                    categoryId = CategoryId("cat_dropdown"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Existing 1",
+                    issueYear = 2021, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null,
+                    defaultCatalogName = null, details = mapOf("Printing Method" to "Offset Lithography"),
+                )
+            val existingItem2 =
+                ReferenceItemModel(
+                    id = "item_existing_2",
+                    categoryId = CategoryId("cat_dropdown"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Existing 2",
+                    issueYear = 2022, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null,
+                    defaultCatalogName = null, details = mapOf("Printing Method" to "Engraved / Intaglio"),
+                )
+            referenceItemsRepository.insertReferenceItem(existingItem1)
+            referenceItemsRepository.insertReferenceItem(existingItem2)
+
+            val targetItem =
+                ReferenceItemModel(
+                    id = "item_target",
+                    categoryId = CategoryId("cat_dropdown"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Target Item",
+                    issueYear = 2023, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null,
+                    defaultCatalogName = null, details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(targetItem)
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_target"))
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+
+            // 1. Core country and publisher lists are loaded
+            assertTrue(state.countries.any { it.name == "France" })
+            assertTrue(state.countries.any { it.name == "Germany" })
+            assertTrue(state.publishers.any { it.name == "Yvert & Tellier" })
+            assertTrue(state.publishers.any { it.name == "Michel" })
+
+            // 2. Autocomplete map contains core country & publisher suggestions
+            val countrySuggestions = state.autocompleteValues["Country"]
+            assertNotNull(countrySuggestions)
+            assertTrue(countrySuggestions.contains("France"))
+            assertTrue(countrySuggestions.contains("Germany"))
+
+            val publisherSuggestions = state.autocompleteValues["Publisher"]
+            assertNotNull(publisherSuggestions)
+            assertTrue(publisherSuggestions.contains("Yvert & Tellier"))
+            assertTrue(publisherSuggestions.contains("Michel"))
+
+            // 3. Dynamic LIST field with select_list = "countries" loads countries from DB
+            val originCountryOptions = state.autocompleteValues["Origin Country"]
+            assertNotNull(originCountryOptions)
+            assertTrue(originCountryOptions.contains("France"))
+            assertTrue(originCountryOptions.contains("Germany"))
+
+            // 4. Dynamic LIST field with select_list = "publishers" loads publishers from DB
+            val catalogPublisherOptions = state.autocompleteValues["Catalog Publisher"]
+            assertNotNull(catalogPublisherOptions)
+            assertTrue(catalogPublisherOptions.contains("Yvert & Tellier"))
+            assertTrue(catalogPublisherOptions.contains("Michel"))
+
+            // 5. Dynamic LIST field with no hardcoded allowed_values loads distinct values from DB
+            val printingMethodOptions = state.autocompleteValues["Printing Method"]
+            assertNotNull(printingMethodOptions)
+            assertTrue(printingMethodOptions.contains("Offset Lithography"))
+            assertTrue(printingMethodOptions.contains("Engraved / Intaglio"))
+        }
+
+    @Test
+    fun testUpdateItemDetailsUpdatesCountryAndPublisher() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_update", "code_up", "Update Category", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("c_es", "Spain", "ES", "ESP")
+
+            val item =
+                ReferenceItemModel(
+                    id = "item_to_update",
+                    categoryId = CategoryId("cat_update"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Item Before",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null,
+                    defaultCatalogName = null, details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_to_update"))
+            advanceUntilIdle()
+
+            viewModel.processIntent(
+                ItemDetailsViewModel.Intent.UpdateItemDetails(
+                    title = "Item After",
+                    issueDate = "2024-05-01",
+                    faceValue = "5",
+                    denominationText = "Peseta",
+                    updatedDetailsMap =
+                        mapOf(
+                            "Country" to "Spain",
+                            "Publisher" to "Edifil",
+                        ),
+                ),
+            )
+            advanceUntilIdle()
+
+            val updatedItem = referenceItemsRepository.getReferenceItemById("item_to_update").first()
+            assertNotNull(updatedItem)
+            assertEquals("Item After", updatedItem.title)
+            assertEquals("c_es", updatedItem.countryId?.value)
+            assertEquals("Spain", updatedItem.details["Country"])
+            assertEquals("Edifil", updatedItem.details["Publisher"])
+        }
+
+    @Test
+    fun testNavigation() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_nav", "code_nav", "Nav Category", "[]", "[]", null)
+
+            val item1 =
+                ReferenceItemModel(
+                    id = "nav_item_1",
+                    categoryId = CategoryId("cat_nav"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Item A",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                )
+            val item2 = item1.copy(id = "nav_item_2", title = "Item B", issueYear = 2021)
+            referenceItemsRepository.insertReferenceItem(item1)
+            referenceItemsRepository.insertReferenceItem(item2)
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("nav_item_1"))
+            advanceUntilIdle()
+            assertEquals("nav_item_1", viewModel.state.value.item?.id)
+
+            viewModel.processIntent(
+                ItemDetailsViewModel.Intent.InitNavigation(
+                    query = "",
+                    sortQuery = "title ASC",
+                    categoryId = "cat_nav",
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals(2, viewModel.state.value.navigationState.total)
+            assertEquals(0, viewModel.state.value.navigationState.currentIndex)
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.NavigateToNext)
+            advanceUntilIdle()
+            assertEquals("nav_item_2", viewModel.state.value.item?.id)
+            assertEquals(1, viewModel.state.value.navigationState.currentIndex)
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.NavigateToPrevious)
+            advanceUntilIdle()
+            assertEquals("nav_item_1", viewModel.state.value.item?.id)
+            assertEquals(0, viewModel.state.value.navigationState.currentIndex)
         }
 }

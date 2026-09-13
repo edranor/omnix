@@ -23,82 +23,59 @@ import app.cash.sqldelight.coroutines.mapToOneOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.database.OmnixDatabase
-import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.inventory.domain.toDomainModel
 import org.edranor.omnix.feature.catalog.data.toDomainModel as toReferenceItemDomainModel
 
-class InventoryRepository(
+typealias InventoryRepository = org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
+
+class InventoryRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-) {
+) : InventoryRepository {
     private val queries = database.collectiblesQueries
 
-    fun getInventoryItemById(id: String): kotlinx.coroutines.flow.Flow<org.edranor.omnix.feature.inventory.domain.InventoryItemModel?> {
+    override fun getInventoryItemById(
+        id: String,
+    ): kotlinx.coroutines.flow.Flow<org.edranor.omnix.feature.inventory.domain.InventoryItemModel?> {
         return queries.getInventoryItemById(id).asFlow().mapToOneOrNull(dispatcher).map { dbItem ->
-
-            if (dbItem == null) return@map null
-
-            val locQuantities =
-                queries.getLocationsForInventoryItem(dbItem.id).executeAsList().map {
-                    org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel(it.id, it.name, it.quantity?.toInt() ?: 1)
-                }
-
-            dbItem.toDomainModel(locQuantities)
+            dbItem?.toDomainModel()
         }
     }
 
-    fun getInventoryItemsForReferenceItem(referenceItemId: String): Flow<List<InventoryItemModel>> {
+    override fun getInventoryItemsForReferenceItem(referenceItemId: String): Flow<List<InventoryItemModel>> {
         return queries.getInventoryItemsForReferenceItem(referenceItemId)
             .asFlow()
             .mapToList(dispatcher)
             .map { list ->
-                list.map { item ->
-                    val mappings =
-                        queries.getLocationsForInventoryItem(item.id).executeAsList().map { mapping ->
-                            InventoryItemLocationQuantityModel(mapping.id, mapping.name, mapping.quantity?.toInt() ?: 1)
-                        }
-                    item.toDomainModel(mappings)
-                }
+                list.map { it.toDomainModel() }
             }
     }
 
-    fun getUnmountedOwnedInventoryItemsForReferenceItem(referenceItemId: String): Flow<List<InventoryItemModel>> {
+    override fun getUnmountedOwnedInventoryItemsForReferenceItem(referenceItemId: String): Flow<List<InventoryItemModel>> {
         return queries.getUnmountedOwnedInventoryItemsForReferenceItem(referenceItemId)
             .asFlow()
             .mapToList(dispatcher)
             .map { list ->
-                list.map { item ->
-                    val mappings =
-                        queries.getLocationsForInventoryItem(item.id).executeAsList().map { mapping ->
-                            InventoryItemLocationQuantityModel(mapping.id, mapping.name, mapping.quantity?.toInt() ?: 1)
-                        }
-                    item.toDomainModel(mappings)
-                }
+                list.map { it.toDomainModel() }
             }
     }
 
-    fun getAllInventoryItems(): Flow<List<InventoryItemModel>> {
+    override fun getAllInventoryItems(): Flow<List<InventoryItemModel>> {
         return queries.getAllInventoryItems()
             .asFlow()
             .mapToList(dispatcher)
             .map { list ->
-                list.map { item ->
-                    val mappings =
-                        queries.getLocationsForInventoryItem(item.id).executeAsList().map { mapping ->
-                            InventoryItemLocationQuantityModel(mapping.id, mapping.name, mapping.quantity?.toInt() ?: 1)
-                        }
-                    item.toDomainModel(mappings)
-                }
+                list.map { it.toDomainModel() }
             }
     }
 
-    suspend fun insertInventoryItem(item: InventoryItemModel) {
+    override suspend fun insertInventoryItem(item: InventoryItemModel) {
         withContext(dispatcher) {
             queries.transaction {
                 queries.insertInventoryItem(
@@ -122,7 +99,7 @@ class InventoryRepository(
         }
     }
 
-    suspend fun updateInventoryItem(item: InventoryItemModel) {
+    override suspend fun updateInventoryItem(item: InventoryItemModel) {
         withContext(dispatcher) {
             queries.transaction {
                 queries.updateInventoryItem(
@@ -134,10 +111,7 @@ class InventoryRepository(
                     custom_attributes = item.customAttributes,
                 )
 
-                val existingLocations = queries.getLocationsForInventoryItem(item.id).executeAsList()
-                existingLocations.forEach { loc ->
-                    queries.deleteLocationMapping(inventory_item_id = item.id, location_id = loc.id)
-                }
+                queries.deleteAllLocationMappingsForInventoryItem(item.id)
 
                 item.locationQuantities.forEach { locationQuantity ->
                     queries.insertOrUpdateLocationQuantity(
@@ -150,13 +124,13 @@ class InventoryRepository(
         }
     }
 
-    suspend fun deleteInventoryItem(id: String) {
+    override suspend fun deleteInventoryItem(id: String) {
         withContext(dispatcher) {
             queries.deleteInventoryItem(id)
         }
     }
 
-    fun getAllLocations(): Flow<List<LocationModel>> {
+    override fun getAllLocations(): Flow<List<LocationModel>> {
         return queries.getAllLocations()
             .asFlow()
             .mapToList(dispatcher)
@@ -165,7 +139,29 @@ class InventoryRepository(
             }
     }
 
-    suspend fun insertLocation(location: LocationModel) {
+    /**
+     * Retrieves all locations enriched with their parent location names and full hierarchical path strings.
+     */
+    override fun getAllLocationViews(): Flow<List<LocationModel>> {
+        return queries.getAllLocationViews()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list ->
+                list.map { it.toDomainModel() }
+            }
+    }
+
+    /**
+     * Retrieves a specific location view with its parent name and full hierarchical path.
+     */
+    override fun getLocationViewById(id: String): Flow<LocationModel?> {
+        return queries.getLocationViewById(id)
+            .asFlow()
+            .mapToOneOrNull(dispatcher)
+            .map { it?.toDomainModel() }
+    }
+
+    override suspend fun insertLocation(location: LocationModel) {
         withContext(dispatcher) {
             queries.insertLocation(
                 id = location.id,
@@ -177,7 +173,7 @@ class InventoryRepository(
         }
     }
 
-    suspend fun updateLocation(location: LocationModel) {
+    override suspend fun updateLocation(location: LocationModel) {
         withContext(dispatcher) {
             queries.updateLocation(
                 id = location.id,
@@ -189,26 +185,29 @@ class InventoryRepository(
         }
     }
 
-    suspend fun deleteLocation(id: String) {
+    override suspend fun deleteLocation(id: String) {
         withContext(dispatcher) {
             queries.deleteLocation(id)
         }
     }
 
-    suspend fun searchInventoryItemsPaged(
+    override suspend fun searchInventoryItemsPaged(
         query: String,
         limit: Long,
         offset: Long,
-        categoryId: String? = null,
+        categoryId: String?,
     ): List<org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel> =
         withContext(dispatcher) {
-            val allItems = getAllInventoryItems().firstOrNull() ?: emptyList()
-            val filtered =
-                allItems.filter { item ->
-                    (categoryId == null) && (query.isBlank() || item.id.contains(query, ignoreCase = true))
-                }.drop(offset.toInt()).take(limit.toInt())
+            val pagedViewItems =
+                queries.searchInventoryItemsPaged(
+                    query = query.trim(),
+                    categoryId = categoryId,
+                    limit = limit,
+                    offset = offset,
+                ).executeAsList()
 
-            val referenceItemIds = filtered.mapNotNull { it.referenceItemId }.distinct()
+            val pagedItems = pagedViewItems.map { it.toDomainModel() }
+            val referenceItemIds = pagedItems.mapNotNull { it.referenceItemId }.distinct()
             val referenceItems: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemModel> =
                 if (referenceItemIds.isNotEmpty()) {
                     queries.getReferenceItemsByIds(referenceItemIds).executeAsList().map { it.toReferenceItemDomainModel() }
@@ -218,20 +217,25 @@ class InventoryRepository(
 
             val referenceItemMap = referenceItems.associateBy { it.id }
 
-            filtered.map { inventoryItem ->
+            pagedItems.map { inventoryItem ->
                 val referenceItem = inventoryItem.referenceItemId?.let { referenceItemMap[it] }
                 org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel(inventoryItem, referenceItem)
             }
         }
 
-    suspend fun searchInventoryItemsCount(
+    override suspend fun searchInventoryItemsCount(
         query: String,
-        categoryId: String? = null,
+        categoryId: String?,
     ): Long =
         withContext(dispatcher) {
-            val allItems = getAllInventoryItems().firstOrNull() ?: emptyList()
-            allItems.filter { item ->
-                (categoryId == null) && (query.isBlank() || item.id.contains(query, ignoreCase = true))
-            }.size.toLong()
+            queries.searchInventoryItemsCount(
+                query = query.trim(),
+                categoryId = categoryId,
+            ).executeAsOne()
         }
 }
+
+fun InventoryRepository(
+    database: OmnixDatabase,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): InventoryRepository = InventoryRepositoryImpl(database, dispatcher)

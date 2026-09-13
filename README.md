@@ -11,11 +11,12 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 
 ## Features
 
-- **Custom Layouts & Blueprints**: Fully customizable view-specific UI tables, cards, and drag-and-drop form builders (for Details and Edit views) that can be exported and baked into the app.
+- **Clean & Scalable Architecture**: Built on Clean Architecture principles with decoupled Domain Use Cases, pure repository interfaces across all 11 domains, Koin DI, and high-performance SQLDelight database views (`reference_item_view`, `inventory_item_location_view`, `inventory_item_view`, `category_summary_view`, `printable_page_element_view`, `country_summary_view`, `publisher_summary_view`, `location_view`, `saved_dataset_view`).
+- **Custom Layouts & Blueprints**: Fully customizable view-specific UI tables, cards, and drag-and-drop form builders (for Details and Edit views) with exportable JSON blueprints, compiled factory defaults (`SysCategoryDefaults`), and smart runtime fallback merging.
 - **Isolated Workspaces**: Optionally create separate SQLite databases for different collections.
 - **Reference Data**: Centrally manage categories, countries, condition grades, and catalogs.
 - **Dynamic Schemas**: Each category defines its own dynamic fields and validation rules, which can be easily exported and imported to share configurations.
-- **Catalog Management**: View your collection with an advanced Sort Builder, Text Search, continuous scrolling, and hierarchical Variant tracking. Includes highly customizable catalog views with adjustable columns, flexible card layouts, and dockable, collapsible side panels.
+- **Catalog Management**: View your collection with an advanced Sort Builder, declarative `DynamicQueryBuilder` (powered by `QueryColumnRegistry`), continuous scrolling, intelligent autocompletion (`AutocompleteSource`), and hierarchical Variant tracking (`VariantType`). Includes highly customizable catalog views with adjustable columns, flexible card layouts with configurable label column widths and vertical colon alignment, and dockable, collapsible side panels.
 - **Editing Items**: Comprehensive edit screens with automatic schema validation, image reordering, and tag management.
 - **Data Transfer**: Import and export native JSON snapshots with embedded images, or CSV files for spreadsheet curation.
 - **Plugins**: Extend functionality with local scripts or external tools (e.g., the [Mobile Capture Plugin](plugins/mobile_bridge/README.md) allows you to capture item images directly from your smartphone).
@@ -32,7 +33,9 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 
 Executables can be built for the supported targets using:
 
-Insert instructions here
+- Desktop distribution package: `./gradlew :desktopApp:packageDistributionForCurrentOS`
+- Android release APK: `./gradlew :androidApp:assembleRelease`
+- iOS app: build scheme in Xcode or via `xcodebuild` in `/iosApp`
 
 or run directly from the project source tree using:
 

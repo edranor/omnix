@@ -118,6 +118,7 @@ fun CatalogScreen(
     val cardTitleFontSize = layoutState.cardSettings.titleFontSize
     val cardTitleSpacing = layoutState.cardSettings.titleSpacing
     val cardRepeatedTitleColumnIds = layoutState.cardSettings.repeatedTitleColumnIds
+    val cardLabelWidth = layoutState.cardSettings.labelWidth
     val tableTitleFieldCount = layoutState.tableSettings.titleFieldCount
     val tableRepeatedTitleColumnIds = layoutState.tableSettings.repeatedTitleColumnIds
     val tableColumnSpacing = layoutState.tableSettings.columnSpacing
@@ -413,6 +414,7 @@ fun CatalogScreen(
                         cardImageSpacing = cardImageSpacing,
                         cardImageSize = cardImageSize,
                         cardMaxHeight = cardMaxHeight,
+                        cardLabelWidth = cardLabelWidth,
                     )
                 }
             } // end Column
@@ -499,6 +501,7 @@ fun CatalogScreen(
                                     cardImageBackground = layoutState.cardSettings.imageBackground,
                                     galleryImageBackground = layoutState.gallerySettings.imageBackground,
                                     cardShowImages = cardShowImages,
+                                    cardLabelWidth = cardLabelWidth,
                                     panelOnLeft = panelOnLeft,
                                 ),
                             events =
@@ -576,6 +579,11 @@ fun CatalogScreen(
                                     onCardTitleSpacingChange = {
                                         layoutViewModel.processIntent(
                                             org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardTitleSpacing(it),
+                                        )
+                                    },
+                                    onCardLabelWidthChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardLabelWidth(it),
                                         )
                                     },
                                     onToggleCardRepeatTitleColumn = {

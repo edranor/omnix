@@ -9,8 +9,19 @@ import java.time.format.DateTimeFormatter
 import java.util.prefs.Preferences
 import javax.swing.JFileChooser
 
+/**
+ * Default database filename used by Omnix when no custom database is selected.
+ */
 const val DEFAULT_DATABASE_NAME = "omnix.db"
 
+/**
+ * Orchestrates application lifecycle, database connections, preferences, directory workspaces,
+ * backups, restores, and import pipelines for the desktop application.
+ *
+ * @param prefs The user preferences node for persisting desktop configuration.
+ * @param defaultDatabaseName The fallback filename for the primary SQLite database.
+ * @param userHomeDir The path to the user's home directory.
+ */
 class AppOrchestrator(
     private val prefs: Preferences,
     private val defaultDatabaseName: String = "omnix.db",
@@ -18,12 +29,48 @@ class AppOrchestrator(
 ) {
     private var currentDriver: app.cash.sqldelight.db.SqlDriver? = null
 
+    /**
+     * Returns the configured or default directory where Omnix database files are stored.
+     *
+     * @return Absolute path string to the database workspace folder.
+     */
     fun getDatabaseWorkspaceDir(): String {
         val configured = prefs.get("database_workspace_dir", "")
         if (configured.isNotEmpty()) return configured
         return userHomeDir + File.separator + "Documents" + File.separator + "Omnix" + File.separator + "Databases"
     }
 
+    /**
+     * Resolves all valid database files currently located in the database workspace directory.
+     *
+     * @return List of database file names found in the workspace.
+     */
+    fun getAvailableDatabases(): List<String> {
+        val dbDir = File(getDatabaseWorkspaceDir())
+        return org.edranor.omnix.feature.catalog.domain.BulkImportFileFilter.resolveAvailableDatabaseFiles(dbDir)
+    }
+
+    /**
+     * Deletes the database file with the specified name from the database workspace.
+     *
+     * @param name The filename of the database to delete.
+     * @return `true` if the database file was successfully deleted; `false` otherwise.
+     */
+    fun deleteDatabase(name: String): Boolean {
+        val dbFile = File(getDatabaseWorkspaceDir(), name)
+        return if (dbFile.exists()) {
+            dbFile.delete()
+        } else {
+            false
+        }
+    }
+
+    /**
+     * Initializes and returns an [OmnixDatabase] instance, ensuring workspace directories exist,
+     * migrating schema if necessary, and connecting the SQLite driver.
+     *
+     * @return An initialized [OmnixDatabase] instance.
+     */
     fun initDatabase(): OmnixDatabase {
         val dbDir = getDatabaseWorkspaceDir()
         File(dbDir).mkdirs()
@@ -43,11 +90,20 @@ class AppOrchestrator(
         return OmnixDatabase(driver)
     }
 
+    /**
+     * Closes the currently active SQLite driver and releases database resources.
+     */
     fun closeDatabase() {
         currentDriver?.close()
         currentDriver = null
     }
 
+    /**
+     * Creates an [ImportOrchestrator] configured with the active database, driver, and transfer directories.
+     *
+     * @param database The [OmnixDatabase] instance to import data into.
+     * @return A configured [ImportOrchestrator] instance.
+     */
     fun createImportOrchestrator(database: OmnixDatabase): ImportOrchestrator {
         return ImportOrchestrator(
             database = database,
@@ -57,6 +113,11 @@ class AppOrchestrator(
         )
     }
 
+    /**
+     * Retrieves or creates the directory used for database backups.
+     *
+     * @return Absolute path string to the backup folder.
+     */
     fun getBackupLocation(): String {
         val configured = prefs.get("default_backup_location", "")
         val location =
@@ -73,6 +134,11 @@ class AppOrchestrator(
         return location
     }
 
+    /**
+     * Retrieves or creates the directory used for import/export file transfers.
+     *
+     * @return Absolute path string to the transfer folder.
+     */
     fun getTransferLocation(): String {
         val configured = prefs.get("default_transfer_location", "")
         val location =
@@ -89,6 +155,23 @@ class AppOrchestrator(
         return location
     }
 
+    /**
+     * Scans the transfer location for supported CSV and JSON import data files.
+     *
+     * @return List of filenames available for import.
+     */
+    fun getAvailableImportFiles(): List<String> {
+        val transferDir = File(getTransferLocation())
+        return org.edranor.omnix.feature.catalog.domain.BulkImportFileFilter.resolveAvailableDataFiles(transferDir)
+    }
+
+    /**
+     * Writes exported text content to a file in the transfer directory.
+     *
+     * @param content The text content to write.
+     * @param defaultName The target filename.
+     * @return The absolute path to the written export file.
+     */
     fun handleExport(
         content: String,
         defaultName: String,
@@ -100,6 +183,11 @@ class AppOrchestrator(
         return destFile.absolutePath
     }
 
+    /**
+     * Creates a timestamped backup copy of the currently active database file in the backups directory.
+     *
+     * @return The absolute path of the created backup file, or `null` if the active database does not exist.
+     */
     fun handleBackup(): String? {
         val backupDir = getBackupLocation()
         val formatter = DateTimeFormatter.ofPattern("yyyyMMdd.HHmmssSSS")
@@ -122,6 +210,11 @@ class AppOrchestrator(
         return null
     }
 
+    /**
+     * Prompts the user via a native file dialog to select a database backup file and restores it.
+     *
+     * @return `true` if the database was restored successfully; `false` otherwise.
+     */
     fun handleRestore(): Boolean {
         val dialog = FileDialog(null as Frame?, "Restore Database Backup", FileDialog.LOAD)
         dialog.directory = getBackupLocation()
@@ -145,6 +238,13 @@ class AppOrchestrator(
         return false
     }
 
+    /**
+     * Opens a native directory chooser dialog and invokes the callback with the selected directory path.
+     *
+     * @param title Title to display on the directory chooser dialog.
+     * @param currentDir The initial directory to open.
+     * @param onSelected Callback invoked with the selected absolute directory path.
+     */
     fun handleDirectorySelection(
         title: String,
         currentDir: String,
@@ -161,6 +261,13 @@ class AppOrchestrator(
         }
     }
 
+    /**
+     * Opens a native file chooser dialog and invokes the callback with the selected file path.
+     *
+     * @param title Title to display on the file chooser dialog.
+     * @param currentDir The initial directory to open.
+     * @param onSelected Callback invoked with the selected absolute file path.
+     */
     fun handleFileSelection(
         title: String,
         currentDir: String,
@@ -177,6 +284,12 @@ class AppOrchestrator(
         }
     }
 
+    /**
+     * Creates a Koin DI module providing desktop platform-specific dependencies.
+     *
+     * @param database The initialized [OmnixDatabase] instance.
+     * @return A Koin [org.koin.core.module.Module] instance.
+     */
     fun createPlatformModule(database: org.edranor.omnix.database.OmnixDatabase) =
         org.koin.dsl.module {
             single<app.cash.sqldelight.db.SqlDriver> { currentDriver!! }

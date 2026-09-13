@@ -89,6 +89,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  * @property tableRepeatedTitleColumnIds A set of column IDs that should be repeated in the body of the table even if they are in the title.
  * @property isDiscoveringFields True if dynamic fields are currently being discovered.
  * @property cardShowImages True if images should be shown in the card layout.
+ * @property cardLabelWidth The width allocated to field labels in the card layout.
  * @property panelOnLeft True if the settings panel is docked on the left side of the screen.
  */
 data class ColumnSettingsState(
@@ -119,8 +120,12 @@ data class ColumnSettingsState(
     val cardImageBackground: String? = null,
     val galleryImageBackground: String? = null,
     val cardShowImages: Boolean = true,
+    val cardLabelWidth: Float = 80f,
     val panelOnLeft: Boolean = false,
-)
+) {
+    val cardLabelColumnWidth: Float get() = cardLabelWidth
+    val cardColumnWidth: Float get() = cardLabelWidth
+}
 
 /**
  * Callbacks for user interactions within the [ColumnSettingsPanel].
@@ -139,6 +144,7 @@ data class ColumnSettingsState(
  * @property onCardTitleFieldCountChange Callback invoked when the number of card title fields is adjusted.
  * @property onCardTitleFontSizeChange Callback invoked when card title font size is adjusted.
  * @property onCardTitleSpacingChange Callback invoked when card title spacing is adjusted.
+ * @property onCardLabelWidthChange Callback invoked when card label column width is adjusted.
  * @property onToggleCardRepeatTitleColumn Callback invoked when toggling whether a title column repeats in the card body.
  * @property onTableTitleFieldCountChange Callback invoked when the number of table title fields is adjusted.
  * @property onToggleTableRepeatTitleColumn Callback invoked when toggling whether a title column repeats in the table body.
@@ -163,6 +169,9 @@ data class ColumnSettingsEvents(
     val onCardTitleFieldCountChange: (Int) -> Unit = {},
     val onCardTitleFontSizeChange: (Float) -> Unit = {},
     val onCardTitleSpacingChange: (Float) -> Unit = {},
+    val onCardLabelWidthChange: (Float) -> Unit = {},
+    val onCardLabelColumnWidthChange: (Float) -> Unit = onCardLabelWidthChange,
+    val onCardColumnWidthChange: (Float) -> Unit = onCardLabelWidthChange,
     val onToggleCardRepeatTitleColumn: (TableColumn) -> Unit = {},
     val onTableTitleFieldCountChange: (Int) -> Unit = {},
     val onToggleTableRepeatTitleColumn: (TableColumn) -> Unit = {},
@@ -313,6 +322,16 @@ fun ColumnSettingsPanel(
                                 value = state.cardColumnSpacing,
                                 onValueChange = events.onCardColumnSpacingChange,
                                 valueRange = 8f..120f,
+                                modifier = Modifier.height(Dimens.sliderHeight),
+                            )
+
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+                            Text("Label Column Width: ${state.cardLabelWidth.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.cardLabelWidth,
+                                onValueChange = events.onCardLabelWidthChange,
+                                valueRange = 40f..200f,
                                 modifier = Modifier.height(Dimens.sliderHeight),
                             )
 

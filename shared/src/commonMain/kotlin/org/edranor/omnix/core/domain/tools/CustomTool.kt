@@ -4,13 +4,31 @@ import kotlinx.serialization.Serializable
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
+/**
+ * Represents the execution classification of a user-defined custom tool.
+ */
 @Serializable
 enum class CustomToolType {
+    /** Launch a local executable desktop application with formatted arguments. */
     LOCAL_APP,
+
+    /** Open an external web browser URL with encoded template parameters. */
     WEB_URL,
+
+    /** Execute a local JavaScript plugin script within the engine. */
     LOCAL_PLUGIN,
 }
 
+/**
+ * Data model representing a user-defined custom tool or integration action.
+ *
+ * @property id Unique identifier for the custom tool.
+ * @property name User-facing display name of the tool.
+ * @property type The execution type specifying whether this tool is an app, web URL, or plugin.
+ * @property path Path to the executable binary or base URL.
+ * @property arguments Command-line argument template or URL query parameters with placeholders.
+ * @property showInRowMenu Whether this tool appears in the context menu of catalog data rows.
+ */
 @Serializable
 data class CustomTool(
     val id: String,
@@ -21,6 +39,11 @@ data class CustomTool(
     val showInRowMenu: Boolean = true,
 ) {
     companion object {
+        /**
+         * Factory method creating a default template [CustomTool] instance with a new UUID.
+         *
+         * @return A newly initialized [CustomTool] instance.
+         */
         @OptIn(ExperimentalUuidApi::class)
         fun createNew(): CustomTool {
             return CustomTool(
@@ -35,6 +58,16 @@ data class CustomTool(
     }
 }
 
+/**
+ * Structured response returned from executing a custom script plugin on items.
+ *
+ * @property success Indicates whether the tool execution completed successfully.
+ * @property action The action to perform on completion (e.g. "UPDATE_ITEM", "UPDATE_ITEMS").
+ * @property updates Single item field updates map.
+ * @property bulkUpdates Mapping of item IDs to their corresponding field update dictionaries.
+ * @property displayMessage User-facing notification or summary message.
+ * @property errorMessage Error diagnostics if the plugin failed.
+ */
 @Serializable
 data class PluginResponse(
     val success: Boolean? = null,

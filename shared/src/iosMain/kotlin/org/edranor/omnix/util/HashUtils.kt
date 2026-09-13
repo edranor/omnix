@@ -1,5 +1,6 @@
 package org.edranor.omnix.util
 
+@Suppress("LongMethod")
 actual fun ByteArray.sha256(): String {
     val bytes = this
     var h0 = 0x6a09e667

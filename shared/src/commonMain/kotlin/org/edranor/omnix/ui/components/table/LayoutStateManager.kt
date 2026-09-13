@@ -5,6 +5,23 @@ import kotlinx.coroutines.flow.update
 import org.edranor.omnix.feature.catalog.domain.LayoutScope
 import org.edranor.omnix.feature.catalog.presentation.LayoutIntent
 
+/**
+ * State coordinator for table, card, gallery, detail, and edit layout representations.
+ *
+ * Manages reactive updates to [LayoutState] and coordinates persisting changes
+ * via [LayoutSettingsManager].
+ *
+ * @property state The mutable state flow containing the current [LayoutState].
+ * @property settingsManager The settings manager responsible for persisting layout changes.
+ * @property getActiveCategoryId Supplier function returning the active category ID.
+ * @property getActiveCategoryCode Supplier function returning the active category code.
+ * @property listTableScope The layout scope for table list views.
+ * @property listCardScope The layout scope for card list views.
+ * @property listGalleryScope The layout scope for gallery list views.
+ * @property detailsScope The layout scope for detail views.
+ * @property editScope The layout scope for edit views.
+ */
+@Suppress("TooManyFunctions")
 class LayoutStateManager(
     private val state: MutableStateFlow<LayoutState>,
     private val settingsManager: LayoutSettingsManager,
@@ -16,6 +33,12 @@ class LayoutStateManager(
     private val detailsScope: LayoutScope,
     private val editScope: LayoutScope,
 ) {
+    /**
+     * Dispatches a [LayoutIntent] to update layout state and persist changes.
+     *
+     * @param intent The layout intent to process.
+     */
+    @Suppress("LongMethod")
     fun processIntent(intent: LayoutIntent) {
         when (intent) {
             is LayoutIntent.SetLayoutMode -> setLayoutMode(intent.mode)
@@ -74,6 +97,21 @@ class LayoutStateManager(
                     "titleSpacing",
                     intent.spacing,
                 ) { it.copy(titleSpacing = intent.spacing) }
+            is LayoutIntent.SetCardLabelWidth ->
+                updateCardProperty(
+                    "labelWidth",
+                    intent.width,
+                ) { it.copy(labelWidth = intent.width) }
+            is LayoutIntent.SetCardLabelColumnWidth ->
+                updateCardProperty(
+                    "labelWidth",
+                    intent.width,
+                ) { it.copy(labelWidth = intent.width) }
+            is LayoutIntent.SetCardColumnWidth ->
+                updateCardProperty(
+                    "labelWidth",
+                    intent.width,
+                ) { it.copy(labelWidth = intent.width) }
             is LayoutIntent.ToggleCardRepeatedTitleColumn -> toggleCardRepeatedTitleColumn(intent.column)
             is LayoutIntent.ToggleCardShowImages ->
                 updateCardProperty("showImages", !state.value.cardSettings.showImages) {
@@ -111,11 +149,21 @@ class LayoutStateManager(
         }
     }
 
+    /**
+     * Sets the active [LayoutMode] and persists the preference.
+     *
+     * @param mode The new layout mode.
+     */
     fun setLayoutMode(mode: LayoutMode) {
         state.update { it.copy(layoutMode = mode) }
         settingsManager.saveLayoutMode(getActiveCategoryId(), mode)
     }
 
+    /**
+     * Toggles visibility of the specified column in the current layout mode and persists changes.
+     *
+     * @param column The column to toggle.
+     */
     fun toggleColumn(column: TableColumn) {
         val isTable = state.value.layoutMode == LayoutMode.TABLE
         val currentVisible = if (isTable) state.value.tableSettings.visibleColumns else state.value.cardSettings.visibleColumns
@@ -139,6 +187,9 @@ class LayoutStateManager(
         settingsManager.saveFieldOrder(getActiveCategoryId(), scope, ordered.map { it.id }, getActiveCategoryCode())
     }
 
+    /**
+     * Inserts a new spacer column into the visible column list.
+     */
     fun addSpacer() {
         val spacer = TableColumn.Spacer("spacer_${org.edranor.omnix.core.utils.generateUuidString()}")
         val list = state.value.allColumns.toMutableList()
@@ -160,6 +211,12 @@ class LayoutStateManager(
         settingsManager.saveFieldOrder(getActiveCategoryId(), scope, newVisible.map { it.id }, getActiveCategoryCode())
     }
 
+    /**
+     * Reorders a column from [fromIndex] to [toIndex] and persists the new order.
+     *
+     * @param fromIndex Original position of the column.
+     * @param toIndex Target position of the column.
+     */
     fun reorderColumn(
         fromIndex: Int,
         toIndex: Int,
@@ -188,6 +245,11 @@ class LayoutStateManager(
         settingsManager.saveFieldOrder(getActiveCategoryId(), scope, list.map { it.id }, getActiveCategoryCode())
     }
 
+    /**
+     * Cycles the alignment of the given column (Left -> Center -> Right -> Left).
+     *
+     * @param column The column whose alignment is being toggled.
+     */
     fun toggleColumnAlignment(column: TableColumn) {
         val currentMap = state.value.columnAlignments.toMutableMap()
         val currentAlignment = currentMap[column.id] ?: column.alignment
@@ -203,6 +265,12 @@ class LayoutStateManager(
         settingsManager.updateFieldAlignment(getActiveCategoryId(), listCardScope, column.id, newAlignment.name)
     }
 
+    /**
+     * Sets the proportional weight for a column in the current layout scopes.
+     *
+     * @param column The target column.
+     * @param weight The new weight value.
+     */
     fun setColumnWeight(
         column: TableColumn,
         weight: Float,
@@ -214,6 +282,12 @@ class LayoutStateManager(
         settingsManager.updateFieldWeight(getActiveCategoryId(), listCardScope, column.id, weight)
     }
 
+    /**
+     * Sets or removes a custom abbreviation for a column header.
+     *
+     * @param column The target column.
+     * @param abbr The abbreviation string, or empty to remove.
+     */
     fun setColumnAbbreviation(
         column: TableColumn,
         abbr: String,
@@ -239,6 +313,12 @@ class LayoutStateManager(
         settingsManager.updateLayoutProperty(getActiveCategoryId(), scope, "abbreviations", serialized)
     }
 
+    /**
+     * Sets or removes an abbreviation for a detail field.
+     *
+     * @param columnId The identifier of the column/field.
+     * @param abbr The abbreviation string, or blank to remove.
+     */
     fun setDetailColumnAbbreviation(
         columnId: String,
         abbr: String,
@@ -249,12 +329,22 @@ class LayoutStateManager(
         state.update { it.copy(detailSettings = it.detailSettings.copy(abbreviations = map)) }
     }
 
+    /**
+     * Toggles whether a column appears in the repeated title section of cards.
+     *
+     * @param column The column to toggle.
+     */
     fun toggleCardRepeatedTitleColumn(column: TableColumn) {
         val current = state.value.cardSettings.repeatedTitleColumnIds.toMutableSet()
         if (current.contains(column.id)) current.remove(column.id) else current.add(column.id)
         state.update { it.copy(cardSettings = it.cardSettings.copy(repeatedTitleColumnIds = current)) }
     }
 
+    /**
+     * Toggles whether a column appears in the repeated title section of table views.
+     *
+     * @param column The column to toggle.
+     */
     fun toggleTableRepeatedTitleColumn(column: TableColumn) {
         val current = state.value.tableSettings.repeatedTitleColumnIds.toMutableSet()
         if (current.contains(column.id)) current.remove(column.id) else current.add(column.id)
@@ -311,6 +401,12 @@ class LayoutStateManager(
 
     fun setCardTitleSpacing(spacing: Float) = updateCardProperty("titleSpacing", spacing) { it.copy(titleSpacing = spacing) }
 
+    fun setCardLabelWidth(width: Float) = updateCardProperty("labelWidth", width) { it.copy(labelWidth = width) }
+
+    fun setCardLabelColumnWidth(width: Float) = setCardLabelWidth(width)
+
+    fun setCardColumnWidth(width: Float) = setCardLabelWidth(width)
+
     fun toggleCardShowImages() =
         updateCardProperty(
             "showImages",
@@ -335,38 +431,97 @@ class LayoutStateManager(
 
     fun setGalleryShowImages(show: Boolean) = updateGalleryProperty("showImages", show) { it.copy(showImages = show) }
 
+    /**
+     * Resets table, card, and gallery settings back to their factory blueprint defaults.
+     */
     fun resetTableToBlueprint() {
         val catId = getActiveCategoryId()
+        val catCode = getActiveCategoryCode()
+        val allCols = state.value.allColumns
         settingsManager.resetLayout(catId, listTableScope)
         settingsManager.resetLayout(catId, listCardScope)
         settingsManager.resetLayout(catId, listGalleryScope)
+        val tableSettings = settingsManager.loadTableSettings(catId, listTableScope, allCols, catCode)
+        val cardSettings = settingsManager.loadCardSettings(catId, listCardScope, allCols, catCode)
+        val gallerySettings = settingsManager.loadGallerySettings(catId, listGalleryScope, catCode)
+        val columnAlignments = settingsManager.loadAlignments(catId, listTableScope, catCode)
+        val columnWeights = settingsManager.loadWeights(catId, listTableScope, catCode)
+        state.update {
+            it.copy(
+                tableSettings = tableSettings,
+                cardSettings = cardSettings,
+                gallerySettings = gallerySettings,
+                columnAlignments = columnAlignments,
+                columnWeights = columnWeights,
+            )
+        }
     }
 
+    /**
+     * Resets item detail settings back to their factory blueprint defaults.
+     */
     fun resetDetailToBlueprint() {
         val catId = getActiveCategoryId()
+        val catCode = getActiveCategoryCode()
+        val allCols = state.value.allColumns
         settingsManager.resetLayout(catId, detailsScope)
+        val detailSettings = settingsManager.loadDetailSettings(catId, detailsScope, allCols, catCode)
+        state.update { it.copy(detailSettings = detailSettings) }
     }
 
+    /**
+     * Resets item edit form settings back to their factory blueprint defaults.
+     */
+    fun resetEditToBlueprint() {
+        val catId = getActiveCategoryId()
+        val catCode = getActiveCategoryCode()
+        val allCols = state.value.allColumns
+        settingsManager.resetLayout(catId, editScope)
+        val editSettings = settingsManager.loadEditSettings(catId, editScope, allCols, catCode)
+        state.update { it.copy(editSettings = editSettings) }
+    }
+
+    /**
+     * Resets all layouts (table, detail, edit) back to blueprint defaults.
+     */
     fun resetToBlueprint() {
         resetTableToBlueprint()
         resetDetailToBlueprint()
-        settingsManager.resetLayout(getActiveCategoryId(), editScope)
+        resetEditToBlueprint()
     }
 
+    /**
+     * Updates the detail fields in the active state.
+     *
+     * @param layoutElements The list of [LayoutNode] elements for detail view.
+     */
     fun updateDetailFields(layoutElements: List<LayoutNode>) {
         state.update { it.copy(detailSettings = it.detailSettings.copy(layoutElements = layoutElements)) }
     }
 
+    /**
+     * Persists the detail field abbreviations to settings.
+     */
     fun saveDetailFieldsAsDefault() {
         val serialized = state.value.detailSettings.abbreviations.entries.joinToString(",") { "${it.key}:${it.value}" }
         settingsManager.updateLayoutProperty(getActiveCategoryId(), detailsScope, "abbreviations", serialized)
     }
 
+    /**
+     * Persists and applies the new [DetailLayoutSettings].
+     *
+     * @param settings The new detail layout settings.
+     */
     fun updateDetailSettings(settings: DetailLayoutSettings) {
         settingsManager.saveDetailSettings(getActiveCategoryId(), detailsScope, settings, getActiveCategoryCode())
         state.update { it.copy(detailSettings = settings) }
     }
 
+    /**
+     * Persists and applies the new edit layout elements.
+     *
+     * @param layoutElements The list of [LayoutNode] elements for the edit view.
+     */
     fun updateEditSettings(layoutElements: List<LayoutNode>) {
         settingsManager.saveEditSettings(getActiveCategoryId(), editScope, layoutElements, getActiveCategoryCode())
         state.update { it.copy(editSettings = it.editSettings.copy(layoutElements = layoutElements)) }

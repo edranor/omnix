@@ -76,6 +76,7 @@ Omnix supports powerful querying using both a visual **Advanced Search Dialog** 
 
 - **Visual Query Builder**: Clicking the advanced search icon opens a visual builder where you can add conditions row by row (e.g., `Year >= 1950`, `Face Value IS NULL`).
 - **Grouping Limitation**: The visual query builder creates a *flat* list of conditions sequentially (`A AND B OR C`). It does **not** currently support nested logic or parentheses grouping.
+- **Declarative Query Engine & Natural Aliases**: Under the hood, Omnix's `DynamicQueryBuilder` uses a declarative column registry (`QueryColumnRegistry`) to map intuitive field names (such as `country`, `year`, `face_value`, `publisher`, `format`, `series`, `color`, `composition`, `watermark`, `perforation`, `status`, `location`) directly to database columns and dynamic JSON paths, allowing natural queries without memorizing internal database column names.
 - **Power User Text Queries**: If you need complex nested logic, you can type it directly into the main search text bar using parentheses! For example: `face_value IS NULL AND (catalog.code != "GB 504d" OR catalog.code IS NULL)`.
   - *Warning*: If you type a parenthesized query in the text bar and then open the visual query builder, the visual builder will flatten your query and strip the parentheses. Use the text bar exclusively for complex grouped queries.
 
@@ -91,7 +92,11 @@ From here, you can:
 - **Toggle Visibility**: Show or hide specific standard and dynamic columns.
 - **Reorder Columns**: Drag and drop columns to rearrange them.
 - **Adjust Layouts**: Set column weights (widths), text alignments, and custom column header abbreviations.
-- **Card View Specifics**: If you are using the Card view, configure image sizes, spacing, how many fields appear in the title, and whether certain fields should repeat in the card body.
+- **Card View Specifics**:
+  - **Configurable Label Column Width**: Adjust the exact width allocated to field labels (default 80dp). Expand this width to prevent long custom schema names from truncating, or shrink it for compact, high-density browsing.
+  - **Vertical Colon Alignment**: Card field labels are automatically formatted and right-aligned with colons, creating a crisp, neat vertical alignment down the card.
+  - **Spacing & Image Sizing**: Customize image sizes, image-to-field spacing, and body column separation.
+  - **Title Field Controls**: Choose how many fields appear in the title row and whether specific title fields should repeat in the card body.
 
 **2. Details and Edit View Editors** (Accessed from inside an Item's Detail screen or Edit Dialog)
 By clicking the Layout Settings icon while viewing or editing a specific item, you open a powerful drag-and-drop hierarchy builder:
@@ -111,12 +116,15 @@ If you spend time perfectly arranging your table columns, gallery card sizes, an
 2. **Export Location**: The blueprint is immediately saved to your `Blueprints` folder (by default, `~/Documents/Omnix/Blueprints/<category>_layouts.json`). This file contains the complete layout for all views (table, card, details, and editor forms) and your dynamic schema definitions.
 3. **Resetting to Blueprints**: If you ever mess up your layout by hiding or moving too many columns, simply open the Layout Settings panel and click the **"Reset to Blueprint"** icon. This will instantly wipe your active session changes and reload the `<category>_layouts.json` file from your Blueprints folder. If no file exists there, it will fall back to Omnix's smart built-in defaults.
 
-**How it works under the hood (The 3-Tier Hierarchy)**:
+**How it works under the hood (The 3-Tier Hierarchy & Smart Merging)**:
 Layouts in Omnix aren't just one-time templates used at creation. Every time you open a category, Omnix determines how to display your tables and cards using a strict 3-tier fallback system:
 
-1. **Local DB Overrides (Absolute Precedence)**: Omnix first checks your local database. If you have *manually* dragged a column, added a Section, or toggled a visibility switch in the UI, those specific tweaks are saved permanently and take ultimate precedence. 
-2. **The Blueprint JSON**: If you haven't made manual tweaks (which usually only happens when you **create a new category** or click "Reset to Blueprint"), Omnix checks your `~/Documents/Omnix/Blueprints/` folder for a file like `<category>_layouts.json`. 
-3. **Baked-in Defaults**: If no JSON file exists in the Blueprints folder, it falls safely back to the smart built-in defaults compiled into the app.
+1. **Local DB Overrides (Absolute Precedence)**: Omnix first checks your local database. If you have *manually* dragged a column, added a Section, or toggled a visibility switch in the UI, those specific tweaks are saved permanently in the database (`system_settings`) and take ultimate precedence. 
+2. **The Blueprint JSON (Tier 2)**: If you haven't made manual tweaks (which happens when you **create a new category** or click "Reset to Blueprint"), Omnix checks your `~/Documents/Omnix/Blueprints/` folder for a file like `<category>_layouts.json`. 
+3. **Compiled Factory Blueprints (Tier 3)**: If no JSON file exists in the Blueprints folder, it falls safely back to the smart built-in factory defaults compiled into the application (`SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS` for Stamps, Coins, Banknotes, and Generic).
+
+**Smart Fallback Merging:**
+If your external blueprint JSON only specifies certain views (e.g., custom details view) or lacks a schema definition, Omnix's `LayoutDefaultsManager` automatically performs a non-destructive merge—preserving your customized views while automatically backfilling missing views or schemas from the built-in factory defaults!
 
 > [!TIP]
 > **Blueprints are for Seeding!**
@@ -129,7 +137,7 @@ You can view an item's details by clicking on it in the catalog, or by opening i
 - **Tags**: Assign and remove custom tags to organize your collection.
 - **Variants**: Explore related items (major, minor, and overprint variants). When a variant group's base item is missing from your database, Omnix will explicitly indicate that the root item could not be found to help explain flat hierarchies.
 
-To maintain a clean and focused interface, editing is accessed exclusively from within the detailed view. You can edit an item by clicking the Edit (pencil) icon in the header of the Item Details Screen. The **Edit Item Dialog** allows you to seamlessly modify item properties (using its own dedicated Layout configuration), upload or delete images, manage catalog references, and organize tags. It features built-in validation based on the category schema to ensure data integrity.
+To maintain a clean and focused interface, editing is accessed exclusively from within the detailed view. You can edit an item by clicking the Edit (pencil) icon in the header of the Item Details Screen. The **Edit Item Dialog** allows you to seamlessly modify item properties (using its own dedicated Layout configuration), upload or delete images, manage catalog references, and organize tags. It features built-in validation based on the category schema to ensure data integrity, along with intelligent dynamic autocompletion (for countries, publishers, and denominations) to accelerate repetitive data entry.
 
 ---
 
@@ -456,6 +464,19 @@ The database is logically divided into four distinct layers to enforce separatio
     - **Windows:** Registry (`HKEY_CURRENT_USER\Software\JavaSoft\Prefs\omnix_settings`)
     - **macOS:** `~/Library/Preferences/com.apple.java.util.prefs.plist`
     - **Linux:** `~/.java/.userPrefs/omnix_settings/prefs.xml`
+
+### 4. High-Performance SQL Views
+
+To eliminate redundant SQL joins and simplify query execution across screens, the database schema provides specialized, pre-compiled SQL views:
+- **`reference_item_view`**: Joins reference items with category schemas, countries, publisher codes, catalog names, variant links, and derives primary image paths.
+- **`inventory_item_location_view`**: Combines physical storage quantities and album mountings into a unified location stream via `UNION ALL`.
+- **`inventory_item_view`**: Connects physical items with their condition grades, reference item metadata, and aggregates multiple locations into a formatted string.
+- **`category_summary_view`**: Summarizes total items, owned inventory, and wanted items per category schema.
+- **`printable_page_element_view`**: Denormalizes album page elements with reference item details, physical item condition, and mount status.
+- **`country_summary_view`**: Computes total reference items, inventory counts, owned items, and wanted items grouped per country.
+- **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
+- **`location_view`**: Recursively resolves parent-child relationships into a full human-readable hierarchy path (`full_path`).
+- **`saved_dataset_view`**: Pairs saved search queries with category names and codes.
 
 ### Summary
 The Omnix database deliberately trades some traditional strict relational normalization (like absolute referential integrity and strict column definitions) for the flexibility required to build an offline-capable, incrementally synced app dealing with highly heterogeneous data types. (Note: While item data uses flexible JSON, the category schemas themselves are strictly enforced to prevent runaway data pollution.)

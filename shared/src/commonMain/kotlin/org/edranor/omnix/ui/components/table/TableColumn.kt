@@ -1,11 +1,28 @@
 package org.edranor.omnix.ui.components.table
 
+/**
+ * Horizontal text and content alignment options for table columns.
+ */
 enum class ColumnAlignment {
+    /** Left-aligned column content. */
     Left,
+
+    /** Center-aligned column content. */
     Center,
+
+    /** Right-aligned column content. */
     Right,
 }
 
+/**
+ * Base configuration descriptor for a column displayed within the virtualized data table.
+ *
+ * @param id Unique technical identifier for the column.
+ * @param title Full display title of the column header.
+ * @param weight Layout weight determining proportional width of the column.
+ * @param alignment Horizontal alignment of column headers and cells.
+ * @param abbreviation Optional compact header text used when horizontal space is constrained.
+ */
 open class TableColumn(
     val id: String,
     val title: String,
@@ -13,12 +30,17 @@ open class TableColumn(
     val alignment: ColumnAlignment = ColumnAlignment.Left,
     val abbreviation: String? = null,
 ) {
+    /** Display text used in column headers, preferring abbreviation if available. */
     val displayTitle: String
         get() = abbreviation ?: title
 
+    /** Normalized column identifier stripped of `fix_` and `dyn_` prefixes. */
     val internalName: String
         get() = id.removePrefix("fix_").removePrefix("dyn_")
 
+    /**
+     * Represents a fixed core schema column mapped to predefined entity fields.
+     */
     data class CoreDetail(
         val name: String,
         val label: String,
@@ -27,11 +49,17 @@ open class TableColumn(
         val coreMapping: String? = null,
     ) : TableColumn(name, label, w, align)
 
+    /**
+     * An empty spacing column used to provide visual separation in table views.
+     */
     data class Spacer(
         val uid: String,
         val w: Float = 1.0f,
     ) : TableColumn(uid, "Spacer", w)
 
+    /**
+     * Represents a dynamic column bound to custom JSON attributes within item details.
+     */
     data class DynamicDetail(
         val jsonKey: String,
         val abbr: String? = null,

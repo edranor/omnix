@@ -28,27 +28,30 @@ import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.reports.domain.AlbumModel
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.repository.AlbumRepository
 
-class AlbumRepository(
+typealias AlbumRepository = org.edranor.omnix.feature.reports.domain.repository.AlbumRepository
+
+class AlbumRepositoryImpl(
     private val database: OmnixDatabase,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
-) {
+) : AlbumRepository {
     private val queries = database.albumsQueries
 
-    suspend fun getAllAlbums(): List<AlbumModel> =
+    override suspend fun getAllAlbums(): List<AlbumModel> =
         withContext(ioDispatcher) {
             queries.getAllPrintableAlbums().executeAsList().map { it.toDomainModel() }
         }
 
-    fun getAllAlbumsFlow(): Flow<List<AlbumModel>> =
+    override fun getAllAlbumsFlow(): Flow<List<AlbumModel>> =
         queries.getAllPrintableAlbums().asFlow().mapToList(ioDispatcher).map { list -> list.map { it.toDomainModel() } }
 
-    suspend fun getAlbumById(id: String): AlbumModel? =
+    override suspend fun getAlbumById(id: String): AlbumModel? =
         withContext(ioDispatcher) {
             queries.getPrintableAlbumById(id).executeAsOneOrNull()?.toDomainModel()
         }
 
-    suspend fun insertAlbum(album: AlbumModel) =
+    override suspend fun insertAlbum(album: AlbumModel) {
         withContext(ioDispatcher) {
             val entity = album.toEntity()
             database.transaction {
@@ -79,8 +82,9 @@ class AlbumRepository(
                 )
             }
         }
+    }
 
-    suspend fun updateAlbum(album: AlbumModel) =
+    override suspend fun updateAlbum(album: AlbumModel) {
         withContext(ioDispatcher) {
             val entity = album.toEntity()
             database.transaction {
@@ -108,18 +112,20 @@ class AlbumRepository(
                 )
             }
         }
+    }
 
-    suspend fun deleteAlbum(id: String) =
+    override suspend fun deleteAlbum(id: String) {
         withContext(ioDispatcher) {
             queries.deletePrintableAlbum(id)
         }
+    }
 
-    suspend fun getPagesForAlbum(albumId: String): List<PageModel> =
+    override suspend fun getPagesForAlbum(albumId: String): List<PageModel> =
         withContext(ioDispatcher) {
             queries.getPagesForAlbum(albumId).executeAsList().map { it.toDomainModel() }
         }
 
-    suspend fun insertPage(page: PageModel) =
+    override suspend fun insertPage(page: PageModel) {
         withContext(ioDispatcher) {
             val entity = page.toEntity()
             queries.insertPrintablePage(
@@ -134,8 +140,9 @@ class AlbumRepository(
                 template_filename = entity.template_filename,
             )
         }
+    }
 
-    suspend fun updatePage(page: PageModel) =
+    override suspend fun updatePage(page: PageModel) {
         withContext(ioDispatcher) {
             val entity = page.toEntity()
             queries.updatePrintablePage(
@@ -149,13 +156,15 @@ class AlbumRepository(
                 template_filename = entity.template_filename,
             )
         }
+    }
 
-    suspend fun deletePage(id: String) =
+    override suspend fun deletePage(id: String) {
         withContext(ioDispatcher) {
             queries.deletePrintablePage(id)
         }
+    }
 
-    fun getAllSavedDatasets(): Flow<List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>> {
+    override fun getAllSavedDatasets(): Flow<List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>> {
         return database.collectiblesQueries.getAllSavedDatasets()
             .asFlow()
             .mapToList(ioDispatcher)
@@ -174,12 +183,12 @@ class AlbumRepository(
         )
     }
 
-    suspend fun getElementsForPage(pageId: String): List<PageElementModel> =
+    override suspend fun getElementsForPage(pageId: String): List<PageElementModel> =
         withContext(ioDispatcher) {
             queries.getElementsForPage(pageId).executeAsList().map { it.toDomainModel() }
         }
 
-    suspend fun insertElement(element: PageElementModel) =
+    override suspend fun insertElement(element: PageElementModel) {
         withContext(ioDispatcher) {
             val entity = element.toEntity()
             queries.insertPageElement(
@@ -196,8 +205,9 @@ class AlbumRepository(
                 v_position = entity.v_position,
             )
         }
+    }
 
-    suspend fun updateElement(element: PageElementModel) =
+    override suspend fun updateElement(element: PageElementModel) {
         withContext(ioDispatcher) {
             val entity = element.toEntity()
             queries.updatePageElement(
@@ -213,13 +223,15 @@ class AlbumRepository(
                 v_position = entity.v_position,
             )
         }
+    }
 
-    suspend fun deleteElement(id: String) =
+    override suspend fun deleteElement(id: String) {
         withContext(ioDispatcher) {
             queries.deletePageElement(id)
         }
+    }
 
-    suspend fun savePageElements(
+    override suspend fun savePageElements(
         pageId: String,
         elements: List<PageElementModel>,
     ) = withContext(ioDispatcher) {
@@ -229,7 +241,7 @@ class AlbumRepository(
                 val element = elementModel.toEntity()
                 queries.insertPageElement(
                     id = element.id,
-                    page_id = element.page_id,
+                    page_id = if (element.page_id.isNullOrBlank()) pageId else element.page_id,
                     sequence = element.sequence,
                     element_type = element.element_type,
                     inventory_item_id = element.inventory_item_id,
@@ -244,7 +256,7 @@ class AlbumRepository(
         }
     }
 
-    suspend fun unmountAndClearLocations(
+    override suspend fun unmountAndClearLocations(
         inventoryItemId: String,
         keepElementId: String,
     ) = withContext(ioDispatcher) {
@@ -254,3 +266,8 @@ class AlbumRepository(
         }
     }
 }
+
+fun AlbumRepository(
+    database: OmnixDatabase,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
+): AlbumRepository = AlbumRepositoryImpl(database, ioDispatcher)

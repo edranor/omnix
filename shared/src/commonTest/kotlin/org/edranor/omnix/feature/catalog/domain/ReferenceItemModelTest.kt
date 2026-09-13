@@ -17,7 +17,7 @@
 
 package org.edranor.omnix.feature.catalog.domain
 
-import org.edranor.omnix.database.GetReferenceItemsPaged
+import org.edranor.omnix.database.Reference_item_view
 import org.edranor.omnix.feature.catalog.data.toDomainModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,20 +52,14 @@ class ReferenceItemModelTest {
             denominationSymbol = null,
             denominationDisplayName = null,
             denominationIsSymbolPrefix = false,
-            sourceId = sourceId?.let { org.edranor.omnix.feature.catalog.domain.SourceId(it) },
-            sourceRef = sourceRef,
+            dataSourceId = sourceId?.let { org.edranor.omnix.feature.catalog.domain.DataSourceId(it) },
+            dataSourceItemId = sourceRef,
             details = details ?: emptyMap(),
-            majorVariantRootSourceId = null,
-            majorVariantRootSourceRef = null,
-            minorVariantRootSourceId = null,
-            minorVariantRootSourceRef = null,
-            overprintRootSourceId = null,
-            overprintRootSourceRef = null,
             catalogCode = null,
             defaultCatalogName = null,
             defaultCatalogFullName = null,
-            sourceCode = null,
-            sourceFullName = null,
+            dataSourceCode = null,
+            dataSource = null,
             allCatalogs = emptyList(),
             primaryImage = null,
             images = emptyList(),
@@ -77,7 +71,7 @@ class ReferenceItemModelTest {
         // Arrange
         val delimitedString = "sg::Stanley Gibbons::123|||sc::Scott::456"
         val mockData =
-            GetReferenceItemsPaged(
+            Reference_item_view(
                 id = "1",
                 category_id = "cat1", category_code = "cat_stamps", category_name = "Stamps",
                 country_id = "country1",
@@ -102,14 +96,14 @@ class ReferenceItemModelTest {
                 issue_year = 2023,
                 issue_date = "2023-01-01",
                 issue_date_num = 20230101L,
-                source_id = "src1",
-                source_ref = "ref1",
-                major_variant_root_source_id = null,
-                major_variant_root_source_ref = null,
-                minor_variant_root_source_id = null,
-                minor_variant_root_source_ref = null,
-                overprint_root_source_id = null,
-                overprint_root_source_ref = null,
+                data_source_id = "src1",
+                data_source_item_id = "ref1",
+                major_variant_root_data_source_id = null,
+                major_variant_root_data_source_item_id = null,
+                minor_variant_root_data_source_id = null,
+                minor_variant_root_data_source_item_id = null,
+                overprint_root_data_source_id = null,
+                overprint_root_data_source_item_id = null,
                 details = "{}",
                 created_at = "2020-01-01",
                 updated_at = "2020-01-01",
@@ -132,10 +126,46 @@ class ReferenceItemModelTest {
     }
 
     @Test
+    fun `toDomainModel maps variant root references correctly`() {
+        val mockData =
+            Reference_item_view(
+                id = "item_var_test",
+                category_id = "cat1", category_code = "stamps", category_name = "Stamps",
+                country_id = "country1", country_name = "Testland", country_code = "TL", country_short_name = "TL",
+                title = "Variant Test Stamp",
+                face_value = "1.0", face_value_num = 1.0,
+                denomination_id = "denom1", denomination_name = "Pound", denomination_symbol = "£",
+                denomination_display_name = "£", denomination_is_symbol_prefix = 1L,
+                data_source_id = "src1", data_source_item_id = "ds_item_1",
+                major_variant_root_data_source_id = "src_maj", major_variant_root_data_source_item_id = "maj_123",
+                minor_variant_root_data_source_id = "src_min", minor_variant_root_data_source_item_id = "min_456",
+                overprint_root_data_source_id = "src_ovp", overprint_root_data_source_item_id = "ovp_789",
+                catalog_code = null, default_catalog_name = null, default_catalog_full_name = null,
+                source_code = "colnect", source_full_name = "Colnect",
+                all_catalogs_string = "", primary_image_path = null, alt_image_path = null,
+                all_images_string = "", issue_year = 2024, issue_date = "2024-01-01", issue_date_num = 20240101L,
+                details = "{}", created_at = "2024-01-01", updated_at = "2024-01-01",
+            )
+
+        val model = mockData.toDomainModel()
+        assertEquals("src_maj", model.majorVariantRootDataSourceId?.value)
+        assertEquals("maj_123", model.majorVariantRootDataSourceItemId)
+        assertEquals("maj_123", model.majorVariantRootSourceRef)
+
+        assertEquals("src_min", model.minorVariantRootDataSourceId?.value)
+        assertEquals("min_456", model.minorVariantRootDataSourceItemId)
+        assertEquals("min_456", model.minorVariantRootSourceRef)
+
+        assertEquals("src_ovp", model.overprintRootDataSourceId?.value)
+        assertEquals("ovp_789", model.overprintRootDataSourceItemId)
+        assertEquals("ovp_789", model.overprintRootSourceRef)
+    }
+
+    @Test
     fun `toDomainModel handles empty or null all_catalogs_string safely`() {
         // Arrange
         val mockDataNull =
-            GetReferenceItemsPaged(
+            Reference_item_view(
                 id = "1",
                 category_id = "cat1", category_code = "cat_stamps", category_name = "Stamps",
                 country_id = "country1",
@@ -160,14 +190,14 @@ class ReferenceItemModelTest {
                 issue_year = null,
                 issue_date = null,
                 issue_date_num = null,
-                source_id = null,
-                source_ref = null,
-                major_variant_root_source_id = null,
-                major_variant_root_source_ref = null,
-                minor_variant_root_source_id = null,
-                minor_variant_root_source_ref = null,
-                overprint_root_source_id = null,
-                overprint_root_source_ref = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                major_variant_root_data_source_id = null,
+                major_variant_root_data_source_item_id = null,
+                minor_variant_root_data_source_id = null,
+                minor_variant_root_data_source_item_id = null,
+                overprint_root_data_source_id = null,
+                overprint_root_data_source_item_id = null,
                 details = null,
                 all_images_string = "",
                 created_at = "2020-01-01",

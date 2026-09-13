@@ -262,6 +262,15 @@ class InventoryLayoutViewModelTest {
             viewModel.layoutManager.setCardTitleSpacing(12f)
             assertEquals(12f, viewModel.state.value.cardSettings.titleSpacing)
 
+            viewModel.layoutManager.setCardLabelWidth(95f)
+            assertEquals(95f, viewModel.state.value.cardSettings.labelWidth)
+            assertEquals(95f, viewModel.state.value.cardSettings.labelColumnWidth)
+            assertEquals(95f, viewModel.state.value.cardSettings.columnWidth)
+
+            viewModel.layoutManager.setCardColumnWidth(105f)
+            assertEquals(105f, viewModel.state.value.cardSettings.labelWidth)
+            assertEquals(105f, viewModel.state.value.cardSettings.columnWidth)
+
             val initialShowImages = viewModel.state.value.cardSettings.showImages
             viewModel.layoutManager.toggleCardShowImages()
             assertEquals(!initialShowImages, viewModel.state.value.cardSettings.showImages)
@@ -324,14 +333,6 @@ class InventoryLayoutViewModelTest {
                     denominationSymbol = null,
                     denominationDisplayName = null,
                     denominationIsSymbolPrefix = false,
-                    sourceId = null,
-                    sourceRef = null,
-                    majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null,
-                    minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null,
-                    overprintRootSourceId = null,
-                    overprintRootSourceRef = null,
                     catalogCode = null,
                     defaultCatalogName = null,
                     details = mapOf("color" to "red", "perforation" to "12"),

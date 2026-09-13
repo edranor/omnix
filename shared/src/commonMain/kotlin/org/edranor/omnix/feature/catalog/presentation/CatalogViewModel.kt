@@ -19,6 +19,10 @@ package org.edranor.omnix.feature.catalog.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -33,87 +37,64 @@ import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.core.domain.tools.CustomToolsManager
+import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
+import org.edranor.omnix.domain.query.SortQueryState
+import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
+import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.catalog.domain.ToolExecutor
+import org.edranor.omnix.feature.catalog.domain.VariantType
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
+import org.edranor.omnix.feature.catalog.domain.usecase.DeleteCatalogItemsUseCase
+import org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase
+import org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases
+import org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases
+import org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 
-sealed interface CatalogIntent {
-    data class SetActiveCategory(val categoryId: String?) : CatalogIntent
-
-    data class SetSortQuery(val query: String) : CatalogIntent
-
-    data class SetSearchQuery(val query: String) : CatalogIntent
-
-    data class SetPage(val page: Int) : CatalogIntent
-
-    data class ExecuteTool(val tool: CustomTool, val item: ReferenceItemModel) : CatalogIntent
-
-    data class ExecuteToolOnMultiple(val tool: CustomTool, val items: List<ReferenceItemModel>) : CatalogIntent
-
-    data class LoadMajorVariants(val sourceId: String, val sourceRef: String) : CatalogIntent
-
-    data class LoadMinorVariants(val sourceId: String, val sourceRef: String) : CatalogIntent
-
-    data class LoadOverprintVariants(val sourceId: String, val sourceRef: String) : CatalogIntent
-
-    data class SaveImage(val itemId: String, val imageData: ByteArray) : CatalogIntent
-
-    data class DeleteReferenceItem(val id: String, val onError: ((String) -> Unit)?) : CatalogIntent
-
-    data class DeleteAllMatchingItems(val onSuccess: (() -> Unit)?, val onError: ((String) -> Unit)?) : CatalogIntent
-
-    data class UpdateCategorySchema(val newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) : CatalogIntent
-
-    object TriggerReapplySchema : CatalogIntent
-
-    data class SaveCategorySchemaAsBlueprint(
-        val newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
-        val onSuccess: () -> Unit,
-    ) : CatalogIntent
-}
-
-sealed interface CatalogAction {
-    data class CustomToolsUpdated(val tools: List<CustomTool>) : CatalogAction
-
-    data class CategoriesUpdated(val categories: List<CategoryModel>) : CatalogAction
-
-    data class ActiveDatabaseNameUpdated(val dbName: String) : CatalogAction
-
-    data class DatabaseTotalItemsUpdated(val count: Long) : CatalogAction
-
-    data class TotalItemsUpdated(val count: Long) : CatalogAction
-
-    data class ItemsUpdated(val items: List<ReferenceItemModel>) : CatalogAction
-
-    data class ActiveCategorySet(val categoryId: String?) : CatalogAction
-
-    data class SortQuerySet(val query: String) : CatalogAction
-
-    data class SearchQuerySet(val query: String) : CatalogAction
-
-    data class PageSet(val page: Int) : CatalogAction
-
-    data class VariantCacheUpdated(val key: String, val list: List<ReferenceItemModel>) : CatalogAction
-
-    data class DynamicDetailsUpdated(val keys: List<String>) : CatalogAction
-}
-
+/**
+ * Primary ViewModel managing the main catalog browsing screen, search query filtering,
+ * sort order dispatching, pagination, custom tool executions, and category schema editing.
+ *
+ * @param repository Repository for fetching and updating reference items.
+ * @param categoriesRepository Repository for category management and lookup.
+ * @param settingsRepository Repository for global user settings and persistent query restoration.
+ * @param exportUseCases Use cases for exporting catalog data to CSV or JSON formats.
+ * @param searchUseCases Use cases for querying items and counting matches.
+ * @param imageManagementUseCases Use cases for managing catalog item images.
+ * @param toolExecutor Engine for launching external custom tools or plugins.
+ * @param customToolsManager Manager of configured custom tools.
+ * @param coreSchemaManager Manager defining the system core collectible schema.
+ * @param executeToolUseCase Use case orchestrating custom tool execution and database updates.
+ * @param categorySchemaUseCases Use cases managing dynamic category schemas and blueprint templates.
+ * @param deleteCatalogItemsUseCase Use case executing single or batch item deletion.
+ */
+@Suppress("TooManyFunctions")
 class CatalogViewModel(
     private val repository: ReferenceItemsRepository?,
     private val categoriesRepository: CategoriesRepository?,
-    private val settingsRepository: org.edranor.omnix.data.repository.SettingsRepository?,
-    private val exportUseCases: org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases?,
-    private val searchUseCases: org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases?,
-    private val imageManagementUseCases: org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases?,
-    private val toolExecutor: org.edranor.omnix.feature.catalog.domain.ToolExecutor? = null,
-    private val customToolsManager: org.edranor.omnix.core.domain.tools.CustomToolsManager? = null,
-    val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager,
+    private val settingsRepository: SettingsRepository?,
+    private val exportUseCases: ExportUseCases?,
+    private val searchUseCases: SearchUseCases?,
+    private val imageManagementUseCases: ImageManagementUseCases?,
+    private val toolExecutor: ToolExecutor? = null,
+    private val customToolsManager: CustomToolsManager? = null,
+    val coreSchemaManager: CoreSchemaManager,
+    private val executeToolUseCase: ExecuteToolUseCase? =
+        if (toolExecutor != null && repository != null) ExecuteToolUseCase(toolExecutor, repository) else null,
+    private val categorySchemaUseCases: CategorySchemaUseCases =
+        CategorySchemaUseCases(categoriesRepository, coreSchemaManager, repository),
+    private val deleteCatalogItemsUseCase: DeleteCatalogItemsUseCase? =
+        if (repository != null) DeleteCatalogItemsUseCase(repository) else null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CatalogViewState())
     val state: StateFlow<CatalogViewState> = _state.asStateFlow()
 
-    private val _uiEvents = kotlinx.coroutines.flow.MutableSharedFlow<String>()
+    private val _uiEvents = MutableSharedFlow<String>()
     val uiEvents = _uiEvents.asSharedFlow()
 
     val pageSize = 100L
@@ -135,9 +116,12 @@ class CatalogViewModel(
         }
     }
 
-    fun getCoreSchema(): List<org.edranor.omnix.feature.catalog.domain.FieldDefinition> {
-        return coreSchemaManager.getCoreSchema()
-    }
+    /**
+     * Returns the global core schema definitions common to all collectible items.
+     *
+     * @return List of [FieldDefinition] representing core fields.
+     */
+    fun getCoreSchema(): List<FieldDefinition> = coreSchemaManager.getCoreSchema()
 
     private fun setupStateObservers() {
         viewModelScope.launch {
@@ -156,7 +140,7 @@ class CatalogViewModel(
             }
         }
         viewModelScope.launch {
-            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.referenceItemEvents.collect {
+            DatabaseSettingsEventBus.referenceItemEvents.collect {
                 refreshTrigger.value += 1
             }
         }
@@ -167,27 +151,7 @@ class CatalogViewModel(
         }
         viewModelScope.launch {
             _state.map { it.activeCategoryId }.distinctUntilChanged().collect { categoryId ->
-                val dbKeys = if (categoryId != null) repository?.getDistinctDetailKeys(categoryId) ?: emptyList() else emptyList()
-                val schemaDynamicKeys =
-                    if (categoryId != null) {
-                        val category = categoriesRepository?.getCategoryById(categoryId)
-                        if (category != null && category.schemaDefinition.isNotBlank() && category.schemaDefinition != "[]") {
-                            try {
-                                val schemaFields = coreSchemaManager.parseSchema(category.schemaDefinition).map { it.name }
-                                val coreKeys = coreSchemaManager.getCoreSchema().map { it.name }.toSet()
-                                schemaFields - coreKeys
-                            } catch (e: kotlinx.coroutines.CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                emptyList()
-                            }
-                        } else {
-                            emptyList()
-                        }
-                    } else {
-                        emptyList()
-                    }
-                val allDynamic = (dbKeys + schemaDynamicKeys).distinct().sorted()
+                val allDynamic = categorySchemaUseCases.getDynamicDetails(categoryId)
                 reduce(CatalogAction.DynamicDetailsUpdated(allDynamic))
             }
         }
@@ -206,7 +170,7 @@ class CatalogViewModel(
         viewModelScope.launch {
             combine(
                 _state.map {
-                    org.edranor.omnix.domain.query.SortQueryState(
+                    SortQueryState(
                         it.searchQuery,
                         0,
                         it.activeCategoryId,
@@ -233,6 +197,11 @@ class CatalogViewModel(
         }
     }
 
+    /**
+     * Dispatches user intents to handle catalog mutations, filtering, pagination, or deletions.
+     *
+     * @param intent The [CatalogIntent] to process.
+     */
     fun processIntent(intent: CatalogIntent) {
         when (intent) {
             is CatalogIntent.SetActiveCategory -> handleSetActiveCategory(intent.categoryId)
@@ -247,21 +216,33 @@ class CatalogViewModel(
             is CatalogIntent.SetPage -> reduce(CatalogAction.PageSet(intent.page))
             is CatalogIntent.ExecuteTool -> handleExecuteTool(intent.tool, intent.item)
             is CatalogIntent.ExecuteToolOnMultiple -> handleExecuteToolOnMultiple(intent.tool, intent.items)
+            is CatalogIntent.LoadVariants ->
+                handleLoadVariants(
+                    intent.type,
+                    intent.sourceId,
+                    intent.sourceRef,
+                ) { s1, s2 ->
+                    when (intent.type) {
+                        VariantType.MAJOR -> repository?.getMajorVariants(s1, s2)
+                        VariantType.MINOR -> repository?.getMinorVariants(s1, s2)
+                        VariantType.OVERPRINT -> repository?.getOverprintVariants(s1, s2)
+                    }
+                }
             is CatalogIntent.LoadMajorVariants ->
                 handleLoadVariants(
-                    "major",
+                    VariantType.MAJOR,
                     intent.sourceId,
                     intent.sourceRef,
                 ) { s1, s2 -> repository?.getMajorVariants(s1, s2) }
             is CatalogIntent.LoadMinorVariants ->
                 handleLoadVariants(
-                    "minor",
+                    VariantType.MINOR,
                     intent.sourceId,
                     intent.sourceRef,
                 ) { s1, s2 -> repository?.getMinorVariants(s1, s2) }
             is CatalogIntent.LoadOverprintVariants ->
                 handleLoadVariants(
-                    "overprint",
+                    VariantType.OVERPRINT,
                     intent.sourceId,
                     intent.sourceRef,
                 ) { s1, s2 -> repository?.getOverprintVariants(s1, s2) }
@@ -290,57 +271,31 @@ class CatalogViewModel(
                 is CatalogAction.ItemsUpdated -> currentState.copy(items = action.items)
                 is CatalogAction.ActiveCategorySet -> currentState.copy(activeCategoryId = action.categoryId, currentPage = 0)
                 is CatalogAction.SortQuerySet -> {
-                    val sortChips =
-                        try {
-                            org.edranor.omnix.domain.query.SortParser(action.query).parse()
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            emptyList()
-                        }
+                    val sortChips = QueryChipHelper.parseSortChips(action.query)
                     currentState.copy(sortQuery = action.query, sortChips = sortChips, currentPage = 0)
                 }
                 is CatalogAction.SearchQuerySet -> {
-                    val searchChips =
-                        try {
-                            val ast = org.edranor.omnix.domain.query.QueryParser(action.query).parse()
-
-                            fun flattenAst(ast: org.edranor.omnix.domain.query.QueryExpr?): List<Any> {
-                                if (ast == null) return emptyList()
-                                return when (ast) {
-                                    is org.edranor.omnix.domain.query.QueryExpr.And -> flattenAst(ast.left) + flattenAst(ast.right)
-                                    is org.edranor.omnix.domain.query.QueryExpr.Or ->
-                                        flattenAst(ast.left) + listOf("OR") + flattenAst(ast.right)
-                                    else -> listOf(ast)
-                                }
-                            }
-                            flattenAst(ast)
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            if (action.query.isNotBlank()) listOf(action.query) else emptyList()
-                        }
+                    val searchChips = QueryChipHelper.parseSearchChips(action.query)
                     currentState.copy(searchQuery = action.query, searchChips = searchChips, currentPage = 0)
                 }
                 is CatalogAction.PageSet -> currentState.copy(currentPage = action.page)
                 is CatalogAction.VariantCacheUpdated ->
-                    currentState.copy(
-                        variantCache = currentState.variantCache + (action.key to action.list),
-                    )
-                is CatalogAction.DynamicDetailsUpdated ->
-                    currentState.copy(
-                        dynamicDetails = action.keys,
-                    )
+                    currentState.copy(variantCache = currentState.variantCache + (action.key to action.list))
+                is CatalogAction.DynamicDetailsUpdated -> currentState.copy(dynamicDetails = action.keys)
             }
         }
     }
 
+    /** Sets the active category filter and resets pagination. */
     fun setActiveCategory(categoryId: String?) = processIntent(CatalogIntent.SetActiveCategory(categoryId))
 
+    /** Sets the active sort query string. */
     fun setSortQuery(query: String) = processIntent(CatalogIntent.SetSortQuery(query))
 
+    /** Sets the active search filter query string. */
     fun setSearchQuery(query: String) = processIntent(CatalogIntent.SetSearchQuery(query))
 
+    /** Navigates to the specified zero-based page index. */
     fun setPage(page: Int) = processIntent(CatalogIntent.SetPage(page))
 
     private fun handleSetActiveCategory(categoryId: String?) {
@@ -350,6 +305,7 @@ class CatalogViewModel(
         }
     }
 
+    /** Returns total matching items count for the query within the active category. */
     suspend fun getMatchCount(query: String): Long {
         val categoryId = _state.value.activeCategoryId
         val repo = repository ?: return 0L
@@ -361,19 +317,14 @@ class CatalogViewModel(
         item: ReferenceItemModel,
     ) {
         viewModelScope.launch {
-            if (toolExecutor == null || repository == null) return@launch
-            val useCase = org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(toolExecutor, repository)
+            val useCase = executeToolUseCase ?: return@launch
             val result = useCase.execute(tool, item)
-
-            if (result.errorMessage != null) {
-                _uiEvents.emit("Error: ${result.errorMessage}")
-            }
-            if (result.displayMessage != null) {
-                _uiEvents.emit(result.displayMessage)
-            }
+            result.errorMessage?.let { _uiEvents.emit("Error: $it") }
+            result.displayMessage?.let { _uiEvents.emit(it) }
         }
     }
 
+    /** Executes a custom tool on an individual reference item. */
     fun executeTool(
         tool: CustomTool,
         item: ReferenceItemModel,
@@ -384,63 +335,24 @@ class CatalogViewModel(
         items: List<ReferenceItemModel>,
     ) {
         viewModelScope.launch {
-            if (toolExecutor == null || repository == null) return@launch
-            val response = toolExecutor.executeBulk(tool, items)
-            if (response != null) {
-                if (response.errorMessage != null) {
-                    _uiEvents.emit("Error: ${response.errorMessage}")
-                }
-                if (response.displayMessage != null) {
-                    _uiEvents.emit(response.displayMessage)
-                }
-
-                if (response.action == "UPDATE_ITEMS" && response.bulkUpdates != null) {
-                    response.bulkUpdates.forEach { (itemId, updates) ->
-                        val item = items.find { it.id == itemId }
-                        if (item != null) {
-                            val intermediateItem =
-                                org.edranor.omnix.feature.catalog.presentation.ToolUpdateHelper.applyUpdates(
-                                    item,
-                                    updates,
-                                )
-                            val detailsJsonObject =
-                                kotlinx.serialization.json.JsonObject(
-                                    intermediateItem.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
-                                )
-                            val detailsJsonString = detailsJsonObject.toString()
-
-                            repository.updateReferenceItem(
-                                id = intermediateItem.id,
-                                title = intermediateItem.title,
-                                issueYear = intermediateItem.issueYear,
-                                issueDate = intermediateItem.issueDate,
-                                issueDateNum = intermediateItem.issueDateNum,
-                                faceValue = intermediateItem.faceValue,
-                                faceValueNum = intermediateItem.faceValueNum,
-                                denominationId = intermediateItem.denominationId?.value,
-                                detailsJson = detailsJsonString,
-                                majorVariantRootSourceId = intermediateItem.majorVariantRootSourceId?.value,
-                                majorVariantRootSourceRef = intermediateItem.majorVariantRootSourceRef,
-                                minorVariantRootSourceId = intermediateItem.minorVariantRootSourceId?.value,
-                                minorVariantRootSourceRef = intermediateItem.minorVariantRootSourceRef,
-                                overprintRootSourceId = intermediateItem.overprintRootSourceId?.value,
-                                overprintRootSourceRef = intermediateItem.overprintRootSourceRef,
-                                catalogs = intermediateItem.allCatalogs,
-                            )
-                        }
-                    }
-                    _uiEvents.emit("Updated ${response.bulkUpdates.size} items")
-                    refreshTrigger.value += 1
-                }
+            val useCase = executeToolUseCase ?: return@launch
+            val result = useCase.executeBulk(tool, items)
+            result.errorMessage?.let { _uiEvents.emit("Error: $it") }
+            result.displayMessage?.let { _uiEvents.emit(it) }
+            if (result.updatedCount > 0) {
+                _uiEvents.emit("Updated ${result.updatedCount} items")
+                refreshTrigger.value += 1
             }
         }
     }
 
+    /** Executes a custom tool in bulk across a collection of reference items. */
     fun executeToolOnMultiple(
         tool: CustomTool,
         items: List<ReferenceItemModel>,
     ) = processIntent(CatalogIntent.ExecuteToolOnMultiple(tool, items))
 
+    /** Returns autocomplete field value suggestions for a query. */
     suspend fun getFieldSuggestions(
         field: String,
         queryString: String,
@@ -450,12 +362,12 @@ class CatalogViewModel(
     }
 
     private fun handleLoadVariants(
-        type: String,
+        type: VariantType,
         sourceId: String,
         sourceRef: String,
-        flowProvider: (String, String) -> kotlinx.coroutines.flow.Flow<List<ReferenceItemModel>>?,
+        flowProvider: (String, String) -> Flow<List<ReferenceItemModel>>?,
     ) {
-        val key = "${type}_${sourceId}_$sourceRef"
+        val key = type.cacheKey(sourceId, sourceRef)
         if (_state.value.variantCache.containsKey(key)) return
         viewModelScope.launch {
             flowProvider(sourceId, sourceRef)?.collect { list ->
@@ -464,39 +376,46 @@ class CatalogViewModel(
         }
     }
 
+    /** Loads variants of the specified [type] for an item. */
+    fun loadVariants(
+        type: VariantType,
+        sourceId: String,
+        sourceRef: String,
+    ) = processIntent(CatalogIntent.LoadVariants(type, sourceId, sourceRef))
+
+    /** Loads major variants for an item. */
     fun loadMajorVariants(
         sourceId: String,
         sourceRef: String,
-    ) = processIntent(CatalogIntent.LoadMajorVariants(sourceId, sourceRef))
+    ) = loadVariants(VariantType.MAJOR, sourceId, sourceRef)
 
+    /** Loads minor variants for an item. */
     fun loadMinorVariants(
         sourceId: String,
         sourceRef: String,
-    ) = processIntent(CatalogIntent.LoadMinorVariants(sourceId, sourceRef))
+    ) = loadVariants(VariantType.MINOR, sourceId, sourceRef)
 
+    /** Loads overprint variants for an item. */
     fun loadOverprintVariants(
         sourceId: String,
         sourceRef: String,
-    ) = processIntent(CatalogIntent.LoadOverprintVariants(sourceId, sourceRef))
-
-    private suspend fun getAllItemsForExport(catId: String): List<ReferenceItemModel> {
-        val query = _state.value.searchQuery
-        val limit = Long.MAX_VALUE
-        return repository?.searchReferenceItemsPaged(query, limit, 0, catId)?.firstOrNull() ?: emptyList()
-    }
+    ) = loadVariants(VariantType.OVERPRINT, sourceId, sourceRef)
 
     private fun handleDeleteAllMatchingItems(
         onSuccess: (() -> Unit)?,
         onError: ((String) -> Unit)?,
     ) {
         val catId = _state.value.activeCategoryId ?: return
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+        val query = _state.value.searchQuery
+        viewModelScope.launch {
             try {
-                val allItems = getAllItemsForExport(catId)
-                repository?.deleteReferenceItems(allItems.map { it.id })
-                refreshTrigger.value += 1
-                onSuccess?.invoke()
-            } catch (e: kotlinx.coroutines.CancellationException) {
+                val deleteUseCase = deleteCatalogItemsUseCase
+                if (deleteUseCase != null) {
+                    deleteUseCase.deleteAllMatching(catId, query)
+                    refreshTrigger.value += 1
+                    onSuccess?.invoke()
+                }
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 onError?.invoke("Cannot delete some items: they are currently in your inventory.")
@@ -504,34 +423,33 @@ class CatalogViewModel(
         }
     }
 
+    /** Deletes all items matching current active filter query in the active category. */
     fun deleteAllMatchingItems(
         onSuccess: (() -> Unit)? = null,
         onError: ((String) -> Unit)? = null,
     ) = processIntent(CatalogIntent.DeleteAllMatchingItems(onSuccess, onError))
 
+    /** Exports current catalog search results to CSV format. */
     suspend fun exportCsv(): String? {
         val catId = _state.value.activeCategoryId ?: return null
-        val query = _state.value.searchQuery
-        val sortQueryStr = _state.value.sortQuery
-        return exportUseCases?.exportCsv(catId, query, sortQueryStr)
+        return exportUseCases?.exportCsv(catId, _state.value.searchQuery, _state.value.sortQuery)
     }
 
+    /** Exports current catalog search results to JSON format. */
     suspend fun exportJson(includeImages: Boolean = true): String? {
         val catId = _state.value.activeCategoryId ?: return null
-        val query = _state.value.searchQuery
-        val sortQueryStr = _state.value.sortQuery
-        return exportUseCases?.exportJson(catId, query, sortQueryStr, includeImages)
+        return exportUseCases?.exportJson(catId, _state.value.searchQuery, _state.value.sortQuery, includeImages)
     }
 
     private fun handleSaveImage(
         itemId: String,
         imageData: ByteArray,
     ) {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+        viewModelScope.launch {
             try {
                 imageManagementUseCases?.saveImage(itemId, imageData)
                 refreshTrigger.value += 1
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -539,14 +457,14 @@ class CatalogViewModel(
         }
     }
 
+    /** Saves a newly dropped or selected image for a reference item. */
     fun saveImage(
         itemId: String,
         imageData: ByteArray,
     ) = processIntent(CatalogIntent.SaveImage(itemId, imageData))
 
-    suspend fun loadImageBlob(id: String): ByteArray? {
-        return repository?.getImageBlob(id)
-    }
+    /** Loads raw image binary blob data by its hash or identifier. */
+    suspend fun loadImageBlob(id: String): ByteArray? = repository?.getImageBlob(id)
 
     private fun handleDeleteReferenceItem(
         id: String,
@@ -554,9 +472,9 @@ class CatalogViewModel(
     ) {
         viewModelScope.launch {
             try {
-                repository?.deleteReferenceItem(id)
+                deleteCatalogItemsUseCase?.deleteReferenceItem(id)
                 refreshTrigger.value += 1
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 onError?.invoke("Cannot delete item: it is currently in your inventory.")
@@ -564,124 +482,48 @@ class CatalogViewModel(
         }
     }
 
+    /** Deletes an individual reference item from the catalog. */
     fun deleteReferenceItem(
         id: String,
         onError: ((String) -> Unit)? = null,
     ) = processIntent(CatalogIntent.DeleteReferenceItem(id, onError))
 
-    suspend fun getOrphanKeys(): List<String> =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val categoryId = _state.value.activeCategoryId ?: return@withContext emptyList()
-            val allKeys = repository?.getDynamicKeysForCategory(categoryId) ?: emptySet()
-            val category = categoriesRepository?.getCategoryById(categoryId) ?: return@withContext emptyList()
-            val existingKeys =
-                try {
-                    if (category.schemaDefinition.isNotBlank() && category.schemaDefinition != "[]") {
-                        coreSchemaManager.parseSchema(category.schemaDefinition).map { it.name.lowercase() }.toSet()
-                    } else {
-                        emptySet()
-                    }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    emptySet()
-                }
-            allKeys.filter { it.lowercase() !in existingKeys }.sorted()
-        }
+    /** Retrieves json keys present in items that are not in the active category schema. */
+    suspend fun getOrphanKeys(): List<String> = categorySchemaUseCases.getOrphanKeys(_state.value.activeCategoryId)
 
-    fun getCategorySchema(): List<org.edranor.omnix.feature.catalog.domain.FieldDefinition> {
-        val categoryId = _state.value.activeCategoryId ?: return emptyList()
-        val category = categoriesRepository?.getCategoryById(categoryId) ?: return emptyList()
-        return try {
-            if (category.schemaDefinition.isNotBlank()) {
-                val raw = coreSchemaManager.parseSchema(category.schemaDefinition)
-                coreSchemaManager.normalizeCategorySchema(raw)
-            } else {
-                emptyList()
-            }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptyList()
-        }
+    /** Retrieves the active category's field definitions list. */
+    fun getCategorySchema(): List<FieldDefinition> = categorySchemaUseCases.getCategorySchema(_state.value.activeCategoryId)
+
+    private fun handleUpdateCategorySchema(newSchema: List<FieldDefinition>) {
+        categorySchemaUseCases.updateCategorySchema(_state.value.activeCategoryId, newSchema)
     }
 
-    private fun handleUpdateCategorySchema(newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) {
-        val categoryId = _state.value.activeCategoryId ?: return
-        val category = categoriesRepository?.getCategoryById(categoryId) ?: return
-
-        val newSchemaStr =
-            kotlinx.serialization.json.Json.encodeToString(
-                kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
-                newSchema,
-            )
-        categoriesRepository.updateCategory(
-            id = category.id,
-            code = category.code,
-            name = category.name,
-            schemaDefinition = newSchemaStr,
-            defaultCatalogId = category.defaultCatalogId,
-        )
-    }
-
-    fun updateCategorySchema(newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) =
-        processIntent(
-            CatalogIntent.UpdateCategorySchema(newSchema),
-        )
+    /** Updates the schema definition of the active category. */
+    fun updateCategorySchema(newSchema: List<FieldDefinition>) = processIntent(CatalogIntent.UpdateCategorySchema(newSchema))
 
     private fun handleTriggerReapplySchema() {
         viewModelScope.launch {
-            val categoryId = _state.value.activeCategoryId ?: return@launch
-            val category = categoriesRepository?.getCategoryById(categoryId) ?: return@launch
-            val schemaStr = category.schemaDefinition
-            val schema =
-                try {
-                    if (schemaStr.isNotBlank()) {
-                        val raw = coreSchemaManager.parseSchema(schemaStr)
-                        coreSchemaManager.normalizeCategorySchema(raw)
-                    } else {
-                        emptyList()
-                    }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    emptyList()
-                }
-
-            repository?.reapplySchemaToCategory(categoryId, schema)
+            categorySchemaUseCases.triggerReapplySchema(_state.value.activeCategoryId)
         }
     }
 
+    /** Reapplies the current category schema across existing items. */
     fun triggerReapplySchema() = processIntent(CatalogIntent.TriggerReapplySchema)
 
     private fun handleSaveCategorySchemaAsBlueprint(
-        newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+        newSchema: List<FieldDefinition>,
         onSuccess: () -> Unit,
     ) {
-        val categoryId = _state.value.activeCategoryId ?: return
-        val category = categoriesRepository?.getCategoryById(categoryId) ?: return
-
-        val newSchemaStr =
-            kotlinx.serialization.json.Json.encodeToString(
-                kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
-                newSchema,
-            )
-        categoriesRepository.updateCategory(
-            id = category.id,
-            code = category.code,
-            name = category.name,
-            schemaDefinition = newSchemaStr,
-            defaultCatalogId = category.defaultCatalogId,
-        )
-
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            kotlinx.coroutines.delay(100)
+        viewModelScope.launch {
+            categorySchemaUseCases.saveCategorySchemaAsBlueprint(_state.value.activeCategoryId, newSchema)
+            delay(100)
             onSuccess()
         }
     }
 
+    /** Persists the active category schema as a reusable layout blueprint. */
     fun saveCategorySchemaAsBlueprint(
-        newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+        newSchema: List<FieldDefinition>,
         onSuccess: () -> Unit = {},
     ) = processIntent(CatalogIntent.SaveCategorySchemaAsBlueprint(newSchema, onSuccess))
 }

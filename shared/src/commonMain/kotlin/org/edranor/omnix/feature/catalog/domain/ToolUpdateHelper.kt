@@ -1,0 +1,99 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+@file:Suppress("ktlint:standard:max-line-length")
+
+package org.edranor.omnix.feature.catalog.domain
+
+/**
+ * Helper for merging property and detail updates produced by tools into a [ReferenceItemModel].
+ */
+object ToolUpdateHelper {
+    /**
+     * Applies key-value updates to core properties and dynamic detail attributes of an item.
+     *
+     * @param item The source reference item model.
+     * @param updates Map of updated property names to string values.
+     * @return Updated copy of [ReferenceItemModel].
+     */
+    fun applyUpdates(
+        item: ReferenceItemModel,
+        updates: Map<String, String>,
+    ): ReferenceItemModel {
+        val existingMap =
+            item.details
+                .filterKeys { it != "_user_added_keys" }
+                .toMutableMap()
+
+        var newTitle = item.title
+        var newIssueDate = item.issueDate
+        var newFaceValue = item.faceValue
+        var newFaceValueNum = item.faceValueNum
+        var newDenominationText = item.denominationName
+
+        val internalKeys =
+            setOf(
+                "title",
+                "issue_date",
+                "face_value",
+                "face_value_num",
+                "denomination_name",
+                "new_image_base64",
+                "new_image_is_alt_image",
+                "_user_added_keys",
+            )
+
+        updates.forEach { (k, v) ->
+            when (k) {
+                "title" -> newTitle = v
+                "issue_date" -> newIssueDate = v
+                "face_value" -> newFaceValue = v
+                "face_value_num" -> newFaceValueNum = v.toDoubleOrNull()
+                "denomination_name" -> newDenominationText = v
+                "new_image_base64", "new_image_is_alt_image", "_user_added_keys" -> { /* Ignore, handled separately */ }
+                else -> existingMap[k] = v
+            }
+        }
+
+        val existingUserAddedKeys =
+            item.details["_user_added_keys"]?.let {
+                it.split(",").map { key -> key.trim() }.filter { key -> key.isNotBlank() }.toSet()
+            } ?: emptySet()
+
+        val newlyAddedKeys =
+            updates.keys.filter {
+                !item.details.containsKey(it) && it !in internalKeys
+            }
+        val finalUserAddedKeys = existingUserAddedKeys + newlyAddedKeys
+
+        val updatedDetails =
+            existingMap.toMutableMap().apply {
+                if (finalUserAddedKeys.isNotEmpty()) {
+                    put("_user_added_keys", finalUserAddedKeys.joinToString(","))
+                }
+            }
+
+        return item.copy(
+            title = newTitle,
+            issueDate = newIssueDate,
+            faceValue = newFaceValue,
+            faceValueNum = newFaceValueNum,
+            denominationName = newDenominationText,
+            details = updatedDetails,
+        )
+    }
+}

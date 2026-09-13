@@ -37,6 +37,36 @@ fun DetailLayoutSettingsPanel(
 ) {
     var layoutElements by remember(detailSettings) { mutableStateOf(detailSettings.layoutElements) }
 
+    val effectiveAllFields =
+        remember(allFields) {
+            val hasUuid =
+                allFields.any { field ->
+                    field.core_mapping?.equals("id", ignoreCase = true) == true ||
+                        field.name.equals("Item UUID", ignoreCase = true) ||
+                        field.name.equals("id", ignoreCase = true) ||
+                        field.name.equals("uuid", ignoreCase = true) ||
+                        field.name.equals("item_uuid", ignoreCase = true) ||
+                        field.name.equals("item id", ignoreCase = true) ||
+                        field.name.equals("item_id", ignoreCase = true)
+                }
+            if (!hasUuid) {
+                val itemUuidDef =
+                    org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.find {
+                        it.core_mapping == "id"
+                    } ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                        name = "Item UUID",
+                        label = "Item UUID",
+                        type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                        core_mapping = "id",
+                        read_only = true,
+                        import_aliases = listOf("id", "uuid", "item_uuid", "item id"),
+                    )
+                allFields + itemUuidDef
+            } else {
+                allFields
+            }
+        }
+
     var showHeadingFormulaEditor by remember { mutableStateOf(false) }
     var showSubHeadingFormulaEditor by remember { mutableStateOf(false) }
 
@@ -173,7 +203,7 @@ fun DetailLayoutSettingsPanel(
                         FormulaEditorDialog(
                             initialTemplate = detailSettings.variantHeadingExpression ?: "",
                             availableFields =
-                                baseSchema.filter {
+                                (baseSchema + effectiveAllFields).distinctBy { it.name.lowercase() }.filter {
                                     true && it.name !in listOf("major_variant", "minor_variant", "overprint", "variant")
                                 }.map { it.name }.sortedBy { it.lowercase() },
                             onDismissRequest = { showHeadingFormulaEditor = false },
@@ -190,7 +220,7 @@ fun DetailLayoutSettingsPanel(
                         FormulaEditorDialog(
                             initialTemplate = detailSettings.variantSubHeadingExpression ?: "",
                             availableFields =
-                                baseSchema.filter {
+                                (baseSchema + effectiveAllFields).distinctBy { it.name.lowercase() }.filter {
                                     true && it.name !in listOf("major_variant", "minor_variant", "overprint", "variant")
                                 }.map { it.name }.sortedBy { it.lowercase() },
                             onDismissRequest = { showSubHeadingFormulaEditor = false },
@@ -208,7 +238,7 @@ fun DetailLayoutSettingsPanel(
             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
 
             LayoutElementsEditor(
-                allFields = allFields,
+                allFields = effectiveAllFields,
                 layoutElements = layoutElements,
                 onUpdateLayoutElements = { newLayout ->
                     layoutElements = newLayout

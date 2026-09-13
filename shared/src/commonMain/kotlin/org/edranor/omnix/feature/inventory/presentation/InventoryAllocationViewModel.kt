@@ -9,17 +9,25 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
-import org.edranor.omnix.feature.inventory.data.InventoryRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.domain.InventoryFieldDefinition
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.feature.referencedata.data.ConditionsRepository
+import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 
+/**
+ * UI state for allocating or editing an inventory item.
+ *
+ * @property inventorySchema Dynamic schema fields for inventory items of the current category.
+ * @property editingItem The inventory item currently loaded for editing, or null when creating a new allocation.
+ * @property conditions Available condition grade definitions.
+ * @property locations Available storage locations.
+ */
 data class InventoryAllocationViewState(
     val inventorySchema: List<InventoryFieldDefinition> = emptyList(),
     val editingItem: InventoryItemModel? = null,
@@ -27,11 +35,17 @@ data class InventoryAllocationViewState(
     val locations: List<LocationModel> = emptyList(),
 )
 
+/**
+ * User intents supported by [InventoryAllocationViewModel].
+ */
 sealed interface InventoryAllocationIntent {
+    /** Loads the inventory schema appropriate for the referenced catalog item. */
     data class LoadSchemaForReferenceItem(val referenceItemId: String) : InventoryAllocationIntent
 
+    /** Loads an existing inventory item for editing. */
     data class LoadItemForEditing(val inventoryItemId: String) : InventoryAllocationIntent
 
+    /** Allocates and saves a new inventory item. */
     data class AllocateItem(
         val referenceItemId: String,
         val status: InventoryStatus,
@@ -42,6 +56,7 @@ sealed interface InventoryAllocationIntent {
         val locationQuantities: List<InventoryItemLocationQuantityModel>,
     ) : InventoryAllocationIntent
 
+    /** Updates an existing inventory item. */
     data class UpdateItem(
         val inventoryItemId: String,
         val referenceItemId: String?,
@@ -54,16 +69,31 @@ sealed interface InventoryAllocationIntent {
     ) : InventoryAllocationIntent
 }
 
+/**
+ * Internal actions for state reductions within [InventoryAllocationViewModel].
+ */
 sealed interface InventoryAllocationAction {
+    /** Updates the inventory schema in state. */
     data class SchemaLoaded(val schema: List<InventoryFieldDefinition>) : InventoryAllocationAction
 
+    /** Updates the item being edited in state. */
     data class ItemLoaded(val item: InventoryItemModel?) : InventoryAllocationAction
 
+    /** Updates the available conditions in state. */
     data class ConditionsLoaded(val conditions: List<ConditionModel>) : InventoryAllocationAction
 
+    /** Updates the available locations in state. */
     data class LocationsLoaded(val locations: List<LocationModel>) : InventoryAllocationAction
 }
 
+/**
+ * ViewModel managing allocation, editing, and attribute serialization for physical inventory items.
+ *
+ * @param inventoryRepository Repository for querying and persisting inventory items.
+ * @param conditionsRepository Repository for condition grading definitions.
+ * @param referenceItemsRepository Repository for catalog reference items.
+ * @param categoriesRepository Repository for category definitions and schema configurations.
+ */
 class InventoryAllocationViewModel(
     private val inventoryRepository: InventoryRepository,
     private val conditionsRepository: ConditionsRepository,
@@ -73,6 +103,10 @@ class InventoryAllocationViewModel(
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     private val _state = MutableStateFlow(InventoryAllocationViewState())
+
+    /**
+     * Flow of the allocation view state.
+     */
     val state: StateFlow<InventoryAllocationViewState> = _state.asStateFlow()
 
     init {
@@ -89,6 +123,11 @@ class InventoryAllocationViewModel(
         }
     }
 
+    /**
+     * Processes an [InventoryAllocationIntent] to load schemas, items, or persist allocations.
+     *
+     * @param intent The allocation intent to process.
+     */
     fun processIntent(intent: InventoryAllocationIntent) {
         when (intent) {
             is InventoryAllocationIntent.LoadSchemaForReferenceItem -> loadSchemaForReferenceItem(intent.referenceItemId)
@@ -219,6 +258,12 @@ class InventoryAllocationViewModel(
         }.toString()
     }
 
+    /**
+     * Parses a serialized JSON string representing custom inventory attributes into a key-value map.
+     *
+     * @param jsonStr The serialized JSON attribute string.
+     * @return Map of attribute names to their string values.
+     */
     fun parseCustomAttributes(jsonStr: String?): Map<String, String> {
         if (jsonStr.isNullOrBlank()) return emptyMap()
         return try {

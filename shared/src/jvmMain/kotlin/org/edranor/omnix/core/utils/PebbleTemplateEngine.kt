@@ -21,6 +21,9 @@ import io.pebbletemplates.pebble.PebbleEngine
 import io.pebbletemplates.pebble.loader.StringLoader
 import java.io.StringWriter
 
+/**
+ * Template engine implementation powered by Pebble for JVM/Desktop environments.
+ */
 class PebbleTemplateEngine : TemplateEngine {
     private val engine =
         PebbleEngine.Builder()
@@ -28,6 +31,13 @@ class PebbleTemplateEngine : TemplateEngine {
             .strictVariables(false)
             .build()
 
+    /**
+     * Renders a Pebble template string using the supplied context attributes.
+     *
+     * @param templateContent The template source string.
+     * @param context Mapping of variable names to their corresponding values.
+     * @return The evaluated output string, or an error message if rendering fails.
+     */
     override fun render(
         templateContent: String,
         context: Map<String, Any?>,

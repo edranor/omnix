@@ -19,6 +19,14 @@ import org.edranor.omnix.ui.components.InfoDialog
 import java.io.File
 import java.util.prefs.Preferences
 
+/**
+ * Main desktop application composable hosting the primary navigation, top bar,
+ * dialogs, database initialization, and view models for Omnix on desktop.
+ *
+ * @param appOrchestrator Orchestrator managing database lifecycle, backups, and file choices.
+ * @param appSettingsPrefs System preferences for desktop application settings.
+ * @param onExitRequested Callback invoked when the user requests application termination.
+ */
 @Composable
 fun FrameWindowScope.DesktopApp(
     appOrchestrator: AppOrchestrator,
@@ -83,19 +91,13 @@ fun FrameWindowScope.DesktopApp(
                     val dialog = java.awt.FileDialog(window, "Select ANY image to import its ENTIRE folder", java.awt.FileDialog.LOAD)
                     dialog.isMultipleMode = true
                     dialog.isVisible = true
-                    val selectedFiles = dialog.files ?: emptyArray()
-                    if (selectedFiles.isNotEmpty()) {
-                        val imagesToProcess =
-                            if (selectedFiles.size == 1) {
-                                selectedFiles.first().parentFile?.listFiles()?.filter {
-                                    it.isFile && it.extension.lowercase() in listOf("jpg", "jpeg", "png", "webp")
-                                } ?: emptyList()
-                            } else {
-                                selectedFiles.filter { it.isFile && it.extension.lowercase() in listOf("jpg", "jpeg", "png", "webp") }
-                            }
-                        if (imagesToProcess.isNotEmpty()) {
-                            bulkImportFiles = imagesToProcess
-                        }
+                    val selectedFiles = dialog.files
+                    val imagesToProcess =
+                        org.edranor.omnix.feature.catalog.domain.BulkImportFileFilter.resolveImagesToProcess(
+                            selectedFiles,
+                        )
+                    if (imagesToProcess.isNotEmpty()) {
+                        bulkImportFiles = imagesToProcess
                     }
                 },
                 onBackupRequested = {
@@ -191,14 +193,10 @@ fun FrameWindowScope.DesktopApp(
                 }
 
                 if (showSwitchDatabaseDialog) {
-                    val dbDir = appOrchestrator.getDatabaseWorkspaceDir()
                     val currentDb = appSettingsPrefs.get("active_database_name", "omnix.db")
                     val files =
                         remember(dbFilesRefreshTrigger) {
-                            File(dbDir).listFiles {
-                                    f ->
-                                f.extension == "db"
-                            }?.map { it.name } ?: emptyList()
+                            appOrchestrator.getAvailableDatabases()
                         }
                     SwitchDatabaseDialog(
                         availableDatabases = files,
@@ -217,23 +215,17 @@ fun FrameWindowScope.DesktopApp(
                 }
 
                 if (showDeleteDatabaseDialog) {
-                    val dbDir = appOrchestrator.getDatabaseWorkspaceDir()
                     val currentDb = appSettingsPrefs.get("active_database_name", "omnix.db")
                     val files =
                         remember(dbFilesRefreshTrigger) {
-                            File(dbDir).listFiles {
-                                    f ->
-                                f.extension == "db"
-                            }?.map { it.name } ?: emptyList()
+                            appOrchestrator.getAvailableDatabases()
                         }
                     DeleteDatabaseDialog(
                         availableDatabases = files,
                         currentDatabase = currentDb,
                         onDismiss = { showDeleteDatabaseDialog = false },
                         onDatabaseDeleted = { db ->
-                            val dbFile = File(dbDir, db)
-                            if (dbFile.exists()) {
-                                dbFile.delete()
+                            if (appOrchestrator.deleteDatabase(db)) {
                                 dbFilesRefreshTrigger++
                             }
                             showDeleteDatabaseDialog = false
@@ -242,12 +234,10 @@ fun FrameWindowScope.DesktopApp(
                 }
 
                 if (showImportDialog) {
-                    val transferDir = appOrchestrator.getTransferLocation()
                     val files =
-                        File(transferDir).listFiles {
-                                f ->
-                            f.extension == "csv" || f.extension == "json"
-                        }?.map { it.name } ?: emptyList()
+                        remember(showImportDialog) {
+                            appOrchestrator.getAvailableImportFiles()
+                        }
                     val customScriptsList =
                         remember(showImportDialog) {
                             if (showImportDialog) customScriptRepo.getAllScripts() else emptyList()

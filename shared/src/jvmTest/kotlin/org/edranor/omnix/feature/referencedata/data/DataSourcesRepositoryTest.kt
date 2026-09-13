@@ -92,8 +92,8 @@ class DataSourcesRepositoryTest {
             // Insert a reference item pointing to src4
             database.collectiblesQueries.insertReferenceItem(
                 id = "ref1",
-                source_id = "src4",
-                source_ref = "ref1_source",
+                data_source_id = "src4",
+                data_source_item_id = "ref1_source",
                 category_id = "cat1",
                 country_id = null,
                 title = "Title",
@@ -103,12 +103,6 @@ class DataSourcesRepositoryTest {
                 face_value = null,
                 face_value_num = null,
                 denomination_id = null,
-                major_variant_root_source_id = null,
-                major_variant_root_source_ref = null,
-                minor_variant_root_source_id = null,
-                minor_variant_root_source_ref = null,
-                overprint_root_source_id = null,
-                overprint_root_source_ref = null,
                 details = "{}",
             )
 

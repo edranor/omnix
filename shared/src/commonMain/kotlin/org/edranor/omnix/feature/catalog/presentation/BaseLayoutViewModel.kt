@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:property-naming")
+
 package org.edranor.omnix.feature.catalog.presentation
 
 import androidx.lifecycle.ViewModel
@@ -9,14 +11,24 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.edranor.omnix.data.repository.DatabaseSettingsRepository
-import org.edranor.omnix.data.repository.SettingsRepository
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
+import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.ui.components.table.LayoutSettingsManager
 import org.edranor.omnix.ui.components.table.LayoutState
 import org.edranor.omnix.ui.components.table.TableColumn
 
+/**
+ * Base ViewModel providing shared layout state management, blueprint persistence,
+ * dynamic field discovery, and column customization across Catalog and Inventory views.
+ *
+ * @param settingsRepository Multiplatform preferences repository.
+ * @param databaseSettingsRepository Database-backed preferences repository.
+ * @param repository Reference items repository.
+ * @param categoriesRepository Categories repository.
+ * @param coreSchemaManager System collectible schema manager.
+ */
 @Suppress("TooManyFunctions")
 abstract class BaseLayoutViewModel(
     protected val settingsRepository: SettingsRepository?,
@@ -29,7 +41,7 @@ abstract class BaseLayoutViewModel(
 
     protected val activeCategoryId = MutableStateFlow<String?>(null)
 
-    @Suppress("VariableNaming")
+    @Suppress("VariableNaming", "ktlint:standard:property-naming")
     protected val _state = MutableStateFlow(LayoutState())
     val state: StateFlow<LayoutState> = _state.asStateFlow()
 
@@ -41,6 +53,11 @@ abstract class BaseLayoutViewModel(
 
     protected open val extraAvailableStaticColumns: List<TableColumn> = emptyList()
 
+    /**
+     * Updates the active category filter and reloads corresponding layout settings.
+     *
+     * @param categoryId Identifier of the selected category, or null for all categories.
+     */
     fun setActiveCategory(categoryId: String?) {
         if (activeCategoryId.value != categoryId) {
             activeCategoryId.value = categoryId
@@ -179,6 +196,11 @@ abstract class BaseLayoutViewModel(
         }
     }
 
+    /**
+     * Inspects stored item records to discover previously unindexed dynamic JSON keys.
+     *
+     * @param onComplete Callback receiving the total count of discovered keys and the count of newly added columns.
+     */
     fun discoverDynamicFields(onComplete: (total: Int, new: Int) -> Unit = { _, _ -> }) {
         repository?.let { repo ->
             viewModelScope.launch {
@@ -255,6 +277,12 @@ abstract class BaseLayoutViewModel(
         }
     }
 
+    /**
+     * Persists the active column layout blueprint as the category default template.
+     *
+     * @param onSuccess Callback invoked when saving completes successfully.
+     * @param onError Callback invoked with an error description upon failure.
+     */
     fun saveCurrentLayoutAsDefault(
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {},

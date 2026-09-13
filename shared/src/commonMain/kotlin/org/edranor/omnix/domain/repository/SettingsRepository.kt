@@ -1,0 +1,172 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.domain.repository
+
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Domain interface for managing device-specific settings.
+ */
+interface SettingsRepository {
+    /** Observable state of the UI font scaling factor. */
+    val fontScaleMultiplier: StateFlow<Float>
+
+    /** Observable state of the currently active database filename. */
+    val activeDatabaseName: StateFlow<String>
+
+    /** Updates the name of the active database. */
+    fun updateActiveDatabaseName(name: String)
+
+    /** Updates the font scale multiplier for UI text elements. */
+    fun updateFontScaleMultiplier(scale: Float)
+
+    /** Observable state of the default directory for database backups. */
+    val defaultBackupLocation: StateFlow<String>
+
+    /** Updates the default backup directory path. */
+    fun updateDefaultBackupLocation(path: String)
+
+    /** Observable state of the default directory for layout files. */
+    val defaultLayoutsLocation: StateFlow<String>
+
+    /** Updates the default layouts directory path. */
+    fun updateDefaultLayoutsLocation(path: String)
+
+    /** Observable state of the default directory for import/export file transfers. */
+    val defaultTransferLocation: StateFlow<String>
+
+    /** Updates the default transfer directory path. */
+    fun updateDefaultTransferLocation(path: String)
+
+    /** Observable state of the directory used for editor documents. */
+    val editorDocumentsLocation: StateFlow<String>
+
+    /** Updates the editor documents directory path. */
+    fun updateEditorDocumentsLocation(path: String)
+
+    /** Observable state of the default database workspace directory. */
+    val defaultDatabaseLocation: StateFlow<String>
+
+    /** Updates the default database workspace directory path. */
+    fun updateDefaultDatabaseLocation(path: String)
+
+    /** Observable state of the last selected album ID in the reports feature. */
+    val lastSelectedAlbumId: StateFlow<String>
+
+    /** Updates the last selected album ID. */
+    fun updateLastSelectedAlbumId(id: String)
+
+    /** Observable state of the last selected page ID in the album editor. */
+    val lastSelectedPageId: StateFlow<String>
+
+    /** Updates the last selected album page ID. */
+    fun updateLastSelectedPageId(id: String)
+
+    /** Observable state of the file path to the AlbumEasy binary. */
+    val albumEasyPath: StateFlow<String>
+
+    /** Updates the file path to the AlbumEasy executable. */
+    fun updateAlbumEasyPath(path: String)
+
+    /** Observable state of the file path to the external text editor binary. */
+    val textEditorPath: StateFlow<String>
+
+    /** Updates the file path to the external text editor executable. */
+    fun updateTextEditorPath(path: String)
+
+    /** Observable state of the directory path containing report and album templates. */
+    val templatesLocation: StateFlow<String>
+
+    /** Updates the templates directory path. */
+    fun updateTemplatesLocation(path: String)
+
+    /** Observable state of the output directory where generated AlbumEasy files are stored. */
+    val albumEasyOutputLocation: StateFlow<String>
+
+    /** Updates the AlbumEasy output directory path. */
+    fun updateAlbumEasyOutputLocation(path: String)
+
+    /** Observable state determining if tags should appear as a dedicated tab. */
+    val showTagsAsTab: StateFlow<Boolean>
+
+    /** Updates whether tags are displayed as a dedicated tab. */
+    fun updateShowTagsAsTab(show: Boolean)
+
+    /** Observable state determining if catalogs should appear as a dedicated tab. */
+    val showCatalogsAsTab: StateFlow<Boolean>
+
+    /** Updates whether catalogs are displayed as a dedicated tab. */
+    fun updateShowCatalogsAsTab(show: Boolean)
+
+    /** Observable state of the default template filename for new albums. */
+    val defaultAlbumTemplate: StateFlow<String>
+
+    /** Updates the default template filename for albums. */
+    fun updateDefaultAlbumTemplate(template: String)
+
+    /** Observable state of the last active category ID selected in the catalog. */
+    val lastActiveCategoryId: StateFlow<String>
+
+    /** Updates the last active category ID. */
+    fun updateLastActiveCategoryId(id: String)
+
+    /** Observable state of the last search query string entered in the catalog search bar. */
+    val lastSearchQuery: StateFlow<String>
+
+    /** Updates the last search query string. */
+    fun updateLastSearchQuery(query: String)
+
+    /** Observable state of the last sort expression entered in the catalog. */
+    val lastSortQuery: StateFlow<String>
+
+    /** Updates the last sort query string. */
+    fun updateLastSortQuery(query: String)
+
+    /** Set of all setting keys currently persisted. */
+    val keys: Set<String>
+
+    /**
+     * Retrieves the setting value for the given key, falling back to [defaultValue] if absent.
+     *
+     * @param key Setting key.
+     * @param defaultValue Fallback string.
+     * @return Setting string value.
+     */
+    fun getSetting(
+        key: String,
+        defaultValue: String = "",
+    ): String
+
+    /**
+     * Removes the setting entry for the given key.
+     *
+     * @param key Setting key to delete.
+     */
+    fun removeSetting(key: String)
+
+    /**
+     * Stores or updates a setting key-value pair.
+     *
+     * @param key Setting key.
+     * @param value Setting value.
+     */
+    fun upsertSetting(
+        key: String,
+        value: String,
+    )
+}

@@ -27,28 +27,61 @@ Dependencies always point *inward*. The UI knows about the Presentation layer, t
 
 1. **`data` (Data Layer):**
    
-   * Contains Repositories (e.g., `SettingsRepository`, `CategoriesRepository`).
-   * Responsible for fetching, mapping, and saving data to/from the SQLDelight `Queries` classes.
+   * Contains concrete Repository implementations (e.g., `ReferenceItemsRepositoryImpl`, `InventoryRepositoryImpl`, `CategoriesRepositoryImpl`).
+   * Responsible for fetching, mapping, and persisting data to/from the SQLDelight `Queries` and database views.
    * *Rule:* Never expose SQLDelight generated models directly to the presentation layer. Map them to Domain Models first.
 
 2. **`domain` (Domain Layer):**
    
-   * Contains Business Models (e.g., `ReferenceItemModel`, `CategoryModel`).
-   * Contains Use Cases and Engines (e.g., `AlbumAutoLayoutEngine`, `FractionalMath`).
-   * *Rule:* This layer must have zero dependencies on the UI, database frameworks, or platform-specific libraries.
+   * Contains Business Models (e.g., `ReferenceItemModel`, `CategoryModel`, `InventoryItemModel`).
+   * Contains **Domain Repository Interfaces** (e.g., `ReferenceItemsRepository`, `InventoryRepository`, `CategoriesRepository`), completely isolating domain logic from database and persistence details.
+   * Contains **Use Cases and Engines** (e.g., `ItemDetailsNavigationUseCase`, `LoadItemVariantsUseCase`, `CategorySchemaUseCases`, `GeneratePagePdfUseCase`, `AlbumAutoLayoutEngine`).
+   * *Rule:* This layer must have zero dependencies on the UI, database frameworks (SQLDelight), or platform-specific libraries.
 
 3. **`presentation` (Presentation / ViewModel Layer):**
    
-   * Contains ViewModels (e.g., `CatalogViewModel`, `SchemaEditorViewModel`).
-   * Injects Repositories via constructor injection (managed by Koin).
+   * Contains ViewModels (e.g., `CatalogViewModel`, `ItemDetailsViewModel`, `SchemaEditorViewModel`).
+   * Injects Domain Repository interfaces and Use Cases via constructor injection (managed by Koin).
    * Responsible for hoisting state using `MutableStateFlow` and handling user intents.
-   * *Rule:* ViewModels should never hold references to UI components or Composables.
+   * *Rule:* ViewModels should never hold references to UI components or Composables, and should delegate complex domain workflows and transformations to Use Cases.
 
 4. **`ui` (User Interface Layer):**
    
    * Contains all `@Composable` functions and Screens.
    * Observes the ViewModel's `StateFlow` via `.collectAsState()`.
    * *Rule:* UI components must **never** inject Repositories directly. Always use a ViewModel to bridge the Data and UI layers.
+
+### Repository Interface Abstraction
+
+All 11 repositories across the codebase expose pure Kotlin interfaces residing in their respective `domain.repository` packages:
+1. `org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository`
+2. `org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository`
+3. `org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository`
+4. `org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository`
+5. `org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository`
+6. `org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository`
+7. `org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository`
+8. `org.edranor.omnix.feature.reports.domain.repository.AlbumRepository`
+9. `org.edranor.omnix.domain.repository.SettingsRepository`
+10. `org.edranor.omnix.domain.repository.DatabaseSettingsRepository`
+11. `org.edranor.omnix.importer.CustomScriptRepository`
+
+Concrete implementations live in `data` packages and are bound to their respective interfaces in Koin (`repositoryModule`).
+
+### Domain Use Case Layer
+
+To prevent ViewModels from becoming monolithic "God ViewModels", complex business orchestration and data mapping have been decomposed into dedicated domain Use Cases:
+- **`ItemDetailsNavigationUseCase`**: Computes next/previous item navigation boundaries, item indices, and transitions across active datasets.
+- **`LoadItemVariantsUseCase`**: Orchestrates variant lookups (major, minor, overprints) and manages variant group caching.
+- **`CategorySchemaUseCases`**: Encapsulates schema validation, field discovery, dynamic derived field evaluation, and schema definition persistence.
+- **`GeneratePagePdfUseCase`**: Manages the AlbumEasy PDF compilation pipeline, temporary script generation, and process execution.
+- **`PageElementMountingUseCase` & `PageElementOperationsUseCase`**: Handles printable album element sequencing, inventory mounting/unmounting, and slot positioning.
+- **`ExecuteToolUseCase` & `UpdateItemDetailsUseCase`**: Handles external tool execution and safe item detail mutations via `ToolUpdateHelper`.
+- **`ItemDetailsAutocompleteUseCase`**: Resolves dictionary providers and query suggestions for countries, publishers, and denominations using `AutocompleteSource`.
+- **`DeleteCatalogItemsUseCase`**: Orchestrates cascaded deletion of catalog reference items and associated inventory/album references.
+- **`SearchUseCases`**: Evaluates query tokens, column aliases, and chip filtering logic.
+- **`ExportUseCases` & `ImageManagementUseCases`**: Manages catalog snapshots (JSON/CSV) and item image blobs.
+- **`BulkImageImportUseCase`**: High-throughput multi-threaded local image discovery, filename pattern parsing, and database synchronization.
 
 ---
 
@@ -64,7 +97,9 @@ Omnix uses a unidirectional data flow pattern.
 
 ## 4. Dependency Injection (Koin)
 
-We use Koin for DI. The dependency tree is configured in `shared/src/commonMain/kotlin/org/edranor/omnix/di/AppModule.kt`.
+We use Koin for DI. The dependency tree is split into modular definitions in `shared/src/commonMain/kotlin/org/edranor/omnix/di/AppModule.kt`:
+- **`appModule`**: Registers UI Use Cases, Exporters, Engines, and all ViewModel factories across Android, iOS, and Desktop.
+- **`repositoryModule`**: Registers all 11 repository implementations mapped strictly to their domain interfaces (e.g., `factory<ReferenceItemsRepository> { ... }`).
 
 **Important Native (iOS) Consideration:**
 When registering ViewModels in `AppModule.kt`, do not use the shorthand `factoryOf(::MyViewModel)`. Because of how Kotlin/Native handles type erasure and nullability, this will cause fatal `NoBeanDefFoundException` crashes on iOS if the ViewModel has nullable parameters.
@@ -117,6 +152,20 @@ Omnix uses `com.russhwolf.settings` to intentionally split app settings:
   * **Windows:** Registry (`HKEY_CURRENT_USER\Software\JavaSoft\Prefs\omnix_settings`)
   * **macOS:** `~/Library/Preferences/com.apple.java.util.prefs.plist`
   * **Linux:** `~/.java/.userPrefs/omnix_settings/prefs.xml`
+
+### Database Views in SQLDelight
+
+To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 query patterns, `Collectibles.sq` defines standard SQL views that project rich composite entities directly at the SQLite level:
+
+1. **`reference_item_view`**: The master projection for catalog reference items. Joins `reference_item` with `category_schema`, `country`, `reference_item_publisher_code`, `publisher`, `reference_item_variant`, and `reference_item_image` (deriving `primary_image_path`). Eliminates separate queries for catalog codes, publisher names, and images.
+2. **`inventory_item_location_view`**: Creates a single unified location stream by performing a `UNION ALL` between physical stock locations (`inventory_item_location_quantity`) and virtual album mounts (`page_element` joined through `printable_page`, `printable_album`, and `location`).
+3. **`inventory_item_view`**: The primary inventory browsing projection. Joins `inventory_item` with `condition_grade`, `reference_item_view`, and aggregates all physical and album locations into a formatted `locations_string` via `GROUP_CONCAT`.
+4. **`category_summary_view`**: Pre-aggregates total reference items, inventory items, owned counts (`status = 'OWNED'`), and wanted counts (`status = 'WANTED'`) grouped by category schema. Powers the high-performance reference data dashboard.
+5. **`printable_page_element_view`**: Denormalizes album page elements by joining `page_element` with `reference_item_view`, `inventory_item`, and `condition_grade`, simplifying the Page Editor UI and AlbumEasy PDF generation.
+6. **`country_summary_view`**: Computes total reference items, inventory counts, owned items, and wanted items grouped per country.
+7. **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
+8. **`location_view`**: Performs hierarchical self-joins on `location` to resolve parent/grandparent relationships and generate a human-readable `full_path` string (e.g., `"Main Cabinet > Binder 1 > Page 3"`).
+9. **`saved_dataset_view`**: Joins `saved_dataset` with `category_schema` to resolve human-readable category names and codes alongside dataset queries.
 
 ---
 
@@ -207,14 +256,34 @@ if __name__ == "__main__":
     process_item()
 ```
 
-## 9. Code Quality & CI/CD
+## 9. Modern Query Building & Search Infrastructure (`DynamicQueryBuilder`)
+
+The catalog querying system provides type-safe, dynamic SQL generation without brittle string concatenation:
+
+### Declarative Column Registry (`QueryColumnRegistry`)
+
+Omnix replaces hardcoded `when` blocks with a centralized, declarative `QueryColumnRegistry`.
+- Each `QueryColumnMapping` pairs an SQL column expression (or SQLite JSON extraction expression) with all recognized aliases (e.g., `country_name` maps to `["country", "country.name", "country_name", "country name"]`).
+- `DynamicQueryBuilder` queries `QueryColumnRegistry.resolveColumn(token)` to resolve any user or UI filter token to its exact SQL expression.
+
+### Strongly-Typed Domain Enums
+
+Domain enums eliminate magic strings throughout search, routing, and autocompletion:
+- **`VariantType`**: Replaces raw string literals (`"major"`, `"minor"`, `"overprint"`) with a typed enum (`VariantType.MAJOR`, `VariantType.MINOR`, `VariantType.OVERPRINT`), providing exhaustive `when` matching across variant queries and badge renderers.
+- **`AutocompleteSource`**: Replaces hardcoded dictionary keys with a typed enum representing autocompletion data providers (`COUNTRY`, `PUBLISHER`, `DENOMINATION`, etc.).
+
+---
+
+## 10. Code Quality & CI/CD
 
 Omnix enforces strict static analysis to maintain a pristine codebase.
 
 * **Ktlint:** Enforces official Kotlin styling rules. Run `./gradlew ktlintFormat` to automatically fix spacing and style violations.
 * **Detekt:** Analyzes the code for code smells and complexity. Run `./gradlew detekt`.
 
-## 10. Layouts and Blueprints Architecture
+---
+
+## 11. Layouts and Blueprints Architecture
 
 Omnix allows users to dynamically configure their grid, list, card, and item details views by adjusting columns, fields, sections, and spacers. Layouts have a fine-grained scope: Catalog grids, Inventory grids, Catalog item details, and Inventory item details are completely separated and independently configured.
 
@@ -223,55 +292,53 @@ Omnix allows users to dynamically configure their grid, list, card, and item det
 The architecture uses a strict 3-tier fallback system to determine what layout configuration is applied to a category:
 
 1. **Local DB Overrides (Tier 1):** The user's active session layout tweaks (e.g., column reordering, adding sections, hiding fields) are saved to the local SQLite database (`system_settings` table) via `LayoutSettingsManager`. **This takes absolute precedence.** Once a user modifies a layout in the app, their Local DB override is used forever for that category and scope.
-2. **External Custom Blueprints (Tier 2):** If no local DB override exists (which only happens when a **new category is created** or the user explicitly clicks "Reset to Blueprint"), `LayoutDefaultsManager` checks the external `~/Documents/Omnix/Blueprints/` folder for a user-provided `<category>_layouts.json` file.
-3. **Compiled Fallbacks (Tier 3):** If no external JSON file is present in the Blueprints directory, it safely falls back to a baked-in compiled mapping found in `SysCategoryDefaults.kt` (`SysCategoryDefaults.FALLBACKS`).
+2. **External Custom Blueprints (Tier 2):** If no local DB override exists (which happens when a **new category is created** or the user explicitly clicks "Reset to Blueprint"), `LayoutDefaultsManager` checks the external `~/Documents/Omnix/Blueprints/` folder for a user-provided `<category>_layouts.json` file.
+3. **Compiled Factory Blueprints (Tier 3):** If no external JSON file is present in the Blueprints directory, the system safely falls back to compiled JSON blueprints defined in `SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS` (e.g. `STAMPS_LAYOUT_BLUEPRINTS`, `COINS_LAYOUT_BLUEPRINTS`, `BANKNOTES_LAYOUT_BLUEPRINTS`, and `GENERIC_LAYOUTS`).
 
-*Note: Layout blueprints (Tiers 2 & 3) are ONLY invoked to seed the layout upon initial category creation. After that, any user tweaks are saved to Tier 1 and will shadow the blueprints.*
+*Note: Layout blueprints (Tiers 2 & 3) are ONLY invoked to seed the layout upon initial category creation or explicit reset. After that, any user tweaks are saved to Tier 1 and shadow the blueprints.*
+
+### Smart Fallback Merging (`LayoutDefaultsManager`)
+
+If an external `<category>_layouts.json` blueprint exists but is missing specific scopes (for example, it customizes `CATALOG_DETAILS` but omits `CATALOG_LIST_CARD`), `LayoutDefaultsManager` automatically performs a smart merge:
+- It preserves the user's custom scopes.
+- It backfills any missing or empty scopes directly from the compiled factory blueprints (`SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS`).
+- If the blueprint's schema definition is missing or empty, it populates it with the matching category default schema (`STAMP_CATEGORY_SCHEMA_DEFAULT`, `COIN_CATEGORY_SCHEMA_DEFAULT`, `BANKNOTE_CATEGORY_SCHEMA_DEFAULT`, or `GENERIC_CATEGORY_SCHEMA_DEFAULT`).
 
 ### Default Schemas and Columns
 
-The fallback architecture relies on three primary files to construct the fallback schemas and column fields when the application initializes or resets:
+The layout architecture relies on three primary files:
 
 1. **`SysCategoryDefaults.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/SysCategoryDefaults.kt`)**
    
-   - **`BASE_SCHEMA`**: The massive JSON blueprint defining every single dynamic field available in the app (e.g., `Face Value`, `Ord Sg`, `Colnect IDs`). This is primarily injected into well-known built-in categories (like coins or stamps) that require hyper-specific domain fields.
-   - **`GENERIC_SCHEMA`**: A highly stripped-down version of `BASE_SCHEMA` that only includes universally common fields (like `Description`, `Width`, `Height`, `Tags`). This schema is automatically injected as a fallback when a user creates a brand new, completely unknown custom category, keeping the category schema editor clean from domain-bleed.
-   - **`FALLBACKS`**: The hardcoded JSON layouts for specific categories (e.g., `coins`). This dictates which columns should appear by default in the Table and Card views when a user clicks "Reset to Blueprint".
+   - **`BASE_CATEGORY_SCHEMA_DEFAULT` & `GENERIC_CATEGORY_SCHEMA_DEFAULT`**: Foundational schemas defining dynamic and common fields.
+   - **`STAMP_CATEGORY_SCHEMA_DEFAULT`, `COIN_CATEGORY_SCHEMA_DEFAULT`, `BANKNOTE_CATEGORY_SCHEMA_DEFAULT`**: Rich, domain-tailored default schemas for popular collectible categories.
+   - **`FACTORY_LAYOUT_BLUEPRINTS`**: Precompiled JSON layout blueprints providing default templates and properties for table, card, gallery, and detail views.
 
 2. **`CoreSchemaManager.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/CoreSchemaManager.kt`)**
    
-   - Defines the `DEFAULT_SCHEMA`, which outlines the strict static properties that every item absolutely must have to exist (e.g., `image`, `title`, `country`, `issue_year`, `category`).
+   - Defines `DEFAULT_SCHEMA`, outlining the strict static properties that every item must have (e.g., `image`, `title`, `country`, `issue_year`, `category`).
 
 3. **`TableColumn.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/ui/components/table/TableColumn.kt`)**
    
-   - Defines the core data structures (`CoreDetail`, `DynamicDetail`) that bridge the JSON schemas to the UI framework. It also holds the `defaultColumns` list which acts as the ultimate failsafe column collection if blue-print auto-discovery mechanisms fail.
+   - Defines core column data structures (`CoreDetail`, `DynamicDetail`) bridging JSON schemas to the Compose UI framework.
 
 ### View-Driven Layout Elements
 
 Visual elements (Spacers, Sections, Images) are purely view-related. They do NOT exist in the core Data Schema (`FieldDefinition`). Instead, they are defined in the `layoutElements` list within the View Settings (e.g., `DetailLayoutSettings`, `EditLayoutSettings`) managed by the View Layout Editors.
 
-The `layoutElements` list is a strict sequence of string directives that dictate the UI structure from top to bottom. Supported element prefixes:
-
+The `layoutElements` list uses structured `LayoutNode` objects (`SectionNode`, `SpacerNode`, `ImageNode`) or serialized directives:
 * `__section:[Name]`: Creates a header section to group following items.
 * `__spacer:[ID]`: Renders vertical whitespace.
 * `__image:[ID]`: Renders an Image Gallery component.
 * `fix_[id]`: References a built-in static column/field (e.g., `fix_title`).
 * `dyn_[id]`: References a dynamic schema field (e.g., `dyn_color`).
 
-## 11. Custom Python Utilities
+---
 
-Omnix includes developer tools located in the `tools/` directory.
+## 12. Catalog & Item Card Layout Customization
 
-### bake_layouts.py
+The catalog card view (`ReferenceItemCard`) provides rich, responsive layout configuration via `CardLayoutSettings`:
 
-This tool converts user-created JSON blueprints (from `~/Documents/Omnix/Blueprints/`) into compiled Kotlin fallback code inside `SysCategoryDefaults.kt`.
-
-**When to use it:** 
-If you (the developer) perfect a layout using the app's drag-and-drop layout editors and want it to become the factory default (Tier 3) for all new installations or resets, you should:
-
-1. Use the app to arrange your ideal layout.
-2. Export the layout to `~/Documents/Omnix/Blueprints/` via the UI.
-3. Run `python3 tools/bake_layouts.py` from the project root.
-
-**How it works:** 
-It scans the Blueprints directory, parses every `*_layouts.json` file, safely escapes the JSON strings, and injects them into the `SysCategoryDefaults.FALLBACKS` map in the `shared/src/commonMain` Kotlin source code. Upon the next compilation, the app will carry these defaults baked-in.CATE
+- **Colon Alignment**: Card field labels are automatically normalized (trailing colons stripped and uniformly appended) and right-aligned (`TextAlign.End`) within a fixed-width label column. This produces a clean, perfectly straight vertical colon line across all card fields regardless of label text length.
+- **Configurable Label Column Width**: Users can configure the width of the label column (`labelWidth` / `labelColumnWidth`, defaulting to 80dp). This allows expanding the label area for verbose schema attributes or shrinking it for compact, high-density browsing.
+- **Body Column Spacing & Title Sizing**: Configurable body column spacing (`columnSpacing`), image spacing (`imageSpacing`), max height constraints, and title field counts allow tailoring cards to portrait stamps, square coins, or wide banknotes.

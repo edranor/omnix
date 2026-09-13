@@ -26,6 +26,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
+/**
+ * Dialog presenting application version and information.
+ *
+ * @param onDismiss Callback invoked when the user dismisses the dialog.
+ */
 @Composable
 fun AboutDialog(onDismiss: () -> Unit) {
     AlertDialog(

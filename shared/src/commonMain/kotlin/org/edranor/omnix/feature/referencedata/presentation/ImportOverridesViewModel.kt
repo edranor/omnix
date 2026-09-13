@@ -11,34 +11,59 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides
 import org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager
 
+/**
+ * UI state for reference data import overrides screen.
+ *
+ * @property availableFiles List of available `*_reference_data.json` override file names.
+ * @property selectedFile Currently selected override file name, or null.
+ * @property currentOverrides Current reference data override contents loaded into memory.
+ */
 data class ImportOverridesViewState(
     val availableFiles: List<String> = emptyList(),
     val selectedFile: String? = null,
     val currentOverrides: ReferenceDataOverrides = ReferenceDataOverrides(),
 )
 
+/**
+ * ViewModel managing reference data import override files on disk.
+ */
 class ImportOverridesViewModel : ViewModel() {
     private val manager = ReferenceDataOverridesManager()
     private val launcher = ExternalToolsLauncher()
 
     private val _state = MutableStateFlow(ImportOverridesViewState())
+
+    /**
+     * Observable state flow representing current import overrides view state.
+     */
     val state: StateFlow<ImportOverridesViewState> = _state.asStateFlow()
 
+    /**
+     * Actions supported by [ImportOverridesViewModel].
+     */
     sealed interface Action {
+        /** Updates the list of available override files in state. */
         data class SetAvailableFiles(val availableFiles: List<String>) : Action
 
+        /** Sets the currently selected file in state. */
         data class SetSelectedFile(val selectedFile: String?) : Action
 
+        /** Sets the current loaded override contents in state. */
         data class SetCurrentOverrides(val currentOverrides: ReferenceDataOverrides) : Action
 
+        /** Refreshes the list of files from the disk layouts directory. */
         object RefreshFileList : Action
 
+        /** Selects a file and loads its contents into memory. */
         data class SelectFile(val filename: String) : Action
 
+        /** Creates a new override JSON file with the given prefix. */
         data class CreateNewFile(val prefix: String) : Action
 
+        /** Applies an in-memory mutation to the current override model. */
         data class UpdateOverrides(val updater: (ReferenceDataOverrides) -> ReferenceDataOverrides) : Action
 
+        /** Writes the currently loaded overrides to disk. */
         object SaveCurrent : Action
     }
 
@@ -46,6 +71,11 @@ class ImportOverridesViewModel : ViewModel() {
         processIntent(Action.RefreshFileList)
     }
 
+    /**
+     * Processes an [Action] to update state or perform file operations.
+     *
+     * @param action The action to execute.
+     */
     fun processIntent(action: Action) {
         when (action) {
             is Action.RefreshFileList -> {

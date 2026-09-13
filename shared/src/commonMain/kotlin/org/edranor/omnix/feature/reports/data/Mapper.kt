@@ -3,6 +3,7 @@ package org.edranor.omnix.feature.reports.data
 import org.edranor.omnix.database.Page_element
 import org.edranor.omnix.database.Printable_album
 import org.edranor.omnix.database.Printable_page
+import org.edranor.omnix.database.Printable_page_element_view
 import org.edranor.omnix.feature.reports.domain.AlbumModel
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageModel
@@ -103,4 +104,29 @@ fun PageElementModel.toEntity() =
         text_alignment = textAlignment,
         h_position = hPosition,
         v_position = vPosition,
+    )
+
+fun Printable_page_element_view.toDomainModel() =
+    PageElementModel(
+        id = id,
+        pageId = page_id ?: "",
+        sequence = sequence,
+        elementType = element_type,
+        inventoryItemId = inventory_item_id,
+        referenceItemId = reference_item_id,
+        width = width,
+        textContent = text_content,
+        textAlignment = text_alignment,
+        hPosition = h_position,
+        vPosition = v_position,
+        referenceTitle = reference_title,
+        referenceYear = reference_year,
+        referenceDate = reference_date,
+        referenceFaceValue = reference_face_value,
+        referenceCountryName = reference_country_name,
+        referenceImagePath = reference_image_path,
+        inventoryStatus = inventory_status,
+        inventoryPurchasePrice = inventory_purchase_price,
+        conditionCode = condition_code,
+        conditionDescription = condition_description,
     )

@@ -796,6 +796,7 @@ fun InventoryListScreen(
                             val titleSpacing = layoutState.cardSettings.titleSpacing
                             val repeatedTitleCols = layoutState.cardSettings.repeatedTitleColumnIds
                             val cardColumnAbbreviations = layoutState.cardSettings.abbreviations
+                            val cardLabelWidth = layoutState.cardSettings.labelWidth
 
                             CatalogCardView(
                                 items = currentItems,
@@ -821,6 +822,7 @@ fun InventoryListScreen(
                                 cardTitleSpacing = titleSpacing,
                                 cardRepeatedTitleColumnIds = repeatedTitleCols,
                                 cardShowImages = showImages,
+                                cardLabelWidth = cardLabelWidth,
                                 onImageDropped = { _, _ -> },
                                 onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                                 onViewReferenceItem = {
@@ -881,6 +883,7 @@ fun InventoryListScreen(
                 val cardTitleSpacing = layoutState.cardSettings.titleSpacing
                 val cardRepeatedTitleColumnIds = layoutState.cardSettings.repeatedTitleColumnIds
                 val cardShowImages = layoutState.cardSettings.showImages
+                val cardLabelWidth = layoutState.cardSettings.labelWidth
 
                 val tableTitleFieldCount = layoutState.tableSettings.titleFieldCount
                 val tableRepeatedTitleColumnIds = layoutState.tableSettings.repeatedTitleColumnIds
@@ -930,6 +933,7 @@ fun InventoryListScreen(
                                 galleryShowImages = layoutState.gallerySettings.showImages,
                                 isDiscoveringFields = isDiscoveringFields,
                                 cardShowImages = cardShowImages,
+                                cardLabelWidth = cardLabelWidth,
                                 panelOnLeft = panelOnLeft,
                             ),
                         events =
@@ -950,6 +954,7 @@ fun InventoryListScreen(
                                 onCardTitleFieldCountChange = layoutViewModel.layoutManager::setCardTitleFieldCount,
                                 onCardTitleFontSizeChange = layoutViewModel.layoutManager::setCardTitleFontSize,
                                 onCardTitleSpacingChange = layoutViewModel.layoutManager::setCardTitleSpacing,
+                                onCardLabelWidthChange = layoutViewModel.layoutManager::setCardLabelWidth,
                                 onToggleCardRepeatTitleColumn = layoutViewModel.layoutManager::toggleCardRepeatedTitleColumn,
                                 onTableTitleFieldCountChange = layoutViewModel.layoutManager::setTableTitleFieldCount,
                                 onToggleTableRepeatTitleColumn = layoutViewModel.layoutManager::toggleTableRepeatedTitleColumn,

@@ -48,7 +48,7 @@ class DynamicQueryBuilder {
 
         sql.append("WHERE 1=1")
         if (categoryId != null) {
-            sql.append(" AND c.category_id = ?")
+            sql.append(" AND category_id = ?")
             binds.add(categoryId)
         }
 
@@ -122,12 +122,12 @@ class DynamicQueryBuilder {
                 }
             }
             is QueryExpr.TextSearch -> {
-                sql.append("(c.title LIKE ? OR c.issue_year LIKE ? OR co.name LIKE ? OR icc.code_value LIKE ?)")
+                val predicates = TEXT_SEARCH_COLUMNS.joinToString(" OR ") { "$it LIKE ?" }
+                sql.append("($predicates)")
                 val searchStr = "%${expr.query}%"
-                binds.add(searchStr)
-                binds.add(searchStr)
-                binds.add(searchStr)
-                binds.add(searchStr)
+                repeat(TEXT_SEARCH_COLUMNS.size) {
+                    binds.add(searchStr)
+                }
             }
         }
     }
@@ -139,46 +139,21 @@ class DynamicQueryBuilder {
      * @return The corresponding SQL representation of the field, or null if unknown.
      */
     fun mapFieldToColumn(field: String): String? {
+        val cleanField = field.trim().removeSurrounding("`").removeSurrounding("\"").trim()
+        if (cleanField.isBlank()) return null
         val coreMapping =
             org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.find {
-                it.name.equals(field, ignoreCase = true)
+                it.name.equals(cleanField, ignoreCase = true) ||
+                    it.label?.equals(cleanField, ignoreCase = true) == true ||
+                    it.import_aliases?.any { alias -> alias.equals(cleanField, ignoreCase = true) } == true
             }?.core_mapping
-        val normalizedField = coreMapping ?: field.lowercase()
-        return when (normalizedField) {
-            "country", "country.name" -> "co.name"
-            "country.code" -> "co.code"
-            "country.short_name", "country.shortname" -> "co.short_name"
-            "year", "issue_year", "issue year" -> "c.issue_year"
-            "issued", "date", "issue_date", "issuedate", "issue date" -> "c.issue_date_num"
-            "face_value", "face value" -> "c.face_value"
-            "face_value_num", "face value num" -> "c.face_value_num"
-            "title" -> "c.title"
-            "catalog_code", "catalog.code", "catalog ref" -> "icc.code_value"
-            "data_source", "source.name", "data source" -> "ds.name"
-            "source.code" -> "ds.code"
-            "source_ref", "source.ref" -> "c.source_ref"
-            "format" -> "json_extract(c.details, '$.Format')"
-            "series" -> "json_extract(c.details, '$.Series')"
-            "emission", "emissions" -> "json_extract(c.details, '$.Emission')"
-            "color", "colors" -> "COALESCE(json_extract(c.details, '$.Color'), json_extract(c.details, '$.Colors'))"
-            "composition" -> "json_extract(c.details, '$.Composition')"
-            "printer" -> "json_extract(c.details, '$.Printer')"
-            "watermark" -> "json_extract(c.details, '$.Watermark')"
-            "perforation" -> "json_extract(c.details, '$.Perforation')"
-            "currency" -> "json_extract(c.details, '$.Currency')"
-            "size" -> "json_extract(c.details, '$.Size')"
-            "status" -> "i.status"
-            "purchase_price", "purchase price", "purchaseprice" -> "i.purchase_price"
-            "acquisition_date", "acquisition date", "acquisitiondate" -> "i.acquisition_date"
-            "quantity" -> "i.quantity"
-            "rating" -> "i.rating"
-            "location" -> "i.location"
-            "condition", "condition_grade" -> "i.condition_grade"
-            "dataset_id" -> "c.dataset_id"
-            "inventory_id" -> "i.id"
-            "id" -> "c.id"
-            else -> "json_extract(c.details, '$.$field')"
+        val normalizedField = (coreMapping ?: cleanField).lowercase()
+        val registeredColumn = QueryColumnRegistry.resolveColumn(normalizedField)
+        if (registeredColumn != null) {
+            return registeredColumn
         }
+        val sanitized = cleanField.replace("'", "")
+        return "json_extract(details, '$.$sanitized')"
     }
 
     /**
@@ -188,18 +163,15 @@ class DynamicQueryBuilder {
      */
     fun buildOrderByClause(sortQuery: String?): String {
         if (sortQuery.isNullOrBlank()) {
-            return "ORDER BY c.issue_year ASC, c.title ASC"
+            return DEFAULT_ORDER_BY
         }
 
-        val parts = sortQuery.split(",").map { it.trim() }
+        val sortExprs = org.edranor.omnix.domain.query.SortParser(sortQuery).parse()
         val orderByParts =
-            parts.mapNotNull { part ->
-                val tokens = part.split("\\s+".toRegex())
-                if (tokens.isEmpty() || tokens[0].isBlank()) return@mapNotNull null
-                val field = tokens[0]
-                val dir = if (tokens.size > 1 && tokens[1].equals("DESC", ignoreCase = true)) "DESC" else "ASC"
-                val column = mapFieldToColumn(field)
+            sortExprs.mapNotNull { expr ->
+                val column = mapFieldToColumn(expr.field)
                 if (column != null) {
+                    val dir = if (expr.isAscending) "ASC" else "DESC"
                     "$column $dir"
                 } else {
                     null
@@ -207,9 +179,14 @@ class DynamicQueryBuilder {
             }
 
         if (orderByParts.isEmpty()) {
-            return "ORDER BY c.issue_year ASC, c.title ASC"
+            return DEFAULT_ORDER_BY
         }
 
         return "ORDER BY " + orderByParts.joinToString(", ")
+    }
+
+    companion object {
+        val TEXT_SEARCH_COLUMNS = listOf("title", "issue_year", "country_name", "catalog_code")
+        const val DEFAULT_ORDER_BY = "ORDER BY issue_year ASC, title ASC"
     }
 }

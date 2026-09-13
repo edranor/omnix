@@ -5,13 +5,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.edranor.omnix.data.repository.SettingsRepository
+import org.edranor.omnix.domain.repository.SettingsRepository
 
+/**
+ * Manages loading, persisting, and mutating user-defined [CustomTool] definitions stored in application settings.
+ *
+ * @param settingsRepository Repository for retrieving and persisting serialized tool preferences.
+ * @param json JSON serializer instance.
+ */
 class CustomToolsManager(
     private val settingsRepository: SettingsRepository,
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
     private val _tools = MutableStateFlow<List<CustomTool>>(emptyList())
+
+    /**
+     * An observable [StateFlow] emitting the current list of configured tools.
+     */
     val tools: StateFlow<List<CustomTool>> = _tools.asStateFlow()
 
     init {
@@ -27,22 +37,42 @@ class CustomToolsManager(
         }
     }
 
+    /**
+     * Returns the current snapshot list of configured tools.
+     *
+     * @return List of [CustomTool] instances currently loaded.
+     */
     fun getTools(): List<CustomTool> {
         return _tools.value
     }
 
+    /**
+     * Persists the given list of tools into application settings and updates state.
+     *
+     * @param tools The list of tools to save.
+     */
     fun saveTools(tools: List<CustomTool>) {
         val jsonString = json.encodeToString(tools)
         settingsRepository.upsertSetting("custom_tools_json", jsonString)
         _tools.value = tools
     }
 
+    /**
+     * Appends a new tool to the existing configuration and persists the change.
+     *
+     * @param tool The [CustomTool] to add.
+     */
     fun addTool(tool: CustomTool) {
         val current = getTools().toMutableList()
         current.add(tool)
         saveTools(current)
     }
 
+    /**
+     * Updates an existing tool definition matching by its unique identifier.
+     *
+     * @param tool The updated [CustomTool] definition.
+     */
     fun updateTool(tool: CustomTool) {
         val current = getTools().toMutableList()
         val index = current.indexOfFirst { it.id == tool.id }
@@ -52,6 +82,11 @@ class CustomToolsManager(
         }
     }
 
+    /**
+     * Removes a tool definition matching the given unique identifier.
+     *
+     * @param id Unique identifier of the tool to remove.
+     */
     fun removeTool(id: String) {
         val current = getTools().toMutableList()
         current.removeAll { it.id == id }

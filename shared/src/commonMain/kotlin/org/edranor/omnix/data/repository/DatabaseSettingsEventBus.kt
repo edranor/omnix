@@ -30,8 +30,15 @@ object DatabaseSettingsEventBus {
             extraBufferCapacity = 10,
             onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
         )
+
+    /**
+     * Shared flow emitting notifications whenever database settings are imported.
+     */
     val importEvents: SharedFlow<Unit> = _importEvents
 
+    /**
+     * Emits an event indicating database settings have been imported.
+     */
     fun notifySettingsImported() {
         _importEvents.tryEmit(Unit)
     }
@@ -41,8 +48,17 @@ object DatabaseSettingsEventBus {
             extraBufferCapacity = 10,
             onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
         )
+
+    /**
+     * Shared flow emitting the ID of a category that has been updated or reconfigured.
+     */
     val categoryEvents: SharedFlow<String> = _categoryEvents
 
+    /**
+     * Emits an update event for the given category ID.
+     *
+     * @param categoryId Unique identifier of the updated category.
+     */
     fun notifyCategoryUpdated(categoryId: String) {
         _categoryEvents.tryEmit(categoryId)
     }
@@ -52,8 +68,17 @@ object DatabaseSettingsEventBus {
             extraBufferCapacity = 10,
             onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
         )
+
+    /**
+     * Shared flow emitting the ID of a reference item that has been updated or deleted.
+     */
     val referenceItemEvents: SharedFlow<String> = _referenceItemEvents
 
+    /**
+     * Emits an update event for the given reference item ID.
+     *
+     * @param itemId Unique identifier of the updated reference item.
+     */
     fun notifyReferenceItemUpdated(itemId: String = "") {
         _referenceItemEvents.tryEmit(itemId)
     }

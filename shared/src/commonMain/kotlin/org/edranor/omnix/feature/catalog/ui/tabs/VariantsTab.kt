@@ -89,7 +89,7 @@ fun VariantsTab(
                 VariantSection(
                     "Major Variant Group",
                     majorVariants,
-                    item.majorVariantRootSourceRef ?: item.sourceRef,
+                    item.majorVariantRootDataSourceItemId ?: item.dataSourceItemId,
                     item.id,
                     detailSettings,
                     onLoadImageBlob,
@@ -99,7 +99,7 @@ fun VariantsTab(
                 VariantSection(
                     "Minor Variant Group",
                     minorVariants,
-                    item.minorVariantRootSourceRef ?: item.sourceRef,
+                    item.minorVariantRootDataSourceItemId ?: item.dataSourceItemId,
                     item.id,
                     detailSettings,
                     onLoadImageBlob,
@@ -109,7 +109,7 @@ fun VariantsTab(
                 VariantSection(
                     "Overprint Variant Group",
                     overprintVariants,
-                    item.overprintRootSourceRef ?: item.sourceRef,
+                    item.overprintRootDataSourceItemId ?: item.dataSourceItemId,
                     item.id,
                     detailSettings,
                     onLoadImageBlob,
@@ -148,7 +148,7 @@ fun VariantSection(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
             ) {
-                val baseItem = variants.find { it.sourceRef != null && it.sourceRef == rootSourceRef }
+                val baseItem = variants.find { it.dataSourceItemId != null && it.dataSourceItemId == rootSourceRef }
                 val children = variants.filter { it.id != baseItem?.id }
 
                 if (baseItem != null) {

@@ -2,8 +2,8 @@ package org.edranor.omnix.ui.components.table
 
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.edranor.omnix.data.repository.DatabaseSettingsRepository
-import org.edranor.omnix.data.repository.SettingsRepository
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.LayoutBlueprint
 import org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager
 import org.edranor.omnix.feature.catalog.domain.LayoutField
@@ -24,6 +24,12 @@ private fun mergeWithAllColumns(
     return layoutFields + missing
 }
 
+/**
+ * Manages persisting, loading, and migrating layout settings across different [LayoutScope]s.
+ *
+ * @property settingsRepository Optional repository for application-level settings.
+ * @property databaseSettingsRepository Optional repository for database-backed layout blueprints.
+ */
 class LayoutSettingsManager(
     private val settingsRepository: SettingsRepository?,
     private val databaseSettingsRepository: DatabaseSettingsRepository?,
@@ -57,8 +63,9 @@ class LayoutSettingsManager(
             "country" -> allColMap["Country"]
             "face_value" -> allColMap["Face Value"]
             "denomination" -> allColMap["Denomination"]
-            "source_ref", "source_id" -> allColMap["Source ID"]
-            "data_source" -> allColMap["Data Source"]
+            "source_ref", "source_id", "source id", "data source item id", "data_source_item_id" ->
+                allColMap["Data Source Item ID"] ?: allColMap["Source ID"]
+            "data_source", "data source" -> allColMap["Data Source"]
             "publisher" -> allColMap["Publisher"]
             "category" -> allColMap["Category"]
             else -> null
@@ -92,6 +99,13 @@ class LayoutSettingsManager(
         return resolvedLayoutFields + missing
     }
 
+    /**
+     * Constructs the settings key for the given layout scope and category.
+     *
+     * @param scope The layout scope (e.g. LIST_TABLE, DETAIL).
+     * @param categoryId The ID of the category or null for default.
+     * @return The formatted setting key string.
+     */
     fun getSettingKey(
         scope: LayoutScope,
         categoryId: String?,
@@ -99,6 +113,14 @@ class LayoutSettingsManager(
         return "layout_${scope.name.lowercase()}_${categoryId ?: "default"}"
     }
 
+    /**
+     * Loads the layout blueprint for a given category and scope, falling back to defaults if not found.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param categoryCode The code of the category used to resolve factory defaults.
+     * @return The loaded or default [LayoutBlueprint].
+     */
     fun loadLayout(
         categoryId: String?,
         scope: LayoutScope,
@@ -121,12 +143,23 @@ class LayoutSettingsManager(
             ?: LayoutBlueprint(categoryId ?: "default", scope, emptyList())
     }
 
+    /**
+     * Persists the given [LayoutBlueprint] to database settings.
+     *
+     * @param layout The layout blueprint to save.
+     */
     fun saveLayout(layout: LayoutBlueprint) {
         val key = getSettingKey(layout.scope, layout.categoryId)
         val jsonString = json.encodeToString(layout)
         databaseSettingsRepository?.upsertSetting(key, jsonString)
     }
 
+    /**
+     * Resets the layout blueprint for a specific category and scope.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope to reset.
+     */
     fun resetLayout(
         categoryId: String?,
         scope: LayoutScope,
@@ -135,12 +168,26 @@ class LayoutSettingsManager(
         databaseSettingsRepository?.deleteSetting(key)
     }
 
+    /**
+     * Resets all layout blueprints across all scopes for a specific category.
+     *
+     * @param categoryId The ID of the category or null for default.
+     */
     fun resetAllLayouts(categoryId: String?) {
         LayoutScope.entries.forEach { scope ->
             resetLayout(categoryId, scope)
         }
     }
 
+    /**
+     * Updates a property key-value pair on the layout blueprint.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param propertyKey The key of the property to set.
+     * @param value The value to set, or null to remove the property.
+     * @param categoryCode The category code for fallback default layouts.
+     */
     fun updateLayoutProperty(
         categoryId: String?,
         scope: LayoutScope,
@@ -158,6 +205,14 @@ class LayoutSettingsManager(
         saveLayout(layout.copy(categoryId = categoryId ?: "default", properties = newProps))
     }
 
+    /**
+     * Removes a property from the layout blueprint.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param propertyKey The key of the property to remove.
+     * @param categoryCode The category code for fallback default layouts.
+     */
     fun removeLayoutProperty(
         categoryId: String?,
         scope: LayoutScope,
@@ -170,6 +225,15 @@ class LayoutSettingsManager(
         saveLayout(layout.copy(categoryId = categoryId ?: "default", properties = newProps))
     }
 
+    /**
+     * Updates whether a specific field is visible in the layout template.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param fieldId The identifier of the field.
+     * @param visible True if the field should be visible, false otherwise.
+     * @param categoryCode The category code for fallback default layouts.
+     */
     fun updateFieldVisibility(
         categoryId: String?,
         scope: LayoutScope,
@@ -197,6 +261,14 @@ class LayoutSettingsManager(
         saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
     }
 
+    /**
+     * Reorders fields in the layout template according to the given list of field IDs.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param orderedFieldIds The ordered list of field IDs.
+     * @param categoryCode The category code for fallback default layouts.
+     */
     fun saveFieldOrder(
         categoryId: String?,
         scope: LayoutScope,
@@ -219,6 +291,15 @@ class LayoutSettingsManager(
         saveLayout(layout.copy(categoryId = categoryId ?: "default", template = newFields))
     }
 
+    /**
+     * Updates the alignment of a specific field in the layout template.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param fieldId The identifier of the field.
+     * @param alignment The alignment string value (e.g. "Left", "Right", "Center").
+     * @param categoryCode The category code for fallback default layouts.
+     */
     fun updateFieldAlignment(
         categoryId: String?,
         scope: LayoutScope,
@@ -245,6 +326,15 @@ class LayoutSettingsManager(
         saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
     }
 
+    /**
+     * Updates the layout weight of a specific field in the layout template.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param fieldId The identifier of the field.
+     * @param weight The layout weight value.
+     * @param categoryCode The category code for fallback default layouts.
+     */
     fun updateFieldWeight(
         categoryId: String?,
         scope: LayoutScope,
@@ -273,6 +363,15 @@ class LayoutSettingsManager(
 
     // --- Legacy UI Model Support ---
 
+    /**
+     * Loads the [TableLayoutSettings] for the given category and scope.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param allColumns The list of all available table columns.
+     * @param categoryCode The category code for fallback default layouts.
+     * @return The configured [TableLayoutSettings].
+     */
     fun loadTableSettings(
         categoryId: String?,
         scope: LayoutScope,
@@ -300,6 +399,15 @@ class LayoutSettingsManager(
         )
     }
 
+    /**
+     * Loads the [CardLayoutSettings] for the given category and scope.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param allColumns The list of all available table columns.
+     * @param categoryCode The category code for fallback default layouts.
+     * @return The configured [CardLayoutSettings].
+     */
     fun loadCardSettings(
         categoryId: String?,
         scope: LayoutScope,
@@ -330,9 +438,22 @@ class LayoutSettingsManager(
                     ?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             abbreviations = loadAbbreviations(layout),
             imageBackground = layout.properties["imageBackground"],
+            labelWidth =
+                layout.properties["labelWidth"]?.toFloatOrNull()
+                    ?: layout.properties["labelColumnWidth"]?.toFloatOrNull()
+                    ?: layout.properties["columnWidth"]?.toFloatOrNull()
+                    ?: 80f,
         )
     }
 
+    /**
+     * Loads the [GalleryLayoutSettings] for the given category and scope.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param categoryCode The category code for fallback default layouts.
+     * @return The configured [GalleryLayoutSettings].
+     */
     fun loadGallerySettings(
         categoryId: String?,
         scope: LayoutScope,
@@ -350,6 +471,15 @@ class LayoutSettingsManager(
         )
     }
 
+    /**
+     * Loads the [DetailLayoutSettings] for the given category and scope.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param allColumns The list of all available table columns.
+     * @param categoryCode The category code for fallback default layouts.
+     * @return The configured [DetailLayoutSettings].
+     */
     fun loadDetailSettings(
         categoryId: String?,
         scope: LayoutScope,
@@ -404,8 +534,8 @@ class LayoutSettingsManager(
                             "country" -> "Country"
                             "face_value" -> "Face Value"
                             "denomination" -> "Denomination"
-                            "source_ref", "source_id" -> "Source ID"
-                            "data_source" -> "Data Source"
+                            "source_ref", "source_id", "source id", "data source item id", "data_source_item_id" -> "Data Source Item ID"
+                            "data_source", "data source" -> "Data Source"
                             "publisher" -> "Publisher"
                             "category" -> "Category"
                             else -> baseName
@@ -429,6 +559,14 @@ class LayoutSettingsManager(
         )
     }
 
+    /**
+     * Saves the [DetailLayoutSettings] to the database blueprint for the given category and scope.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param settings The detail layout settings to persist.
+     * @param categoryCode The category code for fallback default layouts.
+     */
     fun saveDetailSettings(
         categoryId: String?,
         scope: LayoutScope,
@@ -457,6 +595,15 @@ class LayoutSettingsManager(
         saveLayout(layout.copy(categoryId = categoryId ?: "default", properties = props))
     }
 
+    /**
+     * Loads the [EditLayoutSettings] for the given category and scope.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param allColumns The list of all available table columns.
+     * @param categoryCode The category code for fallback default layouts.
+     * @return The configured [EditLayoutSettings].
+     */
     fun loadEditSettings(
         categoryId: String?,
         scope: LayoutScope,
@@ -470,14 +617,55 @@ class LayoutSettingsManager(
                 try {
                     this.json.decodeFromString<List<LayoutNode>>(layoutElementsJson)
                 } catch (e: Exception) {
-                    emptyList()
+                    try {
+                        val stringList = this.json.decodeFromString<List<String>>(layoutElementsJson)
+                        stringList.map { str ->
+                            when {
+                                str.startsWith("sec_") -> SectionNode(id = str, name = str.removePrefix("sec_"))
+                                str.startsWith("sp_") -> SpacerNode(id = str)
+                                else -> FieldNode(id = str)
+                            }
+                        }
+                    } catch (e2: Exception) {
+                        emptyList()
+                    }
                 }
             } else {
                 emptyList()
             }
 
-        if (layoutElements.isNotEmpty()) {
-            return EditLayoutSettings(layoutElements)
+        val migratedLayoutElements =
+            layoutElements.map { node ->
+                if (node is FieldNode) {
+                    val baseName = node.id.removePrefix("fix_").removePrefix("dyn_")
+                    val newBaseName =
+                        when (baseName.lowercase()) {
+                            "image", "image_gallery" -> "Images"
+                            "catalog", "catalog_code" -> "Catalog Ref"
+                            "title" -> "Title"
+                            "issued", "issue_date" -> "Issue Date"
+                            "issue_year" -> "Issue Year"
+                            "country" -> "Country"
+                            "face_value" -> "Face Value"
+                            "denomination" -> "Denomination"
+                            "source_ref", "source_id", "source id", "data source item id", "data_source_item_id" -> "Data Source Item ID"
+                            "data_source", "data source" -> "Data Source"
+                            "publisher" -> "Publisher"
+                            "category" -> "Category"
+                            else -> baseName
+                        }
+                    if (newBaseName != node.id) {
+                        node.copy(id = newBaseName)
+                    } else {
+                        node
+                    }
+                } else {
+                    node
+                }
+            }
+
+        if (migratedLayoutElements.isNotEmpty()) {
+            return EditLayoutSettings(migratedLayoutElements)
         }
 
         // Fallback for legacy
@@ -486,6 +674,14 @@ class LayoutSettingsManager(
         return EditLayoutSettings(visibleFields)
     }
 
+    /**
+     * Saves the edit layout elements to the database blueprint for the given category and scope.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param layoutElements The list of [LayoutNode] elements to persist.
+     * @param categoryCode The category code for fallback default layouts.
+     */
     fun saveEditSettings(
         categoryId: String?,
         scope: LayoutScope,
@@ -507,6 +703,12 @@ class LayoutSettingsManager(
         }.toMap()
     }
 
+    /**
+     * Loads the active [LayoutMode] (TABLE, CARD, or GALLERY) for the given category.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @return The active [LayoutMode], defaulting to [LayoutMode.TABLE].
+     */
     fun loadLayoutMode(categoryId: String?): LayoutMode {
         val saved = settingsRepository?.getSetting("sys_layout_mode_${categoryId ?: "default"}")
         return if (!saved.isNullOrBlank()) {
@@ -516,6 +718,12 @@ class LayoutSettingsManager(
         }
     }
 
+    /**
+     * Persists the selected [LayoutMode] for the given category.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param mode The selected layout mode.
+     */
     fun saveLayoutMode(
         categoryId: String?,
         mode: LayoutMode,
@@ -523,6 +731,14 @@ class LayoutSettingsManager(
         settingsRepository?.upsertSetting("sys_layout_mode_${categoryId ?: "default"}", mode.name)
     }
 
+    /**
+     * Loads column alignments for fields in the given scope and category.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param categoryCode The category code for fallback default layouts.
+     * @return A map of field ID to [ColumnAlignment].
+     */
     fun loadAlignments(
         categoryId: String?,
         scope: LayoutScope,
@@ -541,6 +757,14 @@ class LayoutSettingsManager(
         }
     }
 
+    /**
+     * Loads column weights for fields in the given scope and category.
+     *
+     * @param categoryId The ID of the category or null for default.
+     * @param scope The layout scope.
+     * @param categoryCode The category code for fallback default layouts.
+     * @return A map of field ID to layout weight float value.
+     */
     fun loadWeights(
         categoryId: String?,
         scope: LayoutScope,

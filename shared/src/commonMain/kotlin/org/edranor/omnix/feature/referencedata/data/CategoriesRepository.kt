@@ -21,27 +21,33 @@ package org.edranor.omnix.feature.referencedata.data
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CategorySummaryModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.toDomainModel
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+
+typealias CategoriesRepository = org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 
 /**
  * Repository for managing category reference data in the database.
  * Handles CRUD operations for categories like stamps, coins, banknotes, etc.
  */
 @OptIn(ExperimentalUuidApi::class)
-class CategoriesRepository(
+class CategoriesRepositoryImpl(
     private val database: OmnixDatabase,
     private val categoryGradingDefaultsManager: org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager,
-    private val databaseSettingsRepository: org.edranor.omnix.data.repository.DatabaseSettingsRepository? = null,
+    private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-) {
+) : CategoriesRepository {
     private val queries = database.collectiblesQueries
 
     private var overridesCache: org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides? = null
@@ -83,10 +89,10 @@ class CategoriesRepository(
      * Ensures a category exists in the database by its code. If it doesn't exist, it inserts it with a UUID and the default UI schema.
      * Returns the category ID (either existing or newly created).
      */
-    fun ensureCategoryExists(
+    override fun ensureCategoryExists(
         code: String,
         name: String,
-        defaultCatalogId: String? = null,
+        defaultCatalogId: String?,
     ): String {
         val existing = getCategoryByCode(code)
         if (existing != null) return existing.id
@@ -139,7 +145,7 @@ class CategoriesRepository(
     /**
      * Inserts or updates a category in the database.
      */
-    fun upsertCategory(category: org.edranor.omnix.feature.referencedata.domain.CategoryModel) {
+    override fun upsertCategory(category: org.edranor.omnix.feature.referencedata.domain.CategoryModel) {
         val existing = category.code?.let { getCategoryByCode(it) }
 
         val finalCode = category.code ?: existing?.code
@@ -160,9 +166,9 @@ class CategoriesRepository(
         }
     }
 
-    fun getAllCategories(
-        limit: Long = 1000,
-        offset: Long = 0,
+    override fun getAllCategories(
+        limit: Long,
+        offset: Long,
     ): Flow<List<CategoryModel>> {
         return queries.getAllCategories(limit, offset)
             .asFlow()
@@ -170,11 +176,11 @@ class CategoriesRepository(
             .map { list -> list.map { it.toDomainModel(categoryGradingDefaultsManager) } }
     }
 
-    fun addCategory(
+    override fun addCategory(
         code: String?,
         name: String,
-        schemaDefinition: String? = null,
-        defaultCatalogId: String? = null,
+        schemaDefinition: String?,
+        defaultCatalogId: String?,
     ) {
         val newId = Uuid.random().toString()
         val finalCode = if (code.isNullOrBlank()) name.lowercase().replace(Regex("[^a-z0-9]"), "_") else code
@@ -196,7 +202,7 @@ class CategoriesRepository(
         insertDefaultConditions(newId, finalCode)
     }
 
-    fun updateCategory(
+    override fun updateCategory(
         id: String,
         code: String?,
         name: String,
@@ -210,7 +216,7 @@ class CategoriesRepository(
         org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyCategoryUpdated(id)
     }
 
-    fun updateCategorySchema(
+    override fun updateCategorySchema(
         id: String,
         code: String?,
         name: String,
@@ -225,19 +231,55 @@ class CategoriesRepository(
         updateCategory(id, code, name, schemaStr, defaultCatalogId)
     }
 
-    fun deleteCategory(id: String) {
+    override fun deleteCategory(id: String) {
         queries.deleteCategory(id)
     }
 
-    fun countCategoryItems(categoryId: String): Long {
+    override fun countCategoryItems(categoryId: String): Long {
         return queries.countCategoryItems(categoryId).executeAsOne()
     }
 
-    fun getCategoryById(id: String): CategoryModel? {
+    override fun getCategoryById(id: String): CategoryModel? {
         return queries.getAllCategories(1000, 0).executeAsList().find { it.id == id }?.toDomainModel(categoryGradingDefaultsManager)
     }
 
-    fun getCategoryByCode(code: String): CategoryModel? {
+    override fun getCategoryByCode(code: String): CategoryModel? {
         return queries.getCategoryByCode(code).executeAsOneOrNull()?.toDomainModel(categoryGradingDefaultsManager)
     }
+
+    override fun getAllCategorySummaries(): Flow<List<CategorySummaryModel>> {
+        return queries.getAllCategorySummaries()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel(categoryGradingDefaultsManager) } }
+    }
+
+    override fun getCategorySummaryById(id: String): Flow<CategorySummaryModel?> {
+        return queries.getCategorySummaryById(id)
+            .asFlow()
+            .mapToOneOrNull(dispatcher)
+            .map { it?.toDomainModel(categoryGradingDefaultsManager) }
+    }
+
+    override fun getCategorySummaryByCode(code: String): Flow<CategorySummaryModel?> {
+        return queries.getCategorySummaryByCode(code)
+            .asFlow()
+            .mapToOneOrNull(dispatcher)
+            .map { it?.toDomainModel(categoryGradingDefaultsManager) }
+    }
+
+    override fun getCategorySummaryByIdSync(id: String): CategorySummaryModel? {
+        return queries.getCategorySummaryById(id).executeAsOneOrNull()?.toDomainModel(categoryGradingDefaultsManager)
+    }
+
+    override fun getCategorySummaryByCodeSync(code: String): CategorySummaryModel? {
+        return queries.getCategorySummaryByCode(code).executeAsOneOrNull()?.toDomainModel(categoryGradingDefaultsManager)
+    }
 }
+
+fun CategoriesRepository(
+    database: OmnixDatabase,
+    categoryGradingDefaultsManager: org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager,
+    databaseSettingsRepository: DatabaseSettingsRepository? = null,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): CategoriesRepository = CategoriesRepositoryImpl(database, categoryGradingDefaultsManager, databaseSettingsRepository, dispatcher)

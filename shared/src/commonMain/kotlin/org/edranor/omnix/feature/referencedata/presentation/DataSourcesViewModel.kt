@@ -24,9 +24,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
 import org.edranor.omnix.feature.referencedata.domain.DataSourceModel
+import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
 
+/**
+ * UI state for reference data data source management.
+ *
+ * @property appError User feedback error message, if any.
+ * @property editingDataSource Data source currently being edited, or null.
+ * @property isAddingDataSource Whether the add data source dialog is open.
+ * @property deletingDataSource Data source pending deletion confirmation, or null.
+ * @property dataSources Current list of all configured data sources.
+ */
 data class DataSourcesViewState(
     val appError: String? = null,
     val editingDataSource: DataSourceModel? = null,
@@ -35,41 +44,70 @@ data class DataSourcesViewState(
     val dataSources: List<DataSourceModel> = emptyList(),
 )
 
+/**
+ * ViewModel managing reference data sources (creating, editing, and deleting external catalog sources).
+ *
+ * @param repository Repository for data source entities.
+ * @param defaultDispatcher Coroutine dispatcher for background tasks.
+ */
 class DataSourcesViewModel(
     private val repository: DataSourcesRepository,
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : ViewModel() {
+    /**
+     * User intents supported by [DataSourcesViewModel].
+     */
     sealed interface Intent {
+        /** Sets whether the add data source dialog is visible. */
         data class SetAddingDataSource(val isAdding: Boolean) : Intent
 
+        /** Sets the data source currently being edited. */
         data class SetEditingDataSource(val source: DataSourceModel?) : Intent
 
+        /** Initiates data source deletion, checking for dependent items. */
         data class AttemptDeleteDataSource(val source: DataSourceModel) : Intent
 
+        /** Cancels pending data source deletion. */
         data object CancelDeleteDataSource : Intent
 
+        /** Confirms and executes data source deletion. */
         data object ConfirmDeleteDataSource : Intent
 
+        /** Clears the current error message. */
         data object ClearError : Intent
 
+        /** Saves a data source's id, name, and optional code. */
         data class SaveDataSource(val id: String, val name: String, val code: String?) : Intent
     }
 
+    /**
+     * Internal actions for state reductions within [DataSourcesViewModel].
+     */
     sealed interface Action {
+        /** Updates the adding data source flag in state. */
         data class SetAddingDataSource(val isAdding: Boolean) : Action
 
+        /** Updates the editing data source in state. */
         data class SetEditingDataSource(val source: DataSourceModel?) : Action
 
+        /** Sets the data source pending deletion in state. */
         data class SetDeletingDataSource(val source: DataSourceModel?) : Action
 
+        /** Sets an error message in state. */
         data class SetAppError(val error: String?) : Action
 
+        /** Clears the error message in state. */
         data object ClearError : Action
 
+        /** Updates the list of data sources in state. */
         data class SetDataSources(val dataSources: List<DataSourceModel>) : Action
     }
 
     private val _state = MutableStateFlow(DataSourcesViewState())
+
+    /**
+     * Observable state flow representing current data sources view state.
+     */
     val state: StateFlow<DataSourcesViewState> = _state.asStateFlow()
 
     init {
@@ -80,6 +118,11 @@ class DataSourcesViewModel(
         }
     }
 
+    /**
+     * Processes a [DataSourcesViewModel.Intent] to execute data source operations.
+     *
+     * @param intent The intent to execute.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.SetAddingDataSource -> setAddingDataSource(intent.isAdding)

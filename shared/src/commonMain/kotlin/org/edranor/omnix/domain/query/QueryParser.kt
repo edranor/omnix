@@ -21,12 +21,16 @@ package org.edranor.omnix.domain.query
  * Represents the Abstract Syntax Tree (AST) of a parsed catalog search query.
  */
 sealed class QueryExpr {
+    /** Logical AND conjunction between two subqueries. */
     data class And(val left: QueryExpr, val right: QueryExpr) : QueryExpr()
 
+    /** Logical OR disjunction between two subqueries. */
     data class Or(val left: QueryExpr, val right: QueryExpr) : QueryExpr()
 
+    /** Relational comparison filter on a specific field. */
     data class Condition(val field: String, val operator: String, val value: Any) : QueryExpr()
 
+    /** Free-text search term across catalog text fields. */
     data class TextSearch(val query: String) : QueryExpr()
 }
 
@@ -47,6 +51,13 @@ enum class TokenType {
     EOF,
 }
 
+/**
+ * Token produced by the query lexer.
+ *
+ * @property type Category of token recognized.
+ * @property value String literal value from the query.
+ * @property start Zero-based character offset in the input string.
+ */
 data class Token(val type: TokenType, val value: String, val start: Int)
 
 /**

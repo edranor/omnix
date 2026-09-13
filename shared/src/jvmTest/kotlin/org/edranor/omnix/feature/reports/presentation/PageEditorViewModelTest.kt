@@ -1,0 +1,179 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.reports.presentation
+
+import androidx.lifecycle.viewModelScope
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.edranor.omnix.data.repository.SettingsRepository
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.inventory.data.InventoryRepository
+import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
+import org.edranor.omnix.feature.reports.data.AlbumRepository
+import org.edranor.omnix.feature.reports.domain.AlbumAutoLayoutEngine
+import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
+import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PageEditorViewModelTest {
+    private val testDispatcher = UnconfinedTestDispatcher()
+    private lateinit var database: OmnixDatabase
+    private lateinit var albumRepository: AlbumRepository
+    private lateinit var referenceItemsRepository: ReferenceItemsRepository
+    private lateinit var categoriesRepository: CategoriesRepository
+    private lateinit var inventoryRepository: InventoryRepository
+    private lateinit var settingsRepository: SettingsRepository
+    private lateinit var viewModel: PageEditorViewModel
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(driver)
+        database = OmnixDatabase(driver)
+
+        albumRepository = AlbumRepository(database, testDispatcher)
+        referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
+        categoriesRepository =
+            CategoriesRepository(
+                database,
+                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                null,
+                testDispatcher,
+            )
+        inventoryRepository = InventoryRepository(database, testDispatcher)
+        settingsRepository = SettingsRepository(com.russhwolf.settings.MapSettings())
+
+        val autoLayoutEngine = AlbumAutoLayoutEngine(referenceItemsRepository)
+        val albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, org.edranor.omnix.core.utils.PebbleTemplateEngine())
+        val albumEasyRunner = AlbumEasyRunner()
+
+        viewModel =
+            PageEditorViewModel(
+                albumRepository = albumRepository,
+                autoLayoutEngine = autoLayoutEngine,
+                referenceItemsRepository = referenceItemsRepository,
+                settingsRepository = settingsRepository,
+                albumEasyGenerator = albumEasyGenerator,
+                albumEasyRunner = albumEasyRunner,
+                categoriesRepository = categoriesRepository,
+                inventoryRepository = inventoryRepository,
+            )
+
+        runTest(testDispatcher) {
+            val album =
+                org.edranor.omnix.feature.reports.domain.AlbumModel(
+                    id = "album1",
+                    name = "Test Album",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
+                )
+            albumRepository.insertAlbum(album)
+            val page =
+                org.edranor.omnix.feature.reports.domain.PageModel(
+                    id = "page1",
+                    albumId = "album1",
+                    sequence = 1L,
+                    title = "Page 1",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = null,
+                )
+            albumRepository.insertPage(page)
+        }
+    }
+
+    @After
+    fun tearDown() {
+        viewModel.viewModelScope.cancel()
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun testLoadPageElementsAndAddItems() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+            assertNotNull(viewModel.state.value.album)
+            assertEquals(1, viewModel.state.value.pages.size)
+            assertEquals(0, viewModel.state.value.elements.size)
+
+            viewModel.processIntent(PageEditorViewModel.Action.AddItems(listOf("ref1", "ref2")))
+            advanceUntilIdle()
+            assertEquals(2, viewModel.state.value.elements.size)
+        }
+
+    @Test
+    fun testAddElementAndDeleteElement() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            viewModel.processIntent(
+                PageEditorViewModel.Action.AddElement(
+                    type = "TEXT",
+                    textContent = "Sample Text",
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals(1, viewModel.state.value.elements.size)
+            val elemId = viewModel.state.value.elements.first().id
+
+            viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(elemId))
+            advanceUntilIdle()
+            assertEquals(0, viewModel.state.value.elements.size)
+        }
+
+    @Test
+    fun testSetAndClearMessage() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(PageEditorViewModel.Action.SetMessage("Hello Message"))
+            assertEquals("Hello Message", viewModel.state.value.message)
+
+            viewModel.processIntent(PageEditorViewModel.Action.ClearMessage)
+            assertNull(viewModel.state.value.message)
+        }
+}

@@ -20,6 +20,13 @@ package org.edranor.omnix.theme
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 
+/**
+ * Returns a new [Typography] copy where all text styles have their font size and line height
+ * scaled by the specified [scale] multiplier.
+ *
+ * @param scale The multiplier to apply to font sizes and line heights.
+ * @return Scaled [Typography] instance.
+ */
 fun Typography.scaled(scale: Float): Typography {
     if (scale == 1.0f) return this
 

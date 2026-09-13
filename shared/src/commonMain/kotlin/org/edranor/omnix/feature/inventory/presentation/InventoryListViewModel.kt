@@ -22,12 +22,23 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import org.edranor.omnix.feature.catalog.data.*
-import org.edranor.omnix.feature.inventory.data.InventoryRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
+import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 
+/**
+ * UI state for the inventory item list screen.
+ *
+ * @property searchQuery Full-text and column-based search query string.
+ * @property currentPage Active pagination page offset (0-indexed).
+ * @property categories All available category definitions.
+ * @property activeCategoryId ID of the currently active category filter.
+ * @property sortQuery Order-by clause for sorting results.
+ * @property refreshTrigger Monotonically increasing counter to trigger query re-executions.
+ * @property dynamicDetails Discovered dynamic schema attribute keys across items in the active category.
+ */
 data class InventoryListViewState(
     val searchQuery: String = "",
     val currentPage: Int = 0,
@@ -38,17 +49,32 @@ data class InventoryListViewState(
     val dynamicDetails: List<String> = emptyList(),
 )
 
+/**
+ * ViewModel managing the inventory list display, filtering, pagination, dataset saving, and exporting.
+ *
+ * @param repository Repository for querying physical inventory items.
+ * @param categoriesRepository Repository for category management.
+ * @param referenceItemsRepository Repository for catalog reference items.
+ * @param exporter Exporter for generating CSV, HTML, and Markdown reports.
+ */
 class InventoryListViewModel(
     private val repository: InventoryRepository?,
     private val categoriesRepository: CategoriesRepository?,
-    private val referenceItemsRepository: org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository? = null,
+    private val referenceItemsRepository: ReferenceItemsRepository? = null,
     private val exporter: org.edranor.omnix.exporter.InventoryExporter? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(InventoryListViewState())
+
+    /**
+     * Observable state flow representing current inventory list UI state.
+     */
     val state: StateFlow<InventoryListViewState> = _state.asStateFlow()
 
     private val pageSize = 50L
 
+    /**
+     * Flow of saved datasets for the currently active category.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     val savedDatasets: StateFlow<List<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel>> =
         _state.map { it.activeCategoryId }.filterNotNull().distinctUntilChanged().flatMapLatest { categoryId ->
@@ -79,6 +105,13 @@ class InventoryListViewModel(
         }
     }
 
+    /**
+     * Saves a query dataset under the current active category.
+     *
+     * @param name The display name of the dataset.
+     * @param query The search filter query string.
+     * @param sortQuery Optional sort clause.
+     */
     fun saveDataset(
         name: String,
         query: String,
@@ -90,12 +123,24 @@ class InventoryListViewModel(
         }
     }
 
+    /**
+     * Deletes a saved dataset by its identifier.
+     *
+     * @param id Identifier of the dataset to delete.
+     */
     fun deleteDataset(id: String) {
         viewModelScope.launch {
             referenceItemsRepository?.deleteDataset(id)
         }
     }
 
+    /**
+     * Updates an existing dataset's query and sort parameters.
+     *
+     * @param id Identifier of the dataset to update.
+     * @param query Updated query filter string.
+     * @param sortQuery Optional updated sort clause.
+     */
     fun updateDataset(
         id: String,
         query: String,
@@ -106,6 +151,12 @@ class InventoryListViewModel(
         }
     }
 
+    /**
+     * Renames an existing dataset.
+     *
+     * @param id Identifier of the dataset.
+     * @param newName New display name for the dataset.
+     */
     fun renameDataset(
         id: String,
         newName: String,
@@ -115,6 +166,9 @@ class InventoryListViewModel(
         }
     }
 
+    /**
+     * Observable state flow representing the total number of inventory items matching current filters.
+     */
     val totalItems: StateFlow<Long> =
         _state.map { Pair(it.searchQuery, it.activeCategoryId) to it.refreshTrigger }
             .distinctUntilChanged()
@@ -126,6 +180,9 @@ class InventoryListViewModel(
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
 
+    /**
+     * Flow emitting the paginated list of inventory items matching the current query, category, and sort parameters.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     val items: kotlinx.coroutines.flow.Flow<List<InventoryItemDetailsModel>> =
         _state.map {
@@ -172,42 +229,69 @@ class InventoryListViewModel(
         }
     }
 
+    /**
+     * User intents supported by [InventoryListViewModel].
+     */
     sealed interface Intent {
+        /** Sets the search filter query string. */
         data class SetSearchQuery(val query: String) : Intent
 
+        /** Sets the active page offset. */
         data class SetPage(val page: Int) : Intent
 
+        /** Sets the active category filter. */
         data class SetActiveCategory(val categoryId: String?) : Intent
 
+        /** Sets the sort ordering clause. */
         data class SetSortQuery(val query: String) : Intent
 
+        /** Triggers a manual refresh of inventory items. */
         data object Refresh : Intent
 
+        /** Saves a new dataset query filter under the active category. */
         data class SaveDataset(val name: String, val query: String, val sortQuery: String?) : Intent
 
+        /** Deletes a saved dataset by its identifier. */
         data class DeleteDataset(val id: String) : Intent
 
+        /** Updates an existing saved dataset's query filter. */
         data class UpdateDataset(val id: String, val query: String, val sortQuery: String?) : Intent
 
+        /** Renames an existing dataset. */
         data class RenameDataset(val id: String, val newName: String) : Intent
 
+        /** Updates discovered dynamic detail keys for the current category. */
         data class DynamicDetailsDiscovered(val keys: List<String>) : Intent
     }
 
+    /**
+     * Internal actions for state reductions within [InventoryListViewModel].
+     */
     sealed interface Action {
+        /** Updates search query in state. */
         data class SearchQueryUpdated(val query: String) : Action
 
+        /** Updates page offset in state. */
         data class PageUpdated(val page: Int) : Action
 
+        /** Updates active category ID in state. */
         data class ActiveCategoryUpdated(val categoryId: String?) : Action
 
+        /** Updates sort query in state. */
         data class SortQueryUpdated(val query: String) : Action
 
+        /** Increments refresh trigger counter in state. */
         data object Refreshed : Action
 
+        /** Updates dynamic detail keys in state. */
         data class DynamicDetailsDiscovered(val keys: List<String>) : Action
     }
 
+    /**
+     * Processes an [InventoryListViewModel.Intent] to mutate view state or execute inventory actions.
+     *
+     * @param intent The intent to process.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.SetSearchQuery -> _state.value = reduce(_state.value, Action.SearchQueryUpdated(intent.query))
@@ -237,6 +321,12 @@ class InventoryListViewModel(
         }
     }
 
+    /**
+     * Loads the raw byte array of an image from the repository by its ID.
+     *
+     * @param id Identifier of the image record.
+     * @return Byte array containing image data, or null if not found.
+     */
     suspend fun loadImageBlob(id: String): ByteArray? {
         return referenceItemsRepository?.getImageBlob(id)
     }
@@ -259,24 +349,49 @@ class InventoryListViewModel(
         }
     }
 
+    /**
+     * Exports all matching inventory items to CSV format.
+     *
+     * @param columns List of columns to export.
+     * @return CSV formatted string, or null if no items exist.
+     */
     suspend fun exportCsv(columns: List<org.edranor.omnix.ui.components.table.TableColumn>): String? {
         val allItems = getAllItemsForExport()
         if (allItems.isEmpty()) return null
         return exporter?.exportToCsv(allItems, columns)
     }
 
+    /**
+     * Exports all matching inventory items to HTML table format.
+     *
+     * @param columns List of columns to export.
+     * @return HTML formatted string, or null if no items exist.
+     */
     suspend fun exportHtml(columns: List<org.edranor.omnix.ui.components.table.TableColumn>): String? {
         val allItems = getAllItemsForExport()
         if (allItems.isEmpty()) return null
         return exporter?.exportToHtml(allItems, columns)
     }
 
+    /**
+     * Exports all matching inventory items to Markdown table format.
+     *
+     * @param columns List of columns to export.
+     * @return Markdown formatted string, or null if no items exist.
+     */
     suspend fun exportMarkdown(columns: List<org.edranor.omnix.ui.components.table.TableColumn>): String? {
         val allItems = getAllItemsForExport()
         if (allItems.isEmpty()) return null
         return exporter?.exportToMarkdown(allItems, columns)
     }
 
+    /**
+     * Retrieves autocomplete suggestions for a given field and prefix query.
+     *
+     * @param field Name of the field to suggest values for.
+     * @param query Search prefix text.
+     * @return List of matching string values.
+     */
     suspend fun getFieldSuggestions(
         field: String,
         query: String,

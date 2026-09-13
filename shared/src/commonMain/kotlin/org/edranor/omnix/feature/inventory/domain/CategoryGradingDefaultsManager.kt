@@ -4,8 +4,14 @@ package org.edranor.omnix.feature.inventory.domain
 
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.edranor.omnix.data.repository.DatabaseSettingsRepository
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 
+/**
+ * Manager responsible for loading, saving, and resolving category-specific condition grades
+ * and inventory schema defaults.
+ *
+ * @param databaseSettingsRepository Repository for persisting system settings in SQLite.
+ */
 class CategoryGradingDefaultsManager(
     private val databaseSettingsRepository: DatabaseSettingsRepository?,
 ) {
@@ -58,6 +64,11 @@ class CategoryGradingDefaultsManager(
 
     private val jsonParser = Json { ignoreUnknownKeys = true }
 
+    /**
+     * Retrieves the current grading defaults configuration from database settings, or returns the built-in fallback.
+     *
+     * @return The active or default [CategoryGradingDefaultsConfig].
+     */
     fun getConfig(): CategoryGradingDefaultsConfig {
         val savedJson = databaseSettingsRepository?.getSetting(SETTING_GRADING_DEFAULTS)
         return if (!savedJson.isNullOrBlank()) {
@@ -71,10 +82,18 @@ class CategoryGradingDefaultsManager(
         }
     }
 
+    /**
+     * Clears any custom grading defaults stored in the database, reverting to defaults.
+     */
     fun clearConfig() {
         databaseSettingsRepository?.deleteSetting(SETTING_GRADING_DEFAULTS)
     }
 
+    /**
+     * Persists the given grading defaults configuration into database settings.
+     *
+     * @param config The updated configuration to save.
+     */
     fun saveConfig(config: CategoryGradingDefaultsConfig) {
         val jsonString = Json.encodeToString(config)
         databaseSettingsRepository?.upsertSetting(SETTING_GRADING_DEFAULTS, jsonString)
@@ -100,11 +119,23 @@ class CategoryGradingDefaultsManager(
         return map.entries.firstOrNull { it.key.lowercase() == "default" }?.value
     }
 
+    /**
+     * Resolves the default condition grades for a given category code.
+     *
+     * @param categoryCode The category code (e.g. "stamp", "coin").
+     * @return List of default condition grades for that category.
+     */
     fun getDefaultConditions(categoryCode: String?): List<ConditionGradeDefault> {
         val config = getConfig()
         return resolveMatch(config.defaultConditionsByCategory, categoryCode) ?: emptyList()
     }
 
+    /**
+     * Resolves the default inventory schema JSON for a given category code.
+     *
+     * @param categoryCode The category code (e.g. "stamp", "coin").
+     * @return Serialized JSON array of [InventoryFieldDefinition].
+     */
     fun getDefaultInventorySchemaJson(categoryCode: String?): String {
         val config = getConfig()
         val schema = resolveMatch(config.defaultInventorySchemaByCategory, categoryCode) ?: emptyList()

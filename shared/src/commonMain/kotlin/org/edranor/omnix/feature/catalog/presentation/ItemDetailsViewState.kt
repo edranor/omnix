@@ -4,6 +4,38 @@ import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 
+/**
+ * State representing linear item traversal navigation across the active catalog result set.
+ *
+ * @property currentIndex Current zero-based index within [itemIds].
+ * @property total Total count of navigable items.
+ * @property itemIds Ordered list of item IDs in the current navigation context.
+ */
+data class NavigationState(
+    val currentIndex: Int = -1,
+    val total: Int = 0,
+    val itemIds: List<String> = emptyList(),
+)
+
+/**
+ * UI state for the reference item details and editing screen.
+ *
+ * @property customTools Configured tools available to run on this item.
+ * @property item The reference item currently being viewed or edited.
+ * @property imageBlob Raw primary image bytes.
+ * @property itemImages List of associated gallery images.
+ * @property dataSources Available reference data sources.
+ * @property inventorySummary Inventory holdings linked to this reference item.
+ * @property majorVariants Major collectible variants of this item.
+ * @property minorVariants Minor collectible variants of this item.
+ * @property overprintVariants Overprint variants of this item.
+ * @property allTags All existing category tags for autocomplete chips.
+ * @property validationRules Category field schema definitions and validation rules.
+ * @property autocompleteValues Cached values for auto-completing field inputs.
+ * @property publishers List of catalog publishers for catalog references.
+ * @property countries List of countries for geographic attribution.
+ * @property navigationState State controlling Previous / Next item navigation.
+ */
 data class ItemDetailsViewState(
     val customTools: List<CustomTool> = emptyList(),
     val item: ReferenceItemModel? = null,
@@ -18,6 +50,7 @@ data class ItemDetailsViewState(
     val validationRules: List<FieldDefinition> = emptyList(),
     val autocompleteValues: Map<String, List<String>> = emptyMap(),
     val publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel> = emptyList(),
+    val countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
     val navigationState: NavigationState = NavigationState(),
 ) {
     val tagsFieldName: String

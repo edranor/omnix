@@ -27,13 +27,14 @@ import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.DataSourceId
 import org.edranor.omnix.feature.catalog.domain.DenominationId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.SourceId
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReferenceItemsRepositoryTest {
@@ -78,14 +79,8 @@ class ReferenceItemsRepositoryTest {
                     denominationSymbol = "£",
                     denominationDisplayName = null,
                     denominationIsSymbolPrefix = false,
-                    sourceId = SourceId("src_colnect"),
-                    sourceRef = "c1",
-                    majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null,
-                    minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null,
-                    overprintRootSourceId = null,
-                    overprintRootSourceRef = null,
+                    dataSourceId = DataSourceId("src_colnect"),
+                    dataSourceItemId = "c1",
                     catalogCode = null,
                     defaultCatalogName = null,
                     details =
@@ -115,14 +110,8 @@ class ReferenceItemsRepositoryTest {
                     denominationSymbol = "£",
                     denominationDisplayName = null,
                     denominationIsSymbolPrefix = false,
-                    sourceId = SourceId("src_colnect"),
-                    sourceRef = "c2",
-                    majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null,
-                    minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null,
-                    overprintRootSourceId = null,
-                    overprintRootSourceRef = null,
+                    dataSourceId = DataSourceId("src_colnect"),
+                    dataSourceItemId = "c2",
                     catalogCode = null,
                     defaultCatalogName = null,
                     details =
@@ -221,14 +210,8 @@ class ReferenceItemsRepositoryTest {
                     denominationSymbol = "£",
                     denominationDisplayName = null,
                     denominationIsSymbolPrefix = false,
-                    sourceId = SourceId("src_colnect"),
-                    sourceRef = "c_image",
-                    majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null,
-                    minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null,
-                    overprintRootSourceId = null,
-                    overprintRootSourceRef = null,
+                    dataSourceId = DataSourceId("src_colnect"),
+                    dataSourceItemId = "c_image",
                     catalogCode = null,
                     defaultCatalogName = null,
                     details = emptyMap(),
@@ -288,14 +271,8 @@ class ReferenceItemsRepositoryTest {
         denominationSymbol = "£",
         denominationDisplayName = null,
         denominationIsSymbolPrefix = false,
-        sourceId = SourceId("src_colnect"),
-        sourceRef = "c_$id",
-        majorVariantRootSourceId = null,
-        majorVariantRootSourceRef = null,
-        minorVariantRootSourceId = null,
-        minorVariantRootSourceRef = null,
-        overprintRootSourceId = null,
-        overprintRootSourceRef = null,
+        dataSourceId = DataSourceId("src_colnect"),
+        dataSourceItemId = "c_$id",
         catalogCode = null,
         defaultCatalogName = null,
         details = emptyMap(),
@@ -408,5 +385,194 @@ class ReferenceItemsRepositoryTest {
 
             // details object shouldn't be null
             kotlin.test.assertNotNull(updatedItem.details)
+        }
+
+    @Test
+    fun testInsertAndRetrieveVariants() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            val item =
+                createDummyItem("item-var", "Variant Stamp").copy(
+                    majorVariantRootDataSourceId = DataSourceId("src_colnect"),
+                    majorVariantRootDataSourceItemId = "maj_root",
+                    minorVariantRootDataSourceId = DataSourceId("src_colnect"),
+                    minorVariantRootDataSourceItemId = "min_root",
+                    overprintRootDataSourceId = DataSourceId("src_colnect"),
+                    overprintRootDataSourceItemId = "ovp_root",
+                )
+            repository.insertReferenceItem(item)
+
+            val fetched = repository.getReferenceItemById("item-var").first()
+            kotlin.test.assertNotNull(fetched)
+            assertEquals("maj_root", fetched.majorVariantRootDataSourceItemId)
+            assertEquals("maj_root", fetched.majorVariantRootSourceRef)
+            assertEquals("min_root", fetched.minorVariantRootDataSourceItemId)
+            assertEquals("min_root", fetched.minorVariantRootSourceRef)
+            assertEquals("ovp_root", fetched.overprintRootDataSourceItemId)
+            assertEquals("ovp_root", fetched.overprintRootSourceRef)
+
+            val majorVariants = repository.getMajorVariants("src_colnect", "maj_root").first()
+            assertEquals(1, majorVariants.size)
+            assertEquals("item-var", majorVariants[0].id)
+
+            val minorVariants = repository.getMinorVariants("src_colnect", "min_root").first()
+            assertEquals(1, minorVariants.size)
+            assertEquals("item-var", minorVariants[0].id)
+
+            val overprintVariants = repository.getOverprintVariants("src_colnect", "ovp_root").first()
+            assertEquals(1, overprintVariants.size)
+            assertEquals("item-var", overprintVariants[0].id)
+        }
+
+    @Test
+    fun testUpdateReferenceItemVariants() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            val item = createDummyItem("item-upd-var", "Initial Variant Stamp")
+            repository.insertReferenceItem(item)
+
+            repository.updateReferenceItem(
+                id = "item-upd-var",
+                title = "Updated Variant Stamp",
+                issueYear = 2000,
+                issueDate = "2000-01-01",
+                issueDateNum = 20000101L,
+                faceValue = "1.00",
+                denominationId = null,
+                detailsJson = "{}",
+                majorVariantRootSourceId = "src_colnect",
+                majorVariantRootSourceRef = "new_maj_root",
+            )
+
+            val fetched = repository.getReferenceItemById("item-upd-var").first()
+            kotlin.test.assertNotNull(fetched)
+            assertEquals("new_maj_root", fetched.majorVariantRootDataSourceItemId)
+
+            // Now update without modifying variants
+            repository.updateReferenceItem(
+                id = "item-upd-var",
+                title = "Updated Variant Stamp 2",
+                issueYear = 2000,
+                issueDate = "2000-01-01",
+                issueDateNum = 20000101L,
+                faceValue = "1.00",
+                denominationId = null,
+                detailsJson = "{}",
+                updateVariants = false,
+            )
+
+            val fetchedAfterPreserve = repository.getReferenceItemById("item-upd-var").first()
+            kotlin.test.assertNotNull(fetchedAfterPreserve)
+            assertEquals("new_maj_root", fetchedAfterPreserve.majorVariantRootDataSourceItemId)
+        }
+
+    @Test
+    fun testDeleteReferenceItemCleansUpVariantsWithoutForeignKeyPragma() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            val item =
+                createDummyItem("item-del-var", "Stamp to Delete").copy(
+                    minorVariantRootDataSourceId = DataSourceId("src_colnect"),
+                    minorVariantRootDataSourceItemId = "min_root_del",
+                )
+            repository.insertReferenceItem(item)
+            assertEquals(1, database.collectiblesQueries.getReferenceItemVariants("item-del-var").executeAsList().size)
+
+            repository.deleteReferenceItem("item-del-var")
+            assertTrue(database.collectiblesQueries.getReferenceItemVariants("item-del-var").executeAsList().isEmpty())
+        }
+
+    @Test
+    fun testSearchReferenceItemsWithViewColumnsAndSorting() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+            database.collectiblesQueries.insertCountry("co2", "France", "FR", "FR")
+            database.collectiblesQueries.insertPublisher("pub1", "SG", "Stanley Gibbons")
+            database.collectiblesQueries.insertCountryDefaultPublisher("co1", "cat1", "pub1")
+
+            repository.insertReferenceItem(
+                createDummyItem("item-uk-1", "UK Queen 1953").copy(
+                    countryId = CountryId("co1"),
+                    countryName = "United Kingdom",
+                    issueYear = 1953,
+                    catalogCode = "SG 500",
+                ),
+            )
+            database.collectiblesQueries.insertPublisherCode("item-uk-1", "pub1", "SG 500")
+
+            repository.insertReferenceItem(
+                createDummyItem("item-uk-2", "UK King 1937").copy(
+                    countryId = CountryId("co1"),
+                    countryName = "United Kingdom",
+                    issueYear = 1937,
+                    catalogCode = "SG 400",
+                ),
+            )
+            database.collectiblesQueries.insertPublisherCode("item-uk-2", "pub1", "SG 400")
+            repository.insertReferenceItem(
+                createDummyItem("item-fr-1", "France Marianne 1945").copy(
+                    countryId = CountryId("co2"),
+                    countryName = "France",
+                    issueYear = 1945,
+                ),
+            )
+
+            // Test query filtering by country name through reference_item_view
+            val ukItems = repository.searchReferenceItemsPaged("country = 'United Kingdom'", 10, 0, sortQuery = "year DESC").first()
+            assertEquals(2, ukItems.size)
+            assertEquals("UK Queen 1953", ukItems[0].title)
+            assertEquals("UK King 1937", ukItems[1].title)
+
+            // Test query filtering by direct view column name and multi-word sort
+            val ukItemsDirect =
+                repository.searchReferenceItemsPaged(
+                    "country_name = 'United Kingdom'",
+                    10,
+                    0,
+                    sortQuery = "Issue Year ASC",
+                ).first()
+            assertEquals(2, ukItemsDirect.size)
+            assertEquals("UK King 1937", ukItemsDirect[0].title)
+            assertEquals("UK Queen 1953", ukItemsDirect[1].title)
+
+            // Test catalog_code filtering
+            val sg500 = repository.searchReferenceItemsPaged("catalog_code = 'SG 500'", 10, 0).first()
+            assertEquals(1, sg500.size)
+            assertEquals("UK Queen 1953", sg500[0].title)
+
+            // Test searchReferenceItemsCount with AST and category
+            val ukCount = repository.searchReferenceItemsCount("country = 'United Kingdom'", "cat1").first()
+            assertEquals(2L, ukCount)
+
+            val ukCountDirect = repository.searchReferenceItemsCount("country_name = 'United Kingdom'", "cat1").first()
+            assertEquals(2L, ukCountDirect)
+
+            // Test getFieldSuggestions
+            val titleSuggestions = repository.getFieldSuggestions("title", "country = 'United Kingdom'", "cat1")
+            assertTrue(titleSuggestions.contains("UK King 1937"))
+            assertTrue(titleSuggestions.contains("UK Queen 1953"))
+
+            // Test getFieldSuggestions with text search filtering
+            val queenSuggestions = repository.getFieldSuggestions("title", "Queen", "cat1")
+            assertEquals(listOf("UK Queen 1953"), queenSuggestions)
+
+            val countrySuggestions = repository.getFieldSuggestions("country", "", "cat1")
+            assertTrue(countrySuggestions.contains("United Kingdom"))
+            assertTrue(countrySuggestions.contains("France"))
+
+            val countryDirectSuggestions = repository.getFieldSuggestions("country_name", "", "cat1")
+            assertTrue(countryDirectSuggestions.contains("United Kingdom"))
+            assertTrue(countryDirectSuggestions.contains("France"))
+
+            val catalogCodeSuggestions = repository.getFieldSuggestions("catalog_code", "", "cat1")
+            assertTrue(catalogCodeSuggestions.contains("SG 400"))
+            assertTrue(catalogCodeSuggestions.contains("SG 500"))
         }
 }

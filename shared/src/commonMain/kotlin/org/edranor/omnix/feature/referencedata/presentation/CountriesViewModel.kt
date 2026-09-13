@@ -11,11 +11,19 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.edranor.omnix.feature.catalog.data.PublishersRepository
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.feature.referencedata.data.CountriesRepository
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
 
+/**
+ * UI state for reference data countries management.
+ *
+ * @property appError Error message to display, if any.
+ * @property editingCountry Country currently open in the edit dialog.
+ * @property deletingCountry Country currently awaiting deletion confirmation.
+ * @property isAddingCountry Whether the add country dialog is visible.
+ */
 data class CountriesViewState(
     val appError: String? = null,
     val editingCountry: CountryModel? = null,
@@ -27,25 +35,39 @@ data class CountriesViewState(
  * ViewModel responsible for managing countries in the reference data section.
  * It provides state flows for the list of countries, catalogs, and categories,
  * and manages the UI state for adding, editing, and deleting countries.
+ *
+ * @param repository Repository for country entities.
+ * @param publishersRepository Repository for publisher catalogs.
+ * @param categoriesRepository Repository for category definitions.
  */
 class CountriesViewModel(
     private val repository: CountriesRepository?,
     private val publishersRepository: PublishersRepository?,
     private val categoriesRepository: CategoriesRepository?,
 ) : ViewModel() {
+    /**
+     * User intents supported by [CountriesViewModel].
+     */
     sealed interface Intent {
+        /** Clears the error message. */
         data object ClearError : Intent
 
+        /** Sets whether the add country dialog is visible. */
         data class SetAddingCountry(val isAdding: Boolean) : Intent
 
+        /** Sets the country currently being edited. */
         data class SetEditingCountry(val country: CountryModel?) : Intent
 
+        /** Initiates country deletion, verifying reference item usage. */
         data class AttemptDeleteCountry(val country: CountryModel) : Intent
 
+        /** Confirms and executes country deletion. */
         data object ConfirmDeleteCountry : Intent
 
+        /** Cancels pending country deletion. */
         data object CancelDeleteCountry : Intent
 
+        /** Saves a country with its name, code, short name, and category default catalogs. */
         data class SaveCountry(
             val name: String,
             val code: String,
@@ -54,19 +76,31 @@ class CountriesViewModel(
         ) : Intent
     }
 
+    /**
+     * Internal actions for state reductions within [CountriesViewModel].
+     */
     sealed interface Action {
+        /** Clears the error message in state. */
         data object ClearError : Action
 
+        /** Updates the adding country flag in state. */
         data class SetAddingCountry(val isAdding: Boolean) : Action
 
+        /** Updates the editing country in state. */
         data class SetEditingCountry(val country: CountryModel?) : Action
 
+        /** Sets an error message in state. */
         data class SetAppError(val error: String) : Action
 
+        /** Sets the country pending deletion in state. */
         data class SetDeletingCountry(val country: CountryModel?) : Action
     }
 
     private val _state = MutableStateFlow(CountriesViewState())
+
+    /**
+     * Observable state flow representing current countries view state.
+     */
     val state: StateFlow<CountriesViewState> = _state.asStateFlow()
 
     /** Flow of all countries available in the repository. */
@@ -78,6 +112,11 @@ class CountriesViewModel(
     /** Flow of all categories available in the repository. */
     val categories = categoriesRepository?.getAllCategories() ?: flowOf(emptyList())
 
+    /**
+     * Processes a [CountriesViewModel.Intent] to execute country operations.
+     *
+     * @param intent The intent to execute.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.ClearError -> clearError()

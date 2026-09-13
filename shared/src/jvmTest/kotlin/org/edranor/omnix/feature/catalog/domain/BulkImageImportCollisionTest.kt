@@ -27,22 +27,16 @@ class BulkImageImportCollisionTest {
             id = "ITEM-EXACT",
             category_id = "CAT-1", country_id = null, title = "Exact",
             issue_year = null, issue_date = null, issue_date_num = null, face_value = null,
-            face_value_num = null, denomination_id = null, source_id = "DS-1",
-            source_ref = "12345",
-            major_variant_root_source_id = null, major_variant_root_source_ref = null,
-            minor_variant_root_source_id = null, minor_variant_root_source_ref = null,
-            overprint_root_source_id = null, overprint_root_source_ref = null, details = "{}",
+            face_value_num = null, denomination_id = null, data_source_id = "DS-1",
+            data_source_item_id = "12345", details = "{}",
         )
         // Hash matched item (e.g. a coin)
         database.collectiblesQueries.insertReferenceItem(
             id = "ITEM-HASH",
             category_id = "CAT-1", country_id = null, title = "Hash",
             issue_year = null, issue_date = null, issue_date_num = null, face_value = null,
-            face_value_num = null, denomination_id = null, source_id = "DS-1",
-            source_ref = "12345_a1b2c3d4",
-            major_variant_root_source_id = null, major_variant_root_source_ref = null,
-            minor_variant_root_source_id = null, minor_variant_root_source_ref = null,
-            overprint_root_source_id = null, overprint_root_source_ref = null, details = "{}",
+            face_value_num = null, denomination_id = null, data_source_id = "DS-1",
+            data_source_item_id = "12345_a1b2c3d4", details = "{}",
         )
     }
 

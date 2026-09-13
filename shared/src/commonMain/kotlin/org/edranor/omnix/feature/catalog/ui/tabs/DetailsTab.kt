@@ -40,18 +40,428 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import org.edranor.omnix.feature.catalog.domain.CoreFieldResolver
+import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
+import org.edranor.omnix.feature.catalog.domain.FieldDataType
+import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+import org.edranor.omnix.feature.catalog.domain.FormulaBindings
+import org.edranor.omnix.feature.catalog.domain.JsonPathResolver
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.findField
+import org.edranor.omnix.feature.catalog.domain.formatFieldLabel
+import org.edranor.omnix.feature.catalog.domain.matches
 import org.edranor.omnix.feature.catalog.ui.*
 import org.edranor.omnix.feature.catalog.ui.components.*
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.table.ColumnAlignment
+import org.edranor.omnix.ui.components.table.DetailLayoutSettings
+import org.edranor.omnix.ui.components.table.FieldNode
+import org.edranor.omnix.ui.components.table.ImageNode
+import org.edranor.omnix.ui.components.table.SectionNode
+import org.edranor.omnix.ui.components.table.SpacerNode
+
+data class DetailLayoutSection(
+    val sectionName: String,
+    val sectionDefinition: FieldDefinition,
+    val fields: List<Pair<FieldDefinition, String>>,
+)
+
+@Suppress("LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth")
+fun computeDetailLayoutSections(
+    schema: List<FieldDefinition>,
+    detailSettings: DetailLayoutSettings?,
+    item: ReferenceItemModel,
+    defaultSection: String = "General Information",
+): List<DetailLayoutSection> {
+    val sections = mutableListOf<String>()
+    val fieldsBySection = mutableMapOf<String, MutableList<Pair<FieldDefinition, String>>>()
+    val finalSections = mutableListOf<String>()
+
+    if (detailSettings != null && detailSettings.layoutElements.isNotEmpty()) {
+        var currentSec = defaultSection
+
+        detailSettings.layoutElements.forEach { element ->
+            when (element) {
+                is SectionNode -> {
+                    currentSec = element.name
+                    if (!finalSections.contains(currentSec)) {
+                        finalSections.add(currentSec)
+                    }
+                    if (fieldsBySection[currentSec] == null) fieldsBySection[currentSec] = mutableListOf()
+                }
+                is SpacerNode -> {
+                    if (fieldsBySection[currentSec] == null) {
+                        fieldsBySection[currentSec] = mutableListOf()
+                        if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
+                    }
+                    fieldsBySection[currentSec]?.add(
+                        Pair(
+                            FieldDefinition(
+                                name = "Spacer_${element.id}",
+                                type = FieldDataType.TEXT,
+                            ),
+                            "full",
+                        ),
+                    )
+                }
+                is ImageNode -> {
+                    if (fieldsBySection[currentSec] == null) {
+                        fieldsBySection[currentSec] = mutableListOf()
+                        if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
+                    }
+                    fieldsBySection[currentSec]?.add(
+                        Pair(
+                            FieldDefinition(
+                                name = "ImageGallery",
+                                type = FieldDataType.IMAGE,
+                            ),
+                            element.width,
+                        ),
+                    )
+                }
+                is FieldNode -> {
+                    val fieldName = element.id
+                    val cleanFieldName = fieldName.removePrefix("fix_").removePrefix("dyn_").trim()
+                    var field =
+                        schema.find {
+                            it.name.equals(fieldName, ignoreCase = true) || it.name.equals(cleanFieldName, ignoreCase = true) || it.matches(fieldName) || it.matches(cleanFieldName)
+                        }
+                            ?: schema.findField(fieldName)
+                            ?: schema.findField(cleanFieldName)
+                            ?: CoreSchemaManager.DEFAULT_SCHEMA.findField(fieldName)
+                            ?: CoreSchemaManager.DEFAULT_SCHEMA.findField(cleanFieldName)
+
+                    val isIdField =
+                        cleanFieldName.lowercase() in listOf("item uuid", "item_uuid", "item id", "item_id", "id", "uuid") ||
+                            field?.core_mapping?.lowercase() in listOf("id", "uuid", "item_uuid", "item uuid", "item id", "item_id") ||
+                            field?.name?.lowercase() in listOf("item uuid", "item_uuid", "item id", "item_id", "id", "uuid")
+
+                    val isSourceId =
+                        cleanFieldName.lowercase() in
+                            listOf(
+                                "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                                "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
+                            ) ||
+                            field?.core_mapping?.lowercase() in
+                            listOf(
+                                "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                                "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
+                            ) ||
+                            field?.name?.lowercase() in
+                            listOf(
+                                "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                                "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
+                            )
+
+                    if (field == null && isIdField) {
+                        field = CoreSchemaManager.DEFAULT_SCHEMA.find { it.core_mapping == "id" }
+                            ?: FieldDefinition(
+                                name = "Item UUID",
+                                label = element.labelOverride ?: "Item UUID",
+                                type = FieldDataType.TEXT,
+                                core_mapping = "id",
+                                read_only = true,
+                                import_aliases = listOf("id", "uuid", "item_uuid", "item id", "item_id", "item uuid"),
+                            )
+                    }
+
+                    if (fieldsBySection[currentSec] == null) {
+                        fieldsBySection[currentSec] = mutableListOf()
+                        if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
+                    }
+
+                    if (field != null) {
+                        if (element.labelOverride != null) {
+                            field = field.copy(label = element.labelOverride)
+                        }
+                        if (isIdField && !field.read_only) {
+                            field = field.copy(read_only = true)
+                        }
+
+                        val widthMap =
+                            mapOf(
+                                "x-small" to "x-small",
+                                "small" to "small",
+                                "medium" to "medium",
+                                "large" to "large",
+                                "x-large" to "x-large",
+                                "full" to "full",
+                            )
+                        val newWidth = widthMap[element.width.lowercase()] ?: "medium"
+
+                        fieldsBySection[currentSec]?.add(Pair(field, newWidth))
+                    } else {
+                        fieldsBySection[currentSec]?.add(
+                            Pair(
+                                FieldDefinition(
+                                    name =
+                                        if (isSourceId) {
+                                            "Data Source Item ID"
+                                        } else if (isIdField) {
+                                            "Item UUID"
+                                        } else {
+                                            fieldName
+                                        },
+                                    label =
+                                        element.labelOverride ?: if (isSourceId) {
+                                            "Data Source Item ID"
+                                        } else if (isIdField) {
+                                            "Item UUID"
+                                        } else {
+                                            formatFieldLabel(cleanFieldName)
+                                        },
+                                    core_mapping =
+                                        if (isSourceId) {
+                                            "source_ref"
+                                        } else if (isIdField) {
+                                            "id"
+                                        } else {
+                                            null
+                                        },
+                                    read_only = isIdField,
+                                ),
+                                element.width,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        // Cleanup empty sections (except Images which has its own rendering block)
+        val iterator = finalSections.iterator()
+        while (iterator.hasNext()) {
+            val sec = iterator.next()
+            if (sec != "Images" && fieldsBySection[sec].isNullOrEmpty()) {
+                iterator.remove()
+            }
+        }
+    } else {
+        // Legacy default layout logic if no layout elements are defined
+        for (field in schema) {
+            val sec = defaultSection
+            fieldsBySection.getOrPut(sec) { mutableListOf() }.add(Pair(field, "medium"))
+        }
+
+        val orderedSections = mutableListOf<String>()
+        sections.forEach { if (it.lowercase() != defaultSection.lowercase()) orderedSections.add(it) }
+
+        if (sections.isNotEmpty() || !fieldsBySection[defaultSection].isNullOrEmpty()) {
+            orderedSections.add(defaultSection)
+        }
+        val hasImages =
+            orderedSections.any {
+                it.equals("Images", ignoreCase = true)
+            } || schema.any { it.type == FieldDataType.IMAGE }
+        finalSections.addAll(orderedSections)
+        if (!hasImages) {
+            if (finalSections.isNotEmpty()) {
+                finalSections.add(1, "Images")
+            } else {
+                finalSections.add("Images")
+            }
+        }
+    }
+
+    return finalSections.map { secName ->
+        val secDef =
+            schema.firstOrNull { it.name.equals(secName, ignoreCase = true) }
+                ?: FieldDefinition(name = secName, type = FieldDataType.TEXT)
+        DetailLayoutSection(
+            sectionName = secName,
+            sectionDefinition = secDef,
+            fields = fieldsBySection[secName] ?: emptyList(),
+        )
+    }
+}
+
+@Suppress("LongMethod", "CyclomaticComplexMethod")
+fun resolveDetailFieldValue(
+    field: FieldDefinition,
+    wStr: String = "medium",
+    item: ReferenceItemModel,
+    schema: List<FieldDefinition> = emptyList(),
+    detailSettings: DetailLayoutSettings? = null,
+    columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
+    itemContext: JsonObject? = null,
+): DetailFieldData {
+    val key = field.name
+    val cleanKey = key.removePrefix("fix_").removePrefix("dyn_").lowercase()
+
+    if (field.name.startsWith("Spacer_")) {
+        return DetailFieldData(
+            "Spacer",
+            "BLANK_VALUE",
+            wStr,
+            false,
+            "center",
+            false,
+        )
+    }
+    if (field.type == FieldDataType.IMAGE) {
+        return DetailFieldData(
+            field.name,
+            "__IMAGE_GALLERY__",
+            wStr,
+            false,
+            "center",
+            false,
+        )
+    }
+
+    if (field.type == FieldDataType.DERIVED && !field.template.isNullOrBlank()) {
+        var derivedValue = field.template ?: ""
+        val regex = Regex("\\$?\\{([^}]+)\\}")
+        regex.findAll(derivedValue).forEach { match ->
+            val tokenStr = match.groupValues[1]
+            val parts = tokenStr.split("|", limit = 2)
+            val fieldName = parts[0].trim()
+            val fallback = if (parts.size > 1) parts[1] else ""
+
+            val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
+            val isIdField = cleanFieldName.lowercase() in listOf("id", "uuid", "item_uuid", "item uuid", "item id", "item_id")
+            val mappedFieldName = FormulaBindings.resolveAlias(cleanFieldName)
+            val fieldDef =
+                schema.firstOrNull { it.name.equals(mappedFieldName, ignoreCase = true) || it.matches(mappedFieldName) }
+                    ?: if (isIdField) {
+                        CoreSchemaManager.DEFAULT_SCHEMA.find { it.core_mapping == "id" }
+                            ?: FieldDefinition(name = "Item UUID", core_mapping = "id", read_only = true)
+                    } else {
+                        FieldDefinition(name = mappedFieldName, type = FieldDataType.TEXT)
+                    }
+
+            var valStr = resolveDetailFieldValue(fieldDef, "medium", item, schema, detailSettings, columnAlignments, itemContext).value ?: ""
+            if (valStr.isBlank() || valStr == "n/a") valStr = fallback
+            derivedValue = derivedValue.replace(match.value, valStr)
+        }
+
+        val fieldNode =
+            detailSettings?.layoutElements?.filterIsInstance<FieldNode>()?.find {
+                it.id.equals(field.name, ignoreCase = true) ||
+                    it.id.equals(cleanKey, ignoreCase = true) ||
+                    (field.core_mapping != null && it.id.equals(field.core_mapping, ignoreCase = true)) ||
+                    field.matches(it.id)
+            }
+        val finalAlign = fieldNode?.alignment ?: columnAlignments[field.name]?.name?.lowercase() ?: "left"
+
+        return DetailFieldData(
+            field.label ?: field.name,
+            derivedValue,
+            wStr,
+            false,
+            finalAlign,
+            false,
+        )
+    }
+
+    val isIdField =
+        cleanKey in listOf("id", "uuid", "item_uuid", "item uuid", "item id", "item_id") ||
+            field.core_mapping?.lowercase() in listOf("id", "uuid", "item_uuid", "item uuid", "item id", "item_id") ||
+            field.name.lowercase() in listOf("id", "uuid", "item_uuid", "item uuid", "item id", "item_id")
+
+    val isSourceId =
+        cleanKey in
+            listOf(
+                "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
+            ) ||
+            field.core_mapping?.lowercase() in
+            listOf(
+                "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
+            ) ||
+            field.name.lowercase() in
+            listOf(
+                "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
+            )
+
+    val baseValue =
+        if (isIdField) {
+            item.id
+        } else if (isSourceId) {
+            CoreFieldResolver.resolveSourceRef(item).takeIf { it.isNotBlank() }
+        } else {
+            when (cleanKey) {
+                "country" -> item.displayCountry
+                "title" -> item.title
+                "catalog_code", "catalog ref", "catalog" -> item.catalogCode ?: "n/a"
+                "data_source", "data source" -> item.sourceFullName ?: item.sourceCode
+                "data_source_code" -> item.sourceCode
+                "publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
+                "issue date", "issue_date", "issued" -> item.issueDate
+                "issue year", "issue_year" -> item.issueYear?.toString() ?: ""
+                "face value", "face_value" -> item.displayFaceValue
+                "face value num", "face_value_num" -> item.faceValueNum?.toString() ?: ""
+                "denomination" -> item.displayDenominationName
+                "variant", "major_variant", "minor_variant", "overprint" -> item.majorVariantRootSourceRef ?: item.minorVariantRootSourceRef ?: item.overprintRootSourceRef
+                else -> {
+                    val aliases = field.import_aliases ?: emptyList()
+                    var v = item.details[key] ?: item.details[cleanKey] ?: aliases.firstNotNullOfOrNull { item.details[it] }
+                    if (v == null && itemContext != null) {
+                        v = JsonPathResolver.resolve(itemContext, key)
+                    }
+                    v
+                }
+            }
+        }
+    val fieldNode =
+        detailSettings?.layoutElements?.filterIsInstance<FieldNode>()?.find {
+            it.id.equals(field.name, ignoreCase = true) ||
+                it.id.equals(cleanKey, ignoreCase = true) ||
+                (field.core_mapping != null && it.id.equals(field.core_mapping, ignoreCase = true)) ||
+                field.matches(it.id)
+        }
+    val finalAlign = fieldNode?.alignment ?: columnAlignments[field.name]?.name?.lowercase() ?: "left"
+    val wrapValue = fieldNode?.wrap ?: true
+
+    return DetailFieldData(
+        field.label ?: field.name,
+        baseValue,
+        wStr,
+        wrapValue,
+        finalAlign,
+        false,
+    )
+}
+
+fun resolveDetailTitle(
+    template: String,
+    item: ReferenceItemModel,
+    schema: List<FieldDefinition> = emptyList(),
+    detailSettings: DetailLayoutSettings? = null,
+): String {
+    var result = template
+    val regex = Regex("\\$?\\{([^}]+)\\}")
+    regex.findAll(template).forEach { match ->
+        val fieldName = match.groupValues[1].trim()
+        val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
+        val normalizedName = cleanFieldName
+
+        val isIdField = normalizedName.lowercase() in listOf("id", "uuid", "item_uuid", "item uuid", "item id", "item_id")
+        val fieldDef =
+            schema.firstOrNull { it.name.equals(normalizedName, ignoreCase = true) || it.matches(normalizedName) }
+                ?: if (isIdField) {
+                    CoreSchemaManager.DEFAULT_SCHEMA.find { it.core_mapping == "id" }
+                        ?: FieldDefinition(name = "Item UUID", core_mapping = "id", read_only = true)
+                } else {
+                    FieldDefinition(name = normalizedName, type = FieldDataType.TEXT)
+                }
+        val value = resolveDetailFieldValue(fieldDef, "medium", item, schema, detailSettings).value ?: ""
+        result = result.replace(match.value, value)
+    }
+    return result
+}
 
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun DetailsTab(
     item: ReferenceItemModel,
-    detailSettings: org.edranor.omnix.ui.components.table.DetailLayoutSettings? = null,
+    detailSettings: DetailLayoutSettings? = null,
     onLoadImageBlob: suspend (String) -> ByteArray?,
-    schema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+    schema: List<FieldDefinition>,
     showCatalogsSection: Boolean = false,
     showTagsSection: Boolean = false,
     allTags: List<String> = emptyList(),
@@ -59,7 +469,7 @@ fun DetailsTab(
     tagsFieldName: String = "",
     aliases: List<String> = emptyList(),
     imageBackground: String = "white",
-    columnAlignments: Map<String, org.edranor.omnix.ui.components.table.ColumnAlignment> = emptyMap(),
+    columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
 ) {
     Column(
         modifier =
@@ -69,319 +479,25 @@ fun DetailsTab(
                 .padding(horizontal = Dimens.paddingLarge, vertical = Dimens.paddingLarge),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
-        val sections = mutableListOf<String>()
-        val defaultSection =
-            "" +
-                "General Information"
-        val fieldsBySection = mutableMapOf<String, MutableList<Pair<org.edranor.omnix.feature.catalog.domain.FieldDefinition, String>>>()
-
-        val finalSections = mutableListOf<String>()
-
-        if (detailSettings != null && detailSettings.layoutElements.isNotEmpty()) {
-            var currentSec = defaultSection
-
-            detailSettings.layoutElements.forEach { element ->
-                when (element) {
-                    is org.edranor.omnix.ui.components.table.SectionNode -> {
-                        currentSec = element.name
-                        if (!finalSections.contains(currentSec)) {
-                            finalSections.add(currentSec)
-                        }
-                        if (fieldsBySection[currentSec] == null) fieldsBySection[currentSec] = mutableListOf()
-                    }
-                    is org.edranor.omnix.ui.components.table.SpacerNode -> {
-                        if (fieldsBySection[currentSec] == null) {
-                            fieldsBySection[currentSec] = mutableListOf()
-                            if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
-                        }
-                        fieldsBySection[currentSec]?.add(
-                            Pair(
-                                org.edranor.omnix.feature.catalog.domain.FieldDefinition(
-                                    name = "Spacer_${element.id}",
-                                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
-                                ),
-                                "full",
-                            ),
-                        )
-                    }
-                    is org.edranor.omnix.ui.components.table.ImageNode -> {
-                        if (fieldsBySection[currentSec] == null) {
-                            fieldsBySection[currentSec] = mutableListOf()
-                            if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
-                        }
-                        fieldsBySection[currentSec]?.add(
-                            Pair(
-                                org.edranor.omnix.feature.catalog.domain.FieldDefinition(
-                                    name = "ImageGallery",
-                                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE,
-                                ),
-                                element.width,
-                            ),
-                        )
-                    }
-                    is org.edranor.omnix.ui.components.table.FieldNode -> {
-                        val fieldName = element.id
-                        var field = schema.find { it.name.equals(fieldName, ignoreCase = true) }
-
-                        if (fieldsBySection[currentSec] == null) {
-                            fieldsBySection[currentSec] = mutableListOf()
-                            if (!finalSections.contains(currentSec)) finalSections.add(currentSec)
-                        }
-
-                        if (field != null) {
-                            // Apply overrides
-                            if (element.labelOverride != null) {
-                                field = field.copy(label = element.labelOverride)
-                            }
-
-                            val widthMap =
-                                mapOf(
-                                    "x-small" to "x-small",
-                                    "small" to "small",
-                                    "medium" to "medium",
-                                    "large" to "large",
-                                    "x-large" to "x-large",
-                                    "full" to "full",
-                                )
-                            val newWidth = widthMap[element.width.lowercase()] ?: "medium"
-
-                            field =
-                                field.copy()
-                            fieldsBySection[currentSec]?.add(Pair(field, newWidth))
-                        } else {
-                            fieldsBySection[currentSec]?.add(
-                                Pair(
-                                    org.edranor.omnix.feature.catalog.domain.FieldDefinition(
-                                        name = fieldName,
-                                        label = element.labelOverride,
-                                    ),
-                                    element.width,
-                                ),
-                            )
-                        }
-                    }
-                }
+        val sectionsToRender =
+            remember(schema, detailSettings, item) {
+                computeDetailLayoutSections(schema, detailSettings, item)
             }
-
-            // Cleanup empty sections (except Images which has its own rendering block)
-            val iterator = finalSections.iterator()
-            while (iterator.hasNext()) {
-                val sec = iterator.next()
-                if (sec != "Images" && fieldsBySection[sec].isNullOrEmpty()) {
-                    iterator.remove()
-                }
-            }
-        } else {
-            // Legacy default layout logic if no layout elements are defined
-            for (field in schema) {
-                if (false) {
-                    sections.add(field.name)
-                }
-
-                if (true) {
-                    val sec = defaultSection
-                    fieldsBySection.getOrPut(sec) { mutableListOf() }.add(Pair(field, "medium"))
-                }
-            }
-
-            for (sec in fieldsBySection.keys) {
-                // No longer sort by in_details
-            }
-
-            val orphanKeys =
-                if (false) {
-                    emptyList<String>()
-                } else {
-                    item.details.keys.filter { key ->
-                        key != "_user_added_keys" &&
-                            schema.none {
-                                it.name.equals(key, ignoreCase = true) || it.import_aliases?.any {
-                                        a ->
-                                    a.equals(key, ignoreCase = true)
-                                } == true
-                            }
-                    }.sorted()
-                }
-            if (false) {
-                orphanKeys.forEach { key ->
-                    fieldsBySection.getOrPut(
-                        defaultSection,
-                    ) {
-                        mutableListOf()
-                    }.add(
-                        Pair(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition(
-                                name = key,
-                                type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
-                            ),
-                            "medium",
-                        ),
-                    )
-                }
-            }
-
-            val orderedSections = mutableListOf<String>()
-            sections.forEach { if (it.lowercase() != defaultSection.lowercase()) orderedSections.add(it) }
-
-            if (sections.isNotEmpty() || !fieldsBySection[defaultSection].isNullOrEmpty()) {
-                orderedSections.add(defaultSection)
-            }
-            val hasImages =
-                orderedSections.any {
-                    it.equals("Images", ignoreCase = true)
-                } || schema.any { it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE }
-            finalSections.addAll(orderedSections)
-            if (!hasImages) {
-                if (finalSections.isNotEmpty()) {
-                    finalSections.add(1, "Images")
-                } else {
-                    finalSections.add("Images")
-                }
-            }
-        }
 
         val itemContext =
             remember(item) {
-                kotlinx.serialization.json.Json.encodeToJsonElement(
-                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel.serializer(),
+                Json.encodeToJsonElement(
+                    ReferenceItemModel.serializer(),
                     item,
-                ) as kotlinx.serialization.json.JsonObject
+                ) as JsonObject
             }
 
-        fun getFieldValue(
-            field: org.edranor.omnix.feature.catalog.domain.FieldDefinition,
-            wStr: String = "medium",
-        ): DetailFieldData {
-            val key = field.name
-            if (field.name.startsWith("Spacer_")) {
-                return DetailFieldData(
-                    "Spacer",
-                    "BLANK_VALUE",
-                    wStr,
-                    false,
-                    "center",
-                    false,
-                )
-            }
-            if (field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE) {
-                return DetailFieldData(
-                    field.name,
-                    "__IMAGE_GALLERY__",
-                    wStr,
-                    false,
-                    "center",
-                    false,
-                )
-            }
-
-            if (field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.DERIVED && !field.template.isNullOrBlank()) {
-                var derivedValue = field.template ?: ""
-                val regex = Regex("\\$?\\{([^}]+)\\}")
-                regex.findAll(derivedValue).forEach { match ->
-                    val tokenStr = match.groupValues[1]
-                    val parts = tokenStr.split("|", limit = 2)
-                    val fieldName = parts[0].trim()
-                    val fallback = if (parts.size > 1) parts[1] else ""
-
-                    val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
-                    val mappedFieldName = org.edranor.omnix.feature.catalog.domain.FormulaBindings.resolveAlias(cleanFieldName)
-                    val fieldDef =
-                        schema.firstOrNull { it.name.equals(mappedFieldName, ignoreCase = true) }
-                            ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = mappedFieldName, type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT)
-
-                    var valStr = getFieldValue(fieldDef).value ?: ""
-                    if (valStr.isBlank() || valStr == "n/a") valStr = fallback
-                    derivedValue = derivedValue.replace(match.value, valStr)
-                }
-
-                val fieldNode =
-                    detailSettings?.layoutElements?.filterIsInstance<org.edranor.omnix.ui.components.table.FieldNode>()?.find {
-                        it.id.equals(field.name, ignoreCase = true)
-                    }
-                val finalAlign = fieldNode?.alignment ?: columnAlignments[field.name]?.name?.lowercase() ?: "left"
-
-                return DetailFieldData(
-                    field.label ?: field.name,
-                    derivedValue,
-                    wStr,
-                    false,
-                    finalAlign,
-                    false,
-                )
-            }
-
-            val baseValue =
-                when (key.lowercase()) {
-                    "country" -> item.displayCountry
-                    "title" -> item.title
-                    "catalog_code", "catalog ref" -> item.catalogCode ?: "n/a"
-                    "source id", "source_id", "source_ref" -> item.sourceRef
-                    "data_source" -> item.sourceFullName ?: item.sourceCode
-                    "data_source_code" -> item.sourceCode
-                    "publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
-                    "issue date", "issue_date", "issued" -> item.issueDate
-                    "issue year", "issue_year" -> item.issueYear?.toString() ?: ""
-                    "face value", "face_value" -> item.displayFaceValue
-                    "face value num", "face_value_num" -> item.faceValueNum?.toString() ?: ""
-                    "denomination" -> item.displayDenominationName
-                    "variant", "major_variant", "minor_variant", "overprint" -> item.majorVariantRootSourceRef ?: item.minorVariantRootSourceRef ?: item.overprintRootSourceRef
-                    else -> {
-                        val aliases = field.import_aliases ?: emptyList()
-                        var v = item.details[key] ?: aliases.firstNotNullOfOrNull { item.details[it] }
-                        if (v == null) {
-                            v = org.edranor.omnix.feature.catalog.domain.JsonPathResolver.resolve(itemContext, key)
-                        }
-                        v
-                    }
-                }
-            val fieldNode =
-                detailSettings?.layoutElements?.filterIsInstance<org.edranor.omnix.ui.components.table.FieldNode>()?.find {
-                    it.id.equals(field.name, ignoreCase = true)
-                }
-            val finalAlign = fieldNode?.alignment ?: columnAlignments[field.name]?.name?.lowercase() ?: "left"
-            val wrapValue = fieldNode?.wrap ?: true
-
-            return DetailFieldData(
-                field.label ?: field.name,
-                baseValue,
-                wStr,
-                wrapValue,
-                finalAlign,
-                false,
-            )
-        }
-
-        fun resolveTitle(template: String): String {
-            var result = template
-            val regex = Regex("\\$?\\{([^}]+)\\}")
-            regex.findAll(template).forEach { match ->
-                val fieldName = match.groupValues[1].trim()
-                val cleanFieldName = if (fieldName.startsWith("item.", ignoreCase = true)) fieldName.substring(5) else fieldName
-
-                val normalizedName = cleanFieldName
-
-                val fieldDef =
-                    schema.firstOrNull { it.name.equals(normalizedName, ignoreCase = true) }
-                        ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = normalizedName, type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT)
-                val value = getFieldValue(fieldDef, "medium").value ?: ""
-                result = result.replace(match.value, value)
-            }
-            return result
-        }
-
-        val panelRows = mutableListOf<List<Pair<org.edranor.omnix.feature.catalog.domain.FieldDefinition, String>>>()
-        var currentRow = mutableListOf<Pair<org.edranor.omnix.feature.catalog.domain.FieldDefinition, String>>()
+        val panelRows = mutableListOf<List<DetailLayoutSection>>()
+        var currentRow = mutableListOf<DetailLayoutSection>()
         var currentRowCols = 0
 
-        finalSections.forEach { secName ->
-            val isImages = secName.equals("Images", ignoreCase = true)
-            val defaultWidth = if (isImages) "small" else "full"
-
-            val secDef =
-                schema.firstOrNull { it.name.equals(secName, ignoreCase = true) }
-                    ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(name = secName, type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT)
-
-            val widthStr = if (secName.equals("Images", ignoreCase = true)) "small" else "full"
+        sectionsToRender.forEach { sec ->
+            val widthStr = if (sec.sectionName.equals("Images", ignoreCase = true)) "small" else "full"
             val cols =
                 when (widthStr.lowercase()) {
                     "tiny" -> 2
@@ -399,7 +515,7 @@ fun DetailsTab(
                 currentRow = mutableListOf()
                 currentRowCols = 0
             }
-            currentRow.add(Pair(secDef, secName))
+            currentRow.add(sec)
             currentRowCols += cols
         }
         if (currentRow.isNotEmpty()) {
@@ -413,9 +529,8 @@ fun DetailsTab(
                 verticalAlignment = Alignment.Top,
             ) {
                 var rowTotalCols = 0
-                rowPanels.forEach { (secDef, secName) ->
-
-                    val wStr = if (secName.equals("Images", ignoreCase = true)) "small" else "full"
+                rowPanels.forEach { sec ->
+                    val wStr = if (sec.sectionName.equals("Images", ignoreCase = true)) "small" else "full"
                     val cols =
                         when (wStr.lowercase()) {
                             "tiny" -> 2
@@ -430,11 +545,13 @@ fun DetailsTab(
                     rowTotalCols += cols
 
                     Box(modifier = Modifier.weight(cols.toFloat())) {
-                        val fields = fieldsBySection[secName] ?: emptyList()
-                        val items = fields.map { getFieldValue(it.first, it.second) }
-                        val secLabel = secDef.label ?: secName
+                        val items =
+                            sec.fields.map {
+                                resolveDetailFieldValue(it.first, it.second, item, schema, detailSettings, columnAlignments, itemContext)
+                            }
+                        val secLabel = sec.sectionDefinition.label ?: sec.sectionName
                         DetailSection(
-                            title = resolveTitle(secLabel),
+                            title = resolveDetailTitle(secLabel, item, schema, detailSettings),
                             items = items,
                             refItem = item,
                             onLoadImageBlob = onLoadImageBlob,
@@ -459,11 +576,14 @@ fun DetailsTab(
 
         if (showCatalogsSection) {
             if (item.allCatalogs.isNotEmpty()) {
+                val maxLabelLen = item.allCatalogs.maxOfOrNull { it.name.length } ?: 0
+                val catalogLabelWidth = maxOf(48.dp, (maxLabelLen * 9 + 12).dp).coerceAtMost(140.dp)
                 DetailSection(
                     title = "Catalog References",
-                    items = item.allCatalogs.sortedBy { it.name }.map { DetailFieldData(it.name, it.value, "small") },
+                    items = item.allCatalogs.sortedBy { it.name }.map { DetailFieldData(it.name, it.value, "small", alignment = "left") },
                     columns = 3,
                     arrangeVertically = false,
+                    labelWidth = catalogLabelWidth,
                 )
             } else {
                 Text("No catalog references available", style = MaterialTheme.typography.bodyLarge)
@@ -485,13 +605,14 @@ fun DetailGrid(
     columns: Int = 2,
     arrangeVertically: Boolean = false,
     imageBackground: String = "white",
+    labelWidth: Dp? = null,
 ) {
     val validItems = items.filter { !it.value.isNullOrBlank() || it.value == "BLANK_VALUE" || it.showIfEmpty }
     if (validItems.isEmpty()) return
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val sectionWidth = maxWidth
-        val labelWidth = maxOf(90.dp, sectionWidth * (1.8f / 12f))
+        val effectiveLabelWidth = labelWidth ?: maxOf(90.dp, sectionWidth * (1.8f / 12f))
 
         val itemSpans =
             validItems.map { item ->
@@ -515,7 +636,7 @@ fun DetailGrid(
             columnSpans = itemSpans,
         ) {
             validItems.forEachIndexed { index, item ->
-                DetailRow(item.label, item.value, itemSpans[index], labelWidth, refItem, onLoadImageBlob, item.wrap, item.alignment, imageBackground = imageBackground)
+                DetailRow(item.label, item.value, itemSpans[index], effectiveLabelWidth, refItem, onLoadImageBlob, item.wrap, item.alignment, imageBackground = imageBackground)
             }
         }
     }
@@ -533,9 +654,18 @@ fun DetailSection(
     modifier: Modifier = Modifier,
     alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center,
     imageBackground: String = "white",
+    labelWidth: Dp? = null,
 ) {
     val validItems = items.filter { !it.value.isNullOrBlank() || it.value == "BLANK_VALUE" || it.showIfEmpty }
     if (validItems.isEmpty() && items.isNotEmpty()) return
+
+    val resolvedLabelWidth =
+        labelWidth ?: if (title.equals("Catalog References", ignoreCase = true)) {
+            val maxLabelLen = validItems.maxOfOrNull { it.label.length } ?: 0
+            maxOf(48.dp, (maxLabelLen * 9 + 12).dp).coerceAtMost(140.dp)
+        } else {
+            null
+        }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -553,7 +683,7 @@ fun DetailSection(
             )
 
             if (validItems.isNotEmpty()) {
-                DetailGrid(validItems, refItem, onLoadImageBlob, columns, arrangeVertically, imageBackground)
+                DetailGrid(validItems, refItem, onLoadImageBlob, columns, arrangeVertically, imageBackground, resolvedLabelWidth)
             }
         }
     }
@@ -570,14 +700,14 @@ fun DetailRow(
     refItem: ReferenceItemModel? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     wrapValue: Boolean = true,
-    alignmentValue: String = "center",
+    alignmentValue: String = "left",
     imageBackground: String = "white",
 ) {
     if (value == "__IMAGE_GALLERY__" && refItem != null && onLoadImageBlob != null) {
         val align =
             when (alignmentValue.lowercase()) {
-                "start" -> androidx.compose.ui.Alignment.CenterStart
-                "end" -> androidx.compose.ui.Alignment.CenterEnd
+                "start", "left" -> androidx.compose.ui.Alignment.CenterStart
+                "end", "right" -> androidx.compose.ui.Alignment.CenterEnd
                 else -> androidx.compose.ui.Alignment.Center
             }
 

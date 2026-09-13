@@ -28,9 +28,12 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.referencedata.domain.toSummaryModel
 import org.junit.Before
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -99,5 +102,99 @@ class CategoriesRepositoryTest {
 
             val categories = repository.getAllCategories().first()
             assertEquals(0, categories.size)
+        }
+
+    @Test
+    fun testGetAllCategorySummaries() =
+        runTest {
+            repository.addCategory("stamps", "Stamps", "[]", null)
+            val stampCat = repository.getAllCategories().first()[0]
+
+            val queries = database.collectiblesQueries
+            queries.insertReferenceItem(
+                id = "ref_1",
+                data_source_id = null,
+                data_source_item_id = null,
+                category_id = stampCat.id,
+                country_id = null,
+                title = "Penny Black",
+                issue_year = null,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                details = "{}",
+            )
+            queries.insertInventoryItem("inv_1", "ref_1", null, "OWNED", 100.0, "2024-01-01", "{}")
+            queries.insertInventoryItem("inv_2", "ref_1", null, "WANTED", 0.0, "2024-01-02", "{}")
+
+            val summaries = repository.getAllCategorySummaries().first()
+            assertEquals(1, summaries.size)
+            val summary = summaries[0]
+            assertEquals(stampCat.id, summary.id)
+            assertEquals("stamps", summary.code)
+            assertEquals("Stamps", summary.name)
+            assertEquals(1L, summary.totalReferenceItems)
+            assertEquals(2L, summary.totalInventoryItems)
+            assertEquals(1L, summary.ownedCount)
+            assertEquals(1L, summary.wantedCount)
+
+            val byId = repository.getCategorySummaryById(stampCat.id).first()
+            assertNotNull(byId)
+            assertEquals(stampCat.id, byId.id)
+            assertEquals(1L, byId.totalReferenceItems)
+            assertEquals(2L, byId.totalInventoryItems)
+            assertEquals(1L, byId.ownedCount)
+            assertEquals(1L, byId.wantedCount)
+
+            val byCode = repository.getCategorySummaryByCode("stamps").first()
+            assertNotNull(byCode)
+            assertEquals("stamps", byCode.code)
+            assertEquals(1L, byCode.totalReferenceItems)
+            assertEquals(2L, byCode.totalInventoryItems)
+            assertEquals(1L, byCode.ownedCount)
+            assertEquals(1L, byCode.wantedCount)
+
+            // Non-existent ID/code via Flow
+            val nullFlowById = repository.getCategorySummaryById("non_existent").first()
+            assertNull(nullFlowById)
+            val nullFlowByCode = repository.getCategorySummaryByCode("non_existent").first()
+            assertNull(nullFlowByCode)
+
+            // Synchronous lookup helpers
+            val syncById = repository.getCategorySummaryByIdSync(stampCat.id)
+            assertNotNull(syncById)
+            assertEquals(1L, syncById.totalReferenceItems)
+            assertEquals(2L, syncById.totalInventoryItems)
+
+            val syncByCode = repository.getCategorySummaryByCodeSync("stamps")
+            assertNotNull(syncByCode)
+            assertEquals(1L, syncByCode.totalReferenceItems)
+            assertEquals(2L, syncByCode.totalInventoryItems)
+
+            val nullSyncById = repository.getCategorySummaryByIdSync("non_existent")
+            assertNull(nullSyncById)
+            val nullSyncByCode = repository.getCategorySummaryByCodeSync("non_existent")
+            assertNull(nullSyncByCode)
+
+            // Model conversions
+            val categoryModel = summary.toCategoryModel()
+            assertEquals(summary.id, categoryModel.id)
+            assertEquals(summary.code, categoryModel.code)
+            assertEquals(summary.name, categoryModel.name)
+
+            val summaryRoundTrip =
+                categoryModel.toSummaryModel(
+                    totalReferenceItems = summary.totalReferenceItems,
+                    totalInventoryItems = summary.totalInventoryItems,
+                    ownedCount = summary.ownedCount,
+                    wantedCount = summary.wantedCount,
+                )
+            assertEquals(summary.id, summaryRoundTrip.id)
+            assertEquals(summary.totalReferenceItems, summaryRoundTrip.totalReferenceItems)
+            assertEquals(summary.totalInventoryItems, summaryRoundTrip.totalInventoryItems)
+            assertEquals(summary.ownedCount, summaryRoundTrip.ownedCount)
+            assertEquals(summary.wantedCount, summaryRoundTrip.wantedCount)
         }
 }

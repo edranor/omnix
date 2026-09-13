@@ -37,3 +37,32 @@ data class SavedDatasetModel(
     val target: String = "CATALOG",
     val createdAt: String?,
 )
+
+/**
+ * Enriched domain model representing a saved dataset with its associated category metadata.
+ */
+data class SavedDatasetViewModel(
+    val id: String,
+    val categoryId: String,
+    val categoryName: String?,
+    val categoryCode: String?,
+    val name: String,
+    val queryString: String,
+    val sortQuery: String?,
+    val target: String = "CATALOG",
+    val createdAt: String?,
+)
+
+fun org.edranor.omnix.database.Saved_dataset_view.toDomainModel(): SavedDatasetViewModel {
+    return SavedDatasetViewModel(
+        id = id,
+        categoryId = category_id,
+        categoryName = category_name,
+        categoryCode = category_code,
+        name = name,
+        queryString = query_string,
+        sortQuery = sort_query,
+        target = target,
+        createdAt = created_at,
+    )
+}

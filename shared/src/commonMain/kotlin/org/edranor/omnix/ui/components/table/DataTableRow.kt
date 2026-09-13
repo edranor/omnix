@@ -302,15 +302,16 @@ fun DataTableRow(
                             Text("-", style = textStyle, color = color)
                         } else {
                             val sourceDisplay =
-                                if (refItem.sourceCode != null && isMixedSource) {
-                                    "[${refItem.sourceCode}: ${refItem.sourceRef ?: ""}]"
+                                if (refItem.dataSourceCode != null && isMixedSource) {
+                                    "[${refItem.dataSourceCode}: ${refItem.dataSourceItemId ?: ""}]"
                                 } else {
-                                    refItem.sourceRef ?: ""
+                                    refItem.dataSourceItemId ?: ""
                                 }
-                            if (isMixedSource && refItem.sourceFullName != null) {
+                            val fullName = refItem.dataSource
+                            if (isMixedSource && fullName != null) {
                                 CodeWithInfoPopup(
                                     text = sourceDisplay,
-                                    infoText = refItem.sourceFullName,
+                                    infoText = fullName,
                                     style = textStyle,
                                     color = color,
                                     showIcon = false,

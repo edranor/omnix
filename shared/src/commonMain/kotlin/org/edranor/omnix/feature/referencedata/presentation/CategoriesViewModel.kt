@@ -28,16 +28,19 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import org.edranor.omnix.feature.catalog.data.*
-import org.edranor.omnix.feature.catalog.data.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 
 /**
- * ViewModel responsible for managing categories in the reference data section.
- * It provides state flows for the list of categories and catalogs, and manages
- * the UI state for adding, editing, and deleting categories.
+ * UI state for reference data category management.
+ *
+ * @property appError User-facing error message, if any.
+ * @property editingCategory Category currently open in the edit dialog.
+ * @property deletingCategory Category currently awaiting deletion confirmation.
+ * @property isAddingCategory Whether the add category dialog is open.
  */
 data class CategoriesViewState(
     val appError: String? = null,
@@ -46,28 +49,49 @@ data class CategoriesViewState(
     val isAddingCategory: Boolean = false,
 )
 
+/**
+ * ViewModel responsible for managing categories in the reference data section.
+ * It provides state flows for the list of categories and catalogs, and manages
+ * the UI state for adding, editing, and deleting categories.
+ *
+ * @param repository Repository for category management.
+ * @param publishersRepository Repository for publisher catalogs.
+ * @param referenceItemsRepository Repository for catalog reference items.
+ * @param defaultDispatcher Coroutine dispatcher for background tasks.
+ * @param coreSchemaManager Manager resolving core schema rules.
+ */
 class CategoriesViewModel(
     private val repository: CategoriesRepository?,
     private val publishersRepository: PublishersRepository?,
-    private val referenceItemsRepository: org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository?,
+    private val referenceItemsRepository: ReferenceItemsRepository?,
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : ViewModel() {
     private val prettyJson = kotlinx.serialization.json.Json { prettyPrint = true }
 
+    /**
+     * User intents supported by [CategoriesViewModel].
+     */
     sealed interface Intent {
+        /** Clears the active error message. */
         data object ClearError : Intent
 
+        /** Sets whether the add category modal is active. */
         data class SetAddingCategory(val isAdding: Boolean) : Intent
 
+        /** Sets the category currently being edited. */
         data class SetEditingCategory(val category: CategoryModel?) : Intent
 
+        /** Initiates category deletion, verifying that items do not reference it. */
         data class AttemptDeleteCategory(val category: CategoryModel) : Intent
 
+        /** Confirms and executes category deletion. */
         data object ConfirmDeleteCategory : Intent
 
+        /** Cancels pending category deletion. */
         data object CancelDeleteCategory : Intent
 
+        /** Saves a category's code, name, schema, and optional default catalog. */
         data class SaveCategory(
             val code: String,
             val name: String,
@@ -76,22 +100,35 @@ class CategoriesViewModel(
             val reapplySchema: Boolean = false,
         ) : Intent
 
+        /** Triggers schema reapplication for all items within a category. */
         data class TriggerReapplySchema(val categoryId: String) : Intent
     }
 
+    /**
+     * Internal actions for state reductions within [CategoriesViewModel].
+     */
     sealed interface Action {
+        /** Clears the error message in state. */
         data object ClearError : Action
 
+        /** Updates the adding category flag in state. */
         data class SetAddingCategory(val isAdding: Boolean) : Action
 
+        /** Updates the editing category in state. */
         data class SetEditingCategory(val category: CategoryModel?) : Action
 
+        /** Sets an error message in state. */
         data class SetAppError(val error: String) : Action
 
+        /** Sets the category pending deletion in state. */
         data class SetDeletingCategory(val category: CategoryModel?) : Action
     }
 
     private val _state = MutableStateFlow(CategoriesViewState())
+
+    /**
+     * Observable flow of the category management UI state.
+     */
     val state: StateFlow<CategoriesViewState> = _state.asStateFlow()
 
     /** Flow of all categories available in the repository. */
@@ -100,6 +137,11 @@ class CategoriesViewModel(
     /** Flow of all catalogs available in the repository. */
     val catalogs = publishersRepository?.getAllPublishers() ?: flowOf(emptyList())
 
+    /**
+     * Processes a [CategoriesViewModel.Intent] to execute category management operations.
+     *
+     * @param intent The intent to execute.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.ClearError -> clearError()

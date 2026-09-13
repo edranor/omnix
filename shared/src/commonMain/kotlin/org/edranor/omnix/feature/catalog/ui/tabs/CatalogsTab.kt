@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.*
 import org.edranor.omnix.feature.catalog.ui.components.*
@@ -29,11 +30,14 @@ fun CatalogsTab(item: org.edranor.omnix.feature.catalog.domain.ReferenceItemMode
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
         if (item.allCatalogs.isNotEmpty()) {
+            val maxLabelLen = item.allCatalogs.maxOfOrNull { it.name.length } ?: 0
+            val catalogLabelWidth = maxOf(48.dp, (maxLabelLen * 9 + 12).dp).coerceAtMost(140.dp)
             DetailSection(
                 title = "Catalog References",
-                items = item.allCatalogs.sortedBy { it.name }.map { DetailFieldData(it.name, it.value, "small") },
+                items = item.allCatalogs.sortedBy { it.name }.map { DetailFieldData(it.name, it.value, "small", alignment = "left") },
                 columns = 3,
                 arrangeVertically = false,
+                labelWidth = catalogLabelWidth,
             )
         } else {
             Text("No catalog references available", style = MaterialTheme.typography.bodyLarge)

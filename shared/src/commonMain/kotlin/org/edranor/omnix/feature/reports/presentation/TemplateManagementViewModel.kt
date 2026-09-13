@@ -26,13 +26,26 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
-import org.edranor.omnix.data.repository.SettingsRepository
+import org.edranor.omnix.domain.repository.SettingsRepository
 
+/**
+ * UI state for template management screen.
+ *
+ * @property templates Available template filenames.
+ * @property errorMessage User-facing error message, if any.
+ */
 data class TemplateManagementViewState(
     val templates: List<String> = emptyList(),
     val errorMessage: String? = null,
 )
 
+/**
+ * ViewModel managing template file creation, deletion, opening in external editor, and sample PDF generation.
+ *
+ * @param settingsRepository Repository providing configuration paths for templates and external editors.
+ * @param albumEasyGenerator Generator creating markup files for AlbumEasy.
+ * @param albumEasyRunner Runner invoking the external AlbumEasy executable.
+ */
 class TemplateManagementViewModel(
     private val settingsRepository: SettingsRepository,
     private val albumEasyGenerator: org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator,
@@ -41,23 +54,38 @@ class TemplateManagementViewModel(
     private val externalToolsLauncher = ExternalToolsLauncher()
 
     private val _state = MutableStateFlow(TemplateManagementViewState())
+
+    /**
+     * Observable flow of the template management UI state.
+     */
     val state: StateFlow<TemplateManagementViewState> = _state.asStateFlow()
 
+    /**
+     * Actions supported by [TemplateManagementViewModel].
+     */
     sealed interface Action {
+        /** Updates the list of templates in state. */
         data class SetTemplates(val templates: List<String>) : Action
 
+        /** Sets an error message in state. */
         data class SetErrorMessage(val errorMessage: String?) : Action
 
+        /** Generates a sample PDF using the specified template file. */
         data class GenerateSamplePdf(val templateName: String) : Action
 
+        /** Reloads the list of template files from disk. */
         object LoadTemplates : Action
 
+        /** Creates a new template file on disk. */
         data class CreateTemplate(val filename: String) : Action
 
+        /** Opens the template file in the user's external text editor. */
         data class OpenTemplate(val filename: String) : Action
 
+        /** Deletes the specified template file from disk. */
         data class DeleteTemplate(val filename: String) : Action
 
+        /** Clears the current error message. */
         object ClearError : Action
     }
 
@@ -65,6 +93,11 @@ class TemplateManagementViewModel(
         processIntent(Action.LoadTemplates)
     }
 
+    /**
+     * Processes an [Action] to mutate view state or perform template disk operations.
+     *
+     * @param action The action to execute.
+     */
     fun processIntent(action: Action) {
         when (action) {
             is Action.GenerateSamplePdf -> handleGenerateSamplePdf(action)

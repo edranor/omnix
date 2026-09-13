@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.referencedata.domain
 
 import kotlinx.serialization.Serializable
 import org.edranor.omnix.database.Category_schema
+import org.edranor.omnix.database.Category_summary_view
 
 /**
  * Domain model representing a category.
@@ -39,6 +40,36 @@ data class CategoryModel(
 )
 
 /**
+ * Domain model representing a category summary with aggregated item and inventory counts.
+ */
+@Serializable
+data class CategorySummaryModel(
+    val id: String,
+    val code: String? = null,
+    val name: String,
+    val uiSchema: String? = null,
+    val validationSchema: String? = null,
+    val schemaDefinition: String = "[]",
+    val inventorySchemaDefinition: String = "[]",
+    val defaultCatalogId: String? = null,
+    val createdAt: String? = null,
+    val totalReferenceItems: Long = 0,
+    val totalInventoryItems: Long = 0,
+    val ownedCount: Long = 0,
+    val wantedCount: Long = 0,
+) {
+    fun toCategoryModel(): CategoryModel =
+        CategoryModel(
+            id = id,
+            code = code,
+            name = name,
+            schemaDefinition = schemaDefinition,
+            inventorySchemaDefinition = inventorySchemaDefinition,
+            defaultCatalogId = defaultCatalogId,
+        )
+}
+
+/**
  * Converts a database Category_schema entity to a domain CategoryModel.
  *
  * @return The domain representation of the category.
@@ -57,3 +88,52 @@ fun Category_schema.toDomainModel(
         defaultCatalogId = default_publisher_id,
     )
 }
+
+/**
+ * Converts a database Category_summary_view entity to a domain CategorySummaryModel.
+ *
+ * @return The domain representation of the category summary.
+ */
+fun Category_summary_view.toDomainModel(
+    gradingDefaultsManager: org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager,
+): CategorySummaryModel {
+    return CategorySummaryModel(
+        id = id,
+        code = code,
+        name = name,
+        uiSchema = ui_schema,
+        validationSchema = validation_schema,
+        schemaDefinition = schema_definition ?: "[]",
+        inventorySchemaDefinition =
+            inventory_schema_definition?.takeIf { it != "[]" }
+                ?: gradingDefaultsManager.getDefaultInventorySchemaJson(code),
+        defaultCatalogId = default_publisher_id,
+        createdAt = created_at,
+        totalReferenceItems = total_reference_items,
+        totalInventoryItems = total_inventory_items,
+        ownedCount = owned_count,
+        wantedCount = wanted_count,
+    )
+}
+
+/**
+ * Converts a domain CategoryModel to a CategorySummaryModel with initial counts.
+ */
+fun CategoryModel.toSummaryModel(
+    totalReferenceItems: Long = 0,
+    totalInventoryItems: Long = 0,
+    ownedCount: Long = 0,
+    wantedCount: Long = 0,
+): CategorySummaryModel =
+    CategorySummaryModel(
+        id = id,
+        code = code,
+        name = name,
+        schemaDefinition = schemaDefinition,
+        inventorySchemaDefinition = inventorySchemaDefinition,
+        defaultCatalogId = defaultCatalogId,
+        totalReferenceItems = totalReferenceItems,
+        totalInventoryItems = totalInventoryItems,
+        ownedCount = ownedCount,
+        wantedCount = wantedCount,
+    )

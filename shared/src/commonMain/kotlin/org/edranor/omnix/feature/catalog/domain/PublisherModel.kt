@@ -32,3 +32,29 @@ data class PublisherModel(
     val code: String,
     val name: String,
 )
+
+/**
+ * Domain model representing aggregated collection statistics for a publisher/catalog.
+ */
+@Serializable
+data class PublisherSummaryModel(
+    val id: String,
+    val code: String,
+    val name: String,
+    val totalReferenceItems: Long,
+    val totalInventoryItems: Long,
+    val ownedCount: Long,
+    val wantedCount: Long,
+)
+
+fun org.edranor.omnix.database.Publisher_summary_view.toDomainModel(): PublisherSummaryModel {
+    return PublisherSummaryModel(
+        id = id,
+        code = code,
+        name = name,
+        totalReferenceItems = total_reference_items,
+        totalInventoryItems = total_inventory_items,
+        ownedCount = owned_count,
+        wantedCount = wanted_count,
+    )
+}

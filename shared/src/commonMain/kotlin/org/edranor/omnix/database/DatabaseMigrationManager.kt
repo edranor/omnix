@@ -2,7 +2,15 @@ package org.edranor.omnix.database
 
 import app.cash.sqldelight.db.SqlDriver
 
+/**
+ * Manages SQLite schema creation and migrations across database versions using SQLDelight.
+ */
 class DatabaseMigrationManager {
+    /**
+     * Inspects the database's `user_version` pragma and executes required schema migrations or initialization.
+     *
+     * @param driver Active [SqlDriver] connection to inspect and migrate.
+     */
     fun migrateIfNeeded(driver: SqlDriver) {
         val currentVer =
             driver.executeQuery(

@@ -12,9 +12,17 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.edranor.omnix.feature.catalog.data.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 
+/**
+ * UI state for publisher/catalog management.
+ *
+ * @property appError Feedback error message to display to the user, if any.
+ * @property editingCatalog Publisher currently opened in the edit dialog, or null.
+ * @property deletingCatalog Publisher pending deletion confirmation, or null.
+ * @property isAddingCatalog Whether the add new publisher dialog is open.
+ */
 data class PublishersViewState(
     val appError: String? = null,
     val editingCatalog: PublisherModel? = null,
@@ -22,43 +30,79 @@ data class PublishersViewState(
     val isAddingCatalog: Boolean = false,
 )
 
+/**
+ * ViewModel managing catalog publisher entities (adding, editing, deleting, and validating dependencies).
+ *
+ * @param repository Repository for querying and persisting publisher entities.
+ * @param defaultDispatcher Coroutine dispatcher used for background operations.
+ */
 class PublishersViewModel(
     private val repository: PublishersRepository?,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+    /**
+     * User intents supported by [PublishersViewModel].
+     */
     sealed interface Intent {
+        /** Clears the current application error message. */
         data object ClearError : Intent
 
+        /** Sets whether the add publisher dialog is displayed. */
         data class SetAddingPublisher(val isAdding: Boolean) : Intent
 
+        /** Sets the publisher being edited, or null to close the dialog. */
         data class SetEditingPublisher(val catalog: PublisherModel?) : Intent
 
+        /** Initiates deletion of a publisher, verifying whether items reference it. */
         data class AttemptDeletePublisher(val catalog: PublisherModel) : Intent
 
+        /** Confirms and executes the deletion of the currently pending publisher. */
         data object ConfirmDeletePublisher : Intent
 
+        /** Cancels the pending publisher deletion. */
         data object CancelDeletePublisher : Intent
 
+        /** Saves a new or updated publisher with the specified code and name. */
         data class SavePublisher(val code: String, val name: String) : Intent
     }
 
+    /**
+     * Internal actions for state reductions within [PublishersViewModel].
+     */
     sealed interface Action {
+        /** Clears the error message in state. */
         data object ClearError : Action
 
+        /** Updates the adding publisher state. */
         data class SetAddingPublisher(val isAdding: Boolean) : Action
 
+        /** Updates the editing publisher in state. */
         data class SetEditingPublisher(val catalog: PublisherModel?) : Action
 
+        /** Sets an error message in state. */
         data class SetAppError(val error: String) : Action
 
+        /** Sets the publisher to delete in state. */
         data class SetDeletingPublisher(val catalog: PublisherModel?) : Action
     }
 
     private val _state = MutableStateFlow(PublishersViewState())
+
+    /**
+     * Observable state flow representing current UI state.
+     */
     val state: StateFlow<PublishersViewState> = _state.asStateFlow()
 
+    /**
+     * Flow of all available publishers/catalogs from the repository.
+     */
     val catalogs = repository?.getAllPublishers() ?: flowOf(emptyList())
 
+    /**
+     * Processes a [PublishersViewModel.Intent] to trigger state mutations or database operations.
+     *
+     * @param intent The intent to execute.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.ClearError -> clearError()

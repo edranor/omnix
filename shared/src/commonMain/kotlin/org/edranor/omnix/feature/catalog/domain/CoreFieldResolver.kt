@@ -1,11 +1,31 @@
 package org.edranor.omnix.feature.catalog.domain
 
 object CoreFieldResolver {
+    fun resolveDataSourceItemId(item: ReferenceItemModel): String {
+        item.dataSourceItemId?.takeIf { it.isNotBlank() }?.let { return it }
+        val candidateKeys =
+            listOf(
+                "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                "source_ref", "source id", "source_id", "source ref", "sourceid", "sourceref",
+                "sourcereference", "source_reference",
+            )
+        for (key in candidateKeys) {
+            val found = item.details.entries.firstOrNull { it.key.trim().equals(key, ignoreCase = true) }?.value
+            if (!found.isNullOrBlank()) return found
+        }
+        item.dataSourceId?.value?.takeIf { !it.startsWith("src_") && it.isNotBlank() }?.let { return it }
+        return ""
+    }
+
+    fun resolveSourceRef(item: ReferenceItemModel): String = resolveDataSourceItemId(item)
+
     fun getReferenceValue(
         item: ReferenceItemModel,
         coreMapping: String,
     ): String? {
-        return when (coreMapping.lowercase()) {
+        val clean = coreMapping.trim().removePrefix("fix_").removePrefix("dyn_").lowercase()
+        return when (clean) {
+            "id", "uuid", "item_uuid", "item uuid", "item id", "item_id" -> item.id
             "image" -> item.primaryImage
             "country" -> item.displayCountry
             "country.code" -> item.countryCode
@@ -18,15 +38,23 @@ object CoreFieldResolver {
             "face_value" -> item.displayFaceValue
             "face_value_num" -> item.faceValueNum?.toString()
             "denomination" -> item.displayDenominationName
-            "source_ref" -> item.sourceRef
-            "data_source" -> item.sourceFullName ?: item.sourceId?.value
+            "source_ref", "source id", "source_id", "source ref", "sourceid", "sourceref",
+            "data source item id", "data_source_item_id", "data.source.item.id",
+            "data source id", "data_source_id",
+            ->
+                resolveDataSourceItemId(
+                    item,
+                ).takeIf { it.isNotBlank() }
+            "data_source", "data source", "source", "source.name" -> item.dataSource ?: item.dataSourceId?.value
+            "data_source_code", "data source code", "source_code", "source code" -> item.dataSourceCode
             "publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
             "category" -> item.categoryName ?: item.categoryId?.value
-            "major_variant" -> item.majorVariantRootSourceRef
-            "minor_variant" -> item.minorVariantRootSourceRef
-            "overprint" -> item.overprintRootSourceRef
+            "major_variant" -> item.majorVariantRootDataSourceItemId
+            "minor_variant" -> item.minorVariantRootDataSourceItemId
+            "overprint" -> item.overprintRootDataSourceItemId
             else -> {
-                item.details.entries.firstOrNull { it.key.equals(coreMapping, ignoreCase = true) }?.value
+                item.details.entries.firstOrNull { it.key.equals(clean, ignoreCase = true) }?.value
+                    ?: item.details[clean]
                     ?: item.details[coreMapping]
             }
         }
@@ -36,7 +64,8 @@ object CoreFieldResolver {
         item: org.edranor.omnix.feature.catalog.domain.TableRowData,
         coreMapping: String,
     ): String? {
-        return when (coreMapping) {
+        return when (coreMapping.lowercase()) {
+            "id", "uuid", "item_uuid", "item uuid", "item id", "item_id" -> item.id
             "inventory_status" -> item.inventoryStatus
             "purchase_price" -> item.purchasePrice?.toString()
             "acquisition_date" -> item.acquisitionDate

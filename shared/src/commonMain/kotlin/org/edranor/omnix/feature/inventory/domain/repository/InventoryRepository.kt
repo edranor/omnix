@@ -1,0 +1,151 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.inventory.domain.repository
+
+import kotlinx.coroutines.flow.Flow
+import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
+import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.LocationModel
+
+/**
+ * Domain interface for managing inventory items and locations.
+ */
+interface InventoryRepository {
+    /**
+     * Observes an inventory item by its unique ID.
+     *
+     * @param id The inventory item ID.
+     * @return Flow emitting [InventoryItemModel] or null if not found.
+     */
+    fun getInventoryItemById(id: String): Flow<InventoryItemModel?>
+
+    /**
+     * Observes all inventory items linked to a reference item.
+     *
+     * @param referenceItemId The reference item ID.
+     * @return Flow emitting list of [InventoryItemModel].
+     */
+    fun getInventoryItemsForReferenceItem(referenceItemId: String): Flow<List<InventoryItemModel>>
+
+    /**
+     * Observes unmounted owned inventory items for a reference item (eligible for album mounting).
+     *
+     * @param referenceItemId The reference item ID.
+     * @return Flow emitting list of unmounted owned [InventoryItemModel].
+     */
+    fun getUnmountedOwnedInventoryItemsForReferenceItem(referenceItemId: String): Flow<List<InventoryItemModel>>
+
+    /**
+     * Observes all inventory items.
+     *
+     * @return Flow emitting list of [InventoryItemModel].
+     */
+    fun getAllInventoryItems(): Flow<List<InventoryItemModel>>
+
+    /**
+     * Inserts a new inventory item record.
+     *
+     * @param item The inventory item to persist.
+     */
+    suspend fun insertInventoryItem(item: InventoryItemModel)
+
+    /**
+     * Updates an existing inventory item record.
+     *
+     * @param item The updated inventory item.
+     */
+    suspend fun updateInventoryItem(item: InventoryItemModel)
+
+    /**
+     * Deletes an inventory item by ID.
+     *
+     * @param id The inventory item ID to delete.
+     */
+    suspend fun deleteInventoryItem(id: String)
+
+    /**
+     * Observes all storage locations.
+     *
+     * @return Flow emitting list of [LocationModel].
+     */
+    fun getAllLocations(): Flow<List<LocationModel>>
+
+    /**
+     * Observes all location views with computed item counts.
+     *
+     * @return Flow emitting list of [LocationModel].
+     */
+    fun getAllLocationViews(): Flow<List<LocationModel>>
+
+    /**
+     * Observes a specific location view by ID.
+     *
+     * @param id The location ID.
+     * @return Flow emitting [LocationModel] or null if not found.
+     */
+    fun getLocationViewById(id: String): Flow<LocationModel?>
+
+    /**
+     * Inserts a new storage location.
+     *
+     * @param location The location to persist.
+     */
+    suspend fun insertLocation(location: LocationModel)
+
+    /**
+     * Updates an existing storage location.
+     *
+     * @param location The updated location.
+     */
+    suspend fun updateLocation(location: LocationModel)
+
+    /**
+     * Deletes a storage location by ID.
+     *
+     * @param id The location ID to delete.
+     */
+    suspend fun deleteLocation(id: String)
+
+    /**
+     * Performs paged search of inventory items with joined reference data.
+     *
+     * @param query Search query string.
+     * @param limit Maximum number of records.
+     * @param offset Starting offset.
+     * @param categoryId Optional category ID filter.
+     * @return List of matching [InventoryItemDetailsModel].
+     */
+    suspend fun searchInventoryItemsPaged(
+        query: String,
+        limit: Long,
+        offset: Long,
+        categoryId: String? = null,
+    ): List<InventoryItemDetailsModel>
+
+    /**
+     * Counts matching inventory items for a search query.
+     *
+     * @param query Search query string.
+     * @param categoryId Optional category ID filter.
+     * @return Total count of matching items.
+     */
+    suspend fun searchInventoryItemsCount(
+        query: String,
+        categoryId: String? = null,
+    ): Long
+}

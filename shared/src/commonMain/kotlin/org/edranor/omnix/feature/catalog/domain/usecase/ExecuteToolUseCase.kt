@@ -2,18 +2,30 @@ package org.edranor.omnix.feature.catalog.domain.usecase
 
 import kotlinx.coroutines.flow.firstOrNull
 import org.edranor.omnix.core.domain.tools.CustomTool
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
-import org.edranor.omnix.feature.catalog.data.insertImage
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ToolExecutor
-import org.edranor.omnix.feature.catalog.presentation.ToolUpdateHelper
+import org.edranor.omnix.feature.catalog.domain.ToolUpdateHelper
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
+/**
+ * Use case for executing custom tools against single or multiple catalog items.
+ *
+ * @property toolExecutor Service for invoking external tools.
+ * @property repository Repository for updating modified catalog items.
+ */
 class ExecuteToolUseCase(
     private val toolExecutor: ToolExecutor,
     private val repository: ReferenceItemsRepository,
 ) {
+    /**
+     * Executes a tool against an individual reference item and updates the item if instructed.
+     *
+     * @param tool The custom tool to execute.
+     * @param item The target reference item.
+     * @return [ExecuteToolResult] containing execution feedback and the updated item if modified.
+     */
     suspend fun execute(
         tool: CustomTool,
         item: ReferenceItemModel,
@@ -69,6 +81,55 @@ class ExecuteToolUseCase(
         return ExecuteToolResult(errorMessage, displayMessage, updatedItem)
     }
 
+    /**
+     * Executes a tool against multiple reference items and applies bulk changes.
+     *
+     * @param tool The custom tool to execute.
+     * @param items List of target reference items.
+     * @return [ExecuteBulkResult] containing execution status and number of modified items.
+     */
+    suspend fun executeBulk(
+        tool: CustomTool,
+        items: List<ReferenceItemModel>,
+    ): ExecuteBulkResult {
+        val response = toolExecutor.executeBulk(tool, items) ?: return ExecuteBulkResult(null, null, 0)
+        var updatedCount = 0
+        if (response.action == "UPDATE_ITEMS" && response.bulkUpdates != null) {
+            response.bulkUpdates.forEach { (itemId, updates) ->
+                val item = items.find { it.id == itemId }
+                if (item != null) {
+                    val intermediateItem = ToolUpdateHelper.applyUpdates(item, updates)
+                    val detailsJsonObject =
+                        kotlinx.serialization.json.JsonObject(
+                            intermediateItem.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
+                        )
+                    val detailsJsonString = detailsJsonObject.toString()
+
+                    repository.updateReferenceItem(
+                        id = intermediateItem.id,
+                        title = intermediateItem.title,
+                        issueYear = intermediateItem.issueYear,
+                        issueDate = intermediateItem.issueDate,
+                        issueDateNum = intermediateItem.issueDateNum,
+                        faceValue = intermediateItem.faceValue,
+                        faceValueNum = intermediateItem.faceValueNum,
+                        denominationId = intermediateItem.denominationId?.value,
+                        detailsJson = detailsJsonString,
+                        majorVariantRootSourceId = intermediateItem.majorVariantRootSourceId?.value,
+                        majorVariantRootSourceRef = intermediateItem.majorVariantRootSourceRef,
+                        minorVariantRootSourceId = intermediateItem.minorVariantRootSourceId?.value,
+                        minorVariantRootSourceRef = intermediateItem.minorVariantRootSourceRef,
+                        overprintRootSourceId = intermediateItem.overprintRootSourceId?.value,
+                        overprintRootSourceRef = intermediateItem.overprintRootSourceRef,
+                        catalogs = intermediateItem.allCatalogs,
+                    )
+                    updatedCount++
+                }
+            }
+        }
+        return ExecuteBulkResult(response.errorMessage, response.displayMessage, updatedCount)
+    }
+
     private suspend fun processNewImage(
         intermediateItem: ReferenceItemModel,
         updates: Map<String, String>,
@@ -99,8 +160,28 @@ class ExecuteToolUseCase(
     }
 }
 
+/**
+ * Result of executing a custom tool on an individual item.
+ *
+ * @property errorMessage Error message if execution failed.
+ * @property displayMessage User-facing message to display.
+ * @property updatedItem The updated reference item if modifications were made.
+ */
 data class ExecuteToolResult(
     val errorMessage: String?,
     val displayMessage: String?,
     val updatedItem: ReferenceItemModel?,
+)
+
+/**
+ * Result of executing a custom tool in bulk across multiple items.
+ *
+ * @property errorMessage Error message if execution failed.
+ * @property displayMessage User-facing message to display.
+ * @property updatedCount Count of items updated by the tool.
+ */
+data class ExecuteBulkResult(
+    val errorMessage: String?,
+    val displayMessage: String?,
+    val updatedCount: Int,
 )

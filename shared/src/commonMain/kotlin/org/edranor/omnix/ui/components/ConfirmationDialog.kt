@@ -34,6 +34,16 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 
+/**
+ * Modal confirmation dialog with keyboard navigation and customizable button labels.
+ *
+ * @param title Dialog header title.
+ * @param text Body message explaining the action to confirm.
+ * @param confirmText Label for the confirm button.
+ * @param cancelText Label for the cancel button.
+ * @param onConfirm Callback executed when confirmed.
+ * @param onDismiss Callback executed when cancelled or dismissed.
+ */
 @Composable
 fun ConfirmationDialog(
     title: String,

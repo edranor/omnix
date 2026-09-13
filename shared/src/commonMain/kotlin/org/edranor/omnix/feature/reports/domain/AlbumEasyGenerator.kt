@@ -18,14 +18,25 @@
 package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.flow.first
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 
+/**
+ * Generator responsible for rendering AlbumEasy markup text files from albums and pages.
+ *
+ * @param referenceItemsRepository Repository for looking up item dimensions and titles.
+ * @param templateEngine Pebble template engine for processing template markup.
+ */
 class AlbumEasyGenerator(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val templateEngine: org.edranor.omnix.core.utils.TemplateEngine,
 ) {
     /**
      * Generates the raw `.txt` content for AlbumEasy based on the template and database definitions.
+     *
+     * @param album The parent album model containing album-level settings and margins.
+     * @param pages List of pages paired with their corresponding visual elements.
+     * @param templateContent Template markup text to render.
+     * @return Formatted AlbumEasy file contents as a string.
      */
     suspend fun generateContent(
         album: AlbumModel,

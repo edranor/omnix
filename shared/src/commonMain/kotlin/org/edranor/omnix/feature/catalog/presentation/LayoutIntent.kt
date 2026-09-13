@@ -37,6 +37,12 @@ sealed class LayoutIntent {
 
     data class SetCardTitleSpacing(val spacing: Float) : LayoutIntent()
 
+    data class SetCardLabelWidth(val width: Float) : LayoutIntent()
+
+    data class SetCardLabelColumnWidth(val width: Float) : LayoutIntent()
+
+    data class SetCardColumnWidth(val width: Float) : LayoutIntent()
+
     data class ToggleCardRepeatedTitleColumn(val column: org.edranor.omnix.ui.components.table.TableColumn) : LayoutIntent()
 
     data class ToggleCardShowImages(val dummy: Boolean = false) : LayoutIntent()

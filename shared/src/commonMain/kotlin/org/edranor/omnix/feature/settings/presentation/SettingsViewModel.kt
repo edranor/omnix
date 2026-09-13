@@ -25,11 +25,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.edranor.omnix.data.repository.SettingsRepository
-import org.edranor.omnix.feature.catalog.data.*
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 
+/**
+ * UI state holding configurable preferences, paths, font scaling, and data migration progress.
+ */
 data class SettingsViewState(
     val isMigrating: Boolean = false,
     val migrationProgress: Float = 0f,
@@ -49,12 +51,23 @@ data class SettingsViewState(
     val defaultAlbumTemplate: String = "",
 )
 
+/**
+ * ViewModel managing application settings, file directories, display preferences, and migration workflows.
+ *
+ * @param settingsRepository Multiplatform settings persistence repository.
+ * @param repository Repository for catalog items and database operations.
+ * @param rulesManager Manager for data transformation rules.
+ * @param dispatcher Coroutine dispatcher for background IO and migration tasks.
+ */
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val repository: ReferenceItemsRepository,
     private val rulesManager: TransformationRulesManager,
     private val dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+    /**
+     * User intents for updating settings values or running migration actions.
+     */
     sealed interface Intent {
         data class UpdateFontScaleMultiplier(val scale: Float) : Intent
 
@@ -167,6 +180,11 @@ class SettingsViewModel(
         }
     }
 
+    /**
+     * Dispatches settings update intents to persistence repositories or starts formatting rules reapplication.
+     *
+     * @param intent The [Intent] to process.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.UpdateFontScaleMultiplier -> settingsRepository.updateFontScaleMultiplier(intent.scale)

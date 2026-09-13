@@ -4,6 +4,10 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 
+/**
+ * Manager handling the reading and writing of reference data overrides (e.g. `*_reference_data.json`)
+ * to the disk layouts directory.
+ */
 class ReferenceDataOverridesManager {
     private val jsonParser = Json { ignoreUnknownKeys = true }
     private val jsonSerializer =
@@ -13,6 +17,13 @@ class ReferenceDataOverridesManager {
         }
     private val launcher = ExternalToolsLauncher()
 
+    /**
+     * Reads and parses a reference data overrides JSON file from the layouts directory or custom path.
+     *
+     * @param filename Filename to load (defaults to "reference_data.json").
+     * @param customPath Optional directory override.
+     * @return The parsed [ReferenceDataOverrides] or an empty instance if file is missing or invalid.
+     */
     fun getOverrides(
         filename: String = "reference_data.json",
         customPath: String? = null,
@@ -29,6 +40,14 @@ class ReferenceDataOverridesManager {
         return ReferenceDataOverrides()
     }
 
+    /**
+     * Serializes and writes reference data overrides to a file on disk.
+     *
+     * @param overrides The overrides model to serialize.
+     * @param filename Destination filename.
+     * @param customPath Optional directory override.
+     * @return `true` if file write succeeded; `false` otherwise.
+     */
     fun saveOverrides(
         overrides: ReferenceDataOverrides,
         filename: String,

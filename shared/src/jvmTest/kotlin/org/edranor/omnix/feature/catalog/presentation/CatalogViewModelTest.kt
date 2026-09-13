@@ -15,6 +15,7 @@ import org.edranor.omnix.data.repository.DatabaseSettingsRepository
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.VariantType
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.junit.After
 import org.junit.Before
@@ -137,7 +138,18 @@ class CatalogViewModelTest {
             viewModel.loadMajorVariants("source1", "ref1")
             runCurrent()
 
-            assertTrue(viewModel.state.value.variantCache.containsKey("major_source1_ref1"))
+            val majorKey = VariantType.MAJOR.cacheKey("source1", "ref1")
+            assertTrue(viewModel.state.value.variantCache.containsKey(majorKey))
+
+            viewModel.loadVariants(VariantType.MINOR, "source1", "ref2")
+            runCurrent()
+            val minorKey = VariantType.MINOR.cacheKey("source1", "ref2")
+            assertTrue(viewModel.state.value.variantCache.containsKey(minorKey))
+
+            viewModel.loadVariants(VariantType.OVERPRINT, "source1", "ref3")
+            runCurrent()
+            val ovpKey = VariantType.OVERPRINT.cacheKey("source1", "ref3")
+            assertTrue(viewModel.state.value.variantCache.containsKey(ovpKey))
         }
 
     @Test

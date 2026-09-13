@@ -76,6 +76,7 @@ import org.edranor.omnix.ui.components.table.TableColumn
  * @param repeatedTitleColumnIds The set of column IDs from the title that should also be repeated in the card body.
  * @param columnAbbreviations Map of custom column abbreviations.
  * @param cardShowImages Whether to show images in the card.
+ * @param labelWidth The width allocated to field labels in the card layout.
  * @param onImageDropped Callback invoked when an image file is dropped onto the card.
  * @param onLoadImageBlob Callback to fetch image blob data.
  * @param onDelete Callback invoked when the user selects to delete the item.
@@ -104,6 +105,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
     repeatedTitleColumnIds: Set<String> = emptySet(),
     cardShowImages: Boolean = true,
     imageBackground: String = "white",
+    labelWidth: Float = 80f,
+    labelColumnWidth: Float? = null,
     onImageDropped: ((ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDelete: (() -> Unit)? = null,
@@ -115,6 +118,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
     onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
     onImageClick: (() -> Unit)? = null,
 ) {
+    val effectiveLabelWidth = labelColumnWidth ?: labelWidth
     var isDraggingOver by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     val imageInteractionSource = remember { MutableInteractionSource() }
@@ -248,6 +252,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                         label = prefix,
                                         value = rawValue,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        labelWidth = effectiveLabelWidth,
                                     )
                                 }
                             } else if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "catalog_code")) {
@@ -267,14 +272,21 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                     value = displayCat,
                                     infoText = tooltipInfo,
                                     color = MaterialTheme.colorScheme.primary,
+                                    labelWidth = effectiveLabelWidth,
                                 )
-                            } else if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "source_ref")) {
-                                item.referenceItem?.sourceRef?.let { sourceRef ->
-                                    val sourceInfo = item.referenceItem?.sourceCode?.let { " ($it)" } ?: ""
+                            } else if ((
+                                    ((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName).let {
+                                        it == "source_ref" || it == "data_source_item_id"
+                                    }
+                                )
+                            ) {
+                                item.referenceItem?.dataSourceItemId?.let { sourceRef ->
+                                    val sourceInfo = item.referenceItem?.dataSourceCode?.let { " ($it)" } ?: ""
                                     CardField(
                                         label = prefix,
                                         value = "$sourceRef$sourceInfo",
-                                        infoText = item.referenceItem?.sourceFullName,
+                                        infoText = item.referenceItem?.dataSource,
+                                        labelWidth = effectiveLabelWidth,
                                     )
                                 }
                             } else {
@@ -284,7 +296,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                     }
                                         ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName)
                                 if (!value.isNullOrBlank()) {
-                                    CardField(label = prefix, value = value)
+                                    CardField(label = prefix, value = value, labelWidth = effectiveLabelWidth)
                                 }
                             }
                         }
@@ -331,18 +343,25 @@ private fun CardField(
     value: String,
     infoText: String? = null,
     color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    labelWidth: Float = 80f,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.Top,
-        modifier = Modifier.width(230.dp),
+        modifier = Modifier.width(maxOf(230.dp, (labelWidth + 150).dp)),
     ) {
+        val formattedLabel =
+            if (label.isBlank()) {
+                ""
+            } else {
+                "${label.trimEnd().removeSuffix(":")}:"
+            }
         Text(
-            text = "$label:",
+            text = formattedLabel,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-            modifier = Modifier.padding(end = 2.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.width(labelWidth.dp),
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )

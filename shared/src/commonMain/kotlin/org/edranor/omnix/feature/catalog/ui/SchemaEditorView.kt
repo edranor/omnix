@@ -562,9 +562,22 @@ fun SchemaEditorView(
                                                 field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.NUMBER ||
                                                 field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS
                                             ) {
+                                                var rawText by remember(editorField.id) {
+                                                    mutableStateOf(field.allowed_values?.joinToString(", ") ?: "")
+                                                }
+                                                LaunchedEffect(editorField.id, field.allowed_values) {
+                                                    val formatted = field.allowed_values?.joinToString(", ") ?: ""
+                                                    val parsed =
+                                                        rawText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                                                    if (parsed != (field.allowed_values ?: emptyList<String>())) {
+                                                        rawText = formatted
+                                                    }
+                                                }
+
                                                 OutlinedTextField(
-                                                    value = field.allowed_values?.joinToString(", ") ?: "",
+                                                    value = rawText,
                                                     onValueChange = { t ->
+                                                        rawText = t
                                                         val idx = currentSchema.indexOfFirst { it.id == editorField.id }
                                                         if (idx != -1) {
                                                             val list =
@@ -583,6 +596,370 @@ fun SchemaEditorView(
                                                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                                                     textStyle = MaterialTheme.typography.bodySmall,
                                                 )
+                                            }
+
+                                            if (field.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST) {
+                                                var customSelected by remember(editorField.id) {
+                                                    mutableStateOf(
+                                                        !field.select_list.isNullOrBlank() &&
+                                                            field.select_list.lowercase() !in
+                                                            listOf("countries", "publishers", "denominations"),
+                                                    )
+                                                }
+
+                                                val isDatabaseTable = field.select_list != null || customSelected
+                                                val isFixedValues = !isDatabaseTable && field.allowed_values != null
+                                                val isExistingValues = !isDatabaseTable && !isFixedValues
+
+                                                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                                                    Text(
+                                                        "List Source:",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(bottom = 4.dp),
+                                                    )
+
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            modifier =
+                                                                Modifier.clickable {
+                                                                    val idx = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                                    if (idx != -1) {
+                                                                        customSelected = false
+                                                                        currentSchema[idx] =
+                                                                            editorField.copy(
+                                                                                field = field.copy(select_list = null, allowed_values = null),
+                                                                            )
+                                                                        dispatchUpdate()
+                                                                    }
+                                                                },
+                                                        ) {
+                                                            RadioButton(
+                                                                selected = isExistingValues,
+                                                                onClick = null,
+                                                            )
+                                                            Spacer(modifier = Modifier.width(4.dp))
+                                                            Text("Existing Values", style = MaterialTheme.typography.bodySmall)
+                                                        }
+
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            modifier =
+                                                                Modifier.clickable {
+                                                                    val idx = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                                    if (idx != -1) {
+                                                                        customSelected = false
+                                                                        val newSource =
+                                                                            field.select_list?.takeIf { it.isNotBlank() } ?: "countries"
+                                                                        currentSchema[idx] =
+                                                                            editorField.copy(
+                                                                                field =
+                                                                                    field.copy(
+                                                                                        select_list = newSource,
+                                                                                        allowed_values = null,
+                                                                                    ),
+                                                                            )
+                                                                        dispatchUpdate()
+                                                                    }
+                                                                },
+                                                        ) {
+                                                            RadioButton(
+                                                                selected = isDatabaseTable,
+                                                                onClick = null,
+                                                            )
+                                                            Spacer(modifier = Modifier.width(4.dp))
+                                                            Text("Database Table", style = MaterialTheme.typography.bodySmall)
+                                                        }
+
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            modifier =
+                                                                Modifier.clickable {
+                                                                    val idx = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                                    if (idx != -1) {
+                                                                        customSelected = false
+                                                                        currentSchema[idx] =
+                                                                            editorField.copy(
+                                                                                field =
+                                                                                    field.copy(
+                                                                                        allowed_values = field.allowed_values ?: emptyList(),
+                                                                                        select_list = null,
+                                                                                    ),
+                                                                            )
+                                                                        dispatchUpdate()
+                                                                    }
+                                                                },
+                                                        ) {
+                                                            RadioButton(
+                                                                selected = isFixedValues,
+                                                                onClick = null,
+                                                            )
+                                                            Spacer(modifier = Modifier.width(4.dp))
+                                                            Text("Fixed Values", style = MaterialTheme.typography.bodySmall)
+                                                        }
+                                                    }
+
+                                                    Spacer(modifier = Modifier.height(6.dp))
+
+                                                    if (isExistingValues) {
+                                                        Text(
+                                                            "Values are dynamically gathered from distinct values in the catalog.",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier.padding(vertical = 4.dp),
+                                                        )
+                                                    } else if (isDatabaseTable) {
+                                                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                                            var tableMenuExpanded by remember { mutableStateOf(false) }
+                                                            val currentTableLabel =
+                                                                when {
+                                                                    field.select_list.equals(
+                                                                        "countries",
+                                                                        ignoreCase = true,
+                                                                    ) -> "Countries"
+                                                                    field.select_list.equals(
+                                                                        "publishers",
+                                                                        ignoreCase = true,
+                                                                    ) -> "Publishers"
+                                                                    field.select_list.equals(
+                                                                        "denominations",
+                                                                        ignoreCase = true,
+                                                                    ) -> "Denominations"
+                                                                    !field.select_list.isNullOrBlank() ->
+                                                                        "Custom (${field.select_list})"
+                                                                    else -> "Custom..."
+                                                                }
+
+                                                            Row(
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                modifier = Modifier.padding(bottom = 6.dp),
+                                                            ) {
+                                                                Text(
+                                                                    "Reference Table: ",
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    fontWeight = FontWeight.Medium,
+                                                                )
+                                                                Box {
+                                                                    OutlinedButton(
+                                                                        onClick = { tableMenuExpanded = true },
+                                                                        contentPadding =
+                                                                            PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                                        modifier = Modifier.height(32.dp),
+                                                                    ) {
+                                                                        Text(
+                                                                            currentTableLabel,
+                                                                            style = MaterialTheme.typography.bodySmall,
+                                                                        )
+                                                                        Icon(
+                                                                            Icons.Outlined.ArrowDropDown,
+                                                                            contentDescription = null,
+                                                                            modifier = Modifier.size(16.dp),
+                                                                        )
+                                                                    }
+                                                                    DropdownMenu(
+                                                                        expanded = tableMenuExpanded,
+                                                                        onDismissRequest = { tableMenuExpanded = false },
+                                                                    ) {
+                                                                        DropdownMenuItem(
+                                                                            text = { Text("Countries") },
+                                                                            onClick = {
+                                                                                val idx =
+                                                                                    currentSchema.indexOfFirst {
+                                                                                        it.id == editorField.id
+                                                                                    }
+                                                                                if (idx != -1) {
+                                                                                    customSelected = false
+                                                                                    currentSchema[idx] =
+                                                                                        editorField.copy(
+                                                                                            field =
+                                                                                                field.copy(
+                                                                                                    select_list = "countries",
+                                                                                                    allowed_values = null,
+                                                                                                ),
+                                                                                        )
+                                                                                    dispatchUpdate()
+                                                                                }
+                                                                                tableMenuExpanded = false
+                                                                            },
+                                                                        )
+                                                                        DropdownMenuItem(
+                                                                            text = { Text("Publishers") },
+                                                                            onClick = {
+                                                                                val idx =
+                                                                                    currentSchema.indexOfFirst {
+                                                                                        it.id == editorField.id
+                                                                                    }
+                                                                                if (idx != -1) {
+                                                                                    customSelected = false
+                                                                                    currentSchema[idx] =
+                                                                                        editorField.copy(
+                                                                                            field =
+                                                                                                field.copy(
+                                                                                                    select_list = "publishers",
+                                                                                                    allowed_values = null,
+                                                                                                ),
+                                                                                        )
+                                                                                    dispatchUpdate()
+                                                                                }
+                                                                                tableMenuExpanded = false
+                                                                            },
+                                                                        )
+                                                                        DropdownMenuItem(
+                                                                            text = { Text("Denominations") },
+                                                                            onClick = {
+                                                                                val idx =
+                                                                                    currentSchema.indexOfFirst {
+                                                                                        it.id == editorField.id
+                                                                                    }
+                                                                                if (idx != -1) {
+                                                                                    customSelected = false
+                                                                                    currentSchema[idx] =
+                                                                                        editorField.copy(
+                                                                                            field =
+                                                                                                field.copy(
+                                                                                                    select_list = "denominations",
+                                                                                                    allowed_values = null,
+                                                                                                ),
+                                                                                        )
+                                                                                    dispatchUpdate()
+                                                                                }
+                                                                                tableMenuExpanded = false
+                                                                            },
+                                                                        )
+                                                                        DropdownMenuItem(
+                                                                            text = { Text("Custom...") },
+                                                                            onClick = {
+                                                                                val idx =
+                                                                                    currentSchema.indexOfFirst {
+                                                                                        it.id == editorField.id
+                                                                                    }
+                                                                                if (idx != -1) {
+                                                                                    customSelected = true
+                                                                                    val currentCustom =
+                                                                                        field.select_list?.takeIf {
+                                                                                            it.lowercase() !in
+                                                                                                listOf(
+                                                                                                    "countries",
+                                                                                                    "publishers",
+                                                                                                    "denominations",
+                                                                                                )
+                                                                                        }
+                                                                                    currentSchema[idx] =
+                                                                                        editorField.copy(
+                                                                                            field =
+                                                                                                field.copy(
+                                                                                                    select_list = currentCustom,
+                                                                                                    allowed_values = null,
+                                                                                                ),
+                                                                                        )
+                                                                                    dispatchUpdate()
+                                                                                }
+                                                                                tableMenuExpanded = false
+                                                                            },
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            if (customSelected || (
+                                                                    !field.select_list.isNullOrBlank() &&
+                                                                        field.select_list.lowercase() !in
+                                                                        listOf("countries", "publishers", "denominations")
+                                                                )
+                                                            ) {
+                                                                var customTableText by remember(editorField.id) {
+                                                                    mutableStateOf(
+                                                                        if (field.select_list?.lowercase() !in
+                                                                            listOf("countries", "publishers", "denominations")
+                                                                        ) {
+                                                                            field.select_list ?: ""
+                                                                        } else {
+                                                                            ""
+                                                                        },
+                                                                    )
+                                                                }
+                                                                LaunchedEffect(editorField.id, field.select_list) {
+                                                                    val current = field.select_list ?: ""
+                                                                    if (current.lowercase() !in
+                                                                        listOf("countries", "publishers", "denominations") &&
+                                                                        current != customTableText.trim()
+                                                                    ) {
+                                                                        customTableText = current
+                                                                    }
+                                                                }
+
+                                                                OutlinedTextField(
+                                                                    value = customTableText,
+                                                                    onValueChange = { customVal ->
+                                                                        customTableText = customVal
+                                                                        val idx =
+                                                                            currentSchema.indexOfFirst {
+                                                                                it.id == editorField.id
+                                                                            }
+                                                                        if (idx != -1) {
+                                                                            val customTrimmed = customVal.trim().ifEmpty { null }
+                                                                            currentSchema[idx] =
+                                                                                editorField.copy(
+                                                                                    field =
+                                                                                        field.copy(
+                                                                                            select_list = customTrimmed,
+                                                                                            allowed_values = null,
+                                                                                        ),
+                                                                                )
+                                                                            dispatchUpdate()
+                                                                        }
+                                                                    },
+                                                                    label = { Text("Custom Table / Source Name") },
+                                                                    placeholder = { Text("e.g. currencies") },
+                                                                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                                                                    textStyle = MaterialTheme.typography.bodySmall,
+                                                                    singleLine = true,
+                                                                )
+                                                            }
+                                                        }
+                                                    } else if (isFixedValues) {
+                                                        var rawFixedText by remember(editorField.id) {
+                                                            mutableStateOf(field.allowed_values?.joinToString(", ") ?: "")
+                                                        }
+                                                        LaunchedEffect(editorField.id, field.allowed_values) {
+                                                            val formatted = field.allowed_values?.joinToString(", ") ?: ""
+                                                            val parsed =
+                                                                rawFixedText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                                                            if (parsed != (field.allowed_values ?: emptyList<String>())) {
+                                                                rawFixedText = formatted
+                                                            }
+                                                        }
+
+                                                        OutlinedTextField(
+                                                            value = rawFixedText,
+                                                            onValueChange = { t ->
+                                                                rawFixedText = t
+                                                                val idx = currentSchema.indexOfFirst { it.id == editorField.id }
+                                                                if (idx != -1) {
+                                                                    val list = t.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                                                                    currentSchema[idx] =
+                                                                        editorField.copy(
+                                                                            field =
+                                                                                field.copy(
+                                                                                    allowed_values = list,
+                                                                                    select_list = null,
+                                                                                ),
+                                                                        )
+                                                                    dispatchUpdate()
+                                                                }
+                                                            },
+                                                            label = { Text("Allowed Values (comma separated)") },
+                                                            placeholder = { Text("e.g. Mint, Used, Specimen") },
+                                                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                                            textStyle = MaterialTheme.typography.bodySmall,
+                                                        )
+                                                    }
+                                                }
                                             }
 
                                             OutlinedTextField(
@@ -612,7 +989,7 @@ fun SchemaEditorView(
                                                     "denomination" -> "reference_item.denomination_name"
                                                     "category" -> "reference_item.category_name"
                                                     "publisher" -> "reference_item.default_catalog_name"
-                                                    "source id" -> "reference_item.source_ref"
+                                                    "source id", "data source item id", "data_source_item_id" -> "reference_item.source_ref"
                                                     "image gallery", "images" -> "reference_item.images (List)"
                                                     "themes" -> "reference_item_tags (List)"
                                                     "variant",

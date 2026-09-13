@@ -72,46 +72,68 @@ data class CatalogReference(
  * @property images A list of all image paths or URLs associated with this item.
  * @property details Additional sparse metadata details stored as JSON.
  */
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 data class ReferenceItemModel(
     override val id: String,
-    val categoryId: org.edranor.omnix.feature.catalog.domain.CategoryId?,
+    val categoryId: org.edranor.omnix.feature.catalog.domain.CategoryId? = null,
     val categoryCode: String? = null,
     val categoryName: String? = null,
-    val countryId: org.edranor.omnix.feature.catalog.domain.CountryId?,
-    val countryName: String?,
+    val countryId: org.edranor.omnix.feature.catalog.domain.CountryId? = null,
+    val countryName: String? = null,
     val countryCode: String? = null,
-    val countryShortName: String?,
+    val countryShortName: String? = null,
     val title: String,
     val issueYear: Long? = null,
     val issueDate: String? = null,
     val issueDateNum: Long? = null,
     val faceValue: String? = null,
-    val faceValueNum: Double?,
-    val denominationId: org.edranor.omnix.feature.catalog.domain.DenominationId?,
-    val denominationName: String?,
-    val denominationSymbol: String?,
-    val denominationDisplayName: String?,
-    val denominationIsSymbolPrefix: Boolean,
-    val sourceId: org.edranor.omnix.feature.catalog.domain.SourceId?,
-    val sourceRef: String?,
-    val majorVariantRootSourceId: org.edranor.omnix.feature.catalog.domain.SourceId?,
-    val majorVariantRootSourceRef: String?,
-    val minorVariantRootSourceId: org.edranor.omnix.feature.catalog.domain.SourceId?,
-    val minorVariantRootSourceRef: String?,
-    val overprintRootSourceId: org.edranor.omnix.feature.catalog.domain.SourceId?,
-    val overprintRootSourceRef: String?,
-    val catalogCode: String?,
-    val defaultCatalogName: String?,
+    val faceValueNum: Double? = null,
+    val denominationId: org.edranor.omnix.feature.catalog.domain.DenominationId? = null,
+    val denominationName: String? = null,
+    val denominationSymbol: String? = null,
+    val denominationDisplayName: String? = null,
+    val denominationIsSymbolPrefix: Boolean = false,
+    @kotlinx.serialization.json.JsonNames("sourceId")
+    val dataSourceId: org.edranor.omnix.feature.catalog.domain.DataSourceId? = null,
+    @kotlinx.serialization.json.JsonNames("sourceRef")
+    val dataSourceItemId: String? = null,
+    @kotlinx.serialization.json.JsonNames("majorVariantRootSourceId")
+    val majorVariantRootDataSourceId: org.edranor.omnix.feature.catalog.domain.DataSourceId? = null,
+    @kotlinx.serialization.json.JsonNames("majorVariantRootSourceRef")
+    val majorVariantRootDataSourceItemId: String? = null,
+    @kotlinx.serialization.json.JsonNames("minorVariantRootSourceId")
+    val minorVariantRootDataSourceId: org.edranor.omnix.feature.catalog.domain.DataSourceId? = null,
+    @kotlinx.serialization.json.JsonNames("minorVariantRootSourceRef")
+    val minorVariantRootDataSourceItemId: String? = null,
+    @kotlinx.serialization.json.JsonNames("overprintRootSourceId")
+    val overprintRootDataSourceId: org.edranor.omnix.feature.catalog.domain.DataSourceId? = null,
+    @kotlinx.serialization.json.JsonNames("overprintRootSourceRef")
+    val overprintRootDataSourceItemId: String? = null,
+    val catalogCode: String? = null,
+    val defaultCatalogName: String? = null,
     val defaultCatalogFullName: String? = null,
-    val sourceCode: String? = null,
-    val sourceFullName: String? = null,
+    @kotlinx.serialization.json.JsonNames("sourceCode")
+    val dataSourceCode: String? = null,
+    @kotlinx.serialization.json.JsonNames("sourceFullName")
+    val dataSource: String? = null,
     val allCatalogs: List<CatalogReference> = emptyList(),
     val primaryImage: String? = null,
     val altImage: String? = null,
     val images: List<String> = emptyList(),
-    val details: Map<String, String>,
+    val details: Map<String, String> = emptyMap(),
 ) : TableRowData {
+    val sourceId: DataSourceId? get() = dataSourceId
+    val sourceRef: String? get() = dataSourceItemId
+    val sourceCode: String? get() = dataSourceCode
+    val sourceFullName: String? get() = dataSource
+    val majorVariantRootSourceId: DataSourceId? get() = majorVariantRootDataSourceId
+    val majorVariantRootSourceRef: String? get() = majorVariantRootDataSourceItemId
+    val minorVariantRootSourceId: DataSourceId? get() = minorVariantRootDataSourceId
+    val minorVariantRootSourceRef: String? get() = minorVariantRootDataSourceItemId
+    val overprintRootSourceId: DataSourceId? get() = overprintRootDataSourceId
+    val overprintRootSourceRef: String? get() = overprintRootDataSourceItemId
+
     override val referenceItem: ReferenceItemModel
         get() = this
     override val inventoryStatus: String? = null

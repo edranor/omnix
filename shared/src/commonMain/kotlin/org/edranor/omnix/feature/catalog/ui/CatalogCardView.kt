@@ -55,6 +55,7 @@ import org.edranor.omnix.ui.components.table.TableColumn
  * @param cardRepeatedTitleColumnIds The set of column IDs from the title that should also be repeated in the card body.
  * @param columnAbbreviations Map of custom column abbreviations.
  * @param cardShowImages Whether to show images in the card layout.
+ * @param cardLabelWidth The width allocated to field labels in the card layout.
  * @param onImageDropped Callback invoked when an image file is dropped onto a card.
  * @param onLoadImageBlob Callback to fetch image blob data from the local database or storage.
  * @param onDeleteReferenceItem Callback invoked when the user selects to delete an item.
@@ -81,6 +82,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
     cardTitleSpacing: Float,
     cardRepeatedTitleColumnIds: Set<String>,
     cardShowImages: Boolean = true,
+    cardLabelWidth: Float = 80f,
+    cardLabelColumnWidth: Float? = null,
     imageBackground: String = "white",
     onImageDropped: ((String, ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
@@ -134,6 +137,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
                     repeatedTitleColumnIds = cardRepeatedTitleColumnIds,
                     cardShowImages = cardShowImages,
                     imageBackground = imageBackground,
+                    labelWidth = cardLabelColumnWidth ?: cardLabelWidth,
                     onImageDropped = onImageDropped?.let { callback -> { bytes -> callback(item.id, bytes) } },
                     onLoadImageBlob = onLoadImageBlob,
                     onDelete = onDeleteReferenceItem?.let { { it(item.id) } },

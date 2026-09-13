@@ -15,12 +15,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+import org.edranor.omnix.feature.catalog.domain.findField
+import org.edranor.omnix.feature.catalog.domain.formatFieldLabel
+import org.edranor.omnix.feature.catalog.domain.matches
+import org.edranor.omnix.feature.catalog.domain.resolveFieldDisplayLabel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.table.FieldNode
@@ -30,6 +33,7 @@ import org.edranor.omnix.ui.components.table.SectionNode
 import org.edranor.omnix.ui.components.table.SpacerNode
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import androidx.compose.ui.input.key.type as keyType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,15 +42,50 @@ fun LayoutElementsEditor(
     layoutElements: List<LayoutNode>,
     onUpdateLayoutElements: (List<LayoutNode>) -> Unit,
     modifier: Modifier = Modifier,
+    showEditableOption: Boolean = false,
+    onUpdateSchema: ((List<FieldDefinition>) -> Unit)? = null,
+    onOpenSchemaEditor: (() -> Unit)? = null,
 ) {
     var showAddSection by remember { mutableStateOf(false) }
     var showAddMenu by remember { mutableStateOf(false) }
     var fieldsExpanded by remember { mutableStateOf(false) }
 
+    val effectiveAllFields =
+        remember(allFields) {
+            val hasUuid =
+                allFields.any { field ->
+                    field.core_mapping?.equals("id", ignoreCase = true) == true ||
+                        field.name.equals("Item UUID", ignoreCase = true) ||
+                        field.name.equals("id", ignoreCase = true) ||
+                        field.name.equals("uuid", ignoreCase = true) ||
+                        field.name.equals("item_uuid", ignoreCase = true) ||
+                        field.name.equals("item id", ignoreCase = true) ||
+                        field.name.equals("item_id", ignoreCase = true)
+                }
+            if (!hasUuid) {
+                val itemUuidDef =
+                    org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.find {
+                        it.core_mapping == "id"
+                    } ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                        name = "Item UUID",
+                        label = "Item UUID",
+                        type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                        core_mapping = "id",
+                        read_only = true,
+                        import_aliases = listOf("id", "uuid", "item_uuid", "item id"),
+                    )
+                allFields + itemUuidDef
+            } else {
+                allFields
+            }
+        }
+
     val usedFields = layoutElements.filterIsInstance<FieldNode>().map { it.id }
     val unusedFields =
-        allFields.filter {
-            true && it.type != org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE && !usedFields.contains(it.name) && !it.ignored
+        effectiveAllFields.filter { field ->
+            field.type != org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE &&
+                !field.ignored &&
+                usedFields.none { usedId -> field.matches(usedId) }
         }.sortedBy { (it.label ?: it.name).lowercase() }
 
     Row(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall), horizontalArrangement = Arrangement.End) {
@@ -120,16 +159,35 @@ fun LayoutElementsEditor(
                         )
                     } else {
                         unusedFields.forEach { field ->
+                            val fieldLabel = resolveFieldDisplayLabel(effectiveAllFields, field.name, field.label)
+                            val isFieldReadOnly =
+                                field.read_only ||
+                                    field.core_mapping?.equals("id", ignoreCase = true) == true ||
+                                    field.name.lowercase() in listOf("id", "uuid", "item uuid", "item_uuid", "item id", "item_id")
                             DropdownMenuItem(
-                                text = { Text("  + ${field.label ?: field.name}") },
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("  + $fieldLabel")
+                                        if (isFieldReadOnly) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Icon(
+                                                Icons.Outlined.Lock,
+                                                contentDescription = "Read-Only",
+                                                modifier = Modifier.size(14.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                },
                                 onClick = {
                                     val newLayout = layoutElements.toMutableList()
                                     newLayout.add(
                                         FieldNode(
-                                            id = field.name,
+                                            id = field.core_mapping ?: field.name,
                                             width = "small",
                                             wrap = false,
                                             alignment = "left",
+                                            editable = !isFieldReadOnly,
                                         ),
                                     )
                                     onUpdateLayoutElements(newLayout)
@@ -176,7 +234,7 @@ fun LayoutElementsEditor(
                     modifier =
                         Modifier.focusRequester(focusRequester).onKeyEvent {
                             if (it.key == androidx.compose.ui.input.key.Key.Enter &&
-                                it.type == androidx.compose.ui.input.key.KeyEventType.KeyUp
+                                it.keyType == androidx.compose.ui.input.key.KeyEventType.KeyUp
                             ) {
                                 addAction()
                                 true
@@ -200,10 +258,12 @@ fun LayoutElementsEditor(
     val listState = rememberLazyListState()
     val reorderableState =
         rememberReorderableLazyListState(listState) { from, to ->
-            val newLayout = layoutElements.toMutableList()
-            val item = newLayout.removeAt(from.index)
-            newLayout.add(to.index, item)
-            onUpdateLayoutElements(newLayout)
+            if (from.index in layoutElements.indices && to.index in layoutElements.indices) {
+                val newLayout = layoutElements.toMutableList()
+                val item = newLayout.removeAt(from.index)
+                newLayout.add(to.index, item)
+                onUpdateLayoutElements(newLayout)
+            }
         }
 
     LazyColumn(
@@ -277,19 +337,41 @@ fun LayoutElementsEditor(
                                 }
                                 is FieldNode -> {
                                     val fieldName = element.id
-                                    val fieldDef = allFields.find { it.name == fieldName }
-                                    val displayLabel =
-                                        element.labelOverride?.takeIf { it.isNotBlank() }
-                                            ?: fieldDef?.label?.takeIf { it.isNotBlank() } ?: fieldName
+                                    val displayLabel = resolveFieldDisplayLabel(effectiveAllFields, fieldName, element.labelOverride)
+                                    val fieldDef = effectiveAllFields.findField(fieldName)
+                                    val isReadOnly =
+                                        fieldDef?.read_only == true ||
+                                            !element.editable ||
+                                            fieldName.lowercase() in listOf("id", "uuid", "item uuid", "item_uuid", "item id", "item_id") ||
+                                            fieldDef?.core_mapping?.equals("id", ignoreCase = true) == true
 
-                                    Text(
-                                        text = displayLabel,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                    Row(
                                         modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    )
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = displayLabel,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        )
+                                        if (isReadOnly) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Icon(
+                                                imageVector = Icons.Outlined.Lock,
+                                                contentDescription = "Read-Only",
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Read-Only",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
                                 }
                             }
 
@@ -329,7 +411,7 @@ fun LayoutElementsEditor(
                             if (showExpressionEditor) {
                                 FieldExpressionEditorDialog(
                                     initialExpression = element.name,
-                                    allFields = allFields,
+                                    allFields = effectiveAllFields,
                                     onConfirm = { newName ->
                                         val newLayout =
                                             layoutElements.map {
@@ -414,6 +496,7 @@ fun LayoutElementsEditor(
                                                     "small" to "Small (⅓)",
                                                     "medium" to "Medium (½)",
                                                     "large" to "Large (⅔)",
+                                                    "x-large" to "X-Large (¾)",
                                                     "full" to "Full Width",
                                                 )
                                             val currentWidthLabel = widthOptions.find { it.first == element.width }?.second ?: "Full Width"
@@ -530,6 +613,7 @@ fun LayoutElementsEditor(
                                                     "small" to "Small (⅓)",
                                                     "medium" to "Medium (½)",
                                                     "large" to "Large (⅔)",
+                                                    "x-large" to "X-Large (¾)",
                                                     "full" to "Full Width",
                                                 )
                                             val currentWidthLabel = widthOptions.find { it.first == element.width }?.second ?: "Full Width"
@@ -672,7 +756,7 @@ fun LayoutElementsEditor(
 
                         if (element is FieldNode) {
                             val fieldName = element.id
-                            val fieldDef = allFields.find { it.name == fieldName }
+                            val displayLabel = resolveFieldDisplayLabel(effectiveAllFields, fieldName, null)
 
                             androidx.compose.animation.AnimatedVisibility(visible = isExpanded) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -700,7 +784,7 @@ fun LayoutElementsEditor(
                                                 onUpdateLayoutElements(newLayout)
                                             },
                                             label = { Text("Label Override") },
-                                            placeholder = { Text(fieldDef?.label ?: fieldName) },
+                                            placeholder = { Text(displayLabel) },
                                             modifier = Modifier.fillMaxWidth(),
                                         )
 
@@ -723,6 +807,7 @@ fun LayoutElementsEditor(
                                                     "small" to "Small (⅓)",
                                                     "medium" to "Medium (½)",
                                                     "large" to "Large (⅔)",
+                                                    "x-large" to "X-Large (¾)",
                                                     "full" to "Full Width",
                                                 )
                                             val currentWidthLabel = widthOptions.find { it.first == element.width }?.second ?: "Full Width"
@@ -864,6 +949,18 @@ fun LayoutElementsEditor(
 
                                         Spacer(modifier = Modifier.height(4.dp))
 
+                                        val fieldDef = effectiveAllFields.findField(element.id)
+                                        val isForcedReadOnly =
+                                            fieldDef?.read_only == true ||
+                                                element.id.lowercase() in
+                                                listOf(
+                                                    "id", "uuid", "item uuid", "item_uuid", "item id", "item_id",
+                                                    "source_ref", "source id", "source_id", "data source item id", "data_source_item_id",
+                                                    "data_source", "data source", "data_source_code",
+                                                ) ||
+                                                fieldDef?.core_mapping?.lowercase() in
+                                                listOf("id", "source_ref", "data_source", "data_source_code")
+
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.fillMaxWidth(),
@@ -899,6 +996,125 @@ fun LayoutElementsEditor(
                                                 "Reserve Space",
                                                 style = MaterialTheme.typography.bodySmall,
                                             )
+                                        }
+
+                                        if (showEditableOption) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                androidx.compose.material3.Checkbox(
+                                                    checked = if (isForcedReadOnly) false else element.editable,
+                                                    onCheckedChange =
+                                                        if (isForcedReadOnly) {
+                                                            {}
+                                                        } else {
+                                                            { ed ->
+                                                                val newLayout =
+                                                                    layoutElements.map {
+                                                                        if (it.id == element.id) {
+                                                                            element.copy(editable = ed)
+                                                                        } else {
+                                                                            it
+                                                                        }
+                                                                    }
+                                                                onUpdateLayoutElements(newLayout)
+                                                            }
+                                                        },
+                                                    enabled = !isForcedReadOnly,
+                                                )
+                                                Text(
+                                                    "Editable",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    modifier =
+                                                        if (!isForcedReadOnly) {
+                                                            Modifier.clickable {
+                                                                val newLayout =
+                                                                    layoutElements.map {
+                                                                        if (it.id == element.id) {
+                                                                            element.copy(editable = !element.editable)
+                                                                        } else {
+                                                                            it
+                                                                        }
+                                                                    }
+                                                                onUpdateLayoutElements(newLayout)
+                                                            }
+                                                        } else {
+                                                            Modifier
+                                                        },
+                                                    color =
+                                                        if (isForcedReadOnly) {
+                                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        },
+                                                )
+                                                if (isForcedReadOnly) {
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Icon(
+                                                        Icons.Outlined.Lock,
+                                                        contentDescription = "Read-Only in Schema",
+                                                        modifier = Modifier.size(14.dp),
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(
+                                                        text = "(Read-only in schema)",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        if (fieldDef != null) {
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            HorizontalDivider(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f),
+                                            )
+                                            Spacer(modifier = Modifier.height(8.dp))
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                Text(
+                                                    "Data Type:",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                                val typeLabel =
+                                                    when (fieldDef.type) {
+                                                        org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT -> "Text"
+                                                        org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST -> {
+                                                            when {
+                                                                !fieldDef.select_list.isNullOrBlank() ->
+                                                                    "List • ${formatFieldLabel(fieldDef.select_list)}"
+                                                                !fieldDef.allowed_values.isNullOrEmpty() ->
+                                                                    "List • ${fieldDef.allowed_values.size} values"
+                                                                else ->
+                                                                    "List • Existing Values"
+                                                            }
+                                                        }
+                                                        org.edranor.omnix.feature.catalog.domain.FieldDataType.NUMBER -> "Number"
+                                                        org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS -> "Tags"
+                                                        org.edranor.omnix.feature.catalog.domain.FieldDataType.IMAGE -> "Image"
+                                                        else -> fieldDef.type.name
+                                                    }
+                                                Surface(
+                                                    shape = MaterialTheme.shapes.extraSmall,
+                                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                ) {
+                                                    Text(
+                                                        text = typeLabel,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }

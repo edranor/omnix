@@ -20,13 +20,12 @@ package org.edranor.omnix.importer
 
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.edranor.omnix.feature.catalog.data.*
-import org.edranor.omnix.feature.catalog.data.PublishersRepository
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.CalculatedFieldTransformer
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.feature.referencedata.data.CountriesRepository
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -35,6 +34,7 @@ import kotlin.uuid.Uuid
  *
  * @property importedCount The number of items successfully imported.
  * @property errors A list of error messages for items that failed to import.
+ * @property settingsToImport Optional system or catalog settings parsed from import headers.
  */
 data class ImportResult(
     val importedCount: Int,
@@ -330,6 +330,7 @@ class ColnectImporter(
                         "Title" to name,
                         "Issue Date" to issuedOn,
                         "Face Value" to (formattedFaceValue ?: ""),
+                        "Data Source Item ID" to (colnectId ?: ""),
                         "Source ID" to (colnectId ?: ""),
                         "Data Source" to "Colnect",
                         "Data Source Code" to "colnect",
@@ -367,14 +368,29 @@ class ColnectImporter(
                         denominationSymbol = null,
                         denominationDisplayName = null,
                         denominationIsSymbolPrefix = false,
-                        sourceId = org.edranor.omnix.feature.catalog.domain.SourceId("src_colnect"),
-                        sourceRef = colnectId,
-                        majorVariantRootSourceId = majorRoot?.let { org.edranor.omnix.feature.catalog.domain.SourceId("src_colnect") },
-                        majorVariantRootSourceRef = majorRoot,
-                        minorVariantRootSourceId = minorRoot?.let { org.edranor.omnix.feature.catalog.domain.SourceId("src_colnect") },
-                        minorVariantRootSourceRef = minorRoot,
-                        overprintRootSourceId = overprintRoot?.let { org.edranor.omnix.feature.catalog.domain.SourceId("src_colnect") },
-                        overprintRootSourceRef = overprintRoot,
+                        dataSourceId = org.edranor.omnix.feature.catalog.domain.DataSourceId("src_colnect"),
+                        dataSourceItemId = colnectId,
+                        majorVariantRootDataSourceId =
+                            majorRoot?.let {
+                                org.edranor.omnix.feature.catalog.domain.DataSourceId(
+                                    "src_colnect",
+                                )
+                            },
+                        majorVariantRootDataSourceItemId = majorRoot,
+                        minorVariantRootDataSourceId =
+                            minorRoot?.let {
+                                org.edranor.omnix.feature.catalog.domain.DataSourceId(
+                                    "src_colnect",
+                                )
+                            },
+                        minorVariantRootDataSourceItemId = minorRoot,
+                        overprintRootDataSourceId =
+                            overprintRoot?.let {
+                                org.edranor.omnix.feature.catalog.domain.DataSourceId(
+                                    "src_colnect",
+                                )
+                            },
+                        overprintRootDataSourceItemId = overprintRoot,
                         catalogCode = null,
                         defaultCatalogName = null,
                         details =

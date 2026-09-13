@@ -18,11 +18,23 @@
 package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.flow.first
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 
+/**
+ * Layout engine calculating element positions, spacing, and automatic line wraps for album pages.
+ *
+ * @param referenceItemsRepository Repository for looking up physical item dimensions.
+ */
 class AlbumAutoLayoutEngine(
     private val referenceItemsRepository: ReferenceItemsRepository,
 ) {
+    /**
+     * Calculates and applies automatic row breaking across elements on a page based on album margins and element dimensions.
+     *
+     * @param album The parent album model containing page dimensions and margins.
+     * @param elements List of visual elements to layout.
+     * @return Re-sequenced list of elements including injected `LINE_BREAK` elements.
+     */
     @Suppress("NestedBlockDepth")
     suspend fun applyAutoLayout(
         album: AlbumModel,

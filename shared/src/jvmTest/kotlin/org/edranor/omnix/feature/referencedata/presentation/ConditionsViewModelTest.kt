@@ -134,8 +134,8 @@ class ConditionsViewModelTest {
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
             database.collectiblesQueries.insertReferenceItem(
                 id = "ref1",
-                source_id = "src1",
-                source_ref = "r1",
+                data_source_id = "src1",
+                data_source_item_id = "r1",
                 category_id = "cat1",
                 country_id = "co1",
                 title = "Title",
@@ -145,12 +145,6 @@ class ConditionsViewModelTest {
                 face_value = null,
                 face_value_num = null,
                 denomination_id = null,
-                major_variant_root_source_id = null,
-                major_variant_root_source_ref = null,
-                minor_variant_root_source_id = null,
-                minor_variant_root_source_ref = null,
-                overprint_root_source_id = null,
-                overprint_root_source_ref = null,
                 details = "{}",
             )
 

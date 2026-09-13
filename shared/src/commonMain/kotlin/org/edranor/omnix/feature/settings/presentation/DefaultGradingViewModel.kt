@@ -10,29 +10,51 @@ import kotlinx.coroutines.flow.update
 import org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsConfig
 import org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager
 
+/**
+ * UI state for default condition grades and inventory grading schemas across categories.
+ *
+ * @property config Current grading defaults configuration.
+ * @property error Optional error message from save operations.
+ * @property isSaved Flag indicating whether recent modifications have been saved.
+ */
 data class DefaultGradingState(
     val config: CategoryGradingDefaultsConfig = CategoryGradingDefaultsConfig(),
     val error: String? = null,
-    val isSaved: Boolean = false
+    val isSaved: Boolean = false,
 )
 
+/**
+ * User intents for adjusting, saving, or resetting default grading configurations.
+ */
 sealed interface DefaultGradingIntent {
     data class UpdateConfig(val newConfig: CategoryGradingDefaultsConfig) : DefaultGradingIntent
+
     data object SaveConfig : DefaultGradingIntent
+
     data object ResetToFactory : DefaultGradingIntent
 }
 
+/**
+ * Internal actions representing state transitions for default grading settings.
+ */
 sealed interface DefaultGradingAction {
     data class ConfigLoaded(val config: CategoryGradingDefaultsConfig) : DefaultGradingAction
+
     data class ConfigUpdated(val config: CategoryGradingDefaultsConfig) : DefaultGradingAction
+
     data class SaveSuccess(val success: Boolean) : DefaultGradingAction
+
     data class SaveFailed(val error: String) : DefaultGradingAction
 }
 
+/**
+ * ViewModel managing the category grading defaults configuration.
+ *
+ * @param gradingDefaultsManager Manager for accessing and persisting grading default configurations.
+ */
 class DefaultGradingViewModel(
-    private val gradingDefaultsManager: CategoryGradingDefaultsManager
+    private val gradingDefaultsManager: CategoryGradingDefaultsManager,
 ) : ViewModel() {
-
     private val _state = MutableStateFlow(DefaultGradingState())
     val state: StateFlow<DefaultGradingState> = _state.asStateFlow()
 
@@ -40,6 +62,11 @@ class DefaultGradingViewModel(
         loadConfig()
     }
 
+    /**
+     * Dispatches user intents to modify, save, or reset default grading configurations.
+     *
+     * @param intent The [DefaultGradingIntent] to execute.
+     */
     fun processIntent(intent: DefaultGradingIntent) {
         when (intent) {
             is DefaultGradingIntent.UpdateConfig -> {

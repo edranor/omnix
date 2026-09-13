@@ -25,31 +25,56 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
-import org.edranor.omnix.feature.inventory.data.InventoryRepository
 import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 
+/**
+ * UI state for physical inventory location management.
+ *
+ * @property locations Complete hierarchy of configured inventory storage locations.
+ */
 data class LocationManagementViewState(
     val locations: List<LocationModel> = emptyList(),
 )
 
+/**
+ * ViewModel managing physical storage locations (creating, editing, and deleting storage containers and binders).
+ *
+ * @param inventoryRepository Repository for managing location records in the database.
+ */
 class LocationManagementViewModel(
     private val inventoryRepository: InventoryRepository,
 ) : ViewModel() {
+    /**
+     * User intents supported by [LocationManagementViewModel].
+     */
     sealed interface Intent {
+        /** Adds a new location under an optional parent location. */
         data class AddLocation(val name: String, val type: String, val parentLocationId: String?) : Intent
 
+        /** Updates an existing location's properties and parent hierarchy. */
         data class UpdateLocation(val id: String, val name: String, val type: String, val parentLocationId: String?) : Intent
 
+        /** Deletes a location by its identifier. */
         data class DeleteLocation(val id: String) : Intent
     }
 
+    /**
+     * Internal actions for state reductions within [LocationManagementViewModel].
+     */
     sealed interface Action {
+        /** No-op action. */
         data object None : Action
 
+        /** Updates the list of locations in state. */
         data class UpdateLocations(val locations: List<LocationModel>) : Action
     }
 
     private val _state = MutableStateFlow(LocationManagementViewState())
+
+    /**
+     * Observable state flow representing current location management UI state.
+     */
     val state: StateFlow<LocationManagementViewState> = _state.asStateFlow()
 
     init {
@@ -60,6 +85,11 @@ class LocationManagementViewModel(
         }
     }
 
+    /**
+     * Processes a [LocationManagementViewModel.Intent] to execute location creation, modification, or deletion.
+     *
+     * @param intent The intent to execute.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.AddLocation -> addLocation(intent.name, intent.type, intent.parentLocationId)

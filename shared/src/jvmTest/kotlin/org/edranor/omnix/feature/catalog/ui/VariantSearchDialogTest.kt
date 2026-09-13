@@ -27,8 +27,8 @@ import androidx.compose.ui.test.performTextInput
 import kotlinx.coroutines.delay
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.DataSourceId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.SourceId
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,19 +58,13 @@ class VariantSearchDialogTest {
         denominationSymbol = null,
         denominationDisplayName = null,
         denominationIsSymbolPrefix = false,
-        sourceId = SourceId("src_$id"),
-        sourceRef = "ref_$id",
-        majorVariantRootSourceId = null,
-        majorVariantRootSourceRef = null,
-        minorVariantRootSourceId = null,
-        minorVariantRootSourceRef = null,
-        overprintRootSourceId = null,
-        overprintRootSourceRef = null,
+        dataSourceId = DataSourceId("src_$id"),
+        dataSourceItemId = "ref_$id",
         catalogCode = "CC-$id",
         defaultCatalogName = "Default",
         defaultCatalogFullName = null,
-        sourceCode = "SC-$id",
-        sourceFullName = null,
+        dataSourceCode = "SC-$id",
+        dataSource = null,
         allCatalogs = emptyList(),
         primaryImage = null,
         images = emptyList(),

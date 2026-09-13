@@ -10,10 +10,18 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
 
+/**
+ * UI state for the custom tools configuration panel.
+ *
+ * @property tools Active list of configured external tools.
+ */
 data class CustomToolsViewState(
     val tools: List<CustomTool> = emptyList(),
 )
 
+/**
+ * User intents for adding, modifying, or removing external custom tools.
+ */
 sealed interface CustomToolsIntent {
     data class AddTool(val tool: CustomTool) : CustomToolsIntent
 
@@ -22,10 +30,18 @@ sealed interface CustomToolsIntent {
     data class RemoveTool(val id: String) : CustomToolsIntent
 }
 
+/**
+ * Internal actions representing data updates for the custom tools panel.
+ */
 sealed interface CustomToolsAction {
     data class ToolsLoaded(val tools: List<CustomTool>) : CustomToolsAction
 }
 
+/**
+ * ViewModel managing custom tool configurations and external tool launches.
+ *
+ * @param manager Domain manager handling custom tool persistence and execution.
+ */
 class CustomToolsViewModel(
     private val manager: CustomToolsManager,
 ) : ViewModel() {
@@ -40,6 +56,11 @@ class CustomToolsViewModel(
         }
     }
 
+    /**
+     * Dispatches user intents to add, modify, or delete custom tools.
+     *
+     * @param intent The [CustomToolsIntent] to perform.
+     */
     fun processIntent(intent: CustomToolsIntent) {
         when (intent) {
             is CustomToolsIntent.AddTool -> manager.addTool(intent.tool)

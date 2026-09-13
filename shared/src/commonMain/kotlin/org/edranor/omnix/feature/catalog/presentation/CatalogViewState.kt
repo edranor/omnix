@@ -4,6 +4,24 @@ import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 
+/**
+ * Represents the complete UI view state for the main catalog browsing and search screen.
+ *
+ * @property customTools Configured external custom tools available for execution on catalog items.
+ * @property searchQuery Active free-text search filter query string.
+ * @property searchChips Visual query tokens or filter chips parsed from the search query.
+ * @property currentPage Zero-based current page index for item pagination.
+ * @property categories All available collectible categories.
+ * @property activeCategoryId Identifier of the currently selected category filter, or null if all categories.
+ * @property sortQuery Comma-separated sort expressions string.
+ * @property sortChips Parsed sort expression chips representing current column ordering.
+ * @property variantCache In-memory cache of loaded variants keyed by variant search query.
+ * @property activeDatabaseName Name of the currently active SQLite database file.
+ * @property databaseTotalItems Total count of reference items stored across the entire database.
+ * @property items Currently loaded page of reference items matching active filters, or null if initial load.
+ * @property totalItems Total count of reference items matching the active filter and category query.
+ * @property dynamicDetails Extracted dynamic detail field keys present among visible items.
+ */
 data class CatalogViewState(
     val customTools: List<CustomTool> = emptyList(),
     val searchQuery: String = "",

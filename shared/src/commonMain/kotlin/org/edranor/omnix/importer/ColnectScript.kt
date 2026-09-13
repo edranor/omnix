@@ -1,6 +1,12 @@
 package org.edranor.omnix.importer
 
+/**
+ * Provides the embedded JavaScript source code executed by QuickJS for Colnect CSV parsing.
+ */
 object ColnectScript {
+    /**
+     * JavaScript source code string implementing `processColnectCsvContents`.
+     */
     val SCRIPT = """
 function extractColnectId(urlOrId) {
     if (!urlOrId || String(urlOrId) === "0") return null;

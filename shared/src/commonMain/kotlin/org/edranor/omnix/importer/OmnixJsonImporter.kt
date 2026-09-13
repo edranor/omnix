@@ -19,12 +19,11 @@ package org.edranor.omnix.importer
 
 import kotlinx.serialization.json.Json
 import org.edranor.omnix.exporter.OmnixExportData
-import org.edranor.omnix.feature.catalog.data.*
-import org.edranor.omnix.feature.catalog.data.PublishersRepository
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.feature.referencedata.data.CountriesRepository
-import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -42,6 +41,12 @@ class OmnixJsonImporter(
 ) {
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
+    /**
+     * Parses and imports an Omnix-formatted JSON string into the database.
+     *
+     * @param jsonContent The raw JSON string containing serialized items and reference data.
+     * @return [ImportResult] containing count of imported items and any diagnostic errors.
+     */
     @OptIn(ExperimentalEncodingApi::class)
     @Suppress("LongMethod")
     suspend fun importJson(jsonContent: String): ImportResult {
@@ -122,7 +127,8 @@ class OmnixJsonImporter(
                                     countriesRepository.getOrCreateDenomination(
                                         countryIdToUse!!,
                                         denominationModel.name,
-                                        denominationModel.name, // Pass name as symbol to match legacy ColnectImporter behavior
+                                        // Pass name as symbol to match legacy ColnectImporter behavior
+                                        denominationModel.name,
                                     )
                             }
 
@@ -187,14 +193,18 @@ class OmnixJsonImporter(
                             schema,
                         )
 
-                    val existingId = referenceItemsRepository.getReferenceItemIdBySource(sourceIdToUse, exportItem.item.sourceRef ?: "")
+                    val existingId =
+                        referenceItemsRepository.getReferenceItemIdBySource(
+                            sourceIdToUse,
+                            exportItem.item.dataSourceItemId ?: "",
+                        )
 
                     val itemToInsert =
                         exportItem.item.copy(
                             id = existingId ?: exportItem.item.id,
                             categoryId = categoryIdToUse?.let { org.edranor.omnix.feature.catalog.domain.CategoryId(it) },
                             countryId = countryIdToUse?.let { org.edranor.omnix.feature.catalog.domain.CountryId(it) },
-                            sourceId = sourceIdToUse?.let { org.edranor.omnix.feature.catalog.domain.SourceId(it) },
+                            dataSourceId = sourceIdToUse?.let { org.edranor.omnix.feature.catalog.domain.DataSourceId(it) },
                             denominationId = finalDenominationId?.let { org.edranor.omnix.feature.catalog.domain.DenominationId(it) },
                             faceValue = finalFaceValue,
                             faceValueNum = finalFaceValueNum,

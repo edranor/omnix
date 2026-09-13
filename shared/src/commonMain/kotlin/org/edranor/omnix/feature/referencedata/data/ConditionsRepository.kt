@@ -25,16 +25,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.feature.referencedata.domain.toDomainModel
 
+typealias ConditionsRepository = org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
+
 /**
- * Repository for managing item condition reference data in the database.
+ * Repository implementation for managing item condition reference data in the database.
  * This class handles CRUD operations related to conditions.
  */
-class ConditionsRepository(
+class ConditionsRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-) {
+) : ConditionsRepository {
     private val queries = database.collectiblesQueries
 
     /**
@@ -44,9 +47,9 @@ class ConditionsRepository(
      * @param offset The number of records to skip (default is 0).
      * @return A [Flow] emitting a list of [ConditionModel] objects.
      */
-    fun getAllConditions(
-        limit: Long = 1000,
-        offset: Long = 0,
+    override fun getAllConditions(
+        limit: Long,
+        offset: Long,
     ): Flow<List<ConditionModel>> {
         return queries.getAllConditions(limit, offset)
             .asFlow()
@@ -61,7 +64,7 @@ class ConditionsRepository(
      * @param description An optional full description of the condition.
      * @param categoryId An optional category ID associated with the condition.
      */
-    fun addCondition(
+    override fun addCondition(
         code: String,
         description: String?,
         categoryId: String?,
@@ -77,7 +80,7 @@ class ConditionsRepository(
      * @param description The new description for the condition.
      * @param categoryId An optional category ID associated with the condition.
      */
-    fun updateCondition(
+    override fun updateCondition(
         id: Long,
         code: String,
         description: String?,
@@ -91,7 +94,7 @@ class ConditionsRepository(
      *
      * @param id The ID of the condition to delete.
      */
-    fun deleteCondition(id: Long) {
+    override fun deleteCondition(id: Long) {
         queries.deleteCondition(id)
     }
 
@@ -101,7 +104,12 @@ class ConditionsRepository(
      * @param conditionId The ID of the condition.
      * @return The number of items linked to this condition.
      */
-    fun countConditionItems(conditionId: Long): Long {
+    override fun countConditionItems(conditionId: Long): Long {
         return queries.countConditionItems(conditionId).executeAsOne()
     }
 }
+
+fun ConditionsRepository(
+    database: OmnixDatabase,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): ConditionsRepository = ConditionsRepositoryImpl(database, dispatcher)

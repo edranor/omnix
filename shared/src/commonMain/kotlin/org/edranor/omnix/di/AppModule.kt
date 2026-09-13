@@ -17,25 +17,26 @@
 
 package org.edranor.omnix.di
 
-import org.edranor.omnix.data.repository.DatabaseSettingsRepository
-import org.edranor.omnix.data.repository.SettingsRepository
-import org.edranor.omnix.feature.catalog.data.PublishersRepository
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.presentation.PublishersViewModel
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.feature.referencedata.data.ConditionsRepository
-import org.edranor.omnix.feature.referencedata.data.CountriesRepository
-import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
+import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
 import org.edranor.omnix.feature.referencedata.presentation.CategoriesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.ConditionsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.CountriesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DenominationsViewModel
-import org.edranor.omnix.feature.reports.data.AlbumRepository
+import org.edranor.omnix.feature.reports.domain.repository.AlbumRepository
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
 import org.koin.dsl.module
 
@@ -55,7 +56,14 @@ val appModule =
     module {
         factory { org.edranor.omnix.exporter.CsvExporter(get(), get(), get(), get(), get()) }
         factory { org.edranor.omnix.exporter.JsonExporter(get(), get(), get(), get(), get(), get()) }
-        factory { org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases(get(), getOrNull(), getOrNull()) }
+        factory {
+            org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases(
+                get(),
+                getOrNull<org.edranor.omnix.exporter.CsvExporter>(),
+                getOrNull<org.edranor.omnix.exporter.JsonExporter>(),
+            )
+        }
+
         factory { org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases(get()) }
         factory { CatalogLayoutViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
@@ -140,24 +148,24 @@ val appModule =
  */
 val repositoryModule =
     module {
-        factory { AlbumRepository(get()) }
-        factory { ReferenceItemsRepository(get(), get()) }
-        factory { org.edranor.omnix.feature.inventory.data.InventoryRepository(get()) }
+        factory<AlbumRepository> { org.edranor.omnix.feature.reports.data.AlbumRepository(get()) }
+        factory<ReferenceItemsRepository> { org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(get(), get()) }
+        factory<InventoryRepository> { org.edranor.omnix.feature.inventory.data.InventoryRepository(get()) }
         single { org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(get()) }
-        factory { CategoriesRepository(get(), get(), getOrNull()) }
-        factory { PublishersRepository(get()) }
-        factory { CountriesRepository(get()) }
-        factory { DataSourcesRepository(get()) }
-        single { SettingsRepository(get()) }
-        single {
-            val dbRepo = DatabaseSettingsRepository(get())
-            dbRepo
+        factory<CategoriesRepository> {
+            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(get(), get(), getOrNull<DatabaseSettingsRepository>())
         }
-        factory { ConditionsRepository(get()) }
+
+        factory<PublishersRepository> { org.edranor.omnix.feature.catalog.data.PublishersRepository(get()) }
+        factory<CountriesRepository> { org.edranor.omnix.feature.referencedata.data.CountriesRepository(get()) }
+        factory<DataSourcesRepository> { org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(get()) }
+        single<SettingsRepository> { org.edranor.omnix.data.repository.SettingsRepository(get()) }
+        single<DatabaseSettingsRepository> { org.edranor.omnix.data.repository.DatabaseSettingsRepository(get()) }
+        factory<ConditionsRepository> { org.edranor.omnix.feature.referencedata.data.ConditionsRepository(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase(get()) }
         single { TransformationRulesManager(get()) }
 
-        single { org.edranor.omnix.importer.CustomScriptRepository(get()) }
+        single<org.edranor.omnix.importer.CustomScriptRepository> { org.edranor.omnix.importer.CustomScriptRepository(get()) }
         single { org.edranor.omnix.core.domain.tools.CustomToolsManager(get()) }
         single { org.edranor.omnix.core.utils.ExternalToolsLauncher() }
         single { org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(get(), get()) }

@@ -72,8 +72,10 @@ fun EditItemDialog(
     autocompleteValues: Map<String, List<String>> = emptyMap(),
     allTags: List<String>,
     publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel>,
+    countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
     editVisibleFields: List<org.edranor.omnix.ui.components.table.LayoutNode> = emptyList(),
     onUpdateEditSettings: ((List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit)? = null,
+    onResetToBlueprint: (() -> Unit)? = null,
     initialTab: String = "Details",
     onTabChanged: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
@@ -99,35 +101,39 @@ fun EditItemDialog(
     onReorderImages: (List<String>) -> Unit,
     onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
 ) {
-    var title by remember { mutableStateOf(item.title) }
-    var issueDate by remember { mutableStateOf(item.issueDate ?: "") }
-    var faceValue by remember { mutableStateOf(item.faceValue ?: "") }
-    var displayCountry by remember {
-        mutableStateOf(
-            item.details["Country"] ?: item.displayCountry ?: "",
-        )
-    }
-    var publisherName by remember {
-        mutableStateOf(
-            item.details["Publisher"] ?: item.defaultCatalogFullName ?: item.defaultCatalogName ?: "",
-        )
-    }
-    var catalogRef by remember {
-        mutableStateOf(
-            item.details["Catalog Ref"] ?: item.catalogCode ?: "",
-        )
-    }
-    var denominationText by remember {
-        mutableStateOf(
+    val initialTitle = remember { item.title }
+    val initialIssueDate = remember { item.issueDate ?: "" }
+    val initialFaceValue = remember { item.faceValue ?: "" }
+    val initialDisplayCountry =
+        remember {
+            item.details["Country"] ?: item.displayCountry ?: ""
+        }
+    val initialPublisherName =
+        remember {
+            item.details["Publisher"] ?: item.defaultCatalogFullName ?: item.defaultCatalogName ?: ""
+        }
+    val initialCatalogRef =
+        remember {
+            item.details["Catalog Ref"] ?: item.catalogCode ?: ""
+        }
+    val initialDenominationText =
+        remember {
             if (!item.denominationName.isNullOrBlank()) {
                 item.denominationName
             } else if (!item.denominationSymbol.isNullOrBlank()) {
                 item.denominationSymbol
             } else {
                 ""
-            },
-        )
-    }
+            }
+        }
+
+    var title by remember { mutableStateOf(initialTitle) }
+    var issueDate by remember { mutableStateOf(initialIssueDate) }
+    var faceValue by remember { mutableStateOf(initialFaceValue) }
+    var displayCountry by remember { mutableStateOf(initialDisplayCountry) }
+    var publisherName by remember { mutableStateOf(initialPublisherName) }
+    var catalogRef by remember { mutableStateOf(initialCatalogRef) }
+    var denominationText by remember { mutableStateOf(initialDenominationText) }
     val userAddedKeys =
         remember {
             item.details["_user_added_keys"]?.let {
@@ -154,8 +160,29 @@ fun EditItemDialog(
             }
             // Add any missing fields from validation rules that should be in editor
             validationRules.forEach { rule ->
-                if (!initialMap.containsKey(rule.name) && !rule.ignored) {
-                    initialMap[rule.name] = ""
+                val isIdField = rule.core_mapping == "id" || rule.name.lowercase() in listOf("item uuid", "item_uuid", "item id", "item_id", "id", "uuid")
+                if (!rule.ignored && !isIdField) {
+                    val isSourceIdField =
+                        rule.name.removePrefix("fix_").removePrefix("dyn_").lowercase() in
+                            listOf(
+                                "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                                "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
+                            ) ||
+                            rule.core_mapping?.removePrefix("fix_")?.removePrefix("dyn_")?.lowercase() in
+                            listOf(
+                                "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                                "source_ref", "source id", "source_id", "source ref", "sourceid", "sourceref",
+                            )
+                    if (isSourceIdField) {
+                        val sourceVal = org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.resolveSourceRef(item)
+                        if (sourceVal.isNotBlank()) {
+                            initialMap[rule.name] = sourceVal
+                        } else if (!initialMap.containsKey(rule.name)) {
+                            initialMap[rule.name] = ""
+                        }
+                    } else if (!initialMap.containsKey(rule.name)) {
+                        initialMap[rule.name] = ""
+                    }
                 }
             }
             val schemaOrder = validationRules.map { it.name }
@@ -216,12 +243,22 @@ fun EditItemDialog(
     var selectedTabIndex by remember { mutableIntStateOf(tabs.indexOf(initialTab).coerceAtLeast(0)) }
     val catalogsList = remember { mutableStateListOf(*item.allCatalogs.toTypedArray()) }
 
-    var majorVariantSourceId by remember { mutableStateOf(item.majorVariantRootSourceId?.value ?: item.sourceId?.value ?: "") }
-    var majorVariantSourceRef by remember { mutableStateOf(item.majorVariantRootSourceRef ?: "") }
-    var minorVariantSourceId by remember { mutableStateOf(item.minorVariantRootSourceId?.value ?: item.sourceId?.value ?: "") }
-    var minorVariantSourceRef by remember { mutableStateOf(item.minorVariantRootSourceRef ?: "") }
-    var overprintSourceId by remember { mutableStateOf(item.overprintRootSourceId?.value ?: item.sourceId?.value ?: "") }
-    var overprintSourceRef by remember { mutableStateOf(item.overprintRootSourceRef ?: "") }
+    val initialMajorVariantSourceId =
+        remember { item.majorVariantRootSourceId?.value ?: item.sourceId?.value ?: "" }
+    val initialMajorVariantSourceRef = remember { item.majorVariantRootSourceRef ?: "" }
+    val initialMinorVariantSourceId =
+        remember { item.minorVariantRootSourceId?.value ?: item.sourceId?.value ?: "" }
+    val initialMinorVariantSourceRef = remember { item.minorVariantRootSourceRef ?: "" }
+    val initialOverprintSourceId =
+        remember { item.overprintRootSourceId?.value ?: item.sourceId?.value ?: "" }
+    val initialOverprintSourceRef = remember { item.overprintRootSourceRef ?: "" }
+
+    var majorVariantSourceId by remember { mutableStateOf(initialMajorVariantSourceId) }
+    var majorVariantSourceRef by remember { mutableStateOf(initialMajorVariantSourceRef) }
+    var minorVariantSourceId by remember { mutableStateOf(initialMinorVariantSourceId) }
+    var minorVariantSourceRef by remember { mutableStateOf(initialMinorVariantSourceRef) }
+    var overprintSourceId by remember { mutableStateOf(initialOverprintSourceId) }
+    var overprintSourceRef by remember { mutableStateOf(initialOverprintSourceRef) }
 
     var searchVariantFor by remember { mutableStateOf<String?>(null) }
 
@@ -249,25 +286,38 @@ fun EditItemDialog(
         )
     }
 
+    var currentEditVisibleFields by remember(editVisibleFields) {
+        mutableStateOf(editVisibleFields)
+    }
+
+    LaunchedEffect(editVisibleFields) {
+        currentEditVisibleFields = editVisibleFields
+    }
+
     var showConfirmClose by remember { mutableStateOf(false) }
     var isSchemaEditMode by remember { mutableStateOf(false) }
+    var panelOnLeft by remember { mutableStateOf(false) }
     var showGlobalSchemaEditor by remember { mutableStateOf(false) }
-    val initialDetailsStr = remember { detailsList.joinToString { "${it.first}=${it.second}" } }
-    val initialCatalogsStr = remember { catalogsList.joinToString { "${it.code}=${it.name}=${it.value}" } }
+    val initialDetailsList = remember { detailsList.toList() }
+    val initialCatalogsList = remember { catalogsList.toList() }
 
     val hasUnsavedChanges by remember {
         derivedStateOf {
-            title != item.title ||
-                issueDate != (item.issueDate ?: "") ||
-                faceValue != (item.faceValue ?: "") ||
-                majorVariantSourceId != (item.majorVariantRootSourceId ?: item.sourceId ?: "") ||
-                majorVariantSourceRef != (item.majorVariantRootSourceRef ?: "") ||
-                minorVariantSourceId != (item.minorVariantRootSourceId ?: item.sourceId ?: "") ||
-                minorVariantSourceRef != (item.minorVariantRootSourceRef ?: "") ||
-                overprintSourceId != (item.overprintRootSourceId ?: item.sourceId ?: "") ||
-                overprintSourceRef != (item.overprintRootSourceRef ?: "") ||
-                initialDetailsStr != detailsList.joinToString { "${it.first}=${it.second}" } ||
-                initialCatalogsStr != catalogsList.joinToString { "${it.code}=${it.name}=${it.value}" }
+            title != initialTitle ||
+                issueDate != initialIssueDate ||
+                faceValue != initialFaceValue ||
+                denominationText != initialDenominationText ||
+                displayCountry != initialDisplayCountry ||
+                publisherName != initialPublisherName ||
+                catalogRef != initialCatalogRef ||
+                majorVariantSourceId != initialMajorVariantSourceId ||
+                majorVariantSourceRef != initialMajorVariantSourceRef ||
+                minorVariantSourceId != initialMinorVariantSourceId ||
+                minorVariantSourceRef != initialMinorVariantSourceRef ||
+                overprintSourceId != initialOverprintSourceId ||
+                overprintSourceRef != initialOverprintSourceRef ||
+                detailsList.toList() != initialDetailsList ||
+                catalogsList.toList() != initialCatalogsList
         }
     }
 
@@ -368,8 +418,8 @@ fun EditItemDialog(
                 }
                 HorizontalDivider()
 
-                Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    Column(modifier = Modifier.fillMaxSize()) {
                         PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
                             tabs.forEachIndexed { index, tabTitle ->
                                 Tab(
@@ -420,12 +470,12 @@ fun EditItemDialog(
                                                 }
                                             }
                                         },
-                                        sourceRef = item.sourceRef ?: "",
+                                        sourceRef = org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.resolveSourceRef(item),
                                         item = item,
                                         detailsList = detailsList,
                                         availableDynamicKeys = availableDynamicKeys,
                                         validationRules = validationRules,
-                                        editSettings = org.edranor.omnix.ui.components.table.EditLayoutSettings(editVisibleFields),
+                                        editSettings = org.edranor.omnix.ui.components.table.EditLayoutSettings(currentEditVisibleFields),
                                         autocompleteValues = autocompleteValues,
                                         readOnlyKeys = readOnlyKeys,
                                         userAddedKeys = userAddedKeys,
@@ -472,86 +522,110 @@ fun EditItemDialog(
                                     ) { Text("${tabs[selectedTabIndex]} Coming Soon") }
                             }
                         }
-
-                        // Footer
-                        HorizontalDivider()
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
-                                TextButton(onClick = attemptClose, enabled = !isSchemaEditMode) { Text("Cancel") }
-                                Button(
-                                    onClick = {
-                                        val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
-                                        val reverseAliasMap =
-                                            validationRules.flatMap { rule ->
-                                                (rule.import_aliases ?: emptyList()).map { alias -> alias.lowercase() to rule.name }
-                                            }.toMap()
-                                        item.details.forEach { (k, v) ->
-                                            val primaryKey = reverseAliasMap[k.lowercase()] ?: k
-                                            val rule =
-                                                validationRules.firstOrNull {
-                                                    it.name.equals(primaryKey, ignoreCase = true)
-                                                }
-                                            if (rule?.ignored == true) {
-                                                newDetails[primaryKey] = v
-                                            }
-                                        }
-                                        if (userAddedKeys.isNotEmpty()) {
-                                            val userKeysStr = userAddedKeys.joinToString("\",\"", "[\"", "\"]")
-                                            newDetails["_user_added_keys"] = userKeysStr
-                                        }
-                                        onSave(
-                                            title,
-                                            issueDate.takeIf { it.isNotBlank() },
-                                            faceValue.takeIf { it.isNotBlank() },
-                                            denominationText.takeIf { it.isNotBlank() },
-                                            newDetails,
-                                            catalogsList.toList(),
-                                            majorVariantSourceId.takeIf { majorVariantSourceRef.isNotBlank() },
-                                            majorVariantSourceRef.takeIf { it.isNotBlank() },
-                                            minorVariantSourceId.takeIf { minorVariantSourceRef.isNotBlank() },
-                                            minorVariantSourceRef.takeIf { it.isNotBlank() },
-                                            overprintSourceId.takeIf { overprintSourceRef.isNotBlank() },
-                                            overprintSourceRef.takeIf { it.isNotBlank() },
-                                        )
-                                    },
-                                    enabled = isFormValid && !isSchemaEditMode,
-                                ) {
-                                    Text("Save")
-                                }
-                            }
-                        }
                     }
 
                     if (isSchemaEditMode) {
-                        VerticalDivider()
-                        if (showGlobalSchemaEditor) {
-                            Surface(
-                                modifier =
-                                    Modifier.width(
-                                        360.dp,
-                                    ).fillMaxHeight(),
-                                color = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 2.dp,
-                                shadowElevation = 8.dp,
-                            ) {
-                                SchemaEditorView(
-                                    schema = validationRules,
-                                    onUpdateSchema = { onUpdateSchema?.invoke(it) },
-                                    onClose = { showGlobalSchemaEditor = false },
+                        val panelAlignment = if (panelOnLeft) Alignment.CenterStart else Alignment.CenterEnd
+                        Box(modifier = Modifier.align(panelAlignment).fillMaxHeight()) {
+                            if (showGlobalSchemaEditor) {
+                                Surface(
+                                    modifier =
+                                        Modifier.width(
+                                            360.dp,
+                                        ).fillMaxHeight(),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    tonalElevation = 2.dp,
+                                    shadowElevation = 8.dp,
+                                ) {
+                                    SchemaEditorView(
+                                        schema = validationRules,
+                                        onUpdateSchema = { onUpdateSchema?.invoke(it) },
+                                        onToggleSide = { panelOnLeft = !panelOnLeft },
+                                        onClose = { showGlobalSchemaEditor = false },
+                                    )
+                                }
+                            } else {
+                                EditLayoutSettingsPanel(
+                                    allFields = validationRules,
+                                    editSettings = org.edranor.omnix.ui.components.table.EditLayoutSettings(currentEditVisibleFields),
+                                    onUpdateEditSettings = { newLayout ->
+                                        currentEditVisibleFields = newLayout
+                                        onUpdateEditSettings?.invoke(newLayout)
+                                    },
+                                    onOpenSchemaEditor = { showGlobalSchemaEditor = true },
+                                    onToggleSide = { panelOnLeft = !panelOnLeft },
+                                    onResetToBlueprint = { onResetToBlueprint?.invoke() },
+                                    panelOnLeft = panelOnLeft,
+                                    onClose = { isSchemaEditMode = false },
+                                    onUpdateSchema = onUpdateSchema,
                                 )
                             }
-                        } else {
-                            EditLayoutSettingsPanel(
-                                allFields = validationRules,
-                                editSettings = org.edranor.omnix.ui.components.table.EditLayoutSettings(editVisibleFields),
-                                onUpdateEditSettings = { onUpdateEditSettings?.invoke(it) },
-                                onOpenSchemaEditor = { showGlobalSchemaEditor = true },
-                                onClose = { isSchemaEditMode = false },
-                            )
+                        }
+                    }
+                }
+
+                // Footer
+                HorizontalDivider()
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium)) {
+                            TextButton(onClick = attemptClose, enabled = !isSchemaEditMode) { Text("Cancel") }
+                            Button(
+                                onClick = {
+                                    val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
+                                    val idKeys = setOf("id", "uuid", "item_uuid", "item uuid", "item id", "item_id")
+                                    newDetails.keys.filter { it.lowercase() in idKeys }.forEach { newDetails.remove(it) }
+                                    if (displayCountry.isNotBlank()) {
+                                        newDetails["Country"] = displayCountry
+                                    }
+                                    if (publisherName.isNotBlank()) {
+                                        newDetails["Publisher"] = publisherName
+                                    }
+                                    val reverseAliasMap =
+                                        validationRules.flatMap { rule ->
+                                            (rule.import_aliases ?: emptyList()).map { alias -> alias.lowercase() to rule.name }
+                                        }.toMap()
+                                    item.details.forEach { (k, v) ->
+                                        val primaryKey = reverseAliasMap[k.lowercase()] ?: k
+                                        val rule =
+                                            validationRules.firstOrNull {
+                                                it.name.equals(primaryKey, ignoreCase = true)
+                                            }
+                                        if (rule?.ignored == true) {
+                                            newDetails[primaryKey] = v
+                                        }
+                                    }
+                                    if (userAddedKeys.isNotEmpty()) {
+                                        val userKeysStr = userAddedKeys.joinToString("\",\"", "[\"", "\"]")
+                                        newDetails["_user_added_keys"] = userKeysStr
+                                    }
+                                    onSave(
+                                        title,
+                                        issueDate.takeIf { it.isNotBlank() },
+                                        faceValue.takeIf { it.isNotBlank() },
+                                        denominationText.takeIf { it.isNotBlank() },
+                                        newDetails,
+                                        catalogsList.toList(),
+                                        majorVariantSourceId.takeIf { majorVariantSourceRef.isNotBlank() },
+                                        majorVariantSourceRef.takeIf { it.isNotBlank() },
+                                        minorVariantSourceId.takeIf { minorVariantSourceRef.isNotBlank() },
+                                        minorVariantSourceRef.takeIf { it.isNotBlank() },
+                                        overprintSourceId.takeIf { overprintSourceRef.isNotBlank() },
+                                        overprintSourceRef.takeIf { it.isNotBlank() },
+                                    )
+                                },
+                                enabled = isFormValid && !isSchemaEditMode,
+                            ) {
+                                Text("Save")
+                            }
                         }
                     }
                 }

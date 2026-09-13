@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.VariantType
 import org.edranor.omnix.theme.Dimens
 
 /**
@@ -84,62 +85,59 @@ fun VariantBadges(
         val ovpText = if (isDark) org.edranor.omnix.theme.BadgeOvpTextDark else org.edranor.omnix.theme.BadgeOvpTextLight
 
         var hasPills = false
-        if (item.majorVariantRootSourceRef != null && onLoadMajorVariants != null) {
+        val majorRoot = item.majorVariantRootDataSourceItemId
+        if (majorRoot != null && onLoadMajorVariants != null) {
             hasPills = true
-            val isBase = item.sourceRef == item.majorVariantRootSourceRef
+            val isBase = item.dataSourceItemId == majorRoot
+            val srcId = item.majorVariantRootDataSourceId?.value ?: item.dataSourceId?.value ?: ""
             VariantBadgeWithTooltip(
                 text = if (isBase) "Maj (Base)" else "Maj",
                 backgroundColor = if (isBase) majorBgBase else majorBg,
                 textColor = majorText,
-                variantType = "Major",
-                variants = variantCache["major_${item.majorVariantRootSourceRef}"],
+                variantType = VariantType.MAJOR,
+                variants = variantCache[VariantType.MAJOR.cacheKey(srcId, majorRoot)] ?: variantCache[VariantType.MAJOR.legacyCacheKey(majorRoot)],
                 currentItemId = item.id,
-                rootSourceRef = item.majorVariantRootSourceRef,
+                rootSourceRef = majorRoot,
                 onLoadVariants = {
-                    onLoadMajorVariants(
-                        item.majorVariantRootSourceId?.value ?: item.sourceId?.value ?: "",
-                        item.majorVariantRootSourceRef,
-                    )
+                    onLoadMajorVariants(srcId, majorRoot)
                 },
             )
         }
 
-        if (item.minorVariantRootSourceRef != null && onLoadMinorVariants != null) {
+        val minorRoot = item.minorVariantRootDataSourceItemId
+        if (minorRoot != null && onLoadMinorVariants != null) {
             hasPills = true
-            val isBase = item.sourceRef == item.minorVariantRootSourceRef
+            val isBase = item.dataSourceItemId == minorRoot
+            val srcId = item.minorVariantRootDataSourceId?.value ?: item.dataSourceId?.value ?: ""
             VariantBadgeWithTooltip(
                 text = if (isBase) "Min (Base)" else "Min",
                 backgroundColor = if (isBase) minorBgBase else minorBg,
                 textColor = minorText,
-                variantType = "Minor",
-                variants = variantCache["minor_${item.minorVariantRootSourceRef}"],
+                variantType = VariantType.MINOR,
+                variants = variantCache[VariantType.MINOR.cacheKey(srcId, minorRoot)] ?: variantCache[VariantType.MINOR.legacyCacheKey(minorRoot)],
                 currentItemId = item.id,
-                rootSourceRef = item.minorVariantRootSourceRef,
+                rootSourceRef = minorRoot,
                 onLoadVariants = {
-                    onLoadMinorVariants(
-                        item.minorVariantRootSourceId?.value ?: item.sourceId?.value ?: "",
-                        item.minorVariantRootSourceRef,
-                    )
+                    onLoadMinorVariants(srcId, minorRoot)
                 },
             )
         }
 
-        if (item.overprintRootSourceRef != null && onLoadOverprintVariants != null) {
+        val ovpRoot = item.overprintRootDataSourceItemId
+        if (ovpRoot != null && onLoadOverprintVariants != null) {
             hasPills = true
-            val isBase = item.sourceRef == item.overprintRootSourceRef
+            val isBase = item.dataSourceItemId == ovpRoot
+            val srcId = item.overprintRootDataSourceId?.value ?: item.dataSourceId?.value ?: ""
             VariantBadgeWithTooltip(
                 text = if (isBase) "Ovp (Base)" else "Ovp",
                 backgroundColor = if (isBase) ovpBgBase else ovpBg,
                 textColor = ovpText,
-                variantType = "Overprint",
-                variants = variantCache["overprint_${item.overprintRootSourceRef}"],
+                variantType = VariantType.OVERPRINT,
+                variants = variantCache[VariantType.OVERPRINT.cacheKey(srcId, ovpRoot)] ?: variantCache[VariantType.OVERPRINT.legacyCacheKey(ovpRoot)],
                 currentItemId = item.id,
-                rootSourceRef = item.overprintRootSourceRef,
+                rootSourceRef = ovpRoot,
                 onLoadVariants = {
-                    onLoadOverprintVariants(
-                        item.overprintRootSourceId?.value ?: item.sourceId?.value ?: "",
-                        item.overprintRootSourceRef,
-                    )
+                    onLoadOverprintVariants(srcId, ovpRoot)
                 },
             )
         }
@@ -157,7 +155,7 @@ private fun VariantBadgeWithTooltip(
     text: String,
     backgroundColor: Color,
     textColor: Color,
-    variantType: String,
+    variantType: VariantType,
     variants: List<ReferenceItemModel>?,
     currentItemId: String,
     rootSourceRef: String?,
@@ -197,13 +195,13 @@ private fun VariantBadgeWithTooltip(
                                 color = androidx.compose.material3.LocalContentColor.current,
                                 strokeWidth = Dimens.borderThicknessThick,
                             )
-                            Text("Loading $variantType variants...")
+                            Text("Loading ${variantType.displayName} variants...")
                         }
                     } else {
                         val isOnlySelf = variants.size <= 1
                         Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
                             Text(
-                                text = "$variantType Variant Group",
+                                text = "${variantType.displayName} Variant Group",
                                 style = MaterialTheme.typography.titleSmall,
                             )
                             if (isOnlySelf) {
@@ -213,13 +211,13 @@ private fun VariantBadgeWithTooltip(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 )
                             } else {
-                                val baseItem = variants.find { it.sourceRef != null && it.sourceRef == rootSourceRef }
+                                val baseItem = variants.find { it.dataSourceItemId != null && it.dataSourceItemId == rootSourceRef }
                                 val children = variants.filter { it.id != baseItem?.id }
 
                                 val renderItem = @androidx.compose.runtime.Composable { variant: ReferenceItemModel, isChild: Boolean ->
                                     val refCode =
                                         variant.catalogCode
-                                            ?: variant.sourceRef
+                                            ?: variant.dataSourceItemId
                                             ?: ""
 
                                     val maxTitleLen = 35

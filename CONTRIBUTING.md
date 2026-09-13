@@ -13,11 +13,14 @@ By submitting a Pull Request to this repository, you agree to grant the project 
 ## How to Contribute
 
 1. Fork the repository and create your branch from `main`.
-2. If you've added code that should be tested, add tests.
-3. If you've changed APIs or features, update the `USER_GUIDE.md` and `README.md`.
-4. Ensure the test suite passes.
-5. Make sure your code follows the existing Kotlin styling.
-6. Issue that pull request!
+2. Follow Clean Architecture principles:
+   - Expose domain repository interfaces in `domain.repository` rather than concrete data classes.
+   - Decouple business logic and data mapping from ViewModels into dedicated Domain Use Cases.
+3. **Strict Unit Testing Requirement**: Whenever you add a feature or fix a data transformation, parsing, or business logic bug, you MUST write or update a corresponding unit test to lock behavior in place.
+4. Ensure the test suite passes (`./gradlew :shared:jvmTest`).
+5. Ensure code styling and static analysis pass (`./gradlew ktlintCheck detekt` or `./gradlew ktlintFormat`).
+6. If you've changed APIs, architecture, or features, update `README.md`, `DEVELOPER_GUIDE.md`, and `USER_GUIDE.md`.
+7. Issue that pull request!
 
 ## Setting up the Development Environment
 
@@ -25,5 +28,7 @@ Omnix is built with Kotlin Multiplatform.
 - **Android**: Can be run via `./gradlew :androidApp:assembleDebug` or directly in Android Studio.
 - **Desktop**: Can be run via `./gradlew :desktopApp:run` or IntelliJ IDEA.
 - **iOS**: Requires a macOS environment. Open the `iosApp` directory in Xcode.
+- **Running Tests**: Run `./gradlew :shared:jvmTest` (or `./gradlew check`).
+- **Code Style & Formatting**: Run `./gradlew ktlintFormat` to reformat code and `./gradlew detekt` for static analysis.
 
 Please feel free to open an issue before starting work on a major feature to ensure it aligns with the project's roadmap in `TODO.md`.

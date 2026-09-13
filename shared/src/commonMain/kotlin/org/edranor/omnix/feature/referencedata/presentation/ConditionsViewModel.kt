@@ -11,10 +11,18 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.feature.referencedata.data.ConditionsRepository
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 
+/**
+ * UI state for reference data conditions management.
+ *
+ * @property appError Error message to display, if any.
+ * @property editingCondition Condition model being edited in the dialog, or null.
+ * @property deletingCondition Condition model pending deletion, or null.
+ * @property isAddingCondition Whether the add condition dialog is visible.
+ */
 data class ConditionsViewState(
     val appError: String? = null,
     val editingCondition: ConditionModel? = null,
@@ -26,25 +34,39 @@ data class ConditionsViewState(
  * ViewModel responsible for managing conditions in the reference data section.
  * It provides the state flow for the list of conditions and manages
  * the UI state for adding, editing, and deleting condition entries.
+ *
+ * @param repository Repository for condition entities.
+ * @param categoriesRepository Repository for category entities.
+ * @param defaultDispatcher Coroutine dispatcher for background operations.
  */
 class ConditionsViewModel(
     private val repository: ConditionsRepository?,
     private val categoriesRepository: CategoriesRepository?,
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : ViewModel() {
+    /**
+     * User intents supported by [ConditionsViewModel].
+     */
     sealed interface Intent {
+        /** Clears the error message. */
         data object ClearError : Intent
 
+        /** Sets whether the add condition dialog is open. */
         data class SetAddingCondition(val isAdding: Boolean) : Intent
 
+        /** Sets the condition being edited. */
         data class SetEditingCondition(val condition: ConditionModel?) : Intent
 
+        /** Initiates condition deletion, checking for referenced inventory items. */
         data class AttemptDeleteCondition(val condition: ConditionModel) : Intent
 
+        /** Confirms and executes condition deletion. */
         data object ConfirmDeleteCondition : Intent
 
+        /** Cancels pending condition deletion. */
         data object CancelDeleteCondition : Intent
 
+        /** Saves a condition's code, description, and category association. */
         data class SaveCondition(
             val code: String,
             val description: String,
@@ -52,26 +74,44 @@ class ConditionsViewModel(
         ) : Intent
     }
 
+    /**
+     * Internal actions for state reductions within [ConditionsViewModel].
+     */
     sealed interface Action {
+        /** Clears the error in state. */
         data object ClearError : Action
 
+        /** Updates the adding condition flag in state. */
         data class SetAddingCondition(val isAdding: Boolean) : Action
 
+        /** Updates the condition being edited in state. */
         data class SetEditingCondition(val condition: ConditionModel?) : Action
 
+        /** Sets the error message in state. */
         data class SetAppError(val error: String) : Action
 
+        /** Sets the condition to delete in state. */
         data class SetDeletingCondition(val condition: ConditionModel?) : Action
     }
 
     private val _state = MutableStateFlow(ConditionsViewState())
+
+    /**
+     * Observable flow of the condition management UI state.
+     */
     val state: StateFlow<ConditionsViewState> = _state.asStateFlow()
 
     /** Flow of all conditions available in the repository. */
     val conditions = repository?.getAllConditions() ?: flowOf(emptyList())
 
+    /** Flow of all categories available for associating with conditions. */
     val categories = categoriesRepository?.getAllCategories() ?: flowOf(emptyList())
 
+    /**
+     * Processes a [ConditionsViewModel.Intent] to execute condition operations.
+     *
+     * @param intent The intent to execute.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.ClearError -> clearError()

@@ -49,3 +49,33 @@ fun Country.toDomainModel(): CountryModel {
         shortName = short_name,
     )
 }
+
+/**
+ * Domain model representing aggregated collection statistics for a country.
+ */
+@Serializable
+data class CountrySummaryModel(
+    val id: String,
+    val name: String,
+    val code: String?,
+    val shortName: String?,
+    val createdAt: String?,
+    val totalReferenceItems: Long,
+    val totalInventoryItems: Long,
+    val ownedCount: Long,
+    val wantedCount: Long,
+)
+
+fun org.edranor.omnix.database.Country_summary_view.toDomainModel(): CountrySummaryModel {
+    return CountrySummaryModel(
+        id = id,
+        name = name,
+        code = code,
+        shortName = short_name,
+        createdAt = created_at,
+        totalReferenceItems = total_reference_items,
+        totalInventoryItems = total_inventory_items,
+        ownedCount = owned_count,
+        wantedCount = wanted_count,
+    )
+}

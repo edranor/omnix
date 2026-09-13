@@ -21,4 +21,6 @@ value class DenominationId(val value: String)
 
 @JvmInline
 @Serializable
-value class SourceId(val value: String)
+value class DataSourceId(val value: String)
+
+typealias SourceId = DataSourceId

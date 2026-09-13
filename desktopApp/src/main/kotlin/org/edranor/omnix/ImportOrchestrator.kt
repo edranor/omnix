@@ -6,12 +6,29 @@ import org.edranor.omnix.importer.OmnixCsvImporter
 import org.edranor.omnix.importer.OmnixJsonImporter
 import java.io.File
 
+/**
+ * Orchestrates the execution of batch import routines for CSV and JSON files,
+ * delegating to appropriate importers or custom JavaScript processors.
+ *
+ * @param database The target [OmnixDatabase] instance.
+ * @param driver The active SQL Delight database driver.
+ * @param transferDir Directory where import files are located.
+ * @param customScriptRepo Repository to retrieve user-defined import script plugins.
+ */
 class ImportOrchestrator(
     private val database: OmnixDatabase,
     private val driver: app.cash.sqldelight.db.SqlDriver,
     private val transferDir: String,
     private val customScriptRepo: org.edranor.omnix.importer.CustomScriptRepository,
 ) {
+    /**
+     * Executes the import for a collection of selected files.
+     *
+     * @param selectedFiles List of filenames in the transfer directory to import.
+     * @param selectedCustomScriptId Optional database ID of a custom script to use for processing.
+     * @param onProgress Callback receiving progress count during import.
+     * @param onComplete Callback receiving the total imported count and any extracted application settings.
+     */
     @Suppress("NestedBlockDepth")
     suspend fun runImport(
         selectedFiles: List<String>,

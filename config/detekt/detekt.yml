@@ -88,6 +88,15 @@ complexity:
     threshold: 10
   CyclomaticComplexMethod:
     active: true
+    excludes:
+    - '**/test/**'
+    - '**/androidTest/**'
+    - '**/commonTest/**'
+    - '**/jvmTest/**'
+    - '**/androidUnitTest/**'
+    - '**/androidInstrumentedTest/**'
+    - '**/jsTest/**'
+    - '**/iosTest/**'
     ignoreAnnotated:
     - Composable
     ignoreNestingFunctions: true
@@ -109,9 +118,27 @@ complexity:
     ignoredLabels: []
   LargeClass:
     active: true
+    excludes:
+    - '**/test/**'
+    - '**/androidTest/**'
+    - '**/commonTest/**'
+    - '**/jvmTest/**'
+    - '**/androidUnitTest/**'
+    - '**/androidInstrumentedTest/**'
+    - '**/jsTest/**'
+    - '**/iosTest/**'
     threshold: 800
   LongMethod:
     active: true
+    excludes:
+    - '**/test/**'
+    - '**/androidTest/**'
+    - '**/commonTest/**'
+    - '**/jvmTest/**'
+    - '**/androidUnitTest/**'
+    - '**/androidInstrumentedTest/**'
+    - '**/jsTest/**'
+    - '**/iosTest/**'
     ignoreAnnotated:
     - Composable
     threshold: 100
@@ -133,6 +160,15 @@ complexity:
     threshold: 3
   NestedBlockDepth:
     active: true
+    excludes:
+    - '**/test/**'
+    - '**/androidTest/**'
+    - '**/commonTest/**'
+    - '**/jvmTest/**'
+    - '**/androidUnitTest/**'
+    - '**/androidInstrumentedTest/**'
+    - '**/jsTest/**'
+    - '**/iosTest/**'
     threshold: 4
   NestedScopeFunctions:
     active: false

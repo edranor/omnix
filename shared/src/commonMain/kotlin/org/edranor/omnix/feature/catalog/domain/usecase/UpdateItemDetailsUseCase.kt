@@ -5,17 +5,40 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
-import org.edranor.omnix.feature.catalog.data.getOrCreateDenominationId
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 
+/**
+ * Use case managing reference item field updates, derived field computation, and tag assignments.
+ *
+ * @property repository Repository for querying and updating reference items.
+ */
 class UpdateItemDetailsUseCase(
     private val repository: ReferenceItemsRepository,
 ) {
+    /**
+     * Updates an existing reference item with modified core fields and dynamic details, recalculating derived fields.
+     *
+     * @param currentItem The item prior to updates.
+     * @param validationRules The active schema rules to evaluate and compute derived fields.
+     * @param title Updated title string.
+     * @param issueDate Optional issue date string.
+     * @param faceValue Optional face value string.
+     * @param denominationText Optional denomination display name.
+     * @param updatedDetailsMap Map of dynamic field key-values.
+     * @param majorVariantRootSourceId Optional major variant root source ID.
+     * @param majorVariantRootSourceRef Optional major variant root item reference.
+     * @param minorVariantRootSourceId Optional minor variant root source ID.
+     * @param minorVariantRootSourceRef Optional minor variant root item reference.
+     * @param overprintRootSourceId Optional overprint root source ID.
+     * @param overprintRootSourceRef Optional overprint root item reference.
+     * @param updatedCatalogs Optional updated list of catalog references.
+     * @return Freshly reloaded [ReferenceItemModel] from the database or null.
+     */
     suspend fun updateItemDetails(
         currentItem: ReferenceItemModel,
         validationRules: List<FieldDefinition>,
@@ -92,10 +115,16 @@ class UpdateItemDetailsUseCase(
         val issueYear = issueDate?.take(4)?.toLongOrNull()
         val issueDateNum = issueDate?.let { parseDateToNum(it) }
 
+        val countryName = updatedDetailsMap["Country"] ?: updatedDetailsMap["country"]
+        val countryId =
+            countryName?.takeIf { it.isNotBlank() }?.let {
+                repository.getOrCreateCountryId(it)
+            } ?: currentItem.countryId?.value
+
         val denominationId =
             denominationText?.takeIf { it.isNotBlank() }?.let { denom ->
-                currentItem.countryId?.let { countryId ->
-                    repository.getOrCreateDenominationId(denom, countryId.value)
+                countryId?.let { cid ->
+                    repository.getOrCreateDenominationId(denom, cid)
                 }
             }
 
@@ -115,11 +144,22 @@ class UpdateItemDetailsUseCase(
             overprintRootSourceId = overprintRootSourceId,
             overprintRootSourceRef = overprintRootSourceRef,
             catalogs = updatedCatalogs,
+            countryId = countryId,
         )
 
         return repository.getReferenceItemById(currentItem.id).firstOrNull()
     }
 
+    /**
+     * Toggles inclusion of a tag in a comma-separated tag field and saves the item.
+     *
+     * @param currentItem Reference item to modify.
+     * @param validationRules Schema validation rules for derived field recalculation.
+     * @param tagsFieldName Field name holding the tags string.
+     * @param tag Tag value to add or remove.
+     * @param assign True to add tag, false to remove.
+     * @return Updated [ReferenceItemModel] or null.
+     */
     suspend fun toggleTag(
         currentItem: ReferenceItemModel,
         validationRules: List<FieldDefinition>,
@@ -162,6 +202,7 @@ class UpdateItemDetailsUseCase(
             faceValue = currentItem.faceValue,
             denominationId = currentItem.denominationId?.value,
             detailsJson = finalDetailsWithDerived.toString(),
+            updateVariants = false,
         )
 
         return repository.getReferenceItemById(currentItem.id).firstOrNull()

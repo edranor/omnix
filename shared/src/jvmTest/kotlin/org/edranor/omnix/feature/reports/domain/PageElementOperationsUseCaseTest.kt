@@ -1,0 +1,178 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.reports.domain
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.reports.data.AlbumRepository
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PageElementOperationsUseCaseTest {
+    private val testDispatcher = UnconfinedTestDispatcher()
+    private lateinit var database: OmnixDatabase
+    private lateinit var albumRepository: AlbumRepository
+    private lateinit var referenceItemsRepository: ReferenceItemsRepository
+    private lateinit var autoLayoutEngine: AlbumAutoLayoutEngine
+    private lateinit var operationsUseCase: PageElementOperationsUseCase
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(driver)
+        database = OmnixDatabase(driver)
+        albumRepository = AlbumRepository(database)
+        referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
+        autoLayoutEngine = AlbumAutoLayoutEngine(referenceItemsRepository)
+        operationsUseCase = PageElementOperationsUseCase(albumRepository, autoLayoutEngine)
+
+        runTest(testDispatcher) {
+            val album =
+                AlbumModel(
+                    id = "album1",
+                    name = "Test Album",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
+                )
+            albumRepository.insertAlbum(album)
+            val page =
+                PageModel(
+                    id = "page1",
+                    albumId = "album1",
+                    sequence = 1L,
+                    title = "Page 1",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = null,
+                )
+            albumRepository.insertPage(page)
+        }
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun testAddItemsAndReorder() =
+        runTest(testDispatcher) {
+            val elements = operationsUseCase.addItems("page1", listOf("ref1", "ref2", "ref3"))
+            assertEquals(3, elements.size)
+            assertEquals("ref1", elements[0].referenceItemId)
+            assertEquals(1L, elements[0].sequence)
+            assertEquals(2L, elements[1].sequence)
+            assertEquals(3L, elements[2].sequence)
+
+            // Reorder index 0 to index 2
+            val reordered = operationsUseCase.reorderElements("page1", elements, 0, 2)
+            assertNotNull(reordered)
+            assertEquals("ref2", reordered[0].referenceItemId)
+            assertEquals("ref3", reordered[1].referenceItemId)
+            assertEquals("ref1", reordered[2].referenceItemId)
+            assertEquals(1L, reordered[0].sequence)
+            assertEquals(2L, reordered[1].sequence)
+            assertEquals(3L, reordered[2].sequence)
+        }
+
+    @Test
+    fun testAddElementAndDeleteElement() =
+        runTest(testDispatcher) {
+            val elements =
+                operationsUseCase.addElement(
+                    pageId = "page1",
+                    currentElements = emptyList(),
+                    type = "TEXT",
+                    textContent = "Header Title",
+                )
+            assertEquals(1, elements.size)
+            val addedId = elements[0].id
+
+            val afterDelete = operationsUseCase.deleteElement("page1", addedId)
+            assertEquals(0, afterDelete.size)
+        }
+
+    @Test
+    fun testUpdateElement_successAndNotFound() =
+        runTest(testDispatcher) {
+            val elements =
+                operationsUseCase.addElement(
+                    pageId = "page1",
+                    currentElements = emptyList(),
+                    type = "TEXT",
+                    textContent = "Before Update",
+                )
+            val elem = elements.first()
+            val updatedElem = elem.copy(textContent = "After Update")
+
+            val resultSuccess = operationsUseCase.updateElement("page1", elements, updatedElem)
+            assertNotNull(resultSuccess)
+            assertEquals("After Update", resultSuccess.first().textContent)
+
+            val nonExistentElem = elem.copy(id = "non_existent")
+            val resultNotFound = operationsUseCase.updateElement("page1", elements, nonExistentElem)
+            assertNull(resultNotFound)
+        }
+
+    @Test
+    fun testReorderElements_outOfBoundsReturnsNull() =
+        runTest(testDispatcher) {
+            val elements = operationsUseCase.addItems("page1", listOf("ref1"))
+            val resultNegative = operationsUseCase.reorderElements("page1", elements, -1, 0)
+            assertNull(resultNegative)
+
+            val resultOverIndex = operationsUseCase.reorderElements("page1", elements, 0, 5)
+            assertNull(resultOverIndex)
+        }
+
+    @Test
+    fun testApplyAutoLayout() =
+        runTest(testDispatcher) {
+            operationsUseCase.addItems("page1", listOf("ref1", "ref2"))
+            val album = albumRepository.getAlbumById("album1")!!
+            val laidOut = operationsUseCase.applyAutoLayout(album, "page1")
+            assertEquals(2, laidOut.size)
+        }
+}

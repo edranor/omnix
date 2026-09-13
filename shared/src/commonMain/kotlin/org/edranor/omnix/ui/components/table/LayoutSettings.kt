@@ -20,11 +20,21 @@ package org.edranor.omnix.ui.components.table
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * Sealed base class representing an element node in the customizable detail and edit layouts.
+ */
 @Serializable
 sealed class LayoutNode {
+    /** Unique identifier of the layout element node. */
     abstract val id: String
 }
 
+/**
+ * Visual section divider node with a heading name.
+ *
+ * @property id Element ID.
+ * @property name Section heading title.
+ */
 @Serializable
 @SerialName("section")
 data class SectionNode(
@@ -32,6 +42,12 @@ data class SectionNode(
     val name: String,
 ) : LayoutNode()
 
+/**
+ * Flexible spacing node providing horizontal separation between fields.
+ *
+ * @property id Element ID.
+ * @property width Symbolic width ("small", "medium", "large", etc.).
+ */
 @Serializable
 @SerialName("spacer")
 data class SpacerNode(
@@ -39,6 +55,14 @@ data class SpacerNode(
     val width: String = "medium",
 ) : LayoutNode()
 
+/**
+ * Image container layout node for rendering item primary or secondary images.
+ *
+ * @property id Element ID.
+ * @property width Width sizing mode ("full", "half", etc.).
+ * @property alignment Alignment of the rendered image ("left", "center", "right").
+ * @property caption Optional caption text displayed beneath the image.
+ */
 @Serializable
 @SerialName("image")
 data class ImageNode(
@@ -48,6 +72,17 @@ data class ImageNode(
     val caption: String? = null,
 ) : LayoutNode()
 
+/**
+ * Field layout node mapping a catalog property to a rendered input or display widget.
+ *
+ * @property id Field identifier corresponding to core or dynamic property keys.
+ * @property labelOverride Optional custom label overriding the default schema label.
+ * @property width Relative field width ("x-small", "small", "medium", "large", "x-large", "full").
+ * @property alignment Text alignment ("left", "center", "right").
+ * @property wrap Whether multiline text content wraps onto new lines.
+ * @property editable Whether the field can be edited in edit mode.
+ * @property reserveSpace If `true`, allocates UI layout space even when the field data is null/blank.
+ */
 @Serializable
 @SerialName("field")
 data class FieldNode(
@@ -63,6 +98,15 @@ data class FieldNode(
     val reserveSpace: Boolean = false,
 ) : LayoutNode()
 
+/**
+ * Configuration settings for the read-only item details screen layout.
+ *
+ * @property layoutElements Ordered collection of visual nodes defining the view layout.
+ * @property abbreviations Map of field keys to shortened label abbreviations.
+ * @property variantHeadingExpression Pebble template expression for variant group headings.
+ * @property variantSubHeadingExpression Pebble template expression for variant subheadings.
+ * @property imageBackground Background color style applied behind item images.
+ */
 data class DetailLayoutSettings(
     val layoutElements: List<LayoutNode> = emptyList(),
     val abbreviations: Map<String, String> = emptyMap(),
@@ -71,10 +115,18 @@ data class DetailLayoutSettings(
     val imageBackground: String? = null,
 )
 
+/**
+ * Configuration settings for the item edit dialog form layout.
+ *
+ * @property layoutElements Ordered collection of field nodes defining the editor form.
+ */
 data class EditLayoutSettings(
     val layoutElements: List<LayoutNode> = emptyList(),
 )
 
+/**
+ * Configuration settings for the card grid presentation mode.
+ */
 data class CardLayoutSettings(
     val visibleColumns: List<TableColumn>,
     val columnSpacing: Float,
@@ -88,8 +140,15 @@ data class CardLayoutSettings(
     val repeatedTitleColumnIds: Set<String>,
     val abbreviations: Map<String, String>,
     val imageBackground: String? = null,
-)
+    val labelWidth: Float = 80f,
+) {
+    val labelColumnWidth: Float get() = labelWidth
+    val columnWidth: Float get() = labelWidth
+}
 
+/**
+ * Configuration settings for the tabular list presentation mode.
+ */
 data class TableLayoutSettings(
     val visibleColumns: List<TableColumn>,
     val columnSpacing: Float,
@@ -99,12 +158,23 @@ data class TableLayoutSettings(
     val imageBackground: String? = null,
 )
 
+/**
+ * Primary presentation modes for the catalog items view.
+ */
 enum class LayoutMode {
+    /** Tabular list view with sortable columns. */
     TABLE,
+
+    /** Card grid view showing previews and fields. */
     CARD,
+
+    /** Visual thumbnail gallery mode. */
     GALLERY,
 }
 
+/**
+ * Configuration settings for the gallery visual grid presentation mode.
+ */
 data class GalleryLayoutSettings(
     val itemSize: Float,
     val captionFieldId: String?,
@@ -114,12 +184,16 @@ data class GalleryLayoutSettings(
     val imageBackground: String? = null,
 )
 
+/**
+ * Aggregate state holder representing all layout presentation settings for catalog navigation.
+ */
 data class LayoutState(
     val layoutMode: LayoutMode = LayoutMode.TABLE,
     val allColumns: List<TableColumn> = emptyList(),
     val columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
     val columnWeights: Map<String, Float> = emptyMap(),
-    val cardSettings: CardLayoutSettings = CardLayoutSettings(emptyList(), 32f, 16f, 120f, 120f, 1, 16f, 8f, true, emptySet(), emptyMap()),
+    val cardSettings: CardLayoutSettings =
+        CardLayoutSettings(emptyList(), 32f, 16f, 120f, 120f, 1, 16f, 8f, true, emptySet(), emptyMap(), null, 80f),
     val tableSettings: TableLayoutSettings = TableLayoutSettings(emptyList(), 16f, 0, emptySet(), emptyMap()),
     val gallerySettings: GalleryLayoutSettings = GalleryLayoutSettings(120f, "Catalog Ref", null, false, true),
     val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyMap()),

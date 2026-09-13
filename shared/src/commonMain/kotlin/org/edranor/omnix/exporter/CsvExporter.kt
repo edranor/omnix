@@ -23,13 +23,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.edranor.omnix.feature.catalog.data.PublishersRepository
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.feature.referencedata.data.CountriesRepository
-import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
 
 /**
  * Represents the category metadata serialized in the CSV export headers.
@@ -53,8 +54,15 @@ class CsvExporter(
     private val countriesRepository: CountriesRepository,
     private val dataSourcesRepository: DataSourcesRepository,
     private val publishersRepository: PublishersRepository,
-    private val databaseSettingsRepository: org.edranor.omnix.data.repository.DatabaseSettingsRepository,
+    private val databaseSettingsRepository: DatabaseSettingsRepository,
 ) {
+    /**
+     * Exports a list of reference items for a specific category into an Omnix formatted CSV string.
+     *
+     * @param items List of reference items to export.
+     * @param categoryId Unique identifier of the items' category.
+     * @return Formatted CSV string containing headers, metadata, and row records.
+     */
     suspend fun exportCsv(
         items: List<ReferenceItemModel>,
         categoryId: String,

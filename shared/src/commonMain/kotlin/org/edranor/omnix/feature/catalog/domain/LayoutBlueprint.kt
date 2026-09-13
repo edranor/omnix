@@ -2,6 +2,9 @@ package org.edranor.omnix.feature.catalog.domain
 
 import kotlinx.serialization.Serializable
 
+/**
+ * Scopes in which customized layouts and field column arrangements are applied.
+ */
 enum class LayoutScope {
     CATALOG_LIST_TABLE,
     CATALOG_LIST_CARD,
@@ -15,6 +18,14 @@ enum class LayoutScope {
     INVENTORY_EDIT,
 }
 
+/**
+ * Blueprint specifying the column or field configuration for a specific UI scope and optional category.
+ *
+ * @property categoryId Optional category ID this layout applies to.
+ * @property scope The view scope where this layout is used.
+ * @property template List of configured layout fields.
+ * @property properties Additional layout metadata properties.
+ */
 @Serializable
 data class LayoutBlueprint(
     val categoryId: String? = null,
@@ -23,6 +34,15 @@ data class LayoutBlueprint(
     val properties: Map<String, String> = emptyMap(),
 )
 
+/**
+ * Configuration for an individual field or column within a layout blueprint.
+ *
+ * @property name Unique field identifier or column key.
+ * @property visible Whether the field is displayed in the layout.
+ * @property widthTwelfths Grid width allocated to this field (out of 12 columns).
+ * @property alignment Text or element alignment (e.g. "start", "center", "end").
+ * @property weight Proportional layout weight.
+ */
 @Serializable
 @kotlinx.serialization.ExperimentalSerializationApi
 data class LayoutField(

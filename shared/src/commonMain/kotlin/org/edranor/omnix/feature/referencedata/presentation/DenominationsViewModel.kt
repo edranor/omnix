@@ -8,12 +8,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.edranor.omnix.feature.catalog.data.*
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.feature.referencedata.data.CountriesRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.domain.DenominationModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
 
+/**
+ * UI state for reference data denominations management.
+ *
+ * @property appError Error feedback message, if any.
+ * @property editingDenomination Denomination currently open in the rule/details editor dialog.
+ * @property editingSymbolDenomination Denomination currently open in the symbol editing dialog.
+ */
 data class DenominationsViewState(
     val appError: String? = null,
     val editingDenomination: DenominationModel? = null,
@@ -24,6 +30,11 @@ data class DenominationsViewState(
  * ViewModel responsible for managing denominations in the reference data section.
  * It provides state flows for denominations, countries, and categories, and
  * manages UI states for editing denomination details and applying conversion rules.
+ *
+ * @param countriesRepository Repository for querying and updating countries and denominations.
+ * @param categoriesRepository Repository for category management.
+ * @param referenceItemsRepository Repository for reference catalog items.
+ * @param defaultDispatcher Coroutine dispatcher for background operations.
  */
 class DenominationsViewModel(
     private val countriesRepository: CountriesRepository,
@@ -31,13 +42,20 @@ class DenominationsViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : ViewModel() {
+    /**
+     * User intents supported by [DenominationsViewModel].
+     */
     sealed interface Intent {
+        /** Clears the active error message. */
         data object ClearError : Intent
 
+        /** Sets the denomination being edited. */
         data class SetEditingDenomination(val denomination: DenominationModel?) : Intent
 
+        /** Sets the denomination whose symbol is being edited. */
         data class SetEditingSymbolDenomination(val denomination: DenominationModel?) : Intent
 
+        /** Updates denomination symbol, display name, prefix formatting, and base multiplier. */
         data class UpdateDetails(
             val denominationId: String,
             val symbol: String?,
@@ -46,6 +64,7 @@ class DenominationsViewModel(
             val baseMultiplier: Double,
         ) : Intent
 
+        /** Applies a denomination conversion rule across catalog items of a category. */
         data class ApplyRule(
             val source: DenominationModel,
             val targetDenominationId: String,
@@ -55,17 +74,28 @@ class DenominationsViewModel(
         ) : Intent
     }
 
+    /**
+     * Internal actions for state reductions within [DenominationsViewModel].
+     */
     sealed interface Action {
+        /** Clears the error in state. */
         data object ClearError : Action
 
+        /** Updates the denomination being edited in state. */
         data class SetEditingDenomination(val denomination: DenominationModel?) : Action
 
+        /** Updates the denomination symbol being edited in state. */
         data class SetEditingSymbolDenomination(val denomination: DenominationModel?) : Action
 
+        /** Sets the error message in state. */
         data class SetAppError(val error: String) : Action
     }
 
     private val _state = MutableStateFlow(DenominationsViewState())
+
+    /**
+     * Observable state flow representing current denominations view state.
+     */
     val state: StateFlow<DenominationsViewState> = _state.asStateFlow()
 
     /** Flow of all denominations across all countries. */
@@ -83,6 +113,11 @@ class DenominationsViewModel(
         categoriesRepository.getAllCategories()
             .catch { e -> updateState(Action.SetAppError("Failed to load categories: ${e.message}")) }
 
+    /**
+     * Processes a [DenominationsViewModel.Intent] to execute denomination updates or rules.
+     *
+     * @param intent The intent to execute.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.ClearError -> clearError()

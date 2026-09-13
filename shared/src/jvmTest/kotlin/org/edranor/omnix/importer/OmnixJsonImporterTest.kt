@@ -37,19 +37,21 @@ class OmnixJsonImporterTest {
     private lateinit var database: OmnixDatabase
     private lateinit var driver: SqlDriver
     private lateinit var importer: OmnixJsonImporter
+    private lateinit var referenceItemsRepository: ReferenceItemsRepository
 
     @BeforeTest
     fun setup() {
         driver = app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver(app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver.IN_MEMORY)
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
+        referenceItemsRepository = ReferenceItemsRepository(database, driver)
 
         importer =
             OmnixJsonImporter(
                 CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
                 CountriesRepository(database),
                 PublishersRepository(database),
-                ReferenceItemsRepository(database, driver),
+                referenceItemsRepository,
                 DataSourcesRepository(database),
             )
     }
@@ -87,14 +89,14 @@ class OmnixJsonImporterTest {
                         "denominationSymbol": null,
                         "denominationDisplayName": null,
                         "denominationIsSymbolPrefix": false,
-                        "sourceId": "src_omnix",
-                        "sourceRef": "item_1",
-                        "majorVariantRootSourceId": null,
-                        "majorVariantRootSourceRef": null,
-                        "minorVariantRootSourceId": null,
-                        "minorVariantRootSourceRef": null,
-                        "overprintRootSourceId": null,
-                        "overprintRootSourceRef": null,
+                        "dataSourceId": "src_omnix",
+                        "dataSourceItemId": "item_1",
+                        "majorVariantRootDataSourceId": null,
+                        "majorVariantRootDataSourceItemId": null,
+                        "minorVariantRootDataSourceId": null,
+                        "minorVariantRootDataSourceItemId": null,
+                        "overprintRootDataSourceId": null,
+                        "overprintRootDataSourceItemId": null,
                         "catalogCode": null,
                         "defaultCatalogName": null,
                         "details": {}
@@ -182,5 +184,59 @@ class OmnixJsonImporterTest {
 
             val result = importer.importJson(json)
             assertTrue(result.errors.isNotEmpty())
+        }
+
+    @Test
+    fun testImportJson_legacyFieldNames() =
+        runTest {
+            CategoriesRepository(
+                database,
+                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+            ).ensureCategoryExists("stamps", "Stamps")
+
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Stamps",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "item_legacy_1",
+                        "categoryId": "stamps",
+                        "title": "Legacy Field Name Stamp",
+                        "issueYear": 2021,
+                        "sourceId": "src_colnect",
+                        "sourceRef": "legacy_ref_1",
+                        "majorVariantRootSourceId": "src_colnect",
+                        "majorVariantRootSourceRef": "maj_legacy_root",
+                        "minorVariantRootSourceId": "src_colnect",
+                        "minorVariantRootSourceRef": "min_legacy_root",
+                        "overprintRootSourceId": "src_colnect",
+                        "overprintRootSourceRef": "ovp_legacy_root",
+                        "details": {}
+                      },
+                      "exportCategory": null,
+                      "country": null,
+                      "denomination": null,
+                      "source": null
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json)
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val items = referenceItemsRepository.getReferenceItemById("item_legacy_1").first()
+            kotlin.test.assertNotNull(items)
+            assertEquals("src_colnect", items.dataSourceId?.value)
+            assertEquals("legacy_ref_1", items.dataSourceItemId)
+            assertEquals("maj_legacy_root", items.majorVariantRootDataSourceItemId)
+            assertEquals("min_legacy_root", items.minorVariantRootDataSourceItemId)
+            assertEquals("ovp_legacy_root", items.overprintRootDataSourceItemId)
         }
 }

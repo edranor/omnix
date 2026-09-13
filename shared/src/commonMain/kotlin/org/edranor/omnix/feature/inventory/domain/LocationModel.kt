@@ -25,6 +25,8 @@ data class LocationModel(
     val type: String,
     val name: String,
     val printableAlbumId: String? = null,
+    val parentName: String? = null,
+    val fullPath: String? = null,
     val children: List<LocationModel> = emptyList(),
 )
 
@@ -36,5 +38,17 @@ fun Location.toDomainModel(children: List<LocationModel> = emptyList()): Locatio
         name = this.name,
         printableAlbumId = this.printable_album_id,
         children = children,
+    )
+}
+
+fun org.edranor.omnix.database.Location_view.toDomainModel(): LocationModel {
+    return LocationModel(
+        id = this.id,
+        parentLocationId = this.parent_location_id,
+        type = this.type,
+        name = this.name,
+        printableAlbumId = this.printable_album_id,
+        parentName = this.parent_name,
+        fullPath = this.full_path,
     )
 }

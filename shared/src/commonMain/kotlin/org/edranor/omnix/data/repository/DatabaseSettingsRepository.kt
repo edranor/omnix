@@ -26,14 +26,23 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 
-class DatabaseSettingsRepository(
+typealias DatabaseSettingsRepository = org.edranor.omnix.domain.repository.DatabaseSettingsRepository
+
+/**
+ * Concrete implementation of [DatabaseSettingsRepository] backed by SQLDelight database queries.
+ *
+ * @param database The [OmnixDatabase] instance.
+ * @param dispatcher Coroutine dispatcher used for query execution.
+ */
+class DatabaseSettingsRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
-) {
-    fun getSetting(
+) : DatabaseSettingsRepository {
+    override fun getSetting(
         key: String,
-        defaultValue: String? = null,
+        defaultValue: String?,
     ): String? {
         return database.collectiblesQueries.getSystemSetting(key).executeAsOneOrNull() ?: defaultValue
     }
@@ -41,11 +50,11 @@ class DatabaseSettingsRepository(
     /**
      * Retrieves all settings from the database as a Map.
      */
-    fun getAllSettings(): Map<String, String> {
+    override fun getAllSettings(): Map<String, String> {
         return database.collectiblesQueries.getAllSystemSettings().executeAsList().associate { it.key to it.value_ }
     }
 
-    fun getAllSettingsFlow(): Flow<Map<String, String>> {
+    override fun getAllSettingsFlow(): Flow<Map<String, String>> {
         return database.collectiblesQueries.getAllSystemSettings()
             .asFlow()
             .mapToList(dispatcher)
@@ -55,9 +64,9 @@ class DatabaseSettingsRepository(
     /**
      * Retrieves a setting from the database as a reactive Flow.
      */
-    fun getSettingFlow(
+    override fun getSettingFlow(
         key: String,
-        defaultValue: String? = null,
+        defaultValue: String?,
     ): Flow<String?> {
         return database.collectiblesQueries.getSystemSetting(key)
             .asFlow()
@@ -68,16 +77,19 @@ class DatabaseSettingsRepository(
     /**
      * Inserts or updates a setting in the database.
      */
-    fun upsertSetting(
+    override fun upsertSetting(
         key: String,
         value: String,
     ) {
         database.collectiblesQueries.upsertSystemSetting(key, value)
     }
 
-    // Removed migrateLegacySettings as this is a greenfield project
-
-    fun deleteSetting(key: String) {
+    override fun deleteSetting(key: String) {
         database.collectiblesQueries.deleteSystemSetting(key)
     }
 }
+
+fun DatabaseSettingsRepository(
+    database: OmnixDatabase,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+): DatabaseSettingsRepository = DatabaseSettingsRepositoryImpl(database, dispatcher)

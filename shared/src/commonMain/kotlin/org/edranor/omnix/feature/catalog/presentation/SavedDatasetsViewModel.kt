@@ -10,40 +10,66 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
-import org.edranor.omnix.feature.catalog.data.deleteDataset
-import org.edranor.omnix.feature.catalog.data.getSavedDatasets
-import org.edranor.omnix.feature.catalog.data.renameDataset
-import org.edranor.omnix.feature.catalog.data.saveDataset
-import org.edranor.omnix.feature.catalog.data.updateDataset
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 
+/**
+ * UI state for saved datasets view model.
+ *
+ * @property activeCategoryId Identifier of the category currently active in the view.
+ */
 data class SavedDatasetsViewState(
     val activeCategoryId: String? = null,
 )
 
+/**
+ * ViewModel managing saved query datasets for catalog filters.
+ *
+ * @param repository Repository for persisting and retrieving saved datasets.
+ */
 class SavedDatasetsViewModel(
     private val repository: ReferenceItemsRepository?,
 ) : ViewModel() {
+    /**
+     * User intents supported by [SavedDatasetsViewModel].
+     */
     sealed interface Intent {
+        /** Sets the active category filter for retrieving datasets. */
         data class SetActiveCategory(val categoryId: String?) : Intent
 
+        /** Creates and saves a new dataset. */
         data class SaveDataset(val name: String, val query: String, val sortQuery: String? = null) : Intent
 
+        /** Deletes a saved dataset by its identifier. */
         data class DeleteDataset(val id: String) : Intent
 
+        /** Updates the query and sort criteria of an existing dataset. */
         data class UpdateDataset(val id: String, val query: String, val sortQuery: String? = null) : Intent
 
+        /** Renames an existing dataset. */
         data class RenameDataset(val id: String, val newName: String) : Intent
     }
 
+    /**
+     * Internal actions for state reductions within [SavedDatasetsViewModel].
+     */
     sealed interface Action {
+        /** Updates the active category in state. */
         data class SetActiveCategory(val categoryId: String?) : Action
     }
 
     private val _state = MutableStateFlow(SavedDatasetsViewState())
+
+    /**
+     * Observable state flow representing current view state.
+     */
     val state: StateFlow<SavedDatasetsViewState> = _state.asStateFlow()
 
+    /**
+     * Processes a [SavedDatasetsViewModel.Intent] to execute dataset management operations.
+     *
+     * @param intent The intent to execute.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.SetActiveCategory -> setActiveCategory(intent.categoryId)
@@ -71,6 +97,9 @@ class SavedDatasetsViewModel(
         updateState(Action.SetActiveCategory(categoryId))
     }
 
+    /**
+     * Flow of saved datasets belonging to the active category.
+     */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val savedDatasets: StateFlow<List<SavedDatasetModel>> =
         _state.flatMapLatest { state ->

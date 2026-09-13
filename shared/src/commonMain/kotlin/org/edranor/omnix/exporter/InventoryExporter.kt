@@ -20,6 +20,10 @@ package org.edranor.omnix.exporter
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.ui.components.table.TableColumn
 
+/**
+ * Exporter responsible for serializing inventory items and their displayed table columns
+ * into CSV, HTML, and Markdown format.
+ */
 class InventoryExporter {
     private fun getColumnValue(
         item: InventoryItemDetailsModel,
@@ -36,6 +40,13 @@ class InventoryExporter {
         return org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) ?: ""
     }
 
+    /**
+     * Exports inventory items formatted as a CSV document based on active table columns.
+     *
+     * @param items List of inventory items with joined reference item data.
+     * @param columns Visible table column definitions to export.
+     * @return Formatted CSV string.
+     */
     fun exportToCsv(
         items: List<InventoryItemDetailsModel>,
         columns: List<TableColumn>,
@@ -60,6 +71,13 @@ class InventoryExporter {
         return sb.toString()
     }
 
+    /**
+     * Exports inventory items formatted as a standalone styled HTML table.
+     *
+     * @param items List of inventory items to export.
+     * @param columns Visible table column definitions to export.
+     * @return Complete HTML document string.
+     */
     fun exportToHtml(
         items: List<InventoryItemDetailsModel>,
         columns: List<TableColumn>,
@@ -101,6 +119,13 @@ class InventoryExporter {
         return sb.toString()
     }
 
+    /**
+     * Exports inventory items formatted as a Markdown table.
+     *
+     * @param items List of inventory items to export.
+     * @param columns Visible table column definitions to export.
+     * @return Markdown formatted table string.
+     */
     fun exportToMarkdown(
         items: List<InventoryItemDetailsModel>,
         columns: List<TableColumn>,

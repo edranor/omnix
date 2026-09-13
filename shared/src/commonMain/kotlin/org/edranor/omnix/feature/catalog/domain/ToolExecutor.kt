@@ -11,11 +11,24 @@ import org.edranor.omnix.core.domain.tools.PluginResponse
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.urlEncode
 
+/**
+ * Executes custom user-defined tools (web URLs, local applications, or local JSON plugin scripts)
+ * against catalog reference items.
+ *
+ * @param launcher Helper to spawn external processes, open browsers, or communicate via stdin/stdout.
+ */
 class ToolExecutor(
     private val launcher: ExternalToolsLauncher,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * Executes a tool for a single reference item, replacing placeholders with item attribute values.
+     *
+     * @param tool The custom tool to execute.
+     * @param item The target reference item.
+     * @return [PluginResponse] if the tool is a plugin that returns JSON output; null otherwise.
+     */
     suspend fun execute(
         tool: CustomTool,
         item: ReferenceItemModel,
@@ -61,6 +74,13 @@ class ToolExecutor(
         }
     }
 
+    /**
+     * Executes a plugin tool across multiple reference items in bulk.
+     *
+     * @param tool The plugin tool to execute.
+     * @param items List of target reference items passed to the plugin via stdin.
+     * @return [PluginResponse] returned from the plugin execution, or null if tool is not a plugin.
+     */
     suspend fun executeBulk(
         tool: CustomTool,
         items: List<ReferenceItemModel>,
@@ -132,10 +152,12 @@ class ToolExecutor(
         result = result.replace("{denomination.display_name}", processValue(item.displayDenominationName ?: ""))
 
         // data_source
-        result = result.replace("{data_source.id}", processValue(item.sourceId?.value ?: ""))
-        result = result.replace("{data_source.ref}", processValue(item.sourceRef ?: ""))
-        result = result.replace("{data_source.code}", processValue(item.sourceCode ?: ""))
-        result = result.replace("{data_source.name}", processValue(item.sourceFullName ?: ""))
+        result = result.replace("{data_source.id}", processValue(item.dataSourceId?.value ?: ""))
+        result = result.replace("{data_source.ref}", processValue(item.dataSourceItemId ?: ""))
+        result = result.replace("{data_source.item_id}", processValue(item.dataSourceItemId ?: ""))
+        result = result.replace("{data_source_item_id}", processValue(item.dataSourceItemId ?: ""))
+        result = result.replace("{data_source.code}", processValue(item.dataSourceCode ?: ""))
+        result = result.replace("{data_source.name}", processValue(item.dataSource ?: ""))
 
         // publisher (catalog)
         result = result.replace("{publisher.code}", processValue(item.defaultCatalogName ?: ""))

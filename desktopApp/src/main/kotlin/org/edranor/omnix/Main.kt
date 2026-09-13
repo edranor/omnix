@@ -39,9 +39,22 @@ import androidx.compose.ui.window.rememberWindowState
 import org.edranor.omnix.ui.DesktopApp
 import java.util.prefs.Preferences
 
+/**
+ * Default desktop application window width in density-independent pixels (dp).
+ */
 private const val DEFAULT_WINDOW_WIDTH = 1200f
+
+/**
+ * Default desktop application window height in density-independent pixels (dp).
+ */
 private const val DEFAULT_WINDOW_HEIGHT = 800f
 
+/**
+ * Persists current window dimensions and coordinates into the provided preferences node.
+ *
+ * @param prefs Preferences node where window bounds are stored.
+ * @param windowState Current Compose window state containing size and position.
+ */
 private fun saveWindowState(
     prefs: Preferences,
     windowState: androidx.compose.ui.window.WindowState,
@@ -55,6 +68,9 @@ private fun saveWindowState(
     }
 }
 
+/**
+ * Main application entry point for the desktop Compose UI.
+ */
 fun main() {
     try {
         javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName())

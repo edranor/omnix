@@ -1,0 +1,175 @@
+package org.edranor.omnix.feature.catalog.ui
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.CatalogReference
+import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.ui.tabs.CatalogsTab
+import org.edranor.omnix.feature.catalog.ui.tabs.DetailSection
+import org.edranor.omnix.feature.catalog.ui.tabs.DetailsTab
+import org.junit.Rule
+import kotlin.test.Test
+
+class CatalogReferencesLayoutTest {
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private fun createDummyItem(
+        id: String = "1",
+        title: String = "Test Item",
+        allCatalogs: List<CatalogReference> = emptyList(),
+    ) = ReferenceItemModel(
+        id = id,
+        categoryId = CategoryId("cat-1"),
+        categoryCode = null,
+        categoryName = null,
+        countryId = CountryId("country-1"),
+        countryName = "United Kingdom",
+        countryShortName = "UK",
+        title = title,
+        issueYear = 1840L,
+        issueDate = "1840-05-06",
+        issueDateNum = null,
+        faceValue = "1d",
+        faceValueNum = 1.0,
+        denominationId = null,
+        denominationName = "Penny",
+        denominationSymbol = "d",
+        denominationDisplayName = "Penny",
+        denominationIsSymbolPrefix = false,
+        catalogCode = "SG-1",
+        defaultCatalogName = "Stanley Gibbons",
+        defaultCatalogFullName = null,
+        allCatalogs = allCatalogs,
+        primaryImage = null,
+        altImage = null,
+        images = emptyList(),
+        details = emptyMap(),
+    )
+
+    @Test
+    fun testDetailSection_catalogReferences_rendersLabelsAndValues() {
+        val items =
+            listOf(
+                DetailFieldData(label = "AFA", value = "GB P20", widthCols = "small", alignment = "left"),
+                DetailFieldData(label = "Mi", value = "GB P20", widthCols = "small", alignment = "left"),
+                DetailFieldData(label = "Sg", value = "GB D21", widthCols = "small", alignment = "left"),
+                DetailFieldData(label = "Sn", value = "GB J20", widthCols = "small", alignment = "left"),
+                DetailFieldData(label = "Un", value = "GB S18", widthCols = "small", alignment = "left"),
+                DetailFieldData(label = "Yt", value = "GB T18", widthCols = "small", alignment = "left"),
+            )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                DetailSection(
+                    title = "Catalog References",
+                    items = items,
+                    columns = 3,
+                    arrangeVertically = false,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("CATALOG REFERENCES").assertIsDisplayed()
+        composeTestRule.onNodeWithText("AFA:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mi:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sg:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sn:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Un:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Yt:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("GB D21").assertIsDisplayed()
+        composeTestRule.onNodeWithText("GB J20").assertIsDisplayed()
+    }
+
+    @Test
+    fun testDetailSection_catalogReferences_customLabelWidth() {
+        val items =
+            listOf(
+                DetailFieldData(label = "Stanley Gibbons", value = "SG 123", widthCols = "small", alignment = "left"),
+                DetailFieldData(label = "Michel", value = "Mi 456", widthCols = "small", alignment = "left"),
+            )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                DetailSection(
+                    title = "Catalog References",
+                    items = items,
+                    columns = 3,
+                    arrangeVertically = false,
+                    labelWidth = 100.dp,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("CATALOG REFERENCES").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Stanley Gibbons:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Michel:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("SG 123").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mi 456").assertIsDisplayed()
+    }
+
+    @Test
+    fun testDetailsTab_catalogReferencesSectionRendersCorrectly() {
+        val testItem =
+            createDummyItem(
+                id = "test-item-1",
+                title = "Penny Black",
+                allCatalogs =
+                    listOf(
+                        CatalogReference(code = "afa", name = "AFA", value = "GB P20"),
+                        CatalogReference(code = "mi", name = "Mi", value = "GB P20"),
+                        CatalogReference(code = "sg", name = "Sg", value = "GB D21"),
+                    ),
+            )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                DetailsTab(
+                    item = testItem,
+                    detailSettings = null,
+                    onLoadImageBlob = { null },
+                    schema = emptyList(),
+                    showCatalogsSection = true,
+                    showTagsSection = false,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("CATALOG REFERENCES").assertIsDisplayed()
+        composeTestRule.onNodeWithText("AFA:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mi:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sg:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("GB D21").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCatalogsTab_rendersCorrectly() {
+        val testItem =
+            createDummyItem(
+                id = "test-item-2",
+                title = "Two Pence Blue",
+                allCatalogs =
+                    listOf(
+                        CatalogReference(code = "sn", name = "Sn", value = "GB J20"),
+                        CatalogReference(code = "un", name = "Un", value = "GB S18"),
+                    ),
+            )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                CatalogsTab(item = testItem)
+            }
+        }
+
+        composeTestRule.onNodeWithText("CATALOG REFERENCES").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sn:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Un:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("GB J20").assertIsDisplayed()
+        composeTestRule.onNodeWithText("GB S18").assertIsDisplayed()
+    }
+}

@@ -79,6 +79,9 @@ deleteElementsForPage:
 DELETE FROM page_element WHERE page_id = ?;
 
 getElementsForPage:
+SELECT * FROM printable_page_element_view WHERE page_id = ? ORDER BY sequence ASC;
+
+getRawElementsForPage:
 SELECT * FROM page_element WHERE page_id = ? ORDER BY sequence ASC;
 
 unmountInventoryItemFromAllPages:

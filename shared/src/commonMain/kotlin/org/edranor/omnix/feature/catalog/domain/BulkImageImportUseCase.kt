@@ -48,8 +48,8 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                 // 2. Find matching source_refs (supporting base ref that matches multiple suffixed variants)
                 val allSourceRefs =
                     cachedSourceRefs.getOrPut(sourceId) {
-                        database.collectiblesQueries.getAllSourceRefsForSource(sourceId)
-                            .executeAsList().mapNotNull { it.source_ref }
+                        database.collectiblesQueries.getAllDataSourceItemIdsForDataSource(sourceId)
+                            .executeAsList().mapNotNull { it.data_source_item_id }
                     }
 
                 val segments = rest.split("-")

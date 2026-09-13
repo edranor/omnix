@@ -24,14 +24,17 @@ import java.util.UUID
 import javax.imageio.ImageIO
 
 /**
- * A utility script to link local images to items in your omnix.db database.
+ * A utility script configuration to link local images to items in your omnix.db database.
  * Place your images in the `import-images` folder.
  * The filename (without extension) should match the sourceRef of the item (e.g., 516235.jpg -> sourceRef 516235).
+ *
+ * Set to true to completely remove existing images for an item before importing new ones.
  */
-@Suppress("ReturnCount", "LongMethod", "ktlint:standard:max-line-length")
-// Set this to true if you want to completely wipe out all existing images for an item before importing new ones.
 const val REPLACE_EXISTING_IMAGES = false
 
+/**
+ * Entry point for executing the bulk local image import utility script.
+ */
 fun main() {
     println("Starting Local Image Import (Replace mode: $REPLACE_EXISTING_IMAGES)...")
 

@@ -17,6 +17,9 @@
 
 package org.edranor.omnix.feature.catalog.domain
 
+/**
+ * Entry point for manually testing date string parsing routines.
+ */
 fun main() {
     println(parseDateToNum("1990-12-05"))
     println(parseDateToNum("1990-12"))

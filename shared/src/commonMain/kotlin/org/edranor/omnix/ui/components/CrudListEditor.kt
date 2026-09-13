@@ -46,6 +46,14 @@ import omnix.shared.generated.resources.*
 import org.edranor.omnix.theme.Dimens
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * Column definition for a generic CRUD data table.
+ *
+ * @param T The item model type.
+ * @property header Header label text for this column.
+ * @property weight Flex layout weight determining relative column width.
+ * @property cellContent Composable lambda rendering the cell content for an item.
+ */
 data class CrudColumn<T>(
     val header: String,
     val weight: Float,

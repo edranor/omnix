@@ -25,23 +25,26 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.referencedata.domain.DataSourceModel
+import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
+
+typealias DataSourcesRepository = org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
 
 /**
- * Repository for managing data sources in the database.
+ * Repository implementation for managing data sources in the database.
  *
  * @property database The Omnix database instance.
  * @property dispatcher The dispatcher for executing database operations.
  */
-class DataSourcesRepository(
+class DataSourcesRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-) {
+) : DataSourcesRepository {
     private val queries = database.collectiblesQueries
 
     /**
      * Emits a list of all data sources, updating automatically when the data changes.
      */
-    fun getAllDataSources(): Flow<List<DataSourceModel>> =
+    override fun getAllDataSources(): Flow<List<DataSourceModel>> =
         queries.getAllDataSources()
             .asFlow()
             .mapToList(dispatcher)
@@ -62,7 +65,7 @@ class DataSourcesRepository(
      * @param name The human-readable name of the data source.
      * @param code The optional short code for the data source.
      */
-    fun addDataSource(
+    override fun addDataSource(
         id: String,
         name: String,
         code: String?,
@@ -77,7 +80,7 @@ class DataSourcesRepository(
      * @param name The new name for the data source.
      * @param code The new optional short code for the data source.
      */
-    fun updateDataSource(
+    override fun updateDataSource(
         id: String,
         name: String,
         code: String?,
@@ -91,7 +94,7 @@ class DataSourcesRepository(
      * @param id The ID of the data source to delete.
      * @throws IllegalStateException if there are catalog items associated with the data source.
      */
-    fun deleteDataSource(id: String) {
+    override fun deleteDataSource(id: String) {
         val itemCount = queries.countDataSourceItems(id).executeAsOne()
         if (itemCount > 0) {
             error("Cannot delete data source because it is referenced by $itemCount items")
@@ -99,3 +102,8 @@ class DataSourcesRepository(
         queries.deleteDataSource(id)
     }
 }
+
+fun DataSourcesRepository(
+    database: OmnixDatabase,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): DataSourcesRepository = DataSourcesRepositoryImpl(database, dispatcher)

@@ -21,6 +21,7 @@ package org.edranor.omnix.feature.catalog.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,30 +32,77 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
-import org.edranor.omnix.feature.catalog.data.*
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
+import org.edranor.omnix.feature.catalog.domain.CatalogReference
+import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+import org.edranor.omnix.feature.catalog.domain.PublisherModel
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ToolExecutor
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
+import org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase
+import org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases
+import org.edranor.omnix.feature.catalog.domain.usecase.ItemDetailsAutocompleteUseCase
+import org.edranor.omnix.feature.catalog.domain.usecase.ItemDetailsNavigationUseCase
+import org.edranor.omnix.feature.catalog.domain.usecase.LoadItemVariantsUseCase
+import org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases
+import org.edranor.omnix.feature.catalog.domain.usecase.UpdateItemDetailsUseCase
+import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.feature.referencedata.domain.DataSourceModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
 
-data class NavigationState(
-    val currentIndex: Int = -1,
-    val total: Int = 0,
-    val itemIds: List<String> = emptyList(),
-)
-
+/**
+ * ViewModel managing the reference item details, image galleries, variants,
+ * tag assignments, autocomplete suggestions, and item-to-item navigation.
+ *
+ * @param referenceItemsRepository Repository for reference item persistence and variant retrieval.
+ * @param categoriesRepository Repository for category definitions and lookup.
+ * @param dataSourcesRepository Repository for external data sources.
+ * @param customToolsManager Manager of available custom external tools.
+ * @param toolExecutor Tool execution engine.
+ * @param databaseSettingsRepository Repository for global database-backed preferences.
+ * @param imageManagementUseCases Use cases managing item images.
+ * @param searchUseCases Use cases for catalog searching.
+ * @param coreSchemaManager System core collectible schema manager.
+ * @param categorySchemaUseCases Use cases for category schemas and blueprints.
+ * @param autocompleteUseCase Autocomplete generation use case.
+ * @param executeToolUseCase Tool execution use case.
+ * @param navigationUseCase Linear item list navigation use case.
+ * @param variantsUseCase Variant items loader use case.
+ * @param updateItemDetailsUseCase Item details update and calculation use case.
+ */
+@Suppress("TooManyFunctions")
 class ItemDetailsViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val categoriesRepository: CategoriesRepository? = null,
-    private val dataSourcesRepository: org.edranor.omnix.feature.referencedata.data.DataSourcesRepository? = null,
+    private val dataSourcesRepository: DataSourcesRepository? = null,
     private val customToolsManager: CustomToolsManager? = null,
     private val toolExecutor: ToolExecutor? = null,
-    private val databaseSettingsRepository: org.edranor.omnix.data.repository.DatabaseSettingsRepository? = null,
-    private val imageManagementUseCases: org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases? = null,
-    private val searchUseCases: org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases? = null,
-    private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager,
+    private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
+    private val imageManagementUseCases: ImageManagementUseCases? = null,
+    private val searchUseCases: SearchUseCases? = null,
+    private val coreSchemaManager: CoreSchemaManager,
+    private val categorySchemaUseCases: CategorySchemaUseCases =
+        CategorySchemaUseCases(categoriesRepository, coreSchemaManager, referenceItemsRepository),
+    private val autocompleteUseCase: ItemDetailsAutocompleteUseCase =
+        ItemDetailsAutocompleteUseCase(referenceItemsRepository, categoriesRepository, coreSchemaManager),
+    private val executeToolUseCase: ExecuteToolUseCase? =
+        if (toolExecutor != null) ExecuteToolUseCase(toolExecutor, referenceItemsRepository) else null,
+    private val navigationUseCase: ItemDetailsNavigationUseCase =
+        ItemDetailsNavigationUseCase(referenceItemsRepository),
+    private val variantsUseCase: LoadItemVariantsUseCase =
+        LoadItemVariantsUseCase(referenceItemsRepository),
+    private val updateItemDetailsUseCase: UpdateItemDetailsUseCase =
+        UpdateItemDetailsUseCase(referenceItemsRepository),
 ) : ViewModel() {
+    /**
+     * User intents supported by the item details and editing view model.
+     */
     sealed interface Intent {
         data class LoadItem(val id: String) : Intent
 
@@ -78,7 +126,7 @@ class ItemDetailsViewModel(
             val minorVariantRootSourceRef: String? = null,
             val overprintRootSourceId: String? = null,
             val overprintRootSourceRef: String? = null,
-            val updatedCatalogs: List<org.edranor.omnix.feature.catalog.domain.CatalogReference>? = null,
+            val updatedCatalogs: List<CatalogReference>? = null,
         ) : Intent
 
         data class ToggleTag(val tag: String, val assign: Boolean) : Intent
@@ -93,24 +141,26 @@ class ItemDetailsViewModel(
 
         data class ReorderImages(val imageIds: List<String>) : Intent
 
-        data class UpdateCategorySchema(val newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) : Intent
+        data class UpdateCategorySchema(val newSchema: List<FieldDefinition>) : Intent
     }
 
     sealed interface Action {
         data class CustomToolsLoaded(val tools: List<CustomTool>) : Action
 
-        data class DataSourcesLoaded(val dataSources: List<org.edranor.omnix.feature.referencedata.domain.DataSourceModel>) : Action
+        data class DataSourcesLoaded(val dataSources: List<DataSourceModel>) : Action
 
         data class TagsLoaded(val tags: List<String>) : Action
 
-        data class PublishersLoaded(val publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel>) : Action
+        data class PublishersLoaded(val publishers: List<PublisherModel>) : Action
+
+        data class CountriesLoaded(val countries: List<CountryModel>) : Action
 
         data class NavigationStateUpdated(val navigationState: NavigationState) : Action
 
         data class ItemLoaded(
             val item: ReferenceItemModel?,
             val navigationState: NavigationState,
-            val validationRules: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>? = null,
+            val validationRules: List<FieldDefinition>? = null,
             val autocompleteValues: Map<String, List<String>>? = null,
         ) : Action
 
@@ -122,9 +172,9 @@ class ItemDetailsViewModel(
 
         data class ImageBlobLoaded(val blob: ByteArray?) : Action
 
-        data class ItemImagesLoaded(val images: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel>) : Action
+        data class ItemImagesLoaded(val images: List<ReferenceItemImageModel>) : Action
 
-        data class InventorySummaryLoaded(val summary: List<org.edranor.omnix.feature.inventory.domain.InventorySummaryModel>) : Action
+        data class InventorySummaryLoaded(val summary: List<InventorySummaryModel>) : Action
     }
 
     private val _state = MutableStateFlow(ItemDetailsViewState())
@@ -133,6 +183,11 @@ class ItemDetailsViewModel(
     private val _uiEvents = MutableSharedFlow<String>()
     val uiEvents = _uiEvents.asSharedFlow()
 
+    /**
+     * Dispatches user intents for viewing, modifying, navigating, or executing tools on item details.
+     *
+     * @param intent The [Intent] to execute.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.LoadItem -> loadItem(intent.id)
@@ -140,12 +195,7 @@ class ItemDetailsViewModel(
             is Intent.InitNavigation -> initNavigation(intent.query, intent.sortQuery, intent.categoryId)
             is Intent.NavigateToNext -> navigateToNext()
             is Intent.NavigateToPrevious -> navigateToPrevious()
-            is Intent.UpdateItemDetails ->
-                updateItemDetails(
-                    intent.title, intent.issueDate, intent.faceValue, intent.denominationText, intent.updatedDetailsMap,
-                    intent.majorVariantRootSourceId, intent.majorVariantRootSourceRef, intent.minorVariantRootSourceId,
-                    intent.minorVariantRootSourceRef, intent.overprintRootSourceId, intent.overprintRootSourceRef, intent.updatedCatalogs,
-                )
+            is Intent.UpdateItemDetails -> updateItemDetails(intent)
             is Intent.ToggleTag -> toggleTag(intent.tag, intent.assign)
             is Intent.AddImage -> addImage(intent.imageData, intent.isAltImage)
             is Intent.ToggleAltImage -> toggleAltImage(intent.imageId, intent.isAltImage)
@@ -169,6 +219,7 @@ class ItemDetailsViewModel(
             is Action.DataSourcesLoaded -> state.copy(dataSources = action.dataSources)
             is Action.TagsLoaded -> state.copy(allTags = action.tags)
             is Action.PublishersLoaded -> state.copy(publishers = action.publishers)
+            is Action.CountriesLoaded -> state.copy(countries = action.countries)
             is Action.NavigationStateUpdated -> state.copy(navigationState = action.navigationState)
             is Action.ItemLoaded ->
                 state.copy(
@@ -206,32 +257,19 @@ class ItemDetailsViewModel(
             val pubs = referenceItemsRepository.getAllPublishers()
             dispatch(Action.PublishersLoaded(pubs))
         }
+        viewModelScope.launch {
+            val countries = referenceItemsRepository.getAllCountries()
+            dispatch(Action.CountriesLoaded(countries))
+        }
     }
 
-    suspend fun getOrphanKeys(categoryId: String): List<String> =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val allKeys = referenceItemsRepository.getDynamicKeysForCategory(categoryId)
-            val category = categoriesRepository?.getCategoryById(categoryId) ?: return@withContext emptyList()
-            val existingKeys =
-                try {
-                    if (category.schemaDefinition.isNotBlank() && category.schemaDefinition != "[]") {
-                        coreSchemaManager?.parseSchema(category.schemaDefinition)?.map { it.name.lowercase() }?.toSet() ?: emptySet()
-                    } else {
-                        emptySet()
-                    }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    emptySet()
-                }
-            allKeys.filter { it.lowercase() !in existingKeys }.sorted()
-        }
+    /** Retrieves json keys present in items that are not in the category schema. */
+    suspend fun getOrphanKeys(categoryId: String): List<String> = categorySchemaUseCases.getOrphanKeys(categoryId)
 
     private fun executeTool(tool: CustomTool) {
         val currentItem = _state.value.item ?: return
         viewModelScope.launch {
-            if (toolExecutor == null) return@launch
-            val useCase = org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(toolExecutor, referenceItemsRepository)
+            val useCase = executeToolUseCase ?: return@launch
             val result = useCase.execute(tool, currentItem)
 
             if (result.errorMessage != null) {
@@ -246,6 +284,7 @@ class ItemDetailsViewModel(
         }
     }
 
+    /** Searches reference items matching query and category filter. */
     suspend fun searchReferenceItems(
         query: String,
         categoryId: String?,
@@ -259,120 +298,50 @@ class ItemDetailsViewModel(
         categoryId: String?,
     ) {
         viewModelScope.launch {
-            val items = referenceItemsRepository.searchReferenceItemsPaged(query, Long.MAX_VALUE, 0, categoryId).firstOrNull() ?: emptyList()
-            val ids = items.map { it.id }
-            val currentItem = _state.value.item
-            val idx = if (currentItem != null) ids.indexOf(currentItem.id) else -1
-            dispatch(Action.NavigationStateUpdated(NavigationState(currentIndex = idx, total = ids.size, itemIds = ids)))
+            val navState =
+                navigationUseCase.computeNavigationState(
+                    query = query,
+                    sortQuery = sortQuery,
+                    categoryId = categoryId,
+                    currentItemId = _state.value.item?.id,
+                )
+            dispatch(Action.NavigationStateUpdated(navState))
         }
     }
 
     private fun navigateToNext() {
-        val state = _state.value.navigationState
-        if (state.currentIndex in 0 until state.total - 1) {
-            loadItem(state.itemIds[state.currentIndex + 1])
+        val nextId = navigationUseCase.getNextItemId(_state.value.navigationState)
+        if (nextId != null) {
+            loadItem(nextId)
         }
     }
 
     private fun navigateToPrevious() {
-        val state = _state.value.navigationState
-        if (state.currentIndex > 0) {
-            loadItem(state.itemIds[state.currentIndex - 1])
+        val prevId = navigationUseCase.getPreviousItemId(_state.value.navigationState)
+        if (prevId != null) {
+            loadItem(prevId)
         }
     }
 
-    @Suppress("LongMethod")
     private fun loadItem(id: String) {
         viewModelScope.launch {
             referenceItemsRepository.getReferenceItemById(id).collect { item ->
                 val navState = _state.value.navigationState
-                val newNavState =
-                    if (item != null && navState.itemIds.isNotEmpty()) {
-                        navState.copy(currentIndex = navState.itemIds.indexOf(item.id))
-                    } else {
-                        navState
-                    }
-                dispatch(Action.ItemLoaded(item = item, navigationState = newNavState))
+                val newNavState = navigationUseCase.updateCurrentIndex(navState, item?.id)
 
-                if (item?.categoryId != null) {
-                    val category = categoriesRepository?.getCategoryById(item.categoryId.value)
-                    val schemaStr = category?.schemaDefinition
-                    if (!schemaStr.isNullOrBlank() && schemaStr != "[]") {
-                        try {
-                            val rawRules = coreSchemaManager?.parseSchema(schemaStr) ?: emptyList()
-                            val rules = coreSchemaManager.normalizeCategorySchema(rawRules)
+                val enrichment = autocompleteUseCase.enrichItem(item)
+                dispatch(
+                    Action.ItemLoaded(
+                        item = item,
+                        navigationState = newNavState,
+                        validationRules = enrichment.validationRules,
+                        autocompleteValues = enrichment.autocompleteValues,
+                    ),
+                )
+                dispatch(Action.CountriesLoaded(enrichment.countries))
+                dispatch(Action.PublishersLoaded(enrichment.publishers))
 
-                            val autocompleteMap = mutableMapOf<String, List<String>>()
-                            rules.filter {
-                                it.autocomplete || it.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS || it.name.equals("denomination", ignoreCase = true)
-                            }.forEach { rule ->
-                                if (rule.name.equals("denomination", ignoreCase = true) && item.countryId != null) {
-                                    val denoms = referenceItemsRepository.getDenominationsByCountryId(item.countryId.value)
-                                    autocompleteMap[rule.name] = denoms
-                                    return@forEach
-                                }
-                                val values = mutableSetOf<String>()
-                                val rawValues = mutableListOf<String>()
-                                rawValues.addAll(referenceItemsRepository.getDistinctDetailValues(rule.name, item.categoryId.value))
-                                rule.import_aliases?.forEach { alias ->
-                                    rawValues.addAll(referenceItemsRepository.getDistinctDetailValues(alias, item.categoryId.value))
-                                }
-
-                                if (rule.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.TAGS) {
-                                    values.addAll(
-                                        rawValues.flatMap { it.split(Regex("[,|]")) }.map { it.trim() }.filter { it.isNotEmpty() },
-                                    )
-                                } else {
-                                    values.addAll(rawValues)
-                                }
-
-                                autocompleteMap[rule.name] = values.toList().sorted()
-                            }
-                            dispatch(
-                                Action.ItemLoaded(
-                                    item = _state.value.item,
-                                    navigationState = _state.value.navigationState,
-                                    validationRules = rules,
-                                    autocompleteValues = autocompleteMap,
-                                ),
-                            )
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            // ignore parse errors
-                        }
-                    }
-                }
-
-                val majorRef = item?.majorVariantRootSourceRef ?: item?.sourceRef
-                if (majorRef != null) {
-                    val srcId = item?.majorVariantRootSourceId?.value ?: item?.sourceId?.value ?: ""
-                    viewModelScope.launch {
-                        referenceItemsRepository.getMajorVariants(srcId, majorRef, 50, 0).collect { variants ->
-                            dispatch(Action.MajorVariantsLoaded(variants))
-                        }
-                    }
-                }
-
-                val minorRef = item?.minorVariantRootSourceRef ?: item?.sourceRef
-                if (minorRef != null) {
-                    val srcId = item?.minorVariantRootSourceId?.value ?: item?.sourceId?.value ?: ""
-                    viewModelScope.launch {
-                        referenceItemsRepository.getMinorVariants(srcId, minorRef, 50, 0).collect { variants ->
-                            dispatch(Action.MinorVariantsLoaded(variants))
-                        }
-                    }
-                }
-
-                val overprintRef = item?.overprintRootSourceRef ?: item?.sourceRef
-                if (overprintRef != null) {
-                    val srcId = item?.overprintRootSourceId?.value ?: item?.sourceId?.value ?: ""
-                    viewModelScope.launch {
-                        referenceItemsRepository.getOverprintVariants(srcId, overprintRef, 50, 0).collect { variants ->
-                            dispatch(Action.OverprintVariantsLoaded(variants))
-                        }
-                    }
-                }
+                loadVariants(item)
             }
         }
         viewModelScope.launch {
@@ -391,47 +360,60 @@ class ItemDetailsViewModel(
         }
     }
 
+    private fun loadVariants(item: ReferenceItemModel?) {
+        variantsUseCase.getMajorVariants(item)?.let { flow ->
+            viewModelScope.launch {
+                flow.collect { variants ->
+                    dispatch(Action.MajorVariantsLoaded(variants))
+                }
+            }
+        }
+
+        variantsUseCase.getMinorVariants(item)?.let { flow ->
+            viewModelScope.launch {
+                flow.collect { variants ->
+                    dispatch(Action.MinorVariantsLoaded(variants))
+                }
+            }
+        }
+
+        variantsUseCase.getOverprintVariants(item)?.let { flow ->
+            viewModelScope.launch {
+                flow.collect { variants ->
+                    dispatch(Action.OverprintVariantsLoaded(variants))
+                }
+            }
+        }
+    }
+
+    /** Loads raw image binary blob data by its hash or identifier. */
     suspend fun loadImageBlob(id: String): ByteArray? {
         return referenceItemsRepository.getImageBlob(id)
     }
 
-    private fun updateItemDetails(
-        title: String,
-        issueDate: String?,
-        faceValue: String?,
-        denominationText: String? = null,
-        updatedDetailsMap: Map<String, String>,
-        majorVariantRootSourceId: String? = null,
-        majorVariantRootSourceRef: String? = null,
-        minorVariantRootSourceId: String? = null,
-        minorVariantRootSourceRef: String? = null,
-        overprintRootSourceId: String? = null,
-        overprintRootSourceRef: String? = null,
-        updatedCatalogs: List<org.edranor.omnix.feature.catalog.domain.CatalogReference>? = null,
-    ) {
+    private fun updateItemDetails(intent: Intent.UpdateItemDetails) {
         val currentItem = _state.value.item ?: return
         viewModelScope.launch {
-            val useCase = org.edranor.omnix.feature.catalog.domain.usecase.UpdateItemDetailsUseCase(referenceItemsRepository)
             val updated =
-                useCase.updateItemDetails(
+                updateItemDetailsUseCase.updateItemDetails(
                     currentItem,
                     _state.value.validationRules,
-                    title,
-                    issueDate,
-                    faceValue,
-                    denominationText,
-                    updatedDetailsMap,
-                    majorVariantRootSourceId,
-                    majorVariantRootSourceRef,
-                    minorVariantRootSourceId,
-                    minorVariantRootSourceRef,
-                    overprintRootSourceId,
-                    overprintRootSourceRef,
-                    updatedCatalogs,
+                    intent.title,
+                    intent.issueDate,
+                    intent.faceValue,
+                    intent.denominationText,
+                    intent.updatedDetailsMap,
+                    intent.majorVariantRootSourceId,
+                    intent.majorVariantRootSourceRef,
+                    intent.minorVariantRootSourceId,
+                    intent.minorVariantRootSourceRef,
+                    intent.overprintRootSourceId,
+                    intent.overprintRootSourceRef,
+                    intent.updatedCatalogs,
                 )
             if (updated != null) {
                 loadItem(updated.id)
-                org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(updated.id)
+                DatabaseSettingsEventBus.notifyReferenceItemUpdated(updated.id)
             }
         }
     }
@@ -443,9 +425,8 @@ class ItemDetailsViewModel(
         val currentItem = _state.value.item ?: return
         val fieldName = _state.value.tagsFieldName
         viewModelScope.launch {
-            val useCase = org.edranor.omnix.feature.catalog.domain.usecase.UpdateItemDetailsUseCase(referenceItemsRepository)
             val updated =
-                useCase.toggleTag(
+                updateItemDetailsUseCase.toggleTag(
                     currentItem,
                     _state.value.validationRules,
                     fieldName,
@@ -454,7 +435,7 @@ class ItemDetailsViewModel(
                 )
             if (updated != null) {
                 loadItem(updated.id)
-                org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(updated.id)
+                DatabaseSettingsEventBus.notifyReferenceItemUpdated(updated.id)
             }
         }
     }
@@ -468,8 +449,8 @@ class ItemDetailsViewModel(
             try {
                 imageManagementUseCases?.addImage(currentItem.id, imageData, isAltImage)
                 loadItem(currentItem.id)
-                org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
-            } catch (e: kotlinx.coroutines.CancellationException) {
+                DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _uiEvents.emit("Error adding image to DB: ${e.message}")
@@ -488,9 +469,9 @@ class ItemDetailsViewModel(
                 val images = referenceItemsRepository.getImagesForReferenceItem(itemId).firstOrNull() ?: emptyList()
                 dispatch(Action.ItemImagesLoaded(images))
                 if (itemId.isNotEmpty()) {
-                    org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(itemId)
+                    DatabaseSettingsEventBus.notifyReferenceItemUpdated(itemId)
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _uiEvents.emit("Failed to update watermark: ${e.message}")
@@ -503,7 +484,7 @@ class ItemDetailsViewModel(
             imageManagementUseCases?.deleteImage(imageId)
             _state.value.item?.id?.let {
                 loadItem(it)
-                org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(it)
+                DatabaseSettingsEventBus.notifyReferenceItemUpdated(it)
             }
         }
     }
@@ -513,7 +494,7 @@ class ItemDetailsViewModel(
             val currentItem = _state.value.item ?: return@launch
             imageManagementUseCases?.setPrimaryImage(currentItem.id, imageId)
             loadItem(currentItem.id)
-            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
+            DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
         }
     }
 
@@ -522,46 +503,14 @@ class ItemDetailsViewModel(
             val currentItem = _state.value.item ?: return@launch
             imageManagementUseCases?.reorderImages(currentItem.id, imageIds)
             loadItem(currentItem.id)
-            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
+            DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
         }
     }
 
-    private fun updateCategorySchema(newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>) {
+    private fun updateCategorySchema(newSchema: List<FieldDefinition>) {
         val currentItem = _state.value.item ?: return
-        val categoryId = currentItem.categoryId ?: return
-        val category = categoriesRepository?.getCategoryById(categoryId.value) ?: return
-
-        val newSchemaStr =
-            kotlinx.serialization.json.Json.encodeToString(
-                kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
-                newSchema,
-            )
-
-        categoriesRepository.updateCategory(
-            id = category.id,
-            code = category.code,
-            name = category.name,
-            schemaDefinition = newSchemaStr,
-            defaultCatalogId = category.defaultCatalogId,
-        )
-
+        val categoryId = currentItem.categoryId?.value ?: return
+        categorySchemaUseCases.updateCategorySchema(categoryId, newSchema)
         loadItem(currentItem.id)
-    }
-
-    private fun saveCategorySchemaAsBlueprint(
-        newSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
-        onSuccess: () -> Unit = {},
-    ) {
-        val currentItem = _state.value.item ?: return
-        val categoryId = currentItem.categoryId ?: return
-        val category = categoriesRepository?.getCategoryById(categoryId.value) ?: return
-
-        val newSchemaStr =
-            kotlinx.serialization.json.Json.encodeToString(
-                kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
-                newSchema,
-            )
-
-        onSuccess()
     }
 }

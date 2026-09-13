@@ -24,9 +24,9 @@ import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.DataSourceId
 import org.edranor.omnix.feature.catalog.domain.DenominationId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.SourceId
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.CountriesRepository
 import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
@@ -79,14 +79,8 @@ class CsvExporterTest {
                     denominationSymbol = null,
                     denominationDisplayName = null,
                     denominationIsSymbolPrefix = false,
-                    sourceId = SourceId("src_omnix"),
-                    sourceRef = "ref1",
-                    majorVariantRootSourceId = null,
-                    majorVariantRootSourceRef = null,
-                    minorVariantRootSourceId = null,
-                    minorVariantRootSourceRef = null,
-                    overprintRootSourceId = null,
-                    overprintRootSourceRef = null,
+                    dataSourceId = DataSourceId("src_omnix"),
+                    dataSourceItemId = "ref1",
                     catalogCode = null,
                     defaultCatalogName = null,
                     details = mapOf("Color" to "Red"),

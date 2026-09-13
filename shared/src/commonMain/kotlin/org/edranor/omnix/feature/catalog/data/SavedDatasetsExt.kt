@@ -1,10 +1,5 @@
 package org.edranor.omnix.feature.catalog.data
 
-import app.cash.sqldelight.coroutines.asFlow
-import app.cash.sqldelight.coroutines.mapToList
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 
 fun org.edranor.omnix.database.Saved_dataset.toDomainModel() =
@@ -18,62 +13,7 @@ fun org.edranor.omnix.database.Saved_dataset.toDomainModel() =
         createdAt = this.created_at,
     )
 
-fun ReferenceItemsRepository.getSavedDatasets(
-    categoryId: String,
-    targets: List<String>? = null,
-): Flow<List<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel>> {
-    val query =
-        if (targets == null) {
-            queries.getSavedDatasetsByCategory(categoryId)
-        } else {
-            queries.getSavedDatasetsByCategoryAndTarget(categoryId, targets)
-        }
-    return query
-        .asFlow()
-        .mapToList(dbDispatcher)
-        .map { list -> list.map { it.toDomainModel() } }
-}
-
-suspend fun ReferenceItemsRepository.saveDataset(
-    categoryId: String,
-    name: String,
-    queryString: String,
-    sortQuery: String?,
-) = withContext(dbDispatcher) {
-    val id = kotlin.random.Random.nextLong().toString()
-    val target = determineDatasetTarget(queryString, sortQuery)
-    queries.insertSavedDataset(
-        id = id,
-        category_id = categoryId,
-        name = name,
-        query_string = queryString,
-        sort_query = sortQuery,
-        target = target,
-    )
-}
-
-suspend fun ReferenceItemsRepository.deleteDataset(id: String) =
-    withContext(dbDispatcher) {
-        queries.deleteSavedDataset(id)
-    }
-
-suspend fun ReferenceItemsRepository.updateDataset(
-    id: String,
-    newQueryString: String,
-    newSortQuery: String?,
-) = withContext(dbDispatcher) {
-    val target = determineDatasetTarget(newQueryString, newSortQuery)
-    queries.updateSavedDataset(query_string = newQueryString, sort_query = newSortQuery, target = target, id = id)
-}
-
-suspend fun ReferenceItemsRepository.renameDataset(
-    id: String,
-    newName: String,
-) = withContext(dbDispatcher) {
-    queries.renameSavedDataset(name = newName, id = id)
-}
-
-internal fun ReferenceItemsRepository.determineDatasetTarget(
+internal fun determineDatasetTarget(
     queryString: String,
     sortQuery: String?,
 ): String {

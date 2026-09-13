@@ -7,10 +7,24 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+/**
+ * Evaluates custom user-provided JavaScript scripts in QuickJS to parse custom CSV data
+ * into JSON for ingestion by [OmnixJsonImporter].
+ *
+ * @param jsonImporter The JSON importer instance used to store parsed items.
+ * @param scriptContent User-defined JavaScript code to execute.
+ */
 class CustomQuickJsImporter(
     private val jsonImporter: OmnixJsonImporter,
     private val scriptContent: String,
 ) {
+    /**
+     * Executes the custom script in QuickJS and imports the produced JSON data.
+     *
+     * @param content Raw CSV text content.
+     * @param fileName File name of the import data.
+     * @return [ImportResult] containing imported item counts and any error diagnostics.
+     */
     suspend fun importCsv(
         content: String,
         fileName: String,

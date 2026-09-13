@@ -11,21 +11,47 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 
+/**
+ * UI state for the category schema view model.
+ *
+ * @property _unused Internal placeholder for future state extensions.
+ */
 data class CategorySchemaViewState(
     val _unused: Boolean = false,
 )
 
+/**
+ * ViewModel managing category schema updates and discovering orphan custom attribute keys.
+ *
+ * @param categoriesRepository Repository providing access to category definitions.
+ */
 class CategorySchemaViewModel(
     private val categoriesRepository: CategoriesRepository?,
 ) : ViewModel() {
+    /**
+     * User intents supported by [CategorySchemaViewModel].
+     */
     sealed interface Intent {
+        /**
+         * Updates the schema definitions of a category.
+         *
+         * @property categoryId Unique identifier of the category to update.
+         * @property newSchema List of new field definitions.
+         */
         data class UpdateCategorySchema(
             val categoryId: String,
             val newSchema: List<FieldDefinition>,
         ) : Intent
 
+        /**
+         * Saves the schema definitions of a category as a blueprint and triggers a callback.
+         *
+         * @property categoryId Unique identifier of the category to update.
+         * @property newSchema List of new field definitions.
+         * @property onSuccess Callback triggered once saving completes.
+         */
         data class SaveCategorySchemaAsBlueprint(
             val categoryId: String,
             val newSchema: List<FieldDefinition>,
@@ -33,13 +59,26 @@ class CategorySchemaViewModel(
         ) : Intent
     }
 
+    /**
+     * Internal actions for state reductions within [CategorySchemaViewModel].
+     */
     sealed interface Action {
+        /** No-op action. */
         data object None : Action
     }
 
     private val _state = MutableStateFlow(CategorySchemaViewState())
+
+    /**
+     * Observable state flow representing current schema view state.
+     */
     val state: StateFlow<CategorySchemaViewState> = _state.asStateFlow()
 
+    /**
+     * Processes an [Intent] to perform category schema operations.
+     *
+     * @param intent The intent to execute.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.UpdateCategorySchema -> updateCategorySchema(intent.categoryId, intent.newSchema)
@@ -96,6 +135,13 @@ class CategorySchemaViewModel(
         }
     }
 
+    /**
+     * Identifies custom attribute keys present in items that are not defined in the schema fields.
+     *
+     * @param items List of reference items to inspect.
+     * @param schemaFields The declared schema field definitions.
+     * @return Sorted list of distinct undeclared key names found in item details.
+     */
     fun getOrphanKeys(
         items: List<ReferenceItemModel>,
         schemaFields: List<FieldDefinition>,

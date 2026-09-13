@@ -136,4 +136,95 @@ class InventoryItemModelTest {
         assertEquals(1, model.locationQuantities.size)
         assertEquals("Album 1", model.locationQuantities[0].locationName)
     }
+
+    @Test
+    fun testParseLocationsString() {
+        // Empty and null cases
+        assertEquals(emptyList(), parseLocationsString(null))
+        assertEquals(emptyList(), parseLocationsString(""))
+        assertEquals(emptyList(), parseLocationsString("   "))
+
+        // Single location
+        val single = parseLocationsString("loc1::Box A::5")
+        assertEquals(1, single.size)
+        assertEquals("loc1", single[0].locationId)
+        assertEquals("Box A", single[0].locationName)
+        assertEquals(5, single[0].quantity)
+
+        // Multiple locations
+        val multiple = parseLocationsString("loc1::Box A::5|||loc2::Album Page::1")
+        assertEquals(2, multiple.size)
+        assertEquals("loc1", multiple[0].locationId)
+        assertEquals("Box A", multiple[0].locationName)
+        assertEquals(5, multiple[0].quantity)
+        assertEquals("loc2", multiple[1].locationId)
+        assertEquals("Album Page", multiple[1].locationName)
+        assertEquals(1, multiple[1].quantity)
+
+        // Edge cases: blank location name, invalid quantity fallback, empty chunks
+        val edgeCase = parseLocationsString("|||loc3::::invalid|||loc4::Drawer::-2")
+        assertEquals(2, edgeCase.size)
+        assertEquals("loc3", edgeCase[0].locationId)
+        assertNull(edgeCase[0].locationName)
+        assertEquals(1, edgeCase[0].quantity)
+        assertEquals("loc4", edgeCase[1].locationId)
+        assertEquals("Drawer", edgeCase[1].locationName)
+        assertEquals(-2, edgeCase[1].quantity)
+
+        // Robustness: location name containing delimiter '::'
+        val delimiterInName = parseLocationsString("loc5::Shelf A::Box B::Sub-box C::10")
+        assertEquals(1, delimiterInName.size)
+        assertEquals("loc5", delimiterInName[0].locationId)
+        assertEquals("Shelf A::Box B::Sub-box C", delimiterInName[0].locationName)
+        assertEquals(10, delimiterInName[0].quantity)
+
+        // Multiple mounts/occurrences of same location ID combined
+        val duplicateLocs = parseLocationsString("loc_alb::Album A::1|||loc_alb::Album A::1|||loc_storage::Storage::5")
+        assertEquals(2, duplicateLocs.size)
+        val albLoc = duplicateLocs.first { it.locationId == "loc_alb" }
+        assertEquals("Album A", albLoc.locationName)
+        assertEquals(2, albLoc.quantity)
+        val storLoc = duplicateLocs.first { it.locationId == "loc_storage" }
+        assertEquals("Storage", storLoc.locationName)
+        assertEquals(5, storLoc.quantity)
+    }
+
+    @Test
+    fun testInventoryItemViewToDomainModel() {
+        val itemView =
+            org.edranor.omnix.database.Inventory_item_view(
+                id = "item-view-1",
+                reference_item_id = "ref-100",
+                condition_id = 4L,
+                status = "OWNED",
+                purchase_price = 45.0,
+                acquisition_date = "2024-02-15",
+                custom_attributes = "{\"grade\":\"superb\"}",
+                created_at = "2024-02-15 10:00:00",
+                condition_code = "VF",
+                condition_description = "Very Fine",
+                title = "Penny Black",
+                category_id = "stamps",
+                country_name = "United Kingdom",
+                issue_year = 1840L,
+                primary_image_path = "db://image/img1",
+                locations_string = "loc1::Vault::1|||loc2::Album A::2",
+            )
+
+        val domain = itemView.toDomainModel()
+        assertEquals("item-view-1", domain.id)
+        assertEquals("ref-100", domain.referenceItemId)
+        assertEquals(4L, domain.conditionId)
+        assertEquals(InventoryStatus.OWNED, domain.status)
+        assertEquals(45.0, domain.purchasePrice)
+        assertEquals("2024-02-15", domain.acquisitionDate)
+        assertEquals("{\"grade\":\"superb\"}", domain.customAttributes)
+        assertEquals(2, domain.locationQuantities.size)
+        assertEquals("loc1", domain.locationQuantities[0].locationId)
+        assertEquals("Vault", domain.locationQuantities[0].locationName)
+        assertEquals(1, domain.locationQuantities[0].quantity)
+        assertEquals("loc2", domain.locationQuantities[1].locationId)
+        assertEquals("Album A", domain.locationQuantities[1].locationName)
+        assertEquals(2, domain.locationQuantities[1].quantity)
+    }
 }

@@ -2,6 +2,7 @@
 ktlint_ignore = build/**, **/build/**, **/generated/**, **/sqldelight/**
 ktlint_standard_no-wildcard-imports = disabled
 ktlint_function_naming_ignore_when_annotated_with = Composable
+ktlint_standard_max-line-length = disabled
 
 [**/build/generated/**]
 ktlint_standard = disabled

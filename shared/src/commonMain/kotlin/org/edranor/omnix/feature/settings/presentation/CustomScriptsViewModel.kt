@@ -10,10 +10,18 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.importer.CustomScriptRepository
 import org.edranor.omnix.database.Custom_script as CustomScript
 
+/**
+ * UI state representing the list of user-configured custom JavaScript import scripts.
+ *
+ * @property scripts The collection of active custom scripts.
+ */
 data class CustomScriptsViewState(
     val scripts: List<CustomScript> = emptyList(),
 )
 
+/**
+ * User intents and operations supported by the custom scripts management panel.
+ */
 sealed interface CustomScriptsIntent {
     data class AddScript(val name: String, val content: String) : CustomScriptsIntent
 
@@ -24,6 +32,11 @@ sealed interface CustomScriptsIntent {
     object LoadScripts : CustomScriptsIntent
 }
 
+/**
+ * ViewModel managing the lifecycle, retrieval, and modification of custom JavaScript import scripts.
+ *
+ * @param repository Persistence repository for user scripts.
+ */
 class CustomScriptsViewModel(
     private val repository: CustomScriptRepository,
 ) : ViewModel() {
@@ -41,6 +54,11 @@ class CustomScriptsViewModel(
         }
     }
 
+    /**
+     * Processes user intents targeting custom script CRUD operations.
+     *
+     * @param intent The [CustomScriptsIntent] to execute.
+     */
     fun processIntent(intent: CustomScriptsIntent) {
         when (intent) {
             is CustomScriptsIntent.AddScript -> {

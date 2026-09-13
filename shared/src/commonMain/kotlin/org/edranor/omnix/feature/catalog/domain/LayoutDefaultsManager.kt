@@ -41,46 +41,67 @@ class LayoutDefaultsManager {
             try {
                 var parsed = jsonParser.decodeFromString<CategoryLayouts>(externalJson)
 
-                // Merge with fallback  the user's file is missing schema or empty layouts
-                val fallbackStr = SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS[cat]
-                if (fallbackStr != null) {
-                    val fallback = jsonParser.decodeFromString<CategoryLayouts>(fallbackStr)
+                // Merge with fallback if the user's file is missing schema or empty layouts
+                val fallbackStr = SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS[cat] ?: SysCategoryDefaults.GENERIC_LAYOUTS
+                val fallback = jsonParser.decodeFromString<CategoryLayouts>(fallbackStr)
 
-                    val defaultSchema =
-                        when (cat) {
-                            "stamps" -> SysCategoryDefaults.STAMP_CATEGORY_SCHEMA_DEFAULT
-                            "coins" -> SysCategoryDefaults.COIN_CATEGORY_SCHEMA_DEFAULT
-                            "banknotes" -> SysCategoryDefaults.BANKNOTE_CATEGORY_SCHEMA_DEFAULT
-                            else -> SysCategoryDefaults.BASE_CATEGORY_SCHEMA_DEFAULT
-                        }
-                    val mergedSchema =
-                        if (parsed.schemaDefinition.isNullOrBlank() || parsed.schemaDefinition == "[]") {
-                            val fbSchema = fallback.schemaDefinition
-                            if (fbSchema.isNullOrBlank() || fbSchema == "[]") defaultSchema else fbSchema
-                        } else {
-                            parsed.schemaDefinition
-                        }
-
-                    val mergedLayouts =
-                        parsed.layouts.map { layout ->
-                            if (layout.template.isEmpty()) {
-                                // If the user's layout has empty fields, fall back to the built-in layout for this scope
-                                fallback.layouts.firstOrNull { it.scope == layout.scope } ?: layout
-                            } else {
-                                layout
-                            }
-                        }.toMutableList()
-
-                    // Also add any scopes that are completely missing from the user's file
-                    fallback.layouts.forEach { fallbackLayout ->
-                        if (mergedLayouts.none { it.scope == fallbackLayout.scope }) {
-                            mergedLayouts.add(fallbackLayout)
-                        }
+                val defaultSchema =
+                    when (cat) {
+                        "stamps" -> SysCategoryDefaults.STAMP_CATEGORY_SCHEMA_DEFAULT
+                        "coins" -> SysCategoryDefaults.COIN_CATEGORY_SCHEMA_DEFAULT
+                        "banknotes" -> SysCategoryDefaults.BANKNOTE_CATEGORY_SCHEMA_DEFAULT
+                        else -> SysCategoryDefaults.GENERIC_CATEGORY_SCHEMA_DEFAULT
+                    }
+                val mergedSchema =
+                    if (parsed.schemaDefinition.isNullOrBlank() || parsed.schemaDefinition == "[]") {
+                        val fbSchema = fallback.schemaDefinition
+                        if (fbSchema.isNullOrBlank() || fbSchema == "[]") defaultSchema else fbSchema
+                    } else {
+                        parsed.schemaDefinition
                     }
 
-                    parsed = parsed.copy(schemaDefinition = mergedSchema, layouts = mergedLayouts)
+                val mergedLayouts =
+                    parsed.layouts.map { layout ->
+                        val isScopeEmpty =
+                            when (layout.scope) {
+                                LayoutScope.CATALOG_DETAILS,
+                                LayoutScope.CATALOG_EDIT,
+                                LayoutScope.INVENTORY_DETAILS,
+                                LayoutScope.INVENTORY_EDIT,
+                                -> {
+                                    val elements = layout.properties["layoutElements"]
+                                    elements.isNullOrBlank() || elements.trim() == "[]"
+                                }
+                                LayoutScope.CATALOG_LIST_GALLERY,
+                                LayoutScope.INVENTORY_LIST_GALLERY,
+                                -> {
+                                    layout.properties.isEmpty()
+                                }
+                                LayoutScope.CATALOG_LIST_TABLE,
+                                LayoutScope.INVENTORY_LIST_TABLE,
+                                LayoutScope.CATALOG_LIST_CARD,
+                                LayoutScope.INVENTORY_LIST_CARD,
+                                -> {
+                                    layout.template.isEmpty()
+                                }
+                            }
+
+                        if (isScopeEmpty) {
+                            // If the user's layout has empty fields/properties, fall back to the built-in layout for this scope
+                            fallback.layouts.firstOrNull { it.scope == layout.scope } ?: layout
+                        } else {
+                            layout
+                        }
+                    }.toMutableList()
+
+                // Also add any scopes that are completely missing from the user's file
+                fallback.layouts.forEach { fallbackLayout ->
+                    if (mergedLayouts.none { it.scope == fallbackLayout.scope }) {
+                        mergedLayouts.add(fallbackLayout)
+                    }
                 }
 
+                parsed = parsed.copy(schemaDefinition = mergedSchema, layouts = mergedLayouts)
                 return parsed
             } catch (e: Exception) {
                 // fallback

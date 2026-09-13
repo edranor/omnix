@@ -4,9 +4,9 @@ import kotlinx.serialization.json.Json
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.DataSourceId
 import org.edranor.omnix.feature.catalog.domain.DenominationId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.SourceId
 
 fun org.edranor.omnix.database.Reference_item.toDomainModel(): ReferenceItemModel {
     return ReferenceItemModel(
@@ -29,19 +29,19 @@ fun org.edranor.omnix.database.Reference_item.toDomainModel(): ReferenceItemMode
         denominationSymbol = null,
         denominationDisplayName = null,
         denominationIsSymbolPrefix = false,
-        sourceId = source_id?.let { SourceId(it) },
-        sourceRef = source_ref,
-        majorVariantRootSourceId = major_variant_root_source_id?.let { SourceId(it) },
-        majorVariantRootSourceRef = major_variant_root_source_ref,
-        minorVariantRootSourceId = minor_variant_root_source_id?.let { SourceId(it) },
-        minorVariantRootSourceRef = minor_variant_root_source_ref,
-        overprintRootSourceId = overprint_root_source_id?.let { SourceId(it) },
-        overprintRootSourceRef = overprint_root_source_ref,
+        dataSourceId = data_source_id?.let { DataSourceId(it) },
+        dataSourceItemId = data_source_item_id,
+        majorVariantRootDataSourceId = null,
+        majorVariantRootDataSourceItemId = null,
+        minorVariantRootDataSourceId = null,
+        minorVariantRootDataSourceItemId = null,
+        overprintRootDataSourceId = null,
+        overprintRootDataSourceItemId = null,
         catalogCode = null,
         defaultCatalogName = null,
         defaultCatalogFullName = null,
-        sourceCode = null,
-        sourceFullName = null,
+        dataSourceCode = null,
+        dataSource = null,
         allCatalogs = emptyList(),
         details = parseDetailsJson(details),
     )
@@ -85,14 +85,14 @@ fun mapToDomainModel(
     denomination_symbol: String?,
     denomination_display_name: String?,
     denomination_is_symbol_prefix: Long?,
-    source_id: String?,
-    source_ref: String?,
-    major_variant_root_source_id: String?,
-    major_variant_root_source_ref: String?,
-    minor_variant_root_source_id: String?,
-    minor_variant_root_source_ref: String?,
-    overprint_root_source_id: String?,
-    overprint_root_source_ref: String?,
+    data_source_id: String?,
+    data_source_item_id: String?,
+    major_variant_root_data_source_id: String?,
+    major_variant_root_data_source_item_id: String?,
+    minor_variant_root_data_source_id: String?,
+    minor_variant_root_data_source_item_id: String?,
+    overprint_root_data_source_id: String?,
+    overprint_root_data_source_item_id: String?,
     catalog_code: String?,
     default_catalog_name: String?,
     default_catalog_full_name: String?,
@@ -124,19 +124,19 @@ fun mapToDomainModel(
         denominationSymbol = denomination_symbol,
         denominationDisplayName = denomination_display_name,
         denominationIsSymbolPrefix = denomination_is_symbol_prefix == 1L,
-        sourceId = source_id?.let { SourceId(it) },
-        sourceRef = source_ref,
-        majorVariantRootSourceId = major_variant_root_source_id?.let { SourceId(it) },
-        majorVariantRootSourceRef = major_variant_root_source_ref,
-        minorVariantRootSourceId = minor_variant_root_source_id?.let { SourceId(it) },
-        minorVariantRootSourceRef = minor_variant_root_source_ref,
-        overprintRootSourceId = overprint_root_source_id?.let { SourceId(it) },
-        overprintRootSourceRef = overprint_root_source_ref,
+        dataSourceId = data_source_id?.let { DataSourceId(it) },
+        dataSourceItemId = data_source_item_id,
+        majorVariantRootDataSourceId = major_variant_root_data_source_id?.let { DataSourceId(it) },
+        majorVariantRootDataSourceItemId = major_variant_root_data_source_item_id,
+        minorVariantRootDataSourceId = minor_variant_root_data_source_id?.let { DataSourceId(it) },
+        minorVariantRootDataSourceItemId = minor_variant_root_data_source_item_id,
+        overprintRootDataSourceId = overprint_root_data_source_id?.let { DataSourceId(it) },
+        overprintRootDataSourceItemId = overprint_root_data_source_item_id,
         catalogCode = catalog_code,
         defaultCatalogName = default_catalog_name,
         defaultCatalogFullName = default_catalog_full_name,
-        sourceCode = source_code,
-        sourceFullName = source_full_name,
+        dataSourceCode = source_code,
+        dataSource = source_full_name,
         allCatalogs =
             all_catalogs_string.split("|||").mapNotNull {
                 val parts = it.split("::")
@@ -152,115 +152,51 @@ fun mapToDomainModel(
         details = parseDetailsJson(details),
     )
 }
+typealias GetReferenceItemsPaged = org.edranor.omnix.database.Reference_item_view
+typealias SearchReferenceItemsPaged = org.edranor.omnix.database.Reference_item_view
+typealias GetMinorVariants = org.edranor.omnix.database.Reference_item_view
+typealias GetMajorVariants = org.edranor.omnix.database.Reference_item_view
+typealias GetOverprintVariants = org.edranor.omnix.database.Reference_item_view
+typealias GetReferenceItemById = org.edranor.omnix.database.Reference_item_view
+typealias GetReferenceItemsByIds = org.edranor.omnix.database.Reference_item_view
 
-fun org.edranor.omnix.database.GetReferenceItemsPaged.toDomainModel() =
+fun org.edranor.omnix.database.Reference_item_view.toDomainModel() =
     mapToDomainModel(
-        id = id, category_id = category_id, category_code = category_code, category_name = category_name, country_id = country_id,
-        country_name = country_name, country_code = country_code, country_short_name = country_short_name, title = title,
-        issue_year = issue_year, issue_date = issue_date, issue_date_num = issue_date_num, face_value = face_value,
-        face_value_num = face_value_num, denomination_id = denomination_id, denomination_name = denomination_name,
-        denomination_symbol = denomination_symbol, denomination_display_name = denomination_display_name,
-        denomination_is_symbol_prefix = denomination_is_symbol_prefix, source_id = source_id, source_ref = source_ref,
-        major_variant_root_source_id = major_variant_root_source_id, major_variant_root_source_ref = major_variant_root_source_ref,
-        minor_variant_root_source_id = minor_variant_root_source_id, minor_variant_root_source_ref = minor_variant_root_source_ref,
-        overprint_root_source_id = overprint_root_source_id, overprint_root_source_ref = overprint_root_source_ref,
-        catalog_code = catalog_code, default_catalog_name = default_catalog_name, default_catalog_full_name = default_catalog_full_name,
-        source_code = source_code, source_full_name = source_full_name, all_catalogs_string = all_catalogs_string,
-        primary_image_path = primary_image_path, alt_image_path = alt_image_path, all_images_string = all_images_string, details = details,
-    )
-
-fun org.edranor.omnix.database.SearchReferenceItemsPaged.toDomainModel() =
-    mapToDomainModel(
-        id = id, category_id = category_id, category_code = category_code, category_name = category_name, country_id = country_id,
-        country_name = country_name, country_code = country_code, country_short_name = country_short_name, title = title,
-        issue_year = issue_year, issue_date = issue_date, issue_date_num = issue_date_num, face_value = face_value,
-        face_value_num = face_value_num, denomination_id = denomination_id, denomination_name = denomination_name,
-        denomination_symbol = denomination_symbol, denomination_display_name = denomination_display_name,
-        denomination_is_symbol_prefix = denomination_is_symbol_prefix, source_id = source_id, source_ref = source_ref,
-        major_variant_root_source_id = major_variant_root_source_id, major_variant_root_source_ref = major_variant_root_source_ref,
-        minor_variant_root_source_id = minor_variant_root_source_id, minor_variant_root_source_ref = minor_variant_root_source_ref,
-        overprint_root_source_id = overprint_root_source_id, overprint_root_source_ref = overprint_root_source_ref,
-        catalog_code = catalog_code, default_catalog_name = default_catalog_name, default_catalog_full_name = default_catalog_full_name,
-        source_code = source_code, source_full_name = source_full_name, all_catalogs_string = all_catalogs_string,
-        primary_image_path = primary_image_path, alt_image_path = alt_image_path, all_images_string = all_images_string, details = details,
-    )
-
-fun org.edranor.omnix.database.GetMinorVariants.toDomainModel() =
-    mapToDomainModel(
-        id = id, category_id = category_id, category_code = category_code, category_name = category_name, country_id = country_id,
-        country_name = country_name, country_code = country_code, country_short_name = country_short_name, title = title,
-        issue_year = issue_year, issue_date = issue_date, issue_date_num = issue_date_num, face_value = face_value,
-        face_value_num = face_value_num, denomination_id = denomination_id, denomination_name = denomination_name,
-        denomination_symbol = denomination_symbol, denomination_display_name = denomination_display_name,
-        denomination_is_symbol_prefix = denomination_is_symbol_prefix, source_id = source_id, source_ref = source_ref,
-        major_variant_root_source_id = major_variant_root_source_id, major_variant_root_source_ref = major_variant_root_source_ref,
-        minor_variant_root_source_id = minor_variant_root_source_id, minor_variant_root_source_ref = minor_variant_root_source_ref,
-        overprint_root_source_id = overprint_root_source_id, overprint_root_source_ref = overprint_root_source_ref,
-        catalog_code = catalog_code, default_catalog_name = default_catalog_name, default_catalog_full_name = default_catalog_full_name,
-        source_code = source_code, source_full_name = source_full_name, all_catalogs_string = all_catalogs_string,
-        primary_image_path = primary_image_path, alt_image_path = alt_image_path, all_images_string = all_images_string, details = details,
-    )
-
-fun org.edranor.omnix.database.GetMajorVariants.toDomainModel() =
-    mapToDomainModel(
-        id = id, category_id = category_id, category_code = category_code, category_name = category_name, country_id = country_id,
-        country_name = country_name, country_code = country_code, country_short_name = country_short_name, title = title,
-        issue_year = issue_year, issue_date = issue_date, issue_date_num = issue_date_num, face_value = face_value,
-        face_value_num = face_value_num, denomination_id = denomination_id, denomination_name = denomination_name,
-        denomination_symbol = denomination_symbol, denomination_display_name = denomination_display_name,
-        denomination_is_symbol_prefix = denomination_is_symbol_prefix, source_id = source_id, source_ref = source_ref,
-        major_variant_root_source_id = major_variant_root_source_id, major_variant_root_source_ref = major_variant_root_source_ref,
-        minor_variant_root_source_id = minor_variant_root_source_id, minor_variant_root_source_ref = minor_variant_root_source_ref,
-        overprint_root_source_id = overprint_root_source_id, overprint_root_source_ref = overprint_root_source_ref,
-        catalog_code = catalog_code, default_catalog_name = default_catalog_name, default_catalog_full_name = default_catalog_full_name,
-        source_code = source_code, source_full_name = source_full_name, all_catalogs_string = all_catalogs_string,
-        primary_image_path = primary_image_path, alt_image_path = alt_image_path, all_images_string = all_images_string, details = details,
-    )
-
-fun org.edranor.omnix.database.GetOverprintVariants.toDomainModel() =
-    mapToDomainModel(
-        id = id, category_id = category_id, category_code = category_code, category_name = category_name, country_id = country_id,
-        country_name = country_name, country_code = country_code, country_short_name = country_short_name, title = title,
-        issue_year = issue_year, issue_date = issue_date, issue_date_num = issue_date_num, face_value = face_value,
-        face_value_num = face_value_num, denomination_id = denomination_id, denomination_name = denomination_name,
-        denomination_symbol = denomination_symbol, denomination_display_name = denomination_display_name,
-        denomination_is_symbol_prefix = denomination_is_symbol_prefix, source_id = source_id, source_ref = source_ref,
-        major_variant_root_source_id = major_variant_root_source_id, major_variant_root_source_ref = major_variant_root_source_ref,
-        minor_variant_root_source_id = minor_variant_root_source_id, minor_variant_root_source_ref = minor_variant_root_source_ref,
-        overprint_root_source_id = overprint_root_source_id, overprint_root_source_ref = overprint_root_source_ref,
-        catalog_code = catalog_code, default_catalog_name = default_catalog_name, default_catalog_full_name = default_catalog_full_name,
-        source_code = source_code, source_full_name = source_full_name, all_catalogs_string = all_catalogs_string,
-        primary_image_path = primary_image_path, alt_image_path = alt_image_path, all_images_string = all_images_string, details = details,
-    )
-
-fun org.edranor.omnix.database.GetReferenceItemById.toDomainModel() =
-    mapToDomainModel(
-        id = id, category_id = category_id, category_code = category_code, category_name = category_name, country_id = country_id,
-        country_name = country_name, country_code = country_code, country_short_name = country_short_name, title = title,
-        issue_year = issue_year, issue_date = issue_date, issue_date_num = issue_date_num, face_value = face_value,
-        face_value_num = face_value_num, denomination_id = denomination_id, denomination_name = denomination_name,
-        denomination_symbol = denomination_symbol, denomination_display_name = denomination_display_name,
-        denomination_is_symbol_prefix = denomination_is_symbol_prefix, source_id = source_id, source_ref = source_ref,
-        major_variant_root_source_id = major_variant_root_source_id, major_variant_root_source_ref = major_variant_root_source_ref,
-        minor_variant_root_source_id = minor_variant_root_source_id, minor_variant_root_source_ref = minor_variant_root_source_ref,
-        overprint_root_source_id = overprint_root_source_id, overprint_root_source_ref = overprint_root_source_ref,
-        catalog_code = catalog_code, default_catalog_name = default_catalog_name, default_catalog_full_name = default_catalog_full_name,
-        source_code = source_code, source_full_name = source_full_name, all_catalogs_string = all_catalogs_string,
-        primary_image_path = primary_image_path, alt_image_path = alt_image_path, all_images_string = all_images_string, details = details,
-    )
-
-fun org.edranor.omnix.database.GetReferenceItemsByIds.toDomainModel() =
-    mapToDomainModel(
-        id = id, category_id = category_id, category_code = category_code, category_name = category_name, country_id = country_id,
-        country_name = country_name, country_code = country_code, country_short_name = country_short_name, title = title,
-        issue_year = issue_year, issue_date = issue_date, issue_date_num = issue_date_num, face_value = face_value,
-        face_value_num = face_value_num, denomination_id = denomination_id, denomination_name = denomination_name,
-        denomination_symbol = denomination_symbol, denomination_display_name = denomination_display_name,
-        denomination_is_symbol_prefix = denomination_is_symbol_prefix, source_id = source_id, source_ref = source_ref,
-        major_variant_root_source_id = major_variant_root_source_id, major_variant_root_source_ref = major_variant_root_source_ref,
-        minor_variant_root_source_id = minor_variant_root_source_id, minor_variant_root_source_ref = minor_variant_root_source_ref,
-        overprint_root_source_id = overprint_root_source_id, overprint_root_source_ref = overprint_root_source_ref,
-        catalog_code = catalog_code, default_catalog_name = default_catalog_name, default_catalog_full_name = default_catalog_full_name,
-        source_code = source_code, source_full_name = source_full_name, all_catalogs_string = all_catalogs_string,
-        primary_image_path = primary_image_path, alt_image_path = alt_image_path, all_images_string = all_images_string, details = details,
+        id = id,
+        category_id = category_id,
+        category_code = category_code,
+        category_name = category_name,
+        country_id = country_id,
+        country_name = country_name,
+        country_code = country_code,
+        country_short_name = country_short_name,
+        title = title,
+        issue_year = issue_year,
+        issue_date = issue_date,
+        issue_date_num = issue_date_num,
+        face_value = face_value,
+        face_value_num = face_value_num,
+        denomination_id = denomination_id,
+        denomination_name = denomination_name,
+        denomination_symbol = denomination_symbol,
+        denomination_display_name = denomination_display_name,
+        denomination_is_symbol_prefix = denomination_is_symbol_prefix,
+        data_source_id = data_source_id,
+        data_source_item_id = data_source_item_id,
+        major_variant_root_data_source_id = major_variant_root_data_source_id,
+        major_variant_root_data_source_item_id = major_variant_root_data_source_item_id,
+        minor_variant_root_data_source_id = minor_variant_root_data_source_id,
+        minor_variant_root_data_source_item_id = minor_variant_root_data_source_item_id,
+        overprint_root_data_source_id = overprint_root_data_source_id,
+        overprint_root_data_source_item_id = overprint_root_data_source_item_id,
+        catalog_code = catalog_code,
+        default_catalog_name = default_catalog_name,
+        default_catalog_full_name = default_catalog_full_name,
+        source_code = source_code,
+        source_full_name = source_full_name,
+        all_catalogs_string = all_catalogs_string,
+        primary_image_path = primary_image_path,
+        alt_image_path = alt_image_path,
+        all_images_string = all_images_string,
+        details = details,
     )

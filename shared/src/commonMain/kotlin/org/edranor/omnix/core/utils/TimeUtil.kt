@@ -17,4 +17,9 @@
 
 package org.edranor.omnix.core.utils
 
+/**
+ * Returns a formatted timestamp string representing the current system date and time.
+ *
+ * @return Current timestamp formatted as a string.
+ */
 expect fun getFormattedTimestamp(): String

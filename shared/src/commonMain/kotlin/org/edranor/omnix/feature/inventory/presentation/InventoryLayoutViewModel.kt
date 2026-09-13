@@ -2,13 +2,23 @@ package org.edranor.omnix.feature.inventory.presentation
 
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
-import org.edranor.omnix.data.repository.DatabaseSettingsRepository
-import org.edranor.omnix.data.repository.SettingsRepository
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
+import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.presentation.BaseLayoutViewModel
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.ui.components.table.TableColumn
 
+/**
+ * ViewModel managing layout configuration and column customizations for inventory views
+ * (inventory table, card, gallery, details, and edit dialogs).
+ *
+ * @param settingsRepository Repository for global application settings.
+ * @param databaseSettingsRepository Repository for database-backed settings.
+ * @param repository Repository for catalog items.
+ * @param categoriesRepository Repository for category definitions.
+ * @param coreSchemaManager Manager resolving core schema fields and rules.
+ */
 class InventoryLayoutViewModel(
     settingsRepository: SettingsRepository?,
     databaseSettingsRepository: DatabaseSettingsRepository?,
@@ -39,6 +49,9 @@ class InventoryLayoutViewModel(
         }
     }
 
+    /**
+     * Manager coordinating layout state mutations and persistence across inventory scopes.
+     */
     val layoutManager =
         org.edranor.omnix.ui.components.table.LayoutStateManager(
             state = _state,

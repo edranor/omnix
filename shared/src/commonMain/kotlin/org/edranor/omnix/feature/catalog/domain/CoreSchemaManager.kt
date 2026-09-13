@@ -2,8 +2,8 @@ package org.edranor.omnix.feature.catalog.domain
 
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.edranor.omnix.data.repository.DatabaseSettingsRepository
-import org.edranor.omnix.data.repository.SettingsRepository
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
+import org.edranor.omnix.domain.repository.SettingsRepository
 
 private fun migrateLegacySchema(schema: List<FieldDefinition>): List<FieldDefinition> {
     var modified = false
@@ -18,18 +18,31 @@ private fun migrateLegacySchema(schema: List<FieldDefinition>): List<FieldDefini
                         it.name.replace(" ", "_").equals(legacyName.replace(" ", "_"), ignoreCase = true)
                 }
 
-            if (defaultField != null && (field.name != defaultField.name || field.core_mapping != defaultField.core_mapping)) {
+            val definitionChanged =
+                defaultField != null &&
+                    (field.name != defaultField.name || field.core_mapping != defaultField.core_mapping)
+            val readOnlyChanged = defaultField?.read_only == true && !field.read_only
+
+            if (definitionChanged || readOnlyChanged) {
                 modified = true
                 field.copy(
                     name = defaultField.name,
                     core_mapping = defaultField.core_mapping,
+                    read_only = if (defaultField.read_only) true else field.read_only,
                 )
             } else {
                 field
             }
         }
 
-    return newSchema
+    val existingMappings = newSchema.mapNotNull { it.core_mapping?.lowercase() }.toSet()
+    val existingNames = newSchema.map { it.name.lowercase() }.toSet()
+    val missingDefaults =
+        CoreSchemaManager.DEFAULT_SCHEMA.filter { defaultField ->
+            (defaultField.core_mapping == null || defaultField.core_mapping.lowercase() !in existingMappings) &&
+                defaultField.name.lowercase() !in existingNames
+        }
+    return if (missingDefaults.isNotEmpty()) newSchema + missingDefaults else newSchema
 }
 
 class CoreSchemaManager(
@@ -165,7 +178,12 @@ class CoreSchemaManager(
         val mapped =
             schema.map { field ->
                 val normName = field.name
-                val coreField = coreSchema.find { it.name.replace("_", " ").equals(normName.replace("_", " "), ignoreCase = true) }
+                val coreField =
+                    coreSchema.find {
+                        it.name.replace("_", " ").equals(normName.replace("_", " "), ignoreCase = true) ||
+                            it.matches(normName) ||
+                            it.core_mapping?.equals(normName, ignoreCase = true) == true
+                    }
                 // Ensure exact case from core schema
                 field.copy(
                     name = coreField?.name ?: normName,
@@ -174,6 +192,7 @@ class CoreSchemaManager(
                             it.isNotBlank() && !it.equals(field.name, ignoreCase = true)
                         } ?: coreField?.label ?: field.label,
                     core_mapping = coreField?.core_mapping ?: field.core_mapping,
+                    read_only = if (coreField?.read_only == true) true else field.read_only,
                 )
             }
 
@@ -248,16 +267,37 @@ class CoreSchemaManager(
                     core_mapping = "issued",
                 ),
                 FieldDefinition(
-                    "Source ID",
-                    "Source ID",
+                    "Data Source Item ID",
+                    "Data Source Item ID",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
-                    core_mapping = "source_ref",
+                    core_mapping = "data_source_item_id",
+                    import_aliases =
+                        listOf(
+                            "data_source_item_id", "data source item id", "data_source_id", "data source id",
+                            "source_ref", "source_id", "source id", "source ref", "sourceid", "sourceref",
+                        ),
+                ),
+                FieldDefinition(
+                    name = "Item UUID",
+                    label = "Item UUID",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "id",
+                    read_only = true,
+                    import_aliases = listOf("id", "uuid", "item_uuid", "item uuid", "item id", "item_id"),
                 ),
                 FieldDefinition(
                     "Data Source",
                     "Data Source",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                     core_mapping = "data_source",
+                    import_aliases = listOf("data_source", "data source", "source", "source name"),
+                ),
+                FieldDefinition(
+                    "Data Source Code",
+                    "Data Source Code",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "data_source_code",
+                    import_aliases = listOf("data_source_code", "data source code", "source_code", "source code"),
                 ),
                 FieldDefinition(
                     "Publisher",

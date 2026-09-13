@@ -17,6 +17,12 @@
 
 package org.edranor.omnix.feature.reports.domain
 
+/**
+ * Result data model returned after executing an AlbumEasy PDF generation process.
+ *
+ * @property success Whether the PDF compilation was successful.
+ * @property message Process output or error diagnostic message.
+ */
 data class AlbumEasyResult(
     val success: Boolean,
     val message: String? = null,

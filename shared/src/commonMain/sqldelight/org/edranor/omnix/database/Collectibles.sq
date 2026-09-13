@@ -84,22 +84,22 @@ CREATE TABLE reference_item (
     face_value_num REAL CHECK (face_value_num >= 0),
     denomination_id TEXT REFERENCES country_denomination(id) ON DELETE SET NULL,
     
-    source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
-    source_ref TEXT,
-    
-    -- Loose References (Store source refs here, NO foreign key constraints for the ref)
-    major_variant_root_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
-    major_variant_root_source_ref TEXT,
-    minor_variant_root_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
-    minor_variant_root_source_ref TEXT,
-    overprint_root_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
-    overprint_root_source_ref TEXT,
+    data_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
+    data_source_item_id TEXT,
     
     details TEXT DEFAULT '{}',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
     
-    UNIQUE (source_id, source_ref)
+    UNIQUE (data_source_id, data_source_item_id)
+);
+
+CREATE TABLE reference_item_variant (
+    reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+    variant_type TEXT NOT NULL CHECK (variant_type IN ('MAJOR', 'MINOR', 'OVERPRINT')),
+    root_data_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
+    root_data_source_item_id TEXT NOT NULL,
+    PRIMARY KEY (reference_item_id, variant_type)
 );
 
 CREATE TABLE publisher (
@@ -143,12 +143,63 @@ CREATE TABLE inventory_item_image (
 );
 
 CREATE INDEX idx_reference_item_year ON reference_item(json_extract(details, '$.issue_year'));
-CREATE INDEX idx_reference_item_major_variant ON reference_item(major_variant_root_source_ref);
-CREATE INDEX idx_reference_item_minor_variant ON reference_item(minor_variant_root_source_ref);
-CREATE INDEX idx_reference_item_overprint ON reference_item(overprint_root_source_ref);
 CREATE INDEX idx_reference_item_category ON reference_item(category_id);
 CREATE INDEX idx_reference_item_country ON reference_item(country_id);
 CREATE INDEX idx_reference_item_denomination ON reference_item(denomination_id);
+CREATE INDEX idx_reference_item_variant_root ON reference_item_variant(variant_type, root_data_source_id, root_data_source_item_id);
+
+CREATE VIEW reference_item_view AS
+SELECT
+    c.id,
+    c.category_id,
+    c.country_id,
+    c.title,
+    c.issue_year,
+    c.issue_date,
+    c.issue_date_num,
+    c.face_value,
+    c.face_value_num,
+    c.denomination_id,
+    c.data_source_id,
+    c.data_source_item_id,
+    riv_major.root_data_source_id AS major_variant_root_data_source_id,
+    riv_major.root_data_source_item_id AS major_variant_root_data_source_item_id,
+    riv_minor.root_data_source_id AS minor_variant_root_data_source_id,
+    riv_minor.root_data_source_item_id AS minor_variant_root_data_source_item_id,
+    riv_overprint.root_data_source_id AS overprint_root_data_source_id,
+    riv_overprint.root_data_source_item_id AS overprint_root_data_source_item_id,
+    c.details,
+    c.created_at,
+    c.updated_at,
+    cs.code AS category_code,
+    cs.name AS category_name,
+    co.name AS country_name,
+    co.code AS country_code,
+    co.short_name AS country_short_name,
+    icc.code_value AS catalog_code,
+    cat.code AS default_catalog_name,
+    cat.name AS default_catalog_full_name,
+    COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string,
+    ds.code AS source_code,
+    ds.name AS source_full_name,
+    cd.name AS denomination_name,
+    cd.symbol AS denomination_symbol,
+    cd.display_name AS denomination_display_name,
+    cd.is_symbol_prefix AS denomination_is_symbol_prefix,
+    NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path,
+    NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path,
+    COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
+FROM reference_item c
+LEFT JOIN country co ON c.country_id = co.id
+LEFT JOIN category_schema cs ON cs.id = c.category_id
+LEFT JOIN data_source ds ON ds.id = c.data_source_id
+LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
+LEFT JOIN reference_item_variant riv_major ON riv_major.reference_item_id = c.id AND riv_major.variant_type = 'MAJOR'
+LEFT JOIN reference_item_variant riv_minor ON riv_minor.reference_item_id = c.id AND riv_minor.variant_type = 'MINOR'
+LEFT JOIN reference_item_variant riv_overprint ON riv_overprint.reference_item_id = c.id AND riv_overprint.variant_type = 'OVERPRINT';
 
 -- ==============================================================================
 -- 2. INVENTORY LAYER (Physical Items & Storage)
@@ -245,6 +296,160 @@ CREATE TABLE page_element (
 CREATE INDEX idx_page_element_inventory ON page_element(inventory_item_id);
 CREATE INDEX idx_location_parent ON location(parent_location_id);
 CREATE INDEX idx_printable_page_album ON printable_page(album_id);
+CREATE INDEX idx_location_album ON location(printable_album_id);
+
+CREATE VIEW inventory_item_location_view AS
+SELECT
+    iilq.inventory_item_id,
+    loc.id AS location_id,
+    loc.name AS location_name,
+    iilq.quantity,
+    loc.parent_location_id,
+    loc.type,
+    loc.printable_album_id,
+    loc.created_at
+FROM inventory_item_location_quantity iilq
+JOIN location loc ON iilq.location_id = loc.id
+WHERE loc.printable_album_id IS NULL
+UNION ALL
+SELECT
+    pe.inventory_item_id,
+    loc.id AS location_id,
+    loc.name AS location_name,
+    1 AS quantity,
+    loc.parent_location_id,
+    loc.type,
+    loc.printable_album_id,
+    loc.created_at
+FROM page_element pe
+JOIN printable_page pp ON pe.page_id = pp.id
+JOIN printable_album pa ON pp.album_id = pa.id
+JOIN location loc ON loc.printable_album_id = pa.id
+WHERE pe.inventory_item_id IS NOT NULL;
+
+CREATE VIEW inventory_item_view AS
+SELECT
+    i.id,
+    i.reference_item_id,
+    i.condition_id,
+    i.status,
+    i.purchase_price,
+    i.acquisition_date,
+    i.custom_attributes,
+    i.created_at,
+    cond.code AS condition_code,
+    cond.description AS condition_description,
+    riv.title,
+    riv.category_id,
+    riv.country_name,
+    riv.issue_year,
+    riv.primary_image_path,
+    COALESCE(
+        (SELECT GROUP_CONCAT(loc.location_id || '::' || COALESCE(loc.location_name, '') || '::' || loc.quantity, '|||')
+         FROM inventory_item_location_view loc
+         WHERE loc.inventory_item_id = i.id),
+        ''
+    ) AS locations_string
+FROM inventory_item i
+LEFT JOIN condition_grade cond ON i.condition_id = cond.id
+LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
+
+CREATE VIEW category_summary_view AS
+SELECT 
+    cs.id,
+    cs.code,
+    cs.name,
+    cs.ui_schema,
+    cs.validation_schema,
+    cs.schema_definition,
+    cs.inventory_schema_definition,
+    cs.default_publisher_id,
+    cs.created_at,
+    COUNT(DISTINCT ri.id) AS total_reference_items,
+    COUNT(DISTINCT ii.id) AS total_inventory_items,
+    COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN 1 ELSE 0 END), 0) AS owned_count,
+    COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count
+FROM category_schema cs
+LEFT JOIN reference_item ri ON ri.category_id = cs.id
+LEFT JOIN inventory_item ii ON ii.reference_item_id = ri.id
+GROUP BY cs.id;
+
+CREATE VIEW printable_page_element_view AS
+SELECT 
+    pe.id,
+    pe.page_id,
+    pe.sequence,
+    pe.element_type,
+    pe.inventory_item_id,
+    pe.reference_item_id,
+    pe.width,
+    pe.text_content,
+    pe.text_alignment,
+    pe.h_position,
+    pe.v_position,
+    ri.title AS reference_title,
+    ri.issue_year AS reference_year,
+    ri.issue_date AS reference_date,
+    ri.face_value AS reference_face_value,
+    ri.country_name AS reference_country_name,
+    ri.primary_image_path AS reference_image_path,
+    ii.status AS inventory_status,
+    ii.purchase_price AS inventory_purchase_price,
+    cg.code AS condition_code,
+    cg.description AS condition_description
+FROM page_element pe
+LEFT JOIN reference_item_view ri ON pe.reference_item_id = ri.id
+LEFT JOIN inventory_item ii ON pe.inventory_item_id = ii.id
+LEFT JOIN condition_grade cg ON ii.condition_id = cg.id;
+
+CREATE VIEW country_summary_view AS
+SELECT 
+    c.id,
+    c.name,
+    c.code,
+    c.short_name,
+    c.created_at,
+    COUNT(DISTINCT ri.id) AS total_reference_items,
+    COUNT(DISTINCT ii.id) AS total_inventory_items,
+    COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN 1 ELSE 0 END), 0) AS owned_count,
+    COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count
+FROM country c
+LEFT JOIN reference_item ri ON ri.country_id = c.id
+LEFT JOIN inventory_item ii ON ii.reference_item_id = ri.id
+GROUP BY c.id;
+
+CREATE VIEW publisher_summary_view AS
+SELECT 
+    p.id,
+    p.code,
+    p.name,
+    COUNT(DISTINCT ripc.reference_item_id) AS total_reference_items,
+    COUNT(DISTINCT ii.id) AS total_inventory_items,
+    COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN 1 ELSE 0 END), 0) AS owned_count,
+    COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count
+FROM publisher p
+LEFT JOIN reference_item_publisher_code ripc ON ripc.publisher_id = p.id
+LEFT JOIN inventory_item ii ON ii.reference_item_id = ripc.reference_item_id
+GROUP BY p.id;
+
+CREATE VIEW location_view AS
+SELECT 
+    l.id,
+    l.parent_location_id,
+    l.type,
+    l.name,
+    l.printable_album_id,
+    l.created_at,
+    p1.name AS parent_name,
+    CASE 
+        WHEN p2.name IS NOT NULL THEN p2.name || ' > ' || p1.name || ' > ' || l.name
+        WHEN p1.name IS NOT NULL THEN p1.name || ' > ' || l.name
+        ELSE l.name
+    END AS full_path
+FROM location l
+LEFT JOIN location p1 ON l.parent_location_id = p1.id
+LEFT JOIN location p2 ON p1.parent_location_id = p2.id;
+
 
 -- ==============================================================================
 -- BASIC QUERIES
@@ -274,6 +479,15 @@ DELETE FROM category_schema WHERE id = ?;
 countCategoryItems:
 SELECT COUNT(*) FROM reference_item WHERE category_id = ?;
 
+getAllCategorySummaries:
+SELECT * FROM category_summary_view ORDER BY name ASC;
+
+getCategorySummaryById:
+SELECT * FROM category_summary_view WHERE id = ?;
+
+getCategorySummaryByCode:
+SELECT * FROM category_summary_view WHERE code = ?;
+
 -- data_source
 
 insertDataSource:
@@ -290,7 +504,7 @@ deleteDataSource:
 DELETE FROM data_source WHERE id = ?;
 
 countDataSourceItems:
-SELECT COUNT(*) FROM reference_item WHERE source_id = ?;
+SELECT COUNT(*) FROM reference_item WHERE data_source_id = ?;
 
 -- condition_grade
 
@@ -329,6 +543,12 @@ DELETE FROM country WHERE id = ?;
 
 countCountryItems:
 SELECT COUNT(*) FROM reference_item WHERE country_id = ?;
+
+getAllCountrySummaries:
+SELECT * FROM country_summary_view ORDER BY name ASC;
+
+getCountrySummaryById:
+SELECT * FROM country_summary_view WHERE id = ?;
 
 insertCountry:
 INSERT INTO country (id, name, code, short_name)
@@ -386,15 +606,17 @@ SELECT * FROM reference_item WHERE denomination_id = ?;
 updateReferenceItem:
 UPDATE reference_item 
 SET title = ?, issue_year = ?, issue_date = ?, issue_date_num = ?, face_value = ?, face_value_num = ?, denomination_id = ?, details = ?, 
-    major_variant_root_source_id = ?, major_variant_root_source_ref = ?,
-    minor_variant_root_source_id = ?, minor_variant_root_source_ref = ?,
-    overprint_root_source_id = ?, overprint_root_source_ref = ?,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = ?;
 
+updateReferenceItemCountry:
+UPDATE reference_item
+SET country_id = ?, updated_at = CURRENT_TIMESTAMP
+WHERE id = ?;
+
 insertReferenceItem:
-INSERT INTO reference_item (id, category_id, country_id, title, issue_year, issue_date, issue_date_num, face_value, face_value_num, denomination_id, source_id, source_ref, major_variant_root_source_id, major_variant_root_source_ref, minor_variant_root_source_id, minor_variant_root_source_ref, overprint_root_source_id, overprint_root_source_ref, details)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO reference_item (id, category_id, country_id, title, issue_year, issue_date, issue_date_num, face_value, face_value_num, denomination_id, data_source_id, data_source_item_id, details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     category_id = excluded.category_id,
     country_id = excluded.country_id,
@@ -405,21 +627,31 @@ ON CONFLICT(id) DO UPDATE SET
     face_value = excluded.face_value,
     face_value_num = excluded.face_value_num,
     denomination_id = excluded.denomination_id,
-    source_id = excluded.source_id,
-    source_ref = excluded.source_ref,
-    major_variant_root_source_id = excluded.major_variant_root_source_id,
-    major_variant_root_source_ref = excluded.major_variant_root_source_ref,
-    minor_variant_root_source_id = excluded.minor_variant_root_source_id,
-    minor_variant_root_source_ref = excluded.minor_variant_root_source_ref,
-    overprint_root_source_id = excluded.overprint_root_source_id,
-    overprint_root_source_ref = excluded.overprint_root_source_ref,
+    data_source_id = excluded.data_source_id,
+    data_source_item_id = excluded.data_source_item_id,
     details = excluded.details;
 
+insertReferenceItemVariant:
+INSERT OR REPLACE INTO reference_item_variant (reference_item_id, variant_type, root_data_source_id, root_data_source_item_id)
+VALUES (?, ?, ?, ?);
+
+deleteReferenceItemVariants:
+DELETE FROM reference_item_variant WHERE reference_item_id = ?;
+
+deleteReferenceItemVariantByType:
+DELETE FROM reference_item_variant WHERE reference_item_id = ? AND variant_type = ?;
+
+getReferenceItemVariants:
+SELECT * FROM reference_item_variant WHERE reference_item_id = ?;
+
 getReferenceItemIdBySource:
-SELECT id FROM reference_item WHERE source_id = ? AND source_ref = ? LIMIT 1;
+SELECT id FROM reference_item WHERE data_source_id = ? AND data_source_item_id = ? LIMIT 1;
+
+getReferenceItemByDataSourceItemId:
+SELECT id, category_id FROM reference_item WHERE data_source_item_id = ? LIMIT 1;
 
 getReferenceItemBySourceRef:
-SELECT id, category_id FROM reference_item WHERE source_ref = ? LIMIT 1;
+SELECT id, category_id FROM reference_item WHERE data_source_item_id = ? LIMIT 1;
 
 countReferenceItems:
 SELECT COUNT(*) FROM reference_item_publisher_code WHERE publisher_id = ?;
@@ -450,6 +682,12 @@ UPDATE publisher SET code = ?, name = ? WHERE id = ?;
 deletePublisher:
 DELETE FROM publisher WHERE id = ?;
 
+getAllPublisherSummaries:
+SELECT * FROM publisher_summary_view ORDER BY name ASC;
+
+getPublisherSummaryById:
+SELECT * FROM publisher_summary_view WHERE id = ?;
+
 insertPublisherCode:
 INSERT OR REPLACE INTO reference_item_publisher_code (reference_item_id, publisher_id, code_value)
 VALUES (?, ?, ?);
@@ -462,21 +700,14 @@ DELETE FROM reference_item_publisher_code WHERE reference_item_id = ? AND publis
 
 getAllReferenceItems:
 SELECT *
-FROM reference_item
+FROM reference_item_view
 LIMIT :limit OFFSET :offset;
 
 getReferenceItemsPaged:
-SELECT c.*, cs.code AS category_code, cs.name AS category_name, co.name AS country_name, co.code AS country_code, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cat.name AS default_catalog_full_name, COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string, ds.code AS source_code, ds.name AS source_full_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path, COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
-FROM reference_item c
-LEFT JOIN country co ON c.country_id = co.id
-LEFT JOIN category_schema cs ON cs.id = c.category_id
-LEFT JOIN data_source ds ON ds.id = c.source_id
-LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-WHERE (:categoryId IS NULL OR c.category_id = :categoryId)
-ORDER BY c.issue_year ASC, c.title ASC
+SELECT *
+FROM reference_item_view
+WHERE (:categoryId IS NULL OR category_id = :categoryId)
+ORDER BY issue_year ASC, title ASC
 LIMIT :limit OFFSET :offset;
 
 getReferenceItemsCount:
@@ -484,63 +715,38 @@ SELECT COUNT(*) FROM reference_item
 WHERE (:categoryId IS NULL OR category_id = :categoryId);
 
 searchReferenceItemsPaged:
-SELECT c.*, cs.code AS category_code, cs.name AS category_name, co.name AS country_name, co.code AS country_code, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cat.name AS default_catalog_full_name, COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string, ds.code AS source_code, ds.name AS source_full_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path, COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
-FROM reference_item c
-LEFT JOIN country co ON c.country_id = co.id
-LEFT JOIN category_schema cs ON cs.id = c.category_id
-LEFT JOIN data_source ds ON ds.id = c.source_id
-LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-WHERE ((:categoryId IS NULL OR c.category_id = :categoryId) AND (
-   c.title LIKE '%' || :query || '%' OR
-   c.issue_year LIKE '%' || :query || '%' OR
-   co.name LIKE '%' || :query || '%' OR
-   icc.code_value LIKE '%' || :query || '%'
+SELECT *
+FROM reference_item_view
+WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (
+   title LIKE '%' || :query || '%' OR
+   issue_year LIKE '%' || :query || '%' OR
+   country_name LIKE '%' || :query || '%' OR
+   catalog_code LIKE '%' || :query || '%'
 ))
-ORDER BY c.issue_year ASC, c.title ASC
+ORDER BY issue_year ASC, title ASC
 LIMIT :limit OFFSET :offset;
 
 
 searchReferenceItemsCount:
 SELECT COUNT(*) 
-FROM reference_item c
-LEFT JOIN country co ON c.country_id = co.id
-LEFT JOIN category_schema cs ON cs.id = c.category_id
-LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-WHERE ((:categoryId IS NULL OR c.category_id = :categoryId) AND (
-   c.title LIKE '%' || :query || '%' OR
-   c.issue_year LIKE '%' || :query || '%' OR
-   co.name LIKE '%' || :query || '%' OR
-   icc.code_value LIKE '%' || :query || '%'
+FROM reference_item_view
+WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (
+   title LIKE '%' || :query || '%' OR
+   issue_year LIKE '%' || :query || '%' OR
+   country_name LIKE '%' || :query || '%' OR
+   catalog_code LIKE '%' || :query || '%'
 ));
 
 getReferenceItemById:
-SELECT c.*, cs.code AS category_code, cs.name AS category_name, co.name AS country_name, co.code AS country_code, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cat.name AS default_catalog_full_name, COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string, ds.code AS source_code, ds.name AS source_full_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path, COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
-FROM reference_item c
-LEFT JOIN country co ON c.country_id = co.id
-LEFT JOIN category_schema cs ON cs.id = c.category_id
-LEFT JOIN data_source ds ON ds.id = c.source_id
-LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-WHERE c.id = ?;
+SELECT *
+FROM reference_item_view
+WHERE id = ?;
 
 getReferenceItemsByIds:
-SELECT c.*, cs.code AS category_code, cs.name AS category_name, co.name AS country_name, co.code AS country_code, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cat.name AS default_catalog_full_name, COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string, ds.code AS source_code, ds.name AS source_full_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path, COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
-FROM reference_item c
-LEFT JOIN country co ON c.country_id = co.id
-LEFT JOIN category_schema cs ON cs.id = c.category_id
-LEFT JOIN data_source ds ON ds.id = c.source_id
-LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-WHERE c.id IN ?
-ORDER BY c.issue_year ASC, c.title ASC;
+SELECT *
+FROM reference_item_view
+WHERE id IN ?
+ORDER BY issue_year ASC, title ASC;
 
 deleteReferenceItem:
 DELETE FROM reference_item WHERE id = ?;
@@ -551,29 +757,53 @@ VALUES (?, ?, ?, ?, ?, ?, ?);
 
 getInventoryItemsForReferenceItem:
 SELECT *
-FROM inventory_item
+FROM inventory_item_view
 WHERE reference_item_id = ?;
 
 getUnmountedOwnedInventoryItemsForReferenceItem:
 SELECT *
-FROM inventory_item
+FROM inventory_item_view
 WHERE reference_item_id = ? 
   AND status = 'OWNED'
   AND id NOT IN (SELECT inventory_item_id FROM page_element WHERE inventory_item_id IS NOT NULL);
 
 getAllInventoryItems:
 SELECT *
-FROM inventory_item;
+FROM inventory_item_view;
 
 getInventoryItemById:
 SELECT *
-FROM inventory_item
+FROM inventory_item_view
 WHERE id = :id;
 
 getInventoryItemsByIds:
 SELECT *
-FROM inventory_item
+FROM inventory_item_view
 WHERE id IN ?;
+
+searchInventoryItemsPaged:
+SELECT *
+FROM inventory_item_view
+WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (
+    :query = '' OR
+    id LIKE '%' || :query || '%' OR
+    title LIKE '%' || :query || '%' OR
+    country_name LIKE '%' || :query || '%' OR
+    issue_year LIKE '%' || :query || '%'
+))
+ORDER BY id ASC
+LIMIT :limit OFFSET :offset;
+
+searchInventoryItemsCount:
+SELECT COUNT(*)
+FROM inventory_item_view
+WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (
+    :query = '' OR
+    id LIKE '%' || :query || '%' OR
+    title LIKE '%' || :query || '%' OR
+    country_name LIKE '%' || :query || '%' OR
+    issue_year LIKE '%' || :query || '%'
+));
 
 updateInventoryItem:
 UPDATE inventory_item 
@@ -600,6 +830,14 @@ DELETE FROM location WHERE id = ?;
 getAllLocations:
 SELECT * FROM location ORDER BY name ASC;
 
+getAllLocationViews:
+SELECT * FROM location_view ORDER BY full_path ASC;
+
+getLocationViewById:
+SELECT * FROM location_view WHERE id = ?;
+
+
+
 -- inventory_item_location_quantity queries
 insertOrUpdateLocationQuantity:
 INSERT INTO inventory_item_location_quantity (inventory_item_id, location_id, quantity)
@@ -613,72 +851,42 @@ deleteAllLocationMappingsForInventoryItem:
 DELETE FROM inventory_item_location_quantity WHERE inventory_item_id = ?;
 
 getLocationsForInventoryItem:
-SELECT location.*, inventory_item_location_quantity.quantity
-FROM location
-JOIN inventory_item_location_quantity ON location.id = inventory_item_location_quantity.location_id
-WHERE inventory_item_location_quantity.inventory_item_id = :inventoryItemId
-UNION ALL
-SELECT location.*, 1 AS quantity
-FROM location
-JOIN printable_album ON location.printable_album_id = printable_album.id
-JOIN printable_page ON printable_album.id = printable_page.album_id
-JOIN page_element ON printable_page.id = page_element.page_id
-WHERE page_element.inventory_item_id = :inventoryItemId;
+SELECT
+    location_id AS id,
+    parent_location_id,
+    type,
+    location_name AS name,
+    printable_album_id,
+    created_at,
+    quantity
+FROM inventory_item_location_view
+WHERE inventory_item_id = :inventoryItemId;
 
 getInventoryItemsForLocation:
-SELECT inventory_item.*, inventory_item_location_quantity.quantity
-FROM inventory_item
-JOIN inventory_item_location_quantity ON inventory_item.id = inventory_item_location_quantity.inventory_item_id
-WHERE inventory_item_location_quantity.location_id = :locationId
-UNION ALL
-SELECT inventory_item.*, 1 AS quantity
-FROM inventory_item
-JOIN page_element ON inventory_item.id = page_element.inventory_item_id
-JOIN printable_page ON page_element.page_id = printable_page.id
-JOIN printable_album ON printable_page.album_id = printable_album.id
-JOIN location ON location.printable_album_id = printable_album.id
-WHERE location.id = :locationId;
+SELECT i.*, v.quantity
+FROM inventory_item i
+JOIN inventory_item_location_view v ON i.id = v.inventory_item_id
+WHERE v.location_id = :locationId;
 
 getMinorVariants:
-SELECT c.*, cs.code AS category_code, cs.name AS category_name, co.name AS country_name, co.code AS country_code, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cat.name AS default_catalog_full_name, COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string, ds.code AS source_code, ds.name AS source_full_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path, COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
-FROM reference_item c
-LEFT JOIN country co ON c.country_id = co.id
-LEFT JOIN category_schema cs ON cs.id = c.category_id
-LEFT JOIN data_source ds ON ds.id = c.source_id
-LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-WHERE ((c.minor_variant_root_source_id = :rootSourceId AND c.minor_variant_root_source_ref = :rootSourceRef) OR (c.source_id = :rootSourceId AND c.source_ref = :rootSourceRef))
-ORDER BY c.issue_date ASC, c.title ASC
+SELECT *
+FROM reference_item_view
+WHERE ((minor_variant_root_data_source_id = :rootDataSourceId AND minor_variant_root_data_source_item_id = :rootDataSourceItemId) OR (data_source_id = :rootDataSourceId AND data_source_item_id = :rootDataSourceItemId))
+ORDER BY issue_date ASC, title ASC
 LIMIT :limit OFFSET :offset;
 
 getMajorVariants:
-SELECT c.*, cs.code AS category_code, cs.name AS category_name, co.name AS country_name, co.code AS country_code, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cat.name AS default_catalog_full_name, COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string, ds.code AS source_code, ds.name AS source_full_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path, COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
-FROM reference_item c
-LEFT JOIN country co ON c.country_id = co.id
-LEFT JOIN category_schema cs ON cs.id = c.category_id
-LEFT JOIN data_source ds ON ds.id = c.source_id
-LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-WHERE ((c.major_variant_root_source_id = :rootSourceId AND c.major_variant_root_source_ref = :rootSourceRef) OR (c.source_id = :rootSourceId AND c.source_ref = :rootSourceRef))
-ORDER BY c.issue_date ASC, c.title ASC
+SELECT *
+FROM reference_item_view
+WHERE ((major_variant_root_data_source_id = :rootDataSourceId AND major_variant_root_data_source_item_id = :rootDataSourceItemId) OR (data_source_id = :rootDataSourceId AND data_source_item_id = :rootDataSourceItemId))
+ORDER BY issue_date ASC, title ASC
 LIMIT :limit OFFSET :offset;
 
 getOverprintVariants:
-SELECT c.*, cs.code AS category_code, cs.name AS category_name, co.name AS country_name, co.code AS country_code, co.short_name AS country_short_name, icc.code_value AS catalog_code, cat.code AS default_catalog_name, cat.name AS default_catalog_full_name, COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string, ds.code AS source_code, ds.name AS source_full_name, cd.name AS denomination_name, cd.symbol AS denomination_symbol, cd.display_name AS denomination_display_name, cd.is_symbol_prefix AS denomination_is_symbol_prefix, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path, NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path, COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
-FROM reference_item c
-LEFT JOIN country co ON c.country_id = co.id
-LEFT JOIN category_schema cs ON cs.id = c.category_id
-LEFT JOIN data_source ds ON ds.id = c.source_id
-LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-WHERE ((c.overprint_root_source_id = :rootSourceId AND c.overprint_root_source_ref = :rootSourceRef) OR (c.source_id = :rootSourceId AND c.source_ref = :rootSourceRef))
-ORDER BY c.issue_date ASC, c.title ASC
+SELECT *
+FROM reference_item_view
+WHERE ((overprint_root_data_source_id = :rootDataSourceId AND overprint_root_data_source_item_id = :rootDataSourceItemId) OR (data_source_id = :rootDataSourceId AND data_source_item_id = :rootDataSourceItemId))
+ORDER BY issue_date ASC, title ASC
 LIMIT :limit OFFSET :offset;
 
 
@@ -764,6 +972,37 @@ CREATE TABLE saved_dataset (
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE VIEW saved_dataset_view AS
+SELECT 
+    sd.id,
+    sd.category_id,
+    cs.name AS category_name,
+    cs.code AS category_code,
+    sd.name,
+    sd.query_string,
+    sd.sort_query,
+    sd.target,
+    sd.created_at
+FROM saved_dataset sd
+LEFT JOIN category_schema cs ON sd.category_id = cs.id;
+
+getAllSavedDatasetViews:
+SELECT *
+FROM saved_dataset_view
+ORDER BY name ASC;
+
+getSavedDatasetViewsByCategory:
+SELECT *
+FROM saved_dataset_view
+WHERE category_id = ?
+ORDER BY name ASC;
+
+getSavedDatasetViewsByCategoryAndTarget:
+SELECT *
+FROM saved_dataset_view
+WHERE category_id = ? AND target IN ?
+ORDER BY name ASC;
+
 getSavedDatasetsByCategory:
 SELECT *
 FROM saved_dataset
@@ -822,16 +1061,15 @@ SELECT i.id,
        i.status,
        i.purchase_price,
        i.acquisition_date,
-       loc.name AS location_name,
-       loc_q.quantity
+       loc.location_name,
+       loc.quantity
 FROM inventory_item i
 LEFT JOIN condition_grade cond ON i.condition_id = cond.id
-LEFT JOIN inventory_item_location_quantity loc_q ON i.id = loc_q.inventory_item_id
-LEFT JOIN location loc ON loc_q.location_id = loc.id
+LEFT JOIN inventory_item_location_view loc ON i.id = loc.inventory_item_id
 WHERE i.reference_item_id = ?;
 
-getAllSourceRefsForSource:
-SELECT source_ref FROM reference_item WHERE source_id = ?;
+getAllDataSourceItemIdsForDataSource:
+SELECT data_source_item_id FROM reference_item WHERE data_source_id = ?;
 
 getDetailsForCategory:
 SELECT details

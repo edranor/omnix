@@ -1,0 +1,160 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.domain
+
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class CoreFieldResolverTest {
+    private val baseItem =
+        ReferenceItemModel(
+            id = "item_123",
+            categoryId = CategoryId("cat_stamps"),
+            categoryCode = "stamps",
+            categoryName = "Stamps",
+            countryId = CountryId("c_us"),
+            countryName = "United States",
+            countryCode = "US",
+            countryShortName = "USA",
+            title = "Inverted Jenny",
+            issueYear = 1918L,
+            issueDate = "1918-05-10",
+            faceValue = "24c",
+            faceValueNum = 0.24,
+            denominationName = "Cent",
+            dataSourceId = DataSourceId("colnect"),
+            dataSourceItemId = "col_456",
+            majorVariantRootDataSourceItemId = "maj_1",
+            minorVariantRootDataSourceItemId = "min_1",
+            overprintRootDataSourceItemId = "ovr_1",
+            catalogCode = "Scott 24c",
+            defaultCatalogName = "Scott",
+            defaultCatalogFullName = "Scott Specialized",
+            dataSourceCode = "CLN",
+            dataSource = "Colnect",
+            primaryImage = "jenny.jpg",
+            details = mapOf("color" to "Carmine rose and blue"),
+        )
+
+    @Test
+    fun testResolveDataSourceItemId_directProperty() {
+        assertEquals("col_456", CoreFieldResolver.resolveDataSourceItemId(baseItem))
+        assertEquals("col_456", CoreFieldResolver.resolveSourceRef(baseItem))
+    }
+
+    @Test
+    fun testResolveDataSourceItemId_fromCandidateKeysInDetails() {
+        val candidateKeys =
+            listOf(
+                "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                "source_ref", "source id", "source_id", "source ref", "sourceid", "sourceref",
+                "sourcereference", "source_reference",
+            )
+
+        for (key in candidateKeys) {
+            val itemWithoutDirectId =
+                baseItem.copy(
+                    dataSourceItemId = null,
+                    details = mapOf(key to "ref_from_$key"),
+                )
+            assertEquals("ref_from_$key", CoreFieldResolver.resolveDataSourceItemId(itemWithoutDirectId))
+        }
+    }
+
+    @Test
+    fun testResolveDataSourceItemId_fallbackToDataSourceIdUnlessPrefixedWithSrc() {
+        val itemWithValidDsId =
+            baseItem.copy(
+                dataSourceItemId = null,
+                dataSourceId = DataSourceId("external_system_id"),
+                details = emptyMap(),
+            )
+        assertEquals("external_system_id", CoreFieldResolver.resolveDataSourceItemId(itemWithValidDsId))
+
+        val itemWithSrcDsId =
+            baseItem.copy(
+                dataSourceItemId = null,
+                dataSourceId = DataSourceId("src_omnix"),
+                details = emptyMap(),
+            )
+        assertEquals("", CoreFieldResolver.resolveDataSourceItemId(itemWithSrcDsId))
+    }
+
+    @Test
+    fun testGetReferenceValue_standardProperties() {
+        assertEquals("item_123", CoreFieldResolver.getReferenceValue(baseItem, "id"))
+        assertEquals("item_123", CoreFieldResolver.getReferenceValue(baseItem, "fix_uuid"))
+        assertEquals("item_123", CoreFieldResolver.getReferenceValue(baseItem, "dyn_item id"))
+        assertEquals("jenny.jpg", CoreFieldResolver.getReferenceValue(baseItem, "image"))
+        assertEquals("USA", CoreFieldResolver.getReferenceValue(baseItem, "country"))
+        assertEquals("US", CoreFieldResolver.getReferenceValue(baseItem, "country.code"))
+        assertEquals("USA", CoreFieldResolver.getReferenceValue(baseItem, "country.short_name"))
+        assertEquals("Scott 24c", CoreFieldResolver.getReferenceValue(baseItem, "catalog_code"))
+        assertEquals("1918-05-10", CoreFieldResolver.getReferenceValue(baseItem, "issued"))
+        assertEquals("1918", CoreFieldResolver.getReferenceValue(baseItem, "issue_year"))
+        assertEquals("Inverted Jenny", CoreFieldResolver.getReferenceValue(baseItem, "title"))
+        assertNull(CoreFieldResolver.getReferenceValue(baseItem, "variant"))
+        assertEquals("24c Cent", CoreFieldResolver.getReferenceValue(baseItem, "face_value"))
+        assertEquals("0.24", CoreFieldResolver.getReferenceValue(baseItem, "face_value_num"))
+        assertEquals("Cent", CoreFieldResolver.getReferenceValue(baseItem, "denomination"))
+        assertEquals("col_456", CoreFieldResolver.getReferenceValue(baseItem, "source_ref"))
+        assertEquals("Colnect", CoreFieldResolver.getReferenceValue(baseItem, "data_source"))
+        assertEquals("CLN", CoreFieldResolver.getReferenceValue(baseItem, "source_code"))
+        assertEquals("Scott Specialized", CoreFieldResolver.getReferenceValue(baseItem, "publisher"))
+        assertEquals("Stamps", CoreFieldResolver.getReferenceValue(baseItem, "category"))
+        assertEquals("maj_1", CoreFieldResolver.getReferenceValue(baseItem, "major_variant"))
+        assertEquals("min_1", CoreFieldResolver.getReferenceValue(baseItem, "minor_variant"))
+        assertEquals("ovr_1", CoreFieldResolver.getReferenceValue(baseItem, "overprint"))
+
+        // Also test country when countryShortName is null
+        val itemNoShortName = baseItem.copy(countryShortName = null)
+        assertEquals("United States", CoreFieldResolver.getReferenceValue(itemNoShortName, "country"))
+    }
+
+    @Test
+    fun testGetReferenceValue_detailsFallback() {
+        assertEquals("Carmine rose and blue", CoreFieldResolver.getReferenceValue(baseItem, "color"))
+        assertEquals("Carmine rose and blue", CoreFieldResolver.getReferenceValue(baseItem, "Color"))
+        assertEquals("Carmine rose and blue", CoreFieldResolver.getReferenceValue(baseItem, "fix_Color"))
+        assertNull(CoreFieldResolver.getReferenceValue(baseItem, "non_existent_field"))
+    }
+
+    @Test
+    fun testGetInventoryValue() {
+        val tableRow =
+            object : TableRowData {
+                override val id: String = "inv_123"
+                override val referenceItem: ReferenceItemModel = baseItem
+                override val inventoryStatus: String = "FOR_SALE"
+                override val purchasePrice: Double = 1500.50
+                override val acquisitionDate: String = "2025-06-01"
+                override val inventoryQuantity: Int = 2
+                override val locationSummaries: String = "Vault A"
+            }
+
+        assertEquals("inv_123", CoreFieldResolver.getInventoryValue(tableRow, "id"))
+        assertEquals("FOR_SALE", CoreFieldResolver.getInventoryValue(tableRow, "inventory_status"))
+        assertEquals("1500.5", CoreFieldResolver.getInventoryValue(tableRow, "purchase_price"))
+        assertEquals("2025-06-01", CoreFieldResolver.getInventoryValue(tableRow, "acquisition_date"))
+        assertEquals("2", CoreFieldResolver.getInventoryValue(tableRow, "quantity"))
+        assertEquals("Vault A", CoreFieldResolver.getInventoryValue(tableRow, "location"))
+        assertEquals("Inverted Jenny", CoreFieldResolver.getInventoryValue(tableRow, "title"))
+        assertEquals("24c Cent", CoreFieldResolver.getInventoryValue(tableRow, "face_value"))
+    }
+}

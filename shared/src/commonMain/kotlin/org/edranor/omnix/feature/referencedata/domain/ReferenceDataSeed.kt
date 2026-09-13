@@ -2,19 +2,35 @@ package org.edranor.omnix.feature.referencedata.domain
 
 import kotlinx.serialization.Serializable
 
+/**
+ * Seed definition for a country in reference data override files.
+ *
+ * @property name Canonical name of the country.
+ * @property code Optional country code.
+ * @property shortName Optional abbreviated name.
+ * @property defaultCatalogs Map of category codes to publisher codes.
+ */
 @Serializable
 data class CountrySeed(
     val name: String,
     val code: String? = null,
     val shortName: String? = null,
-    // Category Code -> Publisher Code
     val defaultCatalogs: Map<String, String>? = null,
 )
 
+/**
+ * Seed definition for a currency denomination associated with a country.
+ *
+ * @property countryName Name of the country using this denomination.
+ * @property names List of name variations; the first name is the canonical DB name.
+ * @property symbol Optional currency symbol.
+ * @property displayName Optional formatted display name.
+ * @property isSymbolPrefix Whether the symbol should be rendered as a prefix.
+ * @property baseMultiplier Conversion multiplier relative to the base currency unit.
+ */
 @Serializable
 data class DenominationSeed(
     val countryName: String,
-    // The first name is considered the canonical name in the DB
     val names: List<String>,
     val symbol: String? = null,
     val displayName: String? = null,
@@ -22,6 +38,13 @@ data class DenominationSeed(
     val baseMultiplier: Double = 1.0,
 )
 
+/**
+ * Seed definition for a category in reference data override files.
+ *
+ * @property name Display name of the category.
+ * @property code Optional unique category code.
+ * @property defaultCatalog Optional default publisher catalog code.
+ */
 @Serializable
 data class CategorySeed(
     val name: String,
@@ -29,6 +52,16 @@ data class CategorySeed(
     val defaultCatalog: String? = null,
 )
 
+/**
+ * Container model for user-defined reference data overrides serialized to JSON.
+ *
+ * @property globalDefaultCatalog Default catalog code applied when no category-level default is set.
+ * @property categories List of seed categories to override or insert.
+ * @property countries List of seed countries to override or insert.
+ * @property denominations List of seed denominations to override or insert.
+ * @property publishers Map of publisher codes to display names.
+ * @property catalogAliases Map of alias names to canonical catalog codes.
+ */
 @Serializable
 data class ReferenceDataOverrides(
     val globalDefaultCatalog: String? = null,

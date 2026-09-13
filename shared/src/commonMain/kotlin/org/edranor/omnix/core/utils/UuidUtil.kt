@@ -17,4 +17,9 @@
 
 package org.edranor.omnix.core.utils
 
+/**
+ * Generates a random universally unique identifier (UUID) formatted as a string.
+ *
+ * @return A 36-character canonical UUID string.
+ */
 expect fun generateUuidString(): String

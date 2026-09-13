@@ -22,10 +22,47 @@ fun EditLayoutSettingsPanel(
     editSettings: EditLayoutSettings,
     onUpdateEditSettings: (layoutElements: List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit,
     onOpenSchemaEditor: () -> Unit,
+    onToggleSide: () -> Unit = {},
+    onResetToBlueprint: () -> Unit = {},
     onClose: () -> Unit,
     panelOnLeft: Boolean = false,
+    onUpdateSchema: ((List<FieldDefinition>) -> Unit)? = null,
 ) {
-    var layoutElements by remember(editSettings) { mutableStateOf(editSettings.layoutElements) }
+    var layoutElements by remember(editSettings.layoutElements) { mutableStateOf(editSettings.layoutElements) }
+
+    LaunchedEffect(editSettings.layoutElements) {
+        layoutElements = editSettings.layoutElements
+    }
+
+    val effectiveAllFields =
+        remember(allFields) {
+            val hasUuid =
+                allFields.any { field ->
+                    field.core_mapping?.equals("id", ignoreCase = true) == true ||
+                        field.name.equals("Item UUID", ignoreCase = true) ||
+                        field.name.equals("id", ignoreCase = true) ||
+                        field.name.equals("uuid", ignoreCase = true) ||
+                        field.name.equals("item_uuid", ignoreCase = true) ||
+                        field.name.equals("item id", ignoreCase = true) ||
+                        field.name.equals("item_id", ignoreCase = true)
+                }
+            if (!hasUuid) {
+                val itemUuidDef =
+                    org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.find {
+                        it.core_mapping == "id"
+                    } ?: org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                        name = "Item UUID",
+                        label = "Item UUID",
+                        type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                        core_mapping = "id",
+                        read_only = true,
+                        import_aliases = listOf("id", "uuid", "item_uuid", "item id"),
+                    )
+                allFields + itemUuidDef
+            } else {
+                allFields
+            }
+        }
 
     Card(
         modifier = Modifier.width(Dimens.settingsPanelWidth + 50.dp).fillMaxHeight(),
@@ -47,6 +84,12 @@ fun EditLayoutSettingsPanel(
                 TooltipIconButton(text = "Open Category Schema Editor", onClick = onOpenSchemaEditor) {
                     Icon(imageVector = Icons.Outlined.Code, contentDescription = "Open Schema Editor")
                 }
+                TooltipIconButton(text = "Reset to Blueprint", onClick = onResetToBlueprint) {
+                    Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Reset to Blueprint")
+                }
+                TooltipIconButton(text = "Switch Sides", onClick = onToggleSide) {
+                    Icon(imageVector = Icons.Outlined.SwapHoriz, contentDescription = "Switch Sides")
+                }
                 if (!panelOnLeft) {
                     TooltipIconButton(text = "Collapse Panel", onClick = onClose) {
                         Icon(imageVector = Icons.Outlined.ChevronRight, contentDescription = "Collapse Panel")
@@ -54,21 +97,17 @@ fun EditLayoutSettingsPanel(
                 }
             }
 
-            Text(
-                "Arrange fields into sections. Drag to reorder, add spacers or images.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = Dimens.paddingMedium),
-            )
-
             LayoutElementsEditor(
-                allFields = allFields,
+                allFields = effectiveAllFields,
                 layoutElements = layoutElements,
                 onUpdateLayoutElements = { newLayout ->
                     layoutElements = newLayout
                     onUpdateEditSettings(newLayout)
                 },
                 modifier = Modifier.weight(1f),
+                showEditableOption = true,
+                onUpdateSchema = onUpdateSchema,
+                onOpenSchemaEditor = onOpenSchemaEditor,
             )
         }
     }

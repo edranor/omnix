@@ -25,13 +25,21 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
-import org.edranor.omnix.data.repository.SettingsRepository
-import org.edranor.omnix.feature.reports.data.AlbumRepository
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
 import org.edranor.omnix.feature.reports.domain.AlbumModel
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.repository.AlbumRepository
 
+/**
+ * ViewModel managing the editing of an album, its metadata, pages, templates, and PDF generation.
+ *
+ * @param albumRepository Repository for album data persistence.
+ * @param settingsRepository Repository for global application settings.
+ * @param albumEasyGenerator Generator creating AlbumEasy markup files.
+ * @param albumEasyRunner Runner invoking the external AlbumEasy executable.
+ */
 class AlbumEditorViewModel(
     private val albumRepository: AlbumRepository,
     private val settingsRepository: SettingsRepository,
@@ -40,51 +48,85 @@ class AlbumEditorViewModel(
 ) : ViewModel() {
     private val externalToolsLauncher = ExternalToolsLauncher()
 
+    /**
+     * User intents supported by [AlbumEditorViewModel].
+     */
     sealed interface Intent {
+        /** Loads an album and its associated pages. */
         data class LoadAlbum(val id: String) : Intent
 
+        /** Updates the metadata of an album. */
         data class UpdateAlbum(val updatedAlbum: AlbumModel) : Intent
 
+        /** Adds a new page to the album. */
         data class AddPage(val albumId: String) : Intent
 
+        /** Updates the properties of a page. */
         data class UpdatePage(val page: PageModel) : Intent
 
+        /** Deletes a page by its identifier. */
         data class DeletePage(val pageId: String) : Intent
 
+        /** Triggers generation of an album PDF via AlbumEasy. */
         data object GeneratePdf : Intent
 
+        /** Clears the user notification message. */
         data object ClearMessage : Intent
     }
 
+    /**
+     * Internal actions for state reductions within [AlbumEditorViewModel].
+     */
     sealed interface Action {
+        /** Updates the album and its pages in state. */
         data class AlbumLoaded(val album: AlbumModel?, val pages: List<PageModel>) : Action
 
+        /** Updates the album model in state. */
         data class AlbumUpdated(val album: AlbumModel) : Action
 
+        /** Updates the list of pages in state. */
         data class PagesUpdated(val pages: List<PageModel>) : Action
 
+        /** Updates available template names in state. */
         data class TemplatesLoaded(val templates: List<String>) : Action
 
+        /** Updates available saved datasets in state. */
         data class DatasetsLoaded(val datasets: List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>) : Action
 
+        /** Sets the feedback message in state. */
         data class SetMessage(val message: String?) : Action
     }
 
     private val _album = MutableStateFlow<AlbumModel?>(null)
+
+    /** Flow emitting the currently loaded album, or null. */
     val album: StateFlow<AlbumModel?> = _album.asStateFlow()
 
     private val _pages = MutableStateFlow<List<PageModel>>(emptyList())
+
+    /** Flow emitting the pages contained in the album. */
     val pages: StateFlow<List<PageModel>> = _pages.asStateFlow()
 
     private val _templates = MutableStateFlow<List<String>>(emptyList())
+
+    /** Flow emitting available album template filenames. */
     val templates: StateFlow<List<String>> = _templates.asStateFlow()
 
     private val _datasets = MutableStateFlow<List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>>(emptyList())
+
+    /** Flow emitting saved query datasets. */
     val datasets: StateFlow<List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>> = _datasets.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
+
+    /** Flow emitting feedback status or error messages. */
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    /**
+     * Processes an [AlbumEditorViewModel.Intent] to execute album mutations.
+     *
+     * @param intent The intent to execute.
+     */
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.LoadAlbum -> loadAlbum(intent.id)

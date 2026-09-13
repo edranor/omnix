@@ -22,6 +22,13 @@ package org.edranor.omnix.core.utils
  * Implemented on JVM using Pebble.
  */
 interface TemplateEngine {
+    /**
+     * Evaluates a template string against the provided context map.
+     *
+     * @param templateContent The raw template string to render.
+     * @param context Map of template variables and values.
+     * @return Rendered output text.
+     */
     fun render(
         templateContent: String,
         context: Map<String, Any?>,

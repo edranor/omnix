@@ -27,9 +27,9 @@ import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.DataSourceId
 import org.edranor.omnix.feature.catalog.domain.DenominationId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.SourceId
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -74,14 +74,8 @@ class AlbumAutoLayoutEngineTest {
                 denominationSymbol = "£",
                 denominationDisplayName = null,
                 denominationIsSymbolPrefix = false,
-                sourceId = SourceId("src_colnect"),
-                sourceRef = "c1",
-                majorVariantRootSourceId = null,
-                majorVariantRootSourceRef = null,
-                minorVariantRootSourceId = null,
-                minorVariantRootSourceRef = null,
-                overprintRootSourceId = null,
-                overprintRootSourceRef = null,
+                dataSourceId = DataSourceId("src_colnect"),
+                dataSourceItemId = "c1",
                 catalogCode = null,
                 defaultCatalogName = null,
                 details = mapOf("Size" to "30 x 40 mm"),
@@ -107,14 +101,8 @@ class AlbumAutoLayoutEngineTest {
                 denominationSymbol = "£",
                 denominationDisplayName = null,
                 denominationIsSymbolPrefix = false,
-                sourceId = SourceId("src_colnect"),
-                sourceRef = "c2",
-                majorVariantRootSourceId = null,
-                majorVariantRootSourceRef = null,
-                minorVariantRootSourceId = null,
-                minorVariantRootSourceRef = null,
-                overprintRootSourceId = null,
-                overprintRootSourceRef = null,
+                dataSourceId = DataSourceId("src_colnect"),
+                dataSourceItemId = "c2",
                 catalogCode = null,
                 defaultCatalogName = null,
                 details = mapOf("Size" to "60.0 x 40.0 mm"),

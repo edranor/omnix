@@ -3,10 +3,16 @@ package org.edranor.omnix.feature.catalog.domain.usecase
 import kotlinx.coroutines.flow.firstOrNull
 import org.edranor.omnix.exporter.CsvExporter
 import org.edranor.omnix.exporter.JsonExporter
-import org.edranor.omnix.feature.catalog.data.*
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 
+/**
+ * Use case coordinator for exporting filtered catalog items to CSV and JSON formats.
+ *
+ * @property repository Repository for querying reference items.
+ * @property csvExporter Optional CSV export service.
+ * @property jsonExporter Optional JSON export service.
+ */
 class ExportUseCases(
     private val repository: ReferenceItemsRepository,
     private val csvExporter: CsvExporter?,
@@ -22,6 +28,14 @@ class ExportUseCases(
         return repository.searchReferenceItemsPaged(query, limit, 0, catId).firstOrNull() ?: emptyList()
     }
 
+    /**
+     * Exports matching items to a CSV string.
+     *
+     * @param categoryId Category ID filter.
+     * @param query Search query expression.
+     * @param sortQueryStr Sort order expression.
+     * @return Generated CSV text, or null if exporter is unavailable.
+     */
     suspend fun exportCsv(
         categoryId: String,
         query: String,
@@ -31,6 +45,15 @@ class ExportUseCases(
         return csvExporter?.exportCsv(allItems, categoryId)
     }
 
+    /**
+     * Exports matching items to a JSON string.
+     *
+     * @param categoryId Category ID filter.
+     * @param query Search query expression.
+     * @param sortQueryStr Sort order expression.
+     * @param includeImages Whether to embed binary images as base64 strings.
+     * @return Generated JSON text, or null if exporter is unavailable.
+     */
     suspend fun exportJson(
         categoryId: String,
         query: String,

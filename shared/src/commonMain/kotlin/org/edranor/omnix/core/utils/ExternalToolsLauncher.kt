@@ -26,6 +26,12 @@ expect class ExternalToolsLauncher() {
      */
     fun listTemplates(directoryPath: String): List<String>
 
+    /**
+     * Lists the names of all `.json` files in the given directory path.
+     *
+     * @param directoryPath Absolute path to the directory.
+     * @return List of JSON file names.
+     */
     fun listJsonFiles(directoryPath: String): List<String>
 
     /**
@@ -79,8 +85,18 @@ expect class ExternalToolsLauncher() {
      */
     fun getTransferDir(): String
 
+    /**
+     * Gets the directory used for storing table and report layouts.
+     *
+     * @return Path string to the layouts directory.
+     */
     fun getLayoutsDir(): String
 
+    /**
+     * Gets the platform system temporary files directory.
+     *
+     * @return Path string to the temporary directory.
+     */
     fun getTempDir(): String
 
     /**

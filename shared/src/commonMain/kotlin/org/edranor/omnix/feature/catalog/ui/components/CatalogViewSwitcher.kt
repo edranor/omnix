@@ -50,6 +50,8 @@ fun CatalogViewSwitcher(
     cardImageSpacing: Float,
     cardImageSize: Float,
     cardMaxHeight: Float,
+    cardLabelWidth: Float = 80f,
+    cardLabelColumnWidth: Float? = null,
 ) {
     when (layoutMode) {
         LayoutMode.TABLE -> {
@@ -99,6 +101,7 @@ fun CatalogViewSwitcher(
                 cardImageSpacing = cardImageSpacing,
                 cardImageSize = cardImageSize,
                 cardMaxHeight = cardMaxHeight,
+                cardLabelWidth = cardLabelColumnWidth ?: cardLabelWidth,
                 imageBackground = layoutState.cardSettings.imageBackground ?: layoutState.defaultImageBackground,
                 onImageDropped = onImageDropped,
                 onLoadImageBlob = onLoadImageBlob,

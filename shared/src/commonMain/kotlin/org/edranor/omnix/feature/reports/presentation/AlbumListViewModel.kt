@@ -27,11 +27,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.generateUuidString
-import org.edranor.omnix.data.repository.SettingsRepository
-import org.edranor.omnix.feature.reports.data.AlbumRepository
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.reports.domain.AlbumModel
 import org.edranor.omnix.feature.reports.domain.SavedDatasetModel
+import org.edranor.omnix.feature.reports.domain.repository.AlbumRepository
 
+/**
+ * UI state for the album list and creation screen.
+ *
+ * @property albums List of existing albums.
+ * @property templates Available template filenames.
+ * @property datasets Saved query datasets.
+ * @property message User feedback or error notification, if any.
+ */
 data class AlbumListViewState(
     val albums: List<AlbumModel> = emptyList(),
     val templates: List<String> = emptyList(),
@@ -39,6 +47,12 @@ data class AlbumListViewState(
     val message: String? = null,
 )
 
+/**
+ * ViewModel managing the collection of albums (listing, creating, editing metadata, and deleting).
+ *
+ * @param albumRepository Repository for album entities.
+ * @param settingsRepository Repository for global application settings.
+ */
 class AlbumListViewModel(
     private val albumRepository: AlbumRepository,
     private val settingsRepository: SettingsRepository? = null,
@@ -46,29 +60,47 @@ class AlbumListViewModel(
     private val externalToolsLauncher = ExternalToolsLauncher()
 
     private val _state = MutableStateFlow(AlbumListViewState())
+
+    /**
+     * Observable state flow representing current album list view state.
+     */
     val state: StateFlow<AlbumListViewState> = _state.asStateFlow()
 
+    /**
+     * Actions supported by [AlbumListViewModel].
+     */
     sealed interface Action {
+        /** Updates the list of albums in state. */
         data class SetAlbums(val albums: List<AlbumModel>) : Action
 
+        /** Updates available templates in state. */
         data class SetTemplates(val templates: List<String>) : Action
 
+        /** Updates available saved datasets in state. */
         data class SetDatasets(val datasets: List<SavedDatasetModel>) : Action
 
+        /** Sets the user feedback message in state. */
         data class SetMessage(val message: String?) : Action
 
+        /** Triggers loading of albums from the repository. */
         object LoadAlbums : Action
 
+        /** Triggers loading of template files from disk. */
         object LoadTemplates : Action
 
+        /** Triggers loading of saved query datasets. */
         object LoadDatasets : Action
 
+        /** Clears the feedback message. */
         object ClearMessage : Action
 
+        /** Creates a new album with the given name and template. */
         data class CreateAlbum(val name: String, val templateFilename: String?) : Action
 
+        /** Deletes an album by its identifier. */
         data class DeleteAlbum(val id: String) : Action
 
+        /** Updates an existing album's metadata. */
         data class UpdateAlbum(val updatedAlbum: AlbumModel) : Action
     }
 
@@ -78,6 +110,11 @@ class AlbumListViewModel(
         processIntent(Action.LoadDatasets)
     }
 
+    /**
+     * Processes an [Action] to mutate view state or perform album repository operations.
+     *
+     * @param action The action to execute.
+     */
     fun processIntent(action: Action) {
         when (action) {
             is Action.LoadDatasets -> handleLoadDatasets(action)

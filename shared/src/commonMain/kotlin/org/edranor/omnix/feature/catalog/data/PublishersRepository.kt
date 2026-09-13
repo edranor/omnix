@@ -19,21 +19,27 @@ package org.edranor.omnix.feature.catalog.data
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
+import org.edranor.omnix.feature.catalog.domain.PublisherSummaryModel
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
+import org.edranor.omnix.feature.catalog.domain.toDomainModel
+
+typealias PublishersRepository = org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 
 /**
- * Repository for managing catalog reference data in the database.
+ * Repository implementation for managing catalog reference data in the database.
  * Catalogs represent reference systems (e.g., Michel, Scott, Yvert et Tellier).
  */
-class PublishersRepository(
+class PublishersRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-) {
+) : PublishersRepository {
     private val queries = database.collectiblesQueries
 
     /**
@@ -43,7 +49,7 @@ class PublishersRepository(
      * @param name The display name of the catalog (e.g., "Michel").
      * @return The string ID of the retrieved or newly created catalog.
      */
-    fun getOrCreatePublisher(
+    override fun getOrCreatePublisher(
         code: String,
         name: String,
     ): String {
@@ -67,9 +73,9 @@ class PublishersRepository(
      * @param offset The number of records to skip (default is 0).
      * @return A [Flow] emitting a list of [PublisherModel] objects.
      */
-    fun getAllPublishers(
-        limit: Long = 1000,
-        offset: Long = 0,
+    override fun getAllPublishers(
+        limit: Long,
+        offset: Long,
     ): Flow<List<PublisherModel>> {
         return queries.getAllPublishers(limit, offset)
             .asFlow()
@@ -83,7 +89,7 @@ class PublishersRepository(
      * @param code The unique code for the catalog.
      * @param name The display name of the catalog.
      */
-    fun addPublisher(
+    override fun addPublisher(
         code: String,
         name: String,
     ) {
@@ -96,7 +102,7 @@ class PublishersRepository(
      *
      * @param publisher The [PublisherModel] domain model to upsert.
      */
-    fun upsertPublisher(publisher: PublisherModel) {
+    override fun upsertPublisher(publisher: PublisherModel) {
         queries.upsertPublisher(publisher.id, publisher.code, publisher.name)
     }
 
@@ -107,7 +113,7 @@ class PublishersRepository(
      * @param code The new code for the catalog.
      * @param name The new name for the catalog.
      */
-    fun updatePublisher(
+    override fun updatePublisher(
         id: String,
         code: String,
         name: String,
@@ -120,7 +126,7 @@ class PublishersRepository(
      *
      * @param id The ID of the catalog to delete.
      */
-    fun deletePublisher(id: String) {
+    override fun deletePublisher(id: String) {
         queries.deletePublisher(id)
     }
 
@@ -130,7 +136,32 @@ class PublishersRepository(
      * @param catalogId The ID of the catalog.
      * @return The number of catalog items mapped to this catalog.
      */
-    fun countReferenceItems(catalogId: String): Long {
+    override fun countReferenceItems(catalogId: String): Long {
         return queries.countReferenceItems(catalogId).executeAsOne()
     }
+
+    /**
+     * Retrieves aggregated collection statistics for all publishers/catalogs.
+     */
+    override fun getAllPublisherSummaries(): Flow<List<PublisherSummaryModel>> {
+        return queries.getAllPublisherSummaries()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    /**
+     * Retrieves aggregated collection statistics for a specific publisher/catalog by ID.
+     */
+    override fun getPublisherSummaryById(catalogId: String): Flow<PublisherSummaryModel?> {
+        return queries.getPublisherSummaryById(catalogId)
+            .asFlow()
+            .mapToOneOrNull(dispatcher)
+            .map { it?.toDomainModel() }
+    }
 }
+
+fun PublishersRepository(
+    database: OmnixDatabase,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): PublishersRepository = PublishersRepositoryImpl(database, dispatcher)

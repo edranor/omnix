@@ -24,8 +24,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.DataSourceId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.SourceId
 import org.junit.Rule
 import kotlin.test.Test
 
@@ -35,9 +35,13 @@ class VariantBadgesTest {
 
     private fun createDummyItem(
         id: String,
+        dataSourceItemId: String? = null,
         sourceRef: String? = null,
+        majorVariantRootDataSourceItemId: String? = null,
         majorVariantRootSourceRef: String? = null,
+        minorVariantRootDataSourceItemId: String? = null,
         minorVariantRootSourceRef: String? = null,
+        overprintRootDataSourceItemId: String? = null,
         overprintRootSourceRef: String? = null,
     ) = ReferenceItemModel(
         id = id,
@@ -56,19 +60,19 @@ class VariantBadgesTest {
         denominationSymbol = null,
         denominationDisplayName = null,
         denominationIsSymbolPrefix = false,
-        sourceId = SourceId("source1"),
-        sourceRef = sourceRef,
-        majorVariantRootSourceId = null,
-        majorVariantRootSourceRef = majorVariantRootSourceRef,
-        minorVariantRootSourceId = null,
-        minorVariantRootSourceRef = minorVariantRootSourceRef,
-        overprintRootSourceId = null,
-        overprintRootSourceRef = overprintRootSourceRef,
+        dataSourceId = DataSourceId("source1"),
+        dataSourceItemId = sourceRef ?: dataSourceItemId,
+        majorVariantRootDataSourceId = null,
+        majorVariantRootDataSourceItemId = majorVariantRootSourceRef ?: majorVariantRootDataSourceItemId,
+        minorVariantRootDataSourceId = null,
+        minorVariantRootDataSourceItemId = minorVariantRootSourceRef ?: minorVariantRootDataSourceItemId,
+        overprintRootDataSourceId = null,
+        overprintRootDataSourceItemId = overprintRootSourceRef ?: overprintRootDataSourceItemId,
         catalogCode = "CC-$id",
         defaultCatalogName = "Default",
         defaultCatalogFullName = null,
-        sourceCode = "SC-$id",
-        sourceFullName = null,
+        dataSourceCode = "SC-$id",
+        dataSource = null,
         allCatalogs = emptyList(),
         primaryImage = null,
         images = emptyList(),

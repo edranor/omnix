@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.matches
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
 import org.edranor.omnix.feature.catalog.ui.tabs.*
 import org.edranor.omnix.theme.Dimens
@@ -113,16 +114,25 @@ fun ReferenceItemDetailsScreen(
             val existingNames = rules.map { it.name.lowercase() }.toSet()
             val existingAliases = rules.flatMap { it.import_aliases ?: emptyList() }.map { it.lowercase() }.toSet()
 
-            coreSchema.forEach { coreField ->
+            val effectiveCoreSchema =
+                (coreSchema + org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA).distinctBy {
+                    it.name.lowercase()
+                }
+            effectiveCoreSchema.forEach { coreField ->
                 val fixedName = coreField.name
-                if (fixedName.lowercase() !in existingNames && fixedName.lowercase() !in existingAliases) {
-                    rules.add(
-                        org.edranor.omnix.feature.catalog.domain.FieldDefinition(
-                            name = fixedName,
-                            label = coreField.label,
-                            type = coreField.type,
-                        ),
-                    )
+                val existingIndex =
+                    rules.indexOfFirst {
+                        it.name.equals(fixedName, ignoreCase = true) ||
+                            it.matches(fixedName) ||
+                            (coreField.core_mapping?.let { mapping -> it.matches(mapping) } == true)
+                    }
+                if (existingIndex != -1) {
+                    val existing = rules[existingIndex]
+                    if (existing.core_mapping == null && coreField.core_mapping != null) {
+                        rules[existingIndex] = existing.copy(core_mapping = coreField.core_mapping)
+                    }
+                } else if (fixedName.lowercase() !in existingNames && fixedName.lowercase() !in existingAliases) {
+                    rules.add(coreField.copy())
                 }
             }
 
@@ -415,9 +425,11 @@ fun ReferenceItemDetailsScreen(
                 autocompleteValues = autocompleteValues,
                 allTags = allTags,
                 publishers = publishers,
+                countries = state.countries,
                 dataSources = dataSources,
                 editVisibleFields = layoutState.editSettings.layoutElements,
                 onUpdateEditSettings = onUpdateEditSettings,
+                onResetToBlueprint = onResetToBlueprint,
                 initialTab = selectedTabName,
                 onTabChanged = { newTab ->
                     if (tabs.contains(newTab)) {

@@ -20,17 +20,16 @@ package org.edranor.omnix.importer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.edranor.omnix.feature.catalog.data.*
-import org.edranor.omnix.feature.catalog.data.PublishersRepository
-import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.feature.referencedata.data.CountriesRepository
-import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.DataSourceModel
 import org.edranor.omnix.feature.referencedata.domain.DenominationModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -50,6 +49,12 @@ class OmnixCsvImporter(
     @Suppress("CyclomaticComplexMethod")
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
+    /**
+     * Parses and imports an Omnix-formatted CSV string into the database.
+     *
+     * @param csvContent The raw CSV content string including metadata headers.
+     * @return [ImportResult] containing count of imported items and any validation errors.
+     */
     @OptIn(ExperimentalUuidApi::class)
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     suspend fun importCsv(csvContent: String): ImportResult {
@@ -265,14 +270,14 @@ class OmnixCsvImporter(
                         denominationSymbol = denominationModel?.symbol,
                         denominationDisplayName = denominationModel?.displayName,
                         denominationIsSymbolPrefix = denominationModel?.isSymbolPrefix ?: false,
-                        sourceId = sourceIdToUse.let { org.edranor.omnix.feature.catalog.domain.SourceId(it) },
-                        sourceRef = sourceRef,
-                        majorVariantRootSourceId = null,
-                        majorVariantRootSourceRef = null,
-                        minorVariantRootSourceId = null,
-                        minorVariantRootSourceRef = null,
-                        overprintRootSourceId = null,
-                        overprintRootSourceRef = null,
+                        dataSourceId = sourceIdToUse.let { org.edranor.omnix.feature.catalog.domain.DataSourceId(it) },
+                        dataSourceItemId = sourceRef,
+                        majorVariantRootDataSourceId = null,
+                        majorVariantRootDataSourceItemId = null,
+                        minorVariantRootDataSourceId = null,
+                        minorVariantRootDataSourceItemId = null,
+                        overprintRootDataSourceId = null,
+                        overprintRootDataSourceItemId = null,
                         catalogCode = null,
                         defaultCatalogName = null,
                         details =

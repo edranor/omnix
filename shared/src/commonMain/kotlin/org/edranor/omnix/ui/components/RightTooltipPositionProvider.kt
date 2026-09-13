@@ -24,6 +24,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.PopupPositionProvider
 import kotlin.math.max
 
+/**
+ * Custom [PopupPositionProvider] that positions tooltips immediately to the right of the anchor element,
+ * flipping to the left if horizontal screen bounds are exceeded.
+ *
+ * @param spacing Horizontal spacing between anchor and popup in pixels.
+ */
 class RightTooltipPositionProvider(
     private val spacing: Int = 0,
 ) : PopupPositionProvider {

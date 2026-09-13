@@ -20,7 +20,7 @@ package org.edranor.omnix.feature.catalog.domain
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.edranor.omnix.data.repository.DatabaseSettingsRepository
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 
 /**
  * Manages the persistence and retrieval of dynamic transformation rules.

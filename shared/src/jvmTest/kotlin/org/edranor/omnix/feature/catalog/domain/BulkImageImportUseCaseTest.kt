@@ -61,14 +61,8 @@ class BulkImageImportUseCaseTest {
             face_value = null,
             face_value_num = null,
             denomination_id = null,
-            source_id = "DS-1",
-            source_ref = "12345",
-            major_variant_root_source_id = null,
-            major_variant_root_source_ref = null,
-            minor_variant_root_source_id = null,
-            minor_variant_root_source_ref = null,
-            overprint_root_source_id = null,
-            overprint_root_source_ref = null,
+            data_source_id = "DS-1",
+            data_source_item_id = "12345",
             details = "{}",
         )
     }
@@ -216,14 +210,8 @@ class BulkImageImportUseCaseTest {
                 face_value = null,
                 face_value_num = null,
                 denomination_id = null,
-                source_id = "DS-1",
-                source_ref = "54321_abcdef123456",
-                major_variant_root_source_id = null,
-                major_variant_root_source_ref = null,
-                minor_variant_root_source_id = null,
-                minor_variant_root_source_ref = null,
-                overprint_root_source_id = null,
-                overprint_root_source_ref = null,
+                data_source_id = "DS-1",
+                data_source_item_id = "54321_abcdef123456",
                 details = "{}",
             )
 

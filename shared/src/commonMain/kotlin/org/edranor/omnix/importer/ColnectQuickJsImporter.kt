@@ -7,9 +7,22 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+/**
+ * Preprocesses Colnect CSV records using embedded QuickJS JavaScript runtime
+ * before passing the resulting structured JSON to [OmnixJsonImporter].
+ *
+ * @param jsonImporter The [OmnixJsonImporter] instance used to persist parsed items.
+ */
 class ColnectQuickJsImporter(
     private val jsonImporter: OmnixJsonImporter,
 ) {
+    /**
+     * Executes the embedded Colnect parsing script in QuickJS and imports the produced JSON.
+     *
+     * @param content Raw CSV text content.
+     * @param fileName Original file name used for fallback metadata resolution.
+     * @return [ImportResult] containing imported item count and diagnostic messages.
+     */
     suspend fun importCsv(
         content: String,
         fileName: String,

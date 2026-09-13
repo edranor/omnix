@@ -56,6 +56,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import org.edranor.omnix.DEFAULT_DATABASE_NAME
 
+/**
+ * Dialog allowing the user to select an existing database from the workspace,
+ * or enter a name to create and initialize a new database.
+ *
+ * @param availableDatabases List of database file names available in the workspace.
+ * @param currentDatabase The filename of the currently active database.
+ * @param onDismiss Callback invoked when the dialog is cancelled or closed.
+ * @param onDatabaseSelected Callback invoked with the selected or newly created database name.
+ */
 @Composable
 fun SwitchDatabaseDialog(
     availableDatabases: List<String>,
@@ -157,6 +166,16 @@ fun SwitchDatabaseDialog(
     }
 }
 
+/**
+ * Dialog enabling multi-selection of data files for import, with filtering by file type
+ * and optional assignment of a custom JavaScript import script.
+ *
+ * @param title Dialog title string.
+ * @param availableFiles List of file names available in the transfer directory.
+ * @param customScripts List of user-configured custom scripts available for preprocessing.
+ * @param onDismiss Callback invoked when the dialog is dismissed without selection.
+ * @param onFileSelected Callback invoked with the list of selected files and the optional selected script ID.
+ */
 @Composable
 @Suppress("CyclomaticComplexMethod", "LongMethod", "ktlint:standard:function-naming", "FunctionName")
 fun SelectFileDialog(
@@ -310,6 +329,15 @@ fun SelectFileDialog(
     )
 }
 
+/**
+ * Dialog allowing the user to select and permanently delete a database file from the workspace,
+ * requiring explicit name confirmation if attempting to delete the active database.
+ *
+ * @param availableDatabases List of database files found in the workspace.
+ * @param currentDatabase The filename of the currently open database.
+ * @param onDismiss Callback invoked when the dialog is closed.
+ * @param onDatabaseDeleted Callback invoked with the filename of the database to delete.
+ */
 @Composable
 fun DeleteDatabaseDialog(
     availableDatabases: List<String>,
@@ -432,6 +460,14 @@ fun DeleteDatabaseDialog(
     }
 }
 
+/**
+ * Dialog allowing the user to select and permanently remove data import/export files
+ * from the transfer directory.
+ *
+ * @param availableFiles List of data files present in the transfer directory.
+ * @param onDismiss Callback invoked when the dialog is closed.
+ * @param onFileDeleted Callback invoked with the filename of the data file to delete.
+ */
 @Composable
 fun DeleteDataFileDialog(
     availableFiles: List<String>,

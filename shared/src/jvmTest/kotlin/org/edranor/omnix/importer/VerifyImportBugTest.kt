@@ -47,8 +47,8 @@ class VerifyImportBugTest {
                         "categoryId": "stamps",
                         "countryName": "Testland",
                         "title": "Test Stamp JSON",
-                        "sourceId": "src_colnect",
-                        "sourceRef": "123",
+                        "dataSourceId": "src_colnect",
+                        "dataSourceItemId": "123",
                         "details": {}
                       },
                       "source": {

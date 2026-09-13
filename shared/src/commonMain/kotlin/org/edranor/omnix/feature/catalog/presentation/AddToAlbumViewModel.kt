@@ -25,12 +25,21 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
-import org.edranor.omnix.data.repository.SettingsRepository
-import org.edranor.omnix.feature.reports.data.AlbumRepository
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.reports.domain.AlbumModel
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.repository.AlbumRepository
 
+/**
+ * UI state for selecting an album and page to mount a reference item or inventory item.
+ *
+ * @property albums Available albums.
+ * @property pages Pages in the selected album.
+ * @property selectedAlbum Currently selected album.
+ * @property selectedPage Currently selected destination page.
+ * @property isConfirmMode Whether user is confirming addition to the last used page.
+ */
 data class AddToAlbumViewState(
     val albums: List<AlbumModel> = emptyList(),
     val pages: List<PageModel> = emptyList(),
@@ -39,6 +48,9 @@ data class AddToAlbumViewState(
     val isConfirmMode: Boolean = false,
 )
 
+/**
+ * User intents for selecting target album and page and mounting item elements.
+ */
 sealed interface AddToAlbumIntent {
     object LoadInitialState : AddToAlbumIntent
 
@@ -51,6 +63,9 @@ sealed interface AddToAlbumIntent {
     data class AddReferenceItemToPage(val referenceItemId: String, val inventoryItemId: String?, val onSuccess: () -> Unit) : AddToAlbumIntent
 }
 
+/**
+ * Internal state mutation actions for the Add to Album workflow.
+ */
 sealed interface AddToAlbumAction {
     data class InitialStateLoaded(
         val albums: List<AlbumModel>,
@@ -71,6 +86,12 @@ sealed interface AddToAlbumAction {
     object SelectionModeEntered : AddToAlbumAction
 }
 
+/**
+ * ViewModel managing the workflow of mounting a catalog or inventory item onto an album page.
+ *
+ * @param albumRepository Repository for accessing and modifying albums and pages.
+ * @param settingsRepository Repository for persisting and retrieving last used album and page selections.
+ */
 class AddToAlbumViewModel(
     private val albumRepository: AlbumRepository,
     private val settingsRepository: SettingsRepository,
@@ -82,6 +103,11 @@ class AddToAlbumViewModel(
         processIntent(AddToAlbumIntent.LoadInitialState)
     }
 
+    /**
+     * Dispatches user intents for album and page selection and mounting.
+     *
+     * @param intent The [AddToAlbumIntent] to process.
+     */
     fun processIntent(intent: AddToAlbumIntent) {
         when (intent) {
             is AddToAlbumIntent.LoadInitialState -> handleLoadInitialState()
@@ -158,6 +184,7 @@ class AddToAlbumViewModel(
         }
     }
 
+    /** Selects the target album by its identifier and loads its pages. */
     fun selectAlbum(albumId: String) {
         processIntent(AddToAlbumIntent.SelectAlbum(albumId))
     }
@@ -170,6 +197,7 @@ class AddToAlbumViewModel(
         }
     }
 
+    /** Selects the target page within the current album. */
     fun selectPage(pageId: String) {
         processIntent(AddToAlbumIntent.SelectPage(pageId))
     }
@@ -179,10 +207,12 @@ class AddToAlbumViewModel(
         reduce(AddToAlbumAction.PageSelected(page))
     }
 
+    /** Switches the UI into explicit album and page picker selection mode. */
     fun enterSelectionMode() {
         processIntent(AddToAlbumIntent.EnterSelectionMode)
     }
 
+    /** Mounts the given reference and optional inventory item onto the selected page. */
     fun addReferenceItemToPage(
         referenceItemId: String,
         inventoryItemId: String? = null,

@@ -10,6 +10,10 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import java.util.prefs.Preferences
 
+/**
+ * Desktop application dependency injection module providing SQLite drivers,
+ * [OmnixDatabase], multiplatform settings, and Pebble template engine.
+ */
 val desktopAppModule =
     module {
         single<SqlDriver> {

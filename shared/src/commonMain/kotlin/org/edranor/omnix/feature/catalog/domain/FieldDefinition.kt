@@ -47,4 +47,177 @@ data class FieldDefinition(
     val required: Boolean = false,
     val ignored: Boolean = false,
     val core_mapping: String? = null,
+    val select_list: String? = null,
 )
+
+/**
+ * Checks whether this field definition matches the given field identifier.
+ * Matches can be by name (case-insensitive), core_mapping, label, aliases,
+ * or with space/underscore normalization (e.g. "face_value" matches "Face Value").
+ */
+fun FieldDefinition.matches(identifier: String): Boolean {
+    val cleanId = identifier.trim()
+    if (cleanId.isEmpty()) return false
+    val strippedId = cleanId.removePrefix("fix_").removePrefix("dyn_").trim()
+    val cleanName = name.trim().removePrefix("fix_").removePrefix("dyn_")
+    val cleanCoreMapping = core_mapping?.trim()?.removePrefix("fix_")?.removePrefix("dyn_")
+
+    if (name.equals(cleanId, ignoreCase = true) || cleanName.equals(strippedId, ignoreCase = true)) return true
+    if (core_mapping?.equals(cleanId, ignoreCase = true) == true ||
+        cleanCoreMapping?.equals(strippedId, ignoreCase = true) == true
+    ) {
+        return true
+    }
+
+    val spaceId = strippedId.replace("_", " ")
+    val spaceName = cleanName.replace("_", " ")
+    if (spaceName.equals(spaceId, ignoreCase = true)) return true
+    if (cleanCoreMapping?.replace("_", " ")?.equals(spaceId, ignoreCase = true) == true) return true
+
+    if (label?.equals(cleanId, ignoreCase = true) == true || label?.equals(strippedId, ignoreCase = true) == true) return true
+    if (label?.replace("_", " ")?.equals(spaceId, ignoreCase = true) == true) return true
+
+    if (import_aliases?.any {
+            it.equals(cleanId, ignoreCase = true) ||
+                it.equals(strippedId, ignoreCase = true) ||
+                it.replace("_", " ").equals(spaceId, ignoreCase = true)
+        } == true
+    ) {
+        return true
+    }
+
+    val isSourceField =
+        cleanName.lowercase() in
+            listOf(
+                "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
+            ) ||
+            cleanCoreMapping?.lowercase() in
+            listOf(
+                "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
+            )
+    if (isSourceField && (
+            cleanId.lowercase() in
+                listOf(
+                    "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                    "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
+                ) ||
+                strippedId.lowercase() in
+                listOf(
+                    "data source item id", "data_source_item_id", "data source id", "data_source_id",
+                    "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
+                )
+        )
+    ) {
+        return true
+    }
+    val isIdField =
+        cleanName.lowercase() in listOf("item uuid", "item_uuid", "item id", "item_id", "id", "uuid") ||
+            cleanCoreMapping?.lowercase() in listOf("id", "uuid", "item uuid", "item_uuid")
+    if (isIdField && (
+            cleanId.lowercase() in listOf("item uuid", "item_uuid", "item id", "item_id", "id", "uuid") ||
+                strippedId.lowercase() in listOf("item uuid", "item_uuid", "item id", "item_id", "id", "uuid")
+        )
+    ) {
+        return true
+    }
+    return false
+}
+
+/**
+ * Finds a field in the list that matches the given field identifier.
+ */
+fun List<FieldDefinition>.findField(identifier: String): FieldDefinition? {
+    val clean = identifier.trim()
+    if (clean.isEmpty()) return null
+    val stripped = clean.removePrefix("fix_").removePrefix("dyn_").trim()
+
+    // 1. Exact name match
+    find { it.name == clean || it.name == stripped }?.let { return it }
+    // 2. Case-insensitive name match
+    find { it.name.equals(clean, ignoreCase = true) || it.name.equals(stripped, ignoreCase = true) }?.let { return it }
+    // 3. Exact core_mapping match
+    find {
+        it.core_mapping?.equals(clean, ignoreCase = true) == true || it.core_mapping?.equals(stripped, ignoreCase = true) == true
+    }?.let { return it }
+    // 4. Space/underscore normalized match on name or core_mapping
+    val spaceClean = stripped.replace("_", " ")
+    find {
+        it.name.replace("_", " ").equals(spaceClean, ignoreCase = true) ||
+            it.core_mapping?.replace("_", " ")?.equals(spaceClean, ignoreCase = true) == true
+    }?.let { return it }
+    // 5. Label match
+    find {
+        it.label?.equals(clean, ignoreCase = true) == true ||
+            it.label?.equals(stripped, ignoreCase = true) == true ||
+            it.label?.replace("_", " ")?.equals(spaceClean, ignoreCase = true) == true
+    }?.let { return it }
+    // 6. Import aliases match
+    find { field ->
+        field.import_aliases?.any {
+            it.equals(clean, ignoreCase = true) ||
+                it.equals(stripped, ignoreCase = true) ||
+                it.replace("_", " ").equals(spaceClean, ignoreCase = true)
+        } == true
+    }?.let { return it }
+    // 7. General matches fallback (handles source_ref / Source ID and other aliases)
+    find { it.matches(clean) || it.matches(stripped) }?.let { return it }
+    return null
+}
+
+/**
+ * Converts a raw field identifier (such as snake_case) to Title Case.
+ */
+fun formatFieldLabel(identifier: String): String {
+    if (identifier.isBlank()) return identifier
+    val clean = identifier.removePrefix("fix_").removePrefix("dyn_").trim()
+    return clean
+        .replace("_", " ")
+        .split(" ")
+        .filter { it.isNotEmpty() }
+        .joinToString(" ") { word ->
+            word.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        }
+}
+
+/**
+ * Resolves a human-readable display label for a field in the layout editor.
+ * Checks labelOverride first, then the matched FieldDefinition's label or name,
+ * and falls back to Title Case formatted identifier.
+ */
+fun resolveFieldDisplayLabel(
+    allFields: List<FieldDefinition>,
+    fieldId: String,
+    labelOverride: String? = null,
+): String {
+    if (!labelOverride.isNullOrBlank()) return labelOverride
+    val cleanFieldId = fieldId.removePrefix("fix_").removePrefix("dyn_").trim()
+    if (cleanFieldId.equals("issued", ignoreCase = true)) {
+        return "Issued"
+    }
+    if (cleanFieldId.lowercase() in
+        listOf(
+            "data source item id", "data_source_item_id", "data source id", "data_source_id",
+            "source_ref", "source_id", "source id", "source ref", "sourceid", "sourceref",
+        )
+    ) {
+        val fieldDef = allFields.findField(fieldId) ?: allFields.findField(cleanFieldId)
+        return fieldDef?.label?.takeIf { it.isNotBlank() } ?: "Data Source Item ID"
+    }
+    if (cleanFieldId.lowercase() in listOf("id", "uuid", "item_uuid", "item uuid", "item_id", "item id")) {
+        val fieldDef = allFields.findField(fieldId) ?: allFields.findField(cleanFieldId)
+        return fieldDef?.label?.takeIf { it.isNotBlank() } ?: "Item UUID"
+    }
+    val fieldDef = allFields.findField(fieldId) ?: allFields.findField(cleanFieldId)
+    val label = fieldDef?.label?.takeIf { it.isNotBlank() } ?: fieldDef?.name?.takeIf { it.isNotBlank() }
+    if (!label.isNullOrBlank()) {
+        if (label.equals("Year", ignoreCase = true) &&
+            (cleanFieldId.contains("issue", ignoreCase = true) || fieldDef?.name?.contains("issue", ignoreCase = true) == true)
+        ) {
+            return "Issue Year"
+        }
+        return if (label.contains("_")) formatFieldLabel(label) else label
+    }
+    return formatFieldLabel(cleanFieldId)
+}
