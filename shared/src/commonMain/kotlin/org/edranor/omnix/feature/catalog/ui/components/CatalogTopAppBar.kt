@@ -3,15 +3,15 @@ package org.edranor.omnix.feature.catalog.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material.icons.outlined.ViewQuilt
@@ -172,34 +172,6 @@ fun CatalogTopAppBar(
                     TooltipDefaults.rememberTooltipPositionProvider(
                         positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
                     ),
-                tooltip = { PlainTooltip { Text(layoutSettingsLabel) } },
-                state = rememberTooltipState(),
-            ) {
-                IconButton(
-                    onClick = {
-                        val newState = !showSettingsPanel
-                        onSetShowSettingsPanel(newState)
-                    },
-                    enabled = activeCategoryId != null,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DisplaySettings,
-                        contentDescription = layoutSettingsLabel,
-                        tint =
-                            if (activeCategoryId != null) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                            },
-                    )
-                }
-            }
-
-            TooltipBox(
-                positionProvider =
-                    TooltipDefaults.rememberTooltipPositionProvider(
-                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                    ),
                 tooltip = { PlainTooltip { Text("Toggle Search Bar") } },
                 state = rememberTooltipState(),
             ) {
@@ -226,11 +198,57 @@ fun CatalogTopAppBar(
                     onSetShowSortBar(newState)
                 }) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Sort,
+                        imageVector = Icons.Outlined.SwapVert,
                         contentDescription = "Toggle Sort Bar",
                     )
                 }
             }
+            if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
+                TooltipBox(
+                    positionProvider =
+                        TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                        ),
+                    tooltip = { PlainTooltip { Text("Save Dataset") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = onShowSaveDatasetDialog) {
+                        Icon(
+                            imageVector = Icons.Outlined.BookmarkAdd,
+                            contentDescription = "Save Dataset",
+                        )
+                    }
+                }
+            }
+
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text(layoutSettingsLabel) } },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(
+                    onClick = {
+                        val newState = !showSettingsPanel
+                        onSetShowSettingsPanel(newState)
+                    },
+                    enabled = activeCategoryId != null,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DisplaySettings,
+                        contentDescription = layoutSettingsLabel,
+                        tint =
+                            if (activeCategoryId != null) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            },
+                    )
+                }
+            }
+
             var layoutDropdownExpanded by remember { mutableStateOf(false) }
             TooltipBox(
                 positionProvider =
@@ -291,21 +309,6 @@ fun CatalogTopAppBar(
                                 layoutDropdownExpanded = false
                                 onSetShowSettingsPanel(false)
                             },
-                        )
-                    }
-                }
-            }
-
-            if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-                    tooltip = { PlainTooltip { Text("Save Dataset") } },
-                    state = rememberTooltipState(),
-                ) {
-                    IconButton(onClick = onShowSaveDatasetDialog) {
-                        Icon(
-                            imageVector = Icons.Outlined.Bookmarks,
-                            contentDescription = "Save Dataset",
                         )
                     }
                 }

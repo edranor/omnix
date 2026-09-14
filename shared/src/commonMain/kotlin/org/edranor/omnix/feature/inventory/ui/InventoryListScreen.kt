@@ -22,10 +22,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DisplaySettings
@@ -34,6 +33,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.ViewModule
@@ -433,7 +433,18 @@ fun InventoryListScreen(
                             showSortBar = !showSortBar
                             if (showSortBar) showSettingsPanel = false
                         }) {
-                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Toggle Sort Bar")
+                            Icon(Icons.Outlined.SwapVert, contentDescription = "Toggle Sort Bar")
+                        }
+                    }
+                    if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                            tooltip = { PlainTooltip { Text("Save Dataset") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = { showSaveDatasetDialog = true }) {
+                                Icon(Icons.Outlined.BookmarkAdd, contentDescription = "Save Dataset")
+                            }
                         }
                     }
                     TooltipBox(
@@ -500,18 +511,6 @@ fun InventoryListScreen(
                                         showSettingsPanel = false
                                     },
                                 )
-                            }
-                        }
-                    }
-
-                    if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-                            tooltip = { PlainTooltip { Text("Save Dataset") } },
-                            state = rememberTooltipState(),
-                        ) {
-                            IconButton(onClick = { showSaveDatasetDialog = true }) {
-                                Icon(Icons.Outlined.Bookmarks, contentDescription = "Save Dataset")
                             }
                         }
                     }
