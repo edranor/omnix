@@ -18,6 +18,7 @@ fun CatalogEmptyState(
     items: List<ReferenceItemModel>?,
     searchQuery: String,
     activeCategoryId: String?,
+    databaseTotalItems: Long = 0L,
     onImportRequested: () -> Unit,
     onClearSearchFilters: () -> Unit,
 ) {
@@ -41,9 +42,9 @@ fun CatalogEmptyState(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            if (searchQuery.isBlank()) {
+            if (databaseTotalItems == 0L || searchQuery.isBlank()) {
                 Text(
-                    text = if (activeCategoryId == null) "No items in the database yet." else "No items in this category yet.",
+                    text = if (databaseTotalItems == 0L || activeCategoryId == null) "No items in the database yet." else "No items in this category yet.",
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(bottom = Dimens.paddingMedium),

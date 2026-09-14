@@ -104,15 +104,20 @@ class CatalogViewModel(
         setupStateObservers()
         setupSearchPipeline()
 
-        // Restore previous category and queries if available
-        settingsRepository?.lastActiveCategoryId?.value?.takeIf { it.isNotBlank() }?.let {
-            processIntent(CatalogIntent.SetActiveCategory(it))
-        }
-        settingsRepository?.lastSearchQuery?.value?.takeIf { it.isNotBlank() }?.let {
-            processIntent(CatalogIntent.SetSearchQuery(it))
-        }
-        settingsRepository?.lastSortQuery?.value?.takeIf { it.isNotBlank() }?.let {
-            processIntent(CatalogIntent.SetSortQuery(it))
+        viewModelScope.launch {
+            val totalCount = repository?.getReferenceItemsCount(null)?.firstOrNull() ?: 0L
+            if (totalCount > 0L) {
+                // Restore previous category and queries if available
+                settingsRepository?.lastActiveCategoryId?.value?.takeIf { it.isNotBlank() }?.let {
+                    processIntent(CatalogIntent.SetActiveCategory(it))
+                }
+                settingsRepository?.lastSearchQuery?.value?.takeIf { it.isNotBlank() }?.let {
+                    processIntent(CatalogIntent.SetSearchQuery(it))
+                }
+                settingsRepository?.lastSortQuery?.value?.takeIf { it.isNotBlank() }?.let {
+                    processIntent(CatalogIntent.SetSortQuery(it))
+                }
+            }
         }
     }
 
@@ -132,6 +137,10 @@ class CatalogViewModel(
         viewModelScope.launch {
             categoriesRepository?.getAllCategories()?.collect { cats ->
                 reduce(CatalogAction.CategoriesUpdated(cats))
+                val currentCat = _state.value.activeCategoryId
+                if (currentCat != null && cats.isNotEmpty() && cats.none { it.id == currentCat }) {
+                    handleSetActiveCategory(null)
+                }
             }
         }
         viewModelScope.launch {
@@ -147,6 +156,9 @@ class CatalogViewModel(
         viewModelScope.launch {
             repository?.getReferenceItemsCount(null)?.collect { count ->
                 reduce(CatalogAction.DatabaseTotalItemsUpdated(count))
+                if (count == 0L) {
+                    resetFiltersIfPresent()
+                }
             }
         }
         viewModelScope.launch {
@@ -302,6 +314,15 @@ class CatalogViewModel(
         if (_state.value.activeCategoryId != categoryId) {
             settingsRepository?.updateLastActiveCategoryId(categoryId ?: "")
             reduce(CatalogAction.ActiveCategorySet(categoryId))
+        }
+    }
+
+    private fun resetFiltersIfPresent() {
+        val s = _state.value
+        if (s.searchQuery.isNotEmpty() || s.sortQuery.isNotEmpty() || s.activeCategoryId != null) {
+            reduce(CatalogAction.SearchQuerySet(""))
+            reduce(CatalogAction.SortQuerySet(""))
+            reduce(CatalogAction.ActiveCategorySet(null))
         }
     }
 

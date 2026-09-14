@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -276,5 +277,97 @@ class CatalogViewModelTest {
                 )
             val count = viewModel.state.value.totalItems
             assertEquals(0L, count)
+        }
+
+    @Test
+    fun testEmptyDatabase_doesNotApplySavedSearchOrCategory() =
+        runTest(testDispatcher) {
+            settingsRepository.updateLastSearchQuery("Year >= 2000")
+            settingsRepository.updateLastSortQuery("issueYear:desc")
+            settingsRepository.updateLastActiveCategoryId("stamps")
+
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            advanceUntilIdle()
+
+            // When database is empty, saved search and category should not be applied
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("", viewModel.state.value.sortQuery)
+            assertEquals(null, viewModel.state.value.activeCategoryId)
+        }
+
+    @Test
+    fun testNonEmptyDatabase_appliesSavedSearchAndCategory() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item1",
+                data_source_id = "src1",
+                data_source_item_id = "ref1",
+                category_id = "stamps",
+                country_id = null,
+                title = "Test Stamp 1",
+                issue_year = 2024,
+                issue_date = "2024-01-01",
+                issue_date_num = 20240101,
+                face_value = "1",
+                face_value_num = 1.0,
+                denomination_id = null,
+                details = "{}",
+            )
+
+            settingsRepository.updateLastSearchQuery("Year >= 2000")
+            settingsRepository.updateLastSortQuery("issueYear:desc")
+            settingsRepository.updateLastActiveCategoryId("stamps")
+
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            advanceUntilIdle()
+
+            assertEquals("Year >= 2000", viewModel.state.value.searchQuery)
+            assertEquals("issueYear:desc", viewModel.state.value.sortQuery)
+            assertEquals("stamps", viewModel.state.value.activeCategoryId)
+        }
+
+    @Test
+    fun testDatabaseNamespacing_isolatesQueriesBetweenDatabases() =
+        runTest(testDispatcher) {
+            settingsRepository.updateActiveDatabaseName("stamps.db")
+            settingsRepository.updateLastSearchQuery("penny black")
+            assertEquals("penny black", settingsRepository.lastSearchQuery.value)
+
+            // Switch to a new database
+            settingsRepository.updateActiveDatabaseName("coins.db")
+            assertEquals("", settingsRepository.lastSearchQuery.value)
+
+            settingsRepository.updateLastSearchQuery("sovereign")
+            assertEquals("sovereign", settingsRepository.lastSearchQuery.value)
+
+            // Switch back to stamps
+            settingsRepository.updateActiveDatabaseName("stamps.db")
+            assertEquals("penny black", settingsRepository.lastSearchQuery.value)
         }
 }

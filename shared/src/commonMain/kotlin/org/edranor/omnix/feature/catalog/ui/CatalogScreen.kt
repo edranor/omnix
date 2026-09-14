@@ -323,6 +323,7 @@ fun CatalogScreen(
                         items = currentItems,
                         searchQuery = searchQuery,
                         activeCategoryId = activeCategoryId,
+                        databaseTotalItems = databaseTotalItems,
                         onImportRequested = onImportRequested,
                         onClearSearchFilters = {
                             viewModel.processIntent(

@@ -39,9 +39,25 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
     private val _activeDatabaseName = MutableStateFlow(getSetting("active_database_name", "omnix.db"))
     override val activeDatabaseName: StateFlow<String> = _activeDatabaseName.asStateFlow()
 
+    private fun getDbKey(suffix: String): String = "${_activeDatabaseName.value}.$suffix"
+
+    init {
+        // Clean up legacy unnamespaced keys to prevent cross-database filter leakage
+        removeSetting("last_active_category_id")
+        removeSetting("last_search_query")
+        removeSetting("last_sort_query")
+        removeSetting("last_selected_album_id")
+        removeSetting("last_selected_page_id")
+    }
+
     override fun updateActiveDatabaseName(name: String) {
         upsertSetting("active_database_name", name)
         _activeDatabaseName.value = name
+        _lastSelectedAlbumId.value = getSetting(getDbKey("last_selected_album_id"), "")
+        _lastSelectedPageId.value = getSetting(getDbKey("last_selected_page_id"), "")
+        _lastActiveCategoryId.value = getSetting(getDbKey("last_active_category_id"), "")
+        _lastSearchQuery.value = getSetting(getDbKey("last_search_query"), "")
+        _lastSortQuery.value = getSetting(getDbKey("last_sort_query"), "")
     }
 
     override fun updateFontScaleMultiplier(scale: Float) {
@@ -89,19 +105,19 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _defaultDatabaseLocation.value = path
     }
 
-    private val _lastSelectedAlbumId = MutableStateFlow(getSetting("last_selected_album_id", ""))
+    private val _lastSelectedAlbumId = MutableStateFlow(getSetting(getDbKey("last_selected_album_id"), ""))
     override val lastSelectedAlbumId: StateFlow<String> = _lastSelectedAlbumId.asStateFlow()
 
     override fun updateLastSelectedAlbumId(id: String) {
-        upsertSetting("last_selected_album_id", id)
+        upsertSetting(getDbKey("last_selected_album_id"), id)
         _lastSelectedAlbumId.value = id
     }
 
-    private val _lastSelectedPageId = MutableStateFlow(getSetting("last_selected_page_id", ""))
+    private val _lastSelectedPageId = MutableStateFlow(getSetting(getDbKey("last_selected_page_id"), ""))
     override val lastSelectedPageId: StateFlow<String> = _lastSelectedPageId.asStateFlow()
 
     override fun updateLastSelectedPageId(id: String) {
-        upsertSetting("last_selected_page_id", id)
+        upsertSetting(getDbKey("last_selected_page_id"), id)
         _lastSelectedPageId.value = id
     }
 
@@ -161,27 +177,27 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _defaultAlbumTemplate.value = template
     }
 
-    private val _lastActiveCategoryId = MutableStateFlow(getSetting("last_active_category_id", ""))
+    private val _lastActiveCategoryId = MutableStateFlow(getSetting(getDbKey("last_active_category_id"), ""))
     override val lastActiveCategoryId: StateFlow<String> = _lastActiveCategoryId.asStateFlow()
 
     override fun updateLastActiveCategoryId(id: String) {
-        upsertSetting("last_active_category_id", id)
+        upsertSetting(getDbKey("last_active_category_id"), id)
         _lastActiveCategoryId.value = id
     }
 
-    private val _lastSearchQuery = MutableStateFlow(getSetting("last_search_query", ""))
+    private val _lastSearchQuery = MutableStateFlow(getSetting(getDbKey("last_search_query"), ""))
     override val lastSearchQuery: StateFlow<String> = _lastSearchQuery.asStateFlow()
 
     override fun updateLastSearchQuery(query: String) {
-        upsertSetting("last_search_query", query)
+        upsertSetting(getDbKey("last_search_query"), query)
         _lastSearchQuery.value = query
     }
 
-    private val _lastSortQuery = MutableStateFlow(getSetting("last_sort_query", ""))
+    private val _lastSortQuery = MutableStateFlow(getSetting(getDbKey("last_sort_query"), ""))
     override val lastSortQuery: StateFlow<String> = _lastSortQuery.asStateFlow()
 
     override fun updateLastSortQuery(query: String) {
-        upsertSetting("last_sort_query", query)
+        upsertSetting(getDbKey("last_sort_query"), query)
         _lastSortQuery.value = query
     }
 
