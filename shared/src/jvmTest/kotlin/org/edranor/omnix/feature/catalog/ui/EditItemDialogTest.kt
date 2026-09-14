@@ -19,6 +19,8 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -34,11 +36,13 @@ import org.edranor.omnix.feature.catalog.domain.CountryId
 import org.edranor.omnix.feature.catalog.domain.DataSourceId
 import org.edranor.omnix.feature.catalog.domain.FieldDataType
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.ui.components.table.FieldNode
 import org.edranor.omnix.ui.components.table.SectionNode
 import org.junit.Rule
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -105,7 +109,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -138,7 +142,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -170,7 +174,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -223,7 +227,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -267,7 +271,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -308,7 +312,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -355,7 +359,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -394,7 +398,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -436,7 +440,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -475,7 +479,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -511,7 +515,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -563,7 +567,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -611,7 +615,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -652,7 +656,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -696,7 +700,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = { dismissed = true },
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -740,7 +744,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -782,7 +786,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -824,7 +828,7 @@ class EditItemDialogTest {
                 publishers = emptyList(),
                 dataSources = emptyList(),
                 onDismiss = {},
-                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 onAddImage = {},
                 onSetPrimaryImage = {},
                 onDeleteImage = {},
@@ -835,5 +839,228 @@ class EditItemDialogTest {
 
         composeTestRule.onNodeWithText("Source ID").assertIsDisplayed()
         composeTestRule.onNodeWithText("TITLE-VAL-456").assertIsDisplayed()
+    }
+
+    @Test
+    fun testEditItemDialog_selectingPrimaryImagePassesToSaveCallback() {
+        val dummyItem = createDummyItem()
+        val images =
+            listOf(
+                ReferenceItemImageModel(
+                    id = "img1",
+                    referenceItemId = dummyItem.id,
+                    originalFilename = "img1.png",
+                    imageData = null,
+                    isPrimary = 1L,
+                    isAltImage = 0L,
+                    sortOrder = 0L,
+                    createdAt = null,
+                ),
+                ReferenceItemImageModel(
+                    id = "img2",
+                    referenceItemId = dummyItem.id,
+                    originalFilename = "img2.png",
+                    imageData = null,
+                    isPrimary = 0L,
+                    isAltImage = 0L,
+                    sortOrder = 1L,
+                    createdAt = null,
+                ),
+            )
+        var savedPrimaryId: String? = null
+        var setPrimaryCallbackId: String? = null
+
+        composeTestRule.setContent {
+            EditItemDialog(
+                item = dummyItem,
+                itemImages = images,
+                availableDynamicKeys = emptyList(),
+                validationRules = defaultValidationRules,
+                allTags = emptyList(),
+                publishers = emptyList(),
+                dataSources = emptyList(),
+                initialTab = "Images",
+                onDismiss = {},
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, primaryId ->
+                    savedPrimaryId = primaryId
+                },
+                onAddImage = {},
+                onSetPrimaryImage = { setPrimaryCallbackId = it },
+                onDeleteImage = {},
+                onToggleAltImage = { _, _ -> },
+                onReorderImages = {},
+            )
+        }
+
+        // Find primary checkboxes and click the second image's primary button
+        val primaryButtons = composeTestRule.onAllNodesWithText("Primary")
+        primaryButtons[1].performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("img2", setPrimaryCallbackId)
+
+        // Click Save button
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("img2", savedPrimaryId)
+    }
+
+    @Test
+    fun testEditItemDialog_allImagesNonPrimary_selectingPrimaryImagePreservedOnImagesRecompositionAndPassedToSave() {
+        val dummyItem = createDummyItem()
+        val initialImages =
+            listOf(
+                ReferenceItemImageModel(
+                    id = "img1",
+                    referenceItemId = dummyItem.id,
+                    originalFilename = "img1.png",
+                    imageData = null,
+                    isPrimary = 0L,
+                    isAltImage = 0L,
+                    sortOrder = 0L,
+                    createdAt = null,
+                ),
+                ReferenceItemImageModel(
+                    id = "img2",
+                    referenceItemId = dummyItem.id,
+                    originalFilename = "img2.png",
+                    imageData = null,
+                    isPrimary = 0L,
+                    isAltImage = 0L,
+                    sortOrder = 1L,
+                    createdAt = null,
+                ),
+            )
+        var imagesState by androidx.compose.runtime.mutableStateOf(initialImages)
+        var savedPrimaryId: String? = null
+
+        composeTestRule.setContent {
+            EditItemDialog(
+                item = dummyItem,
+                itemImages = imagesState,
+                availableDynamicKeys = emptyList(),
+                validationRules = defaultValidationRules,
+                allTags = emptyList(),
+                publishers = emptyList(),
+                dataSources = emptyList(),
+                initialTab = "Images",
+                onDismiss = {},
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, primaryId ->
+                    savedPrimaryId = primaryId
+                },
+                onAddImage = {},
+                onSetPrimaryImage = {},
+                onDeleteImage = {},
+                onToggleAltImage = { _, _ -> },
+                onReorderImages = {},
+            )
+        }
+
+        // Select the second image
+        val primaryButtons = composeTestRule.onAllNodesWithText("Primary")
+        primaryButtons[1].performClick()
+        composeTestRule.waitForIdle()
+
+        // Simulate an external update/recomposition to itemImages with a new list instance where isPrimary is still 0L
+        imagesState =
+            listOf(
+                ReferenceItemImageModel(
+                    id = "img1",
+                    referenceItemId = dummyItem.id,
+                    originalFilename = "img1.png",
+                    imageData = null,
+                    isPrimary = 0L,
+                    isAltImage = 0L,
+                    sortOrder = 0L,
+                    createdAt = null,
+                ),
+                ReferenceItemImageModel(
+                    id = "img2",
+                    referenceItemId = dummyItem.id,
+                    originalFilename = "img2.png",
+                    imageData = null,
+                    isPrimary = 0L,
+                    isAltImage = 0L,
+                    sortOrder = 1L,
+                    createdAt = null,
+                ),
+            )
+        composeTestRule.waitForIdle()
+
+        // Click Save button
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        // img2 should STILL be preserved and passed to onSave
+        assertEquals("img2", savedPrimaryId)
+    }
+
+    @Test
+    fun testEditItemDialog_fallbackWhenSelectedPrimaryImageDeleted() {
+        val dummyItem = createDummyItem()
+        val initialImages =
+            listOf(
+                ReferenceItemImageModel(
+                    id = "img1",
+                    referenceItemId = dummyItem.id,
+                    originalFilename = "img1.png",
+                    imageData = null,
+                    isPrimary = 0L,
+                    isAltImage = 0L,
+                    sortOrder = 0L,
+                    createdAt = null,
+                ),
+                ReferenceItemImageModel(
+                    id = "img2",
+                    referenceItemId = dummyItem.id,
+                    originalFilename = "img2.png",
+                    imageData = null,
+                    isPrimary = 0L,
+                    isAltImage = 0L,
+                    sortOrder = 1L,
+                    createdAt = null,
+                ),
+            )
+        var imagesState by androidx.compose.runtime.mutableStateOf(initialImages)
+        var savedPrimaryId: String? = null
+
+        composeTestRule.setContent {
+            EditItemDialog(
+                item = dummyItem,
+                itemImages = imagesState,
+                availableDynamicKeys = emptyList(),
+                validationRules = defaultValidationRules,
+                allTags = emptyList(),
+                publishers = emptyList(),
+                dataSources = emptyList(),
+                initialTab = "Images",
+                onDismiss = {},
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _, primaryId ->
+                    savedPrimaryId = primaryId
+                },
+                onAddImage = {},
+                onSetPrimaryImage = {},
+                onDeleteImage = {},
+                onToggleAltImage = { _, _ -> },
+                onReorderImages = {},
+            )
+        }
+
+        // Select the second image
+        val primaryButtons = composeTestRule.onAllNodesWithText("Primary")
+        primaryButtons[1].performClick()
+        composeTestRule.waitForIdle()
+
+        // Delete img2 by updating imagesState to only contain img1
+        imagesState = listOf(initialImages[0])
+        composeTestRule.waitForIdle()
+
+        // Click Save button
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        // Falls back to remaining image img1
+        assertEquals("img1", savedPrimaryId)
     }
 }

@@ -1,10 +1,12 @@
 package org.edranor.omnix.feature.catalog.domain
 
+import kotlinx.serialization.json.Json
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -157,5 +159,118 @@ class LayoutDefaultsManagerTest {
         assertTrue(
             elements.contains("Technical Details") || elements.contains("title"),
         )
+    }
+
+    @Test
+    fun testAllCategoriesProduceValidSchemaDefinitions() {
+        val testCategories = listOf("stamps", "coins", "banknotes", "generic", "comics", "unknown_category")
+        val json = Json { ignoreUnknownKeys = true }
+
+        for (category in testCategories) {
+            val loaded = manager.getFactoryLayouts(category, tempDir.absolutePath)
+            assertNotNull(loaded.schemaDefinition, "schemaDefinition for $category must not be null")
+
+            val schemaStr = loaded.schemaDefinition!!.trim()
+            assertTrue(
+                schemaStr.startsWith("["),
+                "schemaDefinition for $category must be a JSON array starting with '[', got: $schemaStr",
+            )
+            assertTrue(
+                schemaStr.endsWith("]"),
+                "schemaDefinition for $category must be a JSON array ending with ']'",
+            )
+            assertFalse(
+                schemaStr.contains("\"layouts\""),
+                "schemaDefinition for $category must never contain 'layouts' (cannot be a CategoryLayouts object)",
+            )
+
+            val fields = json.decodeFromString<List<FieldDefinition>>(schemaStr)
+            assertTrue(fields.isNotEmpty(), "schemaDefinition for $category must parse to non-empty List<FieldDefinition>")
+            assertTrue(fields.all { it.name.isNotBlank() }, "All fields in $category must have non-blank names")
+        }
+    }
+
+    @Test
+    fun testCoinsFallbackSchemaIsJsonArrayNotJsonObject() {
+        val loaded = manager.getFactoryLayouts("coins", tempDir.absolutePath)
+        val schemaStr = loaded.schemaDefinition!!.trim()
+
+        assertTrue(schemaStr.startsWith("["), "Coins default schema must start with '['")
+        assertFalse(schemaStr.contains("\"layouts\""), "Coins default schema must not be a CategoryLayouts blueprint")
+
+        val json = Json { ignoreUnknownKeys = true }
+        val fields = json.decodeFromString<List<FieldDefinition>>(schemaStr)
+        assertTrue(fields.any { it.name == "Composition" }, "Coins schema must contain Composition field")
+        assertTrue(fields.any { it.name == "Catalog Ref" }, "Coins schema must contain Catalog Ref field")
+    }
+
+    @Test
+    fun testExternalPartialFileWithEmptySchemaReceivesCanonicalSchemaArray() {
+        val partialCoinsJson =
+            """
+            {
+                "layouts": [],
+                "schemaDefinition": ""
+            }
+            """.trimIndent()
+        File(tempDir, "coins_layouts.json").writeText(partialCoinsJson)
+
+        val loaded = manager.getFactoryLayouts("coins", tempDir.absolutePath)
+        val schemaStr = loaded.schemaDefinition!!.trim()
+
+        assertTrue(schemaStr.startsWith("["), "Merged schema must start with '['")
+        assertFalse(schemaStr.contains("\"layouts\""), "Merged schema must not contain blueprint layouts")
+
+        val json = Json { ignoreUnknownKeys = true }
+        val fields = json.decodeFromString<List<FieldDefinition>>(schemaStr)
+        assertTrue(fields.any { it.name == "Composition" }, "Merged coins schema must contain Composition")
+    }
+
+    @Test
+    fun testLegacyCorruptedBlueprintObjectAsSchemaIsHealedWithCanonicalSchema() {
+        val corruptedSchemaFile =
+            """
+            {
+                "layouts": [],
+                "schemaDefinition": "{\"layouts\":[{\"scope\":\"CATALOG_LIST_TABLE\",\"template\":[]}]}"
+            }
+            """.trimIndent()
+        File(tempDir, "coins_layouts.json").writeText(corruptedSchemaFile)
+
+        val loaded = manager.getFactoryLayouts("coins", tempDir.absolutePath)
+        val schemaStr = loaded.schemaDefinition!!.trim()
+
+        assertTrue(schemaStr.startsWith("["), "Healed schema must start with '['")
+        assertTrue(schemaStr.endsWith("]"), "Healed schema must end with ']'")
+        assertFalse(schemaStr.contains("\"layouts\""), "Healed schema must not contain blueprint layouts")
+
+        val json = Json { ignoreUnknownKeys = true }
+        val fields = json.decodeFromString<List<FieldDefinition>>(schemaStr)
+        assertTrue(fields.any { it.name == "Composition" }, "Healed coins schema must contain Composition")
+    }
+
+    @Test
+    fun testBanknotesFallbackSchemaContainsCoreMappings() {
+        val loaded = manager.getFactoryLayouts("banknotes", tempDir.absolutePath)
+        val schemaStr = loaded.schemaDefinition!!.trim()
+
+        val json = Json { ignoreUnknownKeys = true }
+        val fields = json.decodeFromString<List<FieldDefinition>>(schemaStr)
+
+        val catalogRefField = fields.find { it.name == "Catalog Ref" }
+        assertNotNull(catalogRefField)
+        assertEquals("catalog_code", catalogRefField.core_mapping)
+
+        val titleField = fields.find { it.name == "Title" }
+        assertNotNull(titleField)
+        assertEquals("title", titleField.core_mapping)
+
+        val countryField = fields.find { it.name == "Country" }
+        assertNotNull(countryField)
+        assertEquals("country", countryField.core_mapping)
+
+        val faceValueField = fields.find { it.name == "Face Value" }
+        assertNotNull(faceValueField)
+        assertEquals("face_value", faceValueField.core_mapping)
     }
 }

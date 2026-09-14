@@ -34,6 +34,7 @@ import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -226,6 +227,48 @@ class ReferenceItemsRepositoryTest {
             val imageData = image?.id?.let { repository.getImageBlob(it) }
             assertEquals(5, imageData?.size)
             assertEquals(dummyBytes.toList(), imageData?.toList())
+
+            val images = repository.getImagesForReferenceItem(itemId).first()
+            assertEquals(1, images.size)
+            assertNotNull(images[0].imageData)
+            assertEquals(dummyBytes.toList(), images[0].imageData?.toList())
+
+            val allImages = repository.getAllReferenceItemImages()
+            val insertedImage = allImages.find { it.id == images[0].id }
+            assertNotNull(insertedImage)
+            assertNotNull(insertedImage.imageData)
+            assertEquals(dummyBytes.toList(), insertedImage.imageData.toList())
+        }
+
+    @Test
+    fun testGetImagesPopulatesImageData() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            val itemId = "item_for_images_test"
+            repository.insertReferenceItem(createDummyItem(itemId, "Item For Images"))
+
+            val imageBytes1 = byteArrayOf(10, 20, 30)
+            val imageBytes2 = byteArrayOf(40, 50, 60)
+            repository.insertImage(itemId, imageBytes1, "front.png")
+            repository.insertImage(itemId, imageBytes2, "back.png")
+
+            val images = repository.getImagesForReferenceItem(itemId).first()
+            assertEquals(2, images.size)
+            assertNotNull(images[0].imageData)
+            assertEquals(imageBytes1.toList(), images[0].imageData?.toList())
+            assertNotNull(images[1].imageData)
+            assertEquals(imageBytes2.toList(), images[1].imageData?.toList())
+
+            val allImages = repository.getAllReferenceItemImages()
+            val allForThisItem = allImages.filter { it.referenceItemId == itemId }
+            assertEquals(2, allForThisItem.size)
+            val allMap = allForThisItem.associateBy { it.originalFilename }
+            assertNotNull(allMap["front.png"]?.imageData)
+            assertEquals(imageBytes1.toList(), allMap["front.png"]?.imageData?.toList())
+            assertNotNull(allMap["back.png"]?.imageData)
+            assertEquals(imageBytes2.toList(), allMap["back.png"]?.imageData?.toList())
         }
 
     @Test
@@ -248,6 +291,108 @@ class ReferenceItemsRepositoryTest {
 
             val imageCount = database.collectiblesQueries.countImages().executeAsOne()
             assertEquals(1L, imageCount, "Images table should only have 1 row for identical blobs")
+        }
+
+    @Test
+    fun testSetPrimaryImagePersistsPrimaryFlagAndClearsOthers() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            val itemId = "item_primary_test"
+            repository.insertReferenceItem(createDummyItem(itemId, "Item Primary Test"))
+
+            val id1 = repository.insertImage(itemId, byteArrayOf(1), "img1.png", isPrimary = true, sortOrder = 0)
+            val id2 = repository.insertImage(itemId, byteArrayOf(2), "img2.png", isPrimary = false, sortOrder = 1)
+            val id3 = repository.insertImage(itemId, byteArrayOf(3), "img3.png", isPrimary = false, sortOrder = 2)
+
+            // Initially img1 is primary
+            val initialImages = repository.getImagesForReferenceItem(itemId).first()
+            assertEquals(1L, initialImages.first { it.id == id1 }.isPrimary)
+            assertEquals(0L, initialImages.first { it.id == id2 }.isPrimary)
+            assertEquals(0L, initialImages.first { it.id == id3 }.isPrimary)
+
+            // Set img2 as primary
+            repository.setPrimaryImage(itemId, id2)
+
+            val updatedImages = repository.getImagesForReferenceItem(itemId).first()
+            assertEquals(0L, updatedImages.first { it.id == id1 }.isPrimary)
+            assertEquals(1L, updatedImages.first { it.id == id2 }.isPrimary)
+            assertEquals(0L, updatedImages.first { it.id == id3 }.isPrimary)
+
+            // getPrimaryImageForReferenceItem query returns img2 even though img1 has lower sort_order
+            val primaryFromQuery = database.collectiblesQueries.getPrimaryImageForReferenceItem(itemId).executeAsOne()
+            assertEquals(id2, primaryFromQuery.id)
+
+            // Set img3 as primary using setReferenceItemImagePrimary
+            repository.setReferenceItemImagePrimary(itemId, id3)
+
+            val finalImages = repository.getImagesForReferenceItem(itemId).first()
+            assertEquals(0L, finalImages.first { it.id == id1 }.isPrimary)
+            assertEquals(0L, finalImages.first { it.id == id2 }.isPrimary)
+            assertEquals(1L, finalImages.first { it.id == id3 }.isPrimary)
+
+            val finalPrimary = database.collectiblesQueries.getPrimaryImageForReferenceItem(itemId).executeAsOne()
+            assertEquals(id3, finalPrimary.id)
+        }
+
+    @Test
+    fun testSetPrimaryImageIsolationBetweenItems() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            val itemA = "item_A"
+            val itemB = "item_B"
+            repository.insertReferenceItem(createDummyItem(itemA, "Item A"))
+            repository.insertReferenceItem(createDummyItem(itemB, "Item B"))
+
+            val idA1 = repository.insertImage(itemA, byteArrayOf(1), "a1.png", isPrimary = true, sortOrder = 0)
+            val idA2 = repository.insertImage(itemA, byteArrayOf(2), "a2.png", isPrimary = false, sortOrder = 1)
+
+            val idB1 = repository.insertImage(itemB, byteArrayOf(3), "b1.png", isPrimary = true, sortOrder = 0)
+            val idB2 = repository.insertImage(itemB, byteArrayOf(4), "b2.png", isPrimary = false, sortOrder = 1)
+
+            // Both items have their respective first image as primary
+            assertEquals(1L, repository.getImagesForReferenceItem(itemA).first().first { it.id == idA1 }.isPrimary)
+            assertEquals(1L, repository.getImagesForReferenceItem(itemB).first().first { it.id == idB1 }.isPrimary)
+
+            // Setting primary on Item A should not affect Item B
+            repository.setPrimaryImage(itemA, idA2)
+
+            val imagesA = repository.getImagesForReferenceItem(itemA).first()
+            assertEquals(0L, imagesA.first { it.id == idA1 }.isPrimary)
+            assertEquals(1L, imagesA.first { it.id == idA2 }.isPrimary)
+
+            val imagesB = repository.getImagesForReferenceItem(itemB).first()
+            assertEquals(1L, imagesB.first { it.id == idB1 }.isPrimary)
+            assertEquals(0L, imagesB.first { it.id == idB2 }.isPrimary)
+        }
+
+    @Test
+    fun testInsertImageWithPrimaryClearsPreviousPrimaryForSameItemOnly() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
+
+            val itemA = "item_insert_A"
+            val itemB = "item_insert_B"
+            repository.insertReferenceItem(createDummyItem(itemA, "Item Insert A"))
+            repository.insertReferenceItem(createDummyItem(itemB, "Item Insert B"))
+
+            val idA1 = repository.insertImage(itemA, byteArrayOf(1), "a1.png", isPrimary = true, sortOrder = 0)
+            val idB1 = repository.insertImage(itemB, byteArrayOf(2), "b1.png", isPrimary = true, sortOrder = 0)
+
+            // Insert a new primary image into itemA
+            val idA2 = repository.insertImage(itemA, byteArrayOf(3), "a2.png", isPrimary = true, sortOrder = 1)
+
+            val imagesA = repository.getImagesForReferenceItem(itemA).first()
+            assertEquals(0L, imagesA.first { it.id == idA1 }.isPrimary)
+            assertEquals(1L, imagesA.first { it.id == idA2 }.isPrimary)
+
+            // Item B must remain untouched
+            val imagesB = repository.getImagesForReferenceItem(itemB).first()
+            assertEquals(1L, imagesB.first { it.id == idB1 }.isPrimary)
         }
 
     private fun createDummyItem(

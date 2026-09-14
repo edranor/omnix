@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import org.edranor.omnix.feature.catalog.domain.TableRowData
+import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.edranor.omnix.ui.components.table.TableColumn
 
 @Composable
@@ -92,7 +93,10 @@ fun <T : TableRowData> CatalogGalleryView(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = itemSize.dp),
         state = gridState,
-        modifier = Modifier.fillMaxSize(),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .pageUpDownScroll(gridState),
         contentPadding = PaddingValues(8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -196,17 +200,45 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
         ) {
             if (showImages) {
                 item.referenceItem?.let { refItem ->
+                    val isBanknote = refItem.isBanknote
+                    val defaultAspectRatio =
+                        if (forceSquareAspect) {
+                            1f
+                        } else if (isBanknote) {
+                            1.75f
+                        } else {
+                            1f
+                        }
+                    var detectedAspectRatio by remember(refItem.id, refItem.primaryImage) {
+                        mutableStateOf<Float?>(null)
+                    }
+                    val cardAspect =
+                        if (forceSquareAspect) {
+                            1f
+                        } else {
+                            val aspect = detectedAspectRatio ?: defaultAspectRatio
+                            if (aspect > 0f && aspect.isFinite()) aspect.coerceIn(0.5f, 3.0f) else 1f
+                        }
+
                     CatalogItemImage(
                         item = refItem,
                         onLoadImageBlob = onLoadImageBlob,
                         backgroundColor = parseImageBackground(imageBackground),
                         modifier =
                             Modifier
-                                .fillMaxWidth().aspectRatio(1f),
+                                .fillMaxWidth()
+                                .aspectRatio(cardAspect),
                         contentScale = if (forceSquareAspect) ContentScale.Crop else ContentScale.Fit,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
+                        contentPadding =
+                            if (cardAspect > 1.2f) {
+                                androidx.compose.foundation.layout.PaddingValues(4.dp)
+                            } else {
+                                androidx.compose.foundation.layout.PaddingValues(8.dp)
+                            },
                         enableHoverZoom = false,
                         onImageClick = onImageClick,
+                        onAspectRatioDetected = { detectedAspectRatio = it },
+                        targetSize = 512,
                     )
                 }
             }

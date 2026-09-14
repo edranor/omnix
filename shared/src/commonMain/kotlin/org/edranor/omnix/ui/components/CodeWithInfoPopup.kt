@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -62,6 +64,8 @@ fun CodeWithInfoPopup(
     color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
     modifier: Modifier = Modifier,
     showIcon: Boolean = true,
+    wrap: Boolean = false,
+    maxLines: Int? = null,
 ) {
     val tooltipState = rememberTooltipState()
     val scope = rememberCoroutineScope()
@@ -75,7 +79,7 @@ fun CodeWithInfoPopup(
             },
         tooltip = {
             androidx.compose.material3.Surface(
-                modifier = Modifier,
+                modifier = Modifier.widthIn(max = 400.dp),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -86,7 +90,7 @@ fun CodeWithInfoPopup(
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    softWrap = false,
+                    softWrap = true,
                 )
             }
         },
@@ -96,7 +100,12 @@ fun CodeWithInfoPopup(
         val interactionSource = remember { MutableInteractionSource() }
 
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment =
+                if (wrap || (maxLines != null && maxLines > 1)) {
+                    Alignment.Top
+                } else {
+                    Alignment.CenterVertically
+                },
             modifier =
                 Modifier
                     .clickable(
@@ -106,11 +115,22 @@ fun CodeWithInfoPopup(
                         scope.launch { tooltipState.show() }
                     },
         ) {
+            val effectiveMaxLines = maxLines ?: if (wrap) Int.MAX_VALUE else 1
+            val effectiveColor =
+                if (color != androidx.compose.ui.graphics.Color.Unspecified) {
+                    color
+                } else if (!showIcon) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    androidx.compose.ui.graphics.Color.Unspecified
+                }
             Text(
                 text = text,
                 style = style,
-                color = if (!showIcon) MaterialTheme.colorScheme.primary else color,
-                maxLines = 1,
+                color = effectiveColor,
+                maxLines = effectiveMaxLines,
+                overflow = if (wrap && maxLines == null) TextOverflow.Clip else TextOverflow.Ellipsis,
+                softWrap = wrap,
             )
 
             if (showIcon) {

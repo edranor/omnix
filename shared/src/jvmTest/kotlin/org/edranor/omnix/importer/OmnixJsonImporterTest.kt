@@ -239,4 +239,134 @@ class OmnixJsonImporterTest {
             assertEquals("min_legacy_root", items.minorVariantRootDataSourceItemId)
             assertEquals("ovp_legacy_root", items.overprintRootDataSourceItemId)
         }
+
+    @Test
+    fun testImportJson_normalizesColnectGroupVariants() =
+        runTest {
+            CategoriesRepository(
+                database,
+                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+            ).ensureCategoryExists("coins", "Coins")
+
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Coins",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "coin_1",
+                        "categoryId": "coins",
+                        "title": "1 Crown 1893 LVI",
+                        "issueYear": 1893,
+                        "issueDate": "1893-01-01",
+                        "issueDateNum": 18930101,
+                        "dataSourceId": "src_colnect",
+                        "dataSourceItemId": "coin_1893_hash1",
+                        "details": {
+                          "ColnectGroupId": "colnect_page_km857",
+                          "Variant Note": "LVI"
+                        }
+                      },
+                      "exportCategory": null,
+                      "country": null,
+                      "denomination": null,
+                      "source": null
+                    },
+                    {
+                      "item": {
+                        "id": "coin_2",
+                        "categoryId": "coins",
+                        "title": "1 Crown 1897 LXI",
+                        "issueYear": 1897,
+                        "issueDate": "1897-01-01",
+                        "issueDateNum": 18970101,
+                        "dataSourceId": "src_colnect",
+                        "dataSourceItemId": "coin_1897_hash2",
+                        "details": {
+                          "ColnectGroupId": "colnect_page_km857",
+                          "Variant Note": "LXI"
+                        }
+                      },
+                      "exportCategory": null,
+                      "country": null,
+                      "denomination": null,
+                      "source": null
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json)
+            assertEquals(2, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val item1 = referenceItemsRepository.getReferenceItemById("coin_1").first()
+            val item2 = referenceItemsRepository.getReferenceItemById("coin_2").first()
+            kotlin.test.assertNotNull(item1)
+            kotlin.test.assertNotNull(item2)
+
+            // Both items should have their minor variant root linked to the root item
+            assertEquals("coin_1893_hash1", item1.minorVariantRootDataSourceItemId)
+            assertEquals("coin_1893_hash1", item2.minorVariantRootDataSourceItemId)
+
+            val variants = referenceItemsRepository.getMinorVariants("src_colnect", "coin_1893_hash1").first()
+            assertEquals(2, variants.size)
+        }
+
+    @Test
+    fun testImportJson_createsOnlyComicsCategoryWhenSpecifiedInExportCategory() =
+        runTest {
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Stamps",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "comic_1",
+                        "categoryId": "cat_comics",
+                        "title": "Action Comics #1",
+                        "dataSourceId": "src_omnix",
+                        "dataSourceItemId": "comic_1"
+                      },
+                      "exportCategory": {
+                        "category": {
+                          "id": "cat_comics",
+                          "code": "comics",
+                          "name": "Comics",
+                          "schemaDefinition": "[]",
+                          "inventorySchemaDefinition": "[]",
+                          "defaultCatalogId": null
+                        },
+                        "defaultCatalog": null
+                      },
+                      "country": null,
+                      "denomination": null,
+                      "source": null
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json)
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val categoriesRepo =
+                CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val categories = categoriesRepo.getAllCategories().first()
+            assertEquals(1, categories.size)
+            assertEquals("Comics", categories[0].name)
+            assertEquals("comics", categories[0].code)
+        }
 }

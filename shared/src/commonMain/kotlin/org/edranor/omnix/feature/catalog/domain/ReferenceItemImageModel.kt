@@ -29,8 +29,31 @@ data class ReferenceItemImageModel(
         if (this === other) return true
         if (other == null || this::class != other::class) return false
         other as ReferenceItemImageModel
-        return id == other.id
+        if (id != other.id) return false
+        if (referenceItemId != other.referenceItemId) return false
+        if (originalFilename != other.originalFilename) return false
+        if (isPrimary != other.isPrimary) return false
+        if (isAltImage != other.isAltImage) return false
+        if (sortOrder != other.sortOrder) return false
+        if (createdAt != other.createdAt) return false
+        if (imageData != null) {
+            if (other.imageData == null) return false
+            if (!imageData.contentEquals(other.imageData)) return false
+        } else if (other.imageData != null) {
+            return false
+        }
+        return true
     }
 
-    override fun hashCode(): Int = id.hashCode()
+    override fun hashCode(): Int {
+        var result = id.hashCode()
+        result = 31 * result + referenceItemId.hashCode()
+        result = 31 * result + (originalFilename?.hashCode() ?: 0)
+        result = 31 * result + (imageData?.contentHashCode() ?: 0)
+        result = 31 * result + isPrimary.hashCode()
+        result = 31 * result + isAltImage.hashCode()
+        result = 31 * result + sortOrder.hashCode()
+        result = 31 * result + (createdAt?.hashCode() ?: 0)
+        return result
+    }
 }

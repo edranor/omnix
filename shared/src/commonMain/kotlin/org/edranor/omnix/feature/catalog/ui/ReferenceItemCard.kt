@@ -25,7 +25,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +36,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -77,19 +80,22 @@ import org.edranor.omnix.ui.components.table.TableColumn
  * @param columnAbbreviations Map of custom column abbreviations.
  * @param cardShowImages Whether to show images in the card.
  * @param labelWidth The width allocated to field labels in the card layout.
+ * @param columnWidth The total width of each vertical column in the card body.
  * @param onImageDropped Callback invoked when an image file is dropped onto the card.
  * @param onLoadImageBlob Callback to fetch image blob data.
  * @param onDelete Callback invoked when the user selects to delete the item.
  * @param onView Callback invoked when the user selects to view the item details.
  */
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCard(
     item: T,
     visibleColumns: List<TableColumn>,
     columnAbbreviations: Map<String, String> = emptyMap(),
+    fieldWraps: Map<String, Boolean> = emptyMap(),
+    fieldReserveSpaces: Map<String, Boolean> = emptyMap(),
     modifier: Modifier = Modifier,
     variantCache: Map<String, List<ReferenceItemModel>>,
     onLoadMajorVariants: ((String, String) -> Unit)? = null,
@@ -107,6 +113,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
     imageBackground: String = "white",
     labelWidth: Float = 80f,
     labelColumnWidth: Float? = null,
+    columnWidth: Float = 230f,
+    cardColumnWidth: Float? = null,
     onImageDropped: ((ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDelete: (() -> Unit)? = null,
@@ -119,6 +127,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
     onImageClick: (() -> Unit)? = null,
 ) {
     val effectiveLabelWidth = labelColumnWidth ?: labelWidth
+    val effectiveColumnWidth = cardColumnWidth ?: columnWidth
     var isDraggingOver by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     val imageInteractionSource = remember { MutableInteractionSource() }
@@ -128,7 +137,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
         if (onImageDropped != null) {
             Modifier.onExternalImageDrop(
                 onDragStateChanged = { isDraggingOver = it },
-                onDrop = { bytes -> onImageDropped(bytes) },
+                onDrop = onImageDropped,
             )
         } else {
             Modifier
@@ -148,7 +157,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
     val containerColor = MaterialTheme.colorScheme.surfaceVariant
     val elevation = 2.dp
 
-    androidx.compose.foundation.layout.Box(
+    Box(
         modifier =
             modifier
                 .fillMaxWidth()
@@ -168,6 +177,17 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                 visibleColumns.any {
                     (((it as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: it.internalName) == "variant")
                 }
+
+            val bodyFields =
+                extractCardBodyFields(
+                    item = item,
+                    bodyColumns = bodyColumns,
+                    columnAbbreviations = columnAbbreviations,
+                    dynamicDetailColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    catalogCodeColor = MaterialTheme.colorScheme.primary,
+                    fieldWraps = fieldWraps,
+                    fieldReserveSpaces = fieldReserveSpaces,
+                )
 
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (titleColumns.isNotEmpty()) {
@@ -208,95 +228,105 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                     Spacer(modifier = Modifier.height(titleSpacing.dp))
                 }
 
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    if (cardShowImages) {
-                        item.referenceItem?.let { refItem ->
-                            CatalogItemImage(
-                                item = refItem,
-                                onImageDropped = onImageDropped,
-                                onLoadImageBlob = onLoadImageBlob,
-                                backgroundColor = parseImageBackground(imageBackground),
-                                modifier =
-                                    Modifier
-                                        .padding(end = imageSpacing.dp)
-                                        .size(imageSize.dp),
-                                contentScale = ContentScale.Fit,
-                                alignment = Alignment.Center,
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp),
-                                interactionSource = imageInteractionSource,
-                                onImageClick = onImageClick,
-                            )
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val availableCardWidth = maxWidth
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        if (cardShowImages) {
+                            item.referenceItem?.let { refItem ->
+                                val isBanknote = refItem.isBanknote
+                                val defaultAspectRatio = if (isBanknote) 1.75f else 1.0f
+                                var detectedAspectRatio by remember(refItem.id, refItem.primaryImage) {
+                                    mutableStateOf<Float?>(null)
+                                }
+                                val effectiveAspectRatio = detectedAspectRatio ?: defaultAspectRatio
+                                val maxAllowedWidth = (availableCardWidth * 0.45f).coerceAtLeast(imageSize.dp)
+                                val desiredWidth = (imageSize * effectiveAspectRatio.coerceIn(0.5f, 3.0f)).dp
+                                val imageWidth = minOf(desiredWidth, maxAllowedWidth)
+                                val imageHeight = imageSize.dp
+
+                                CatalogItemImage(
+                                    item = refItem,
+                                    onImageDropped = onImageDropped,
+                                    onLoadImageBlob = onLoadImageBlob,
+                                    backgroundColor = parseImageBackground(imageBackground),
+                                    modifier =
+                                        Modifier
+                                            .padding(end = imageSpacing.dp)
+                                            .size(width = imageWidth, height = imageHeight),
+                                    contentScale = ContentScale.Fit,
+                                    alignment = Alignment.Center,
+                                    contentPadding =
+                                        if (effectiveAspectRatio > 1.2f) {
+                                            androidx.compose.foundation.layout.PaddingValues(4.dp)
+                                        } else {
+                                            androidx.compose.foundation.layout.PaddingValues(10.dp)
+                                        },
+                                    interactionSource = imageInteractionSource,
+                                    onImageClick = onImageClick,
+                                    onAspectRatioDetected = { detectedAspectRatio = it },
+                                    targetSize = (imageSize * 2.5f).toInt().coerceAtLeast(256),
+                                )
+                            }
                         }
-                    }
 
-                    androidx.compose.foundation.layout.FlowColumn(
-                        modifier = Modifier.weight(1f).heightIn(max = maxHeight.dp),
-                        horizontalArrangement = Arrangement.spacedBy(columnSpacing.dp),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                    ) {
-                        bodyColumns.forEach { column ->
-                            val prefix = columnAbbreviations[column.id] ?: column.displayTitle
+                        BoxWithConstraints(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .then(
+                                        if (maxHeight.isFinite() && maxHeight > 0f) {
+                                            Modifier.heightIn(max = maxHeight.dp)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                        ) {
+                            val effectiveColWidth = maxOf(effectiveColumnWidth, effectiveLabelWidth + 40f)
+                            val fieldWidth = minOf(maxWidth, effectiveColWidth.dp)
+                            val actualLabelWidth = minOf(effectiveLabelWidth, maxOf(30f, fieldWidth.value - 40f))
+                            val availableValueWidth = maxOf(40f, fieldWidth.value - actualLabelWidth - 4f)
+                            val charsPerLine = maxOf(10, (availableValueWidth / 4.15f).toInt())
 
-                            if (column is org.edranor.omnix.ui.components.table.TableColumn.Spacer) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                            } else if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "image") || (((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "variant")) {
-                                // Rendered separately
-                            } else if (column is TableColumn.DynamicDetail) {
-                                val rawValue =
-                                    item.referenceItem?.details?.get(column.jsonKey)
-                                        ?: column.aliases.firstNotNullOfOrNull {
-                                            item.referenceItem?.details?.get(it)
-                                        }
-                                if (!rawValue.isNullOrBlank()) {
-                                    CardField(
-                                        label = prefix,
-                                        value = rawValue,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        labelWidth = effectiveLabelWidth,
-                                    )
-                                }
-                            } else if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "catalog_code")) {
-                                val displayCat = item.referenceItem?.catalogCode ?: "n/a"
-
-                                val tooltipInfo =
-                                    if ((item.referenceItem?.allCatalogs ?: emptyList()).isNotEmpty()) {
-                                        (item.referenceItem?.allCatalogs ?: emptyList()).joinToString(
-                                            "\n",
-                                        ) { "${it.name}: ${it.value}" }
-                                    } else {
-                                        item.referenceItem?.defaultCatalogFullName
-                                    }
-
-                                CardField(
-                                    label = prefix,
-                                    value = displayCat,
-                                    infoText = tooltipInfo,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    labelWidth = effectiveLabelWidth,
+                            val maxColumns =
+                                calculateMaxCardColumns(
+                                    availableWidth = maxWidth.value,
+                                    columnWidth = effectiveColWidth,
+                                    columnSpacing = columnSpacing,
                                 )
-                            } else if ((
-                                    ((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName).let {
-                                        it == "source_ref" || it == "data_source_item_id"
-                                    }
+                            val maxRowsPerColumn = calculateMaxRowsPerColumn(maxHeight)
+                            val chunkedColumns =
+                                flowCardFields(
+                                    fields = bodyFields,
+                                    maxColumns = maxColumns,
+                                    maxRowsPerColumn = maxRowsPerColumn,
+                                    charsPerLine = charsPerLine,
                                 )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(columnSpacing.dp),
                             ) {
-                                item.referenceItem?.dataSourceItemId?.let { sourceRef ->
-                                    val sourceInfo = item.referenceItem?.dataSourceCode?.let { " ($it)" } ?: ""
-                                    CardField(
-                                        label = prefix,
-                                        value = "$sourceRef$sourceInfo",
-                                        infoText = item.referenceItem?.dataSource,
-                                        labelWidth = effectiveLabelWidth,
-                                    )
-                                }
-                            } else {
-                                val value =
-                                    item.referenceItem?.let {
-                                        org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName)
+                                chunkedColumns.forEach { columnFields ->
+                                    Column(
+                                        modifier = Modifier.width(IntrinsicSize.Max).widthIn(max = fieldWidth),
+                                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    ) {
+                                        columnFields.forEach { field ->
+                                            if (field.isSpacer) {
+                                                Spacer(modifier = Modifier.height(16.dp))
+                                            } else {
+                                                CardField(
+                                                    label = field.label,
+                                                    value = field.value,
+                                                    infoText = field.infoText,
+                                                    color = field.color ?: MaterialTheme.colorScheme.onSurface,
+                                                    labelWidth = actualLabelWidth,
+                                                    wrap = field.wrap,
+                                                    maxLines = field.maxLines,
+                                                )
+                                            }
+                                        }
                                     }
-                                        ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName)
-                                if (!value.isNullOrBlank()) {
-                                    CardField(label = prefix, value = value, labelWidth = effectiveLabelWidth)
                                 }
                             }
                         }
@@ -322,8 +352,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                     ReferenceItemContextMenu(
                         item = refItem,
                         onImageDropped = onImageDropped,
-                        onView = onView,
                         onDelete = onDelete,
+                        onView = onView,
                         onAddToInventory = onAddToInventory,
                         onAddToWishlist = onAddToWishlist,
                         onAddToAlbum = onAddToAlbum,
@@ -344,11 +374,13 @@ private fun CardField(
     infoText: String? = null,
     color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
     labelWidth: Float = 80f,
+    wrap: Boolean = false,
+    maxLines: Int? = null,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.Top,
-        modifier = Modifier.width(maxOf(230.dp, (labelWidth + 150).dp)),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         val formattedLabel =
             if (label.isBlank()) {
@@ -365,14 +397,19 @@ private fun CardField(
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
-        if (infoText != null) {
+        val effectiveMaxLines = maxLines ?: if (wrap) Int.MAX_VALUE else 1
+        var hasVisualOverflow by remember(value, effectiveMaxLines) { mutableStateOf(false) }
+        val effectiveTooltip = infoText ?: if (hasVisualOverflow) value else null
+        if (effectiveTooltip != null) {
             CodeWithInfoPopup(
                 text = value,
-                infoText = infoText,
+                infoText = effectiveTooltip,
                 style = MaterialTheme.typography.bodyMedium,
                 color = color,
                 modifier = Modifier.weight(1f),
                 showIcon = false,
+                wrap = wrap,
+                maxLines = effectiveMaxLines,
             )
         } else {
             Text(
@@ -380,6 +417,14 @@ private fun CardField(
                 style = MaterialTheme.typography.bodyMedium,
                 color = color,
                 modifier = Modifier.weight(1f),
+                maxLines = effectiveMaxLines,
+                overflow = if (wrap && maxLines == null) androidx.compose.ui.text.style.TextOverflow.Clip else androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                softWrap = wrap,
+                onTextLayout = { layoutResult ->
+                    if (layoutResult.hasVisualOverflow) {
+                        hasVisualOverflow = true
+                    }
+                },
             )
         }
     }

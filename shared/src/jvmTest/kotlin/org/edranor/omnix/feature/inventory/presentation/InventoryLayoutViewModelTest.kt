@@ -265,11 +265,12 @@ class InventoryLayoutViewModelTest {
             viewModel.layoutManager.setCardLabelWidth(95f)
             assertEquals(95f, viewModel.state.value.cardSettings.labelWidth)
             assertEquals(95f, viewModel.state.value.cardSettings.labelColumnWidth)
-            assertEquals(95f, viewModel.state.value.cardSettings.columnWidth)
+            assertEquals(230f, viewModel.state.value.cardSettings.columnWidth)
 
-            viewModel.layoutManager.setCardColumnWidth(105f)
-            assertEquals(105f, viewModel.state.value.cardSettings.labelWidth)
-            assertEquals(105f, viewModel.state.value.cardSettings.columnWidth)
+            viewModel.layoutManager.setCardColumnWidth(280f)
+            assertEquals(95f, viewModel.state.value.cardSettings.labelWidth)
+            assertEquals(280f, viewModel.state.value.cardSettings.columnWidth)
+            assertEquals(280f, viewModel.state.value.cardSettings.cardColumnWidth)
 
             val initialShowImages = viewModel.state.value.cardSettings.showImages
             viewModel.layoutManager.toggleCardShowImages()

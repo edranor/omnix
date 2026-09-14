@@ -508,8 +508,10 @@ class ReferenceItemsRepositoryImpl(
     ) {
         withContext(dispatcher) {
             queries.transaction {
-                queries.clearReferenceItemPrimaryImages(itemId)
-                queries.setReferenceItemImagePrimary(imageId)
+                queries.setPrimaryImageForReferenceItem(
+                    imageId = imageId,
+                    referenceItemId = itemId,
+                )
             }
         }
     }
@@ -700,16 +702,21 @@ class ReferenceItemsRepositoryImpl(
         val newId = imageId ?: generateUuidString()
         val bytes = imageData ?: ByteArray(0)
         val hash = bytes.sha256()
-        queries.insertImageBlob(hash, bytes)
-        queries.insertReferenceItemImage(
-            id = newId,
-            reference_item_id = itemId,
-            image_hash = hash,
-            original_filename = originalFilename,
-            is_primary = if (isPrimary) 1 else 0,
-            is_alt_image = isAltImage,
-            sort_order = sortOrder,
-        )
+        queries.transaction {
+            queries.insertImageBlob(hash, bytes)
+            if (isPrimary) {
+                queries.clearReferenceItemPrimaryImages(itemId)
+            }
+            queries.insertReferenceItemImage(
+                id = newId,
+                reference_item_id = itemId,
+                image_hash = hash,
+                original_filename = originalFilename,
+                is_primary = if (isPrimary) 1 else 0,
+                is_alt_image = isAltImage,
+                sort_order = sortOrder,
+            )
+        }
         return newId
     }
 
@@ -744,8 +751,10 @@ class ReferenceItemsRepositoryImpl(
         imageId: String,
     ) = withContext(dispatcher) {
         queries.transaction {
-            queries.clearReferenceItemPrimaryImages(referenceItemId)
-            queries.setReferenceItemImagePrimary(imageId)
+            queries.setPrimaryImageForReferenceItem(
+                imageId = imageId,
+                referenceItemId = referenceItemId,
+            )
         }
     }
 

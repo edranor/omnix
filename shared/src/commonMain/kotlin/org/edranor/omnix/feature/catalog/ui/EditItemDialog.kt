@@ -93,6 +93,7 @@ fun EditItemDialog(
         minorVariantSourceRef: String?,
         overprintSourceId: String?,
         overprintSourceRef: String?,
+        primaryImageId: String?,
     ) -> Unit,
     onAddImage: (ByteArray) -> Unit,
     onSetPrimaryImage: (String) -> Unit,
@@ -101,6 +102,21 @@ fun EditItemDialog(
     onReorderImages: (List<String>) -> Unit,
     onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
 ) {
+    var selectedPrimaryImageId by remember {
+        mutableStateOf(
+            itemImages.firstOrNull { it.isPrimary == 1L }?.id
+                ?: itemImages.firstOrNull()?.id,
+        )
+    }
+
+    LaunchedEffect(itemImages) {
+        if (selectedPrimaryImageId == null || itemImages.none { it.id == selectedPrimaryImageId }) {
+            selectedPrimaryImageId =
+                itemImages.firstOrNull { it.isPrimary == 1L }?.id
+                    ?: itemImages.firstOrNull()?.id
+        }
+    }
+
     val initialTitle = remember { item.title }
     val initialIssueDate = remember { item.issueDate ?: "" }
     val initialFaceValue = remember { item.faceValue ?: "" }
@@ -482,13 +498,17 @@ fun EditItemDialog(
                                     )
                                 1 ->
                                     EditImagesTab(
-                                        itemImages,
-                                        onAddImage,
-                                        onSetPrimaryImage,
-                                        onDeleteImage,
-                                        onToggleAltImage,
-                                        onReorderImages,
+                                        itemImages = itemImages,
+                                        onAddImage = onAddImage,
+                                        onSetPrimaryImage = { imageId ->
+                                            selectedPrimaryImageId = imageId
+                                            onSetPrimaryImage(imageId)
+                                        },
+                                        onDeleteImage = onDeleteImage,
+                                        onToggleAltImage = onToggleAltImage,
+                                        onReorderImages = onReorderImages,
                                         imageBackground = "white",
+                                        selectedPrimaryId = selectedPrimaryImageId,
                                     )
                                 2 -> EditCatalogsTab(catalogsList, publishers)
                                 3 -> EditTagsTab(detailsList, autocompleteValues, validationRules)
@@ -620,6 +640,7 @@ fun EditItemDialog(
                                         minorVariantSourceRef.takeIf { it.isNotBlank() },
                                         overprintSourceId.takeIf { overprintSourceRef.isNotBlank() },
                                         overprintSourceRef.takeIf { it.isNotBlank() },
+                                        selectedPrimaryImageId,
                                     )
                                 },
                                 enabled = isFormValid && !isSchemaEditMode,

@@ -132,4 +132,127 @@ class OmnixCsvImporterTest {
             // But we should expect some errors.
             assertTrue(result.errors.isNotEmpty())
         }
+
+    @Test
+    fun testImportCsv_createsOnlyComicsCategoryWhenSpecifiedInRow() =
+        runTest {
+            val csv =
+                """
+                Source:Omnix
+                Version:1.0
+                DbSchemaVersion:1
+                Category:Stamps
+                "Id","Title","Category","Country","Denomination","Source","Year","Issue Date","Face Value","Catalog Codes","omnix_category","omnix_country","omnix_denomination","omnix_source"
+                "comic_1","Action Comics #1","Comics","USA","","Omnix Native","1938","1938-06-01","10c","","","","",""
+                """.trimIndent()
+
+            val result = importer.importCsv(csv)
+
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val categoriesRepo =
+                CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val categories = categoriesRepo.getAllCategories().first()
+            assertEquals(1, categories.size)
+            assertEquals("Comics", categories[0].name)
+            assertEquals("comics", categories[0].code)
+
+            val items = ReferenceItemsRepository(database, driver).getAllReferenceItems().first()
+            assertEquals(1, items.size)
+            assertEquals("Action Comics #1", items[0].title)
+            assertEquals(categories[0].id, items[0].categoryId?.value)
+        }
+
+    @Test
+    fun testImportCsv_withUtf8Bom() =
+        runTest {
+            val csv =
+                "\uFEFF" +
+                    """
+                    Source:Omnix
+                    Version:1.0
+                    DbSchemaVersion:1
+                    Category:Comics
+                    "Id","Title","Category","Country","Denomination","Source","Year","Issue Date","Face Value","Catalog Codes","omnix_category","omnix_country","omnix_denomination","omnix_source"
+                    "comic_1","Spider-Man #1","Comics","USA","","Omnix Native","1963","1963-03-01","12c","","","","",""
+                    """.trimIndent()
+
+            val result = importer.importCsv(csv)
+
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val categoriesRepo =
+                CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val categories = categoriesRepo.getAllCategories().first()
+            assertEquals(1, categories.size)
+            assertEquals("Comics", categories[0].name)
+        }
+
+    @Test
+    fun testImportCsv_createsMultipleCategoriesAcrossRowsWithoutStamps() =
+        runTest {
+            val csv =
+                """
+                Source:Omnix
+                Version:1.0
+                DbSchemaVersion:1
+                "Id","Title","Category","Country","Denomination","Source","Year","Issue Date","Face Value","Catalog Codes","omnix_category","omnix_country","omnix_denomination","omnix_source"
+                "item_1","Batman #1","Comics","USA","","Omnix Native","1940","1940-04-25","10c","","","","",""
+                "item_2","One Piece #1","Manga","Japan","","Omnix Native","1997","1997-12-24","400 Yen","","","","",""
+                """.trimIndent()
+
+            val result = importer.importCsv(csv)
+
+            assertEquals(2, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val categoriesRepo =
+                CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val categories = categoriesRepo.getAllCategories().first()
+            assertEquals(2, categories.size)
+            assertTrue(categories.any { it.name == "Comics" && it.code == "comics" })
+            assertTrue(categories.any { it.name == "Manga" && it.code == "manga" })
+            assertTrue(categories.none { it.name.contains("Stamps", ignoreCase = true) })
+            assertTrue(categories.none { it.name.contains("Unknown", ignoreCase = true) })
+        }
+
+    @Test
+    fun testImportCsv_headerCategoryUsedWhenRowCategoryEmpty() =
+        runTest {
+            val csv =
+                """
+                Source:Omnix
+                Version:1.0
+                DbSchemaVersion:1
+                Category:Comics
+                "Id","Title","Category","Country","Denomination","Source","Year","Issue Date","Face Value","Catalog Codes","omnix_category","omnix_country","omnix_denomination","omnix_source"
+                "comic_1","Spider-Man #1","","USA","","Omnix Native","1963","1963-03-01","12c","","","","",""
+                """.trimIndent()
+
+            val result = importer.importCsv(csv)
+
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val categoriesRepo =
+                CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val categories = categoriesRepo.getAllCategories().first()
+            assertEquals(1, categories.size)
+            assertEquals("Comics", categories[0].name)
+            assertEquals("comics", categories[0].code)
+        }
 }

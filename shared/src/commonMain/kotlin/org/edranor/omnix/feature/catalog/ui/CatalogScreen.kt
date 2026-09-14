@@ -18,6 +18,9 @@
 package org.edranor.omnix.feature.catalog.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -27,13 +30,16 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -119,6 +125,7 @@ fun CatalogScreen(
     val cardTitleSpacing = layoutState.cardSettings.titleSpacing
     val cardRepeatedTitleColumnIds = layoutState.cardSettings.repeatedTitleColumnIds
     val cardLabelWidth = layoutState.cardSettings.labelWidth
+    val cardColumnWidth = layoutState.cardSettings.columnWidth
     val tableTitleFieldCount = layoutState.tableSettings.titleFieldCount
     val tableRepeatedTitleColumnIds = layoutState.tableSettings.repeatedTitleColumnIds
     val tableColumnSpacing = layoutState.tableSettings.columnSpacing
@@ -332,91 +339,171 @@ fun CatalogScreen(
                         },
                     )
                 } else {
-                    val listState = rememberLazyListState()
-                    val onNextPage = {
-                        if (currentPage < totalPages - 1) {
-                            viewModel.processIntent(
-                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetPage(currentPage + 1),
-                            )
-                        }
-                    }
+                    val filterKey = "${activeDatabaseName}__${searchQuery}__${activeCategoryId}__$sortQuery"
+                    key(filterKey, layoutMode) {
+                        val maxIndex = (currentItems.size - 1).coerceAtLeast(0)
+                        val isGallery = layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.GALLERY
 
-                    org.edranor.omnix.feature.catalog.ui.components.CatalogViewSwitcher(
-                        layoutMode = layoutMode,
-                        layoutState = layoutState,
-                        currentItems = currentItems,
-                        tableVisibleColumns = tableVisibleColumns,
-                        cardVisibleColumns = cardVisibleColumns,
-                        tableColumnAbbreviations = tableColumnAbbreviations,
-                        cardColumnAbbreviations = cardColumnAbbreviations,
-                        columnAlignments = columnAlignments,
-                        columnWeights = columnWeights,
-                        listState = listState,
-                        onNextPage = onNextPage,
-                        variantCache = variantCache,
-                        onLoadMajorVariants = {
-                                s1,
-                                s2,
-                            ->
-                            viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMajorVariants(s1, s2))
-                        },
-                        onLoadMinorVariants = {
-                                s1,
-                                s2,
-                            ->
-                            viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMinorVariants(s1, s2))
-                        },
-                        onLoadOverprintVariants = {
-                                s1,
-                                s2,
-                            ->
-                            viewModel.processIntent(
-                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadOverprintVariants(s1, s2),
-                            )
-                        },
-                        tableTitleFieldCount = tableTitleFieldCount,
-                        tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
-                        tableColumnSpacing = tableColumnSpacing,
-                        onImageDropped = {
-                                id,
-                                bytes,
-                            ->
-                            viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SaveImage(id, bytes))
-                        },
-                        onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                        onDeleteReferenceItem = { id ->
-                            viewModel.processIntent(
-                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.DeleteReferenceItem(id, onError = { msg ->
-                                    coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
-                                }),
-                            )
-                        },
-                        onViewItem = onViewItem,
-                        onSetAllocationItemId = { id, status ->
-                            allocationItemId = id
-                            initialAllocationStatus = status
-                        },
-                        onSetAddToAlbumItemId = { id ->
-                            addToAlbumItemId = id
-                        },
-                        tools = tools,
-                        onExecuteTool = {
-                                tool,
-                                item,
-                            ->
-                            viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ExecuteTool(tool, item))
-                        },
-                        cardShowImages = cardShowImages,
-                        cardTitleFieldCount = cardTitleFieldCount,
-                        cardTitleFontSize = cardTitleFontSize,
-                        cardTitleSpacing = cardTitleSpacing,
-                        cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
-                        cardColumnSpacing = cardColumnSpacing,
-                        cardImageSpacing = cardImageSpacing,
-                        cardImageSize = cardImageSize,
-                        cardMaxHeight = cardMaxHeight,
-                        cardLabelWidth = cardLabelWidth,
-                    )
+                        val listState: LazyListState
+                        val gridState: LazyGridState
+
+                        if (isGallery) {
+                            val galleryScroll =
+                                viewModel.getScrollPosition(org.edranor.omnix.ui.components.table.LayoutMode.GALLERY)
+                            val initialGalleryIndex = galleryScroll.index.coerceIn(0, maxIndex)
+                            val initialGalleryOffset =
+                                if (initialGalleryIndex == galleryScroll.index) galleryScroll.offset else 0
+                            gridState =
+                                rememberLazyGridState(
+                                    initialFirstVisibleItemIndex = initialGalleryIndex,
+                                    initialFirstVisibleItemScrollOffset = initialGalleryOffset,
+                                )
+                            listState = rememberLazyListState()
+
+                            LaunchedEffect(gridState) {
+                                snapshotFlow {
+                                    gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+                                }.collect { (index, offset) ->
+                                    viewModel.saveScrollPosition(
+                                        org.edranor.omnix.ui.components.table.LayoutMode.GALLERY,
+                                        index,
+                                        offset,
+                                    )
+                                }
+                            }
+
+                            DisposableEffect(gridState) {
+                                onDispose {
+                                    viewModel.saveScrollPosition(
+                                        org.edranor.omnix.ui.components.table.LayoutMode.GALLERY,
+                                        gridState.firstVisibleItemIndex,
+                                        gridState.firstVisibleItemScrollOffset,
+                                    )
+                                }
+                            }
+                        } else {
+                            val listScroll = viewModel.getScrollPosition(layoutMode)
+                            val initialListIndex = listScroll.index.coerceIn(0, maxIndex)
+                            val initialListOffset = if (initialListIndex == listScroll.index) listScroll.offset else 0
+                            listState =
+                                rememberLazyListState(
+                                    initialFirstVisibleItemIndex = initialListIndex,
+                                    initialFirstVisibleItemScrollOffset = initialListOffset,
+                                )
+                            gridState = rememberLazyGridState()
+
+                            LaunchedEffect(listState, layoutMode) {
+                                snapshotFlow {
+                                    listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+                                }.collect { (index, offset) ->
+                                    viewModel.saveScrollPosition(layoutMode, index, offset)
+                                }
+                            }
+
+                            DisposableEffect(listState, layoutMode) {
+                                onDispose {
+                                    viewModel.saveScrollPosition(
+                                        layoutMode,
+                                        listState.firstVisibleItemIndex,
+                                        listState.firstVisibleItemScrollOffset,
+                                    )
+                                }
+                            }
+                        }
+
+                        val onNextPage = {
+                            if (currentPage < totalPages - 1) {
+                                viewModel.processIntent(
+                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetPage(currentPage + 1),
+                                )
+                            }
+                        }
+
+                        org.edranor.omnix.feature.catalog.ui.components.CatalogViewSwitcher(
+                            layoutMode = layoutMode,
+                            layoutState = layoutState,
+                            currentItems = currentItems,
+                            tableVisibleColumns = tableVisibleColumns,
+                            cardVisibleColumns = cardVisibleColumns,
+                            tableColumnAbbreviations = tableColumnAbbreviations,
+                            cardColumnAbbreviations = cardColumnAbbreviations,
+                            columnAlignments = columnAlignments,
+                            columnWeights = columnWeights,
+                            listState = listState,
+                            gridState = gridState,
+                            onNextPage = onNextPage,
+                            variantCache = variantCache,
+                            onLoadMajorVariants = {
+                                    s1,
+                                    s2,
+                                ->
+                                viewModel.processIntent(
+                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMajorVariants(s1, s2),
+                                )
+                            },
+                            onLoadMinorVariants = {
+                                    s1,
+                                    s2,
+                                ->
+                                viewModel.processIntent(
+                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMinorVariants(s1, s2),
+                                )
+                            },
+                            onLoadOverprintVariants = {
+                                    s1,
+                                    s2,
+                                ->
+                                viewModel.processIntent(
+                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadOverprintVariants(s1, s2),
+                                )
+                            },
+                            tableTitleFieldCount = tableTitleFieldCount,
+                            tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                            tableColumnSpacing = tableColumnSpacing,
+                            onImageDropped = {
+                                    id,
+                                    bytes,
+                                ->
+                                viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SaveImage(id, bytes))
+                            },
+                            onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                            onDeleteReferenceItem = { id ->
+                                viewModel.processIntent(
+                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.DeleteReferenceItem(id, onError = { msg ->
+                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                    }),
+                                )
+                            },
+                            onViewItem = onViewItem,
+                            onSetAllocationItemId = { id, status ->
+                                allocationItemId = id
+                                initialAllocationStatus = status
+                            },
+                            onSetAddToAlbumItemId = { id ->
+                                addToAlbumItemId = id
+                            },
+                            tools = tools,
+                            onExecuteTool = {
+                                    tool,
+                                    item,
+                                ->
+                                viewModel.processIntent(
+                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ExecuteTool(tool, item),
+                                )
+                            },
+                            cardShowImages = cardShowImages,
+                            cardTitleFieldCount = cardTitleFieldCount,
+                            cardTitleFontSize = cardTitleFontSize,
+                            cardTitleSpacing = cardTitleSpacing,
+                            cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                            cardColumnSpacing = cardColumnSpacing,
+                            cardImageSpacing = cardImageSpacing,
+                            cardImageSize = cardImageSize,
+                            cardMaxHeight = cardMaxHeight,
+                            cardLabelWidth = cardLabelWidth,
+                            cardColumnWidth = cardColumnWidth,
+                        )
+                    }
                 }
             } // end Column
 
@@ -503,6 +590,9 @@ fun CatalogScreen(
                                     galleryImageBackground = layoutState.gallerySettings.imageBackground,
                                     cardShowImages = cardShowImages,
                                     cardLabelWidth = cardLabelWidth,
+                                    cardColumnWidth = cardColumnWidth,
+                                    columnWraps = layoutState.cardSettings.fieldWraps,
+                                    columnReserveSpaces = layoutState.cardSettings.fieldReserveSpaces,
                                     panelOnLeft = panelOnLeft,
                                 ),
                             events =
@@ -534,6 +624,16 @@ fun CatalogScreen(
                                         ->
                                         layoutViewModel.processIntent(
                                             org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetColumnAbbreviation(col, abbr),
+                                        )
+                                    },
+                                    onWrapChange = { col, wrap ->
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetColumnWrap(col, wrap),
+                                        )
+                                    },
+                                    onReserveSpaceChange = { col, rs ->
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetColumnReserveSpace(col, rs),
                                         )
                                     },
                                     onReorder = {
@@ -585,6 +685,11 @@ fun CatalogScreen(
                                     onCardLabelWidthChange = {
                                         layoutViewModel.processIntent(
                                             org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardLabelWidth(it),
+                                        )
+                                    },
+                                    onCardColumnWidthChange = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetCardColumnWidth(it),
                                         )
                                     },
                                     onToggleCardRepeatTitleColumn = {

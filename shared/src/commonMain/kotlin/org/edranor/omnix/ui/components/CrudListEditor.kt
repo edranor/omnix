@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
@@ -101,7 +102,15 @@ fun <T> CrudListEditor(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                LazyColumn(modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium)) {
+                val listState = rememberLazyListState()
+                LazyColumn(
+                    state = listState,
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(Dimens.paddingMedium)
+                            .pageUpDownScroll(listState),
+                ) {
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),

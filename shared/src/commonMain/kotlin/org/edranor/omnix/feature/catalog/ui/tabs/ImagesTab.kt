@@ -60,14 +60,15 @@ fun ImagesTab(
                 verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
             ) {
                 items(allImages.size) { index ->
+                    val isBanknote = item.isBanknote
                     Card(
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(if (isBanknote) 1.6f else 1f),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         shape = MaterialTheme.shapes.medium,
                     ) {
                         Box(
-                            modifier = Modifier.fillMaxSize().padding(32.dp),
+                            modifier = Modifier.fillMaxSize().padding(if (isBanknote) 16.dp else 32.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Surface(

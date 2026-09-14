@@ -55,6 +55,7 @@ import org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.ui.components.table.LayoutMode
 
 /**
  * Primary ViewModel managing the main catalog browsing screen, search query filtering,
@@ -99,6 +100,8 @@ class CatalogViewModel(
 
     val pageSize = 100L
     private val refreshTrigger = MutableStateFlow(0)
+    private val scrollPositionsMap = mutableMapOf<LayoutMode, CatalogScrollPosition>()
+    private var lastActiveScrollPosition = CatalogScrollPosition()
 
     init {
         setupStateObservers()
@@ -277,16 +280,24 @@ class CatalogViewModel(
                         if (currentActive == null && action.categories.isNotEmpty()) action.categories.first().id else currentActive
                     currentState.copy(categories = action.categories, activeCategoryId = newActive)
                 }
-                is CatalogAction.ActiveDatabaseNameUpdated -> currentState.copy(activeDatabaseName = action.dbName)
+                is CatalogAction.ActiveDatabaseNameUpdated -> {
+                    resetScrollPositions()
+                    currentState.copy(activeDatabaseName = action.dbName)
+                }
                 is CatalogAction.DatabaseTotalItemsUpdated -> currentState.copy(databaseTotalItems = action.count)
                 is CatalogAction.TotalItemsUpdated -> currentState.copy(totalItems = action.count)
                 is CatalogAction.ItemsUpdated -> currentState.copy(items = action.items)
-                is CatalogAction.ActiveCategorySet -> currentState.copy(activeCategoryId = action.categoryId, currentPage = 0)
+                is CatalogAction.ActiveCategorySet -> {
+                    resetScrollPositions()
+                    currentState.copy(activeCategoryId = action.categoryId, currentPage = 0)
+                }
                 is CatalogAction.SortQuerySet -> {
+                    resetScrollPositions()
                     val sortChips = QueryChipHelper.parseSortChips(action.query)
                     currentState.copy(sortQuery = action.query, sortChips = sortChips, currentPage = 0)
                 }
                 is CatalogAction.SearchQuerySet -> {
+                    resetScrollPositions()
                     val searchChips = QueryChipHelper.parseSearchChips(action.query)
                     currentState.copy(searchQuery = action.query, searchChips = searchChips, currentPage = 0)
                 }
@@ -296,6 +307,33 @@ class CatalogViewModel(
                 is CatalogAction.DynamicDetailsUpdated -> currentState.copy(dynamicDetails = action.keys)
             }
         }
+    }
+
+    /**
+     * Retrieves the remembered scroll position for the specified layout mode.
+     * If no position has been saved for this mode yet, it falls back to the last active position or (0, 0).
+     */
+    fun getScrollPosition(layoutMode: LayoutMode): CatalogScrollPosition = scrollPositionsMap[layoutMode] ?: lastActiveScrollPosition
+
+    /**
+     * Saves the scroll position (first visible item index and offset) for the specified layout mode.
+     */
+    fun saveScrollPosition(
+        layoutMode: LayoutMode,
+        index: Int,
+        offset: Int,
+    ) {
+        val position = CatalogScrollPosition(index.coerceAtLeast(0), offset.coerceAtLeast(0))
+        scrollPositionsMap[layoutMode] = position
+        lastActiveScrollPosition = position
+    }
+
+    /**
+     * Clears all remembered scroll positions, resetting them to the top.
+     */
+    fun resetScrollPositions() {
+        scrollPositionsMap.clear()
+        lastActiveScrollPosition = CatalogScrollPosition()
     }
 
     /** Sets the active category filter and resets pagination. */

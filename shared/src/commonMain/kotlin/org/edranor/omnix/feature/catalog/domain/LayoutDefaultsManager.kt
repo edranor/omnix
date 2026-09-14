@@ -45,19 +45,13 @@ class LayoutDefaultsManager {
                 val fallbackStr = SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS[cat] ?: SysCategoryDefaults.GENERIC_LAYOUTS
                 val fallback = jsonParser.decodeFromString<CategoryLayouts>(fallbackStr)
 
-                val defaultSchema =
-                    when (cat) {
-                        "stamps" -> SysCategoryDefaults.STAMP_CATEGORY_SCHEMA_DEFAULT
-                        "coins" -> SysCategoryDefaults.COIN_CATEGORY_SCHEMA_DEFAULT
-                        "banknotes" -> SysCategoryDefaults.BANKNOTE_CATEGORY_SCHEMA_DEFAULT
-                        else -> SysCategoryDefaults.GENERIC_CATEGORY_SCHEMA_DEFAULT
-                    }
                 val mergedSchema =
-                    if (parsed.schemaDefinition.isNullOrBlank() || parsed.schemaDefinition == "[]") {
-                        val fbSchema = fallback.schemaDefinition
-                        if (fbSchema.isNullOrBlank() || fbSchema == "[]") defaultSchema else fbSchema
-                    } else {
+                    if (isValidSchemaDefinition(parsed.schemaDefinition)) {
                         parsed.schemaDefinition
+                    } else if (isValidSchemaDefinition(fallback.schemaDefinition)) {
+                        fallback.schemaDefinition
+                    } else {
+                        jsonParser.decodeFromString<CategoryLayouts>(SysCategoryDefaults.GENERIC_LAYOUTS).schemaDefinition
                     }
 
                 val mergedLayouts =
@@ -114,15 +108,9 @@ class LayoutDefaultsManager {
             try {
                 val parsedFallback = jsonParser.decodeFromString<CategoryLayouts>(fallbackStr)
 
-                return if (parsedFallback.schemaDefinition.isNullOrBlank() || parsedFallback.schemaDefinition == "[]") {
-                    val defaultSchema =
-                        when (cat) {
-                            "stamps" -> SysCategoryDefaults.STAMP_CATEGORY_SCHEMA_DEFAULT
-                            "coins" -> SysCategoryDefaults.COIN_CATEGORY_SCHEMA_DEFAULT
-                            "banknotes" -> SysCategoryDefaults.BANKNOTE_CATEGORY_SCHEMA_DEFAULT
-                            else -> SysCategoryDefaults.BASE_CATEGORY_SCHEMA_DEFAULT
-                        }
-                    parsedFallback.copy(schemaDefinition = defaultSchema)
+                return if (!isValidSchemaDefinition(parsedFallback.schemaDefinition)) {
+                    val genericFallback = jsonParser.decodeFromString<CategoryLayouts>(SysCategoryDefaults.GENERIC_LAYOUTS)
+                    parsedFallback.copy(schemaDefinition = genericFallback.schemaDefinition)
                 } else {
                     parsedFallback
                 }
@@ -132,7 +120,7 @@ class LayoutDefaultsManager {
         }
         return jsonParser.decodeFromString<CategoryLayouts>(
             SysCategoryDefaults.GENERIC_LAYOUTS,
-        ).copy(schemaDefinition = SysCategoryDefaults.GENERIC_CATEGORY_SCHEMA_DEFAULT)
+        )
     }
 
     fun exportLayouts(
@@ -147,5 +135,13 @@ class LayoutDefaultsManager {
         // create dir if not exists (handled by launcher if possible, otherwise we assume it exists or use standard java io)
         val jsonString = jsonParser.encodeToString(layouts)
         launcher.writeTextFile(transferDir, fileName, jsonString)
+    }
+
+    private fun isValidSchemaDefinition(schema: String?): Boolean {
+        if (schema.isNullOrBlank()) return false
+        val trimmed = schema.trim()
+        if (!trimmed.startsWith("[") || !trimmed.endsWith("]") || trimmed == "[]") return false
+        if (trimmed.contains("\"layouts\"")) return false
+        return true
     }
 }

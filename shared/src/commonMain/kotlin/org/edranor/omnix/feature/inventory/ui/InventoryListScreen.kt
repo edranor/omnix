@@ -796,6 +796,7 @@ fun InventoryListScreen(
                             val repeatedTitleCols = layoutState.cardSettings.repeatedTitleColumnIds
                             val cardColumnAbbreviations = layoutState.cardSettings.abbreviations
                             val cardLabelWidth = layoutState.cardSettings.labelWidth
+                            val cardColumnWidth = layoutState.cardSettings.columnWidth
 
                             CatalogCardView(
                                 items = currentItems,
@@ -822,6 +823,9 @@ fun InventoryListScreen(
                                 cardRepeatedTitleColumnIds = repeatedTitleCols,
                                 cardShowImages = showImages,
                                 cardLabelWidth = cardLabelWidth,
+                                cardColumnWidth = cardColumnWidth,
+                                cardFieldWraps = layoutState.cardSettings.fieldWraps,
+                                cardFieldReserveSpaces = layoutState.cardSettings.fieldReserveSpaces,
                                 onImageDropped = { _, _ -> },
                                 onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                                 onViewReferenceItem = {
@@ -883,6 +887,7 @@ fun InventoryListScreen(
                 val cardRepeatedTitleColumnIds = layoutState.cardSettings.repeatedTitleColumnIds
                 val cardShowImages = layoutState.cardSettings.showImages
                 val cardLabelWidth = layoutState.cardSettings.labelWidth
+                val cardColumnWidth = layoutState.cardSettings.columnWidth
 
                 val tableTitleFieldCount = layoutState.tableSettings.titleFieldCount
                 val tableRepeatedTitleColumnIds = layoutState.tableSettings.repeatedTitleColumnIds
@@ -933,6 +938,9 @@ fun InventoryListScreen(
                                 isDiscoveringFields = isDiscoveringFields,
                                 cardShowImages = cardShowImages,
                                 cardLabelWidth = cardLabelWidth,
+                                cardColumnWidth = cardColumnWidth,
+                                columnWraps = layoutState.cardSettings.fieldWraps,
+                                columnReserveSpaces = layoutState.cardSettings.fieldReserveSpaces,
                                 panelOnLeft = panelOnLeft,
                             ),
                         events =
@@ -942,6 +950,8 @@ fun InventoryListScreen(
                                 onAlignmentToggle = layoutViewModel.layoutManager::toggleColumnAlignment,
                                 onWeightChange = layoutViewModel.layoutManager::setColumnWeight,
                                 onAbbreviationChange = layoutViewModel.layoutManager::setColumnAbbreviation,
+                                onWrapChange = layoutViewModel.layoutManager::setColumnWrap,
+                                onReserveSpaceChange = layoutViewModel.layoutManager::setColumnReserveSpace,
                                 onReorder = layoutViewModel.layoutManager::reorderColumn,
                                 onToggleSide = { panelOnLeft = !panelOnLeft },
                                 onClose = { showSettingsPanel = false },
@@ -954,6 +964,7 @@ fun InventoryListScreen(
                                 onCardTitleFontSizeChange = layoutViewModel.layoutManager::setCardTitleFontSize,
                                 onCardTitleSpacingChange = layoutViewModel.layoutManager::setCardTitleSpacing,
                                 onCardLabelWidthChange = layoutViewModel.layoutManager::setCardLabelWidth,
+                                onCardColumnWidthChange = layoutViewModel.layoutManager::setCardColumnWidth,
                                 onToggleCardRepeatTitleColumn = layoutViewModel.layoutManager::toggleCardRepeatedTitleColumn,
                                 onTableTitleFieldCountChange = layoutViewModel.layoutManager::setTableTitleFieldCount,
                                 onToggleTableRepeatTitleColumn = layoutViewModel.layoutManager::toggleTableRepeatedTitleColumn,

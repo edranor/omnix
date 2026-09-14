@@ -21,6 +21,7 @@ package org.edranor.omnix.feature.catalog.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
+import org.edranor.omnix.ui.components.pageUpDownScroll
 
 /**
  * Represents a single search condition in the advanced search builder.
@@ -260,7 +262,11 @@ fun AdvancedSearchDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                val listState = rememberLazyListState()
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f, fill = false).pageUpDownScroll(listState, autoFocus = false),
+                ) {
                     itemsIndexed(conditions) { index, condition ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),

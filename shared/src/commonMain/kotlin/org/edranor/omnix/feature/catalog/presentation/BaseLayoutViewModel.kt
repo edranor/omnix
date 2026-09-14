@@ -180,6 +180,8 @@ abstract class BaseLayoutViewModel(
                             listTableScope,
                             activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
                         ),
+                    columnWraps = cardSettings.fieldWraps,
+                    columnReserveSpaces = cardSettings.fieldReserveSpaces,
                     cardSettings = cardSettings,
                     tableSettings = tableSettings,
                     detailSettings = detailSettings,

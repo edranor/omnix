@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.catalog.domain
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -49,11 +50,32 @@ object CalculatedFieldTransformer {
                 }
 
                 // Hardcoded fallback rules for Colnect (to ensure smooth transition)
-                if (sourceId == "src_colnect" || sourceId == "colnect") {
-                    val width = details["Width"]?.toString()?.replace("\"", "")
-                    val height = details["Height"]?.toString()?.replace("\"", "")
+                val isColnect = sourceId == null || sourceId == "src_colnect" || sourceId == "colnect" || sourceId.contains("colnect", ignoreCase = true)
+                if (isColnect) {
+                    val width = details["Width"]?.let { (it as? JsonPrimitive)?.content ?: it.toString().replace("\"", "") }
+                    val height = details["Height"]?.let { (it as? JsonPrimitive)?.content ?: it.toString().replace("\"", "") }
                     if (!details.containsKey("Size") && !width.isNullOrBlank() && !height.isNullOrBlank()) {
                         put("Size", "${width}x${height}mm")
+                    }
+
+                    val issueKeys =
+                        setOf(
+                            "iss num",
+                            "issuingnumber",
+                            "issuing number",
+                            "issue number",
+                            "issue no",
+                            "issue",
+                            "issue_number",
+                            "iss_num",
+                        )
+                    details.forEach { (key, jsonEl) ->
+                        if (key.lowercase() in issueKeys) {
+                            val str = (jsonEl as? JsonPrimitive)?.content ?: jsonEl.toString().replace("\"", "").trim()
+                            if (str.startsWith("%")) {
+                                put(key, str.replace(Regex("^%+"), "").trim())
+                            }
+                        }
                     }
                 }
 

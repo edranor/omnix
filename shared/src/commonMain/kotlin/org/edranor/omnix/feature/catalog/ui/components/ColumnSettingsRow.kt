@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.FormatAlignCenter
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +57,9 @@ import org.jetbrains.compose.resources.stringResource
  * @param weight The current weight of the column (for table layouts).
  * @param align The current alignment of the column (for table layouts).
  * @param abbreviation The current abbreviation text.
+ * @param wrap Whether the field's text content wraps onto multiple lines (for card layouts).
+ * @param reserveSpace Whether UI space is allocated for the field even if blank (for card layouts).
+ * @param isCardLayout Whether the current layout mode is card layout.
  * @param isDragging Whether this row is currently being dragged for reordering.
  * @param showAdvancedSettings Whether to show advanced table settings (alignment, weight).
  * @param dragHandleModifier The modifier to apply to the drag handle icon.
@@ -64,6 +68,8 @@ import org.jetbrains.compose.resources.stringResource
  * @param onColumnWeightChange Callback invoked when the column's weight is changed.
  * @param onColumnAlignmentToggle Callback invoked when the column's alignment is toggled.
  * @param onAbbreviationChange Callback invoked when the abbreviation is changed.
+ * @param onWrapChange Callback invoked when the wrap setting is changed.
+ * @param onReserveSpaceChange Callback invoked when the reserve-space setting is changed.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
@@ -76,6 +82,9 @@ fun ColumnSettingsRow(
     weight: Float,
     align: ColumnAlignment,
     abbreviation: String?,
+    wrap: Boolean = false,
+    reserveSpace: Boolean = false,
+    isCardLayout: Boolean = false,
     isDragging: Boolean,
     showAdvancedSettings: Boolean,
     dragHandleModifier: Modifier,
@@ -84,6 +93,8 @@ fun ColumnSettingsRow(
     onColumnWeightChange: (TableColumn, Float) -> Unit,
     onColumnAlignmentToggle: (TableColumn) -> Unit,
     onAbbreviationChange: (TableColumn, String) -> Unit,
+    onWrapChange: (TableColumn, Boolean) -> Unit = { _, _ -> },
+    onReserveSpaceChange: (TableColumn, Boolean) -> Unit = { _, _ -> },
 ) {
     var isExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val bringIntoViewRequester = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -217,6 +228,68 @@ fun ColumnSettingsRow(
                                     innerTextField()
                                 },
                             )
+                        }
+
+                        if (isCardLayout) {
+                            Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = wrap,
+                                        onCheckedChange = { onWrapChange(column, it) },
+                                    )
+                                    Text(
+                                        text = "Wrap",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.clickable { onWrapChange(column, !wrap) },
+                                    )
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = reserveSpace,
+                                        onCheckedChange = { onReserveSpaceChange(column, it) },
+                                    )
+                                    Text(
+                                        text = "Reserve Space",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.clickable { onReserveSpaceChange(column, !reserveSpace) },
+                                    )
+                                }
+
+                                if (isTitleField) {
+                                    TooltipIconButton(
+                                        text = stringResource(Res.string.repeat_field_in_body_layout),
+                                        onClick = { onToggleRepeatInBody(column) },
+                                        modifier = Modifier.size(32.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.ContentCopy,
+                                            contentDescription = "Repeat in body",
+                                            modifier = Modifier.size(20.dp),
+                                            tint =
+                                                if (isRepeatedInBody) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                                        alpha = 0.3f,
+                                                    )
+                                                },
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         if (showAdvancedSettings) {

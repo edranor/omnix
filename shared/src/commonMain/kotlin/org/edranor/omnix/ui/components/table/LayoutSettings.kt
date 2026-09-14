@@ -141,9 +141,12 @@ data class CardLayoutSettings(
     val abbreviations: Map<String, String>,
     val imageBackground: String? = null,
     val labelWidth: Float = 80f,
+    val columnWidth: Float = 230f,
+    val fieldWraps: Map<String, Boolean> = emptyMap(),
+    val fieldReserveSpaces: Map<String, Boolean> = emptyMap(),
 ) {
     val labelColumnWidth: Float get() = labelWidth
-    val columnWidth: Float get() = labelWidth
+    val cardColumnWidth: Float get() = columnWidth
 }
 
 /**
@@ -192,8 +195,13 @@ data class LayoutState(
     val allColumns: List<TableColumn> = emptyList(),
     val columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
     val columnWeights: Map<String, Float> = emptyMap(),
+    val columnWraps: Map<String, Boolean> = emptyMap(),
+    val columnReserveSpaces: Map<String, Boolean> = emptyMap(),
     val cardSettings: CardLayoutSettings =
-        CardLayoutSettings(emptyList(), 32f, 16f, 120f, 120f, 1, 16f, 8f, true, emptySet(), emptyMap(), null, 80f),
+        CardLayoutSettings(
+            emptyList(), 32f, 16f, 120f, 120f, 1, 16f, 8f, true, emptySet(), emptyMap(), null, 80f, 230f,
+            emptyMap(), emptyMap(),
+        ),
     val tableSettings: TableLayoutSettings = TableLayoutSettings(emptyList(), 16f, 0, emptySet(), emptyMap()),
     val gallerySettings: GalleryLayoutSettings = GalleryLayoutSettings(120f, "Catalog Ref", null, false, true),
     val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyMap()),

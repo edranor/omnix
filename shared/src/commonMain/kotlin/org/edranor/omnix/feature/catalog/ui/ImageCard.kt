@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.utils.decodeImageBitmap
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,23 +63,24 @@ fun ImageCard(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (image.imageData != null) {
-                    val bitmap = remember(image.imageData) { org.edranor.omnix.core.utils.decodeImageBitmap(image.imageData) }
-                    if (bitmap != null) {
-                        Surface(
-                            modifier =
-                                Modifier
-                                    .padding(top = 24.dp, bottom = 8.dp, start = 8.dp, end = 8.dp)
-                                    .wrapContentSize(),
-                            color = parseImageBackground(imageBackground),
-                        ) {
-                            androidx.compose.foundation.Image(
-                                bitmap = bitmap,
-                                contentDescription = null,
-                                modifier = Modifier.padding(2.dp),
-                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                            )
-                        }
+                val bitmap =
+                    remember(image.id, image.imageData?.size) {
+                        image.imageData?.let { decodeImageBitmap(it, targetSize = 512) }
+                    }
+                if (bitmap != null) {
+                    Surface(
+                        modifier =
+                            Modifier
+                                .padding(top = 24.dp, bottom = 8.dp, start = 8.dp, end = 8.dp)
+                                .wrapContentSize(),
+                        color = parseImageBackground(imageBackground),
+                    ) {
+                        androidx.compose.foundation.Image(
+                            bitmap = bitmap,
+                            contentDescription = null,
+                            modifier = Modifier.padding(2.dp),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        )
                     }
                 } else {
                     Text("No image data", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.Center))
@@ -91,7 +93,7 @@ fun ImageCard(
                 CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentEnforcement provides false) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (onMoveLeft != null) {
-                            IconButton(onClick = onMoveLeft, modifier = Modifier.align(Alignment.CenterStart)) {
+                            IconButton(onClick = onMoveLeft, modifier = Modifier.size(28.dp).align(Alignment.CenterStart)) {
                                 Icon(
                                     Icons.AutoMirrored.Outlined.ArrowBack,
                                     contentDescription = "Move Left",
@@ -132,12 +134,37 @@ fun ImageCard(
                                     }
                                 }
                             }
-                            if (!isPrimary) {
-                                TextButton(
-                                    onClick = onSetPrimary,
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                    modifier = Modifier.height(28.dp),
+                            TooltipBox(
+                                positionProvider =
+                                    TooltipDefaults.rememberTooltipPositionProvider(
+                                        positioning = TooltipAnchorPosition.Above,
+                                    ),
+                                tooltip = {
+                                    PlainTooltip(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ) { Text("Primary Image") }
+                                },
+                                state = rememberTooltipState(),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier =
+                                        Modifier.clickable {
+                                            if (!isPrimary) {
+                                                onSetPrimary()
+                                            }
+                                        },
                                 ) {
+                                    Checkbox(
+                                        checked = isPrimary,
+                                        onCheckedChange = {
+                                            if (!isPrimary) {
+                                                onSetPrimary()
+                                            }
+                                        },
+                                        modifier = Modifier.scale(0.7f).size(24.dp),
+                                    )
                                     Text("Primary", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
@@ -151,7 +178,7 @@ fun ImageCard(
                         }
 
                         if (onMoveRight != null) {
-                            IconButton(onClick = onMoveRight, modifier = Modifier.align(Alignment.CenterEnd)) {
+                            IconButton(onClick = onMoveRight, modifier = Modifier.size(28.dp).align(Alignment.CenterEnd)) {
                                 Icon(
                                     Icons.AutoMirrored.Outlined.ArrowForward,
                                     contentDescription = "Move Right",

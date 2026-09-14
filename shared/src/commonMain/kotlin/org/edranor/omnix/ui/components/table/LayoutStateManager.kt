@@ -47,6 +47,8 @@ class LayoutStateManager(
             is LayoutIntent.ToggleColumnAlignment -> toggleColumnAlignment(intent.column)
             is LayoutIntent.SetColumnWeight -> setColumnWeight(intent.column, intent.weight)
             is LayoutIntent.SetColumnAbbreviation -> setColumnAbbreviation(intent.column, intent.abbr)
+            is LayoutIntent.SetColumnWrap -> setColumnWrap(intent.column, intent.wrap)
+            is LayoutIntent.SetColumnReserveSpace -> setColumnReserveSpace(intent.column, intent.reserveSpace)
             is LayoutIntent.SetDetailColumnAbbreviation -> setDetailColumnAbbreviation(intent.columnId, intent.abbr)
 
             is LayoutIntent.SetCardImageBackground ->
@@ -109,9 +111,9 @@ class LayoutStateManager(
                 ) { it.copy(labelWidth = intent.width) }
             is LayoutIntent.SetCardColumnWidth ->
                 updateCardProperty(
-                    "labelWidth",
+                    "columnWidth",
                     intent.width,
-                ) { it.copy(labelWidth = intent.width) }
+                ) { it.copy(columnWidth = intent.width) }
             is LayoutIntent.ToggleCardRepeatedTitleColumn -> toggleCardRepeatedTitleColumn(intent.column)
             is LayoutIntent.ToggleCardShowImages ->
                 updateCardProperty("showImages", !state.value.cardSettings.showImages) {
@@ -314,6 +316,52 @@ class LayoutStateManager(
     }
 
     /**
+     * Sets whether a column's text content wraps in the card layout.
+     *
+     * @param column The target column.
+     * @param wrap True to enable text wrapping, false for single line with ellipsis.
+     */
+    fun setColumnWrap(
+        column: TableColumn,
+        wrap: Boolean,
+    ) {
+        val currentWraps = state.value.columnWraps.toMutableMap()
+        currentWraps[column.id] = wrap
+        val cardWraps = state.value.cardSettings.fieldWraps.toMutableMap()
+        cardWraps[column.id] = wrap
+        state.update {
+            it.copy(
+                columnWraps = currentWraps,
+                cardSettings = it.cardSettings.copy(fieldWraps = cardWraps),
+            )
+        }
+        settingsManager.updateFieldWrap(getActiveCategoryId(), listCardScope, column.id, wrap, getActiveCategoryCode())
+    }
+
+    /**
+     * Sets whether UI layout space is reserved for a column even when empty in the card layout.
+     *
+     * @param column The target column.
+     * @param reserveSpace True to allocate UI space when blank/null, false otherwise.
+     */
+    fun setColumnReserveSpace(
+        column: TableColumn,
+        reserveSpace: Boolean,
+    ) {
+        val currentReserveSpaces = state.value.columnReserveSpaces.toMutableMap()
+        currentReserveSpaces[column.id] = reserveSpace
+        val cardReserveSpaces = state.value.cardSettings.fieldReserveSpaces.toMutableMap()
+        cardReserveSpaces[column.id] = reserveSpace
+        state.update {
+            it.copy(
+                columnReserveSpaces = currentReserveSpaces,
+                cardSettings = it.cardSettings.copy(fieldReserveSpaces = cardReserveSpaces),
+            )
+        }
+        settingsManager.updateFieldReserveSpace(getActiveCategoryId(), listCardScope, column.id, reserveSpace, getActiveCategoryCode())
+    }
+
+    /**
      * Sets or removes an abbreviation for a detail field.
      *
      * @param columnId The identifier of the column/field.
@@ -405,7 +453,7 @@ class LayoutStateManager(
 
     fun setCardLabelColumnWidth(width: Float) = setCardLabelWidth(width)
 
-    fun setCardColumnWidth(width: Float) = setCardLabelWidth(width)
+    fun setCardColumnWidth(width: Float) = updateCardProperty("columnWidth", width) { it.copy(columnWidth = width) }
 
     fun toggleCardShowImages() =
         updateCardProperty(
@@ -446,6 +494,8 @@ class LayoutStateManager(
         val gallerySettings = settingsManager.loadGallerySettings(catId, listGalleryScope, catCode)
         val columnAlignments = settingsManager.loadAlignments(catId, listTableScope, catCode)
         val columnWeights = settingsManager.loadWeights(catId, listTableScope, catCode)
+        val columnWraps = cardSettings.fieldWraps
+        val columnReserveSpaces = cardSettings.fieldReserveSpaces
         state.update {
             it.copy(
                 tableSettings = tableSettings,
@@ -453,6 +503,8 @@ class LayoutStateManager(
                 gallerySettings = gallerySettings,
                 columnAlignments = columnAlignments,
                 columnWeights = columnWeights,
+                columnWraps = columnWraps,
+                columnReserveSpaces = columnReserveSpaces,
             )
         }
     }

@@ -213,6 +213,11 @@ fun DataTableRow(
                     if (mappingKey == "image") {
                         val refItem = item.referenceItem
                         if (refItem != null) {
+                            val isBanknote = refItem.isBanknote
+                            var detectedAspectRatio by remember(refItem.id, refItem.primaryImage) {
+                                mutableStateOf<Float?>(null)
+                            }
+                            val isWide = isBanknote || (detectedAspectRatio != null && detectedAspectRatio!! > 1.3f)
                             CatalogItemImage(
                                 item = refItem,
                                 onImageDropped = onImageDropped,
@@ -222,10 +227,19 @@ fun DataTableRow(
                                 modifier =
                                     Modifier
                                         .padding(vertical = Dimens.paddingExtraSmall)
-                                        .size(64.dp),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
+                                        .size(
+                                            width = if (isWide) 80.dp else 64.dp,
+                                            height = if (isWide) 48.dp else 64.dp,
+                                        ),
+                                contentPadding =
+                                    if (isWide) {
+                                        androidx.compose.foundation.layout.PaddingValues(2.dp)
+                                    } else {
+                                        androidx.compose.foundation.layout.PaddingValues(6.dp)
+                                    },
                                 contentScale = ContentScale.Fit,
                                 onImageClick = onImageClick,
+                                onAspectRatioDetected = { detectedAspectRatio = it },
                             )
                         }
                     } else if (mappingKey.equals("variant", ignoreCase = true)) {

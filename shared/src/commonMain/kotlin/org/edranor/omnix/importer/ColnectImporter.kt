@@ -53,6 +53,10 @@ class ColnectImporter(
     private val countriesRepository: CountriesRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
 ) {
+    companion object {
+        private val VARIANT_GROUP_CATEGORIES = setOf("coins", "banknotes", "medals", "tokens")
+    }
+
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     private fun extractColnectId(urlOrId: String?): String? {
@@ -75,6 +79,8 @@ class ColnectImporter(
         cleaned = cleaned.replace(Regex("<[^>]*>"), "")
         // Strip BBCode tags but preserve Colnect specific bracketed values like [Up], [Inv], [SR], etc.
         cleaned = cleaned.replace(Regex("(?i)\\[/?(b|i|u|url|img|color|size|font|quote|code|list|\\*)(=[^\\]]+)?\\]"), "")
+        // Strip leading % characters used by Colnect for sorting/padding (e.g. %%%8 -> 8, %%17 -> 17)
+        cleaned = cleaned.trim().replace(Regex("^%+"), "")
         // Clean up excessive spaces
         cleaned = cleaned.replace(Regex("\\s{2,}"), " ").trim()
         return cleaned
@@ -120,7 +126,8 @@ class ColnectImporter(
         var importedCount = 0
 
         val firstLine = cleanContent.substringBefore("\n").trim()
-        val onMatch = Regex("(?i)^(.+?)\\s+on\\s+(.+?)$").find(firstLine.replace("\"", ""))
+        val firstCell = firstLine.substringBefore(",").replace("\"", "").trim()
+        val onMatch = Regex("(?i)^(.+?)\\s+on\\s+(.+?)$").find(firstCell)
 
         val categoryId: String
         val categoryName: String
@@ -128,25 +135,50 @@ class ColnectImporter(
 
         if (onMatch != null) {
             val rawCat = onMatch.groupValues[1].trim()
-            categoryName = rawCat.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+            categoryName =
+                rawCat.split(" ").filter { it.isNotBlank() }
+                    .joinToString(" ") { it.replaceFirstChar { c -> if (c.isLowerCase()) c.titlecase() else c.toString() } }
             categoryId = categoryName.lowercase().replace(Regex("[^a-z0-9]"), "_")
-            source = onMatch.groupValues[2].trim()
+            source = onMatch.groupValues[2].trim().takeIf { it.isNotBlank() } ?: "Colnect"
         } else {
             // fallbacks if regex doesn't match
             source = "Colnect"
             val fn = fileName.lowercase()
             when {
-                fn.contains("_coins_") -> {
+                fn.contains("comic") -> {
+                    categoryId = "comics"
+                    categoryName = "Comics"
+                }
+                fn.contains("coin") -> {
                     categoryId = "coins"
                     categoryName = "Coins"
                 }
-                fn.contains("_banknotes_") -> {
+                fn.contains("banknote") -> {
                     categoryId = "banknotes"
                     categoryName = "Banknotes"
                 }
-                else -> {
+                fn.contains("postcard") -> {
+                    categoryId = "postcards"
+                    categoryName = "Postcards"
+                }
+                fn.contains("stamp") -> {
                     categoryId = "stamps"
                     categoryName = "Stamps"
+                }
+                else -> {
+                    var base = fileName.substringBeforeLast(".").substringAfterLast("/").substringAfterLast("\\")
+                    base = base.replace(Regex("(?i)^(colnect|omnix)[_-]"), "")
+                    base = base.replace(Regex("[_-]\\d{4}.*$"), "")
+                    base = base.replace(Regex("[_-]+"), " ").trim()
+                    if (base.isNotEmpty()) {
+                        categoryName =
+                            base.split(" ").filter { it.isNotBlank() }
+                                .joinToString(" ") { it.replaceFirstChar { c -> if (c.isLowerCase()) c.titlecase() else c.toString() } }
+                        categoryId = categoryName.lowercase().replace(Regex("[^a-z0-9]"), "_")
+                    } else {
+                        categoryId = "collectibles"
+                        categoryName = "Collectibles"
+                    }
                 }
             }
         }
@@ -267,7 +299,7 @@ class ColnectImporter(
 
                 // Coins and Banknotes group variants under the same Colnect ID URL.
                 // We must generate a stable unique source_ref per variant.
-                if (colnectId != null && categoryId != "stamps") {
+                if (colnectId != null && categoryId in VARIANT_GROUP_CATEGORIES) {
                     val nameVal = rowMap["Name"] ?: ""
                     val faceValueVal = rowMap["FaceValue"] ?: ""
                     val variantVal = rowMap["Variant"] ?: ""
@@ -311,9 +343,12 @@ class ColnectImporter(
                                     "Name", "Country", "Issued on", "FaceValue", "Currency", "List",
                                     "Quantity", "Condition", "Public Note", "Private Note", "Catalog Codes",
                                 )
-                            if (value.isNotBlank() && key !in excludedKeys) {
-                                put(key, sanitizeValue(value))
-                                dynamicKeysEncountered.add(key)
+                            if (key !in excludedKeys) {
+                                val sanitized = sanitizeValue(value)
+                                if (sanitized.isNotBlank()) {
+                                    put(key, sanitized)
+                                    dynamicKeysEncountered.add(key)
+                                }
                             }
                         }
                     }

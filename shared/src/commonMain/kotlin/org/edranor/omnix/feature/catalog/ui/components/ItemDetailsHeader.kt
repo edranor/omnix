@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +32,7 @@ import org.edranor.omnix.theme.Dimens
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ItemDetailsHeader(
+    onAddToCollectionClicked: () -> Unit,
     onWishlistClicked: () -> Unit,
     onEditClicked: () -> Unit,
     onSettingsClicked: () -> Unit,
@@ -69,6 +71,23 @@ fun ItemDetailsHeader(
                     Icon(
                         imageVector = Icons.Outlined.DisplaySettings,
                         contentDescription = "Detail Layout Settings",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = { PlainTooltip { Text("Add to Collection") } },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(onClick = onAddToCollectionClicked) {
+                    Icon(
+                        imageVector = Icons.Outlined.LibraryAdd,
+                        contentDescription = "Add to Collection",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

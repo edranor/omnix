@@ -1,6 +1,8 @@
 package org.edranor.omnix.feature.catalog.ui.components
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -25,6 +27,7 @@ fun CatalogViewSwitcher(
     columnAlignments: Map<String, ColumnAlignment>,
     columnWeights: Map<String, Float>,
     listState: LazyListState,
+    gridState: LazyGridState = rememberLazyGridState(),
     onNextPage: () -> Unit,
     variantCache: Map<String, List<ReferenceItemModel>>,
     onLoadMajorVariants: (String, String) -> Unit,
@@ -52,6 +55,7 @@ fun CatalogViewSwitcher(
     cardMaxHeight: Float,
     cardLabelWidth: Float = 80f,
     cardLabelColumnWidth: Float? = null,
+    cardColumnWidth: Float = 230f,
 ) {
     when (layoutMode) {
         LayoutMode.TABLE -> {
@@ -102,6 +106,9 @@ fun CatalogViewSwitcher(
                 cardImageSize = cardImageSize,
                 cardMaxHeight = cardMaxHeight,
                 cardLabelWidth = cardLabelColumnWidth ?: cardLabelWidth,
+                cardColumnWidth = cardColumnWidth,
+                cardFieldWraps = layoutState.cardSettings.fieldWraps,
+                cardFieldReserveSpaces = layoutState.cardSettings.fieldReserveSpaces,
                 imageBackground = layoutState.cardSettings.imageBackground ?: layoutState.defaultImageBackground,
                 onImageDropped = onImageDropped,
                 onLoadImageBlob = onLoadImageBlob,
@@ -131,6 +138,7 @@ fun CatalogViewSwitcher(
                 onViewReferenceItem = { id -> onViewItem(id, false) },
                 tools = tools,
                 onExecuteTool = onExecuteTool,
+                gridState = gridState,
             )
         }
         else -> {}

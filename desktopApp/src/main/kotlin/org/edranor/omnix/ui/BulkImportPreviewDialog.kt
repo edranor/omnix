@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -70,6 +71,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase
 import org.edranor.omnix.feature.catalog.domain.ImportConflictResolution
+import org.edranor.omnix.ui.components.pageUpDownScroll
 import java.io.File
 
 /**
@@ -155,7 +157,14 @@ fun BulkImportPreviewDialog(
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    val listState = rememberLazyListState()
+                    LazyColumn(
+                        state = listState,
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .pageUpDownScroll(listState),
+                    ) {
                         items(importFiles) { importFile ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),

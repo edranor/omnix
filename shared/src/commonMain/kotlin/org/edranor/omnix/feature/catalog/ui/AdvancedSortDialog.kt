@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.edranor.omnix.ui.components.pageUpDownScroll
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -179,7 +180,10 @@ fun AdvancedSortDialog(
                             }
                     }
 
-                LazyColumn(state = lazyListState, modifier = Modifier.weight(1f, fill = false)) {
+                LazyColumn(
+                    state = lazyListState,
+                    modifier = Modifier.weight(1f, fill = false).pageUpDownScroll(lazyListState, autoFocus = false),
+                ) {
                     itemsIndexed(conditions, key = { _, condition -> condition.id }) { index, condition ->
                         ReorderableItem(reorderableState, key = condition.id) { isDragging ->
                             Row(

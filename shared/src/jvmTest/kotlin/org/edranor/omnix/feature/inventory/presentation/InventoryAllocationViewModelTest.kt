@@ -143,5 +143,34 @@ class InventoryAllocationViewModelTest {
             val summary = refItemsRepository.getInventorySummaryForReferenceItem("ref1").first()
             assertEquals(1, summary.size)
             assertEquals<Long>(5L, summary[0].quantity?.toLong() ?: 0L)
+
+            val itemId = summary[0].id
+            viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing(itemId))
+            advanceUntilIdle()
+            assertEquals(itemId, viewModel.state.value.editingItem?.id)
+            assertEquals(InventoryStatus.OWNED, viewModel.state.value.editingItem?.status)
+
+            viewModel.processIntent(
+                InventoryAllocationIntent.UpdateItem(
+                    inventoryItemId = itemId,
+                    referenceItemId = "ref1",
+                    status = InventoryStatus.WANTED,
+                    conditionId = null,
+                    purchasePrice = 20.0,
+                    acquisitionDate = "2024-02-02",
+                    customAttributesMap = emptyMap(),
+                    locationQuantities =
+                        listOf(
+                            InventoryItemLocationQuantityModel("loc1", "Box 1", 3),
+                        ),
+                ),
+            )
+            advanceUntilIdle()
+
+            val updatedSummary = refItemsRepository.getInventorySummaryForReferenceItem("ref1").first()
+            assertEquals(1, updatedSummary.size)
+            assertEquals("WANTED", updatedSummary[0].status)
+            assertEquals(20.0, updatedSummary[0].purchasePrice)
+            assertEquals<Long>(3L, updatedSummary[0].quantity?.toLong() ?: 0L)
         }
 }

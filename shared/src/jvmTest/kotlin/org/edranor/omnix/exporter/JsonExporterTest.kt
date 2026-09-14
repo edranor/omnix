@@ -39,6 +39,7 @@ class JsonExporterTest {
     private lateinit var driver: SqlDriver
     private lateinit var exporter: JsonExporter
     private lateinit var categoriesRepository: CategoriesRepository
+    private lateinit var referenceItemsRepository: org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 
     @BeforeTest
     fun setup() {
@@ -47,6 +48,7 @@ class JsonExporterTest {
         database = OmnixDatabase(driver)
 
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null))
+        referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver)
         exporter =
             JsonExporter(
                 categoriesRepository,
@@ -54,7 +56,7 @@ class JsonExporterTest {
                 DataSourcesRepository(database),
                 PublishersRepository(database),
                 org.edranor.omnix.data.repository.DatabaseSettingsRepository(database),
-                org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                referenceItemsRepository,
             )
     }
 
@@ -94,5 +96,43 @@ class JsonExporterTest {
             assertTrue(json.contains("\"title\": \"Test Stamp\""))
             assertTrue(json.contains("\"issueYear\": 2024"))
             assertTrue(json.contains("\"Color\": \"Red\""))
+        }
+
+    @Test
+    fun testExportJsonWithImages() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            val item =
+                ReferenceItemModel(
+                    id = "test_item_img",
+                    categoryId = CategoryId("stamps"),
+                    categoryCode = "stamps", categoryName = "Stamps", countryId = null,
+                    countryName = "Test Country",
+                    countryShortName = "TC",
+                    title = "Test Stamp With Image",
+                    issueYear = 2024,
+                    issueDate = "2023-01-01",
+                    issueDateNum = 20230101L,
+                    faceValue = "1",
+                    faceValueNum = 1.0,
+                    denominationId = DenominationId("d1"),
+                    denominationName = null,
+                    denominationSymbol = null,
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    dataSourceId = DataSourceId("src_omnix"),
+                    dataSourceItemId = "ref1",
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+            val rawBytes = byteArrayOf(1, 2, 3, 4)
+            referenceItemsRepository.insertImage(item.id, rawBytes, "sample.png")
+
+            val json = exporter.exportJson(listOf(item), catId, includeImages = true)
+
+            assertTrue(json.contains("\"images\": ["))
+            assertTrue(json.contains("\"base64Data\": \"AQIDBA==\""))
         }
 }

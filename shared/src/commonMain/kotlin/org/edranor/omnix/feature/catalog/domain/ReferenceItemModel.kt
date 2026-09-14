@@ -211,4 +211,14 @@ data class ReferenceItemModel(
     fun getExternalUrl(): String? {
         return details["ExternalUrl"] ?: details["Link"]
     }
+
+    override val isBanknote: Boolean
+        get() {
+            val code = categoryCode?.lowercase() ?: ""
+            val name = categoryName?.lowercase() ?: ""
+            val id = categoryId?.value?.lowercase() ?: ""
+            return code.contains("banknote") || name.contains("banknote") || id.contains("banknote") ||
+                code.contains("paper_money") || name.contains("paper money") || id.contains("paper_money") ||
+                code.contains("currency") || name.contains("currency")
+        }
 }

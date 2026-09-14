@@ -13,6 +13,13 @@ sealed class LayoutIntent {
 
     data class SetColumnAbbreviation(val column: org.edranor.omnix.ui.components.table.TableColumn, val abbr: String) : LayoutIntent()
 
+    data class SetColumnWrap(val column: org.edranor.omnix.ui.components.table.TableColumn, val wrap: Boolean) : LayoutIntent()
+
+    data class SetColumnReserveSpace(
+        val column: org.edranor.omnix.ui.components.table.TableColumn,
+        val reserveSpace: Boolean,
+    ) : LayoutIntent()
+
     data class SetDetailColumnAbbreviation(val columnId: String, val abbr: String) : LayoutIntent()
 
     data class SetCardImageBackground(val bg: String?) : LayoutIntent()

@@ -278,7 +278,7 @@ fun InventoryAllocationDialog(
                                 InventoryAllocationIntent.UpdateItem(
                                     inventoryItemId = inventoryItemId,
                                     referenceItemId = referenceItemId,
-                                    status = initialStatus,
+                                    status = state.value.editingItem?.status ?: initialStatus,
                                     conditionId = selectedConditionId,
                                     purchasePrice = price,
                                     acquisitionDate = null,

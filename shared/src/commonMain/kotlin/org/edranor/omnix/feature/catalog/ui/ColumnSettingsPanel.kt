@@ -90,6 +90,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  * @property isDiscoveringFields True if dynamic fields are currently being discovered.
  * @property cardShowImages True if images should be shown in the card layout.
  * @property cardLabelWidth The width allocated to field labels in the card layout.
+ * @property cardColumnWidth The total width of each vertical column in the card body.
  * @property panelOnLeft True if the settings panel is docked on the left side of the screen.
  */
 data class ColumnSettingsState(
@@ -121,10 +122,12 @@ data class ColumnSettingsState(
     val galleryImageBackground: String? = null,
     val cardShowImages: Boolean = true,
     val cardLabelWidth: Float = 80f,
+    val cardColumnWidth: Float = 230f,
+    val columnWraps: Map<String, Boolean> = emptyMap(),
+    val columnReserveSpaces: Map<String, Boolean> = emptyMap(),
     val panelOnLeft: Boolean = false,
 ) {
     val cardLabelColumnWidth: Float get() = cardLabelWidth
-    val cardColumnWidth: Float get() = cardLabelWidth
 }
 
 /**
@@ -145,6 +148,7 @@ data class ColumnSettingsState(
  * @property onCardTitleFontSizeChange Callback invoked when card title font size is adjusted.
  * @property onCardTitleSpacingChange Callback invoked when card title spacing is adjusted.
  * @property onCardLabelWidthChange Callback invoked when card label column width is adjusted.
+ * @property onCardColumnWidthChange Callback invoked when card body column width is adjusted.
  * @property onToggleCardRepeatTitleColumn Callback invoked when toggling whether a title column repeats in the card body.
  * @property onTableTitleFieldCountChange Callback invoked when the number of table title fields is adjusted.
  * @property onToggleTableRepeatTitleColumn Callback invoked when toggling whether a title column repeats in the table body.
@@ -159,6 +163,8 @@ data class ColumnSettingsEvents(
     val onAlignmentToggle: (TableColumn) -> Unit = {},
     val onWeightChange: (TableColumn, Float) -> Unit = { _, _ -> },
     val onAbbreviationChange: (TableColumn, String) -> Unit = { _, _ -> },
+    val onWrapChange: (TableColumn, Boolean) -> Unit = { _, _ -> },
+    val onReserveSpaceChange: (TableColumn, Boolean) -> Unit = { _, _ -> },
     val onReorder: (Int, Int) -> Unit = { _, _ -> },
     val onToggleSide: () -> Unit = {},
     val onClose: () -> Unit = {},
@@ -171,7 +177,7 @@ data class ColumnSettingsEvents(
     val onCardTitleSpacingChange: (Float) -> Unit = {},
     val onCardLabelWidthChange: (Float) -> Unit = {},
     val onCardLabelColumnWidthChange: (Float) -> Unit = onCardLabelWidthChange,
-    val onCardColumnWidthChange: (Float) -> Unit = onCardLabelWidthChange,
+    val onCardColumnWidthChange: (Float) -> Unit = {},
     val onToggleCardRepeatTitleColumn: (TableColumn) -> Unit = {},
     val onTableTitleFieldCountChange: (Int) -> Unit = {},
     val onToggleTableRepeatTitleColumn: (TableColumn) -> Unit = {},
@@ -322,6 +328,16 @@ fun ColumnSettingsPanel(
                                 value = state.cardColumnSpacing,
                                 onValueChange = events.onCardColumnSpacingChange,
                                 valueRange = 8f..120f,
+                                modifier = Modifier.height(Dimens.sliderHeight),
+                            )
+
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
+
+                            Text("Column Width: ${state.cardColumnWidth.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.cardColumnWidth,
+                                onValueChange = events.onCardColumnWidthChange,
+                                valueRange = 120f..500f,
                                 modifier = Modifier.height(Dimens.sliderHeight),
                             )
 
@@ -713,6 +729,17 @@ fun ColumnSettingsPanel(
                                     val weight = state.columnWeights[column.id] ?: column.weight
                                     val align = state.columnAlignments[column.id] ?: column.alignment
                                     val abbreviation = state.columnAbbreviations[column.id]
+                                    val mapping = (column as? TableColumn.CoreDetail)?.coreMapping ?: column.internalName
+                                    val wrap =
+                                        state.columnWraps[column.id]
+                                            ?: state.columnWraps[column.internalName]
+                                            ?: mapping?.let { state.columnWraps[it] }
+                                            ?: column.wrap
+                                    val reserveSpace =
+                                        state.columnReserveSpaces[column.id]
+                                            ?: state.columnReserveSpaces[column.internalName]
+                                            ?: mapping?.let { state.columnReserveSpaces[it] }
+                                            ?: column.reserveSpace
 
                                     ColumnSettingsRow(
                                         column = column,
@@ -722,6 +749,9 @@ fun ColumnSettingsPanel(
                                         weight = weight,
                                         align = align,
                                         abbreviation = abbreviation,
+                                        wrap = wrap,
+                                        reserveSpace = reserveSpace,
+                                        isCardLayout = state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.CARD,
                                         isDragging = isDragging,
                                         showAdvancedSettings = state.layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.TABLE,
                                         dragHandleModifier = Modifier.draggableHandle(),
@@ -736,6 +766,8 @@ fun ColumnSettingsPanel(
                                         onColumnWeightChange = events.onWeightChange,
                                         onColumnAlignmentToggle = events.onAlignmentToggle,
                                         onAbbreviationChange = events.onAbbreviationChange,
+                                        onWrapChange = events.onWrapChange,
+                                        onReserveSpaceChange = events.onReserveSpaceChange,
                                     )
                                 }
                             }

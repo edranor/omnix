@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -51,6 +52,7 @@ import org.edranor.omnix.feature.inventory.domain.InventoryFieldDefinition
 import org.edranor.omnix.feature.settings.presentation.DefaultGradingIntent
 import org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,8 +94,13 @@ fun DefaultGradingScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
             )
+            val listState = rememberLazyListState()
             LazyColumn(
-                modifier = Modifier.weight(1f),
+                state = listState,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .pageUpDownScroll(listState),
                 contentPadding = PaddingValues(Dimens.paddingMedium),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
             ) {

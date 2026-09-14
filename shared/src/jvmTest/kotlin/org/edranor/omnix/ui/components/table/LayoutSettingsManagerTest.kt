@@ -124,7 +124,7 @@ class LayoutSettingsManagerTest {
         val cardSettings = manager.loadCardSettings("cat_card_1", LayoutScope.CATALOG_LIST_CARD, emptyList(), "stamps")
         assertEquals(110.0f, cardSettings.labelWidth)
         assertEquals(110.0f, cardSettings.labelColumnWidth)
-        assertEquals(110.0f, cardSettings.columnWidth)
+        assertEquals(230.0f, cardSettings.columnWidth)
     }
 
     @Test
@@ -141,24 +141,42 @@ class LayoutSettingsManagerTest {
         val cardSettings = manager.loadCardSettings("cat_card_2", LayoutScope.CATALOG_LIST_CARD, emptyList(), "stamps")
         assertEquals(95.5f, cardSettings.labelWidth)
         assertEquals(95.5f, cardSettings.labelColumnWidth)
-        assertEquals(95.5f, cardSettings.columnWidth)
+        assertEquals(230.0f, cardSettings.columnWidth)
     }
 
     @Test
-    fun testLoadCardSettingsWithColumnWidthFallback() {
+    fun testLoadCardSettingsWithExplicitColumnWidth() {
         val blueprint =
             LayoutBlueprint(
                 categoryId = "cat_card_3",
                 scope = LayoutScope.CATALOG_LIST_CARD,
                 template = emptyList(),
-                properties = mapOf("columnWidth" to "105.0"),
+                properties = mapOf("columnWidth" to "280.0"),
             )
         manager.saveLayout(blueprint)
 
         val cardSettings = manager.loadCardSettings("cat_card_3", LayoutScope.CATALOG_LIST_CARD, emptyList(), "stamps")
-        assertEquals(105.0f, cardSettings.labelWidth)
-        assertEquals(105.0f, cardSettings.labelColumnWidth)
-        assertEquals(105.0f, cardSettings.columnWidth)
+        assertEquals(80.0f, cardSettings.labelWidth)
+        assertEquals(80.0f, cardSettings.labelColumnWidth)
+        assertEquals(280.0f, cardSettings.columnWidth)
+        assertEquals(280.0f, cardSettings.cardColumnWidth)
+    }
+
+    @Test
+    fun testLoadCardSettingsWithCardColumnWidthFallback() {
+        val blueprint =
+            LayoutBlueprint(
+                categoryId = "cat_card_3b",
+                scope = LayoutScope.CATALOG_LIST_CARD,
+                template = emptyList(),
+                properties = mapOf("cardColumnWidth" to "310.0"),
+            )
+        manager.saveLayout(blueprint)
+
+        val cardSettings = manager.loadCardSettings("cat_card_3b", LayoutScope.CATALOG_LIST_CARD, emptyList(), "stamps")
+        assertEquals(80.0f, cardSettings.labelWidth)
+        assertEquals(310.0f, cardSettings.columnWidth)
+        assertEquals(310.0f, cardSettings.cardColumnWidth)
     }
 
     @Test
@@ -175,7 +193,7 @@ class LayoutSettingsManagerTest {
         val cardSettings = manager.loadCardSettings("cat_card_default", LayoutScope.CATALOG_LIST_CARD, emptyList(), "stamps")
         assertEquals(80.0f, cardSettings.labelWidth)
         assertEquals(80.0f, cardSettings.labelColumnWidth)
-        assertEquals(80.0f, cardSettings.columnWidth)
+        assertEquals(230.0f, cardSettings.columnWidth)
     }
 
     @Test
@@ -198,5 +216,169 @@ class LayoutSettingsManagerTest {
 
         val updated = manager.loadCardSettings("cat_card_update", LayoutScope.CATALOG_LIST_CARD, emptyList(), "stamps")
         assertEquals(125.0f, updated.labelWidth)
+    }
+
+    @Test
+    fun testUpdateLayoutPropertyColumnWidthPersists() {
+        val blueprint =
+            LayoutBlueprint(
+                categoryId = "cat_card_update_col",
+                scope = LayoutScope.CATALOG_LIST_CARD,
+                template = emptyList(),
+                properties = mapOf("columnWidth" to "230.0"),
+            )
+        manager.saveLayout(blueprint)
+
+        manager.updateLayoutProperty(
+            categoryId = "cat_card_update_col",
+            scope = LayoutScope.CATALOG_LIST_CARD,
+            propertyKey = "columnWidth",
+            value = "320.0",
+        )
+
+        val updated = manager.loadCardSettings("cat_card_update_col", LayoutScope.CATALOG_LIST_CARD, emptyList(), "stamps")
+        assertEquals(320.0f, updated.columnWidth)
+    }
+
+    @Test
+    fun testSaveAndLoadLayoutWithWrapAndReserveSpace() {
+        val blueprint =
+            LayoutBlueprint(
+                categoryId = "cat_wrap_rs",
+                scope = LayoutScope.CATALOG_LIST_CARD,
+                template =
+                    listOf(
+                        LayoutField(
+                            name = "Description",
+                            visible = true,
+                            wrap = true,
+                            reserveSpace = true,
+                        ),
+                        LayoutField(
+                            name = "Country",
+                            visible = true,
+                            wrap = false,
+                            reserveSpace = false,
+                        ),
+                    ),
+            )
+
+        manager.saveLayout(blueprint)
+        val loaded = manager.loadLayout("cat_wrap_rs", LayoutScope.CATALOG_LIST_CARD, "stamps")
+
+        assertEquals(2, loaded.template.size)
+        val desc = loaded.template.first { it.name == "Description" }
+        assertTrue(desc.wrap)
+        assertTrue(desc.reserveSpace)
+
+        val country = loaded.template.first { it.name == "Country" }
+        kotlin.test.assertFalse(country.wrap)
+        kotlin.test.assertFalse(country.reserveSpace)
+    }
+
+    @Test
+    fun testUpdateFieldWrapAndReserveSpacePersistsToCardSettings() {
+        val allColumns =
+            listOf(
+                TableColumn.CoreDetail("desc", "Description"),
+                TableColumn.CoreDetail("country", "Country"),
+            )
+
+        val blueprint =
+            LayoutBlueprint(
+                categoryId = "cat_update_wrap",
+                scope = LayoutScope.CATALOG_LIST_CARD,
+                template =
+                    listOf(
+                        LayoutField(name = "Description", visible = true, wrap = false, reserveSpace = false),
+                    ),
+            )
+        manager.saveLayout(blueprint)
+
+        manager.updateFieldWrap("cat_update_wrap", LayoutScope.CATALOG_LIST_CARD, "desc", true, "stamps")
+        manager.updateFieldReserveSpace("cat_update_wrap", LayoutScope.CATALOG_LIST_CARD, "desc", true, "stamps")
+
+        val cardSettings = manager.loadCardSettings("cat_update_wrap", LayoutScope.CATALOG_LIST_CARD, allColumns, "stamps")
+        assertEquals(true, cardSettings.fieldWraps["desc"])
+        assertEquals(true, cardSettings.fieldReserveSpaces["desc"])
+    }
+
+    @Test
+    fun testUpdateFieldWrapAndReserveSpace_normalizesLegacyNames_avoidsDuplicates() {
+        val blueprint =
+            LayoutBlueprint(
+                categoryId = "cat_legacy_wrap",
+                scope = LayoutScope.CATALOG_LIST_CARD,
+                template =
+                    listOf(
+                        LayoutField(name = "catalog_code", visible = true, wrap = false, reserveSpace = false),
+                    ),
+            )
+        manager.saveLayout(blueprint)
+
+        // Update using canonical column ID "Catalog Ref"
+        manager.updateFieldWrap("cat_legacy_wrap", LayoutScope.CATALOG_LIST_CARD, "Catalog Ref", true, "stamps")
+        manager.updateFieldReserveSpace("cat_legacy_wrap", LayoutScope.CATALOG_LIST_CARD, "Catalog Ref", true, "stamps")
+
+        val loaded = manager.loadLayout("cat_legacy_wrap", LayoutScope.CATALOG_LIST_CARD, "stamps")
+        // Must update existing entry and not create a duplicate!
+        assertEquals(1, loaded.template.size)
+        assertEquals("Catalog Ref", loaded.template[0].name)
+        assertTrue(loaded.template[0].wrap)
+        assertTrue(loaded.template[0].reserveSpace)
+    }
+
+    @Test
+    fun testMergeWithAllColumns_preservesWrapAndReserveSpaceDefaults() {
+        val allColumns =
+            listOf(
+                TableColumn.CoreDetail("country", "Country", wrap = true, reserveSpace = true),
+                TableColumn.DynamicDetail("CustomProp", wrap = true, reserveSpace = false),
+            )
+
+        // Blueprint has no template entries
+        val blueprint =
+            LayoutBlueprint(
+                categoryId = "cat_defaults_wrap",
+                scope = LayoutScope.CATALOG_LIST_CARD,
+                template = emptyList(),
+            )
+        manager.saveLayout(blueprint)
+
+        val cardSettings = manager.loadCardSettings("cat_defaults_wrap", LayoutScope.CATALOG_LIST_CARD, allColumns, "stamps")
+        assertEquals(true, cardSettings.fieldWraps["country"])
+        assertEquals(true, cardSettings.fieldReserveSpaces["country"])
+        assertEquals(true, cardSettings.fieldWraps["CustomProp"])
+        assertEquals(false, cardSettings.fieldReserveSpaces["CustomProp"])
+    }
+
+    @Test
+    fun testLoadFieldWrapsAndReserveSpaces_withAllColumnsAndNormalizedNames() {
+        val allColumns =
+            listOf(
+                TableColumn.CoreDetail("Catalog Ref", "Catalog Ref", coreMapping = "catalog_code"),
+                TableColumn.CoreDetail("country", "Country", wrap = true, reserveSpace = true),
+            )
+
+        val blueprint =
+            LayoutBlueprint(
+                categoryId = "cat_load_wraps",
+                scope = LayoutScope.CATALOG_LIST_CARD,
+                template =
+                    listOf(
+                        LayoutField(name = "catalog_code", wrap = true, reserveSpace = true),
+                    ),
+            )
+        manager.saveLayout(blueprint)
+
+        val wraps = manager.loadFieldWraps("cat_load_wraps", LayoutScope.CATALOG_LIST_CARD, "stamps", allColumns)
+        assertEquals(true, wraps["catalog_code"])
+        assertEquals(true, wraps["Catalog Ref"])
+        assertEquals(true, wraps["country"])
+
+        val reserveSpaces = manager.loadFieldReserveSpaces("cat_load_wraps", LayoutScope.CATALOG_LIST_CARD, "stamps", allColumns)
+        assertEquals(true, reserveSpaces["catalog_code"])
+        assertEquals(true, reserveSpaces["Catalog Ref"])
+        assertEquals(true, reserveSpaces["country"])
     }
 }

@@ -22,12 +22,13 @@ package org.edranor.omnix.feature.catalog.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
@@ -84,7 +85,7 @@ class ItemDetailsViewModel(
     private val customToolsManager: CustomToolsManager? = null,
     private val toolExecutor: ToolExecutor? = null,
     private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
-    private val imageManagementUseCases: ImageManagementUseCases? = null,
+    imageManagementUseCases: ImageManagementUseCases? = null,
     private val searchUseCases: SearchUseCases? = null,
     private val coreSchemaManager: CoreSchemaManager,
     private val categorySchemaUseCases: CategorySchemaUseCases =
@@ -100,6 +101,9 @@ class ItemDetailsViewModel(
     private val updateItemDetailsUseCase: UpdateItemDetailsUseCase =
         UpdateItemDetailsUseCase(referenceItemsRepository),
 ) : ViewModel() {
+    private val imageManagementUseCases: ImageManagementUseCases =
+        imageManagementUseCases ?: ImageManagementUseCases(referenceItemsRepository)
+
     /**
      * User intents supported by the item details and editing view model.
      */
@@ -127,6 +131,7 @@ class ItemDetailsViewModel(
             val overprintRootSourceId: String? = null,
             val overprintRootSourceRef: String? = null,
             val updatedCatalogs: List<CatalogReference>? = null,
+            val primaryImageId: String? = null,
         ) : Intent
 
         data class ToggleTag(val tag: String, val assign: Boolean) : Intent
@@ -182,6 +187,9 @@ class ItemDetailsViewModel(
 
     private val _uiEvents = MutableSharedFlow<String>()
     val uiEvents = _uiEvents.asSharedFlow()
+
+    private var activeItemId: String? = null
+    private var activeItemJob: Job? = null
 
     /**
      * Dispatches user intents for viewing, modifying, navigating, or executing tools on item details.
@@ -324,45 +332,57 @@ class ItemDetailsViewModel(
     }
 
     private fun loadItem(id: String) {
-        viewModelScope.launch {
-            referenceItemsRepository.getReferenceItemById(id).collect { item ->
-                val navState = _state.value.navigationState
-                val newNavState = navigationUseCase.updateCurrentIndex(navState, item?.id)
+        activeItemJob?.cancel()
+        activeItemId = id
+        activeItemJob =
+            viewModelScope.launch {
+                launch {
+                    var variantsJob: Job? = null
+                    referenceItemsRepository.getReferenceItemById(id).collect { item ->
+                        val navState = _state.value.navigationState
+                        val newNavState = navigationUseCase.updateCurrentIndex(navState, item?.id)
 
-                val enrichment = autocompleteUseCase.enrichItem(item)
-                dispatch(
-                    Action.ItemLoaded(
-                        item = item,
-                        navigationState = newNavState,
-                        validationRules = enrichment.validationRules,
-                        autocompleteValues = enrichment.autocompleteValues,
-                    ),
-                )
-                dispatch(Action.CountriesLoaded(enrichment.countries))
-                dispatch(Action.PublishersLoaded(enrichment.publishers))
+                        val enrichment = autocompleteUseCase.enrichItem(item)
+                        if (activeItemId == id) {
+                            dispatch(
+                                Action.ItemLoaded(
+                                    item = item,
+                                    navigationState = newNavState,
+                                    validationRules = enrichment.validationRules,
+                                    autocompleteValues = enrichment.autocompleteValues,
+                                ),
+                            )
+                            dispatch(Action.CountriesLoaded(enrichment.countries))
+                            dispatch(Action.PublishersLoaded(enrichment.publishers))
 
-                loadVariants(item)
+                            variantsJob?.cancel()
+                            variantsJob =
+                                launch {
+                                    loadVariants(item)
+                                }
+                        }
+                    }
+                }
+                launch {
+                    referenceItemsRepository.getImagesForReferenceItem(id).collect { images ->
+                        if (activeItemId == id) {
+                            dispatch(Action.ItemImagesLoaded(images))
+                        }
+                    }
+                }
+                launch {
+                    referenceItemsRepository.getInventorySummaryForReferenceItem(id).collect { summary ->
+                        if (activeItemId == id) {
+                            dispatch(Action.InventorySummaryLoaded(summary))
+                        }
+                    }
+                }
             }
-        }
-        viewModelScope.launch {
-            val blob = referenceItemsRepository.getImageBlob(id)
-            dispatch(Action.ImageBlobLoaded(blob))
-        }
-        viewModelScope.launch {
-            referenceItemsRepository.getImagesForReferenceItem(id).collect { images ->
-                dispatch(Action.ItemImagesLoaded(images))
-            }
-        }
-        viewModelScope.launch {
-            referenceItemsRepository.getInventorySummaryForReferenceItem(id).collect { summary ->
-                dispatch(Action.InventorySummaryLoaded(summary))
-            }
-        }
     }
 
-    private fun loadVariants(item: ReferenceItemModel?) {
+    private fun CoroutineScope.loadVariants(item: ReferenceItemModel?) {
         variantsUseCase.getMajorVariants(item)?.let { flow ->
-            viewModelScope.launch {
+            launch {
                 flow.collect { variants ->
                     dispatch(Action.MajorVariantsLoaded(variants))
                 }
@@ -370,7 +390,7 @@ class ItemDetailsViewModel(
         }
 
         variantsUseCase.getMinorVariants(item)?.let { flow ->
-            viewModelScope.launch {
+            launch {
                 flow.collect { variants ->
                     dispatch(Action.MinorVariantsLoaded(variants))
                 }
@@ -378,7 +398,7 @@ class ItemDetailsViewModel(
         }
 
         variantsUseCase.getOverprintVariants(item)?.let { flow ->
-            viewModelScope.launch {
+            launch {
                 flow.collect { variants ->
                     dispatch(Action.OverprintVariantsLoaded(variants))
                 }
@@ -394,6 +414,9 @@ class ItemDetailsViewModel(
     private fun updateItemDetails(intent: Intent.UpdateItemDetails) {
         val currentItem = _state.value.item ?: return
         viewModelScope.launch {
+            intent.primaryImageId?.let { primaryId ->
+                imageManagementUseCases.setPrimaryImage(currentItem.id, primaryId)
+            }
             val updated =
                 updateItemDetailsUseCase.updateItemDetails(
                     currentItem,
@@ -411,9 +434,10 @@ class ItemDetailsViewModel(
                     intent.overprintRootSourceRef,
                     intent.updatedCatalogs,
                 )
-            if (updated != null) {
-                loadItem(updated.id)
-                DatabaseSettingsEventBus.notifyReferenceItemUpdated(updated.id)
+            val targetId = updated?.id ?: currentItem.id
+            if (updated != null || intent.primaryImageId != null) {
+                loadItem(targetId)
+                DatabaseSettingsEventBus.notifyReferenceItemUpdated(targetId)
             }
         }
     }
@@ -447,7 +471,7 @@ class ItemDetailsViewModel(
         val currentItem = _state.value.item ?: return
         viewModelScope.launch {
             try {
-                imageManagementUseCases?.addImage(currentItem.id, imageData, isAltImage)
+                imageManagementUseCases.addImage(currentItem.id, imageData, isAltImage)
                 loadItem(currentItem.id)
                 DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
             } catch (e: CancellationException) {
@@ -464,10 +488,8 @@ class ItemDetailsViewModel(
     ) {
         viewModelScope.launch {
             try {
-                imageManagementUseCases?.toggleAltImage(imageId, isAltImage)
+                imageManagementUseCases.toggleAltImage(imageId, isAltImage)
                 val itemId = _state.value.item?.id ?: ""
-                val images = referenceItemsRepository.getImagesForReferenceItem(itemId).firstOrNull() ?: emptyList()
-                dispatch(Action.ItemImagesLoaded(images))
                 if (itemId.isNotEmpty()) {
                     DatabaseSettingsEventBus.notifyReferenceItemUpdated(itemId)
                 }
@@ -481,7 +503,7 @@ class ItemDetailsViewModel(
 
     private fun deleteImage(imageId: String) {
         viewModelScope.launch {
-            imageManagementUseCases?.deleteImage(imageId)
+            imageManagementUseCases.deleteImage(imageId)
             _state.value.item?.id?.let {
                 loadItem(it)
                 DatabaseSettingsEventBus.notifyReferenceItemUpdated(it)
@@ -492,8 +514,7 @@ class ItemDetailsViewModel(
     private fun setPrimaryImage(imageId: String) {
         viewModelScope.launch {
             val currentItem = _state.value.item ?: return@launch
-            imageManagementUseCases?.setPrimaryImage(currentItem.id, imageId)
-            loadItem(currentItem.id)
+            imageManagementUseCases.setPrimaryImage(currentItem.id, imageId)
             DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
         }
     }
@@ -501,7 +522,7 @@ class ItemDetailsViewModel(
     private fun reorderImages(imageIds: List<String>) {
         viewModelScope.launch {
             val currentItem = _state.value.item ?: return@launch
-            imageManagementUseCases?.reorderImages(currentItem.id, imageIds)
+            imageManagementUseCases.reorderImages(currentItem.id, imageIds)
             loadItem(currentItem.id)
             DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
         }

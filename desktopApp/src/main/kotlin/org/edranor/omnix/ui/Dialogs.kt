@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.Card
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import org.edranor.omnix.DEFAULT_DATABASE_NAME
+import org.edranor.omnix.ui.components.pageUpDownScroll
 
 /**
  * Dialog allowing the user to select an existing database from the workspace,
@@ -80,7 +82,11 @@ fun SwitchDatabaseDialog(
             if (!isCreatingNew) {
                 Text("Select a database to open:", style = MaterialTheme.typography.h6)
                 Spacer(modifier = Modifier.padding(8.dp))
-                LazyColumn(modifier = Modifier.weight(1f)) {
+                val listState = rememberLazyListState()
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).pageUpDownScroll(listState),
+                ) {
                     items(availableDatabases.size) { index ->
                         val db = availableDatabases[index]
                         Card(
@@ -254,8 +260,10 @@ fun SelectFileDialog(
                     if (filteredFiles.isEmpty()) {
                         Text("No files match the filter.", modifier = Modifier.padding(16.dp))
                     } else {
+                        val listState = rememberLazyListState()
                         LazyColumn(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp),
+                            state = listState,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp).pageUpDownScroll(listState),
                         ) {
                             items(filteredFiles.size) { index ->
                                 val file = filteredFiles[index]
@@ -351,8 +359,11 @@ fun DeleteDatabaseDialog(
     DialogWindow(onCloseRequest = onDismiss, title = "Delete Database") {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Select a database to delete:", style = MaterialTheme.typography.h6)
-            Spacer(modifier = Modifier.padding(8.dp))
-            LazyColumn(modifier = Modifier.weight(1f)) {
+            val listState = rememberLazyListState()
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).pageUpDownScroll(listState),
+            ) {
                 items(availableDatabases.size) { index ->
                     val db = availableDatabases[index]
                     Card(
@@ -482,7 +493,11 @@ fun DeleteDataFileDialog(
             if (availableFiles.isEmpty()) {
                 Text("No data files found.", modifier = Modifier.weight(1f))
             } else {
-                LazyColumn(modifier = Modifier.weight(1f)) {
+                val listState = rememberLazyListState()
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).pageUpDownScroll(listState),
+                ) {
                     items(availableFiles.size) { index ->
                         val file = availableFiles[index]
                         Card(

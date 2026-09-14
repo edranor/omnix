@@ -166,5 +166,252 @@ class ColnectImporterTest {
         kotlin.test.assertEquals("Line1 Line2", importer.sanitizeValue("Line1<br/>Line2"))
         // Test excessive space cleanup
         kotlin.test.assertEquals("A B", importer.sanitizeValue("A   B"))
+        // Test stripping leading % sorting/padding markers
+        kotlin.test.assertEquals("8", importer.sanitizeValue("%%%8"))
+        kotlin.test.assertEquals("17", importer.sanitizeValue("%%17"))
+        kotlin.test.assertEquals("1", importer.sanitizeValue("%1"))
+        kotlin.test.assertEquals("8a", importer.sanitizeValue("%%%8a"))
+        kotlin.test.assertEquals("13", importer.sanitizeValue("  %%13  "))
+        kotlin.test.assertEquals("8", importer.sanitizeValue("%%% 8"))
+        kotlin.test.assertEquals("100%", importer.sanitizeValue("%100%"))
+        kotlin.test.assertEquals("50% Silver", importer.sanitizeValue("50% Silver"))
+        kotlin.test.assertEquals("100%", importer.sanitizeValue("100%"))
+        kotlin.test.assertEquals("", importer.sanitizeValue("%%%"))
     }
+
+    @Test
+    fun testImportingColnectCsv_comicsFileNameCreatesComicsCategoryNotStamps() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val categoriesRepo =
+                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+
+            val importer =
+                ColnectImporter(
+                    categoriesRepo,
+                    org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                    org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                    referenceItemsRepository,
+                )
+
+            val csvContent =
+                """
+                Name,Country,Series,"Catalog Codes","Issued on"
+                "Batman #1","United States","Batman","","1940-04-25"
+                """.trimIndent()
+
+            val result = importer.importCsv(csvContent, "comics.csv")
+            kotlin.test.assertEquals(1, result.importedCount)
+            kotlin.test.assertTrue(result.errors.isEmpty())
+
+            val categories = categoriesRepo.getAllCategories().first()
+            kotlin.test.assertEquals(1, categories.size)
+            kotlin.test.assertEquals("Comics", categories[0].name)
+            kotlin.test.assertEquals("comics", categories[0].code)
+        }
+
+    @Test
+    fun testImportingColnectCsv_headerCategoryDeductionWithGenericFilename() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val categoriesRepo =
+                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val dataSourcesRepo = org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database)
+
+            val importer =
+                ColnectImporter(
+                    categoriesRepo,
+                    org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                    org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                    referenceItemsRepository,
+                )
+
+            val csvContent =
+                """
+                "Comics on Colnect","List exported on 2026-09-01 12:36:55 GMT+0"
+                "Launched by collector: ","Example Collector [example_collector]"
+                "This list contains 1 Comics"
+                "For the updated list on Colnect visit: ",https://colnect.com/en/comics/list
+
+                Name,Country,Series,"Catalog Codes","Issued on"
+                "Batman #1","United States","Batman","","1940-04-25"
+                "END of Colnect list launched on 2026-09-01 12:36:55 GMT+0"
+                """.trimIndent()
+
+            val result = importer.importCsv(csvContent, "export_123.csv")
+            kotlin.test.assertEquals(1, result.importedCount)
+            kotlin.test.assertTrue(result.errors.isEmpty())
+
+            val categories = categoriesRepo.getAllCategories().first()
+            kotlin.test.assertEquals(1, categories.size)
+            kotlin.test.assertEquals("Comics", categories[0].name)
+            kotlin.test.assertEquals("comics", categories[0].code)
+
+            val sources = dataSourcesRepo.getAllDataSources().first()
+            kotlin.test.assertTrue(sources.any { it.name == "Colnect" })
+            kotlin.test.assertFalse(sources.any { it.name.contains("List exported") })
+        }
+
+    @Test
+    fun testImportingColnectCsv_quickJsCategoryDeduction() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val categoriesRepo =
+                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val dataSourcesRepo = org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database)
+
+            val jsonImporter =
+                OmnixJsonImporter(
+                    categoriesRepo,
+                    org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                    org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                    referenceItemsRepository,
+                    dataSourcesRepo,
+                )
+
+            val jsImporter = ColnectQuickJsImporter(jsonImporter)
+
+            val csvContent =
+                """
+                "Comics on Colnect","List exported on 2026-09-01 12:36:55 GMT+0"
+                "Launched by collector: ","Example Collector [example_collector]"
+                "This list contains 1 Comics"
+                "For the updated list on Colnect visit: ",https://colnect.com/en/comics/list
+
+                Name,Country,Series,"Catalog Codes","Issued on"
+                "Batman #1","United States","Batman","","1940-04-25"
+                "END of Colnect list launched on 2026-09-01 12:36:55 GMT+0"
+                """.trimIndent()
+
+            val result = jsImporter.importCsv(csvContent, "export_123.csv")
+            kotlin.test.assertEquals(1, result.importedCount)
+            kotlin.test.assertTrue(result.errors.isEmpty())
+
+            val categories = categoriesRepo.getAllCategories().first()
+            kotlin.test.assertEquals(1, categories.size)
+            kotlin.test.assertEquals("Comics", categories[0].name)
+            kotlin.test.assertEquals("comics", categories[0].code)
+        }
+
+    @Test
+    fun testImportingColnectCsv_comicsIssueNumberLeadingPercentStripped_nativeImporter() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val categoriesRepo =
+                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+
+            val importer =
+                ColnectImporter(
+                    categoriesRepo,
+                    org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                    org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                    referenceItemsRepository,
+                )
+
+            val csvContent =
+                """
+                "Comics on Colnect","List exported on 2026-09-01 12:36:55 GMT+0"
+                "Launched by collector: ","Example Collector [example_collector]"
+                "This list contains 2 Comics"
+                "For the updated list on Colnect visit: ",https://colnect.com/en/comics/list
+
+                Name,Country,Series,"Catalog Codes","Issued on",IssuingNumber,"Iss Num"
+                "Asterix and the Roman Agent","United Kingdom","Asterix","Col:UK-AH-0008",1976,8,%%%8
+                "Asterix and the Couldron","United Kingdom","Asterix","Col:UK-AH-0017",1978,%%17,%%17
+                "END of Colnect list launched on 2026-09-01 12:36:55 GMT+0"
+                """.trimIndent()
+
+            val result = importer.importCsv(csvContent, "comics.csv")
+            kotlin.test.assertEquals(2, result.importedCount)
+            kotlin.test.assertTrue(result.errors.isEmpty())
+
+            val items = referenceItemsRepository.getAllReferenceItems().first()
+            kotlin.test.assertEquals(2, items.size)
+
+            val item8 = items.first { it.title == "Asterix and the Roman Agent" }
+            kotlin.test.assertEquals("8", item8.details["Iss Num"])
+            kotlin.test.assertEquals("8", item8.details["IssuingNumber"])
+
+            val item17 = items.first { it.title == "Asterix and the Couldron" }
+            kotlin.test.assertEquals("17", item17.details["Iss Num"])
+            kotlin.test.assertEquals("17", item17.details["IssuingNumber"])
+        }
+
+    @Test
+    fun testImportingColnectCsv_comicsIssueNumberLeadingPercentStripped_quickJsImporter() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val categoriesRepo =
+                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val dataSourcesRepo = org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database)
+
+            val jsonImporter =
+                OmnixJsonImporter(
+                    categoriesRepo,
+                    org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                    org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                    referenceItemsRepository,
+                    dataSourcesRepo,
+                )
+
+            val jsImporter = ColnectQuickJsImporter(jsonImporter)
+
+            val csvContent =
+                """
+                "Comics on Colnect","List exported on 2026-09-01 12:36:55 GMT+0"
+                "Launched by collector: ","Example Collector [example_collector]"
+                "This list contains 2 Comics"
+                "For the updated list on Colnect visit: ",https://colnect.com/en/comics/list
+
+                Name,Country,Series,"Catalog Codes","Issued on",IssuingNumber,"Iss Num"
+                "Asterix and the Roman Agent","United Kingdom","Asterix","Col:UK-AH-0008",1976,8,%%%8
+                "Asterix and the Couldron","United Kingdom","Asterix","Col:UK-AH-0017",1978,%%17,%%17
+                "END of Colnect list launched on 2026-09-01 12:36:55 GMT+0"
+                """.trimIndent()
+
+            val result = jsImporter.importCsv(csvContent, "comics.csv")
+            kotlin.test.assertEquals(2, result.importedCount)
+            kotlin.test.assertTrue(result.errors.isEmpty())
+
+            val items = referenceItemsRepository.getAllReferenceItems().first()
+            kotlin.test.assertEquals(2, items.size)
+
+            val item8 = items.first { it.title == "Asterix and the Roman Agent" }
+            kotlin.test.assertEquals("8", item8.details["Iss Num"])
+            kotlin.test.assertEquals("8", item8.details["IssuingNumber"])
+
+            val item17 = items.first { it.title == "Asterix and the Couldron" }
+            kotlin.test.assertEquals("17", item17.details["Iss Num"])
+            kotlin.test.assertEquals("17", item17.details["IssuingNumber"])
+        }
 }

@@ -5,13 +5,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
@@ -26,6 +31,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,7 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import kotlinx.coroutines.launch
@@ -63,10 +72,14 @@ fun CatalogLightbox(
         onDismissRequest()
     }
 
-    androidx.compose.ui.window.Dialog(onDismissRequest = closeLightbox) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = closeLightbox,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         val actualLightboxColor = lightboxBackgroundColor ?: MaterialTheme.colorScheme.surfaceVariant
         val isLight = actualLightboxColor == Color.White || actualLightboxColor == Color.Transparent
         val textColor = if (isLight) Color.Black else Color.White
+        val fittedDimensions = remember { mutableStateMapOf<String, Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp>>() }
 
         Box(
             modifier =
@@ -78,14 +91,39 @@ fun CatalogLightbox(
                     ) { closeLightbox() },
             contentAlignment = Alignment.Center,
         ) {
+            val currentItem = items.getOrNull(currentItemIndex)?.referenceItem
+            val allImages =
+                remember(currentItem) {
+                    buildList {
+                        currentItem?.primaryImage?.let { add(it) }
+                        currentItem?.images?.let { addAll(it) }
+                    }.distinct()
+                }
+            val imagePagerState =
+                key(currentItemIndex) {
+                    androidx.compose.foundation.pager.rememberPagerState(
+                        initialPage = 0,
+                        pageCount = { allImages.size.coerceAtLeast(1) },
+                    )
+                }
+            val currentImagePath = allImages.getOrNull(imagePagerState.currentPage)
+            val currentFitted = currentImagePath?.let { fittedDimensions[it] }
+            val contentWidth = currentFitted?.let { (it.first + 32.dp).coerceIn(360.dp, 850.dp) }
+            val dialogWidthModifier =
+                if (contentWidth != null) {
+                    Modifier.width(contentWidth)
+                } else {
+                    Modifier.widthIn(min = 360.dp, max = 850.dp).wrapContentWidth()
+                }
+
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = actualLightboxColor,
                 contentColor = textColor,
                 modifier =
                     Modifier
-                        .padding(32.dp)
-                        .fillMaxWidth()
+                        .padding(24.dp)
+                        .then(dialogWidthModifier)
                         .wrapContentHeight()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -93,18 +131,23 @@ fun CatalogLightbox(
                         ) { },
                 // Consume clicks
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier =
+                        Modifier
+                            .then(dialogWidthModifier)
+                            .wrapContentHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     if (items.isEmpty()) {
                         Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                             Text("No item available", color = LocalContentColor.current)
                         }
                     } else {
                         val coroutineScope = rememberCoroutineScope()
-                        val currentItem = items.getOrNull(currentItemIndex)?.referenceItem
 
                         // Top Navigation (Items)
                         Box(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                         ) {
                             Row(
                                 modifier = Modifier.align(Alignment.Center),
@@ -153,87 +196,77 @@ fun CatalogLightbox(
                             }
                         }
 
-                        val allImages =
-                            remember(currentItem) {
-                                buildList {
-                                    currentItem?.primaryImage?.let { add(it) }
-                                    currentItem?.images?.let { addAll(it) }
-                                }.distinct()
+                        if (allImages.isEmpty()) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp, max = 480.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("No image available", color = LocalContentColor.current)
                             }
-
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            if (allImages.isEmpty()) {
+                        } else {
+                            androidx.compose.foundation.pager.HorizontalPager(
+                                state = imagePagerState,
+                                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+                            ) { page ->
                                 Box(
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp, max = 500.dp),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .wrapContentHeight()
+                                            .padding(horizontal = 16.dp, vertical = 8.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("No image available", color = LocalContentColor.current)
+                                    SingleLightboxImage(
+                                        imagePath = allImages[page],
+                                        onLoadImageBlob = onLoadImageBlob,
+                                        onDimensionsCalculated = { w, h ->
+                                            fittedDimensions[allImages[page]] = w to h
+                                        },
+                                    )
                                 }
-                            } else {
-                                val imagePagerState =
-                                    androidx.compose.foundation.pager.rememberPagerState(
-                                        initialPage = 0,
-                                        pageCount = { allImages.size.coerceAtLeast(1) },
+                            }
+
+                            if (allImages.size > 1) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    IconButton(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                if (imagePagerState.currentPage > 0) {
+                                                    imagePagerState.animateScrollToPage(imagePagerState.currentPage - 1)
+                                                }
+                                            }
+                                        },
+                                    ) {
+                                        if (imagePagerState.currentPage > 0) {
+                                            Icon(Icons.Outlined.ChevronLeft, "Previous Image", tint = LocalContentColor.current)
+                                        }
+                                    }
+
+                                    Text(
+                                        text = "Image ${imagePagerState.currentPage + 1} of ${allImages.size}",
+                                        color = LocalContentColor.current,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 8.dp),
                                     )
 
-                                androidx.compose.foundation.pager.HorizontalPager(
-                                    state = imagePagerState,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { page ->
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(max = 500.dp)
-                                                .padding(start = 64.dp, end = 64.dp, top = 8.dp, bottom = 48.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        SingleLightboxImage(allImages[page], onLoadImageBlob)
-                                    }
-                                }
-
-                                if (allImages.size > 1) {
-                                    Row(
-                                        modifier =
-                                            Modifier.fillMaxWidth().align(
-                                                Alignment.BottomCenter,
-                                            ).padding(horizontal = 4.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center,
-                                    ) {
-                                        IconButton(
-                                            onClick = {
-                                                coroutineScope.launch {
-                                                    if (imagePagerState.currentPage > 0) {
-                                                        imagePagerState.animateScrollToPage(imagePagerState.currentPage - 1)
-                                                    }
+                                    IconButton(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                if (imagePagerState.currentPage < allImages.size - 1) {
+                                                    imagePagerState.animateScrollToPage(imagePagerState.currentPage + 1)
                                                 }
-                                            },
-                                        ) {
-                                            if (imagePagerState.currentPage > 0) {
-                                                Icon(Icons.Outlined.ChevronLeft, "Previous Image", tint = LocalContentColor.current)
                                             }
-                                        }
-
-                                        Text(
-                                            text = "Image ${imagePagerState.currentPage + 1} of ${allImages.size}",
-                                            color = LocalContentColor.current,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            modifier = Modifier.padding(horizontal = 8.dp),
-                                        )
-
-                                        IconButton(
-                                            onClick = {
-                                                coroutineScope.launch {
-                                                    if (imagePagerState.currentPage < allImages.size - 1) {
-                                                        imagePagerState.animateScrollToPage(imagePagerState.currentPage + 1)
-                                                    }
-                                                }
-                                            },
-                                        ) {
-                                            if (imagePagerState.currentPage < allImages.size - 1) {
-                                                Icon(Icons.Outlined.ChevronRight, "Next Image", tint = LocalContentColor.current)
-                                            }
+                                        },
+                                    ) {
+                                        if (imagePagerState.currentPage < allImages.size - 1) {
+                                            Icon(Icons.Outlined.ChevronRight, "Next Image", tint = LocalContentColor.current)
                                         }
                                     }
                                 }
@@ -246,10 +279,14 @@ fun CatalogLightbox(
     }
 }
 
+@Suppress("NestedBlockDepth")
 @Composable
 internal fun SingleLightboxImage(
     imagePath: String,
     onLoadImageBlob: (suspend (String) -> ByteArray?)?,
+    maxImageHeight: androidx.compose.ui.unit.Dp = 480.dp,
+    maxUpscaleFactor: Float = DEFAULT_MAX_UPSCALE_FACTOR,
+    onDimensionsCalculated: ((imageW: androidx.compose.ui.unit.Dp, imageH: androidx.compose.ui.unit.Dp) -> Unit)? = null,
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
     var imageResource by remember(imagePath) { mutableStateOf<Any?>(null) }
@@ -270,25 +307,146 @@ internal fun SingleLightboxImage(
         }
     }
 
-    val currentResource = imageResource
-    if (currentResource != null) {
+    val currentResource = imageResource ?: return
+    val density = LocalDensity.current
+    BoxWithConstraints(
+        modifier =
+            Modifier
+                .widthIn(min = 360.dp - 32.dp, max = 850.dp - 32.dp)
+                .wrapContentWidth()
+                .heightIn(max = maxImageHeight),
+        contentAlignment = Alignment.Center,
+    ) {
+        val availableW = maxWidth
+        val availableH = maxHeight
+
         if (currentResource is ByteArray) {
             val bitmap = remember(currentResource) { decodeImageBitmap(currentResource, targetSize = null) }
-            if (bitmap != null) {
+            if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
+                val aspect = bitmap.width.toFloat() / bitmap.height.toFloat()
+                val intrinsicW = with(density) { bitmap.width.toDp() }
+                val intrinsicH = with(density) { bitmap.height.toDp() }
+                val (imageW, imageH) =
+                    calculateFittedDimensions(
+                        availableW = availableW,
+                        availableH = availableH,
+                        aspect = aspect,
+                        intrinsicWidth = intrinsicW,
+                        intrinsicHeight = intrinsicH,
+                        maxUpscaleFactor = maxUpscaleFactor,
+                    )
+                LaunchedEffect(imageW, imageH) {
+                    onDimensionsCalculated?.invoke(imageW, imageH)
+                }
                 Image(
                     bitmap = bitmap,
                     contentDescription = "Zoomed Image",
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.size(width = imageW, height = imageH),
                     contentScale = ContentScale.Fit,
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 )
             }
         } else {
+            val painterResource = asyncPainterResource(data = currentResource)
+            val painter = (painterResource as? io.kamel.core.Resource.Success)?.value
+            val intrinsicSize = painter?.intrinsicSize
+            val hasValidDimensions =
+                intrinsicSize != null &&
+                    isValidDimension(intrinsicSize.width) &&
+                    isValidDimension(intrinsicSize.height)
+            val aspect =
+                if (hasValidDimensions) {
+                    val r = intrinsicSize.width / intrinsicSize.height
+                    if (r.isFinite() && r > 0f) r else null
+                } else {
+                    null
+                }
+            val sizeModifier =
+                if (aspect != null) {
+                    val intrinsicW = if (hasValidDimensions) with(density) { intrinsicSize.width.toDp() } else null
+                    val intrinsicH = if (hasValidDimensions) with(density) { intrinsicSize.height.toDp() } else null
+                    val (imageW, imageH) =
+                        calculateFittedDimensions(
+                            availableW = availableW,
+                            availableH = availableH,
+                            aspect = aspect,
+                            intrinsicWidth = intrinsicW,
+                            intrinsicHeight = intrinsicH,
+                            maxUpscaleFactor = maxUpscaleFactor,
+                        )
+                    LaunchedEffect(imageW, imageH) {
+                        onDimensionsCalculated?.invoke(imageW, imageH)
+                    }
+                    Modifier.size(width = imageW, height = imageH)
+                } else {
+                    Modifier.fillMaxWidth().heightIn(max = availableH)
+                }
+
             KamelImage(
-                resource = asyncPainterResource(data = currentResource),
+                resource = painterResource,
                 contentDescription = "Zoomed Image",
-                modifier = Modifier.fillMaxSize(),
+                modifier = sizeModifier,
                 contentScale = ContentScale.Fit,
             )
         }
+    }
+}
+
+internal const val DEFAULT_MAX_UPSCALE_FACTOR = 1.5f
+
+private fun isValidDimension(dim: Float): Boolean = dim > 0f && !dim.isNaN() && dim.isFinite()
+
+internal fun calculateFittedDimensions(
+    availableW: androidx.compose.ui.unit.Dp,
+    availableH: androidx.compose.ui.unit.Dp,
+    aspect: Float,
+    intrinsicWidth: androidx.compose.ui.unit.Dp? = null,
+    intrinsicHeight: androidx.compose.ui.unit.Dp? = null,
+    maxUpscaleFactor: Float = DEFAULT_MAX_UPSCALE_FACTOR,
+): Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp> {
+    val invalidAspect = aspect <= 0f || !aspect.isFinite()
+    val invalidBounds = availableH.value <= 0f || availableW.value <= 0f
+    if (invalidAspect || invalidBounds) {
+        return availableW to availableH
+    }
+
+    var effectiveMaxW = availableW
+    var effectiveMaxH = availableH
+
+    if (maxUpscaleFactor > 0f && maxUpscaleFactor.isFinite()) {
+        val maxWFromIntrinsic =
+            when {
+                intrinsicWidth != null && intrinsicWidth.value > 0f && intrinsicWidth.value.isFinite() -> {
+                    intrinsicWidth * maxUpscaleFactor
+                }
+                intrinsicHeight != null && intrinsicHeight.value > 0f && intrinsicHeight.value.isFinite() -> {
+                    (intrinsicHeight * maxUpscaleFactor) * aspect
+                }
+                else -> null
+            }
+        val maxHFromIntrinsic =
+            when {
+                intrinsicHeight != null && intrinsicHeight.value > 0f && intrinsicHeight.value.isFinite() -> {
+                    intrinsicHeight * maxUpscaleFactor
+                }
+                intrinsicWidth != null && intrinsicWidth.value > 0f && intrinsicWidth.value.isFinite() -> {
+                    (intrinsicWidth * maxUpscaleFactor) / aspect
+                }
+                else -> null
+            }
+
+        if (maxWFromIntrinsic != null && maxWFromIntrinsic.value > 0f) {
+            effectiveMaxW = minOf(effectiveMaxW, maxWFromIntrinsic)
+        }
+        if (maxHFromIntrinsic != null && maxHFromIntrinsic.value > 0f) {
+            effectiveMaxH = minOf(effectiveMaxH, maxHFromIntrinsic)
+        }
+    }
+
+    val maxRatio = effectiveMaxW.value / effectiveMaxH.value
+    return if (maxRatio > aspect) {
+        (effectiveMaxH * aspect) to effectiveMaxH
+    } else {
+        effectiveMaxW to (effectiveMaxW / aspect)
     }
 }

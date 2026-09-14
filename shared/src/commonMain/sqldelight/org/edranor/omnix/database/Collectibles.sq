@@ -924,10 +924,23 @@ INSERT INTO reference_item_image (id, reference_item_id, image_hash, original_fi
 VALUES (?, ?, ?, ?, ?, ?, ?);
 
 getImagesForReferenceItem:
-SELECT * FROM reference_item_image WHERE reference_item_id = ? ORDER BY sort_order ASC, created_at ASC;
+SELECT 
+    r.id, 
+    r.reference_item_id, 
+    r.image_hash,
+    r.original_filename, 
+    i.image_data, 
+    r.is_primary, 
+    r.is_alt_image, 
+    r.sort_order, 
+    r.created_at
+FROM reference_item_image r
+LEFT JOIN images i ON r.image_hash = i.hash
+WHERE r.reference_item_id = ? 
+ORDER BY r.sort_order ASC, r.created_at ASC;
 
 getPrimaryImageForReferenceItem:
-SELECT * FROM reference_item_image WHERE reference_item_id = ? ORDER BY sort_order ASC, created_at ASC LIMIT 1;
+SELECT * FROM reference_item_image WHERE reference_item_id = ? ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1;
 
 getImageByOriginalFilename:
 SELECT * FROM reference_item_image WHERE reference_item_id = ? AND original_filename = ? LIMIT 1;
@@ -939,7 +952,18 @@ JOIN images i ON r.image_hash = i.hash
 WHERE r.id = ?;
 
 getAllReferenceItemImages:
-SELECT * FROM reference_item_image;
+SELECT 
+    r.id, 
+    r.reference_item_id, 
+    r.image_hash,
+    r.original_filename, 
+    i.image_data, 
+    r.is_primary, 
+    r.is_alt_image, 
+    r.sort_order, 
+    r.created_at
+FROM reference_item_image r
+LEFT JOIN images i ON r.image_hash = i.hash;
 
 updateReferenceItemImage:
 UPDATE reference_item_image SET image_hash = ?, original_filename = ? WHERE id = ?;
@@ -961,6 +985,10 @@ setReferenceItemImagePrimary:
 UPDATE reference_item_image SET is_primary = 1 WHERE id = ?;
 clearReferenceItemPrimaryImages:
 UPDATE reference_item_image SET is_primary = 0 WHERE reference_item_id = ?;
+setPrimaryImageForReferenceItem:
+UPDATE reference_item_image 
+SET is_primary = CASE WHEN id = :imageId THEN 1 ELSE 0 END 
+WHERE reference_item_id = :referenceItemId;
 
 CREATE TABLE saved_dataset (
     id TEXT PRIMARY KEY,

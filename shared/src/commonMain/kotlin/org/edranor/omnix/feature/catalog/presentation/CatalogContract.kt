@@ -24,6 +24,14 @@ import org.edranor.omnix.feature.catalog.domain.VariantType
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 
 /**
+ * Represents the scroll position (first visible item index and offset) for a catalog presentation mode.
+ */
+data class CatalogScrollPosition(
+    val index: Int = 0,
+    val offset: Int = 0,
+)
+
+/**
  * User intents and commands dispatched to the catalog view model.
  */
 sealed interface CatalogIntent {

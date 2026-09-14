@@ -73,7 +73,7 @@ class ImportOrchestrator(
                             org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
                         )
                     result = importer.importJson(content)
-                } else if (content.startsWith("Source:Omnix")) {
+                } else if (content.replace("\uFEFF", "").trimStart().startsWith("Source:Omnix")) {
                     val importer =
                         OmnixCsvImporter(
                             org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
@@ -121,6 +121,8 @@ class ImportOrchestrator(
                 result.settingsToImport?.let { combinedSettings.putAll(it) }
             }
         }
+        val refRepo = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver)
+        refRepo.normalizeMinorVariantRoots()
         onComplete(totalImported, combinedSettings)
     }
 }

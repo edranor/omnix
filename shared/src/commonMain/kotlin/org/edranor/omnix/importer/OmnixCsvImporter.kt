@@ -58,14 +58,15 @@ class OmnixCsvImporter(
     @OptIn(ExperimentalUuidApi::class)
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     suspend fun importCsv(csvContent: String): ImportResult {
-        val lines = csvContent.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val cleanContent = csvContent.replace("\uFEFF", "")
+        val lines = cleanContent.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.size < 3) return ImportResult(0, listOf("Invalid Omnix CSV format: insufficient lines"))
 
         if (!lines[0].startsWith("Source:Omnix")) {
             return ImportResult(0, listOf("Invalid Omnix CSV format: missing Source header"))
         }
 
-        var categoryName = "Unknown"
+        var headerCategoryName: String? = null
         var version = "1.0"
         var headerIndex = 1
         var settingsMap: Map<String, String>? = null
@@ -73,7 +74,7 @@ class OmnixCsvImporter(
         while (headerIndex < lines.size) {
             val line = lines[headerIndex].trim()
             if (line.startsWith("Category:")) {
-                categoryName = line.substringAfter("Category:").trim()
+                headerCategoryName = line.substringAfter("Category:").trim().takeIf { it.isNotBlank() }
             } else if (line.startsWith("Version:")) {
                 version = line.substringAfter("Version:").trim()
             } else if (line.startsWith("SystemSettings:")) {
@@ -93,9 +94,13 @@ class OmnixCsvImporter(
             return ImportResult(0, listOf("Invalid Omnix CSV format: missing CSV headers"))
         }
 
-        val categoryCode = categoryName.lowercase().replace(" ", "_")
-
-        val actualCategoryId = categoriesRepository.ensureCategoryExists(categoryCode, categoryName)
+        if (lines.size <= headerIndex + 1) {
+            if (headerCategoryName != null && headerCategoryName != "Unknown") {
+                val categoryCode = headerCategoryName.lowercase().replace(" ", "_")
+                categoriesRepository.ensureCategoryExists(categoryCode, headerCategoryName)
+            }
+            return ImportResult(0, emptyList(), settingsMap)
+        }
 
         val headerLine = lines[headerIndex]
         val headers = parseCsvLine(headerLine)
@@ -104,6 +109,7 @@ class OmnixCsvImporter(
         val errors = mutableListOf<String>()
         val schemaCache = mutableMapOf<String, List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>()
         val dynamicKeysPerCategory = mutableMapOf<String, MutableSet<String>>()
+        val categoryCodeCache = mutableMapOf<String, String>()
 
         referenceItemsRepository.transaction {
             for (i in (headerIndex + 1) until lines.size) {
@@ -120,6 +126,7 @@ class OmnixCsvImporter(
                 val countryName = rowData["Country"] ?: ""
                 val omnixCountryJson = rowData["omnix_country"]?.takeIf { it.isNotBlank() }
                 val omnixCategoryJson = rowData["omnix_category"]?.takeIf { it.isNotBlank() }
+                val rowCategoryName = rowData["Category"]?.trim()?.takeIf { it.isNotBlank() }
                 val omnixDenominationJson = rowData["omnix_denomination"]?.takeIf { it.isNotBlank() }
                 val omnixSourceJson = rowData["omnix_source"]?.takeIf { it.isNotBlank() }
 
@@ -138,7 +145,7 @@ class OmnixCsvImporter(
                     }
                 }
 
-                var categoryIdToUse = actualCategoryId
+                var categoryIdToUse: String? = null
                 if (omnixCategoryJson != null) {
                     try {
                         val exportCategory =
@@ -158,6 +165,15 @@ class OmnixCsvImporter(
                     } catch (e: Exception) {
                         println("Failed to parse omnix_category: $e")
                     }
+                }
+
+                if (categoryIdToUse == null) {
+                    val catName = rowCategoryName ?: headerCategoryName?.takeIf { it != "Unknown" } ?: "Unknown"
+                    val catCode = catName.lowercase().replace(" ", "_")
+                    categoryIdToUse =
+                        categoryCodeCache.getOrPut(catCode) {
+                            categoriesRepository.ensureCategoryExists(catCode, catName)
+                        }
                 }
 
                 var denominationModel: DenominationModel? = null
@@ -313,6 +329,8 @@ class OmnixCsvImporter(
                 }
             }
         }
+
+        referenceItemsRepository.normalizeMinorVariantRoots()
 
         return ImportResult(importedCount, errors, settingsMap)
     }

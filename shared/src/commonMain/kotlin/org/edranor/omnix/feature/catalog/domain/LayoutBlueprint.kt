@@ -42,6 +42,8 @@ data class LayoutBlueprint(
  * @property widthTwelfths Grid width allocated to this field (out of 12 columns).
  * @property alignment Text or element alignment (e.g. "start", "center", "end").
  * @property weight Proportional layout weight.
+ * @property wrap Whether multiline text content wraps onto new lines.
+ * @property reserveSpace If `true`, allocates UI layout space even when the field data is null/blank.
  */
 @Serializable
 @kotlinx.serialization.ExperimentalSerializationApi
@@ -52,4 +54,6 @@ data class LayoutField(
     val widthTwelfths: Int = 12,
     val alignment: String = "start",
     val weight: Float = 1.0f,
+    val wrap: Boolean = false,
+    val reserveSpace: Boolean = false,
 )

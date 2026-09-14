@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -16,6 +17,7 @@ import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
@@ -212,12 +214,41 @@ class ItemDetailsViewModelTest {
 
             viewModel.processIntent(ItemDetailsViewModel.Intent.AddImage(byteArrayOf(1, 2, 3), false))
             advanceUntilIdle()
-            viewModel.processIntent(ItemDetailsViewModel.Intent.SetPrimaryImage("img_1"))
+            val imagesAfterFirst = referenceItemsRepository.getImagesForReferenceItem("item3").first()
+            assertEquals(1, imagesAfterFirst.size)
+            val firstImageId = imagesAfterFirst[0].id
+            assertEquals(1L, imagesAfterFirst[0].isPrimary)
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.AddImage(byteArrayOf(4, 5, 6), false))
             advanceUntilIdle()
-            viewModel.processIntent(ItemDetailsViewModel.Intent.ReorderImages(listOf("img_1", "img_2")))
+            val imagesAfterSecond = referenceItemsRepository.getImagesForReferenceItem("item3").first()
+            assertEquals(2, imagesAfterSecond.size)
+            val secondImageId = imagesAfterSecond[1].id
+            assertEquals(0L, imagesAfterSecond[1].isPrimary)
+
+            // Set second image as primary
+            viewModel.processIntent(ItemDetailsViewModel.Intent.SetPrimaryImage(secondImageId))
             advanceUntilIdle()
-            viewModel.processIntent(ItemDetailsViewModel.Intent.DeleteImage("img_1"))
+
+            val imagesAfterPrimary = referenceItemsRepository.getImagesForReferenceItem("item3").first()
+            assertEquals(0L, imagesAfterPrimary.first { it.id == firstImageId }.isPrimary)
+            assertEquals(1L, imagesAfterPrimary.first { it.id == secondImageId }.isPrimary)
+
+            // Verify via UpdateItemDetails with primaryImageId
+            viewModel.processIntent(
+                ItemDetailsViewModel.Intent.UpdateItemDetails(
+                    title = "Updated Title",
+                    issueDate = null,
+                    faceValue = null,
+                    updatedDetailsMap = emptyMap(),
+                    primaryImageId = firstImageId,
+                ),
+            )
             advanceUntilIdle()
+
+            val imagesAfterSave = referenceItemsRepository.getImagesForReferenceItem("item3").first()
+            assertEquals(1L, imagesAfterSave.first { it.id == firstImageId }.isPrimary)
+            assertEquals(0L, imagesAfterSave.first { it.id == secondImageId }.isPrimary)
         }
 
     @Test
@@ -435,5 +466,194 @@ class ItemDetailsViewModelTest {
             advanceUntilIdle()
             assertEquals("nav_item_1", viewModel.state.value.item?.id)
             assertEquals(0, viewModel.state.value.navigationState.currentIndex)
+        }
+
+    @Test
+    fun testLoadingNewItemCancelsPreviousCollectorsAndPreventsImageLeakage() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_leak", "code_leak", "Leak Category", "[]", "[]", null)
+
+            val item1 =
+                ReferenceItemModel(
+                    id = "item_leak_1",
+                    categoryId = CategoryId("cat_leak"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Item Leak 1",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                )
+            val item2 = item1.copy(id = "item_leak_2", title = "Item Leak 2")
+            referenceItemsRepository.insertReferenceItem(item1)
+            referenceItemsRepository.insertReferenceItem(item2)
+
+            // Load Item 1 and add an image to Item 1
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_leak_1"))
+            advanceUntilIdle()
+            viewModel.processIntent(ItemDetailsViewModel.Intent.AddImage(byteArrayOf(1, 2, 3), false))
+            advanceUntilIdle()
+
+            assertEquals("item_leak_1", viewModel.state.value.item?.id)
+            assertEquals(1, viewModel.state.value.itemImages.size)
+            assertEquals("item_leak_1", viewModel.state.value.itemImages[0].referenceItemId)
+
+            // Now load Item 2 and add an image to Item 2
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_leak_2"))
+            advanceUntilIdle()
+            viewModel.processIntent(ItemDetailsViewModel.Intent.AddImage(byteArrayOf(4, 5, 6), false))
+            advanceUntilIdle()
+
+            assertEquals("item_leak_2", viewModel.state.value.item?.id)
+            assertEquals(1, viewModel.state.value.itemImages.size)
+            assertEquals("item_leak_2", viewModel.state.value.itemImages[0].referenceItemId)
+
+            // Mutate Item 1's images in the database.
+            // Item 1's observation flows should be cancelled, so this mutation must NOT leak into active state.
+            referenceItemsRepository.insertImage(
+                itemId = "item_leak_1",
+                imageData = byteArrayOf(7, 8, 9),
+                originalFilename = "leak.png",
+                imageId = "img_leak_id",
+                isPrimary = false,
+                isAltImage = 0,
+                sortOrder = 1,
+            )
+            advanceUntilIdle()
+
+            // State should still strictly belong to Item 2
+            assertEquals("item_leak_2", viewModel.state.value.item?.id)
+            assertEquals(1, viewModel.state.value.itemImages.size)
+            assertEquals("item_leak_2", viewModel.state.value.itemImages[0].referenceItemId)
+            assertFalse(viewModel.state.value.itemImages.any { it.referenceItemId == "item_leak_1" })
+
+            // Now mutate Item 2's images, verifying that Item 2's active collector continues to work reactively
+            viewModel.processIntent(ItemDetailsViewModel.Intent.AddImage(byteArrayOf(10, 11, 12), false))
+            advanceUntilIdle()
+
+            assertEquals(2, viewModel.state.value.itemImages.size)
+            assertTrue(viewModel.state.value.itemImages.all { it.referenceItemId == "item_leak_2" })
+        }
+
+    @Test
+    fun testToggleAltImageAndSetPrimaryImageDoNotEmitEmptyListOrRace() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_images", "code_img", "Image Category", "[]", "[]", null)
+
+            val item =
+                ReferenceItemModel(
+                    id = "item_img_test",
+                    categoryId = CategoryId("cat_images"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Image Test Item",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_img_test"))
+            advanceUntilIdle()
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.AddImage(byteArrayOf(1, 2, 3), false))
+            advanceUntilIdle()
+            viewModel.processIntent(ItemDetailsViewModel.Intent.AddImage(byteArrayOf(4, 5, 6), false))
+            advanceUntilIdle()
+
+            val initialImages = viewModel.state.value.itemImages
+            assertEquals(2, initialImages.size)
+            val img1 = initialImages[0]
+            val img2 = initialImages[1]
+
+            val recordedImagesHistory = mutableListOf<List<ReferenceItemImageModel>>()
+            val collectJob =
+                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                    viewModel.state.collect { state ->
+                        recordedImagesHistory.add(state.itemImages)
+                    }
+                }
+
+            // Clear history up to current state
+            recordedImagesHistory.clear()
+
+            // 1. Toggle Alt on image 1
+            viewModel.processIntent(ItemDetailsViewModel.Intent.ToggleAltImage(img1.id, true))
+            advanceUntilIdle()
+
+            assertEquals(1L, viewModel.state.value.itemImages.first { it.id == img1.id }.isAltImage)
+            assertTrue(recordedImagesHistory.isNotEmpty())
+            assertTrue(recordedImagesHistory.none { it.isEmpty() }, "ToggleAltImage emitted an empty image list!")
+
+            // 2. Toggle Alt off on image 1
+            viewModel.processIntent(ItemDetailsViewModel.Intent.ToggleAltImage(img1.id, false))
+            advanceUntilIdle()
+
+            assertEquals(0L, viewModel.state.value.itemImages.first { it.id == img1.id }.isAltImage)
+            assertTrue(recordedImagesHistory.none { it.isEmpty() }, "ToggleAltImage emitted an empty image list!")
+
+            // 3. Set image 2 as primary
+            viewModel.processIntent(ItemDetailsViewModel.Intent.SetPrimaryImage(img2.id))
+            advanceUntilIdle()
+
+            assertEquals(1L, viewModel.state.value.itemImages.first { it.id == img2.id }.isPrimary)
+            assertEquals(0L, viewModel.state.value.itemImages.first { it.id == img1.id }.isPrimary)
+            assertTrue(recordedImagesHistory.none { it.isEmpty() }, "SetPrimaryImage emitted an empty image list!")
+
+            // 4. Rapid interleaved operations to test against race conditions
+            viewModel.processIntent(ItemDetailsViewModel.Intent.ToggleAltImage(img2.id, true))
+            viewModel.processIntent(ItemDetailsViewModel.Intent.SetPrimaryImage(img1.id))
+            viewModel.processIntent(ItemDetailsViewModel.Intent.ToggleAltImage(img2.id, false))
+            advanceUntilIdle()
+
+            assertEquals(1L, viewModel.state.value.itemImages.first { it.id == img1.id }.isPrimary)
+            assertEquals(0L, viewModel.state.value.itemImages.first { it.id == img2.id }.isPrimary)
+            assertEquals(0L, viewModel.state.value.itemImages.first { it.id == img2.id }.isAltImage)
+            assertTrue(recordedImagesHistory.none { it.isEmpty() }, "Rapid toggle/set primary emitted an empty image list!")
+
+            collectJob.cancel()
+        }
+
+    @Test
+    fun testRapidLoadItemCallsCancelPreviousAndEmitOnlyTargetItem() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_rapid", "code_rapid", "Rapid Category", "[]", "[]", null)
+
+            for (i in 1..3) {
+                val item =
+                    ReferenceItemModel(
+                        id = "rapid_item_$i",
+                        categoryId = CategoryId("cat_rapid"),
+                        categoryCode = null, categoryName = null, countryId = null,
+                        countryName = null, countryShortName = null, title = "Rapid Item $i",
+                        issueYear = 2020L + i, faceValueNum = null, denominationId = null,
+                        denominationName = null, denominationSymbol = null,
+                        denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                        catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                    )
+                referenceItemsRepository.insertReferenceItem(item)
+                referenceItemsRepository.insertImage(
+                    itemId = "rapid_item_$i",
+                    imageData = byteArrayOf(i.toByte()),
+                    originalFilename = "img_$i.png",
+                    imageId = "rapid_img_$i",
+                    isPrimary = true,
+                    isAltImage = 0,
+                    sortOrder = 0,
+                )
+            }
+
+            // Fire rapid consecutive load intents without waiting for each to finish
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("rapid_item_1"))
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("rapid_item_2"))
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("rapid_item_3"))
+            advanceUntilIdle()
+
+            // Only the final item should be loaded
+            assertEquals("rapid_item_3", viewModel.state.value.item?.id)
+            assertEquals("Rapid Item 3", viewModel.state.value.item?.title)
+            assertEquals(1, viewModel.state.value.itemImages.size)
+            assertEquals("rapid_item_3", viewModel.state.value.itemImages[0].referenceItemId)
+            assertEquals("rapid_img_3", viewModel.state.value.itemImages[0].id)
         }
 }

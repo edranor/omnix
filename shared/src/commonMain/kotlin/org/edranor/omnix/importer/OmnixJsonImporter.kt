@@ -50,9 +50,10 @@ class OmnixJsonImporter(
     @OptIn(ExperimentalEncodingApi::class)
     @Suppress("LongMethod")
     suspend fun importJson(jsonContent: String): ImportResult {
+        val cleanContent = jsonContent.replace("\uFEFF", "")
         val exportData =
             try {
-                jsonParser.decodeFromString<OmnixExportData>(jsonContent)
+                jsonParser.decodeFromString<OmnixExportData>(cleanContent)
             } catch (e: Exception) {
                 println("IMPORT ERROR: ${e.message}")
                 e.printStackTrace()
@@ -63,8 +64,19 @@ class OmnixJsonImporter(
             return ImportResult(0, listOf("Invalid Omnix JSON format: missing or incorrect Source"))
         }
 
-        val categoryId = exportData.categoryName.lowercase().replace(" ", "_")
-        val actualFallbackCategoryId = categoriesRepository.ensureCategoryExists(categoryId, exportData.categoryName)
+        var fallbackCategoryId: String? = null
+
+        fun getFallbackCategoryId(): String {
+            if (fallbackCategoryId == null) {
+                val categoryId = exportData.categoryName.lowercase().replace(" ", "_")
+                fallbackCategoryId = categoriesRepository.ensureCategoryExists(categoryId, exportData.categoryName)
+            }
+            return fallbackCategoryId!!
+        }
+
+        if (exportData.items.isEmpty()) {
+            getFallbackCategoryId()
+        }
 
         var importedCount = 0
         val errors = mutableListOf<String>()
@@ -73,7 +85,7 @@ class OmnixJsonImporter(
         referenceItemsRepository.transaction {
             for (exportItem in exportData.items) {
                 try {
-                    var categoryIdToUse = actualFallbackCategoryId
+                    var categoryIdToUse: String? = null
                     exportItem.exportCategory?.let { exportCategory ->
                         val categoryModel = exportCategory.category
                         exportCategory.defaultCatalog?.let { pub ->
@@ -81,6 +93,10 @@ class OmnixJsonImporter(
                         }
                         categoriesRepository.upsertCategory(categoryModel)
                         categoryIdToUse = categoryModel.id
+                    }
+
+                    if (categoryIdToUse == null) {
+                        categoryIdToUse = getFallbackCategoryId()
                     }
 
                     var countryIdToUse: String? = null
@@ -244,6 +260,8 @@ class OmnixJsonImporter(
                 }
             }
         }
+
+        referenceItemsRepository.normalizeMinorVariantRoots()
 
         return ImportResult(importedCount, errors, exportData.systemSettings)
     }

@@ -18,6 +18,7 @@ import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.VariantType
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
+import org.edranor.omnix.ui.components.table.LayoutMode
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -369,5 +370,141 @@ class CatalogViewModelTest {
             // Switch back to stamps
             settingsRepository.updateActiveDatabaseName("stamps.db")
             assertEquals("penny black", settingsRepository.lastSearchQuery.value)
+        }
+
+    private fun createViewModel(): CatalogViewModel {
+        return CatalogViewModel(
+            repository = repository,
+            categoriesRepository = categoriesRepository,
+            settingsRepository = settingsRepository,
+            exportUseCases = null,
+            searchUseCases = null,
+            imageManagementUseCases = null,
+            coreSchemaManager =
+                org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                    databaseSettingsRepository,
+                    settingsRepository,
+                ),
+        )
+    }
+
+    @Test
+    fun testInitialScrollPositionsAreZero() =
+        runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            val tableScroll = viewModel.getScrollPosition(LayoutMode.TABLE)
+            val cardScroll = viewModel.getScrollPosition(LayoutMode.CARD)
+            val galleryScroll = viewModel.getScrollPosition(LayoutMode.GALLERY)
+
+            assertEquals(0, tableScroll.index)
+            assertEquals(0, tableScroll.offset)
+            assertEquals(0, cardScroll.index)
+            assertEquals(0, cardScroll.offset)
+            assertEquals(0, galleryScroll.index)
+            assertEquals(0, galleryScroll.offset)
+        }
+
+    @Test
+    fun testSaveAndRetrieveScrollPositionsAcrossLayoutModes() =
+        runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            viewModel.saveScrollPosition(LayoutMode.TABLE, 42, 10)
+            viewModel.saveScrollPosition(LayoutMode.CARD, 15, 25)
+            viewModel.saveScrollPosition(LayoutMode.GALLERY, 88, 5)
+
+            val tableScroll = viewModel.getScrollPosition(LayoutMode.TABLE)
+            assertEquals(42, tableScroll.index)
+            assertEquals(10, tableScroll.offset)
+
+            val cardScroll = viewModel.getScrollPosition(LayoutMode.CARD)
+            assertEquals(15, cardScroll.index)
+            assertEquals(25, cardScroll.offset)
+
+            val galleryScroll = viewModel.getScrollPosition(LayoutMode.GALLERY)
+            assertEquals(88, galleryScroll.index)
+            assertEquals(5, galleryScroll.offset)
+        }
+
+    @Test
+    fun testFallbackToLastActiveScrollPosition() =
+        runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            viewModel.saveScrollPosition(LayoutMode.TABLE, 30, 15)
+
+            // When CARD hasn't been saved yet, it falls back to last active scroll position
+            val cardScroll = viewModel.getScrollPosition(LayoutMode.CARD)
+            assertEquals(30, cardScroll.index)
+            assertEquals(15, cardScroll.offset)
+        }
+
+    @Test
+    fun testSearchQueryResetsScrollPositions() =
+        runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            viewModel.saveScrollPosition(LayoutMode.TABLE, 20, 100)
+            assertEquals(20, viewModel.getScrollPosition(LayoutMode.TABLE).index)
+
+            viewModel.setSearchQuery("new query")
+            advanceUntilIdle()
+
+            assertEquals(0, viewModel.getScrollPosition(LayoutMode.TABLE).index)
+            assertEquals(0, viewModel.getScrollPosition(LayoutMode.TABLE).offset)
+        }
+
+    @Test
+    fun testSortQueryResetsScrollPositions() =
+        runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            viewModel.saveScrollPosition(LayoutMode.TABLE, 20, 100)
+            assertEquals(20, viewModel.getScrollPosition(LayoutMode.TABLE).index)
+
+            viewModel.setSortQuery("title:asc")
+            advanceUntilIdle()
+
+            assertEquals(0, viewModel.getScrollPosition(LayoutMode.TABLE).index)
+            assertEquals(0, viewModel.getScrollPosition(LayoutMode.TABLE).offset)
+        }
+
+    @Test
+    fun testActiveCategoryResetsScrollPositions() =
+        runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            viewModel.saveScrollPosition(LayoutMode.TABLE, 20, 100)
+            assertEquals(20, viewModel.getScrollPosition(LayoutMode.TABLE).index)
+
+            viewModel.setActiveCategory("coins")
+            advanceUntilIdle()
+
+            assertEquals(0, viewModel.getScrollPosition(LayoutMode.TABLE).index)
+            assertEquals(0, viewModel.getScrollPosition(LayoutMode.TABLE).offset)
+        }
+
+    @Test
+    fun testExplicitResetScrollPositions() =
+        runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            viewModel.saveScrollPosition(LayoutMode.TABLE, 50, 200)
+            viewModel.saveScrollPosition(LayoutMode.GALLERY, 30, 50)
+
+            viewModel.resetScrollPositions()
+
+            assertEquals(0, viewModel.getScrollPosition(LayoutMode.TABLE).index)
+            assertEquals(0, viewModel.getScrollPosition(LayoutMode.TABLE).offset)
+            assertEquals(0, viewModel.getScrollPosition(LayoutMode.GALLERY).index)
+            assertEquals(0, viewModel.getScrollPosition(LayoutMode.GALLERY).offset)
+        }
+
+    @Test
+    fun testActiveDatabaseResetsScrollPositions() =
+        runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            viewModel.saveScrollPosition(LayoutMode.TABLE, 20, 100)
+            assertEquals(20, viewModel.getScrollPosition(LayoutMode.TABLE).index)
+
+            settingsRepository.updateActiveDatabaseName("other.db")
+            advanceUntilIdle()
+
+            assertEquals(0, viewModel.getScrollPosition(LayoutMode.TABLE).index)
+            assertEquals(0, viewModel.getScrollPosition(LayoutMode.TABLE).offset)
         }
 }

@@ -77,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.presentation.PageEditorViewModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -333,8 +334,11 @@ fun AlbumPageEditorScreen(
                 title = { Text("Mount Inventory Item") },
                 text = {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Text("Select the physical item to mount in this slot:")
-                        LazyColumn(modifier = Modifier.padding(top = Dimens.paddingMedium)) {
+                        val mountListState = androidx.compose.foundation.lazy.rememberLazyListState()
+                        LazyColumn(
+                            state = mountListState,
+                            modifier = Modifier.padding(top = Dimens.paddingMedium).pageUpDownScroll(mountListState),
+                        ) {
                             items(items, key = { it.id }) { item ->
                                 Card(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
@@ -621,7 +625,11 @@ fun AlbumElementsList(
 
         androidx.compose.foundation.lazy.LazyColumn(
             state = lazyListState,
-            modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(Dimens.paddingMedium)
+                    .pageUpDownScroll(lazyListState),
             verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
         ) {
             items(list, key = { it.id }) { element ->

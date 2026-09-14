@@ -302,7 +302,7 @@ The architecture uses a strict 3-tier fallback system to determine what layout c
 If an external `<category>_layouts.json` blueprint exists but is missing specific scopes (for example, it customizes `CATALOG_DETAILS` but omits `CATALOG_LIST_CARD`), `LayoutDefaultsManager` automatically performs a smart merge:
 - It preserves the user's custom scopes.
 - It backfills any missing or empty scopes directly from the compiled factory blueprints (`SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS`).
-- If the blueprint's schema definition is missing or empty, it populates it with the matching category default schema (`STAMP_CATEGORY_SCHEMA_DEFAULT`, `COIN_CATEGORY_SCHEMA_DEFAULT`, `BANKNOTE_CATEGORY_SCHEMA_DEFAULT`, or `GENERIC_CATEGORY_SCHEMA_DEFAULT`).
+- If the blueprint's schema definition is missing or empty, it populates it with the matching category default schema embedded directly in the canonical blueprint (`FACTORY_LAYOUT_BLUEPRINTS` or `GENERIC_LAYOUTS`).
 
 ### Default Schemas and Columns
 
@@ -310,9 +310,8 @@ The layout architecture relies on three primary files:
 
 1. **`SysCategoryDefaults.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/SysCategoryDefaults.kt`)**
    
-   - **`BASE_CATEGORY_SCHEMA_DEFAULT` & `GENERIC_CATEGORY_SCHEMA_DEFAULT`**: Foundational schemas defining dynamic and common fields.
-   - **`STAMP_CATEGORY_SCHEMA_DEFAULT`, `COIN_CATEGORY_SCHEMA_DEFAULT`, `BANKNOTE_CATEGORY_SCHEMA_DEFAULT`**: Rich, domain-tailored default schemas for popular collectible categories.
-   - **`FACTORY_LAYOUT_BLUEPRINTS`**: Precompiled JSON layout blueprints providing default templates and properties for table, card, gallery, and detail views.
+   - **`COINS_LAYOUT_BLUEPRINTS`, `STAMPS_LAYOUT_BLUEPRINTS`, `BANKNOTES_LAYOUT_BLUEPRINTS`, `GENERIC_LAYOUTS`**: Precompiled JSON layout blueprints providing canonical UI layout templates (for table, card, gallery, and detail views) and embedded `schemaDefinition` field arrays.
+   - **`FACTORY_LAYOUT_BLUEPRINTS`**: Maps category IDs (`"coins"`, `"stamps"`, `"banknotes"`) to their compiled layout blueprints.
 
 2. **`CoreSchemaManager.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/CoreSchemaManager.kt`)**
    

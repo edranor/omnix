@@ -28,12 +28,15 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -50,6 +53,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
@@ -115,7 +121,8 @@ fun CatalogItemImage(
     enableLightbox: Boolean = true,
     onLightboxDismissed: ((Int) -> Unit)? = null,
     onImageClick: (() -> Unit)? = null,
-    targetSize: Int? = 128,
+    onAspectRatioDetected: ((Float) -> Unit)? = null,
+    targetSize: Int? = 512,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
@@ -204,6 +211,14 @@ fun CatalogItemImage(
                 if (currentResource is ByteArray) {
                     val bitmap = remember(currentResource) { decodeImageBitmap(currentResource, targetSize = targetSize) }
                     if (bitmap != null) {
+                        LaunchedEffect(bitmap) {
+                            if (bitmap.height > 0 && bitmap.width > 0) {
+                                val ratio = bitmap.width.toFloat() / bitmap.height.toFloat()
+                                if (ratio > 0f && ratio.isFinite()) {
+                                    onAspectRatioDetected?.invoke(ratio)
+                                }
+                            }
+                        }
                         Image(
                             bitmap = bitmap,
                             contentDescription = "Item Image",
@@ -213,8 +228,19 @@ fun CatalogItemImage(
                         )
                     }
                 } else {
+                    val painterResource = asyncPainterResource(data = currentResource)
+                    val painter = (painterResource as? io.kamel.core.Resource.Success)?.value
+                    LaunchedEffect(painter) {
+                        val size = painter?.intrinsicSize
+                        if (size != null && isValidDimension(size.width) && isValidDimension(size.height)) {
+                            val ratio = size.width / size.height
+                            if (ratio > 0f && ratio.isFinite()) {
+                                onAspectRatioDetected?.invoke(ratio)
+                            }
+                        }
+                    }
                     KamelImage(
-                        resource = asyncPainterResource(data = currentResource),
+                        resource = painterResource,
                         contentDescription = "Item Image",
                         contentScale = contentScale,
                         alignment = alignment,
@@ -264,25 +290,40 @@ fun CatalogItemImage(
                     addAll(item.images)
                 }.distinct()
             }
+        val fittedDimensions = remember { mutableStateMapOf<String, Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp>>() }
         val initialPage =
             remember(allImages, imagePath) {
                 allImages.indexOf(imagePath).coerceAtLeast(0)
             }
         val pagerState =
-            androidx.compose.foundation.pager.rememberPagerState(
-                initialPage = initialPage,
-                pageCount = { allImages.size.coerceAtLeast(1) },
-            )
+            key(allImages, imagePath) {
+                androidx.compose.foundation.pager.rememberPagerState(
+                    initialPage = initialPage,
+                    pageCount = { allImages.size.coerceAtLeast(1) },
+                )
+            }
 
         val closeLightbox = {
             onLightboxDismissed?.invoke(pagerState.currentPage)
             showLightbox = false
         }
 
-        androidx.compose.ui.window.Dialog(onDismissRequest = closeLightbox) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = closeLightbox,
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
             val actualLightboxColor = lightboxBackgroundColor ?: containerColor
             val isLight = actualLightboxColor == Color.White || actualLightboxColor == Color.Transparent
             val textColor = if (isLight) Color.Black else Color.White
+            val currentImagePath = allImages.getOrNull(pagerState.currentPage)
+            val currentFitted = currentImagePath?.let { fittedDimensions[it] }
+            val contentWidth = currentFitted?.let { (it.first + 32.dp).coerceIn(360.dp, 850.dp) }
+            val dialogWidthModifier =
+                if (contentWidth != null) {
+                    Modifier.width(contentWidth)
+                } else {
+                    Modifier.widthIn(min = 360.dp, max = 850.dp).wrapContentWidth()
+                }
 
             Box(
                 modifier =
@@ -293,44 +334,53 @@ fun CatalogItemImage(
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = actualLightboxColor,
                     contentColor = textColor,
                     modifier =
-                        Modifier.padding(32.dp)
-                            .fillMaxWidth()
+                        Modifier.padding(24.dp)
+                            .then(dialogWidthModifier)
                             .wrapContentHeight()
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
                     // Consume clicks
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.then(dialogWidthModifier).wrapContentHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         if (allImages.isEmpty()) {
                             Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                                 Text("No image available", color = LocalContentColor.current)
                             }
                         } else {
                             val coroutineScope = rememberCoroutineScope()
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                androidx.compose.foundation.pager.HorizontalPager(
-                                    state = pagerState,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { page ->
-                                    Box(
-                                        modifier =
-                                            Modifier.fillMaxWidth().heightIn(
-                                                max = 500.dp,
-                                            ).padding(start = 64.dp, end = 64.dp, top = 48.dp, bottom = 0.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        SingleLightboxImage(allImages[page], onLoadImageBlob)
-                                    }
-                                }
-
-                                IconButton(
-                                    onClick = closeLightbox,
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-                                ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                IconButton(onClick = closeLightbox) {
                                     Icon(Icons.Outlined.Close, contentDescription = "Close", tint = LocalContentColor.current)
+                                }
+                            }
+
+                            androidx.compose.foundation.pager.HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+                            ) { page ->
+                                Box(
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .wrapContentHeight()
+                                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    SingleLightboxImage(
+                                        imagePath = allImages[page],
+                                        onLoadImageBlob = onLoadImageBlob,
+                                        onDimensionsCalculated = { w, h ->
+                                            fittedDimensions[allImages[page]] = w to h
+                                        },
+                                    )
                                 }
                             }
 
@@ -391,3 +441,5 @@ fun CatalogItemImage(
         }
     }
 }
+
+private fun isValidDimension(dim: Float): Boolean = dim > 0f && !dim.isNaN() && dim.isFinite()

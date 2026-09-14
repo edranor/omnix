@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -59,6 +60,7 @@ import org.edranor.omnix.feature.catalog.domain.TransformationRule
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesIntent
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -145,8 +147,13 @@ fun TransformationRulesScreen(
                     }
                 }
             } else {
+                val listState = rememberLazyListState()
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = listState,
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .pageUpDownScroll(listState),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.paddingMedium),
                     verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                 ) {

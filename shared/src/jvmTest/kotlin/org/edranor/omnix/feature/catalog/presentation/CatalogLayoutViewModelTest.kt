@@ -42,6 +42,7 @@ import org.edranor.omnix.ui.components.table.TableColumn
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -55,6 +56,7 @@ class CatalogLayoutViewModelTest {
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var referenceItemsRepository: ReferenceItemsRepository
     private lateinit var viewModel: CatalogLayoutViewModel
+    private lateinit var tempDir: File
 
     @Before
     fun setupStaticColumns() {
@@ -73,12 +75,15 @@ class CatalogLayoutViewModelTest {
         val testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
 
+        tempDir = java.nio.file.Files.createTempDirectory("catalog_vm_test").toFile()
+
         driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
         settingsRepository = SettingsRepository(MapSettings())
         databaseSettingsRepository = DatabaseSettingsRepository(database, testDispatcher)
+        databaseSettingsRepository.upsertSetting("default_layouts_location", tempDir.absolutePath)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
 
@@ -96,6 +101,7 @@ class CatalogLayoutViewModelTest {
         viewModel.viewModelScope.cancel()
         Dispatchers.resetMain()
         driver.close()
+        tempDir.deleteRecursively()
     }
 
     @Test
@@ -293,19 +299,31 @@ class CatalogLayoutViewModelTest {
             viewModel.layoutManager.setCardLabelWidth(110f)
             assertEquals(110f, viewModel.state.value.cardSettings.labelWidth)
             assertEquals(110f, viewModel.state.value.cardSettings.labelColumnWidth)
-            assertEquals(110f, viewModel.state.value.cardSettings.columnWidth)
+            assertEquals(230f, viewModel.state.value.cardSettings.columnWidth)
 
             viewModel.processIntent(LayoutIntent.SetCardLabelColumnWidth(125f))
             assertEquals(125f, viewModel.state.value.cardSettings.labelWidth)
             assertEquals(125f, viewModel.state.value.cardSettings.labelColumnWidth)
-            assertEquals(125f, viewModel.state.value.cardSettings.columnWidth)
-
-            viewModel.processIntent(LayoutIntent.SetCardColumnWidth(140f))
-            assertEquals(140f, viewModel.state.value.cardSettings.labelWidth)
-            assertEquals(140f, viewModel.state.value.cardSettings.columnWidth)
+            assertEquals(230f, viewModel.state.value.cardSettings.columnWidth)
 
             viewModel.processIntent(LayoutIntent.SetCardLabelWidth(90f))
             assertEquals(90f, viewModel.state.value.cardSettings.labelWidth)
+            assertEquals(230f, viewModel.state.value.cardSettings.columnWidth)
+        }
+
+    @Test
+    fun testCardColumnWidth() =
+        runTest {
+            val initialLabelWidth = viewModel.state.value.cardSettings.labelWidth
+            viewModel.layoutManager.setCardColumnWidth(260f)
+            assertEquals(260f, viewModel.state.value.cardSettings.columnWidth)
+            assertEquals(260f, viewModel.state.value.cardSettings.cardColumnWidth)
+            assertEquals(initialLabelWidth, viewModel.state.value.cardSettings.labelWidth)
+
+            viewModel.processIntent(LayoutIntent.SetCardColumnWidth(320f))
+            assertEquals(320f, viewModel.state.value.cardSettings.columnWidth)
+            assertEquals(320f, viewModel.state.value.cardSettings.cardColumnWidth)
+            assertEquals(initialLabelWidth, viewModel.state.value.cardSettings.labelWidth)
         }
 
     @Test

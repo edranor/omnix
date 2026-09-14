@@ -43,6 +43,7 @@ fun EditImagesTab(
     onReorderImages: (List<String>) -> Unit,
     imageBackground: String = "white",
     onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
+    selectedPrimaryId: String? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
     val pickImage = rememberImagePickerLauncher(onAddImage)
@@ -53,7 +54,15 @@ fun EditImagesTab(
             onDrop = onAddImage,
         )
 
-    var localImages by remember(itemImages) { mutableStateOf(itemImages) }
+    var localImages by remember { mutableStateOf(itemImages) }
+    var currentPrimaryId by remember(selectedPrimaryId) {
+        mutableStateOf(
+            selectedPrimaryId
+                ?: itemImages.firstOrNull { it.isPrimary == 1L }?.id
+                ?: itemImages.firstOrNull()?.id,
+        )
+    }
+
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val reorderableState =
         sh.calvin.reorderable.rememberReorderableLazyGridState(gridState) { from, to ->
@@ -62,6 +71,17 @@ fun EditImagesTab(
                     add(to.index, removeAt(from.index))
                 }
         }
+
+    LaunchedEffect(itemImages, selectedPrimaryId) {
+        if (!reorderableState.isAnyItemDragging) {
+            localImages = itemImages
+        }
+        currentPrimaryId =
+            selectedPrimaryId
+                ?: itemImages.firstOrNull { it.isPrimary == 1L }?.id
+                ?: currentPrimaryId?.takeIf { id -> itemImages.any { it.id == id } }
+                ?: itemImages.firstOrNull()?.id
+    }
 
     LaunchedEffect(reorderableState.isAnyItemDragging) {
         if (!reorderableState.isAnyItemDragging) {
@@ -94,25 +114,51 @@ fun EditImagesTab(
                             onDragStopped = { },
                         ),
                     image = image,
-                    isPrimary = index == 0,
+                    isPrimary = image.id == currentPrimaryId,
                     isAltImage = image.isAltImage == 1L,
-                    onToggleAltImage = onToggleAltImage?.let { { it(image.id, image.isAltImage != 1L) } },
+                    onToggleAltImage =
+                        onToggleAltImage?.let { callback ->
+                            {
+                                val currentImg = localImages.firstOrNull { it.id == image.id } ?: image
+                                val newIsAlt = currentImg.isAltImage != 1L
+                                localImages =
+                                    localImages.map { img ->
+                                        if (img.id == image.id) {
+                                            img.copy(isAltImage = if (newIsAlt) 1L else 0L)
+                                        } else {
+                                            img
+                                        }
+                                    }
+                                callback(image.id, newIsAlt)
+                            }
+                        },
                     onSetPrimary = {
-                        // Move to index 0 instantly if "Set Primary" is clicked
-                        val newList = localImages.map { it.id }.toMutableList()
-                        newList.remove(image.id)
-                        newList.add(0, image.id)
-                        onReorderImages(newList)
+                        currentPrimaryId = image.id
+                        localImages =
+                            localImages.map { img ->
+                                img.copy(isPrimary = if (img.id == image.id) 1L else 0L)
+                            }
+                        onSetPrimaryImage(image.id)
                     },
-                    onDelete = { onDeleteImage(image.id) },
+                    onDelete = {
+                        val remaining = localImages.filterNot { it.id == image.id }
+                        localImages = remaining
+                        if (currentPrimaryId == image.id) {
+                            currentPrimaryId =
+                                remaining.firstOrNull { it.isPrimary == 1L }?.id
+                                    ?: remaining.firstOrNull()?.id
+                        }
+                        onDeleteImage(image.id)
+                    },
                     onMoveLeft =
                         if (index > 0) {
                             {
-                                val newList = localImages.map { it.id }.toMutableList()
+                                val newList = localImages.toMutableList()
                                 val temp = newList[index]
                                 newList[index] = newList[index - 1]
                                 newList[index - 1] = temp
-                                onReorderImages(newList)
+                                localImages = newList
+                                onReorderImages(newList.map { it.id })
                             }
                         } else {
                             null
@@ -120,11 +166,12 @@ fun EditImagesTab(
                     onMoveRight =
                         if (index < localImages.lastIndex) {
                             {
-                                val newList = localImages.map { it.id }.toMutableList()
+                                val newList = localImages.toMutableList()
                                 val temp = newList[index]
                                 newList[index] = newList[index + 1]
                                 newList[index + 1] = temp
-                                onReorderImages(newList)
+                                localImages = newList
+                                onReorderImages(newList.map { it.id })
                             }
                         } else {
                             null

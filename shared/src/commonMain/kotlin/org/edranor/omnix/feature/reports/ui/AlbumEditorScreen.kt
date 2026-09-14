@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -69,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.presentation.AlbumEditorViewModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.pageUpDownScroll
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -314,8 +316,14 @@ fun AlbumEditorScreen(
                     .fillMaxSize()
                     .padding(paddingValues),
         ) {
+            val listState = rememberLazyListState()
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
+                state = listState,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(Dimens.paddingMedium)
+                        .pageUpDownScroll(listState),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
             ) {
                 item {

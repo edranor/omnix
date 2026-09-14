@@ -22,6 +22,8 @@ enum class ColumnAlignment {
  * @param weight Layout weight determining proportional width of the column.
  * @param alignment Horizontal alignment of column headers and cells.
  * @param abbreviation Optional compact header text used when horizontal space is constrained.
+ * @param wrap Whether the field's text content wraps onto multiple lines.
+ * @param reserveSpace Whether UI layout space is allocated even when field data is null/blank.
  */
 open class TableColumn(
     val id: String,
@@ -29,6 +31,8 @@ open class TableColumn(
     val weight: Float,
     val alignment: ColumnAlignment = ColumnAlignment.Left,
     val abbreviation: String? = null,
+    open val wrap: Boolean = false,
+    open val reserveSpace: Boolean = false,
 ) {
     /** Display text used in column headers, preferring abbreviation if available. */
     val displayTitle: String
@@ -47,7 +51,9 @@ open class TableColumn(
         val align: ColumnAlignment = ColumnAlignment.Left,
         val w: Float = 1.0f,
         val coreMapping: String? = null,
-    ) : TableColumn(name, label, w, align)
+        override val wrap: Boolean = false,
+        override val reserveSpace: Boolean = false,
+    ) : TableColumn(name, label, w, align, wrap = wrap, reserveSpace = reserveSpace)
 
     /**
      * An empty spacing column used to provide visual separation in table views.
@@ -65,7 +71,9 @@ open class TableColumn(
         val abbr: String? = null,
         val aliases: List<String> = emptyList(),
         val label: String = jsonKey,
-    ) : TableColumn(jsonKey, label, 1.0f, abbreviation = abbr) {
+        override val wrap: Boolean = false,
+        override val reserveSpace: Boolean = false,
+    ) : TableColumn(jsonKey, label, 1.0f, abbreviation = abbr, wrap = wrap, reserveSpace = reserveSpace) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is TableColumn) return false

@@ -123,6 +123,7 @@ function sanitizeValue(inputVal) {
     cleaned = cleaned.replace(/<br\s*\/?>/gi, ' ');
     cleaned = cleaned.replace(/<[^>]*>/g, '');
     cleaned = cleaned.replace(/\[\/?(b|i|u|url|img|color|size|font|quote|code|list|\*)(=[^\]]+)?\]/gi, '');
+    cleaned = cleaned.trim().replace(/^%+/, '');
     cleaned = cleaned.replace(/\s{2,}/g, ' ').trim();
     return cleaned;
 }
@@ -212,27 +213,43 @@ function processColnectCsvContents(inputContentsStr) {
             : cleanContent.substring(headerStart).trim();
 
         const firstLine = cleanContent.split('\n')[0].trim();
-        const onMatch = firstLine.replace(/"/g, '').match(/^(.+?)\s+on\s+(.+?)${'$'}i/);
+        const firstCell = firstLine.split(',')[0].replace(/"/g, '').trim();
+        const onMatch = firstCell.match(/^(.+?)\s+on\s+(.+?)${'$'}/i);
         
         let categoryId, categoryName;
         if (onMatch) {
             const rawCat = onMatch[1].trim();
-            categoryName = rawCat.charAt(0).toUpperCase() + rawCat.slice(1).toLowerCase();
+            categoryName = rawCat.split(' ').filter(w => w.length > 0).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
             categoryId = categoryName.toLowerCase().replace(/[^a-z0-9]/g, '_');
         } else {
             const fn = filePath.toLowerCase();
-            if (fn.includes("_coins_")) {
+            if (fn.includes("comic")) {
+                categoryId = "comics";
+                categoryName = "Comics";
+            } else if (fn.includes("coin")) {
                 categoryId = "coins";
                 categoryName = "Coins";
-            } else if (fn.includes("_banknotes_")) {
+            } else if (fn.includes("banknote")) {
                 categoryId = "banknotes";
                 categoryName = "Banknotes";
-            } else if (fn.includes("_postcards_")) {
+            } else if (fn.includes("postcard")) {
                 categoryId = "postcards";
                 categoryName = "Postcards";
-            } else {
+            } else if (fn.includes("stamp")) {
                 categoryId = "stamps";
                 categoryName = "Stamps";
+            } else {
+                let base = filePath.replace(/\.[^/.]+${'$'}/, '').replace(/^.*[\\\/]/, '');
+                base = base.replace(/^(colnect|omnix)[_-]/i, '');
+                base = base.replace(/[_-]\d{4}.*${'$'}/, '');
+                base = base.replace(/[_-]+/g, ' ').trim();
+                if (base.length > 0) {
+                    categoryName = base.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+                    categoryId = categoryName.toLowerCase().replace(/[^a-z0-9]/g, '_');
+                } else {
+                    categoryId = "collectibles";
+                    categoryName = "Collectibles";
+                }
             }
         }
 
@@ -288,8 +305,11 @@ function processColnectCsvContents(inputContentsStr) {
                 
             const excludedKeys = ["Name", "Country", "Issued on", "FaceValue", "Currency", "List", "Quantity", "Condition", "Public Note", "Private Note", "Catalog Codes"];
             for (const k in row) {
-                if (!excludedKeys.includes(k) && row[k] && row[k].trim()) {
-                    details[k] = sanitizeValue(row[k]);
+                if (!excludedKeys.includes(k) && row[k]) {
+                    const sanitized = sanitizeValue(row[k]);
+                    if (sanitized) {
+                        details[k] = sanitized;
+                    }
                 }
             }
 

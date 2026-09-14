@@ -241,4 +241,27 @@ class ReferenceItemModelTest {
             )
         kotlin.test.assertEquals("https://colnect.com/en/coins/coin/54321", model.getExternalUrl())
     }
+
+    @Test
+    fun `isBanknote returns true for banknote categories`() {
+        assertTrue(createTestModel(categoryCode = "banknotes").isBanknote)
+        assertTrue(createTestModel(categoryCode = "banknote").isBanknote)
+        assertTrue(createTestModel(categoryCode = "BANKNOTES").isBanknote)
+        assertTrue(createTestModel(categoryCode = "paper_money").isBanknote)
+        assertTrue(createTestModel(categoryCode = "currency").isBanknote)
+        assertTrue(createTestModel(categoryName = "Banknotes").isBanknote)
+        assertTrue(createTestModel(categoryName = "Paper Money").isBanknote)
+        assertTrue(createTestModel(categoryName = "World Currency").isBanknote)
+        assertTrue(createTestModel(categoryId = "cat_banknotes").isBanknote)
+        assertTrue(createTestModel(categoryId = "paper_money_1").isBanknote)
+    }
+
+    @Test
+    fun `isBanknote returns false for non-banknote categories`() {
+        kotlin.test.assertFalse(createTestModel(categoryCode = "coins").isBanknote)
+        kotlin.test.assertFalse(createTestModel(categoryCode = "stamps").isBanknote)
+        kotlin.test.assertFalse(createTestModel(categoryName = "Coins").isBanknote)
+        kotlin.test.assertFalse(createTestModel(categoryName = "Stamps").isBanknote)
+        kotlin.test.assertFalse(createTestModel().isBanknote)
+    }
 }

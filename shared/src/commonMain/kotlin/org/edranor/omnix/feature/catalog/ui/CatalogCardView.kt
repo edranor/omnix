@@ -21,6 +21,7 @@ package org.edranor.omnix.feature.catalog.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.edranor.omnix.ui.components.table.TableColumn
 
 /**
@@ -56,6 +58,7 @@ import org.edranor.omnix.ui.components.table.TableColumn
  * @param columnAbbreviations Map of custom column abbreviations.
  * @param cardShowImages Whether to show images in the card layout.
  * @param cardLabelWidth The width allocated to field labels in the card layout.
+ * @param cardColumnWidth The total width of each vertical column in the card body.
  * @param onImageDropped Callback invoked when an image file is dropped onto a card.
  * @param onLoadImageBlob Callback to fetch image blob data from the local database or storage.
  * @param onDeleteReferenceItem Callback invoked when the user selects to delete an item.
@@ -84,6 +87,9 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
     cardShowImages: Boolean = true,
     cardLabelWidth: Float = 80f,
     cardLabelColumnWidth: Float? = null,
+    cardColumnWidth: Float = 230f,
+    cardFieldWraps: Map<String, Boolean> = emptyMap(),
+    cardFieldReserveSpaces: Map<String, Boolean> = emptyMap(),
     imageBackground: String = "white",
     onImageDropped: ((String, ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
@@ -99,9 +105,12 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
             org.edranor.omnix.feature.catalog.domain.ReferenceItemModel,
         ) -> Unit
     )? = null,
+    modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier.fillMaxSize(),
+    ) {
         LaunchedEffect(listState, items.size) {
             androidx.compose.runtime.snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
                 .collect { lastVisibleIndex ->
@@ -113,7 +122,11 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
         var lightboxItemIndex by remember { mutableStateOf<Int?>(null) }
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .pageUpDownScroll(listState),
         ) {
             itemsIndexed(
                 items = items,
@@ -123,6 +136,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
                     item = item,
                     visibleColumns = visibleColumns,
                     columnAbbreviations = columnAbbreviations,
+                    fieldWraps = cardFieldWraps,
+                    fieldReserveSpaces = cardFieldReserveSpaces,
                     variantCache = variantCache,
                     onLoadMajorVariants = onLoadMajorVariants,
                     onLoadMinorVariants = onLoadMinorVariants,
@@ -138,6 +153,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
                     cardShowImages = cardShowImages,
                     imageBackground = imageBackground,
                     labelWidth = cardLabelColumnWidth ?: cardLabelWidth,
+                    columnWidth = cardColumnWidth,
                     onImageDropped = onImageDropped?.let { callback -> { bytes -> callback(item.id, bytes) } },
                     onLoadImageBlob = onLoadImageBlob,
                     onDelete = onDeleteReferenceItem?.let { { it(item.id) } },

@@ -17,6 +17,8 @@
 
 package org.edranor.omnix.feature.catalog.data
 
+import org.edranor.omnix.database.GetAllReferenceItemImages
+import org.edranor.omnix.database.GetImagesForReferenceItem
 import org.edranor.omnix.database.Reference_item
 import org.edranor.omnix.database.Reference_item_image
 import org.edranor.omnix.database.Reference_item_view
@@ -25,9 +27,11 @@ import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
 import org.edranor.omnix.feature.catalog.domain.DataSourceId
 import org.edranor.omnix.feature.catalog.domain.DenominationId
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -245,6 +249,60 @@ class ReferenceItemMapperTest {
     }
 
     @Test
+    fun testGetImagesForReferenceItemToDomainModel() {
+        val dummyBytes = byteArrayOf(1, 2, 3)
+        val entity =
+            GetImagesForReferenceItem(
+                id = "img_1",
+                reference_item_id = "raw_1",
+                image_hash = "hash123",
+                original_filename = "stamp.png",
+                image_data = dummyBytes,
+                is_primary = 1L,
+                is_alt_image = 0L,
+                sort_order = 2L,
+                created_at = "2026-01-01",
+            )
+
+        val domainImage = entity.toDomainModel()
+        assertEquals("img_1", domainImage.id)
+        assertEquals("raw_1", domainImage.referenceItemId)
+        assertEquals("stamp.png", domainImage.originalFilename)
+        assertEquals(dummyBytes.toList(), domainImage.imageData?.toList())
+        assertEquals(1L, domainImage.isPrimary)
+        assertEquals(0L, domainImage.isAltImage)
+        assertEquals(2L, domainImage.sortOrder)
+        assertEquals("2026-01-01", domainImage.createdAt)
+    }
+
+    @Test
+    fun testGetAllReferenceItemImagesToDomainModel() {
+        val dummyBytes = byteArrayOf(4, 5, 6)
+        val entity =
+            GetAllReferenceItemImages(
+                id = "img_2",
+                reference_item_id = "raw_2",
+                image_hash = "hash456",
+                original_filename = "stamp2.png",
+                image_data = dummyBytes,
+                is_primary = 0L,
+                is_alt_image = 1L,
+                sort_order = 1L,
+                created_at = "2026-01-02",
+            )
+
+        val domainImage = entity.toDomainModel()
+        assertEquals("img_2", domainImage.id)
+        assertEquals("raw_2", domainImage.referenceItemId)
+        assertEquals("stamp2.png", domainImage.originalFilename)
+        assertEquals(dummyBytes.toList(), domainImage.imageData?.toList())
+        assertEquals(0L, domainImage.isPrimary)
+        assertEquals(1L, domainImage.isAltImage)
+        assertEquals(1L, domainImage.sortOrder)
+        assertEquals("2026-01-02", domainImage.createdAt)
+    }
+
+    @Test
     fun testReferenceItemViewToDomainModel() {
         val view =
             Reference_item_view(
@@ -320,5 +378,43 @@ class ReferenceItemMapperTest {
         assertEquals("/images/view.jpg", domain.primaryImage)
         assertEquals(listOf("/images/view.jpg"), domain.images)
         assertEquals("Blue", domain.details["Color"])
+    }
+
+    @Test
+    fun testReferenceItemImageModel_equalsAndHashCode() {
+        val model1 =
+            ReferenceItemImageModel(
+                id = "img_1",
+                referenceItemId = "item_1",
+                originalFilename = "file.png",
+                imageData = byteArrayOf(1, 2, 3),
+                isPrimary = 1L,
+                isAltImage = 0L,
+                sortOrder = 1L,
+                createdAt = "2026-01-01",
+            )
+        val model2 =
+            ReferenceItemImageModel(
+                id = "img_1",
+                referenceItemId = "item_1",
+                originalFilename = "file.png",
+                imageData = byteArrayOf(1, 2, 3),
+                isPrimary = 1L,
+                isAltImage = 0L,
+                sortOrder = 1L,
+                createdAt = "2026-01-01",
+            )
+        val modelPrimaryDifferent = model1.copy(isPrimary = 0L)
+        val modelAltDifferent = model1.copy(isAltImage = 1L)
+        val modelSortDifferent = model1.copy(sortOrder = 2L)
+        val modelDataDifferent = model1.copy(imageData = byteArrayOf(9, 9, 9))
+
+        assertEquals(model1, model2)
+        assertEquals(model1.hashCode(), model2.hashCode())
+
+        assertNotEquals(model1, modelPrimaryDifferent)
+        assertNotEquals(model1, modelAltDifferent)
+        assertNotEquals(model1, modelSortDifferent)
+        assertNotEquals(model1, modelDataDifferent)
     }
 }

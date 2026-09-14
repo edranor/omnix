@@ -39,6 +39,44 @@ class CalculatedFieldTransformerTest {
     }
 
     @Test
+    fun testHardcodedColnectIssueNumberRule() {
+        val details =
+            buildJsonObject {
+                put("Iss Num", "%%%8")
+                put("IssuingNumber", "%%17")
+                put("issue_number", "%%%10")
+                put("OtherField", "%%%Value")
+            }
+        val result = CalculatedFieldTransformer.applyRules("src_colnect", "Comics", details)
+
+        val issNum = result["Iss Num"]?.let { if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString() }
+        val issuingNum =
+            result["IssuingNumber"]?.let {
+                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString()
+            }
+        val issueNumberSnake =
+            result["issue_number"]?.let {
+                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString()
+            }
+        val otherField =
+            result["OtherField"]?.let {
+                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString()
+            }
+        assertEquals("8", issNum)
+        assertEquals("17", issuingNum)
+        assertEquals("10", issueNumberSnake)
+        assertEquals("%%%Value", otherField)
+
+        // Verify null sourceId also strips leading % from issue number
+        val nullSourceResult = CalculatedFieldTransformer.applyRules(null, "Comics", details)
+        val nullSourceIssNum =
+            nullSourceResult["Iss Num"]?.let {
+                if (it is kotlinx.serialization.json.JsonPrimitive) it.content else it.toString()
+            }
+        assertEquals("8", nullSourceIssNum)
+    }
+
+    @Test
     fun testDynamicRuleApplication() {
         val details =
             buildJsonObject {

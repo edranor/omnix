@@ -252,8 +252,14 @@ fun ReferenceItemDetailsScreen(
             ) {
                 // Header
                 org.edranor.omnix.feature.catalog.ui.components.ItemDetailsHeader(
+                    onAddToCollectionClicked = {
+                        allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
+                        editingInventoryItemId = null
+                        showAllocationDialog = true
+                    },
                     onWishlistClicked = {
                         allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED
+                        editingInventoryItemId = null
                         showAllocationDialog = true
                     },
                     onEditClicked = {
@@ -338,7 +344,24 @@ fun ReferenceItemDetailsScreen(
                                         InventoryTab(
                                             inventorySummary = inventorySummary,
                                             onEditItem = { id ->
+                                                val currentStatus =
+                                                    inventorySummary.find { it.id == id }?.status?.let { statusStr ->
+                                                        org.edranor.omnix.feature.inventory.domain.InventoryStatus.entries.find {
+                                                            it.name.equals(statusStr, ignoreCase = true)
+                                                        }
+                                                    } ?: org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
+                                                allocationStatus = currentStatus
                                                 editingInventoryItemId = id
+                                                showAllocationDialog = true
+                                            },
+                                            onAddToCollection = {
+                                                allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
+                                                editingInventoryItemId = null
+                                                showAllocationDialog = true
+                                            },
+                                            onAddInstance = {
+                                                allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
+                                                editingInventoryItemId = null
                                                 showAllocationDialog = true
                                             },
                                         )
@@ -454,6 +477,7 @@ fun ReferenceItemDetailsScreen(
                         minorVariantSourceRef,
                         overprintSourceId,
                         overprintSourceRef,
+                        primaryImageId,
                     ->
                     onIntent(
                         ItemDetailsViewModel.Intent.UpdateItemDetails(
@@ -469,6 +493,7 @@ fun ReferenceItemDetailsScreen(
                             overprintRootSourceId = overprintSourceId,
                             overprintRootSourceRef = overprintSourceRef,
                             updatedCatalogs = updatedCatalogs,
+                            primaryImageId = primaryImageId,
                         ),
                     )
                     showEditDialog = false
@@ -491,6 +516,7 @@ fun ReferenceItemDetailsScreen(
                 onDismiss = {
                     showAllocationDialog = false
                     editingInventoryItemId = null
+                    allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
                 },
             )
         }
