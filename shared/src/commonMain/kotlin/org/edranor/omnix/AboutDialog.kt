@@ -19,12 +19,20 @@ package org.edranor.omnix
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import omnix.shared.generated.resources.Res
+import omnix.shared.generated.resources.logo
+import org.jetbrains.compose.resources.painterResource
 
 /**
  * Dialog presenting application version and information.
@@ -35,9 +43,20 @@ import androidx.compose.ui.Modifier
 fun AboutDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                painter = painterResource(Res.drawable.logo),
+                contentDescription = "Omnix Logo",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(64.dp),
+            )
+        },
         title = { Text("About Omnix") },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Text(
                     text = "Omnix KMP",
                     style = MaterialTheme.typography.headlineSmall,
@@ -49,6 +68,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 Text(
                     text = "\nFor more information, please see the README.md and USER_GUIDE.md files.",
                     style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
                 )
             }
         },

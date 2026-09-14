@@ -109,6 +109,7 @@ fun main() {
             },
             state = windowState,
             title = "Omnix Collect",
+            icon = org.edranor.omnix.ui.omnixLogoPainter(),
         ) {
             DesktopApp(
                 appOrchestrator = appOrchestrator,

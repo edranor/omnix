@@ -21,6 +21,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -229,7 +230,14 @@ fun App(
                                 androidx.compose.material3.IconButton(onClick = { scope.launch { drawerState.close() } }) {
                                     Icon(Icons.Filled.Close, contentDescription = "Close Menu")
                                 }
-                                androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(Dimens.paddingMedium))
+                                androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                                Icon(
+                                    painter = org.edranor.omnix.ui.omnixLogoPainter(),
+                                    contentDescription = "Omnix Logo",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                                androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                                 Text("Omnix Menu", style = MaterialTheme.typography.titleLarge)
                             }
                             HorizontalDivider()
