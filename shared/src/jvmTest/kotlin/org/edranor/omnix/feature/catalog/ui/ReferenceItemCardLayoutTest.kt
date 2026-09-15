@@ -1053,35 +1053,20 @@ class ReferenceItemCardLayoutTest {
             }
         }
 
-        val issueDateLabelBounds = composeTestRule.onNodeWithText("Issue Date:").getUnclippedBoundsInRoot()
-        val faceValueBounds = composeTestRule.onNodeWithText("1British farthing").getUnclippedBoundsInRoot()
         val descriptionLabelBounds = composeTestRule.onNodeWithText("Description:").getUnclippedBoundsInRoot()
-        val descriptionValueBounds = composeTestRule.onNodeWithText(longDescription).getUnclippedBoundsInRoot()
         val variantNoteBounds = composeTestRule.onNodeWithText("Variant Note:").getUnclippedBoundsInRoot()
 
-        val col1Width = faceValueBounds.right - issueDateLabelBounds.left
-        val gapCol1ToCol2 = descriptionLabelBounds.left - faceValueBounds.right
-        val gapCol2ToCol3 = variantNoteBounds.left - descriptionValueBounds.right
-
-        // Column 1 should flexibly hug its content (~195dp), strictly less than the max columnWidth (230dp)
-        assertTrue(
-            col1Width < 230.dp,
-            "Column 1 width ($col1Width) must hug its content rather than occupying the full fixed columnWidth (230dp)",
-        )
-        assertEquals(195.dp, col1Width)
-
-        // Column 2 starts immediately after Column 1's flexible width plus columnSpacing (243dp vs 278dp if rigid)
-        assertEquals(243.dp, descriptionLabelBounds.left)
-
-        // Both gaps should be exactly 32.dp (columnSpacing)
-        assertEquals(32.dp, gapCol1ToCol2, "Gap between Col 1 and Col 2 should equal columnSpacing (32dp)")
-        assertEquals(32.dp, gapCol2ToCol3, "Gap between Col 2 and Col 3 should equal columnSpacing (32dp)")
-        assertEquals(gapCol1ToCol2, gapCol2ToCol3, "Spacing across all text columns must be consistent and even")
+        // With fixed column width (Option A), Column 1 occupies the full configured columnWidth (230dp)
+        // rather than hugging content, ensuring Column 2 starts at a consistent aligned position across all cards.
+        // Card content starts at card padding (16dp). Column 2 starts at 16dp + 230dp + 32dp = 278dp.
+        assertEquals(278.dp, descriptionLabelBounds.left)
+        // Column 3 starts at 16dp + 230dp + 32dp + 230dp + 32dp = 540dp.
+        assertEquals(540.dp, variantNoteBounds.left)
     }
 
     @Test
-    fun testReferenceItemCard_flexibleColumnWidth_hugsShorterContentEliminatingDeadWhitespace() {
-        // When Column 0 has even shorter content, it hugs that shorter width and Column 1 starts earlier
+    fun testReferenceItemCard_fixedColumnWidth_maintainsConsistentColumnPositionRegardlessOfContentLength() {
+        // When Column 1 has shorter content, Column 2 still starts at the exact same aligned position (278dp)
         val item =
             createDummyItem(
                 id = "km843",
@@ -1130,17 +1115,10 @@ class ReferenceItemCardLayoutTest {
             }
         }
 
-        val issueDateLabelBounds = composeTestRule.onNodeWithText("Issue Date:").getUnclippedBoundsInRoot()
-        val faceValueBounds = composeTestRule.onNodeWithText("1 farthing").getUnclippedBoundsInRoot()
         val variantNoteBounds = composeTestRule.onNodeWithText("Variant Note:").getUnclippedBoundsInRoot()
 
-        val col1Width = faceValueBounds.right - issueDateLabelBounds.left
-        val gapCol1ToCol2 = variantNoteBounds.left - faceValueBounds.right
-
-        // Column 1 with short fields ("1 farthing" instead of "1British farthing") hugs even more tightly (~165dp)
-        assertTrue(col1Width < 180.dp, "Column 1 with shorter fields should hug tightly: $col1Width")
-
-        // Inter-column gap remains strictly equal to columnSpacing
-        assertEquals(32.dp, gapCol1ToCol2)
+        // Column 2 starts at 16dp (card padding) + 230dp (col 1 width) + 32dp (spacing) = 278dp,
+        // exactly matching the position from the first card regardless of field content length.
+        assertEquals(278.dp, variantNoteBounds.left)
     }
 }

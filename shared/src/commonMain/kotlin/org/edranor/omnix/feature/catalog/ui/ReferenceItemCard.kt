@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +35,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -190,40 +188,79 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                 )
 
             Column(modifier = Modifier.fillMaxWidth()) {
-                if (titleColumns.isNotEmpty()) {
+                val hasTitle = titleColumns.isNotEmpty()
+                val hasHeaderActions = item.referenceItem != null
+                if (hasTitle || hasHeaderActions) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalAlignment = Alignment.Top,
                     ) {
-                        val titleText =
-                            titleColumns.mapNotNull { column ->
-                                if (column is TableColumn.DynamicDetail) {
-                                    item.referenceItem?.details?.get(column.jsonKey)
-                                        ?: column.aliases.firstNotNullOfOrNull {
-                                            item.referenceItem?.details?.get(it)
-                                        }
-                                } else {
-                                    if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "title")) {
-                                        item.referenceItem?.title
+                        if (hasTitle) {
+                            val titleText =
+                                titleColumns.mapNotNull { column ->
+                                    if (column is TableColumn.DynamicDetail) {
+                                        item.referenceItem?.details?.get(column.jsonKey)
+                                            ?: column.aliases.firstNotNullOfOrNull {
+                                                item.referenceItem?.details?.get(it)
+                                            }
                                     } else {
-                                        item.referenceItem?.let {
-                                            org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(
-                                                it,
-                                                (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName,
-                                            )
-                                        }
-                                    }?.takeIf { it.isNotBlank() }
-                                }
-                            }.joinToString(" - ")
+                                        if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "title")) {
+                                            item.referenceItem?.title
+                                        } else {
+                                            item.referenceItem?.let {
+                                                org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(
+                                                    it,
+                                                    (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName,
+                                                )
+                                            }
+                                        }?.takeIf { it.isNotBlank() }
+                                    }
+                                }.joinToString(" - ")
 
-                        Text(
-                            text = titleText.ifBlank { "Untitled" },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontSize = androidx.compose.ui.unit.TextUnit(titleFontSize, androidx.compose.ui.unit.TextUnitType.Sp),
-                            lineHeight = androidx.compose.ui.unit.TextUnit(titleFontSize * 1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
-                            modifier = Modifier.weight(1f).padding(end = 64.dp),
-                        )
+                            Text(
+                                text = titleText.ifBlank { "Untitled" },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontSize = androidx.compose.ui.unit.TextUnit(titleFontSize, androidx.compose.ui.unit.TextUnitType.Sp),
+                                lineHeight =
+                                    androidx.compose.ui.unit.TextUnit(
+                                        titleFontSize * 1.2f,
+                                        androidx.compose.ui.unit.TextUnitType.Sp,
+                                    ),
+                                modifier = Modifier.weight(1f).padding(end = 16.dp),
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+
+                        if (hasHeaderActions) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                item.referenceItem?.let { refItem ->
+                                    if (showVariants) {
+                                        VariantBadges(
+                                            item = refItem,
+                                            variantCache = variantCache,
+                                            onLoadMajorVariants = onLoadMajorVariants,
+                                            onLoadMinorVariants = onLoadMinorVariants,
+                                            onLoadOverprintVariants = onLoadOverprintVariants,
+                                        )
+                                    }
+                                    ReferenceItemContextMenu(
+                                        item = refItem,
+                                        onImageDropped = onImageDropped,
+                                        onDelete = onDelete,
+                                        onView = onView,
+                                        onAddToInventory = onAddToInventory,
+                                        onAddToWishlist = onAddToWishlist,
+                                        onAddToAlbum = onAddToAlbum,
+                                        tools = tools,
+                                        onExecuteTool = onExecuteTool,
+                                    )
+                                }
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.height(titleSpacing.dp))
                 }
@@ -308,7 +345,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                             ) {
                                 chunkedColumns.forEach { columnFields ->
                                     Column(
-                                        modifier = Modifier.width(IntrinsicSize.Max).widthIn(max = fieldWidth),
+                                        modifier = Modifier.width(fieldWidth),
                                         verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                                     ) {
                                         columnFields.forEach { field ->
@@ -333,34 +370,6 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                     }
                 }
                 // Close the main Column
-            }
-
-            Row(
-                modifier = Modifier.align(Alignment.TopEnd),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                item.referenceItem?.let { refItem ->
-                    if (showVariants) {
-                        VariantBadges(
-                            item = refItem,
-                            variantCache = variantCache,
-                            onLoadMajorVariants = onLoadMajorVariants,
-                            onLoadMinorVariants = onLoadMinorVariants,
-                            onLoadOverprintVariants = onLoadOverprintVariants,
-                        )
-                    }
-                    ReferenceItemContextMenu(
-                        item = refItem,
-                        onImageDropped = onImageDropped,
-                        onDelete = onDelete,
-                        onView = onView,
-                        onAddToInventory = onAddToInventory,
-                        onAddToWishlist = onAddToWishlist,
-                        onAddToAlbum = onAddToAlbum,
-                        tools = tools,
-                        onExecuteTool = onExecuteTool,
-                    )
-                }
             }
         }
     }
