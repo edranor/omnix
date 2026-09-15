@@ -377,9 +377,17 @@ class CatalogViewModel(
     ) {
         viewModelScope.launch {
             val useCase = executeToolUseCase ?: return@launch
-            val result = useCase.execute(tool, item)
-            result.errorMessage?.let { _uiEvents.emit("Error: $it") }
-            result.displayMessage?.let { _uiEvents.emit(it) }
+            _state.update { it.copy(runningToolName = tool.name) }
+            try {
+                val result = useCase.execute(tool, item)
+                result.errorMessage?.let { _uiEvents.emit("Error: $it") }
+                result.displayMessage?.let { _uiEvents.emit(it) }
+                if (result.updatedItem != null) {
+                    refreshTrigger.value += 1
+                }
+            } finally {
+                _state.update { it.copy(runningToolName = null) }
+            }
         }
     }
 
@@ -395,12 +403,17 @@ class CatalogViewModel(
     ) {
         viewModelScope.launch {
             val useCase = executeToolUseCase ?: return@launch
-            val result = useCase.executeBulk(tool, items)
-            result.errorMessage?.let { _uiEvents.emit("Error: $it") }
-            result.displayMessage?.let { _uiEvents.emit(it) }
-            if (result.updatedCount > 0) {
-                _uiEvents.emit("Updated ${result.updatedCount} items")
-                refreshTrigger.value += 1
+            _state.update { it.copy(runningToolName = tool.name) }
+            try {
+                val result = useCase.executeBulk(tool, items)
+                result.errorMessage?.let { _uiEvents.emit("Error: $it") }
+                result.displayMessage?.let { _uiEvents.emit(it) }
+                if (result.updatedCount > 0) {
+                    _uiEvents.emit("Updated ${result.updatedCount} items")
+                    refreshTrigger.value += 1
+                }
+            } finally {
+                _state.update { it.copy(runningToolName = null) }
             }
         }
     }

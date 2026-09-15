@@ -69,11 +69,12 @@ class ToolUpdateHelperTest {
     }
 
     @Test
-    fun testApplyUpdates_ignoresImageKeys() {
+    fun testApplyUpdates_ignoresInternalKeysFromDetails() {
         val updates =
             mapOf(
                 "new_image_base64" to "dummy_base64",
                 "new_image_is_alt_image" to "true",
+                "denomination_symbol" to "p",
             )
         val updated = ToolUpdateHelper.applyUpdates(baseItem, updates)
         assertEquals(baseItem.details, updated.details)

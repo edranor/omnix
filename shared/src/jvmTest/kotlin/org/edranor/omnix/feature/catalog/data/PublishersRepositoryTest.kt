@@ -81,4 +81,65 @@ class PublishersRepositoryTest {
             val catalogs = repository.getAllPublishers().first()
             assertTrue(catalogs.isEmpty())
         }
+
+    @Test
+    fun testGetAllPublishersList() =
+        runTest {
+            repository.addPublisher("SCOTT", "Scott Standard")
+            repository.addPublisher("MICHEL", "Michel")
+
+            val list = repository.getAllPublishersList()
+            assertEquals(2, list.size)
+            assertTrue(list.any { it.code == "SCOTT" })
+            assertTrue(list.any { it.code == "MICHEL" })
+        }
+
+    @Test
+    fun testInsertAndDeletePublisherCodes() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item1",
+                category_id = "cat1",
+                country_id = null,
+                title = "Test Item",
+                issue_year = 2020,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = "t1",
+                details = "{}",
+            )
+
+            repository.addPublisher("SG", "Stanley Gibbons")
+            val pub = repository.getAllPublishersList().first { it.code == "SG" }
+
+            repository.insertPublisherCode("item1", pub.id, "SG 100")
+
+            var count = database.collectiblesQueries.countReferenceItems(pub.id).executeAsOne()
+            assertEquals(1L, count)
+
+            repository.deletePublisherCode("item1", pub.id)
+            count = database.collectiblesQueries.countReferenceItems(pub.id).executeAsOne()
+            assertEquals(0L, count)
+
+            repository.insertPublisherCode("item1", pub.id, "SG 200")
+            repository.deletePublisherCodesForItem("item1")
+            count = database.collectiblesQueries.countReferenceItems(pub.id).executeAsOne()
+            assertEquals(0L, count)
+        }
+
+    @Test
+    fun testGetPublisherSummaryById() =
+        runTest {
+            repository.addPublisher("SG", "Stanley Gibbons")
+            val pub = repository.getAllPublishersList().first { it.code == "SG" }
+
+            val summary = repository.getPublisherSummaryById(pub.id).first()
+            assertEquals(pub.id, summary?.id)
+            assertEquals("SG", summary?.code)
+        }
 }

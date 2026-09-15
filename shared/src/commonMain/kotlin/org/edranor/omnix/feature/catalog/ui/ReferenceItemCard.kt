@@ -322,7 +322,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                             val fieldWidth = minOf(maxWidth, effectiveColWidth.dp)
                             val actualLabelWidth = minOf(effectiveLabelWidth, maxOf(30f, fieldWidth.value - 40f))
                             val availableValueWidth = maxOf(40f, fieldWidth.value - actualLabelWidth - 4f)
-                            val charsPerLine = maxOf(10, (availableValueWidth / 4.15f).toInt())
+                            val charsPerLine = maxOf(10, (availableValueWidth / 7.0f).toInt())
 
                             val maxColumns =
                                 calculateMaxCardColumns(

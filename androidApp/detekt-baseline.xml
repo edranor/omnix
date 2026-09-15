@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>UndocumentedPublicClass:MainActivity.kt$MainActivity : ComponentActivity</ID>
+    <ID>UndocumentedPublicFunction:MainActivity.kt$@Suppress("FunctionNaming") @Preview @Composable fun AppAndroidPreview()</ID>
+  </CurrentIssues>
+</SmellBaseline>

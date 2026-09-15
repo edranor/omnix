@@ -27,6 +27,9 @@ import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import org.edranor.omnix.database.OmnixDatabase
 import org.koin.dsl.module
 
+/**
+ * Main activity for the Omnix Android application.
+ */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -54,6 +57,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Preview composable for the main application on Android.
+ */
 @Suppress("FunctionNaming")
 @Preview
 @Composable

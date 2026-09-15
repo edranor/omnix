@@ -656,4 +656,79 @@ class ItemDetailsViewModelTest {
             assertEquals("rapid_item_3", viewModel.state.value.itemImages[0].referenceItemId)
             assertEquals("rapid_img_3", viewModel.state.value.itemImages[0].id)
         }
+
+    @Test
+    fun testExecuteTool_updatesRunningToolNameState() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_tool", "code_tool", "Tool Category", "[]", "[]", null)
+
+            val item =
+                ReferenceItemModel(
+                    id = "item_tool_test",
+                    categoryId = CategoryId("cat_tool"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Original Title",
+                    issueYear = 2020L, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            val fakeTool =
+                org.edranor.omnix.core.domain.tools.CustomTool(
+                    id = "tool1",
+                    name = "Fix Coin",
+                    type = org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = "",
+                )
+
+            var runningToolNameDuringExecution: String? = null
+            lateinit var customVm: ItemDetailsViewModel
+
+            val mockExecutor =
+                object : org.edranor.omnix.feature.catalog.domain.ToolExecutor(org.edranor.omnix.core.utils.ExternalToolsLauncher()) {
+                    override suspend fun execute(
+                        tool: org.edranor.omnix.core.domain.tools.CustomTool,
+                        item: ReferenceItemModel,
+                    ): org.edranor.omnix.core.domain.tools.PluginResponse {
+                        runningToolNameDuringExecution = customVm.state.value.runningToolName
+                        return org.edranor.omnix.core.domain.tools.PluginResponse(
+                            success = true,
+                            action = "UPDATE_ITEM",
+                            updates = mapOf("title" to "Fixed Coin"),
+                        )
+                    }
+                }
+
+            val settings = com.russhwolf.settings.MapSettings()
+            val settingsRepository = org.edranor.omnix.data.repository.SettingsRepository(settings)
+            customVm =
+                ItemDetailsViewModel(
+                    referenceItemsRepository = referenceItemsRepository,
+                    categoriesRepository = categoriesRepository,
+                    dataSourcesRepository = dataSourcesRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher),
+                            settingsRepository,
+                        ),
+                    toolExecutor = mockExecutor,
+                )
+
+            customVm.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_tool_test"))
+            advanceUntilIdle()
+
+            assertEquals("Original Title", customVm.state.value.item?.title)
+            assertEquals(null, customVm.state.value.runningToolName)
+
+            customVm.processIntent(ItemDetailsViewModel.Intent.ExecuteTool(fakeTool))
+            advanceUntilIdle()
+
+            assertEquals("Fix Coin", runningToolNameDuringExecution)
+            assertEquals(null, customVm.state.value.runningToolName)
+            assertEquals("Fixed Coin", customVm.state.value.item?.title)
+            customVm.viewModelScope.cancel()
+        }
 }

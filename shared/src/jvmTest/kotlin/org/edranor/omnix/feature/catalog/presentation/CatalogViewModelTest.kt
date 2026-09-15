@@ -507,4 +507,58 @@ class CatalogViewModelTest {
             assertEquals(0, viewModel.getScrollPosition(LayoutMode.TABLE).index)
             assertEquals(0, viewModel.getScrollPosition(LayoutMode.TABLE).offset)
         }
+
+    @Test
+    fun testExecuteTool_triggersRefreshOnUpdate() =
+        runTest(testDispatcher) {
+            val fakeItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "item_tool",
+                    title = "Coin",
+                    details = emptyMap(),
+                )
+            repository.insertReferenceItem(fakeItem)
+            val fakeTool =
+                org.edranor.omnix.core.domain.tools.CustomTool(
+                    id = "tool1",
+                    name = "Tool",
+                    type = org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN,
+                    path = "echo",
+                    arguments = "",
+                )
+            val mockExecutor =
+                object : org.edranor.omnix.feature.catalog.domain.ToolExecutor(org.edranor.omnix.core.utils.ExternalToolsLauncher()) {
+                    override suspend fun execute(
+                        tool: org.edranor.omnix.core.domain.tools.CustomTool,
+                        item: org.edranor.omnix.feature.catalog.domain.ReferenceItemModel,
+                    ): org.edranor.omnix.core.domain.tools.PluginResponse {
+                        return org.edranor.omnix.core.domain.tools.PluginResponse(
+                            success = true,
+                            action = "UPDATE_ITEM",
+                            updates = mapOf("title" to "Updated Coin"),
+                        )
+                    }
+                }
+            val useCase = org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(mockExecutor, repository)
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    executeToolUseCase = useCase,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            viewModel.executeTool(fakeTool, fakeItem)
+            advanceUntilIdle()
+
+            val updated = repository.getReferenceItemById("item_tool").first()
+            assertEquals("Updated Coin", updated?.title)
+        }
 }

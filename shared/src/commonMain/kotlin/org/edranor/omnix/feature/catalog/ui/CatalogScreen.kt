@@ -209,6 +209,7 @@ fun CatalogScreen(
                 activeDatabaseName = activeDatabaseName,
                 totalCount = totalCount,
                 databaseTotalItems = databaseTotalItems,
+                runningToolName = state.runningToolName,
             )
         },
         topBar = {

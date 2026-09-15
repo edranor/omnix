@@ -109,4 +109,47 @@ interface PublishersRepository {
      * @return Flow emitting [PublisherSummaryModel] or null if not found.
      */
     fun getPublisherSummaryById(catalogId: String): Flow<PublisherSummaryModel?>
+
+    /**
+     * Retrieves all publishers as a list.
+     *
+     * @param limit Maximum number of records to retrieve.
+     * @param offset Starting offset.
+     * @return List of [PublisherModel] instances.
+     */
+    suspend fun getAllPublishersList(
+        limit: Long = 10000,
+        offset: Long = 0,
+    ): List<PublisherModel>
+
+    /**
+     * Inserts a publisher catalog code reference for an item.
+     *
+     * @param itemId Reference item ID.
+     * @param catalogId Publisher catalog ID.
+     * @param code Catalog code string.
+     */
+    fun insertPublisherCode(
+        itemId: String,
+        catalogId: String,
+        code: String,
+    )
+
+    /**
+     * Deletes all publisher codes associated with a reference item.
+     *
+     * @param itemId Reference item ID.
+     */
+    fun deletePublisherCodesForItem(itemId: String)
+
+    /**
+     * Deletes a specific publisher code for an item.
+     *
+     * @param itemId Reference item ID.
+     * @param publisherId Publisher catalog ID.
+     */
+    fun deletePublisherCode(
+        itemId: String,
+        publisherId: String,
+    )
 }

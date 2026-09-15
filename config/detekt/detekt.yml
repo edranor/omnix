@@ -28,12 +28,12 @@ comments:
     - '**/jsTest/**'
     - '**/iosTest/**'
   OutdatedDocumentation:
-    active: false
+    active: true
     allowParamOnConstructorProperties: false
     matchDeclarationsOrder: true
     matchTypeParameters: true
   UndocumentedPublicClass:
-    active: false
+    active: true
     excludes:
     - '**/test/**'
     - '**/androidTest/**'
@@ -49,7 +49,7 @@ comments:
     searchInNestedClass: true
     searchInProtectedClass: false
   UndocumentedPublicFunction:
-    active: false
+    active: true
     excludes:
     - '**/test/**'
     - '**/androidTest/**'

@@ -52,6 +52,7 @@ object ToolUpdateHelper {
                 "face_value",
                 "face_value_num",
                 "denomination_name",
+                "denomination_symbol",
                 "new_image_base64",
                 "new_image_is_alt_image",
                 "_user_added_keys",
@@ -64,7 +65,7 @@ object ToolUpdateHelper {
                 "face_value" -> newFaceValue = v
                 "face_value_num" -> newFaceValueNum = v.toDoubleOrNull()
                 "denomination_name" -> newDenominationText = v
-                "new_image_base64", "new_image_is_alt_image", "_user_added_keys" -> { /* Ignore, handled separately */ }
+                "new_image_base64", "new_image_is_alt_image", "_user_added_keys", "denomination_symbol" -> { /* Ignore, handled separately */ }
                 else -> existingMap[k] = v
             }
         }

@@ -16,9 +16,19 @@ subprojects {
     apply(plugin = "io.gitlab.arturbosch.detekt")
     apply(plugin = "org.jlleitschuh.gradle.ktlint")
 
-        tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+    tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
         exclude { it.file.absolutePath.contains("/build/") }
         config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+        baseline.set(file("$rootDir/config/detekt/baseline.xml"))
+        setSource(files(projectDir))
+        include("**/*.kt")
+        include("**/*.kts")
+        exclude("**/resources/**")
+        exclude("**/build/**")
+    }
+    tasks.withType<io.gitlab.arturbosch.detekt.DetektCreateBaselineTask>().configureEach {
+        exclude { it.file.absolutePath.contains("/build/") }
+        baseline.set(file("$rootDir/config/detekt/baseline.xml"))
         setSource(files(projectDir))
         include("**/*.kt")
         include("**/*.kts")

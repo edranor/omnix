@@ -180,6 +180,17 @@ class ItemDetailsViewModel(
         data class ItemImagesLoaded(val images: List<ReferenceItemImageModel>) : Action
 
         data class InventorySummaryLoaded(val summary: List<InventorySummaryModel>) : Action
+
+        /**
+         * Dispatched when tool execution starts.
+         * @property toolName Name of the tool.
+         */
+        data class ToolExecutionStarted(val toolName: String) : Action
+
+        /**
+         * Dispatched when tool execution finishes.
+         */
+        data object ToolExecutionFinished : Action
     }
 
     private val _state = MutableStateFlow(ItemDetailsViewState())
@@ -242,6 +253,8 @@ class ItemDetailsViewModel(
             is Action.ImageBlobLoaded -> state.copy(imageBlob = action.blob)
             is Action.ItemImagesLoaded -> state.copy(itemImages = action.images)
             is Action.InventorySummaryLoaded -> state.copy(inventorySummary = action.summary)
+            is Action.ToolExecutionStarted -> state.copy(runningToolName = action.toolName)
+            is Action.ToolExecutionFinished -> state.copy(runningToolName = null)
         }
     }
 
@@ -278,16 +291,22 @@ class ItemDetailsViewModel(
         val currentItem = _state.value.item ?: return
         viewModelScope.launch {
             val useCase = executeToolUseCase ?: return@launch
-            val result = useCase.execute(tool, currentItem)
+            dispatch(Action.ToolExecutionStarted(tool.name))
+            try {
+                val result = useCase.execute(tool, currentItem)
 
-            if (result.errorMessage != null) {
-                _uiEvents.emit("Error: ${result.errorMessage}")
-            }
-            if (result.displayMessage != null) {
-                _uiEvents.emit(result.displayMessage)
-            }
-            if (result.updatedItem != null) {
-                loadItem(result.updatedItem.id)
+                if (result.errorMessage != null) {
+                    _uiEvents.emit("Error: ${result.errorMessage}")
+                }
+                if (result.displayMessage != null) {
+                    _uiEvents.emit(result.displayMessage)
+                }
+                if (result.updatedItem != null) {
+                    loadItem(result.updatedItem.id)
+                    DatabaseSettingsEventBus.notifyReferenceItemUpdated(result.updatedItem.id)
+                }
+            } finally {
+                dispatch(Action.ToolExecutionFinished)
             }
         }
     }

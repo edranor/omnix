@@ -20,8 +20,11 @@ package org.edranor.omnix.di
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
+import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.presentation.PublishersViewModel
@@ -149,14 +152,31 @@ val appModule =
 val repositoryModule =
     module {
         factory<AlbumRepository> { org.edranor.omnix.feature.reports.data.AlbumRepository(get()) }
-        factory<ReferenceItemsRepository> { org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(get(), get()) }
+        factory<ImageRepository> { org.edranor.omnix.feature.catalog.data.ImageRepository(get()) }
+        factory<TagRepository> { org.edranor.omnix.feature.catalog.data.TagRepository(get()) }
+        factory<org.edranor.omnix.feature.catalog.domain.VariantNormalizer> { org.edranor.omnix.importer.ColnectVariantNormalizer() }
+        factory<VariantsRepository> {
+            org.edranor.omnix.feature.catalog.data.VariantsRepository(
+                database = get(),
+                normalizer = get(),
+            )
+        }
+        factory<PublishersRepository> { org.edranor.omnix.feature.catalog.data.PublishersRepository(get()) }
+        factory<ReferenceItemsRepository> {
+            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(
+                database = get(),
+                driver = get(),
+                imageRepository = get(),
+                tagRepository = get(),
+                variantsRepository = get(),
+                publishersRepository = get(),
+            )
+        }
         factory<InventoryRepository> { org.edranor.omnix.feature.inventory.data.InventoryRepository(get()) }
         single { org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(get()) }
         factory<CategoriesRepository> {
             org.edranor.omnix.feature.referencedata.data.CategoriesRepository(get(), get(), getOrNull<DatabaseSettingsRepository>())
         }
-
-        factory<PublishersRepository> { org.edranor.omnix.feature.catalog.data.PublishersRepository(get()) }
         factory<CountriesRepository> { org.edranor.omnix.feature.referencedata.data.CountriesRepository(get()) }
         factory<DataSourcesRepository> { org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(get()) }
         single<SettingsRepository> { org.edranor.omnix.data.repository.SettingsRepository(get()) }

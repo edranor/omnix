@@ -116,4 +116,46 @@ class ExecuteToolUseCaseTest {
             assertEquals(0, bulkResult.updatedCount)
             assertNull(bulkResult.errorMessage)
         }
+
+    @Test
+    fun testExecuteTool_localPlugin_denominationNameMapping() =
+        runTest(testDispatcher) {
+            val countryId = repository.getOrCreateCountryId("Great Britain")
+            val item =
+                ReferenceItemModel(
+                    id = "item_denom",
+                    countryId = org.edranor.omnix.feature.catalog.domain.CountryId(countryId),
+                    title = "Post-1970 Penny",
+                    issueYear = 1971,
+                    faceValueNum = null,
+                    denominationId = null,
+                    details = emptyMap(),
+                )
+            repository.insertReferenceItem(item)
+
+            val tempFile = java.io.File.createTempFile("test_plugin", ".py")
+            tempFile.writeText(
+                "import json\nprint(json.dumps({'action':'UPDATE_ITEM','updates':{'denomination_name':'British new pence','denomination_symbol':'p'}}))",
+            )
+            tempFile.deleteOnExit()
+
+            val tool =
+                CustomTool(
+                    id = "tool3",
+                    name = "Denom Plugin",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = tempFile.absolutePath,
+                )
+
+            val result = useCase.execute(tool, item)
+            assertNull(result.errorMessage, "Expected no error, but got: ${result.errorMessage}")
+            val updatedItem = result.updatedItem
+            kotlin.test.assertNotNull(updatedItem)
+            kotlin.test.assertNotNull(updatedItem.denominationId)
+
+            // Verify it was actually created
+            val denoms = repository.getDenominationsByCountryId(countryId)
+            kotlin.test.assertTrue(denoms.contains("British new pence"))
+        }
 }

@@ -234,6 +234,7 @@ fun ReferenceItemDetailsScreen(
                 searchQuery = searchQuery,
                 onPrevious = { onIntent(ItemDetailsViewModel.Intent.NavigateToPrevious) },
                 onNext = { onIntent(ItemDetailsViewModel.Intent.NavigateToNext) },
+                runningToolName = state.runningToolName,
             )
         },
         snackbarHost = {

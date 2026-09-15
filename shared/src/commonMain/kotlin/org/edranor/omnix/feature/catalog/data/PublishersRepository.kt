@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.PublisherSummaryModel
@@ -158,6 +159,33 @@ class PublishersRepositoryImpl(
             .asFlow()
             .mapToOneOrNull(dispatcher)
             .map { it?.toDomainModel() }
+    }
+
+    override suspend fun getAllPublishersList(
+        limit: Long,
+        offset: Long,
+    ): List<PublisherModel> =
+        withContext(dispatcher) {
+            queries.getAllPublishers(limit, offset).executeAsList().map { it.toDomainModel() }
+        }
+
+    override fun insertPublisherCode(
+        itemId: String,
+        catalogId: String,
+        code: String,
+    ) {
+        queries.insertPublisherCode(itemId, catalogId, code)
+    }
+
+    override fun deletePublisherCodesForItem(itemId: String) {
+        queries.deletePublisherCodesForItem(itemId)
+    }
+
+    override fun deletePublisherCode(
+        itemId: String,
+        publisherId: String,
+    ) {
+        queries.deletePublisherCode(itemId, publisherId)
     }
 }
 

@@ -41,19 +41,21 @@ import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
-import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetViewModel
 import org.edranor.omnix.feature.catalog.domain.TransformationRule
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
+import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
+import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 import org.edranor.omnix.feature.catalog.domain.toDomainModel
 import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
 import org.edranor.omnix.feature.inventory.domain.toDomainModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.toDomainModel
-import org.edranor.omnix.util.sha256
 
 typealias ReferenceItemsRepository = org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 
@@ -66,7 +68,14 @@ class ReferenceItemsRepositoryImpl(
     private val database: OmnixDatabase,
     private val driver: app.cash.sqldelight.db.SqlDriver,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-) : ReferenceItemsRepository {
+    private val imageRepository: ImageRepository = ImageRepository(database, dispatcher),
+    private val tagRepository: TagRepository = TagRepository(database, dispatcher),
+    private val variantsRepository: VariantsRepository = VariantsRepository(database, dispatcher),
+    private val publishersRepository: PublishersRepository = PublishersRepository(database, dispatcher),
+) : ReferenceItemsRepository,
+    ImageRepository by imageRepository,
+    TagRepository by tagRepository,
+    VariantsRepository by variantsRepository {
     internal val queries = database.collectiblesQueries
     internal val dbDispatcher = dispatcher
 
@@ -195,24 +204,6 @@ class ReferenceItemsRepositoryImpl(
         return queries.getReferenceItemIdBySource(sourceId, sourceRef).executeAsOneOrNull()
     }
 
-    override fun getAllTags(): Flow<List<String>> {
-        return queries.getAllTagsRaw(categoryId = null)
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list ->
-                val allThemes = mutableSetOf<String>()
-                list.forEach { row ->
-                    val themesStr = row.tag_string
-                    if (!themesStr.isNullOrBlank()) {
-                        themesStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.forEach {
-                            allThemes.add(it)
-                        }
-                    }
-                }
-                allThemes.sorted()
-            }
-    }
-
     override suspend fun getDistinctDetailKeys(categoryId: String?): List<String> =
         withContext(dispatcher) {
             val detailsList = queries.getAllReferenceItemDetails(categoryId).executeAsList()
@@ -240,7 +231,7 @@ class ReferenceItemsRepositoryImpl(
 
     override fun deleteReferenceItem(id: String) {
         queries.transaction {
-            queries.deleteReferenceItemVariants(id)
+            variantsRepository.deleteVariantsForItem(id)
             queries.deleteReferenceItem(id)
         }
     }
@@ -248,7 +239,7 @@ class ReferenceItemsRepositoryImpl(
     override fun deleteReferenceItems(ids: List<String>) {
         queries.transaction {
             ids.forEach { id ->
-                queries.deleteReferenceItemVariants(id)
+                variantsRepository.deleteVariantsForItem(id)
                 queries.deleteReferenceItem(id)
             }
         }
@@ -359,29 +350,29 @@ class ReferenceItemsRepositoryImpl(
                     id = id,
                 )
                 if (updateVariants) {
-                    queries.deleteReferenceItemVariants(id)
+                    variantsRepository.deleteVariantsForItem(id)
                     if (!majorVariantRootSourceRef.isNullOrBlank()) {
-                        queries.insertReferenceItemVariant(
-                            reference_item_id = id,
-                            variant_type = "MAJOR",
-                            root_data_source_id = majorVariantRootSourceId,
-                            root_data_source_item_id = majorVariantRootSourceRef,
+                        variantsRepository.insertVariant(
+                            referenceItemId = id,
+                            variantType = "MAJOR",
+                            rootDataSourceId = majorVariantRootSourceId,
+                            rootDataSourceItemId = majorVariantRootSourceRef,
                         )
                     }
                     if (!minorVariantRootSourceRef.isNullOrBlank()) {
-                        queries.insertReferenceItemVariant(
-                            reference_item_id = id,
-                            variant_type = "MINOR",
-                            root_data_source_id = minorVariantRootSourceId,
-                            root_data_source_item_id = minorVariantRootSourceRef,
+                        variantsRepository.insertVariant(
+                            referenceItemId = id,
+                            variantType = "MINOR",
+                            rootDataSourceId = minorVariantRootSourceId,
+                            rootDataSourceItemId = minorVariantRootSourceRef,
                         )
                     }
                     if (!overprintRootSourceRef.isNullOrBlank()) {
-                        queries.insertReferenceItemVariant(
-                            reference_item_id = id,
-                            variant_type = "OVERPRINT",
-                            root_data_source_id = overprintRootSourceId,
-                            root_data_source_item_id = overprintRootSourceRef,
+                        variantsRepository.insertVariant(
+                            referenceItemId = id,
+                            variantType = "OVERPRINT",
+                            rootDataSourceId = overprintRootSourceId,
+                            rootDataSourceItemId = overprintRootSourceRef,
                         )
                     }
                 }
@@ -389,9 +380,9 @@ class ReferenceItemsRepositoryImpl(
                     queries.updateReferenceItemCountry(countryId, id)
                 }
                 if (catalogs != null) {
-                    queries.deletePublisherCodesForItem(id)
+                    publishersRepository.deletePublisherCodesForItem(id)
                     for (catalog in catalogs) {
-                        queries.insertPublisherCode(id, catalog.code, catalog.value)
+                        publishersRepository.insertPublisherCode(id, catalog.code, catalog.value)
                     }
                 }
             }
@@ -415,29 +406,29 @@ class ReferenceItemsRepositoryImpl(
                 data_source_item_id = item.dataSourceItemId,
                 details = Json.encodeToString(item.details),
             )
-            queries.deleteReferenceItemVariants(item.id)
+            variantsRepository.deleteVariantsForItem(item.id)
             if (!item.majorVariantRootDataSourceItemId.isNullOrBlank()) {
-                queries.insertReferenceItemVariant(
-                    reference_item_id = item.id,
-                    variant_type = "MAJOR",
-                    root_data_source_id = item.majorVariantRootDataSourceId?.value,
-                    root_data_source_item_id = item.majorVariantRootDataSourceItemId,
+                variantsRepository.insertVariant(
+                    referenceItemId = item.id,
+                    variantType = "MAJOR",
+                    rootDataSourceId = item.majorVariantRootDataSourceId?.value,
+                    rootDataSourceItemId = item.majorVariantRootDataSourceItemId,
                 )
             }
             if (!item.minorVariantRootDataSourceItemId.isNullOrBlank()) {
-                queries.insertReferenceItemVariant(
-                    reference_item_id = item.id,
-                    variant_type = "MINOR",
-                    root_data_source_id = item.minorVariantRootDataSourceId?.value,
-                    root_data_source_item_id = item.minorVariantRootDataSourceItemId,
+                variantsRepository.insertVariant(
+                    referenceItemId = item.id,
+                    variantType = "MINOR",
+                    rootDataSourceId = item.minorVariantRootDataSourceId?.value,
+                    rootDataSourceItemId = item.minorVariantRootDataSourceItemId,
                 )
             }
             if (!item.overprintRootDataSourceItemId.isNullOrBlank()) {
-                queries.insertReferenceItemVariant(
-                    reference_item_id = item.id,
-                    variant_type = "OVERPRINT",
-                    root_data_source_id = item.overprintRootDataSourceId?.value,
-                    root_data_source_item_id = item.overprintRootDataSourceItemId,
+                variantsRepository.insertVariant(
+                    referenceItemId = item.id,
+                    variantType = "OVERPRINT",
+                    rootDataSourceId = item.overprintRootDataSourceId?.value,
+                    rootDataSourceItemId = item.overprintRootDataSourceItemId,
                 )
             }
         }
@@ -470,57 +461,6 @@ class ReferenceItemsRepositoryImpl(
             .asFlow()
             .mapToList(dbDispatcher)
             .map { list -> list.map { it.toDomainModel() } }
-    }
-
-    override fun getMajorVariants(
-        sourceId: String,
-        sourceRef: String,
-    ): Flow<List<ReferenceItemModel>> {
-        return queries.getMajorVariants(rootDataSourceId = sourceId, rootDataSourceItemId = sourceRef, limit = 100, offset = 0)
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list -> list.map { it.toDomainModel() } }
-    }
-
-    override fun getMinorVariants(
-        sourceId: String,
-        sourceRef: String,
-    ): Flow<List<ReferenceItemModel>> {
-        return queries.getMinorVariants(rootDataSourceId = sourceId, rootDataSourceItemId = sourceRef, limit = 100, offset = 0)
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list -> list.map { it.toDomainModel() } }
-    }
-
-    override fun getOverprintVariants(
-        sourceId: String,
-        sourceRef: String,
-    ): Flow<List<ReferenceItemModel>> {
-        return queries.getOverprintVariants(rootDataSourceId = sourceId, rootDataSourceItemId = sourceRef, limit = 100, offset = 0)
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list -> list.map { it.toDomainModel() } }
-    }
-
-    override suspend fun setPrimaryImage(
-        itemId: String,
-        imageId: String,
-    ) {
-        withContext(dispatcher) {
-            queries.transaction {
-                queries.setPrimaryImageForReferenceItem(
-                    imageId = imageId,
-                    referenceItemId = itemId,
-                )
-            }
-        }
-    }
-
-    override suspend fun getImageBlob(id: String): ByteArray? {
-        return withContext(dispatcher) {
-            val blob = queries.getReferenceItemImageBlob(id).executeAsOneOrNull()
-            if (blob?.isEmpty() == true) null else blob
-        }
     }
 
     override suspend fun reapplySchemaToCategory(
@@ -667,172 +607,6 @@ class ReferenceItemsRepositoryImpl(
         queries.renameSavedDataset(name = newName, id = id)
     }
 
-    override suspend fun getAllReferenceItemImages(): List<ReferenceItemImageModel> {
-        return withContext(dispatcher) {
-            queries.getAllReferenceItemImages().executeAsList().map { it.toDomainModel() }
-        }
-    }
-
-    override suspend fun updateReferenceItemImage(
-        id: String,
-        originalFilename: String?,
-        imageData: ByteArray?,
-    ) {
-        withContext(dispatcher) {
-            val bytes = imageData ?: ByteArray(0)
-            val hash = bytes.sha256()
-            queries.insertImageBlob(hash, bytes)
-            queries.updateReferenceItemImage(
-                image_hash = hash,
-                original_filename = originalFilename,
-                id = id,
-            )
-        }
-    }
-
-    override fun insertImage(
-        itemId: String,
-        imageData: ByteArray?,
-        originalFilename: String?,
-        imageId: String?,
-        isPrimary: Boolean,
-        isAltImage: Long,
-        sortOrder: Long,
-    ): String {
-        val newId = imageId ?: generateUuidString()
-        val bytes = imageData ?: ByteArray(0)
-        val hash = bytes.sha256()
-        queries.transaction {
-            queries.insertImageBlob(hash, bytes)
-            if (isPrimary) {
-                queries.clearReferenceItemPrimaryImages(itemId)
-            }
-            queries.insertReferenceItemImage(
-                id = newId,
-                reference_item_id = itemId,
-                image_hash = hash,
-                original_filename = originalFilename,
-                is_primary = if (isPrimary) 1 else 0,
-                is_alt_image = isAltImage,
-                sort_order = sortOrder,
-            )
-        }
-        return newId
-    }
-
-    override fun updateImageSortOrder(
-        imageId: String,
-        sortOrder: Long,
-    ) {
-        queries.updateImageSortOrder(sortOrder, imageId)
-    }
-
-    override fun getImagesForReferenceItem(referenceItemId: String): Flow<List<ReferenceItemImageModel>> {
-        return queries.getImagesForReferenceItem(referenceItemId)
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list -> list.map { it.toDomainModel() } }
-    }
-
-    override suspend fun setAltImage(
-        imageId: String,
-        isAltImage: Boolean,
-    ) = withContext(dispatcher) {
-        queries.updateImageAltState(if (isAltImage) 1L else 0L, imageId)
-    }
-
-    override suspend fun deleteReferenceItemImage(id: String) =
-        withContext(dispatcher) {
-            queries.deleteReferenceItemImage(id)
-        }
-
-    override suspend fun setReferenceItemImagePrimary(
-        referenceItemId: String,
-        imageId: String,
-    ) = withContext(dispatcher) {
-        queries.transaction {
-            queries.setPrimaryImageForReferenceItem(
-                imageId = imageId,
-                referenceItemId = referenceItemId,
-            )
-        }
-    }
-
-    override suspend fun normalizeMinorVariantRoots() =
-        withContext(dispatcher) {
-            queries.transaction {
-                val allItems = queries.getAllReferenceItems(9999999, 0).executeAsList()
-
-                // Group items by the original Colnect variant group ID stored in details
-                val groupedByColnectId = mutableMapOf<String, MutableList<org.edranor.omnix.database.Reference_item_view>>()
-
-                for (item in allItems) {
-                    if (item.details != null) {
-                        try {
-                            val detailsObj = Json.parseToJsonElement(item.details).jsonObject
-                            val groupId =
-                                (detailsObj["ColnectGroupId"] as? JsonPrimitive)?.content
-                                    ?: (detailsObj["ColnectVariantGroupId"] as? JsonPrimitive)?.content
-
-                            if (!groupId.isNullOrBlank()) {
-                                groupedByColnectId.getOrPut(groupId) { mutableListOf() }.add(item)
-                            }
-                        } catch (e: Exception) {
-                            // ignore parsing errors
-                        }
-                    }
-                }
-
-                for ((rootRef, itemsInGroup) in groupedByColnectId) {
-                    // Also include the item that literally HAS this Colnect ID as its own dataSourceItemId
-                    val currentRootItem = allItems.find { it.data_source_item_id == rootRef }
-                    val fullGroup =
-                        if (currentRootItem != null && currentRootItem !in itemsInGroup) {
-                            itemsInGroup + currentRootItem
-                        } else {
-                            itemsInGroup
-                        }
-
-                    val bestRoot =
-                        currentRootItem ?: fullGroup.find {
-                            val detailsObj = Json.parseToJsonElement(it.details ?: "{}").jsonObject
-                            !detailsObj.containsKey("Variant Year") &&
-                                !detailsObj.containsKey("Variant Mint Mark") &&
-                                !detailsObj.containsKey("Variant Note") &&
-                                !detailsObj.containsKey("Parent Item")
-                        } ?: fullGroup.minWithOrNull(
-                            compareBy<org.edranor.omnix.database.Reference_item_view>(
-                                { it.issue_date_num ?: Long.MAX_VALUE },
-                                { it.title.length },
-                            ),
-                        )
-
-                    if (bestRoot != null) {
-                        for (item in fullGroup) {
-                            val newRootRef = bestRoot.data_source_item_id
-                            val newRootId = bestRoot.data_source_id
-
-                            if (item.minor_variant_root_data_source_item_id != newRootRef) {
-                                if (!newRootRef.isNullOrBlank()) {
-                                    queries.insertReferenceItemVariant(
-                                        reference_item_id = item.id,
-                                        variant_type = "MINOR",
-                                        root_data_source_id = newRootId,
-                                        root_data_source_item_id = newRootRef,
-                                    )
-                                } else {
-                                    queries.deleteReferenceItemVariantByType(
-                                        reference_item_id = item.id,
-                                        variant_type = "MINOR",
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
     override fun applyDenominationRuleRetroactively(
         sourceDenominationId: String,
         targetDenominationId: String,
@@ -887,6 +661,7 @@ class ReferenceItemsRepositoryImpl(
     override suspend fun getOrCreateDenominationId(
         denom: String,
         countryId: String,
+        symbol: String?,
     ): String =
         withContext(dispatcher) {
             val existing = queries.getDenominationByNameAndCountry(denom, countryId).executeAsOneOrNull()
@@ -898,7 +673,7 @@ class ReferenceItemsRepositoryImpl(
                     id = newId,
                     country_id = countryId,
                     name = denom,
-                    symbol = denom,
+                    symbol = symbol ?: denom,
                     display_name = denom,
                     is_symbol_prefix = 0,
                     base_multiplier = 1.0,
@@ -919,10 +694,7 @@ class ReferenceItemsRepositoryImpl(
         return queries.getAllDataSources().executeAsList()
     }
 
-    override suspend fun getAllPublishers(): List<PublisherModel> =
-        withContext(dispatcher) {
-            queries.getAllPublishers(10000L, 0L).executeAsList().map { it.toDomainModel() }
-        }
+    override suspend fun getAllPublishers(): List<PublisherModel> = publishersRepository.getAllPublishersList()
 
     override suspend fun getAllCountries(): List<CountryModel> =
         withContext(dispatcher) {
@@ -942,7 +714,18 @@ class ReferenceItemsRepositoryImpl(
         catalogId: String,
         code: String,
     ) {
-        queries.insertPublisherCode(itemId, catalogId, code)
+        publishersRepository.insertPublisherCode(itemId, catalogId, code)
+    }
+
+    override fun deletePublisherCodesForItem(itemId: String) {
+        publishersRepository.deletePublisherCodesForItem(itemId)
+    }
+
+    override fun deletePublisherCode(
+        itemId: String,
+        publisherId: String,
+    ) {
+        publishersRepository.deletePublisherCode(itemId, publisherId)
     }
 
     override fun inferSchemaKeysFromData(categoryId: String): List<String> {
@@ -1014,8 +797,33 @@ class ReferenceItemsRepositoryImpl(
         }
 }
 
+/**
+ * Factory function for creating a [ReferenceItemsRepository] instance.
+ *
+ * @param database Omnix database instance.
+ * @param driver SQLDelight driver instance.
+ * @param dispatcher Coroutine dispatcher for database operations.
+ * @param imageRepository Repository for managing images.
+ * @param tagRepository Repository for managing tags.
+ * @param variantsRepository Repository for managing variants.
+ * @param publishersRepository Repository for managing publishers.
+ * @return Fully configured [ReferenceItemsRepository].
+ */
 fun ReferenceItemsRepository(
     database: OmnixDatabase,
     driver: app.cash.sqldelight.db.SqlDriver,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
-): ReferenceItemsRepository = ReferenceItemsRepositoryImpl(database, driver, dispatcher)
+    imageRepository: ImageRepository = ImageRepository(database, dispatcher),
+    tagRepository: TagRepository = TagRepository(database, dispatcher),
+    variantsRepository: VariantsRepository = VariantsRepository(database, dispatcher),
+    publishersRepository: PublishersRepository = PublishersRepository(database, dispatcher),
+): ReferenceItemsRepository =
+    ReferenceItemsRepositoryImpl(
+        database = database,
+        driver = driver,
+        dispatcher = dispatcher,
+        imageRepository = imageRepository,
+        tagRepository = tagRepository,
+        variantsRepository = variantsRepository,
+        publishersRepository = publishersRepository,
+    )

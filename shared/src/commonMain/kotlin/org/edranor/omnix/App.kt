@@ -104,6 +104,7 @@ sealed class AppDestination {
  *
  * @param platformModule Platform-specific Koin module to inject dependencies.
  * @param onImportRequested Callback invoked when the user selects the import action.
+ * @param onBulkImageImportRequested Callback invoked when the user selects the bulk image import action.
  * @param onBackupRequested Callback invoked when the user requests a database backup.
  * @param onRestoreRequested Callback invoked when the user requests a database restore.
  * @param onExportRequested Callback invoked when the user requests a database export.
@@ -111,7 +112,8 @@ sealed class AppDestination {
  * @param onDeleteDatabaseRequested Callback invoked to delete a database.
  * @param onExitRequested Callback invoked to exit the application.
  * @param onSelectDirectory Callback invoked to select a directory for settings or exports.
- * @param koin Pre-built Koin instance to use instead of starting a new one.
+ * @param onSelectFile Callback invoked to select a file for settings or imports.
+ * @param koin Pre-built Koin instance to use instead of starting a new one inside the composable. Required on iOS to prevent Koin initialization exceptions.
  */
 @Suppress("FunctionName", "DEPRECATION")
 @Composable
@@ -127,12 +129,6 @@ fun App(
     onExitRequested: (() -> Unit)? = null,
     onSelectDirectory: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
     onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
-    /**
-     * Pre-built Koin instance to use instead of starting a new one inside the composable.
-     * Required on iOS to prevent Koin initialization exceptions from crossing the
-     * Kotlin/Native → Objective-C boundary and triggering terminateWithUnhandledException.
-     * Leave null on Android/Desktop where KoinApplication manages the lifecycle.
-     */
     koin: Koin? = null,
 ) {
     val isDark = isSystemInDarkTheme()

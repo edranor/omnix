@@ -1,0 +1,157 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.data
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
+import org.edranor.omnix.util.sha256
+
+typealias ImageRepository = org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
+
+/**
+ * Repository implementation for managing collectible reference item images stored in SQLite as database blobs.
+ */
+class ImageRepositoryImpl(
+    private val database: OmnixDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : ImageRepository {
+    private val queries = database.collectiblesQueries
+
+    override suspend fun getAllReferenceItemImages(): List<ReferenceItemImageModel> {
+        return withContext(dispatcher) {
+            queries.getAllReferenceItemImages().executeAsList().map { it.toDomainModel() }
+        }
+    }
+
+    override fun getImagesForReferenceItem(referenceItemId: String): Flow<List<ReferenceItemImageModel>> {
+        return queries.getImagesForReferenceItem(referenceItemId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    override suspend fun getImageBlob(id: String): ByteArray? {
+        return withContext(dispatcher) {
+            val blob = queries.getReferenceItemImageBlob(id).executeAsOneOrNull()
+            if (blob?.isEmpty() == true) null else blob
+        }
+    }
+
+    override suspend fun setPrimaryImage(
+        itemId: String,
+        imageId: String,
+    ) {
+        withContext(dispatcher) {
+            queries.transaction {
+                queries.setPrimaryImageForReferenceItem(
+                    imageId = imageId,
+                    referenceItemId = itemId,
+                )
+            }
+        }
+    }
+
+    override suspend fun setReferenceItemImagePrimary(
+        referenceItemId: String,
+        imageId: String,
+    ) = setPrimaryImage(referenceItemId, imageId)
+
+    @Suppress("LongParameterList")
+    override fun insertImage(
+        itemId: String,
+        imageData: ByteArray?,
+        originalFilename: String?,
+        imageId: String?,
+        isPrimary: Boolean,
+        isAltImage: Long,
+        sortOrder: Long,
+    ): String {
+        val newId = imageId ?: generateUuidString()
+        val bytes = imageData ?: ByteArray(0)
+        val hash = bytes.sha256()
+        queries.transaction {
+            queries.insertImageBlob(hash, bytes)
+            if (isPrimary) {
+                queries.clearReferenceItemPrimaryImages(itemId)
+            }
+            queries.insertReferenceItemImage(
+                id = newId,
+                reference_item_id = itemId,
+                image_hash = hash,
+                original_filename = originalFilename,
+                is_primary = if (isPrimary) 1 else 0,
+                is_alt_image = isAltImage,
+                sort_order = sortOrder,
+            )
+        }
+        return newId
+    }
+
+    override suspend fun updateReferenceItemImage(
+        id: String,
+        originalFilename: String?,
+        imageData: ByteArray?,
+    ) {
+        withContext(dispatcher) {
+            val bytes = imageData ?: ByteArray(0)
+            val hash = bytes.sha256()
+            queries.insertImageBlob(hash, bytes)
+            queries.updateReferenceItemImage(
+                image_hash = hash,
+                original_filename = originalFilename,
+                id = id,
+            )
+        }
+    }
+
+    override fun updateImageSortOrder(
+        imageId: String,
+        sortOrder: Long,
+    ) {
+        queries.updateImageSortOrder(sortOrder, imageId)
+    }
+
+    override suspend fun setAltImage(
+        imageId: String,
+        isAltImage: Boolean,
+    ) = withContext(dispatcher) {
+        queries.updateImageAltState(if (isAltImage) 1L else 0L, imageId)
+    }
+
+    override suspend fun deleteReferenceItemImage(id: String) =
+        withContext(dispatcher) {
+            queries.deleteReferenceItemImage(id)
+        }
+}
+
+/**
+ * Factory function for creating an [ImageRepository] instance.
+ */
+fun ImageRepository(
+    database: OmnixDatabase,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): ImageRepository = ImageRepositoryImpl(database, dispatcher)

@@ -35,6 +35,7 @@ data class NavigationState(
  * @property publishers List of catalog publishers for catalog references.
  * @property countries List of countries for geographic attribution.
  * @property navigationState State controlling Previous / Next item navigation.
+ * @property runningToolName Name of the tool currently executing, or null if no tool is running.
  */
 data class ItemDetailsViewState(
     val customTools: List<CustomTool> = emptyList(),
@@ -52,6 +53,7 @@ data class ItemDetailsViewState(
     val publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel> = emptyList(),
     val countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
     val navigationState: NavigationState = NavigationState(),
+    val runningToolName: String? = null,
 ) {
     val tagsFieldName: String
         get() {

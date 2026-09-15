@@ -46,32 +46,7 @@ class ExecuteToolUseCase(
             }
 
         if (updates != null) {
-            val intermediateItem = ToolUpdateHelper.applyUpdates(item, updates)
-
-            val detailsJsonObject =
-                kotlinx.serialization.json.JsonObject(
-                    intermediateItem.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
-                )
-            val detailsJsonString = detailsJsonObject.toString()
-
-            repository.updateReferenceItem(
-                id = intermediateItem.id,
-                title = intermediateItem.title,
-                issueYear = intermediateItem.issueYear,
-                issueDate = intermediateItem.issueDate,
-                issueDateNum = intermediateItem.issueDateNum,
-                faceValue = intermediateItem.faceValue,
-                faceValueNum = intermediateItem.faceValueNum,
-                denominationId = intermediateItem.denominationId?.value,
-                detailsJson = detailsJsonString,
-                majorVariantRootSourceId = intermediateItem.majorVariantRootSourceId?.value,
-                majorVariantRootSourceRef = intermediateItem.majorVariantRootSourceRef,
-                minorVariantRootSourceId = intermediateItem.minorVariantRootSourceId?.value,
-                minorVariantRootSourceRef = intermediateItem.minorVariantRootSourceRef,
-                overprintRootSourceId = intermediateItem.overprintRootSourceId?.value,
-                overprintRootSourceRef = intermediateItem.overprintRootSourceRef,
-                catalogs = intermediateItem.allCatalogs,
-            )
+            val intermediateItem = applyUpdateToRepository(item, updates)
 
             errorMessage = processNewImage(intermediateItem, updates, errorMessage)
 
@@ -98,36 +73,56 @@ class ExecuteToolUseCase(
             response.bulkUpdates.forEach { (itemId, updates) ->
                 val item = items.find { it.id == itemId }
                 if (item != null) {
-                    val intermediateItem = ToolUpdateHelper.applyUpdates(item, updates)
-                    val detailsJsonObject =
-                        kotlinx.serialization.json.JsonObject(
-                            intermediateItem.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
-                        )
-                    val detailsJsonString = detailsJsonObject.toString()
-
-                    repository.updateReferenceItem(
-                        id = intermediateItem.id,
-                        title = intermediateItem.title,
-                        issueYear = intermediateItem.issueYear,
-                        issueDate = intermediateItem.issueDate,
-                        issueDateNum = intermediateItem.issueDateNum,
-                        faceValue = intermediateItem.faceValue,
-                        faceValueNum = intermediateItem.faceValueNum,
-                        denominationId = intermediateItem.denominationId?.value,
-                        detailsJson = detailsJsonString,
-                        majorVariantRootSourceId = intermediateItem.majorVariantRootSourceId?.value,
-                        majorVariantRootSourceRef = intermediateItem.majorVariantRootSourceRef,
-                        minorVariantRootSourceId = intermediateItem.minorVariantRootSourceId?.value,
-                        minorVariantRootSourceRef = intermediateItem.minorVariantRootSourceRef,
-                        overprintRootSourceId = intermediateItem.overprintRootSourceId?.value,
-                        overprintRootSourceRef = intermediateItem.overprintRootSourceRef,
-                        catalogs = intermediateItem.allCatalogs,
-                    )
+                    applyUpdateToRepository(item, updates)
                     updatedCount++
                 }
             }
         }
         return ExecuteBulkResult(response.errorMessage, response.displayMessage, updatedCount)
+    }
+
+    private suspend fun applyUpdateToRepository(
+        item: ReferenceItemModel,
+        updates: Map<String, String>,
+    ): ReferenceItemModel {
+        val intermediateItem = ToolUpdateHelper.applyUpdates(item, updates)
+
+        val detailsJsonObject =
+            kotlinx.serialization.json.JsonObject(
+                intermediateItem.details.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) },
+            )
+        val detailsJsonString = detailsJsonObject.toString()
+
+        var finalDenominationId = intermediateItem.denominationId?.value
+        val newDenomName = updates["denomination_name"]
+        val newDenomSymbol = updates["denomination_symbol"]
+        if (newDenomName != null) {
+            val countryId = intermediateItem.countryId?.value
+            if (countryId != null) {
+                finalDenominationId = repository.getOrCreateDenominationId(newDenomName, countryId, newDenomSymbol)
+            }
+        }
+
+        repository.updateReferenceItem(
+            id = intermediateItem.id,
+            title = intermediateItem.title,
+            issueYear = intermediateItem.issueYear,
+            issueDate = intermediateItem.issueDate,
+            issueDateNum = intermediateItem.issueDateNum,
+            faceValue = intermediateItem.faceValue,
+            faceValueNum = intermediateItem.faceValueNum,
+            denominationId = finalDenominationId,
+            detailsJson = detailsJsonString,
+            majorVariantRootSourceId = intermediateItem.majorVariantRootSourceId?.value,
+            majorVariantRootSourceRef = intermediateItem.majorVariantRootSourceRef,
+            minorVariantRootSourceId = intermediateItem.minorVariantRootSourceId?.value,
+            minorVariantRootSourceRef = intermediateItem.minorVariantRootSourceRef,
+            overprintRootSourceId = intermediateItem.overprintRootSourceId?.value,
+            overprintRootSourceRef = intermediateItem.overprintRootSourceRef,
+            catalogs = intermediateItem.allCatalogs,
+        )
+
+        return intermediateItem
     }
 
     private suspend fun processNewImage(

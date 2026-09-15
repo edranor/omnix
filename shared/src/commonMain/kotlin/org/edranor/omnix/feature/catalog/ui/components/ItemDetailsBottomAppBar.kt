@@ -1,13 +1,16 @@
 package org.edranor.omnix.feature.catalog.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +23,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.presentation.NavigationState
 
+/**
+ * Bottom app bar for the item details screen, providing navigation and item count information.
+ *
+ * @param activeDatabaseName The name of the active database.
+ * @param activeCategoryName The name of the currently active category.
+ * @param currentDatasetName The name of the currently selected dataset.
+ * @param navState The state of navigation.
+ * @param totalCount The total number of items in the current filtered set.
+ * @param databaseTotalItems The total number of items in the active database.
+ * @param searchQuery The current search query string.
+ * @param onPrevious Callback invoked to navigate to the previous item.
+ * @param onNext Callback invoked to navigate to the next item.
+ * @param runningToolName Optional name of the currently running tool.
+ */
 @Composable
 fun ItemDetailsBottomAppBar(
     activeDatabaseName: String,
@@ -31,6 +48,7 @@ fun ItemDetailsBottomAppBar(
     searchQuery: String,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    runningToolName: String? = null,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -57,9 +75,26 @@ fun ItemDetailsBottomAppBar(
                 )
             }
 
-            // Center (Navigation)
+            // Center (Navigation / Running tool status)
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                if (navState.total > 1 && navState.currentIndex >= 0) {
+                if (runningToolName != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "Running $runningToolName...",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                } else if (navState.total > 1 && navState.currentIndex >= 0) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

@@ -94,7 +94,7 @@ enum class ImportStatus {
 /**
  * Observable UI representation of a file being imported in the bulk import dialog.
  *
- * @param file The underlying file to import.
+ * @property file The underlying file to import.
  * @param initialStatus Initial processing state of the file.
  * @param initialReason Optional error or status explanation.
  */

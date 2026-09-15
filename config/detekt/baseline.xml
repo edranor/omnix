@@ -1,0 +1,428 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>OutdatedDocumentation:AdvancedSearchDialog.kt$@Composable fun AdvancedSearchDialog( initialQuery: String = "", onDismissRequest: () -&gt; Unit, onApplyQuery: (String) -&gt; Unit, fetchSuggestions: (suspend (String, String) -&gt; List&lt;String&gt;)? = null, fetchMatchCount: (suspend (String) -&gt; Long)? = null, dynamicDetailFields: List&lt;String&gt; = emptyList(), showInventoryFields: Boolean = false, )</ID>
+    <ID>OutdatedDocumentation:AdvancedSortDialog.kt$@Composable fun AdvancedSortDialog( initialSortQuery: String = "", onDismissRequest: () -&gt; Unit, onApplySort: (String) -&gt; Unit, dynamicDetailFields: List&lt;String&gt; = emptyList(), showInventoryFields: Boolean = false, )</ID>
+    <ID>OutdatedDocumentation:BaseLayoutViewModel.kt$BaseLayoutViewModel : ViewModel</ID>
+    <ID>OutdatedDocumentation:CardLayoutHelper.kt$@Suppress("UNCHECKED_CAST") fun &lt;T&gt; chunkCardFields( fields: List&lt;T&gt;, maxColumns: Int, maxRowsPerColumn: Int = 0, ): List&lt;List&lt;T&gt;&gt;</ID>
+    <ID>OutdatedDocumentation:CardLayoutHelper.kt$CardFieldItem</ID>
+    <ID>OutdatedDocumentation:CatalogCardView.kt$@Suppress("FunctionName", "ktlint:standard:function-naming") @Composable fun &lt;T : org.edranor.omnix.feature.catalog.domain.TableRowData&gt; CatalogCardView( items: List&lt;T&gt;, visibleColumns: List&lt;TableColumn&gt;, columnAbbreviations: Map&lt;String, String&gt; = emptyMap(), onNextPage: () -&gt; Unit, variantCache: Map&lt;String, List&lt;ReferenceItemModel&gt;&gt;, onLoadMajorVariants: (String, String) -&gt; Unit, onLoadMinorVariants: (String, String) -&gt; Unit, onLoadOverprintVariants: (String, String) -&gt; Unit, cardColumnSpacing: Float, cardImageSpacing: Float, cardImageSize: Float, cardMaxHeight: Float, cardTitleFieldCount: Int, cardTitleFontSize: Float, cardTitleSpacing: Float, cardRepeatedTitleColumnIds: Set&lt;String&gt;, cardShowImages: Boolean = true, cardLabelWidth: Float = 80f, cardLabelColumnWidth: Float? = null, cardColumnWidth: Float = 230f, cardFieldWraps: Map&lt;String, Boolean&gt; = emptyMap(), cardFieldReserveSpaces: Map&lt;String, Boolean&gt; = emptyMap(), imageBackground: String = "white", onImageDropped: ((String, ByteArray) -&gt; Unit)? = null, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, onDeleteReferenceItem: ((String) -&gt; Unit)? = null, onViewReferenceItem: ((String) -&gt; Unit)? = null, onAddToInventory: ((String) -&gt; Unit)? = null, onAddToWishlist: ((String) -&gt; Unit)? = null, onAddToAlbum: ((String) -&gt; Unit)? = null, tools: List&lt;org.edranor.omnix.core.domain.tools.CustomTool&gt; = emptyList(), onExecuteTool: ( ( org.edranor.omnix.core.domain.tools.CustomTool, org.edranor.omnix.feature.catalog.domain.ReferenceItemModel, ) -&gt; Unit )? = null, modifier: Modifier = Modifier, listState: LazyListState = rememberLazyListState(), )</ID>
+    <ID>OutdatedDocumentation:CatalogItemImage.kt$fun parseImageBackground(bg: String?): Color</ID>
+    <ID>OutdatedDocumentation:CatalogScreen.kt$@Suppress("ktlint:standard:function-naming", "FunctionName") @OptIn(ExperimentalMaterial3Api::class) @Composable fun CatalogScreen( onOpenDrawer: () -&gt; Unit, onViewItem: (String, Boolean) -&gt; Unit, onImportRequested: () -&gt; Unit, onExportCsvRequested: (String, String) -&gt; Unit, onCloseRequest: () -&gt; Unit = {}, onQuickSwitch: () -&gt; Unit = {}, viewModel: CatalogViewModel = koinViewModel(), datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel = koinViewModel(), layoutViewModel: CatalogLayoutViewModel = koinViewModel(), )</ID>
+    <ID>OutdatedDocumentation:CatalogViewModel.kt$CatalogViewModel : ViewModel</ID>
+    <ID>OutdatedDocumentation:CategoriesViewModel.kt$CategoriesViewModel$suspend fun getOrphanKeys(categoryId: String): List&lt;String&gt;</ID>
+    <ID>OutdatedDocumentation:CategoryEditor.kt$@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class) @Suppress("FunctionName", "ktlint:standard:function-naming") @Composable fun SchemaEditorWrapper( initialSchema: String, categoryId: String, onFetchOrphanKeys: (suspend (String) -&gt; List&lt;String&gt;)? = null, onClose: () -&gt; Unit, onSave: (String, Boolean) -&gt; Unit, )</ID>
+    <ID>OutdatedDocumentation:CategoryModel.kt$CategoryModel</ID>
+    <ID>OutdatedDocumentation:CategorySchemaUseCases.kt$CategorySchemaUseCases</ID>
+    <ID>OutdatedDocumentation:CodeWithInfoPopup.kt$@OptIn(ExperimentalMaterial3Api::class) @Suppress("FunctionName", "ktlint:standard:function-naming") @Composable fun CodeWithInfoPopup( text: String, infoText: String, style: TextStyle = MaterialTheme.typography.bodyMedium, color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified, modifier: Modifier = Modifier, showIcon: Boolean = true, wrap: Boolean = false, maxLines: Int? = null, )</ID>
+    <ID>OutdatedDocumentation:ColumnSettingsPanel.kt$ColumnSettingsEvents</ID>
+    <ID>OutdatedDocumentation:ColumnSettingsPanel.kt$ColumnSettingsState</ID>
+    <ID>OutdatedDocumentation:ConditionModel.kt$ConditionModel</ID>
+    <ID>OutdatedDocumentation:DataSourcesRepository.kt$DataSourcesRepositoryImpl : DataSourcesRepository</ID>
+    <ID>OutdatedDocumentation:DataTableRow.kt$@OptIn(ExperimentalFoundationApi::class) @Composable @Suppress("FunctionName", "ktlint:standard:function-naming") fun DataTableRow( isHeader: Boolean = false, item: org.edranor.omnix.feature.catalog.domain.TableRowData? = null, resolvedColumns: List&lt;ResolvedTableColumn&gt;, isMixedCatalog: Boolean = false, catalogHeaderOverride: String? = null, catalogHeaderTooltip: String? = null, isMixedSource: Boolean = false, sourceHeaderOverride: String? = null, sourceHeaderTooltip: String? = null, variantCache: Map&lt;String, List&lt;ReferenceItemModel&gt;&gt; = emptyMap(), onLoadMajorVariants: ((String, String) -&gt; Unit)? = null, onLoadMinorVariants: ((String, String) -&gt; Unit)? = null, onLoadOverprintVariants: ((String, String) -&gt; Unit)? = null, onImageDropped: ((ByteArray) -&gt; Unit)? = null, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, imageBackground: String = "white", onDelete: (() -&gt; Unit)? = null, onView: (() -&gt; Unit)? = null, tools: List&lt;org.edranor.omnix.core.domain.tools.CustomTool&gt; = emptyList(), onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -&gt; Unit)? = null, onAddToInventory: (() -&gt; Unit)? = null, onAddToWishlist: (() -&gt; Unit)? = null, onAddToAlbum: (() -&gt; Unit)? = null, onImageClick: (() -&gt; Unit)? = null, modifier: Modifier = Modifier, columnSpacing: Float = 16f, )</ID>
+    <ID>OutdatedDocumentation:DataTableView.kt$@Suppress("FunctionName", "ktlint:standard:function-naming") @Composable fun &lt;T : org.edranor.omnix.feature.catalog.domain.TableRowData&gt; DataTableView( items: List&lt;T&gt;, visibleColumns: List&lt;org.edranor.omnix.ui.components.table.TableColumn&gt;, columnAlignments: Map&lt;String, org.edranor.omnix.ui.components.table.ColumnAlignment&gt;, columnWeights: Map&lt;String, Float&gt;, columnAbbreviations: Map&lt;String, String&gt; = emptyMap(), listState: LazyListState = rememberLazyListState(), onNextPage: () -&gt; Unit, variantCache: Map&lt;String, List&lt;ReferenceItemModel&gt;&gt;, onLoadMajorVariants: (String, String) -&gt; Unit, onLoadMinorVariants: (String, String) -&gt; Unit, onLoadOverprintVariants: (String, String) -&gt; Unit, tableTitleFieldCount: Int = 0, tableRepeatedTitleColumnIds: Set&lt;String&gt; = emptySet(), tableColumnSpacing: Float = 16f, onImageDropped: ((String, ByteArray) -&gt; Unit)? = null, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, imageBackground: String = "white", onDeleteReferenceItem: ((String) -&gt; Unit)? = null, onViewReferenceItem: ((String) -&gt; Unit)? = null, onAddToInventory: ((String) -&gt; Unit)? = null, onAddToWishlist: ((String) -&gt; Unit)? = null, onAddToAlbum: ((String) -&gt; Unit)? = null, tools: List&lt;org.edranor.omnix.core.domain.tools.CustomTool&gt; = emptyList(), onExecuteTool: ( ( org.edranor.omnix.core.domain.tools.CustomTool, org.edranor.omnix.feature.catalog.domain.ReferenceItemModel, ) -&gt; Unit )? = null, modifier: Modifier = Modifier, )</ID>
+    <ID>OutdatedDocumentation:DeleteCatalogItemsUseCase.kt$DeleteCatalogItemsUseCase</ID>
+    <ID>OutdatedDocumentation:DerivedFieldsHelper.kt$DerivedFieldsHelper$@Suppress("NestedBlockDepth") fun applyDerivedFields( details: JsonObject, schema: List&lt;FieldDefinition&gt;, nativeFields: Map&lt;String, String&gt; = emptyMap(), itemContext: JsonObject = buildJsonObject {}, ): JsonObject</ID>
+    <ID>OutdatedDocumentation:DynamicFieldModel.kt$DynamicFieldModel</ID>
+    <ID>OutdatedDocumentation:EditItemDialog.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun EditItemDialog( item: ReferenceItemModel, itemImages: List&lt;org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel&gt;, availableDynamicKeys: List&lt;String&gt;, validationRules: List&lt;org.edranor.omnix.feature.catalog.domain.FieldDefinition&gt;, onUpdateSchema: ((List&lt;org.edranor.omnix.feature.catalog.domain.FieldDefinition&gt;) -&gt; Unit)? = null, autocompleteValues: Map&lt;String, List&lt;String&gt;&gt; = emptyMap(), allTags: List&lt;String&gt;, publishers: List&lt;org.edranor.omnix.feature.catalog.domain.PublisherModel&gt;, countries: List&lt;org.edranor.omnix.feature.referencedata.domain.CountryModel&gt; = emptyList(), editVisibleFields: List&lt;org.edranor.omnix.ui.components.table.LayoutNode&gt; = emptyList(), onUpdateEditSettings: ((List&lt;org.edranor.omnix.ui.components.table.LayoutNode&gt;) -&gt; Unit)? = null, onResetToBlueprint: (() -&gt; Unit)? = null, initialTab: String = "Details", onTabChanged: ((String) -&gt; Unit)? = null, onDismiss: () -&gt; Unit, dataSources: List&lt;org.edranor.omnix.feature.referencedata.domain.DataSourceModel&gt;, onSave: ( title: String, issueDate: String?, faceValue: String?, denominationText: String?, updatedDetails: Map&lt;String, String&gt;, updatedCatalogs: List&lt;org.edranor.omnix.feature.catalog.domain.CatalogReference&gt;, majorVariantSourceId: String?, majorVariantSourceRef: String?, minorVariantSourceId: String?, minorVariantSourceRef: String?, overprintSourceId: String?, overprintSourceRef: String?, primaryImageId: String?, ) -&gt; Unit, onAddImage: (ByteArray) -&gt; Unit, onSetPrimaryImage: (String) -&gt; Unit, onDeleteImage: (String) -&gt; Unit, onToggleAltImage: (String, Boolean) -&gt; Unit, onReorderImages: (List&lt;String&gt;) -&gt; Unit, onSearchReferenceItem: (suspend (String) -&gt; List&lt;ReferenceItemModel&gt;)? = null, )</ID>
+    <ID>OutdatedDocumentation:ExecuteToolUseCase.kt$ExecuteToolUseCase</ID>
+    <ID>OutdatedDocumentation:ExportDialog.kt$@OptIn(ExperimentalMaterial3Api::class) @Suppress("FunctionName") @Composable fun ExportDialog( viewModel: CatalogViewModel, datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel, onDismiss: () -&gt; Unit, onExportRequested: (String, String) -&gt; Unit, )</ID>
+    <ID>OutdatedDocumentation:ExportUseCases.kt$ExportUseCases</ID>
+    <ID>OutdatedDocumentation:FieldDefinition.kt$FieldDefinition</ID>
+    <ID>OutdatedDocumentation:GeneratePagePdfUseCase.kt$GeneratePagePdfUseCase</ID>
+    <ID>OutdatedDocumentation:ImageBitmapUtils.kt$expect fun decodeImageBitmap( bytes: ByteArray, targetSize: Int? = null, ): ImageBitmap?</ID>
+    <ID>OutdatedDocumentation:ImageManagementUseCases.kt$ImageManagementUseCases</ID>
+    <ID>OutdatedDocumentation:ItemDetailsAutocompleteUseCase.kt$ItemDetailsAutocompleteUseCase</ID>
+    <ID>OutdatedDocumentation:ItemDetailsNavigationUseCase.kt$ItemDetailsNavigationUseCase</ID>
+    <ID>OutdatedDocumentation:LayoutSettingsManager.kt$LayoutSettingsManager</ID>
+    <ID>OutdatedDocumentation:LayoutSettingsManager.kt$LayoutSettingsManager$fun loadFieldWraps( categoryId: String?, scope: LayoutScope, categoryCode: String? = null, allColumns: List&lt;TableColumn&gt; = emptyList(), ): Map&lt;String, Boolean&gt;</ID>
+    <ID>OutdatedDocumentation:LayoutStateManager.kt$LayoutStateManager</ID>
+    <ID>OutdatedDocumentation:LoadItemVariantsUseCase.kt$LoadItemVariantsUseCase</ID>
+    <ID>OutdatedDocumentation:PageElementMountingUseCase.kt$PageElementMountingUseCase</ID>
+    <ID>OutdatedDocumentation:PageElementOperationsUseCase.kt$PageElementOperationsUseCase</ID>
+    <ID>OutdatedDocumentation:PageUpDownScrollModifier.kt$fun handlePageUpDown( key: Key, keyEventType: KeyEventType, viewportHeight: Int, scrollableState: ScrollableState, coroutineScope: CoroutineScope, isModifierPressed: Boolean = false, ): Boolean</ID>
+    <ID>OutdatedDocumentation:ReferenceItemCard.kt$@OptIn(ExperimentalFoundationApi::class) @Suppress("FunctionName", "ktlint:standard:function-naming") @Composable fun &lt;T : org.edranor.omnix.feature.catalog.domain.TableRowData&gt; ReferenceItemCard( item: T, visibleColumns: List&lt;TableColumn&gt;, columnAbbreviations: Map&lt;String, String&gt; = emptyMap(), fieldWraps: Map&lt;String, Boolean&gt; = emptyMap(), fieldReserveSpaces: Map&lt;String, Boolean&gt; = emptyMap(), modifier: Modifier = Modifier, variantCache: Map&lt;String, List&lt;ReferenceItemModel&gt;&gt;, onLoadMajorVariants: ((String, String) -&gt; Unit)? = null, onLoadMinorVariants: ((String, String) -&gt; Unit)? = null, onLoadOverprintVariants: ((String, String) -&gt; Unit)? = null, columnSpacing: Float = 32f, imageSpacing: Float = 16f, imageSize: Float = 120f, maxHeight: Float = 120f, titleFieldCount: Int = 1, titleFontSize: Float = 16f, titleSpacing: Float = 8f, repeatedTitleColumnIds: Set&lt;String&gt; = emptySet(), cardShowImages: Boolean = true, imageBackground: String = "white", labelWidth: Float = 80f, labelColumnWidth: Float? = null, columnWidth: Float = 230f, cardColumnWidth: Float? = null, onImageDropped: ((ByteArray) -&gt; Unit)? = null, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, onDelete: (() -&gt; Unit)? = null, onView: (() -&gt; Unit)? = null, onAddToInventory: (() -&gt; Unit)? = null, onAddToWishlist: (() -&gt; Unit)? = null, onAddToAlbum: (() -&gt; Unit)? = null, tools: List&lt;org.edranor.omnix.core.domain.tools.CustomTool&gt; = emptyList(), onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -&gt; Unit)? = null, onImageClick: (() -&gt; Unit)? = null, )</ID>
+    <ID>OutdatedDocumentation:ReferenceItemContextMenu.kt$@Suppress("FunctionName", "ktlint:standard:function-naming") @Composable fun ReferenceItemContextMenu( item: ReferenceItemModel, onImageDropped: ((ByteArray) -&gt; Unit)? = null, onView: (() -&gt; Unit)? = null, onDelete: (() -&gt; Unit)? = null, onAddToInventory: (() -&gt; Unit)? = null, onAddToWishlist: (() -&gt; Unit)? = null, onAddToAlbum: (() -&gt; Unit)? = null, tools: List&lt;org.edranor.omnix.core.domain.tools.CustomTool&gt; = emptyList(), onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -&gt; Unit)? = null, modifier: Modifier = Modifier, )</ID>
+    <ID>OutdatedDocumentation:ReferenceItemDetailsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun ReferenceItemDetailsScreen( itemId: String, startInEditMode: Boolean = false, onBack: () -&gt; Unit, state: org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewState, onIntent: (ItemDetailsViewModel.Intent) -&gt; Unit, uiEvents: kotlinx.coroutines.flow.SharedFlow&lt;String&gt;, onLoadImageBlob: suspend (String) -&gt; ByteArray?, onGetOrphanKeys: suspend (String) -&gt; List&lt;String&gt;, onSearchReferenceItem: suspend (String, String?) -&gt; List&lt;org.edranor.omnix.feature.catalog.domain.ReferenceItemModel&gt;, searchQuery: String, sortQuery: String, activeCategoryId: String?, activeDatabaseName: String?, categories: List&lt;org.edranor.omnix.feature.referencedata.domain.CategoryModel&gt;, savedDatasets: List&lt;org.edranor.omnix.feature.catalog.domain.SavedDatasetModel&gt;, totalCount: Long, databaseTotalItems: Long, layoutState: org.edranor.omnix.ui.components.table.LayoutState, onUpdateDetailSettings: (org.edranor.omnix.ui.components.table.DetailLayoutSettings) -&gt; Unit, onUpdateEditSettings: (List&lt;org.edranor.omnix.ui.components.table.LayoutNode&gt;) -&gt; Unit, onReloadLayout: () -&gt; Unit, onResetToBlueprint: () -&gt; Unit, onSetActiveCategory: (String) -&gt; Unit, showCatalogsAsTab: Boolean, showTagsAsTab: Boolean, onUpdateShowCatalogsAsTab: (Boolean) -&gt; Unit, onUpdateShowTagsAsTab: (Boolean) -&gt; Unit, coreSchema: List&lt;org.edranor.omnix.feature.catalog.domain.FieldDefinition&gt;, )</ID>
+    <ID>OutdatedDocumentation:ReferenceItemModel.kt$ReferenceItemModel : TableRowData</ID>
+    <ID>OutdatedDocumentation:SearchUseCases.kt$SearchUseCases</ID>
+    <ID>OutdatedDocumentation:TableColumn.kt$TableColumn</ID>
+    <ID>OutdatedDocumentation:TooltipIconButton.kt$@OptIn(ExperimentalMaterial3Api::class) @Suppress("FunctionName", "ktlint:standard:function-naming") @Composable fun TooltipIconButton( text: String, onClick: () -&gt; Unit, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, icon: @Composable () -&gt; Unit, )</ID>
+    <ID>OutdatedDocumentation:UpdateItemDetailsUseCase.kt$UpdateItemDetailsUseCase</ID>
+    <ID>OutdatedDocumentation:VariantBadges.kt$@Suppress("FunctionName") @Composable fun VariantBadges( item: ReferenceItemModel, modifier: Modifier = Modifier, fallbackText: String? = null, variantCache: Map&lt;String, List&lt;ReferenceItemModel&gt;&gt; = emptyMap(), onLoadMajorVariants: ((String, String) -&gt; Unit)? = null, onLoadMinorVariants: ((String, String) -&gt; Unit)? = null, onLoadOverprintVariants: ((String, String) -&gt; Unit)? = null, )</ID>
+    <ID>UndocumentedPublicClass:AddToAlbumViewModel.kt$AddToAlbumAction$AlbumSelected : AddToAlbumAction</ID>
+    <ID>UndocumentedPublicClass:AddToAlbumViewModel.kt$AddToAlbumAction$InitialStateLoaded : AddToAlbumAction</ID>
+    <ID>UndocumentedPublicClass:AddToAlbumViewModel.kt$AddToAlbumAction$PageSelected : AddToAlbumAction</ID>
+    <ID>UndocumentedPublicClass:AddToAlbumViewModel.kt$AddToAlbumAction$SelectionModeEntered : AddToAlbumAction</ID>
+    <ID>UndocumentedPublicClass:AddToAlbumViewModel.kt$AddToAlbumIntent$AddReferenceItemToPage : AddToAlbumIntent</ID>
+    <ID>UndocumentedPublicClass:AddToAlbumViewModel.kt$AddToAlbumIntent$EnterSelectionMode : AddToAlbumIntent</ID>
+    <ID>UndocumentedPublicClass:AddToAlbumViewModel.kt$AddToAlbumIntent$LoadInitialState : AddToAlbumIntent</ID>
+    <ID>UndocumentedPublicClass:AddToAlbumViewModel.kt$AddToAlbumIntent$SelectAlbum : AddToAlbumIntent</ID>
+    <ID>UndocumentedPublicClass:AddToAlbumViewModel.kt$AddToAlbumIntent$SelectPage : AddToAlbumIntent</ID>
+    <ID>UndocumentedPublicClass:AlbumEasyRunner.kt$AlbumEasyRunner</ID>
+    <ID>UndocumentedPublicClass:AlbumRepository.kt$AlbumRepositoryImpl : AlbumRepository</ID>
+    <ID>UndocumentedPublicClass:App.kt$AppDestination$AlbumEditor : AppDestination</ID>
+    <ID>UndocumentedPublicClass:App.kt$AppDestination$Albums : AppDestination</ID>
+    <ID>UndocumentedPublicClass:App.kt$AppDestination$BlueprintManager : AppDestination</ID>
+    <ID>UndocumentedPublicClass:App.kt$AppDestination$Catalog : AppDestination</ID>
+    <ID>UndocumentedPublicClass:App.kt$AppDestination$DefaultGrading : AppDestination</ID>
+    <ID>UndocumentedPublicClass:App.kt$AppDestination$Inventory : AppDestination</ID>
+    <ID>UndocumentedPublicClass:App.kt$AppDestination$ItemDetails : AppDestination</ID>
+    <ID>UndocumentedPublicClass:App.kt$AppDestination$PageEditor : AppDestination</ID>
+    <ID>UndocumentedPublicClass:App.kt$AppDestination$ReferenceData : AppDestination</ID>
+    <ID>UndocumentedPublicClass:App.kt$AppDestination$Settings : AppDestination</ID>
+    <ID>UndocumentedPublicClass:App.kt$AppDestination$Templates : AppDestination</ID>
+    <ID>UndocumentedPublicClass:App.kt$AppDestination$TransformationRules : AppDestination</ID>
+    <ID>UndocumentedPublicClass:BulkImageImportUseCase.kt$BulkImageImportUseCase</ID>
+    <ID>UndocumentedPublicClass:BulkImageImportUseCase.kt$ImportConflictResolution</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$ActiveCategorySet : CatalogAction</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$ActiveDatabaseNameUpdated : CatalogAction</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$CategoriesUpdated : CatalogAction</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$CustomToolsUpdated : CatalogAction</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$DatabaseTotalItemsUpdated : CatalogAction</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$DynamicDetailsUpdated : CatalogAction</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$ItemsUpdated : CatalogAction</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$PageSet : CatalogAction</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$SearchQuerySet : CatalogAction</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$SortQuerySet : CatalogAction</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$TotalItemsUpdated : CatalogAction</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogAction$VariantCacheUpdated : CatalogAction</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$DeleteAllMatchingItems : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$DeleteReferenceItem : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$ExecuteTool : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$ExecuteToolOnMultiple : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$LoadMajorVariants : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$LoadMinorVariants : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$LoadOverprintVariants : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$LoadVariants : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$SaveCategorySchemaAsBlueprint : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$SaveImage : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$SetActiveCategory : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$SetPage : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$SetSearchQuery : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$SetSortQuery : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$TriggerReapplySchema : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CatalogContract.kt$CatalogIntent$UpdateCategorySchema : CatalogIntent</ID>
+    <ID>UndocumentedPublicClass:CoreFieldResolver.kt$CoreFieldResolver</ID>
+    <ID>UndocumentedPublicClass:CoreSchemaManager.kt$CoreSchemaManager</ID>
+    <ID>UndocumentedPublicClass:CustomScriptsViewModel.kt$CustomScriptsIntent$AddScript : CustomScriptsIntent</ID>
+    <ID>UndocumentedPublicClass:CustomScriptsViewModel.kt$CustomScriptsIntent$LoadScripts : CustomScriptsIntent</ID>
+    <ID>UndocumentedPublicClass:CustomScriptsViewModel.kt$CustomScriptsIntent$RemoveScript : CustomScriptsIntent</ID>
+    <ID>UndocumentedPublicClass:CustomScriptsViewModel.kt$CustomScriptsIntent$UpdateScript : CustomScriptsIntent</ID>
+    <ID>UndocumentedPublicClass:CustomToolsViewModel.kt$CustomToolsAction$ToolsLoaded : CustomToolsAction</ID>
+    <ID>UndocumentedPublicClass:CustomToolsViewModel.kt$CustomToolsIntent$AddTool : CustomToolsIntent</ID>
+    <ID>UndocumentedPublicClass:CustomToolsViewModel.kt$CustomToolsIntent$RemoveTool : CustomToolsIntent</ID>
+    <ID>UndocumentedPublicClass:CustomToolsViewModel.kt$CustomToolsIntent$UpdateTool : CustomToolsIntent</ID>
+    <ID>UndocumentedPublicClass:DefaultGradingViewModel.kt$DefaultGradingAction$ConfigLoaded : DefaultGradingAction</ID>
+    <ID>UndocumentedPublicClass:DefaultGradingViewModel.kt$DefaultGradingAction$ConfigUpdated : DefaultGradingAction</ID>
+    <ID>UndocumentedPublicClass:DefaultGradingViewModel.kt$DefaultGradingAction$SaveFailed : DefaultGradingAction</ID>
+    <ID>UndocumentedPublicClass:DefaultGradingViewModel.kt$DefaultGradingAction$SaveSuccess : DefaultGradingAction</ID>
+    <ID>UndocumentedPublicClass:DefaultGradingViewModel.kt$DefaultGradingIntent$ResetToFactory : DefaultGradingIntent</ID>
+    <ID>UndocumentedPublicClass:DefaultGradingViewModel.kt$DefaultGradingIntent$SaveConfig : DefaultGradingIntent</ID>
+    <ID>UndocumentedPublicClass:DefaultGradingViewModel.kt$DefaultGradingIntent$UpdateConfig : DefaultGradingIntent</ID>
+    <ID>UndocumentedPublicClass:DetailFieldData.kt$DetailFieldData</ID>
+    <ID>UndocumentedPublicClass:DetailsTab.kt$DetailLayoutSection</ID>
+    <ID>UndocumentedPublicClass:DomainIds.kt$CategoryId</ID>
+    <ID>UndocumentedPublicClass:DomainIds.kt$CountryId</ID>
+    <ID>UndocumentedPublicClass:DomainIds.kt$DataSourceId</ID>
+    <ID>UndocumentedPublicClass:DomainIds.kt$DenominationId</ID>
+    <ID>UndocumentedPublicClass:DomainIds.kt$ReferenceItemId</ID>
+    <ID>UndocumentedPublicClass:ExternalToolsLauncher.kt$ExternalToolsLauncher</ID>
+    <ID>UndocumentedPublicClass:FallbackTemplateEngine.kt$FallbackTemplateEngine : TemplateEngine</ID>
+    <ID>UndocumentedPublicClass:FieldDataType.kt$FieldDataType</ID>
+    <ID>UndocumentedPublicClass:FieldDataType.kt$FieldDataTypeSerializer : KSerializer</ID>
+    <ID>UndocumentedPublicClass:FileReader.kt$FileReader</ID>
+    <ID>UndocumentedPublicClass:InventoryItemModel.kt$InventoryItemLocationQuantityModel</ID>
+    <ID>UndocumentedPublicClass:InventoryItemModel.kt$InventoryItemModel</ID>
+    <ID>UndocumentedPublicClass:InventoryItemModel.kt$InventoryStatus</ID>
+    <ID>UndocumentedPublicClass:InventoryRepository.kt$InventoryRepositoryImpl : InventoryRepository</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel$Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$CountriesLoaded : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$CustomToolsLoaded : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$DataSourcesLoaded : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$ImageBlobLoaded : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$InventorySummaryLoaded : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$ItemImagesLoaded : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$ItemLoaded : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$MajorVariantsLoaded : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$MinorVariantsLoaded : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$NavigationStateUpdated : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$OverprintVariantsLoaded : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$PublishersLoaded : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Action$TagsLoaded : Action</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$AddImage : Intent</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$DeleteImage : Intent</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$ExecuteTool : Intent</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$InitNavigation : Intent</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$LoadItem : Intent</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$NavigateToNext : Intent</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$NavigateToPrevious : Intent</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$ReorderImages : Intent</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$SetPrimaryImage : Intent</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$ToggleAltImage : Intent</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$ToggleTag : Intent</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$UpdateCategorySchema : Intent</ID>
+    <ID>UndocumentedPublicClass:ItemDetailsViewModel.kt$ItemDetailsViewModel.Intent$UpdateItemDetails : Intent</ID>
+    <ID>UndocumentedPublicClass:JsonPathResolver.kt$JsonPathResolver</ID>
+    <ID>UndocumentedPublicClass:LayoutDefaultsManager.kt$CategoryLayouts</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$ReorderColumn : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetCardColumnSpacing : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetCardColumnWidth : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetCardImageBackground : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetCardImageSize : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetCardImageSpacing : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetCardLabelColumnWidth : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetCardLabelWidth : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetCardMaxHeight : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetCardTitleFieldCount : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetCardTitleFontSize : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetCardTitleSpacing : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetColumnAbbreviation : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetColumnReserveSpace : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetColumnWeight : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetColumnWrap : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetDetailColumnAbbreviation : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetDetailImageBackground : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetGalleryCaptionFieldId : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetGalleryCaptionFieldId2 : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetGalleryForceSquareAspect : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetGalleryImageBackground : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetGalleryItemSize : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetGalleryShowImages : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetLayoutMode : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetTableColumnSpacing : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetTableImageBackground : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$SetTableTitleFieldCount : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$ToggleCardRepeatedTitleColumn : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$ToggleCardShowImages : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$ToggleColumn : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$ToggleColumnAlignment : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LayoutIntent.kt$LayoutIntent$ToggleTableRepeatedTitleColumn : LayoutIntent</ID>
+    <ID>UndocumentedPublicClass:LocationModel.kt$LocationModel</ID>
+    <ID>UndocumentedPublicClass:SchemaEditorView.kt$EditorField</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel$Action</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Action$SetMigrationState : Action</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Action$SetShowMigrationCompleteDialog : Action</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$DismissMigrationCompleteDialog : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$ReapplyFormattingRules : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateAlbumEasyOutputLocation : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateAlbumEasyPath : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateDefaultAlbumTemplate : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateDefaultBackupLocation : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateDefaultDatabaseLocation : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateDefaultLayoutsLocation : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateDefaultTransferLocation : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateEditorDocumentsLocation : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateFontScaleMultiplier : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateShowCatalogsAsTab : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateShowTagsAsTab : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateTemplatesLocation : Intent</ID>
+    <ID>UndocumentedPublicClass:SettingsViewModel.kt$SettingsViewModel.Intent$UpdateTextEditorPath : Intent</ID>
+    <ID>UndocumentedPublicClass:SharedLogicAndroidHostTest.kt$SharedLogicAndroidHostTest</ID>
+    <ID>UndocumentedPublicClass:SysCategoryDefaults.kt$SysCategoryDefaults</ID>
+    <ID>UndocumentedPublicFunction:AddToAlbumDialog.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun AddToAlbumDialog( referenceItemId: String, inventoryItemId: String? = null, onDismiss: () -&gt; Unit, onSuccess: () -&gt; Unit, viewModel: AddToAlbumViewModel = koinViewModel(), )</ID>
+    <ID>UndocumentedPublicFunction:AlbumEasyRunner.kt$AlbumEasyRunner$actual fun generatePdf( executablePath: String, sourceFilePath: String, ): AlbumEasyResult</ID>
+    <ID>UndocumentedPublicFunction:AlbumEditorScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun AlbumEditorScreen( albumId: String, onBack: () -&gt; Unit, onOpenPage: (String) -&gt; Unit, viewModel: AlbumEditorViewModel, )</ID>
+    <ID>UndocumentedPublicFunction:AlbumListScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun AlbumListScreen( onBack: () -&gt; Unit, onViewAlbum: (String) -&gt; Unit, onManageTemplates: () -&gt; Unit, viewModel: AlbumListViewModel = koinViewModel(), )</ID>
+    <ID>UndocumentedPublicFunction:AlbumPageEditorScreen.kt$@Composable fun AlbumElementsList( elements: List&lt;org.edranor.omnix.feature.reports.domain.PageElementModel&gt;, itemDetails: Map&lt;String, org.edranor.omnix.feature.catalog.domain.ReferenceItemModel&gt;, availableCounts: Map&lt;String, Int&gt;, onViewItemDetail: (String) -&gt; Unit, onReorder: ((from: Int, to: Int) -&gt; Unit)? = null, onDelete: (String) -&gt; Unit, onEdit: (org.edranor.omnix.feature.reports.domain.PageElementModel) -&gt; Unit, onMount: (org.edranor.omnix.feature.reports.domain.PageElementModel) -&gt; Unit, onUnmount: (org.edranor.omnix.feature.reports.domain.PageElementModel) -&gt; Unit, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, )</ID>
+    <ID>UndocumentedPublicFunction:AlbumPageEditorScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun AlbumPageEditorScreen( pageId: String, albumId: String, onBack: () -&gt; Unit, onOpenPage: (String) -&gt; Unit = {}, onViewItemDetail: (String) -&gt; Unit = {}, viewModel: PageEditorViewModel = koinViewModel(), )</ID>
+    <ID>UndocumentedPublicFunction:AlbumPageEditorScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun TooltipIconButton( text: String, onClick: () -&gt; Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean = true, )</ID>
+    <ID>UndocumentedPublicFunction:AlbumRepository.kt$AlbumRepositoryImpl$fun org.edranor.omnix.database.Saved_dataset.toDomainModel(): org.edranor.omnix.feature.reports.domain.SavedDatasetModel</ID>
+    <ID>UndocumentedPublicFunction:AlbumRepository.kt$fun AlbumRepository( database: OmnixDatabase, ioDispatcher: CoroutineDispatcher = Dispatchers.Default, ): AlbumRepository</ID>
+    <ID>UndocumentedPublicFunction:BlueprintManagerScreen.kt$@Composable fun BlueprintSelectionDialog( title: String, categoryName: String, availableLayouts: org.edranor.omnix.feature.catalog.domain.CategoryLayouts?, onConfirm: (BlueprintConfigSelection) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:BlueprintManagerScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun BlueprintManagerScreen( viewModel: BlueprintManagerViewModel, modifier: Modifier = Modifier, onClose: () -&gt; Unit = {}, )</ID>
+    <ID>UndocumentedPublicFunction:BulkImageImportUseCase.kt$BulkImageImportUseCase$@Suppress("LongMethod", "CyclomaticComplexMethod") suspend fun processImage( fileName: String, imageData: ByteArray, conflictResolution: ImportConflictResolution = ImportConflictResolution.IGNORE, ): String?</ID>
+    <ID>UndocumentedPublicFunction:CatalogBottomAppBar.kt$@Composable fun CatalogBottomAppBar( savedDatasets: List&lt;SavedDatasetModel&gt;, searchQuery: String, categories: List&lt;CategoryModel&gt;, activeCategoryId: String?, activeDatabaseName: String, totalCount: Long, databaseTotalItems: Long, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogDialogOrchestrator.kt$@Composable fun CatalogDialogOrchestrator( viewModel: CatalogViewModel, datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel, snackbarHostState: SnackbarHostState, coroutineScope: CoroutineScope, showAdvancedSearch: Boolean, onShowAdvancedSearchChange: (Boolean) -&gt; Unit, showAdvancedSort: Boolean, onShowAdvancedSortChange: (Boolean) -&gt; Unit, showSaveDatasetDialog: Boolean, onShowSaveDatasetDialogChange: (Boolean) -&gt; Unit, showManageDatasetsDialog: Boolean, onShowManageDatasetsDialogChange: (Boolean) -&gt; Unit, showBulkDeleteDialog: Boolean, onShowBulkDeleteDialogChange: (Boolean) -&gt; Unit, onShowSearchBarChange: (Boolean) -&gt; Unit, onShowSortBarChange: (Boolean) -&gt; Unit, dynamicDetails: List&lt;String&gt;, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogDialogs.kt$@Composable fun BulkDeleteDialog( showDialog: Boolean, totalCount: Long, onDismissRequest: () -&gt; Unit, onDeleteConfirm: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogDialogs.kt$@Composable fun DeleteDatasetDialog( datasetToDelete: SavedDatasetModel?, onDismissRequest: () -&gt; Unit, onDeleteConfirm: (SavedDatasetModel) -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogDialogs.kt$@Composable fun ManageDatasetsDialog( showDialog: Boolean, savedDatasets: List&lt;SavedDatasetModel&gt;, onDismissRequest: () -&gt; Unit, onRenameClick: (SavedDatasetModel) -&gt; Unit, onDeleteClick: (SavedDatasetModel) -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogDialogs.kt$@Composable fun RenameDatasetDialog( datasetToRename: SavedDatasetModel?, onDismissRequest: () -&gt; Unit, onRenameConfirm: (SavedDatasetModel, String) -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogEmptyState.kt$@Composable fun CatalogEmptyState( items: List&lt;ReferenceItemModel&gt;?, searchQuery: String, activeCategoryId: String?, databaseTotalItems: Long = 0L, onImportRequested: () -&gt; Unit, onClearSearchFilters: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogGalleryView.kt$@Composable fun &lt;T : TableRowData&gt; CatalogGalleryView( items: List&lt;T&gt;, captionFieldId: String?, captionFieldId2: String? = null, allColumns: List&lt;TableColumn&gt;, onNextPage: () -&gt; Unit, itemSize: Float, forceSquareAspect: Boolean, showImages: Boolean, imageBackground: String = "white", onImageDropped: ((String, ByteArray) -&gt; Unit)? = null, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, onViewReferenceItem: ((String) -&gt; Unit)? = null, tools: List&lt;org.edranor.omnix.core.domain.tools.CustomTool&gt; = emptyList(), onExecuteTool: ( ( org.edranor.omnix.core.domain.tools.CustomTool, org.edranor.omnix.feature.catalog.domain.ReferenceItemModel, ) -&gt; Unit )? = null, gridState: LazyGridState = rememberLazyGridState(), )</ID>
+    <ID>UndocumentedPublicFunction:CatalogGalleryView.kt$@OptIn(ExperimentalFoundationApi::class) @Composable fun &lt;T : TableRowData&gt; ReferenceItemGalleryCard( item: T, captionFieldId: String?, captionFieldId2: String? = null, allColumns: List&lt;TableColumn&gt;, forceSquareAspect: Boolean, showImages: Boolean, imageBackground: String = "white", onImageDropped: ((String, ByteArray) -&gt; Unit)? = null, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, onView: ((String) -&gt; Unit)? = null, tools: List&lt;org.edranor.omnix.core.domain.tools.CustomTool&gt; = emptyList(), onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -&gt; Unit)? = null, onImageClick: (() -&gt; Unit)? = null, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogItemImage.kt$@Suppress("FunctionName", "ktlint:standard:function-naming") @Composable fun CatalogItemImage( item: ReferenceItemModel, imagePath: String? = item.primaryImage, onImageDropped: ((ByteArray) -&gt; Unit)? = null, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Fit, alignment: Alignment = Alignment.Center, backgroundColor: Color? = null, lightboxBackgroundColor: Color? = null, contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp), enableHoverZoom: Boolean = true, onHoverChange: ((Boolean) -&gt; Unit)? = null, enableLightbox: Boolean = true, onLightboxDismissed: ((Int) -&gt; Unit)? = null, onImageClick: (() -&gt; Unit)? = null, onAspectRatioDetected: ((Float) -&gt; Unit)? = null, targetSize: Int? = 512, interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogLightbox.kt$@Composable fun CatalogLightbox( items: List&lt;TableRowData&gt;, initialItemIndex: Int, onDismissRequest: () -&gt; Unit, onNextPage: () -&gt; Unit, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, lightboxBackgroundColor: Color? = null, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogPickerDialog.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun CatalogPickerDialog( savedDatasets: List&lt;SavedDatasetModel&gt;, searchQuery: String, selectedDataset: SavedDatasetModel?, items: List&lt;ReferenceItemModel&gt;, onSearchQueryChange: (String) -&gt; Unit, onDatasetSelected: (SavedDatasetModel?) -&gt; Unit, onAddSelected: (List&lt;String&gt;) -&gt; Unit, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, onDismiss: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogSearchBar.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun CatalogSearchBar( searchQuery: String, searchChips: List&lt;Any&gt;, searchModeRawText: Boolean, onSearchModeRawTextChange: (Boolean) -&gt; Unit, onSearchQueryChange: (String) -&gt; Unit, onShowAdvancedSearch: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogSortBar.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun CatalogSortBar( sortQuery: String, sortChips: List&lt;SortExpr&gt;, sortModeRawText: Boolean, onSortModeRawTextChange: (Boolean) -&gt; Unit, onSortQueryChange: (String) -&gt; Unit, onShowAdvancedSort: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogTopAppBar.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun CatalogTopAppBar( categories: List&lt;CategoryModel&gt;, activeCategoryId: String?, savedDatasets: List&lt;SavedDatasetModel&gt;, searchQuery: String, sortQuery: String, layoutMode: LayoutMode, totalCount: Long, showSettingsPanel: Boolean, showSearchBar: Boolean, showSortBar: Boolean, onOpenDrawer: () -&gt; Unit, onQuickSwitch: () -&gt; Unit, onSetActiveCategory: (String) -&gt; Unit, onSetSearchQuery: (String) -&gt; Unit, onSetSortQuery: (String) -&gt; Unit, onSetLayoutMode: (LayoutMode) -&gt; Unit, onShowManageDatasetsDialog: () -&gt; Unit, onShowSaveDatasetDialog: () -&gt; Unit, onShowBulkDeleteDialog: () -&gt; Unit, onSetShowSettingsPanel: (Boolean) -&gt; Unit, onSetShowSearchBar: (Boolean) -&gt; Unit, onSetShowSortBar: (Boolean) -&gt; Unit, onExportCsvClick: () -&gt; Unit, tools: List&lt;org.edranor.omnix.core.domain.tools.CustomTool&gt; = emptyList(), onExecuteBulkTool: (org.edranor.omnix.core.domain.tools.CustomTool) -&gt; Unit = {}, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogViewSwitcher.kt$@Composable fun CatalogViewSwitcher( layoutMode: LayoutMode, layoutState: LayoutState, currentItems: List&lt;ReferenceItemModel&gt;, tableVisibleColumns: List&lt;TableColumn&gt;, cardVisibleColumns: List&lt;TableColumn&gt;, tableColumnAbbreviations: Map&lt;String, String&gt;, cardColumnAbbreviations: Map&lt;String, String&gt;, columnAlignments: Map&lt;String, ColumnAlignment&gt;, columnWeights: Map&lt;String, Float&gt;, listState: LazyListState, gridState: LazyGridState = rememberLazyGridState(), onNextPage: () -&gt; Unit, variantCache: Map&lt;String, List&lt;ReferenceItemModel&gt;&gt;, onLoadMajorVariants: (String, String) -&gt; Unit, onLoadMinorVariants: (String, String) -&gt; Unit, onLoadOverprintVariants: (String, String) -&gt; Unit, tableTitleFieldCount: Int, tableRepeatedTitleColumnIds: Set&lt;String&gt;, tableColumnSpacing: Float, onImageDropped: (String, ByteArray) -&gt; Unit, onLoadImageBlob: suspend (String) -&gt; ByteArray?, onDeleteReferenceItem: (String) -&gt; Unit, onViewItem: (String, Boolean) -&gt; Unit, onSetAllocationItemId: (String?, InventoryStatus?) -&gt; Unit, onSetAddToAlbumItemId: (String?) -&gt; Unit, tools: List&lt;CustomTool&gt;, onExecuteTool: (CustomTool, ReferenceItemModel) -&gt; Unit, cardShowImages: Boolean, cardTitleFieldCount: Int, cardTitleFontSize: Float, cardTitleSpacing: Float, cardRepeatedTitleColumnIds: Set&lt;String&gt;, cardColumnSpacing: Float, cardImageSpacing: Float, cardImageSize: Float, cardMaxHeight: Float, cardLabelWidth: Float = 80f, cardLabelColumnWidth: Float? = null, cardColumnWidth: Float = 230f, )</ID>
+    <ID>UndocumentedPublicFunction:CatalogsTab.kt$@Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun CatalogsTab(item: org.edranor.omnix.feature.catalog.domain.ReferenceItemModel)</ID>
+    <ID>UndocumentedPublicFunction:CategoriesRepository.kt$fun CategoriesRepository( database: OmnixDatabase, categoryGradingDefaultsManager: org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager, databaseSettingsRepository: DatabaseSettingsRepository? = null, dispatcher: CoroutineDispatcher = Dispatchers.Default, ): CategoriesRepository</ID>
+    <ID>UndocumentedPublicFunction:CategoriesViewModel.kt$CategoriesViewModel$fun validateSchema(schemaStr: String): Boolean</ID>
+    <ID>UndocumentedPublicFunction:CategoriesViewModel.kt$CategoriesViewModel$suspend fun inferSchemaForCategory( categoryId: String, currentSchema: String, ): String</ID>
+    <ID>UndocumentedPublicFunction:CategoryEditor.kt$@androidx.compose.material3.ExperimentalMaterial3Api @Composable fun CategoryEditor( categories: List&lt;CategoryModel&gt;, catalogs: List&lt;PublisherModel&gt;, editingCategory: CategoryModel?, deletingCategory: CategoryModel?, isAdding: Boolean, appError: String?, onSetAdding: (Boolean) -&gt; Unit, onSetEditing: (CategoryModel?) -&gt; Unit, onAttemptDelete: (CategoryModel) -&gt; Unit, onConfirmDelete: () -&gt; Unit, onCancelDelete: () -&gt; Unit, onSave: ( code: String, name: String, schemaDefinition: String, defaultCatalogId: String?, reapplySchema: Boolean, ) -&gt; Unit, onInferSchema: suspend (categoryId: String, currentSchema: String) -&gt; String, onClearError: () -&gt; Unit, onFetchOrphanKeys: (suspend (String) -&gt; List&lt;String&gt;)? = null, onValidateSchema: (String) -&gt; Boolean, )</ID>
+    <ID>UndocumentedPublicFunction:CategoryModel.kt$CategorySummaryModel$fun toCategoryModel(): CategoryModel</ID>
+    <ID>UndocumentedPublicFunction:CheckboxWithTooltip.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun CheckboxWithTooltip( checked: Boolean, onCheckedChange: (Boolean) -&gt; Unit, label: String, tooltip: String, enabled: Boolean = true, )</ID>
+    <ID>UndocumentedPublicFunction:ConditionsRepository.kt$fun ConditionsRepository( database: OmnixDatabase, dispatcher: CoroutineDispatcher = Dispatchers.Default, ): ConditionsRepository</ID>
+    <ID>UndocumentedPublicFunction:CoreFieldResolver.kt$CoreFieldResolver$fun getInventoryValue( item: org.edranor.omnix.feature.catalog.domain.TableRowData, coreMapping: String, ): String?</ID>
+    <ID>UndocumentedPublicFunction:CoreFieldResolver.kt$CoreFieldResolver$fun getReferenceValue( item: ReferenceItemModel, coreMapping: String, ): String?</ID>
+    <ID>UndocumentedPublicFunction:CoreFieldResolver.kt$CoreFieldResolver$fun resolveDataSourceItemId(item: ReferenceItemModel): String</ID>
+    <ID>UndocumentedPublicFunction:CoreFieldResolver.kt$CoreFieldResolver$fun resolveSourceRef(item: ReferenceItemModel): String</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaEditorDialog.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun CoreSchemaEditorDialog( coreSchemaManager: CoreSchemaManager, onSaved: () -&gt; Unit, onDismissRequest: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun encodeSchema(schema: List&lt;FieldDefinition&gt;): String</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun getAlias(stableName: String): String</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun getCoreSchema(): List&lt;FieldDefinition&gt;</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun getDatabaseSchema(): List&lt;FieldDefinition&gt;?</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun getGlobalSchema(): List&lt;FieldDefinition&gt;?</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun getStableName(aliasOrStable: String): String</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun normalizeCategorySchema(schema: List&lt;FieldDefinition&gt;): List&lt;FieldDefinition&gt;</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun parseSchema(jsonStr: String): List&lt;FieldDefinition&gt;</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun parseToJsonArray(jsonStr: String): kotlinx.serialization.json.JsonArray</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun parseToJsonElement(jsonStr: String): kotlinx.serialization.json.JsonElement</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun parseToJsonObject(jsonStr: String): kotlinx.serialization.json.JsonObject</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun saveDatabaseSchema(schema: List&lt;FieldDefinition&gt;?)</ID>
+    <ID>UndocumentedPublicFunction:CoreSchemaManager.kt$CoreSchemaManager$fun saveGlobalSchema(schema: List&lt;FieldDefinition&gt;)</ID>
+    <ID>UndocumentedPublicFunction:CountriesRepository.kt$fun CountriesRepository( database: OmnixDatabase, dispatcher: CoroutineDispatcher = Dispatchers.Default, ): CountriesRepository</ID>
+    <ID>UndocumentedPublicFunction:CountryModel.kt$fun org.edranor.omnix.database.Country_summary_view.toDomainModel(): CountrySummaryModel</ID>
+    <ID>UndocumentedPublicFunction:CustomScriptsSettingsPanel.kt$@Composable fun CustomScriptEditorDialog( script: CustomScript, onDismiss: () -&gt; Unit, onSave: (CustomScript) -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:CustomScriptsSettingsPanel.kt$@Composable fun CustomScriptsSettingsPanel(viewModel: CustomScriptsViewModel = koinViewModel())</ID>
+    <ID>UndocumentedPublicFunction:CustomToolsSettingsPanel.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun CustomToolEditorDialog( tool: CustomTool, onDismiss: () -&gt; Unit, onSave: (CustomTool) -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:CustomToolsSettingsPanel.kt$@OptIn(ExperimentalUuidApi::class) @Composable fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel())</ID>
+    <ID>UndocumentedPublicFunction:DataSourcesRepository.kt$fun DataSourcesRepository( database: OmnixDatabase, dispatcher: CoroutineDispatcher = Dispatchers.Default, ): DataSourcesRepository</ID>
+    <ID>UndocumentedPublicFunction:DatabaseSettingsRepository.kt$fun DatabaseSettingsRepository( database: OmnixDatabase, dispatcher: CoroutineDispatcher = Dispatchers.IO, ): DatabaseSettingsRepository</ID>
+    <ID>UndocumentedPublicFunction:DefaultGradingScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun DefaultGradingScreen( onNavigateBack: () -&gt; Unit, viewModel: DefaultGradingViewModel = koinViewModel(), )</ID>
+    <ID>UndocumentedPublicFunction:DetailGridLayout.kt$@Composable fun DetailGridLayout( modifier: Modifier = Modifier, columns: Int = 12, horizontalSpacing: Dp = 16.dp, verticalSpacing: Dp = 12.dp, columnSpans: List&lt;Int&gt;, content: @Composable () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:DetailLayoutSettingsPanel.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun DetailLayoutSettingsPanel( allFields: List&lt;FieldDefinition&gt;, detailSettings: DetailLayoutSettings, baseSchema: List&lt;FieldDefinition&gt; = allFields, onUpdateDetailSettings: (settings: org.edranor.omnix.ui.components.table.DetailLayoutSettings) -&gt; Unit, onOpenSchemaEditor: () -&gt; Unit, onToggleSide: () -&gt; Unit = {}, onResetToBlueprint: () -&gt; Unit = {}, onClose: () -&gt; Unit, panelOnLeft: Boolean = false, showCatalogsAsTab: Boolean = true, onUpdateShowCatalogsAsTab: ((Boolean) -&gt; Unit)? = null, showTagsAsTab: Boolean = true, onUpdateShowTagsAsTab: ((Boolean) -&gt; Unit)? = null, )</ID>
+    <ID>UndocumentedPublicFunction:DetailsTab.kt$@Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun DetailGrid( items: List&lt;DetailFieldData&gt;, refItem: ReferenceItemModel? = null, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, columns: Int = 2, arrangeVertically: Boolean = false, imageBackground: String = "white", labelWidth: Dp? = null, )</ID>
+    <ID>UndocumentedPublicFunction:DetailsTab.kt$@Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun DetailSection( title: String, items: List&lt;DetailFieldData&gt;, refItem: ReferenceItemModel? = null, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, columns: Int = 2, arrangeVertically: Boolean = false, modifier: Modifier = Modifier, alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center, imageBackground: String = "white", labelWidth: Dp? = null, )</ID>
+    <ID>UndocumentedPublicFunction:DetailsTab.kt$@Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun DetailsTab( item: ReferenceItemModel, detailSettings: DetailLayoutSettings? = null, onLoadImageBlob: suspend (String) -&gt; ByteArray?, schema: List&lt;FieldDefinition&gt;, showCatalogsSection: Boolean = false, showTagsSection: Boolean = false, allTags: List&lt;String&gt; = emptyList(), onToggleTag: ((String, Boolean) -&gt; Unit)? = null, tagsFieldName: String = "", aliases: List&lt;String&gt; = emptyList(), imageBackground: String = "white", columnAlignments: Map&lt;String, ColumnAlignment&gt; = emptyMap(), )</ID>
+    <ID>UndocumentedPublicFunction:DetailsTab.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable @Suppress("NestedBlockDepth", "ktlint:standard:function-naming", "FunctionName") fun DetailRow( label: String, value: String?, fieldCols: Int, labelWidth: Dp, refItem: ReferenceItemModel? = null, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, wrapValue: Boolean = true, alignmentValue: String = "left", imageBackground: String = "white", )</ID>
+    <ID>UndocumentedPublicFunction:DetailsTab.kt$@Suppress("LongMethod", "CyclomaticComplexMethod") fun resolveDetailFieldValue( field: FieldDefinition, wStr: String = "medium", item: ReferenceItemModel, schema: List&lt;FieldDefinition&gt; = emptyList(), detailSettings: DetailLayoutSettings? = null, columnAlignments: Map&lt;String, ColumnAlignment&gt; = emptyMap(), itemContext: JsonObject? = null, ): DetailFieldData</ID>
+    <ID>UndocumentedPublicFunction:DetailsTab.kt$@Suppress("LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth") fun computeDetailLayoutSections( schema: List&lt;FieldDefinition&gt;, detailSettings: DetailLayoutSettings?, item: ReferenceItemModel, defaultSection: String = "General Information", ): List&lt;DetailLayoutSection&gt;</ID>
+    <ID>UndocumentedPublicFunction:DetailsTab.kt$fun resolveDetailTitle( template: String, item: ReferenceItemModel, schema: List&lt;FieldDefinition&gt; = emptyList(), detailSettings: DetailLayoutSettings? = null, ): String</ID>
+    <ID>UndocumentedPublicFunction:EditCatalogsTab.kt$@Composable fun EditCatalogsTab( catalogsList: MutableList&lt;org.edranor.omnix.feature.catalog.domain.CatalogReference&gt;, publishers: List&lt;PublisherModel&gt;, )</ID>
+    <ID>UndocumentedPublicFunction:EditLayoutSettingsPanel.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun EditLayoutSettingsPanel( allFields: List&lt;FieldDefinition&gt;, editSettings: EditLayoutSettings, onUpdateEditSettings: (layoutElements: List&lt;org.edranor.omnix.ui.components.table.LayoutNode&gt;) -&gt; Unit, onOpenSchemaEditor: () -&gt; Unit, onToggleSide: () -&gt; Unit = {}, onResetToBlueprint: () -&gt; Unit = {}, onClose: () -&gt; Unit, panelOnLeft: Boolean = false, onUpdateSchema: ((List&lt;FieldDefinition&gt;) -&gt; Unit)? = null, )</ID>
+    <ID>UndocumentedPublicFunction:EditTagsTab.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun EditTagsTab( detailsList: androidx.compose.runtime.snapshots.SnapshotStateList&lt;Pair&lt;String, String&gt;&gt;, autocompleteValues: Map&lt;String, List&lt;String&gt;&gt;, validationRules: List&lt;org.edranor.omnix.feature.catalog.domain.FieldDefinition&gt;, onUpdateSchema: ((List&lt;org.edranor.omnix.feature.catalog.domain.FieldDefinition&gt;) -&gt; Unit)? = null, )</ID>
+    <ID>UndocumentedPublicFunction:EditVariantsTab.kt$@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class) @Composable fun EditVariantsTab( dataSources: List&lt;org.edranor.omnix.feature.referencedata.domain.DataSourceModel&gt;, majorVariantSourceId: String, majorVariantSourceRef: String, onMajorVariantChange: (String, String) -&gt; Unit, minorVariantSourceId: String, minorVariantSourceRef: String, onMinorVariantChange: (String, String) -&gt; Unit, overprintSourceId: String, overprintSourceRef: String, onOverprintChange: (String, String) -&gt; Unit, onSearchVariant: (String) -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:EmbeddedImageGallery.kt$@Composable fun EmbeddedImageGallery( item: ReferenceItemModel, onLoadImageBlob: suspend (String) -&gt; ByteArray?, imageBackground: String = "white", modifier: Modifier = Modifier, alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center, )</ID>
+    <ID>UndocumentedPublicFunction:ExternalImageDrop.kt$@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class) actual fun Modifier.onExternalImageDrop( onDragStateChanged: (Boolean) -&gt; Unit, onDrop: (imageBytes: ByteArray) -&gt; Unit, ): Modifier</ID>
+    <ID>UndocumentedPublicFunction:ExternalImageDrop.kt$actual fun Modifier.onExternalImageDrop( onDragStateChanged: (Boolean) -&gt; Unit, onDrop: (imageBytes: ByteArray) -&gt; Unit, ): Modifier</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun createDefaultTemplate( directoryPath: String, filename: String, ): Boolean</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun deleteFile( directoryPath: String, filename: String, ): Boolean</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun executePlugin( executable: String, args: List&lt;String&gt;, stdin: String, ): String?</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun getDefaultEditorTempDir(): String</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun getDefaultPluginsDir(): String</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun getDefaultTemplatesDir(): String</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun getLayoutsDir(): String</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun getTempDir(): String</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun getTransferDir(): String</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun launchCommand( executable: String, args: List&lt;String&gt;, ): Boolean</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun launchTextEditor( editorPath: String, filePath: String, ): Boolean</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun launchUrl(url: String): Boolean</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun listJsonFiles(directoryPath: String): List&lt;String&gt;</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun listTemplates(directoryPath: String): List&lt;String&gt;</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun readTextFile( directoryPath: String, filename: String, ): String?</ID>
+    <ID>UndocumentedPublicFunction:ExternalToolsLauncher.kt$ExternalToolsLauncher$actual fun writeTextFile( directoryPath: String, filename: String, content: String, ): Boolean</ID>
+    <ID>UndocumentedPublicFunction:FieldExpressionEditorDialog.kt$@Composable fun FieldExpressionEditorDialog( initialExpression: String, allFields: List&lt;FieldDefinition&gt;, onConfirm: (String) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:FileReader.kt$FileReader$actual fun readFileContent(absolutePath: String): String</ID>
+    <ID>UndocumentedPublicFunction:FormulaBindings.kt$FormulaBindings$fun resolveAlias(fieldName: String): String</ID>
+    <ID>UndocumentedPublicFunction:FormulaEditorDialog.kt$@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class) @Composable fun FormulaEditorDialog( initialTemplate: String, availableFields: List&lt;String&gt;, onDismissRequest: () -&gt; Unit, onSave: (String) -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:GlobalManageDatasetsOrchestrator.kt$@Composable fun GlobalManageDatasetsOrchestrator( showDialog: Boolean, onDismissRequest: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:HashUtils.kt$@Suppress("LongMethod") actual fun ByteArray.sha256(): String</ID>
+    <ID>UndocumentedPublicFunction:HashUtils.kt$actual fun ByteArray.sha256(): String</ID>
+    <ID>UndocumentedPublicFunction:IconButtonWithTooltip.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun IconButtonWithTooltip( onClick: () -&gt; Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, tooltip: String, contentDescription: String, )</ID>
+    <ID>UndocumentedPublicFunction:ImageAddIcon.kt$@Composable fun ImageAddIcon( contentDescription: String? = null, tint: Color = LocalContentColor.current, modifier: Modifier = Modifier, iconSize: Dp = 24.dp, backgroundColor: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f), )</ID>
+    <ID>UndocumentedPublicFunction:ImageBackgroundDropdown.kt$@Composable fun ImageBackgroundDropdown( currentValue: String?, onValueChange: (String?) -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:ImageBitmapUtils.kt$actual fun decodeImageBitmap( bytes: ByteArray, targetSize: Int?, ): ImageBitmap?</ID>
+    <ID>UndocumentedPublicFunction:ImageCard.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ImageCard( modifier: Modifier = Modifier, image: org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel, isPrimary: Boolean, isAltImage: Boolean = false, onSetPrimary: () -&gt; Unit, onToggleAltImage: (() -&gt; Unit)? = null, onDelete: () -&gt; Unit, onMoveLeft: (() -&gt; Unit)? = null, onMoveRight: (() -&gt; Unit)? = null, imageBackground: String = "white", )</ID>
+    <ID>UndocumentedPublicFunction:ImagePicker.kt$@Composable actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -&gt; Unit): () -&gt; Unit</ID>
+    <ID>UndocumentedPublicFunction:ImagePicker.kt$@OptIn(ExperimentalForeignApi::class) @Composable actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -&gt; Unit): () -&gt; Unit</ID>
+    <ID>UndocumentedPublicFunction:ImagesTab.kt$@Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun ImagesTab( item: ReferenceItemModel, onLoadImageBlob: suspend (String) -&gt; ByteArray?, imageBackground: String = "white", )</ID>
+    <ID>UndocumentedPublicFunction:ImportOverridesEditor.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ImportOverridesEditor( viewModel: ImportOverridesViewModel = koinViewModel(), onClose: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:InventoryAllocationDialog.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun InventoryAllocationDialog( referenceItemId: String, inventoryItemId: String? = null, initialStatus: InventoryStatus, onDismiss: () -&gt; Unit, viewModel: InventoryAllocationViewModel = koinViewModel&lt;InventoryAllocationViewModel&gt;(), )</ID>
+    <ID>UndocumentedPublicFunction:InventoryItemModel.kt$fun Inventory_item.toDomainModel(locationQuantities: List&lt;InventoryItemLocationQuantityModel&gt; = emptyList()): InventoryItemModel</ID>
+    <ID>UndocumentedPublicFunction:InventoryItemModel.kt$fun Inventory_item_view.toDomainModel(): InventoryItemModel</ID>
+    <ID>UndocumentedPublicFunction:InventoryItemModel.kt$fun parseLocationsString(locationsString: String?): List&lt;InventoryItemLocationQuantityModel&gt;</ID>
+    <ID>UndocumentedPublicFunction:InventoryListScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun InventoryListScreen( onOpenDrawer: () -&gt; Unit, onViewItem: (String) -&gt; Unit, onCloseRequest: () -&gt; Unit = {}, onExportRequested: (content: String, defaultFileName: String) -&gt; Unit = { _, _ -&gt; }, onQuickSwitch: () -&gt; Unit = {}, viewModel: InventoryListViewModel = koinViewModel(), layoutViewModel: InventoryLayoutViewModel = koinViewModel(), )</ID>
+    <ID>UndocumentedPublicFunction:InventoryRepository.kt$fun InventoryRepository( database: OmnixDatabase, dispatcher: CoroutineDispatcher = Dispatchers.Default, ): InventoryRepository</ID>
+    <ID>UndocumentedPublicFunction:InventoryTab.kt$@Composable fun InventoryTab( inventorySummary: List&lt;org.edranor.omnix.feature.inventory.domain.InventorySummaryModel&gt;, onEditItem: (String) -&gt; Unit, onAddToCollection: () -&gt; Unit = {}, onAddInstance: (() -&gt; Unit)? = null, )</ID>
+    <ID>UndocumentedPublicFunction:ItemDetailsBottomAppBar.kt$@Composable fun ItemDetailsBottomAppBar( activeDatabaseName: String, activeCategoryName: String?, currentDatasetName: String?, navState: NavigationState, totalCount: Long, databaseTotalItems: Long, searchQuery: String, onPrevious: () -&gt; Unit, onNext: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:ItemDetailsHeader.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ItemDetailsHeader( onAddToCollectionClicked: () -&gt; Unit, onWishlistClicked: () -&gt; Unit, onEditClicked: () -&gt; Unit, onSettingsClicked: () -&gt; Unit, onBackClicked: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:JsonPathResolver.kt$JsonPathResolver$fun resolve( element: JsonElement, path: String, ): String?</ID>
+    <ID>UndocumentedPublicFunction:LayoutDefaultsManager.kt$LayoutDefaultsManager$@Suppress("NestedBlockDepth") fun getFactoryLayouts( categoryStr: String?, customLayoutPath: String? = null, ): CategoryLayouts</ID>
+    <ID>UndocumentedPublicFunction:LayoutDefaultsManager.kt$LayoutDefaultsManager$fun exportLayouts( categoryStr: String, layouts: CategoryLayouts, customLayoutPath: String? = null, )</ID>
+    <ID>UndocumentedPublicFunction:LayoutElementsEditor.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun LayoutElementsEditor( allFields: List&lt;FieldDefinition&gt;, layoutElements: List&lt;LayoutNode&gt;, onUpdateLayoutElements: (List&lt;LayoutNode&gt;) -&gt; Unit, modifier: Modifier = Modifier, showEditableOption: Boolean = false, onUpdateSchema: ((List&lt;FieldDefinition&gt;) -&gt; Unit)? = null, onOpenSchemaEditor: (() -&gt; Unit)? = null, )</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setCardColumnSpacing(spacing: Float)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setCardColumnWidth(width: Float)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setCardImageSize(size: Float)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setCardImageSpacing(spacing: Float)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setCardLabelColumnWidth(width: Float)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setCardLabelWidth(width: Float)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setCardMaxHeight(height: Float)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setCardTitleFieldCount(count: Int)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setCardTitleFontSize(size: Float)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setCardTitleSpacing(spacing: Float)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setGalleryCaptionFieldId(id: String?)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setGalleryCaptionFieldId2(id: String?)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setGalleryForceSquareAspect(force: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setGalleryItemSize(size: Float)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setGalleryShowImages(show: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setTableColumnSpacing(spacing: Float)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun setTableTitleFieldCount(count: Int)</ID>
+    <ID>UndocumentedPublicFunction:LayoutStateManager.kt$LayoutStateManager$fun toggleCardShowImages()</ID>
+    <ID>UndocumentedPublicFunction:LocationManagementScreen.kt$@Composable fun LocationDialog( initialLocation: LocationModel?, onDismiss: () -&gt; Unit, onSave: (name: String, type: String, parentLocationId: String?) -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:LocationManagementScreen.kt$@Composable fun LocationEditor( locations: List&lt;LocationModel&gt;, onAdd: (name: String, type: String, parentId: String?) -&gt; Unit, onEdit: (id: String, name: String, type: String, parentId: String?) -&gt; Unit, onDelete: (id: String) -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:LocationModel.kt$fun Location.toDomainModel(children: List&lt;LocationModel&gt; = emptyList()): LocationModel</ID>
+    <ID>UndocumentedPublicFunction:LocationModel.kt$fun org.edranor.omnix.database.Location_view.toDomainModel(): LocationModel</ID>
+    <ID>UndocumentedPublicFunction:MainViewController.kt$@OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class) fun processImportedCsv( fileName: String, content: String, customScriptId: Long? = null, )</ID>
+    <ID>UndocumentedPublicFunction:MainViewController.kt$@Suppress("FunctionName", "FunctionNaming") fun MainViewController( onImportRequested: () -&gt; Boolean = { false }, onExportRequested: (String, String) -&gt; Unit = { _, _ -&gt; }, onBackupRequested: () -&gt; Unit = {}, onRestoreRequested: () -&gt; Unit = {}, )</ID>
+    <ID>UndocumentedPublicFunction:MainViewController.kt$fun checkpointDatabase()</ID>
+    <ID>UndocumentedPublicFunction:MainViewController.kt$fun closeDatabase()</ID>
+    <ID>UndocumentedPublicFunction:MainViewController.kt$fun getDatabasePath(): String</ID>
+    <ID>UndocumentedPublicFunction:Mapper.kt$fun AlbumModel.toEntity()</ID>
+    <ID>UndocumentedPublicFunction:Mapper.kt$fun PageElementModel.toEntity()</ID>
+    <ID>UndocumentedPublicFunction:Mapper.kt$fun PageModel.toEntity()</ID>
+    <ID>UndocumentedPublicFunction:Mapper.kt$fun Page_element.toDomainModel()</ID>
+    <ID>UndocumentedPublicFunction:Mapper.kt$fun Printable_album.toDomainModel()</ID>
+    <ID>UndocumentedPublicFunction:Mapper.kt$fun Printable_page.toDomainModel()</ID>
+    <ID>UndocumentedPublicFunction:Mapper.kt$fun Printable_page_element_view.toDomainModel()</ID>
+    <ID>UndocumentedPublicFunction:PageEditorViewModel.kt$PageEditorViewModel$fun getAvailableItemsForMounting(referenceItemId: String): Flow&lt;List&lt;InventoryItemModel&gt;&gt;</ID>
+    <ID>UndocumentedPublicFunction:PageEditorViewModel.kt$PageEditorViewModel$suspend fun loadImageBlob(id: String): ByteArray?</ID>
+    <ID>UndocumentedPublicFunction:PageVisualPreview.kt$@Composable fun PageVisualPreview( album: AlbumModel?, elements: List&lt;PageElementModel&gt;, itemDetails: Map&lt;String, ReferenceItemModel&gt;, onLoadImageBlob: (suspend (String) -&gt; ByteArray?)? = null, modifier: Modifier = Modifier, )</ID>
+    <ID>UndocumentedPublicFunction:PlatformDirectories.kt$@OptIn(ExperimentalForeignApi::class) actual fun readImageFile(filename: String): ByteArray?</ID>
+    <ID>UndocumentedPublicFunction:PlatformDirectories.kt$@OptIn(ExperimentalForeignApi::class) actual fun writeImageFile( filename: String, bytes: ByteArray, )</ID>
+    <ID>UndocumentedPublicFunction:PlatformDirectories.kt$actual fun deleteImageFile(filename: String)</ID>
+    <ID>UndocumentedPublicFunction:PlatformDirectories.kt$actual fun getAppImagesDirectory(): String</ID>
+    <ID>UndocumentedPublicFunction:PlatformDirectories.kt$actual fun readImageFile(filename: String): ByteArray?</ID>
+    <ID>UndocumentedPublicFunction:PlatformDirectories.kt$actual fun writeImageFile( filename: String, bytes: ByteArray, )</ID>
+    <ID>UndocumentedPublicFunction:PublisherModel.kt$fun org.edranor.omnix.database.Publisher_summary_view.toDomainModel(): PublisherSummaryModel</ID>
+    <ID>UndocumentedPublicFunction:PublishersRepository.kt$fun PublishersRepository( database: OmnixDatabase, dispatcher: CoroutineDispatcher = Dispatchers.Default, ): PublishersRepository</ID>
+    <ID>UndocumentedPublicFunction:ReferenceItemImagesExt.kt$fun GetAllReferenceItemImages.toDomainModel(): ReferenceItemImageModel</ID>
+    <ID>UndocumentedPublicFunction:ReferenceItemImagesExt.kt$fun GetImagesForReferenceItem.toDomainModel(): ReferenceItemImageModel</ID>
+    <ID>UndocumentedPublicFunction:ReferenceItemImagesExt.kt$fun Reference_item_image.toDomainModel(): ReferenceItemImageModel</ID>
+    <ID>UndocumentedPublicFunction:ReferenceItemMapper.kt$@Suppress("LongParameterList", "FunctionParameterNaming") fun mapToDomainModel( id: String, category_id: String?, category_code: String?, category_name: String?, country_id: String?, country_name: String?, country_code: String?, country_short_name: String?, title: String, issue_year: Long?, issue_date: String?, issue_date_num: Long?, face_value: String?, face_value_num: Double?, denomination_id: String?, denomination_name: String?, denomination_symbol: String?, denomination_display_name: String?, denomination_is_symbol_prefix: Long?, data_source_id: String?, data_source_item_id: String?, major_variant_root_data_source_id: String?, major_variant_root_data_source_item_id: String?, minor_variant_root_data_source_id: String?, minor_variant_root_data_source_item_id: String?, overprint_root_data_source_id: String?, overprint_root_data_source_item_id: String?, catalog_code: String?, default_catalog_name: String?, default_catalog_full_name: String?, source_code: String?, source_full_name: String?, all_catalogs_string: String, primary_image_path: String?, alt_image_path: String?, all_images_string: String, details: String?, ): ReferenceItemModel</ID>
+    <ID>UndocumentedPublicFunction:ReferenceItemMapper.kt$fun org.edranor.omnix.database.Reference_item.toDomainModel(): ReferenceItemModel</ID>
+    <ID>UndocumentedPublicFunction:ReferenceItemMapper.kt$fun org.edranor.omnix.database.Reference_item_view.toDomainModel()</ID>
+    <ID>UndocumentedPublicFunction:ReferenceItemMapper.kt$fun parseDetailsJson(jsonString: String?): Map&lt;String, String&gt;</ID>
+    <ID>UndocumentedPublicFunction:ReferenceItemModel.kt$ReferenceItemModel$fun getExternalUrl(): String?</ID>
+    <ID>UndocumentedPublicFunction:ReferenceItemsRepository.kt$fun ReferenceItemsRepository( database: OmnixDatabase, driver: app.cash.sqldelight.db.SqlDriver, dispatcher: CoroutineDispatcher = Dispatchers.Default, ): ReferenceItemsRepository</ID>
+    <ID>UndocumentedPublicFunction:SaveDatasetDialog.kt$@Composable fun SaveDatasetDialog( existingDatasets: List&lt;org.edranor.omnix.feature.catalog.domain.SavedDatasetModel&gt;, hasActiveSort: Boolean, onDismiss: () -&gt; Unit, onSaveNew: (String, Boolean) -&gt; Unit, onUpdateExisting: (String, Boolean) -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:SavedDatasetModel.kt$fun org.edranor.omnix.database.Saved_dataset_view.toDomainModel(): SavedDatasetViewModel</ID>
+    <ID>UndocumentedPublicFunction:SavedDatasetsExt.kt$fun org.edranor.omnix.database.Saved_dataset.toDomainModel()</ID>
+    <ID>UndocumentedPublicFunction:SchemaEditorView.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun SchemaEditorView( schema: List&lt;FieldDefinition&gt;, suggestedFields: List&lt;String&gt; = emptyList(), onUpdateSchema: (List&lt;FieldDefinition&gt;) -&gt; Unit, showCatalogsAsTab: Boolean = true, onUpdateShowCatalogsAsTab: ((Boolean) -&gt; Unit)? = null, showTagsAsTab: Boolean = true, onUpdateShowTagsAsTab: ((Boolean) -&gt; Unit)? = null, onToggleSide: (() -&gt; Unit)? = null, onClose: () -&gt; Unit, onSaveAsBlueprint: ((List&lt;FieldDefinition&gt;, () -&gt; Unit) -&gt; Unit)? = null, onReapplySchema: (() -&gt; Unit)? = null, )</ID>
+    <ID>UndocumentedPublicFunction:SchemaFilePicker.kt$@Composable actual fun rememberSchemaExportLauncher(onExportComplete: (Boolean) -&gt; Unit): (String, String) -&gt; Unit</ID>
+    <ID>UndocumentedPublicFunction:SchemaFilePicker.kt$@Composable actual fun rememberSchemaImportLauncher(onFilePicked: (String?) -&gt; Unit): () -&gt; Unit</ID>
+    <ID>UndocumentedPublicFunction:SettingsRepository.kt$fun SettingsRepository(settings: Settings): SettingsRepository</ID>
+    <ID>UndocumentedPublicFunction:SettingsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun SettingsScreen( onBack: () -&gt; Unit, onManageRules: () -&gt; Unit = {}, onSelectDirectory: ((title: String, current: String, onSelected: (String) -&gt; Unit) -&gt; Unit)? = null, onSelectFile: ((title: String, current: String, onSelected: (String) -&gt; Unit) -&gt; Unit)? = null, viewModel: SettingsViewModel = koinViewModel(), )</ID>
+    <ID>UndocumentedPublicFunction:SharedLogicAndroidHostTest.kt$SharedLogicAndroidHostTest$@Test fun example()</ID>
+    <ID>UndocumentedPublicFunction:TagsTab.kt$@Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun TagsTab( item: ReferenceItemModel, allTags: List&lt;String&gt;, onToggleTag: (String, Boolean) -&gt; Unit, tagsFieldName: String, aliases: List&lt;String&gt; = emptyList(), )</ID>
+    <ID>UndocumentedPublicFunction:TagsTab.kt$@OptIn(ExperimentalLayoutApi::class) @Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun TagsSection( item: ReferenceItemModel, allTags: List&lt;String&gt;, onToggleTag: ((String, Boolean) -&gt; Unit)? = null, tagsFieldName: String, aliases: List&lt;String&gt; = emptyList(), showUnassigned: Boolean = true, )</ID>
+    <ID>UndocumentedPublicFunction:TemplateManagementScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun TemplateManagementScreen( onBack: () -&gt; Unit, viewModel: TemplateManagementViewModel = koinViewModel(), )</ID>
+    <ID>UndocumentedPublicFunction:TimeUtil.android.kt$actual fun getFormattedTimestamp(): String</ID>
+    <ID>UndocumentedPublicFunction:TimeUtil.ios.kt$actual fun getFormattedTimestamp(): String</ID>
+    <ID>UndocumentedPublicFunction:TimeUtil.jvm.kt$actual fun getFormattedTimestamp(): String</ID>
+    <ID>UndocumentedPublicFunction:UrlEncoder.kt$actual fun urlEncode(text: String): String</ID>
+    <ID>UndocumentedPublicFunction:UuidUtil.kt$actual fun generateUuidString(): String</ID>
+    <ID>UndocumentedPublicFunction:VariantInputRow.kt$@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class) @Composable fun VariantInputRow( label: String, sourceId: String, sourceRef: String, dataSources: List&lt;org.edranor.omnix.feature.referencedata.domain.DataSourceModel&gt;, onChange: (String, String) -&gt; Unit, onSearch: () -&gt; Unit, )</ID>
+    <ID>UndocumentedPublicFunction:VariantsExt.kt$fun org.edranor.omnix.database.Publisher.toDomainModel(): PublisherModel</ID>
+    <ID>UndocumentedPublicFunction:VariantsTab.kt$@Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun VariantSection( title: String, variants: List&lt;ReferenceItemModel&gt;, rootSourceRef: String?, currentItemId: String, detailSettings: org.edranor.omnix.ui.components.table.DetailLayoutSettings, onLoadImageBlob: suspend (String) -&gt; ByteArray?, )</ID>
+    <ID>UndocumentedPublicFunction:VariantsTab.kt$@Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun VariantsTab( item: ReferenceItemModel, majorVariants: List&lt;ReferenceItemModel&gt;, minorVariants: List&lt;ReferenceItemModel&gt;, overprintVariants: List&lt;ReferenceItemModel&gt;, detailSettings: org.edranor.omnix.ui.components.table.DetailLayoutSettings, onLoadImageBlob: suspend (String) -&gt; ByteArray?, )</ID>
+    <ID>UndocumentedPublicFunction:VariantsTab.kt$@OptIn(ExperimentalLayoutApi::class) @Composable @Suppress("ktlint:standard:function-naming", "FunctionName") fun VariantRow( variant: ReferenceItemModel, rootSourceRef: String?, isCurrentItem: Boolean, isChild: Boolean, detailSettings: org.edranor.omnix.ui.components.table.DetailLayoutSettings, onLoadImageBlob: suspend (String) -&gt; ByteArray?, )</ID>
+    <ID>UndocumentedPublicFunction:VariantsTab.kt$fun evaluateVariantTemplate( template: String, item: ReferenceItemModel, ): String</ID>
+    <ID>UndocumentedPublicFunction:WishlistAddIcon.kt$@Composable fun WishlistAddIcon( contentDescription: String? = null, tint: Color = LocalContentColor.current, modifier: Modifier = Modifier, )</ID>
+  </CurrentIssues>
+</SmellBaseline>

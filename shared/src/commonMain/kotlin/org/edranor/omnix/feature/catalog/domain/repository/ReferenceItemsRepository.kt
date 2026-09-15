@@ -20,7 +20,6 @@ package org.edranor.omnix.feature.catalog.domain.repository
 import kotlinx.coroutines.flow.Flow
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
-import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetViewModel
@@ -30,7 +29,7 @@ import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
  * Domain interface for managing collectible reference items.
  */
 @Suppress("TooManyFunctions")
-interface ReferenceItemsRepository {
+interface ReferenceItemsRepository : ImageRepository, TagRepository, VariantsRepository {
     /**
      * Retrieves a paged list of reference items.
      *
@@ -114,13 +113,6 @@ interface ReferenceItemsRepository {
         sourceId: String,
         sourceRef: String,
     ): String?
-
-    /**
-     * Observes all distinct tags present across reference items.
-     *
-     * @return Flow emitting list of tag strings.
-     */
-    fun getAllTags(): Flow<List<String>>
 
     /**
      * Returns all distinct detail JSON keys present in the database.
@@ -233,61 +225,6 @@ interface ReferenceItemsRepository {
     fun getInventorySummaryForReferenceItem(referenceItemId: String): Flow<List<InventorySummaryModel>>
 
     /**
-     * Observes major variants of an item identified by source ID and reference.
-     *
-     * @param sourceId Data source ID.
-     * @param sourceRef Item reference in the data source.
-     * @return Flow emitting list of variant [ReferenceItemModel].
-     */
-    fun getMajorVariants(
-        sourceId: String,
-        sourceRef: String,
-    ): Flow<List<ReferenceItemModel>>
-
-    /**
-     * Observes minor variants of an item identified by source ID and reference.
-     *
-     * @param sourceId Data source ID.
-     * @param sourceRef Item reference in the data source.
-     * @return Flow emitting list of variant [ReferenceItemModel].
-     */
-    fun getMinorVariants(
-        sourceId: String,
-        sourceRef: String,
-    ): Flow<List<ReferenceItemModel>>
-
-    /**
-     * Observes overprint variants of an item identified by source ID and reference.
-     *
-     * @param sourceId Data source ID.
-     * @param sourceRef Item reference in the data source.
-     * @return Flow emitting list of variant [ReferenceItemModel].
-     */
-    fun getOverprintVariants(
-        sourceId: String,
-        sourceRef: String,
-    ): Flow<List<ReferenceItemModel>>
-
-    /**
-     * Sets an image as the primary image for a reference item.
-     *
-     * @param itemId The reference item ID.
-     * @param imageId The image record ID.
-     */
-    suspend fun setPrimaryImage(
-        itemId: String,
-        imageId: String,
-    )
-
-    /**
-     * Retrieves binary image data for an image record ID.
-     *
-     * @param id The image record ID.
-     * @return Raw image byte array, or null if not found.
-     */
-    suspend fun getImageBlob(id: String): ByteArray?
-
-    /**
      * Reapplies dynamic schema definition to all items in a category.
      *
      * @param categoryId Category ID.
@@ -376,102 +313,6 @@ interface ReferenceItemsRepository {
     )
 
     /**
-     * Retrieves all reference item image records across the database.
-     *
-     * @return List of [ReferenceItemImageModel].
-     */
-    suspend fun getAllReferenceItemImages(): List<ReferenceItemImageModel>
-
-    /**
-     * Updates an existing reference item image's filename and binary content.
-     *
-     * @param id The image record ID.
-     * @param originalFilename Optional original filename.
-     * @param imageData Optional binary image byte array.
-     */
-    suspend fun updateReferenceItemImage(
-        id: String,
-        originalFilename: String?,
-        imageData: ByteArray?,
-    )
-
-    /**
-     * Inserts a new image record attached to a reference item.
-     *
-     * @param itemId The reference item ID.
-     * @param imageData Raw image bytes.
-     * @param originalFilename Optional source filename.
-     * @param imageId Optional explicit UUID for the image record.
-     * @param isPrimary Whether this is the primary image.
-     * @param isAltImage Flag indicating alternate image variant.
-     * @param sortOrder Display order index.
-     * @return Generated or provided image record ID.
-     */
-    @Suppress("LongParameterList")
-    fun insertImage(
-        itemId: String,
-        imageData: ByteArray?,
-        originalFilename: String? = null,
-        imageId: String? = null,
-        isPrimary: Boolean = true,
-        isAltImage: Long = 0L,
-        sortOrder: Long = 0,
-    ): String
-
-    /**
-     * Updates the sort display order of an image.
-     *
-     * @param imageId The image record ID.
-     * @param sortOrder New sort order value.
-     */
-    fun updateImageSortOrder(
-        imageId: String,
-        sortOrder: Long,
-    )
-
-    /**
-     * Observes all images associated with a given reference item.
-     *
-     * @param referenceItemId The reference item ID.
-     * @return Flow emitting list of [ReferenceItemImageModel].
-     */
-    fun getImagesForReferenceItem(referenceItemId: String): Flow<List<ReferenceItemImageModel>>
-
-    /**
-     * Sets whether an image is considered an alternate image variant.
-     *
-     * @param imageId The image ID.
-     * @param isAltImage True if alternate image, false otherwise.
-     */
-    suspend fun setAltImage(
-        imageId: String,
-        isAltImage: Boolean,
-    )
-
-    /**
-     * Deletes a reference item image record.
-     *
-     * @param id Image record ID to delete.
-     */
-    suspend fun deleteReferenceItemImage(id: String)
-
-    /**
-     * Promotes an image to primary for the specified reference item.
-     *
-     * @param referenceItemId The reference item ID.
-     * @param imageId The image ID to make primary.
-     */
-    suspend fun setReferenceItemImagePrimary(
-        referenceItemId: String,
-        imageId: String,
-    )
-
-    /**
-     * Normalizes minor variant root references across reference item records.
-     */
-    suspend fun normalizeMinorVariantRoots()
-
-    /**
      * Retroactively applies denomination rules across existing reference items.
      *
      * @param sourceDenominationId Original denomination ID.
@@ -499,11 +340,13 @@ interface ReferenceItemsRepository {
      *
      * @param denom Denomination string.
      * @param countryId Country ID.
+     * @param symbol Optional symbol for the denomination.
      * @return Denomination ID.
      */
     suspend fun getOrCreateDenominationId(
         denom: String,
         countryId: String,
+        symbol: String? = null,
     ): String
 
     /**
@@ -559,6 +402,24 @@ interface ReferenceItemsRepository {
         itemId: String,
         catalogId: String,
         code: String,
+    )
+
+    /**
+     * Deletes all publisher codes associated with a reference item.
+     *
+     * @param itemId Reference item ID.
+     */
+    fun deletePublisherCodesForItem(itemId: String)
+
+    /**
+     * Deletes a specific publisher code for an item.
+     *
+     * @param itemId Reference item ID.
+     * @param publisherId Publisher catalog ID.
+     */
+    fun deletePublisherCode(
+        itemId: String,
+        publisherId: String,
     )
 
     /**

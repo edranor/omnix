@@ -17,7 +17,7 @@ import org.edranor.omnix.core.utils.urlEncode
  *
  * @param launcher Helper to spawn external processes, open browsers, or communicate via stdin/stdout.
  */
-class ToolExecutor(
+open class ToolExecutor(
     private val launcher: ExternalToolsLauncher,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -29,7 +29,7 @@ class ToolExecutor(
      * @param item The target reference item.
      * @return [PluginResponse] if the tool is a plugin that returns JSON output; null otherwise.
      */
-    suspend fun execute(
+    open suspend fun execute(
         tool: CustomTool,
         item: ReferenceItemModel,
     ): PluginResponse? {
